@@ -74,6 +74,7 @@ import * as cvc from '../services/cateteres.js';
 import * as pqc from '../services/pesquisaClinica.js';
 import * as ogn from '../services/oncogenetica.js';
 import * as dor from '../services/dorOncologica.js';
+import * as dt from '../services/distress.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2034,6 +2035,35 @@ api.post('/pain/plans/:id/close', allow(...DOR), h(async (req, res) => {
 api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
   const b = dor.avaliacaoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => dor.avaliar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- distress psicossocial (ADR-117)
+const DT = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/distress', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dt.fila(db)));
+}));
+api.get('/distress/patient', allow(...STAFF), h(async (req, res) => {
+  const q = dt.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => dt.doPaciente(db, q)));
+}));
+api.post('/distress/screenings', allow(...DT), h(async (req, res) => {
+  const b = dt.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dt.triar(db, req.ctx, b)));
+}));
+api.post('/distress/screenings/:id/review', allow(...DT), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dt.revisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dt.revisar(db, req.ctx, id, b)));
+}));
+api.post('/distress/referrals/:id/attend', allow(...DT), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dt.atendimentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dt.atender(db, req.ctx, id, b)));
+}));
+api.post('/distress/referrals/:id/decline', allow(...DT), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dt.recusaSchema.parse(req.body);
+  res.json(await tx(req, (db) => dt.recusar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

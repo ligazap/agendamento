@@ -100,6 +100,7 @@
         <button data-tab="pesquisa">Pesquisa clínica</button>
         <button data-tab="oncogenetica">Oncogenética</button>
         <button data-tab="dor">Controle da dor</button>
+        <button data-tab="distress">Distress psicossocial</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1697,6 +1698,20 @@
         <div id="dxResumo" class="ld-resumo"></div>
         <div id="dxList"></div>
         <div id="dxPaciente"></div>
+      </section>
+
+      <section id="tab-distress" class="tab" hidden>
+        <div class="toolbar">
+          <input id="dtBusca" placeholder="Prontuário">
+          <button id="dtVer">Ver paciente</button>
+          <button id="dtRefresh">Atualizar</button>
+          <button id="dtNova" class="primary">Aplicar o termômetro</button>
+        </div>
+        <p class="muted small">Termômetro de distress (NCCN): nota ≥ 4, pedido de ajuda ou risco de autolesão vão para a revisão da equipe, que encaminha ou registra a conduta. O paciente também responde pelo portal, uma vez por semana. Nova triagem em 14 dias depois de um distress significativo; em 30 nos demais.</p>
+        <div id="dtResumo" class="ld-resumo"></div>
+        <h3>A revisar</h3><div id="dtRevisar"></div>
+        <h3>Encaminhamentos pendentes</h3><div id="dtEnc"></div>
+        <div id="dtPaciente"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

@@ -235,6 +235,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Variante patogênica aparece no cabeçalho do prontuário; indicadores de 12 meses. Ver ADR-115.
 - **Controle da dor oncológica:** plano analgésico pela escada da OMS (horário, resgate, adjuvante e laxante obrigatório com opioide) com a dose diária em equivalente de morfina oral, conversão entre opioides e reavaliação da dor com alertas (acima da meta, 3 ou mais resgates, depressão respiratória).
   - Fila de reavaliação, alertas no cabeçalho do prontuário e indicadores. Ver ADR-116.
+- **Distress psicossocial:** termômetro de distress (NCCN) com a lista de problemas, com a equipe ou pelo portal; o distress significativo passa pela revisão, com os serviços sugeridos (psicologia, serviço social, nutrição, capelania, psiquiatria) e o encaminhamento até o atendimento.
+  - Risco de autolesão pede encaminhamento urgente e aparece no prontuário; indicadores de 30 dias. Ver ADR-117.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
