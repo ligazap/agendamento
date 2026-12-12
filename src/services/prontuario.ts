@@ -21,6 +21,7 @@ import { ultimas as riscosAtuais } from './escalasRisco.js';
 import { ativosDoPaciente as cateteresAtivos } from './cateteres.js';
 import { estudoDoPaciente } from './pesquisaClinica.js';
 import { alertaGenetico } from './oncogenetica.js';
+import { dorDoPaciente } from './dorOncologica.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -246,6 +247,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const cateteres = await cateteresAtivos(db, patientId);
   const pesquisa = await estudoDoPaciente(db, patientId);
   const genetica = await alertaGenetico(db, patientId);
+  const dorAtual = await dorDoPaciente(db, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -266,6 +268,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     cateteres,
     pesquisa_clinica: pesquisa,
     oncogenetica: genetica,
+    dor: dorAtual,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -353,6 +356,12 @@ const TIMELINE_SQL = `
     SELECT ga.assessed_at, 'oncogenetica', 'Triagem de risco hereditário · ' || CASE WHEN cardinality(ga.criteria) > 0 THEN cardinality(ga.criteria) || ' critério(s)' ELSE 'sem critério' END
              || coalesce(' · resultado: ' || replace(ga.result, '_', ' ') || coalesce(' (' || ga.gene || ')', ''), ''), ga.code, ga.status, ga.decline_reason
       FROM genetic_assessments ga WHERE ga.patient_id = $1
+    UNION ALL
+    SELECT pp.started_at, 'dor', 'Plano analgésico · degrau ' || pp.step || ' · ' || pp.mme_day || ' mg/dia de morfina oral (equivalente)', pp.code, pp.status, pp.end_reason
+      FROM pain_plans pp WHERE pp.patient_id = $1
+    UNION ALL
+    SELECT pq.assessed_at, 'dor', 'Dor ' || pq.score || '/10' || CASE WHEN pq.rescues_24h > 0 THEN ' · ' || pq.rescues_24h || ' resgate(s) em 24 h' ELSE '' END, NULL, NULL,
+           nullif(array_to_string(pq.side_effects, ', '), '') FROM pain_assessments pq WHERE pq.patient_id = $1
     UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;

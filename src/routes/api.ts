@@ -73,6 +73,7 @@ import * as er from '../services/escalasRisco.js';
 import * as cvc from '../services/cateteres.js';
 import * as pqc from '../services/pesquisaClinica.js';
 import * as ogn from '../services/oncogenetica.js';
+import * as dor from '../services/dorOncologica.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2007,6 +2008,32 @@ api.post('/genetic-assessments/:id/decline', allow(...OGN), h(async (req, res) =
   const id = uuidParam(req);
   const b = ogn.recusaSchema.parse(req.body);
   res.json(await tx(req, (db) => ogn.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- controle da dor oncológica (ADR-116)
+const DOR = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/pain', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dor.fila(db)));
+}));
+api.get('/pain/patient', allow(...STAFF), h(async (req, res) => {
+  const q = dor.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => dor.doPaciente(db, q)));
+}));
+api.get('/pain/convert', allow(...STAFF), h(async (req, res) => {
+  res.json(dor.converter(dor.conversaoSchema.parse(req.query)));
+}));
+api.post('/pain/plans', allow(...DOR), h(async (req, res) => {
+  const b = dor.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dor.prescrever(db, req.ctx, b)));
+}));
+api.post('/pain/plans/:id/close', allow(...DOR), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dor.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => dor.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
+  const b = dor.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dor.avaliar(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

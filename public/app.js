@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7491,6 +7491,90 @@ $('#ogNova').onclick = run(async () => {
   toast(r.indicado ? `Teste indicado: ${r.criterios.length} critério(s)` : 'Nenhum critério atendido'); ogAberta = r.id; loadGenetics();
 });
 
+// ------------------------------------------------------------------ controle da dor oncológica (ADR-116)
+const DX_DROGAS = [['paracetamol', 'Paracetamol (mg)'], ['dipirona', 'Dipirona (mg)'], ['aine', 'AINE (mg)'], ['codeina_oral', 'Codeína oral (mg)'], ['tramadol_oral', 'Tramadol oral (mg)'],
+  ['morfina_oral', 'Morfina oral (mg)'], ['morfina_parenteral', 'Morfina EV/SC (mg)'], ['oxicodona_oral', 'Oxicodona oral (mg)'], ['hidromorfona_oral', 'Hidromorfona oral (mg)'],
+  ['fentanil_transdermico', 'Fentanil transdérmico (mcg/h)']];
+const DX_OPIOIDES = DX_DROGAS.filter((d) => !['paracetamol', 'dipirona', 'aine'].includes(d[0]));
+const DX_TIPOS = [['nociceptiva_somatica', 'Nociceptiva somática'], ['nociceptiva_visceral', 'Nociceptiva visceral'], ['neuropatica', 'Neuropática'], ['mista', 'Mista'], ['incidental', 'Incidental']];
+const DX_EF = [['constipacao', 'Constipação'], ['nausea', 'Náusea'], ['sonolencia', 'Sonolência'], ['confusao', 'Confusão'], ['mioclonia', 'Mioclonia'], ['prurido', 'Prurido'],
+  ['retencao_urinaria', 'Retenção urinária'], ['depressao_respiratoria', 'Depressão respiratória']];
+const dxPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const dxPlanoTxt = (p) => p.horario.map((h) => `${esc(h.nome)} ${h.dose} ${esc(h.unidade)}${h.droga === 'fentanil_transdermico' ? ' (troca a cada 72 h)' : ` de ${h.intervalo_h}/${h.intervalo_h} h`}`).join(' + ');
+const loadPain = run(async () => {
+  const r = await api('GET', '/pain'), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
+  $('#dxPlano').hidden = $('#dxAval').hidden = !dxPode();
+  $('#dxResumo').innerHTML = `<div><b>${r.contagem.planos_ativos}</b><span>planos ativos · ${r.contagem.com_alerta} com alerta · ${r.contagem.atrasados} reavaliação atrasada</span></div>`
+    + `<div><b>${pc(k.dor_controlada_pct)}</b><span>com dor controlada (última reavaliação em 30 dias)</span></div><div><b>${pc(k.opioide_com_laxante_pct)}</b><span>dos planos com opioide têm laxante</span></div><div><b>${k.avaliacoes_30d}</b><span>reavaliações em 30 dias</span></div>`;
+  $('#dxList').innerHTML = r.pacientes.length ? table([
+    ['Paciente', (x) => `${esc(x.plano.paciente.nome)}<div class="sub">${esc(x.plano.paciente.prontuario)} · ${esc(x.plano.codigo)}</div>`],
+    ['Plano', (x) => `Degrau ${x.plano.degrau} · ${x.plano.mme_dia} mg/dia (morfina oral)<div class="sub">${dxPlanoTxt(x.plano)}</div>`],
+    ['Última dor', (x) => x.ultima ? `<b>${x.ultima.dor}/10</b> · ${mrQuando(x.ultima.em)}${x.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('')}` : '<span class="sub">sem reavaliação</span>'],
+    ['Próxima', (x) => `${x.atrasada ? badge('atrasada') : ''} ${mrQuando(x.proxima)}`],
+    ['', (x) => `<button class="sm" data-dx-ver="${esc(x.plano.paciente.prontuario)}">Abrir</button>`],
+  ], r.pacientes) : '<p class="muted">Nenhum plano analgésico ativo.</p>';
+  document.querySelectorAll('#dxList [data-dx-ver]').forEach((b) => b.onclick = () => { $('#dxBusca').value = b.dataset.dxVer; dxPaciente(); });
+});
+const dxPaciente = run(async () => {
+  const pr = $('#dxBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/pain/patient?prontuario=${encodeURIComponent(pr)}`), p = r.plano;
+  $('#dxPaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} · ${esc(r.paciente.prontuario)}</h3>
+    ${p ? `<p class="small"><b>${esc(p.codigo)}</b> · ${esc(mrNome(DX_TIPOS, p.tipo_dor))} · degrau ${p.degrau} · <b>${p.mme_dia} mg/dia</b> em morfina oral · meta ≤ ${p.meta} · ${esc(p.medico)}<br>
+      Horário: ${dxPlanoTxt(p)}${p.resgate ? `<br>Resgate: ${esc(p.resgate.nome)} ${p.resgate.dose} mg` : ''}${p.adjuvante ? `<br>Adjuvante: ${esc(p.adjuvante)}` : ''}${p.laxante ? `<br>Laxante: ${esc(p.laxante)}` : p.sem_laxante_motivo ? `<br>Sem laxante: ${esc(p.sem_laxante_motivo)}` : ''}${p.antiemetico ? `<br>Antiemético: ${esc(p.antiemetico)}` : ''}</p>
+      ${p.avisos.map((a) => `<p class="small" style="color:#b45309">⚠ ${esc(a)}</p>`).join('')}${dxPode() ? `<div class="toolbar"><button id="dxEncerrar" data-id="${p.id}">Encerrar plano</button></div>` : ''}` : '<p class="small">Sem plano analgésico ativo.</p>'}
+    ${r.avaliacoes.length ? table([
+      ['Data', (a) => mrQuando(a.em)], ['Dor', (a) => `<b>${a.dor}/10</b>${a.local ? `<div class="sub">${esc(a.local)}</div>` : ''}`], ['Resgates 24 h', (a) => a.resgates_24h],
+      ['Efeitos', (a) => esc(a.efeitos.map((x) => mrNome(DX_EF, x)).join(', ') || '—')],
+      ['Alertas', (a) => a.alertas.map((x) => `<div class="sub" style="color:#b42318">${esc(x)}</div>`).join('') || '—'], ['Profissional', (a) => esc(a.profissional)],
+    ], r.avaliacoes) : '<p class="muted small">Nenhuma reavaliação.</p>'}</div>`;
+  if ($('#dxEncerrar')) $('#dxEncerrar').onclick = run(async () => {
+    const f = await ask('Encerrar plano analgésico', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (f) { await api('POST', `/pain/plans/${$('#dxEncerrar').dataset.id}/close`, f); toast('Plano encerrado'); loadPain(); dxPaciente(); }
+  });
+});
+$('#dxRefresh').onclick = () => loadPain();
+$('#dxVer').onclick = () => dxPaciente();
+$('#dxBusca').onkeydown = (e) => { if (e.key === 'Enter') dxPaciente(); };
+$('#dxPlano').onclick = run(async () => {
+  const f = await ask('Plano analgésico', '<p class="small">Até 3 analgésicos de horário. Opioide de horário pede laxante. O novo plano substitui o anterior.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#dxBusca').value.trim() }, { name: 'tipo_dor', label: 'Tipo de dor', options: DX_TIPOS },
+    ...[1, 2, 3].flatMap((n) => [{ name: `d${n}`, label: `Horário ${n}`, options: [['', '—'], ...DX_DROGAS] }, { name: `q${n}`, label: `Dose ${n}`, type: 'number' }, { name: `i${n}`, label: `A cada (h) ${n}`, type: 'number', value: n === 1 ? 6 : '' }]),
+    { name: 'rd', label: 'Resgate', options: [['', '—'], ...DX_DROGAS] }, { name: 'rq', label: 'Dose do resgate', type: 'number' },
+    { name: 'adjuvante', label: 'Adjuvante (opcional)' }, { name: 'laxante', label: 'Laxante' }, { name: 'sem_laxante', label: 'Motivo de não usar laxante (se for o caso)' },
+    { name: 'antiemetico', label: 'Antiemético (opcional)' }, { name: 'meta', label: 'Meta de dor (0 a 6)', type: 'number', value: 3 },
+    { name: 'medico_id', label: 'Médico', options: (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico').map((p) => [p.id, p.nome]) }]);
+  if (!f) return;
+  const op = (v) => v.trim() || undefined;
+  const horario = [1, 2, 3].filter((n) => f[`d${n}`]).map((n) => ({ droga: f[`d${n}`], dose: Number(f[`q${n}`]), intervalo_h: f[`d${n}`] === 'fentanil_transdermico' ? 72 : Number(f[`i${n}`] || 24) }));
+  const r = await api('POST', '/pain/plans', { prontuario: f.prontuario.trim(), tipo_dor: f.tipo_dor, horario, resgate: f.rd ? { droga: f.rd, dose: Number(f.rq) } : undefined,
+    adjuvante: op(f.adjuvante), laxante: op(f.laxante), sem_laxante_motivo: op(f.sem_laxante), antiemetico: op(f.antiemetico), meta: Number(f.meta || 3), medico_id: f.medico_id });
+  toast(`Plano ${r.codigo}: ${r.mme_dia} mg/dia de morfina oral${r.substituiu ? ` (substitui ${r.substituiu})` : ''}`); r.avisos.forEach((a) => toast(a));
+  $('#dxBusca').value = f.prontuario.trim(); loadPain(); dxPaciente();
+});
+$('#dxAval').onclick = run(async () => {
+  const f = await ask('Reavaliar a dor', '', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#dxBusca').value.trim() }, { name: 'dor', label: 'Dor agora (0 a 10)', type: 'number', required: true },
+    { name: 'resgates', label: 'Resgates nas últimas 24 h', type: 'number', value: 0 }, { name: 'efeitos', label: 'Efeitos adversos', type: 'checks', options: DX_EF, value: [] },
+    { name: 'local', label: 'Local da dor (opcional)' },
+    { name: 'profissional_id', label: 'Profissional', options: (state.catalog?.profissionais ?? []).filter((p) => ['enfermeiro', 'medico'].includes(p.categoria)).map((p) => [p.id, p.nome]) },
+    { name: 'observacao', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  const r = await api('POST', '/pain/assessments', { prontuario: f.prontuario.trim(), dor: Number(f.dor), resgates_24h: Number(f.resgates || 0), efeitos: f.efeitos,
+    local: f.local.trim() || undefined, profissional_id: f.profissional_id, observacao: f.observacao.trim() || undefined });
+  toast(`Dor ${r.dor}/10 registrada`); r.alertas.forEach((a) => toast(a));
+  $('#dxBusca').value = f.prontuario.trim(); loadPain(); dxPaciente();
+});
+$('#dxConv').onclick = run(async () => {
+  const f = await ask('Conversão de opioides', '<p class="small">Dose diária em equivalente de morfina oral (CDC 2022), com redução pela tolerância cruzada incompleta. Metadona não entra: fale com a equipe de dor.</p>', [
+    { name: 'de', label: 'Opioide atual', options: DX_OPIOIDES }, { name: 'dose', label: 'Dose por tomada (mg ou mcg/h)', type: 'number', required: true },
+    { name: 'intervalo_h', label: 'A cada (h)', type: 'number', value: 12 }, { name: 'para', label: 'Opioide novo', options: DX_OPIOIDES },
+    { name: 'intervalo_para_h', label: 'Novo intervalo (h)', type: 'number', value: 12 }, { name: 'reducao', label: 'Redução (%)', type: 'number', value: 25 }]);
+  if (!f) return;
+  const c = await api('GET', `/pain/convert?${new URLSearchParams({ de: f.de, dose: f.dose, intervalo_h: f.intervalo_h || 24, para: f.para, intervalo_para_h: f.intervalo_para_h || 12, reducao: f.reducao || 0 })}`);
+  await ask('Resultado da conversão', `<p>${c.mme_dia} mg/dia em morfina oral, menos ${c.reducao_pct}%:</p><p><b>${esc(c.droga)}: ${c.mcg_h !== null ? `${c.mcg_h} mcg/h (troca a cada 72 h)` : `${c.dose_dia} mg/dia = ${c.por_tomada} mg a cada ${c.intervalo_h} h`}</b></p>
+    <p class="small">Resgate: ${esc(c.resgate.droga)} de ${c.resgate.min} a ${c.resgate.max} mg. Confira com o médico antes de prescrever.</p>`, []);
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8278,7 +8362,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -8291,7 +8375,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([

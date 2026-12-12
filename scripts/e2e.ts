@@ -7804,6 +7804,61 @@ async function main() {
       check('auditoria (triagem, encaminhamento, aconselhamento, resultado, recusa) e isolamento (RLS)',
             ['triagem', 'encaminhamento', 'aconselhamento', 'resultado', 'recusa'].every((x) => ogAud.includes(x)) && ogRls === 0, { ogAud, ogRls });
     })();
+
+    await (async () => {
+      section('98zzi. Controle da dor oncológica: plano pela escada da OMS, equivalente de morfina, conversão de opioides, reavaliação e alertas');
+      await ptPac('Dora Dor Lima', null, 'DX-E2E-A', '1958-03-03');
+      const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+      const pl = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/pain/plans', { prontuario: 'DX-E2E-A', tipo_dor: 'nociceptiva_somatica', medico_id: MED, ...b });
+      const mor = { droga: 'morfina_oral', dose: 10, intervalo_h: 4 }, dip = { droga: 'dipirona', dose: 1000, intervalo_h: 6 };
+      check('prescrição: faturamento 403; enfermeiro não prescreve; opioide fraco + forte; opioide sem laxante; fentanil fora de 72 h',
+            (await pl({ horario: [dip] }, 'faturamento')).status === 403 && (await pl({ horario: [dip], medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO'
+            && (await pl({ horario: [mor, { droga: 'tramadol_oral', dose: 50, intervalo_h: 6 }], laxante: 'Lactulose' })).body?.erro?.codigo === 'OPIOIDES_DUPLOS'
+            && (await pl({ horario: [mor] })).body?.erro?.codigo === 'SEM_LAXANTE'
+            && (await pl({ horario: [{ droga: 'fentanil_transdermico', dose: 25, intervalo_h: 24 }], laxante: 'Lactulose' })).body?.erro?.codigo === 'INTERVALO');
+      const p1 = await pl({ horario: [mor, dip], resgate: { droga: 'morfina_oral', dose: 10 }, laxante: 'Lactulose 10 mL 12/12 h' });
+      check('morfina oral 10 mg de 4/4 h + dipirona: degrau 3, 60 mg/dia de morfina oral, sem avisos', p1.status === 201 && /^DOR-\d{4}-\d{6}$/.test(p1.body.codigo)
+            && p1.body.degrau === 3 && p1.body.mme_dia === 60 && p1.body.avisos.length === 0 && p1.body.substituiu === null, p1.body);
+      const p2 = await pl({ tipo_dor: 'neuropatica', horario: [{ droga: 'morfina_oral', dose: 30, intervalo_h: 12 }], resgate: { droga: 'morfina_oral', dose: 20 }, laxante: 'Lactulose' });
+      const pac = (await call('recepcao', 'GET', '/api/v1/pain/patient?prontuario=dx-e2e-a')).body;
+      check('novo plano substitui o ativo; avisos de neuropática sem adjuvante e de resgate fora de 10 a 20%', p2.body.substituiu === p1.body.codigo && p2.body.mme_dia === 60
+            && p2.body.avisos.some((x: string) => x.includes('neuropática')) && p2.body.avisos.some((x: string) => x.startsWith('Resgate de 20 mg'))
+            && pac.plano?.codigo === p2.body.codigo && pac.planos_anteriores[0]?.fim?.motivo === `Substituído pelo plano ${p2.body.codigo}`, p2.body.avisos);
+      const cv = (await call('faturamento', 'GET', '/api/v1/pain/convert?de=morfina_oral&dose=10&intervalo_h=4&para=oxicodona_oral&intervalo_para_h=12')).body;
+      const cf = (await call('recepcao', 'GET', '/api/v1/pain/convert?de=morfina_oral&dose=30&intervalo_h=12&para=fentanil_transdermico&reducao=0')).body;
+      const cn0 = await call('recepcao', 'GET', '/api/v1/pain/convert?de=morfina_oral&dose=10&para=dipirona');
+      check('conversão: morfina 60 mg/dia → oxicodona 30 mg/dia (15 mg de 12/12 h, redução de 25%); → fentanil 25 mcg/h; não opioide 422',
+            cv.mme_dia === 60 && cv.dose_dia === 30 && cv.por_tomada === 15 && cv.resgate.min === 3 && cf.mcg_h === 25 && cf.intervalo_h === 72
+            && cn0.body?.erro?.codigo === 'NAO_OPIOIDE', { cv, cf });
+      const av = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/pain/assessments', { prontuario: 'DX-E2E-A', profissional_id: ENF, ...b });
+      const ruim = await av({ dor: 3, profissional_id: FARM });
+      const a1 = await av({ dor: 6, resgates_24h: 3, efeitos: ['constipacao', 'sonolencia'], local: 'Coluna lombar' });
+      const hrs = (new Date(a1.body.proxima).getTime() - new Date(a1.body.em).getTime()) / 3_600_000;
+      check('reavaliação: farmacêutico não reavalia; dor 6 acima da meta 3 e 3 resgates: dois alertas e nova reavaliação em 24 h',
+            ruim.body?.erro?.codigo === 'PROFISSIONAL_INVALIDO' && a1.status === 201 && a1.body.alertas.length === 2
+            && a1.body.alertas[0] === 'Dor não controlada (6/10, meta ≤ 3)' && a1.body.alertas[1].startsWith('3 resgates') && hrs === 24, a1.body);
+      const fila = (await call('faturamento', 'GET', '/api/v1/pain')).body;
+      const nafila = fila.pacientes.find((x: any) => x.plano.paciente.prontuario === 'DX-E2E-A');
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=DX-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=DX-E2E-A&tipo=dor')).body?.eventos ?? [];
+      check('fila com o paciente e os alertas; indicadores; resumo e linha do tempo do prontuário', nafila?.alertas.length === 2 && fila.contagem.com_alerta >= 1
+            && fila.indicadores.opioide_com_laxante_pct === 100 && fila.indicadores.avaliacoes_30d >= 1 && rec.dor?.plano?.mme_dia === 60
+            && rec.dor.alertas.length === 2 && rec.dor.ultima?.dor === 6 && tl.length === 3, { i: fila.indicadores, d: rec.dor, tl: tl.length });
+      const fim = await call('recepcao', 'POST', `/api/v1/pain/plans/${p2.body.id}/close`, { motivo: 'Dor controlada com radioterapia' });
+      const fim2 = await call('recepcao', 'POST', `/api/v1/pain/plans/${p2.body.id}/close`, { motivo: 'De novo' });
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE pain_plans SET goal = 5 WHERE id = '${p2.body.id}'`, `UPDATE pain_assessments SET score = 0 WHERE id = '${a1.body.id}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('encerrar; encerrado de novo 409; o banco trava plano e reavaliação', fim.body.situacao === 'encerrado' && fim2.status === 409
+            && fim2.body?.erro?.codigo === 'PLANO_ENCERRADO' && trava[0].includes('não pode ser alterado') && /não pode ser alterada|permission denied/.test(trava[1]), trava);
+      const dxAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'pain_plan'`)).map((e: any) => e.action);
+      const dxRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM pain_plans) + (SELECT count(*) FROM pain_assessments) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (prescrição, encerramento, reavaliação) e isolamento (RLS)', ['prescricao', 'encerramento', 'reavaliacao'].every((x) => dxAud.includes(x)) && dxRls === 0, { dxAud, dxRls });
+    })();
   }
 
 

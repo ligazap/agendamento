@@ -281,6 +281,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Em produção, definir com a coordenação de pesquisa quem faz a triagem e o registro; ligar as visitas do estudo à agenda
 - [x] Oncogenética: triagem com critérios, encaminhamento, aconselhamento, resultado e alerta no prontuário → [[ADR-115 Oncogenética]]
 - [ ] Em produção, revisar os critérios com o serviço de genética; triagem pelo questionário pré-consulta
+- [x] Controle da dor oncológica: plano pela escada da OMS, equivalente de morfina, conversão de opioides, reavaliação e alertas → [[ADR-116 Controle da dor oncológica]]
+- [ ] Em produção, validar fatores e regras com a equipe de dor e a farmácia; ligar o plano à prescrição e o resgate à checagem de enfermagem
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos
