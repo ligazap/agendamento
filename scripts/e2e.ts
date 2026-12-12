@@ -7250,6 +7250,85 @@ async function main() {
       check('auditoria (criação, pauta, abertura, decisão, encerramento, execução, cancelamento) e isolamento (RLS)',
             ['criacao', 'pauta', 'abertura', 'decisao', 'encerramento', 'execucao', 'cancelamento'].every((x) => rdAud.includes(x)) && rdRls === 0, { rdAud, rdRls });
     })();
+
+    await (async () => {
+      section('98zza. Estadiamento e RHC: ficha a partir do laudo, TNM, sugestão do tratamento, fechamento, indicadores e exportação');
+      const rcA = await ptPac('Vera Registro Santos', null, 'RC-E2E-A', '1957-05-05');
+      const rcB = await ptPac('Wagner Registro Lima', null, 'RC-E2E-B', '1949-06-06');
+      const [dx] = await q1(`SELECT to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date - 40, 'YYYY-MM-DD') AS d`);
+      const dxDia = dx.d as string;
+      await q1(`INSERT INTO pathology_exams (tenant_id, code, patient_id, exam_kind, specimen, site, collected_at, lab, status, result_on, diagnosis, malignant, morphology, starts_treatment_clock, created_by)
+                VALUES ($1, 'AP-E2E-RC0001', $2, 'histopatologico', 'biopsia', 'mama esquerda', now() - interval '50 days', 'Lab e2e', 'laudado', $3::date,
+                        'Carcinoma ductal invasivo', true, '8500/3', true, 'e2e')`, [T1, rcA, dxDia]);
+      await q1(`INSERT INTO pathology_exams (tenant_id, code, patient_id, exam_kind, specimen, site, collected_at, lab, status, result_on, diagnosis, malignant, created_by)
+                VALUES ($1, 'AP-E2E-RC0002', $2, 'histopatologico', 'biopsia', 'pulmão', now() - interval '50 days', 'Lab e2e', 'laudado', $3::date, 'Benigno', false, 'e2e')`, [T1, rcB, dxDia]);
+      const [rcCad] = await q1(`SELECT id, room_id FROM chairs WHERE tenant_id = $1 ORDER BY id LIMIT 1`, [T1]);
+      await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by)
+                VALUES ($1, next_protocol(), 'medicacao', 'infusao', 'realizado', $2, '70000000-0000-4000-8000-000000000030', $3, $4,
+                        ($5::date + 20 + time '13:00') AT TIME ZONE 'America/Sao_Paulo', ($5::date + 20 + time '15:00') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e')`,
+                [T1, rcA, rcCad.room_id, rcCad.id, dxDia]);
+      const nova = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/cancer-cases', b);
+      check('permissões e validação: farmácia 403; topografia C50 → 400; cT T9 → 400; morfologia 850/3 → 400',
+            (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50.4' }, 'farmacia')).status === 403
+            && (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50' })).status === 400
+            && (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50.4', ct: 'T9' })).status === 400
+            && (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50.4', morfologia: '850/3' })).status === 400);
+      check('laudo: de outro paciente → 422; benigno → 422; sem exame e sem data → 422',
+            (await nova({ prontuario: 'RC-E2E-B', exame_patologia: 'AP-E2E-RC0001', topografia: 'C34.1' })).body?.erro?.codigo === 'EXAME_DE_OUTRO_PACIENTE'
+            && (await nova({ prontuario: 'RC-E2E-B', exame_patologia: 'AP-E2E-RC0002', topografia: 'C34.1' })).body?.erro?.codigo === 'EXAME_SEM_MALIGNIDADE'
+            && (await nova({ prontuario: 'RC-E2E-B', topografia: 'C34.1', base_diagnostico: 'imagem' })).body?.erro?.codigo === 'SEM_DATA_DIAGNOSTICO');
+      const fA = await nova({ prontuario: 'rc-e2e-a', exame_patologia: 'ap-e2e-rc0001', topografia: 'c50.4', lateralidade: 'esquerda', ct: 't2', cn: 'n1', cm: 'm0' });
+      const A = fA.body;
+      check('ficha a partir do laudo: data, base e morfologia do exame; TNM normalizado; sugestão do 1º tratamento pela agenda (quimio 20 dias depois); pendências',
+            fA.status === 201 && /^RHC-\d{4}-\d{5}$/.test(A.codigo) && A.data_diagnostico === dxDia && A.base_diagnostico === 'histologia_primario' && A.morfologia === '8500/3'
+            && A.topografia === 'C50.4' && A.tnm.ct === 'T2' && A.tnm.cn === 'N1' && A.tnm.edicao === 8 && A.sugestao_tratamento?.tipo === 'quimioterapia'
+            && A.pendencias.falta.includes('grupo do estadiamento') && A.pendencias.convem.includes('ECOG'), A);
+      check('um tumor primário por topografia: C50.1 do mesmo paciente → 409',
+            (await nova({ prontuario: 'RC-E2E-A', topografia: 'C50.1', data_diagnostico: dxDia, base_diagnostico: 'clinica' })).body?.erro?.codigo === 'JA_REGISTRADO');
+      const ed = (id: string, b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'PATCH', `/api/v1/cancer-cases/${id}`, b);
+      const fecha = (id: string) => call('recepcao', 'POST', `/api/v1/cancer-cases/${id}/close`);
+      const incompleta = await fecha(A.id);
+      const antes = await ed(A.id, { tratamento_data: '2000-01-01' });
+      const misto = await ed(A.id, { tratamento_tipos: ['nenhum', 'cirurgia'] });
+      const e1 = await ed(A.id, { chegada: 'diagnostico_sem_tratamento', grupo: 'IIA', ecog: 1, tratamento_data: A.sugestao_tratamento.data, tratamento_tipos: ['quimioterapia'],
+                                  estado_final: 'remissao_parcial', primeira_consulta: dxDia });
+      check('fechar incompleta → 422 com o que falta; tratamento muito antes do diagnóstico e "nenhum" com cirurgia → 422; completa: 20 dias, no prazo de 60',
+            incompleta.body?.erro?.codigo === 'FICHA_INCOMPLETA' && incompleta.body.erro.mensagem.includes('grupo do estadiamento')
+            && antes.body?.erro?.codigo === 'TRATAMENTO_ANTES_DO_DIAGNOSTICO' && misto.body?.erro?.codigo === 'TRATAMENTO_INCOERENTE'
+            && e1.status === 200 && e1.body.pendencias.falta.length === 0 && e1.body.tratamento.dias_do_diagnostico === 20 && e1.body.tratamento.no_prazo_60 === true, e1.body);
+      const f1 = await fecha(A.id);
+      const ed409 = (await ed(A.id, { ecog: 2 })).body?.erro?.codigo;
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE cancer_cases SET stage_group = 'IV' WHERE id = $1`, [A.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      const reab = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/cancer-cases/${A.id}/reopen`, { motivo: 'Revisão do estadiamento patológico' });
+      const r403 = await reab('recepcao'), r1 = await reab('admin');
+      check('fechada: editar → 409; o banco recusa; reabrir só o admin, com motivo; fecha de novo',
+            f1.body.situacao === 'fechada' && ed409 === 'FICHA_FECHADA' && trava.includes('não pode ser alterada')
+            && r403.status === 403 && r1.body.situacao === 'aberta' && r1.body.reabertura.includes('Revisão') && (await fecha(A.id)).body.situacao === 'fechada', trava);
+      const fB = await nova({ prontuario: 'RC-E2E-B', topografia: 'C34.1', data_diagnostico: dxDia, base_diagnostico: 'imagem', chegada: 'sem_diagnostico', grupo: 'IV',
+                              ecog: 3, sem_tratamento_motivo: 'Sem condições clínicas; cuidados paliativos exclusivos', estado_final: 'suporte' });
+      check('sem tratamento: o motivo substitui a data; fecha', fB.status === 201 && fB.body.pendencias.falta.length === 0 && (await fecha(fB.body.id)).body.situacao === 'fechada');
+      const ano = dxDia.slice(0, 4);
+      const ind = (await call('faturamento', 'GET', `/api/v1/cancer-cases/indicators?ano=${ano}`)).body;
+      check('indicadores do ano: estádio (II e IV), inicial 50%, mediana de 20 dias, 100% em até 60, ECOG 100%, completas 100%',
+            ind.fichas === 2 && ind.fechadas === 2 && ind.por_estadio.II === 1 && ind.por_estadio.IV === 1 && ind.inicial_pct === 50 && ind.tratamento.mediana_dias === 20
+            && ind.tratamento.ate_60_dias_pct === 100 && ind.ecog_pct === 100 && ind.completas_pct === 100 && ind.topografias.length === 2, ind);
+      const csv = await fetch(`${BASE}/api/v1/cancer-cases/export?ano=${ano}`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }), csvT = await csv.text();
+      check('exportação CSV das fechadas (faturamento 403)', csv.status === 200 && csvT.trim().split('\r\n').length === 3 && csvT.includes('C50.4') && csvT.includes('8500/3')
+            && csvT.includes('IIA') && csvT.includes('quimioterapia') && (await fetch(`${BASE}/api/v1/cancer-cases/export?ano=${ano}`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } })).status === 403);
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=RC-E2E-A&tipo=diagnostico_cancer')).body.eventos;
+      const lst = (await call('recepcao', 'GET', `/api/v1/cancer-cases?ano=${ano}&busca=C50`)).body.fichas;
+      check('prontuário: o diagnóstico com o estádio na linha do tempo; busca pela topografia', tl.length === 1 && tl[0].titulo.includes('C50.4') && tl[0].titulo.includes('estádio IIA')
+            && lst.length === 1 && lst[0].id === A.id, tl);
+      const rcAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'cancer_case' OR (entity = 'relatorio' AND entity_id = 'rhc')`)).map((e: any) => e.action);
+      const rcRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT count(*)::int AS n FROM cancer_cases`); await c.query('ROLLBACK'); return r.rows[0].n; } finally { c.release(); } })();
+      check('auditoria (criação, alteração, fechamento, reabertura, exportação) e isolamento (RLS)',
+            ['criacao', 'alteracao', 'fechamento', 'reabertura', 'exportacao'].every((x) => rcAud.includes(x)) && rcRls === 0, { rcAud, rcRls });
+    })();
   }
 
 

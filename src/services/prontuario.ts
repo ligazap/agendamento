@@ -300,6 +300,10 @@ const TIMELINE_SQL = `
     SELECT rr.called_at, 'sos', 'Código ' || rr.color || ' · ' || rr.location, rr.code, coalesce(rr.outcome, 'aberto'), rr.reason
       FROM rapid_response_calls rr WHERE rr.patient_id = $1
     UNION ALL
+    SELECT cc.diagnosis_date::timestamptz, 'diagnostico_cancer', 'Diagnóstico de câncer · ' || cc.topography || coalesce(' · ' || cc.morphology, '')
+             || coalesce(' · estádio ' || cc.stage_group, ''), cc.code, cc.status, NULL
+      FROM cancer_cases cc WHERE cc.patient_id = $1
+    UNION ALL
     SELECT tc.decided_at, 'reuniao_multidisciplinar', 'Reunião multidisciplinar · ' || tc.decision, tb.code, CASE WHEN tc.implemented_at IS NULL THEN 'a_executar' ELSE 'executada' END,
            left(tc.decision_detail, 160)
       FROM tumor_board_cases tc JOIN tumor_boards tb ON tb.id = tc.board_id WHERE tc.patient_id = $1 AND tc.status = 'discutido'

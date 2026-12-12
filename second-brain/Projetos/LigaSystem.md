@@ -265,6 +265,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Em produção, definir quem cuida da aba Faltosos e o roteiro da ligação; combinar com o LigaZap a mensagem ao faltoso (evento appointment.no_show)
 - [x] Reunião multidisciplinar: pauta, quórum, conduta com divergência, execução acompanhada, ata e linha do tempo → [[ADR-107 Reunião multidisciplinar]]
 - [ ] Em produção, cadastrar as reuniões fixas (por tipo de tumor) e definir quem secretaria; conferir a especialidade dos médicos no cadastro (o quórum usa)
+- [x] Estadiamento e RHC: ficha por tumor primário (CID-O-3, TNM, ECOG, 1º tratamento), fechamento, indicadores e CSV → [[ADR-108 Estadiamento e RHC]]
+- [ ] Em produção, definir quem registra o RHC e o prazo de fechamento; confirmar com o INCA o leiaute de importação do SisRHC
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos

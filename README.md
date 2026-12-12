@@ -216,6 +216,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Reunião multidisciplinar (tumor board):** pauta dos casos, participantes congelados ao abrir (ao menos 3, com 2 médicos de especialidades diferentes), conduta com consenso ou divergência registrada.
   - Casos não discutidos ficam adiados; a ata sai para imprimir e a conduta entra na linha do tempo do prontuário.
   - A conduta fica "a executar" até alguém registrar a execução; depois de 14 dias, aparece atrasada. Ver ADR-107.
+- **Estadiamento e Registro Hospitalar de Câncer:** uma ficha por tumor primário, com topografia e morfologia CID-O-3, base do diagnóstico, situação na chegada, TNM e grupo, ECOG, primeiro tratamento (sugerido pela agenda) e o estado da doença ao fim dele.
+  - Partindo do laudo de patologia, a ficha herda a data, a base e a morfologia; fechada, não muda (só o admin reabre).
+  - Indicadores do ano (estádio, dias até o tratamento, completude) e CSV das fichas fechadas. Ver ADR-108.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

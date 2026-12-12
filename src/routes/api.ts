@@ -65,6 +65,7 @@ import * as rlm from '../services/relatorioMedico.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
 import * as rmd from '../services/reuniaoMultidisciplinar.js';
+import * as rhc from '../services/rhc.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1708,6 +1709,45 @@ api.post('/tumor-board-cases/:id/implementation', allow(...STAFF), h(async (req,
   const id = uuidParam(req);
   const b = rmd.execucaoSchema.parse(req.body);
   res.json(await tx(req, (db) => rmd.executar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- estadiamento e RHC (ADR-108)
+const RHC = ['recepcao', 'admin'] as const;
+api.get('/cancer-cases', allow(...STAFF), h(async (req, res) => {
+  const q = rhc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rhc.listar(db, req.ctx, q)));
+}));
+api.get('/cancer-cases/indicators', allow(...STAFF), h(async (req, res) => {
+  const q = rhc.anoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rhc.indicadores(db, req.ctx, q)));
+}));
+api.get('/cancer-cases/export', allow(...RHC), h(async (req, res) => {
+  const q = rhc.anoSchema.parse(req.query);
+  const out = await tx(req, (db) => rhc.exportar(db, req.ctx, q));
+  res.set('content-type', 'text/csv; charset=utf-8').set('content-disposition', `attachment; filename="${out.nome}"`)
+     .set('cache-control', 'no-store').set('x-total-linhas', String(out.linhas)).send(out.csv);
+}));
+api.post('/cancer-cases', allow(...RHC), h(async (req, res) => {
+  const b = rhc.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rhc.criar(db, req.ctx, b)));
+}));
+api.get('/cancer-cases/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rhc.ver(db, req.ctx, id)));
+}));
+api.patch('/cancer-cases/:id', allow(...RHC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rhc.alterarSchema.parse(req.body);
+  res.json(await tx(req, (db) => rhc.alterar(db, req.ctx, id, b)));
+}));
+api.post('/cancer-cases/:id/close', allow(...RHC), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rhc.fechar(db, req.ctx, id)));
+}));
+api.post('/cancer-cases/:id/reopen', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rhc.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rhc.reabrir(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

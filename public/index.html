@@ -91,6 +91,7 @@
         <button data-tab="sintomas">Sintomas</button>
         <button data-tab="faltosos">Faltosos</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
+        <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1568,6 +1569,20 @@
         <div id="rdDetalhe"></div>
         <h3 class="mn-h">Condutas a executar</h3>
         <div id="rdPendentes"></div>
+      </section>
+
+      <section id="tab-rhc" class="tab" hidden>
+        <div class="toolbar">
+          <select id="rhAno"></select>
+          <select id="rhSituacao"><option value="todas">Todas as fichas</option><option value="aberta">Abertas</option><option value="fechada">Fechadas</option></select>
+          <input id="rhBusca" placeholder="Prontuário, código ou topografia">
+          <button id="rhRefresh">Atualizar</button>
+          <button id="rhNova" class="primary">Nova ficha</button>
+          <button id="rhExport">Exportar CSV (fechadas)</button>
+        </div>
+        <p class="muted small">Uma ficha por tumor primário: topografia e morfologia (CID-O-3), base do diagnóstico, situação na chegada, TNM e grupo, ECOG, primeiro tratamento e estado da doença ao fim dele. A agenda sugere o primeiro tratamento. A ficha fechada não muda; só o admin reabre, com motivo.</p>
+        <div id="rhResumo" class="ld-resumo"></div>
+        <div id="rhList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

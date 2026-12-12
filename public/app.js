@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -6775,6 +6775,93 @@ $('#rdNova').onclick = run(async () => {
 $('#rdRefresh').onclick = () => loadBoards();
 $('#rdSituacao').onchange = () => { rdAberta = null; loadBoards(); };
 
+// ------------------------------------------------------------------ estadiamento e RHC (ADR-108)
+const RH_BASE = [['histologia_primario', 'Histologia do tumor primário'], ['histologia_metastase', 'Histologia da metástase'], ['citologia', 'Citologia'],
+  ['imagem', 'Exame de imagem'], ['marcador', 'Marcador tumoral'], ['clinica', 'Clínica'], ['autopsia', 'Autópsia']];
+const RH_CHEG = [['', '—'], ['sem_diagnostico', 'Sem diagnóstico e sem tratamento'], ['diagnostico_sem_tratamento', 'Com diagnóstico, sem tratamento'], ['diagnostico_com_tratamento', 'Com diagnóstico e com tratamento']];
+const RH_LAT = [['', '—'], ['direita', 'Direita'], ['esquerda', 'Esquerda'], ['bilateral', 'Bilateral'], ['nao_se_aplica', 'Não se aplica']];
+const RH_GRUPO = ['', '0', 'I', 'IA', 'IB', 'IC', 'II', 'IIA', 'IIB', 'IIC', 'III', 'IIIA', 'IIIB', 'IIIC', 'IV', 'IVA', 'IVB', 'IVC', 'nao_se_aplica', 'desconhecido'].map((g) => [g, g === '' ? '—' : g === 'nao_se_aplica' ? 'Não se aplica' : g === 'desconhecido' ? 'Desconhecido' : g]);
+const RH_TRAT = [['cirurgia', 'Cirurgia'], ['quimioterapia', 'Quimioterapia'], ['radioterapia', 'Radioterapia'], ['hormonioterapia', 'Hormonioterapia'], ['imunoterapia', 'Imunoterapia'], ['transplante', 'Transplante'], ['nenhum', 'Nenhum'], ['outro', 'Outro']];
+const RH_EST = [['', '—'], ['sem_evidencia', 'Sem evidência da doença'], ['remissao_parcial', 'Remissão parcial'], ['doenca_estavel', 'Doença estável'], ['progressao', 'Em progressão'], ['suporte', 'Suporte terapêutico'], ['obito', 'Óbito'], ['nao_se_aplica', 'Não se aplica']];
+const rhPode = () => ['recepcao', 'admin'].includes(state.me?.papel);
+const rhNome = (l, k) => (l.find((x) => x[0] === k) || [k, k ?? '—'])[1];
+function rhAnos() {
+  if ($('#rhAno').options.length) return;
+  const y = Number(today().slice(0, 4));
+  $('#rhAno').innerHTML = [y, y - 1, y - 2, y - 3].map((a) => `<option value="${a}">${a}</option>`).join('');
+}
+const loadCancerCases = run(async () => {
+  rhAnos();
+  const ano = $('#rhAno').value, qs = new URLSearchParams({ ano, situacao: $('#rhSituacao').value });
+  if ($('#rhBusca').value.trim()) qs.set('busca', $('#rhBusca').value.trim());
+  const [r, k] = await Promise.all([api('GET', `/cancer-cases?${qs}`), api('GET', `/cancer-cases/indicators?ano=${ano}`)]);
+  $('#rhNova').hidden = $('#rhExport').hidden = !rhPode();
+  const est = ['0', 'I', 'II', 'III', 'IV'].map((g) => `${g}: ${k.por_estadio[g] ?? 0}`).join(' · ');
+  $('#rhResumo').innerHTML = `<div><b>${k.fichas}</b><span>fichas em ${k.ano} (${k.fechadas} fechadas)</span></div><div><b>${k.completas_pct ?? '-'}${k.completas_pct === null ? '' : '%'}</b><span>completas</span></div><div><b>${k.inicial_pct ?? '-'}${k.inicial_pct === null ? '' : '%'}</b><span>estádio inicial (0–II) · ${esc(est)}</span></div><div><b>${k.tratamento.mediana_dias ?? '-'}</b><span>dias (mediana) do diagnóstico ao tratamento · ${k.tratamento.ate_60_dias_pct ?? '-'}% em até 60</span></div><div><b>${k.ecog_pct ?? '-'}${k.ecog_pct === null ? '' : '%'}</b><span>com ECOG</span></div>`;
+  $('#rhList').innerHTML = r.fichas.length ? table([
+    ['Paciente', (f) => `${esc(f.paciente.nome)}<div class="sub">${esc(f.paciente.prontuario)} · ${esc(f.codigo)}</div>`],
+    ['Tumor', (f) => `<b>${esc(f.topografia)}</b>${f.morfologia ? ` · ${esc(f.morfologia)}` : ''}${f.lateralidade && f.lateralidade !== 'nao_se_aplica' ? ` · ${esc(f.lateralidade)}` : ''}<div class="sub">diagnóstico ${esc(f.data_diagnostico.split('-').reverse().join('/'))} · ${esc(rhNome(RH_BASE, f.base_diagnostico))}</div>`],
+    ['Estadiamento', (f) => `${f.grupo ? `<b>${esc(rhNome(RH_GRUPO, f.grupo))}</b>` : '—'}<div class="sub">${esc(['ct', 'cn', 'cm'].map((x) => f.tnm[x]).filter(Boolean).join(' ') || '')}${f.tnm.pt ? ` · p${esc([f.tnm.pt, f.tnm.pn, f.tnm.pm].filter(Boolean).join(' '))}` : ''}${f.ecog !== null ? ` · ECOG ${f.ecog}` : ''}</div>`],
+    ['1º tratamento', (f) => f.tratamento.data ? `${esc(f.tratamento.data.split('-').reverse().join('/'))} · ${esc(f.tratamento.tipos.join(', '))}<div class="sub">${f.tratamento.dias_do_diagnostico} dia(s) do diagnóstico${f.tratamento.no_prazo_60 ? '' : ' · <b style="color:#b42318">acima de 60</b>'}</div>`
+      : f.tratamento.sem_tratamento_motivo ? `sem tratamento<div class="sub">${esc(f.tratamento.sem_tratamento_motivo)}</div>` : f.sugestao_tratamento ? `<span class="sub">sugestão: ${esc(f.sugestao_tratamento.tipo)} em ${esc(f.sugestao_tratamento.data.split('-').reverse().join('/'))}</span>` : '—'],
+    ['Ficha', (f) => `${badge(f.situacao)}${f.pendencias.falta.length ? `<div class="sub">falta: ${esc(f.pendencias.falta.join('; '))}</div>` : ''}${f.pendencias.convem.length ? `<div class="sub">convém: ${esc(f.pendencias.convem.join(', '))}</div>` : ''}`],
+    ['', (f) => rhPode() ? (f.situacao === 'aberta' ? `<button class="sm" data-rh-ed="${f.id}">Editar</button> <button class="sm" data-rh-fe="${f.id}"${f.pendencias.falta.length ? ' disabled' : ''}>Fechar</button>`
+      : state.me?.papel === 'admin' ? `<button class="sm" data-rh-re="${f.id}">Reabrir</button>` : '') : ''],
+  ], r.fichas) : '<p class="muted">Nenhuma ficha.</p>';
+  const achar = (id) => r.fichas.find((f) => f.id === id);
+  document.querySelectorAll('#rhList [data-rh-ed]').forEach((b) => b.onclick = run(async () => rhEditar(achar(b.dataset.rhEd))));
+  document.querySelectorAll('#rhList [data-rh-fe]').forEach((b) => b.onclick = run(async () => {
+    if (!confirm('Fechar a ficha? Depois disso, só o admin reabre, com motivo.')) return;
+    await api('POST', `/cancer-cases/${b.dataset.rhFe}/close`); toast('Ficha fechada'); loadCancerCases();
+  }));
+  document.querySelectorAll('#rhList [data-rh-re]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Reabrir ficha', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (f) { await api('POST', `/cancer-cases/${b.dataset.rhRe}/reopen`, f); toast('Ficha reaberta'); loadCancerCases(); }
+  }));
+});
+const rhCampos = (f = {}) => [
+  { name: 'lateralidade', label: 'Lateralidade', options: RH_LAT, value: f.lateralidade ?? '' },
+  { name: 'primeira_consulta', label: 'Primeira consulta no hospital', type: 'date', value: f.primeira_consulta ?? '' },
+  { name: 'chegada', label: 'Situação na chegada', options: RH_CHEG, value: f.chegada ?? '' },
+  { name: 'ct', label: 'cT (ex.: T2)', value: f.tnm?.ct ?? '' }, { name: 'cn', label: 'cN (ex.: N1)', value: f.tnm?.cn ?? '' }, { name: 'cm', label: 'cM (ex.: M0)', value: f.tnm?.cm ?? '' },
+  { name: 'pt', label: 'pT (opcional)', value: f.tnm?.pt ?? '' }, { name: 'pn', label: 'pN (opcional)', value: f.tnm?.pn ?? '' }, { name: 'pm', label: 'pM (opcional)', value: f.tnm?.pm ?? '' },
+  { name: 'grupo', label: 'Grupo do estadiamento', options: RH_GRUPO, value: f.grupo ?? '' },
+  { name: 'ecog', label: 'ECOG', options: [['', '—'], ['0', '0 · ativo'], ['1', '1 · restrito a esforço'], ['2', '2 · ambulatorial, > 50% do dia fora do leito'], ['3', '3 · > 50% do dia no leito'], ['4', '4 · acamado']], value: f.ecog ?? '' },
+  { name: 'tratamento_data', label: `Data do 1º tratamento${f.sugestao_tratamento ? ` (sugestão: ${f.sugestao_tratamento.data.split('-').reverse().join('/')})` : ''}`, type: 'date', value: f.tratamento?.data ?? f.sugestao_tratamento?.data ?? '' },
+  { name: 'tratamento_tipos', label: 'Tipo do 1º tratamento', type: 'checks', options: RH_TRAT, value: f.tratamento?.tipos?.length ? f.tratamento.tipos : f.sugestao_tratamento ? [f.sugestao_tratamento.tipo] : [] },
+  { name: 'sem_tratamento_motivo', label: 'Se não tratou, o motivo', value: f.tratamento?.sem_tratamento_motivo ?? '' },
+  { name: 'estado_final', label: 'Estado ao fim do 1º tratamento', options: RH_EST, value: f.estado_final ?? '' }];
+const rhCorpo = (f) => {
+  const o = {};
+  for (const k of ['lateralidade', 'primeira_consulta', 'chegada', 'ct', 'cn', 'cm', 'pt', 'pn', 'pm', 'grupo', 'tratamento_data', 'sem_tratamento_motivo', 'estado_final']) o[k] = String(f[k] ?? '').trim() || null;
+  o.ecog = f.ecog === '' ? null : Number(f.ecog);
+  o.tratamento_tipos = f.tratamento_tipos;
+  return o;
+};
+async function rhEditar(x) {
+  const f = await ask(`Ficha ${x.codigo} · ${x.paciente.nome}`, `<p class="small">${esc(x.topografia)}${x.morfologia ? ` · ${esc(x.morfologia)}` : ''} · diagnóstico ${esc(x.data_diagnostico.split('-').reverse().join('/'))}</p>`, rhCampos(x));
+  if (!f) return;
+  await api('PATCH', `/cancer-cases/${x.id}`, rhCorpo(f)); toast('Ficha salva'); loadCancerCases();
+}
+$('#rhNova').onclick = run(async () => {
+  const f = await ask('Nova ficha (tumor primário)', '<p class="small">Partindo do laudo de patologia, a data do diagnóstico, a base e a morfologia vêm dele.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true },
+    { name: 'exame_patologia', label: 'Exame de patologia (opcional, ex.: AP-2026-000001)' },
+    { name: 'topografia', label: 'Topografia CID-O-3 (ex.: C50.4)', required: true },
+    { name: 'morfologia', label: 'Morfologia CID-O-3 (ex.: 8500/3)' },
+    { name: 'data_diagnostico', label: 'Data do diagnóstico (sem exame)', type: 'date' },
+    { name: 'base_diagnostico', label: 'Base do diagnóstico', options: [['', 'do exame'], ...RH_BASE] },
+    ...rhCampos()]);
+  if (!f) return;
+  const r = await api('POST', '/cancer-cases', { prontuario: f.prontuario.trim(), exame_patologia: f.exame_patologia.trim() || undefined, topografia: f.topografia.trim(),
+    morfologia: f.morfologia.trim() || undefined, data_diagnostico: f.data_diagnostico || undefined, base_diagnostico: f.base_diagnostico || undefined, ...rhCorpo(f) });
+  toast(`Ficha ${r.codigo} criada`); loadCancerCases();
+});
+$('#rhExport').onclick = run(async () => { await baixarArquivo(`/cancer-cases/export?ano=${$('#rhAno').value}`, `ligasystem-rhc-${$('#rhAno').value}.csv`); });
+$('#rhRefresh').onclick = () => loadCancerCases();
+$('#rhSituacao').onchange = () => loadCancerCases();
+$('#rhAno').onchange = () => loadCancerCases();
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -7562,7 +7649,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
