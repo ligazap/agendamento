@@ -17,6 +17,7 @@ import { precaucoesAtivas } from './ccih.js';
 import { emQuimioterapia } from './imunizacao.js';
 import { laboratorioRecente } from './laboratorio.js';
 import { alertaDiretiva, diretivaVigente } from './paliativos.js';
+import { ultimas as riscosAtuais } from './escalasRisco.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -238,6 +239,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     evolucoesDe(db, patientId),
   ]);
   const diretiva = alertaDiretiva(await diretivaVigente(db, patientId));
+  const riscos = await riscosAtuais(db, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -255,6 +257,8 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     precaucoes: (prec.get(patientId) ?? []).map((x: any) => ({ tipo: x.tipo, motivo: x.motivo })),
     em_quimioterapia: quimio,
     diretiva_antecipada: diretiva,
+    riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
+              braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
     nutricao: nut ? { avaliacao: nut.code, em: nut.assessed_at, peso: Number(nut.weight_kg), imc: Number(nut.bmi), nrs: nut.nrs_total, em_risco: nut.at_risk,
                       caquexia: nut.cachexia, dieta: dieta ? { codigo: dieta.code, via: dieta.route, consistencia: dieta.consistency, kcal: dieta.kcal_day,
@@ -321,6 +325,10 @@ const TIMELINE_SQL = `
     SELECT ar.reported_at, 'reacao_adversa', 'Reação adversa a ' || ar.drug || coalesce(' · CTCAE ' || ar.ctcae_grade, '')
              || CASE WHEN cardinality(ar.serious_criteria) > 0 THEN ' · grave' ELSE '' END || coalesce(' · ' || ar.causality, ''), ar.code, ar.status, left(ar.description, 160)
       FROM adverse_drug_reactions ar WHERE ar.patient_id = $1 AND ar.status <> 'descartada'
+    UNION ALL
+    SELECT ra.assessed_at, 'escala_risco', CASE ra.scale WHEN 'morse' THEN 'Risco de queda (Morse ' ELSE 'Risco de lesão por pressão (Braden ' END || ra.score || ') · '
+             || replace(ra.risk, '_', ' '), NULL, ra.risk, nullif(array_to_string(ra.interventions, ', '), '')
+      FROM risk_assessments ra WHERE ra.patient_id = $1
     UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;

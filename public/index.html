@@ -95,6 +95,7 @@
         <button data-tab="paliativos">Cuidados paliativos</button>
         <button data-tab="conciliacao">Conciliação medicamentosa</button>
         <button data-tab="farmacovigilancia">Farmacovigilância</button>
+        <button data-tab="riscos">Escalas de risco</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1627,6 +1628,20 @@
         <div id="fvResumo" class="ld-resumo"></div>
         <div id="fvList"></div>
         <div id="fvDetalhe"></div>
+      </section>
+
+      <section id="tab-riscos" class="tab" hidden>
+        <div class="toolbar">
+          <input id="erBusca" placeholder="Prontuário">
+          <button id="erVer">Ver paciente</button>
+          <button id="erRefresh">Atualizar</button>
+          <button id="erMorse" class="primary">Avaliar queda (Morse)</button>
+          <button id="erBraden" class="primary">Avaliar pele (Braden)</button>
+        </div>
+        <p class="muted small">Risco de queda (Morse) e de lesão por pressão (Braden) na admissão e em cada cenário. Risco acima de baixo pede o plano de prevenção. Na internação, a primeira avaliação abre o acompanhamento: reavaliar em 24 h com risco alto e em 48 h nos demais, até a alta. O último risco aparece no cabeçalho do prontuário.</p>
+        <div id="erResumo" class="ld-resumo"></div>
+        <div id="erList"></div>
+        <div id="erPaciente"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
