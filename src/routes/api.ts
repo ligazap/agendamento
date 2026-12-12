@@ -69,6 +69,7 @@ import * as rhc from '../services/rhc.js';
 import * as pal from '../services/paliativos.js';
 import * as cmd from '../services/conciliacao.js';
 import * as fv from '../services/farmacovigilancia.js';
+import * as er from '../services/escalasRisco.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1880,6 +1881,25 @@ api.post('/adverse-reactions/:id/outcome', allow(...FV_NOTIFICA), h(async (req, 
   const id = uuidParam(req);
   const b = fv.desfechoSchema.parse(req.body);
   res.json(await tx(req, (db) => fv.atualizarDesfecho(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- escalas de risco: Morse e Braden (ADR-112)
+const ER = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/risk-assessments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => er.fila(db)));
+}));
+api.get('/risk-assessments/patient', allow(...STAFF), h(async (req, res) => {
+  const q = er.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => er.doPaciente(db, q)));
+}));
+api.post('/risk-assessments', allow(...ER), h(async (req, res) => {
+  const b = er.avaliarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => er.avaliar(db, req.ctx, b)));
+}));
+api.post('/risk-followups/:id/close', allow(...ER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = er.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => er.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

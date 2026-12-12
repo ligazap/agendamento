@@ -7545,6 +7545,73 @@ async function main() {
       check('auditoria (notificação, avaliação, envio, desfecho, descarte) e isolamento (RLS)',
             ['notificacao', 'avaliacao', 'envio', 'desfecho', 'descarte'].every((x) => fvAud.includes(x)) && fvRls === 0, { fvAud, fvRls });
     })();
+
+    await (async () => {
+      section('98zze. Escalas de risco: queda (Morse), lesão por pressão (Braden), acompanhamento da internação e alerta no prontuário');
+      const erA = await ptPac('Elza Risco Moura', null, 'ER-E2E-A', '1941-02-02');
+      await ptPac('Edu Risco Pinto', null, 'ER-E2E-B', '1950-03-03');
+      const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+      const ind0 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body.indicadores;
+      const M0 = { historia_queda: false, diagnostico_secundario: false, auxilio: 'nenhum', terapia_ev: false, marcha: 'normal', estado_mental: 'orientado' };
+      const MA = { historia_queda: true, diagnostico_secundario: true, auxilio: 'muleta_bengala_andador', terapia_ev: true, marcha: 'normal', estado_mental: 'orientado' };
+      const av = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/risk-assessments', { prontuario: 'ER-E2E-A', profissional_id: ENF, ...b });
+      check('validação: faturamento 403; farmacêutico → 422; item de Braden fora da escala → 400; item de Morse faltando → 400',
+            (await av({ escala: 'morse', cenario: 'ambulatorio', itens: M0 }, 'faturamento')).status === 403
+            && (await av({ escala: 'morse', cenario: 'ambulatorio', itens: M0, profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+            && (await av({ escala: 'braden', cenario: 'ambulatorio', itens: { percepcao: 5, umidade: 3, atividade: 3, mobilidade: 3, nutricao: 3, friccao: 3 } })).status === 400
+            && (await av({ escala: 'morse', cenario: 'ambulatorio', itens: { ...M0, marcha: undefined } })).status === 400);
+      const amb = await av({ escala: 'morse', cenario: 'central_infusao', itens: M0 });
+      check('Morse 0 na central de infusão: risco baixo, sem acompanhamento e sem alerta', amb.status === 201 && amb.body.pontos === 0 && amb.body.risco === 'baixo'
+            && amb.body.alerta === null && amb.body.proxima === null && amb.body.acompanhamento === null, amb.body);
+      const semPrev = await av({ escala: 'morse', cenario: 'internacao', itens: MA });
+      const m1 = await av({ escala: 'morse', cenario: 'internacao', setor: 'Enfermaria 3, leito 12', itens: MA, prevencao: ['sinalizacao', 'grades', 'campainha'] });
+      const h1 = Math.round((new Date(m1.body.proxima).getTime() - new Date(m1.body.em).getTime()) / 3_600_000);
+      check('Morse 75 na internação: alto; sem prevenção → 422; abre o acompanhamento; reavaliar em 24 h', semPrev.body?.erro?.codigo === 'SEM_PREVENCAO'
+            && m1.body.pontos === 75 && m1.body.risco === 'alto' && m1.body.acompanhamento_aberto === true && h1 === 24 && m1.body.alerta === 'Risco alto de queda (Morse 75)', m1.body);
+      const fila1 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body;
+      const fA = fila1.acompanhamentos.find((f: any) => f.paciente.prontuario === 'ER-E2E-A');
+      check('fila: internado com Morse em dia e Braden pendente (conta como atrasado)', fA?.morse.situacao === 'em_dia' && fA.braden.situacao === 'pendente' && fA.atrasado
+            && fA.setor === 'Enfermaria 3, leito 12', fA);
+      const b1 = await av({ escala: 'braden', cenario: 'internacao', itens: { percepcao: 3, umidade: 3, atividade: 2, mobilidade: 3, nutricao: 2, friccao: 2 } });
+      const h2 = Math.round((new Date(b1.body.proxima).getTime() - new Date(b1.body.em).getTime()) / 3_600_000);
+      const fA2 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body.acompanhamentos.find((f: any) => f.paciente.prontuario === 'ER-E2E-A');
+      check('Braden 15: baixo, no mesmo acompanhamento, reavaliar em 48 h; a fila fica em dia', b1.body.pontos === 15 && b1.body.risco === 'baixo'
+            && b1.body.acompanhamento_aberto === false && b1.body.acompanhamento === m1.body.acompanhamento && h2 === 48 && fA2.braden.situacao === 'em_dia' && !fA2.atrasado, b1.body);
+      const bB = (b: any) => av({ prontuario: 'ER-E2E-B', escala: 'braden', cenario: 'home_care', itens: { percepcao: 1, umidade: 2, atividade: 1, mobilidade: 2, nutricao: 2, friccao: 1 }, ...b });
+      const bSem = await bB({}), bOk = await bB({ prevencao: ['decubito', 'colchao', 'proeminencias'] });
+      check('Braden 9 (home care): muito alto, pede prevenção', bSem.body?.erro?.codigo === 'SEM_PREVENCAO' && bOk.body.pontos === 9 && bOk.body.risco === 'muito_alto'
+            && bOk.body.alerta === 'Risco muito alto de lesão por pressão (Braden 9)', bOk.body);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=ER-E2E-A')).body;
+      const pac = (await call('faturamento', 'GET', '/api/v1/risk-assessments/patient?prontuario=ER-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=ER-E2E-A&tipo=escala_risco')).body?.eventos ?? [];
+      check('prontuário: alerta do último risco (só o que passa de baixo); histórico e linha do tempo', rec.riscos?.alertas?.length === 1
+            && rec.riscos.alertas[0] === 'Risco alto de queda (Morse 75)' && rec.riscos.braden?.pontos === 15 && pac.historico.length === 3 && pac.morse.pontos === 75
+            && !!pac.acompanhamento && tl.length === 3, { r: rec.riscos, tl: tl.length });
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE risk_assessments SET score = 0 WHERE id = $1`, [m1.body.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('a avaliação não muda no banco', trava !== 'alterou', trava);
+      const fid = m1.body.acompanhamento as string;
+      const fimSem = await call('recepcao', 'POST', `/api/v1/risk-followups/${fid}/close`, { motivo: 'outro' });
+      const fim = await call('recepcao', 'POST', `/api/v1/risk-followups/${fid}/close`, { motivo: 'alta' });
+      const fim2 = await call('recepcao', 'POST', `/api/v1/risk-followups/${fid}/close`, { motivo: 'alta' });
+      const fila3 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body;
+      const nova = await av({ escala: 'morse', cenario: 'internacao', itens: M0 });
+      check('alta: "outro" sem nota → 422; encerra; de novo → 409; sai da fila; nova internação abre outro acompanhamento',
+            fimSem.body?.erro?.codigo === 'SEM_NOTA' && fim.body.encerramento?.motivo === 'alta' && fim2.body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO'
+            && !fila3.acompanhamentos.some((f: any) => f.id === fid) && nova.body.acompanhamento_aberto === true && nova.body.acompanhamento !== fid);
+      await q1(`INSERT INTO safety_events (tenant_id, code, occurred_at, location, patient_id, category, kind, description, reported_by)
+                VALUES ($1, 'EV-E2E-ER1', now(), 'Enfermaria 3', $2, 'queda', 'incidente_sem_dano', 'Paciente escorregou ao ir ao banheiro sem ajuda', 'e2e')`, [T1, erA]);
+      const ind = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body.indicadores;
+      check('indicadores: avaliações em 30 dias e a queda notificada, com avaliação de Morse antes', ind.avaliacoes_30d - ind0.avaliacoes_30d === 5
+            && ind.quedas_30d - ind0.quedas_30d === 1 && ind.quedas_avaliadas_antes_pct !== null && ind.quedas_avaliadas_antes_pct > 0, { ind0, ind });
+      const erAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'risk_assessment'`)).map((e: any) => e.action);
+      const erRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM risk_assessments) + (SELECT count(*) FROM risk_followups) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (avaliação, acompanhamento, encerramento) e isolamento (RLS)', ['avaliacao', 'acompanhamento', 'encerramento'].every((x) => erAud.includes(x)) && erRls === 0, { erAud, erRls });
+    })();
   }
 
 

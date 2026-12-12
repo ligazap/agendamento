@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7158,6 +7158,94 @@ $('#fvNova').onclick = run(async () => {
   toast(`Notificação ${r.codigo} registrada`); fvAberta = r.id; loadAdverse();
 });
 
+// ------------------------------------------------------------------ escalas de risco: Morse e Braden (ADR-112)
+const ER_CEN = [['internacao', 'Internação'], ['central_infusao', 'Central de infusão'], ['pronto_atendimento', 'Pronto atendimento'], ['ambulatorio', 'Ambulatório'], ['home_care', 'Home care']];
+const ER_RISCO = { sem_risco: 'sem risco', baixo: 'baixo', moderado: 'moderado', alto: 'alto', muito_alto: 'muito alto' };
+const ER_PREV = {
+  morse: [['sinalizacao', 'Pulseira e placa de risco de queda'], ['grades', 'Grades elevadas'], ['cama_baixa', 'Cama baixa e travada'], ['campainha', 'Campainha ao alcance'],
+    ['acompanhante', 'Acompanhante orientado'], ['auxilio', 'Auxílio para sair do leito e deambular'], ['calcado', 'Calçado antiderrapante'], ['iluminacao', 'Iluminação noturna'],
+    ['banheiro', 'Ida ao banheiro programada'], ['revisao_medicamentos', 'Revisão de remédios que dão sonolência ou hipotensão']],
+  braden: [['decubito', 'Mudança de decúbito a cada 2 h'], ['colchao', 'Colchão pneumático ou de espuma'], ['proeminencias', 'Proteção das proeminências ósseas'],
+    ['calcanhares', 'Calcanhares elevados'], ['hidratacao', 'Hidratação da pele'], ['umidade', 'Manejo da umidade (fralda, incontinência)'], ['cabeceira', 'Cabeceira até 30°'],
+    ['nutricao', 'Avaliação nutricional']],
+};
+const ER_SN = [['false', 'Não'], ['true', 'Sim']];
+const ER_ITENS = {
+  morse: [
+    { name: 'historia_queda', label: 'Caiu nos últimos 3 meses? (25)', options: ER_SN },
+    { name: 'diagnostico_secundario', label: 'Tem mais de um diagnóstico? (15)', options: ER_SN },
+    { name: 'auxilio', label: 'Auxílio para andar', options: [['nenhum', 'Nenhum, acamado ou auxiliado pela enfermagem (0)'], ['muleta_bengala_andador', 'Muleta, bengala ou andador (15)'], ['mobiliario', 'Apoia-se nos móveis (30)']] },
+    { name: 'terapia_ev', label: 'Terapia endovenosa ou cateter salinizado? (20)', options: ER_SN },
+    { name: 'marcha', label: 'Marcha', options: [['normal', 'Normal, acamado ou em cadeira de rodas (0)'], ['fraca', 'Fraca (10)'], ['comprometida', 'Comprometida ou cambaleante (20)']] },
+    { name: 'estado_mental', label: 'Estado mental', options: [['orientado', 'Orientado quanto à própria capacidade (0)'], ['esquece_limitacoes', 'Superestima ou esquece as limitações (15)']] }],
+  braden: [
+    { name: 'percepcao', label: 'Percepção sensorial', options: [['4', '4 nenhuma limitação'], ['3', '3 levemente limitada'], ['2', '2 muito limitada'], ['1', '1 totalmente limitada']] },
+    { name: 'umidade', label: 'Umidade', options: [['4', '4 raramente úmida'], ['3', '3 ocasionalmente úmida'], ['2', '2 muito úmida'], ['1', '1 constantemente úmida']] },
+    { name: 'atividade', label: 'Atividade', options: [['4', '4 anda frequentemente'], ['3', '3 anda ocasionalmente'], ['2', '2 restrito à cadeira'], ['1', '1 acamado']] },
+    { name: 'mobilidade', label: 'Mobilidade', options: [['4', '4 sem limitação'], ['3', '3 levemente limitada'], ['2', '2 muito limitada'], ['1', '1 totalmente imóvel']] },
+    { name: 'nutricao', label: 'Nutrição', options: [['4', '4 excelente'], ['3', '3 adequada'], ['2', '2 provavelmente inadequada'], ['1', '1 muito pobre']] },
+    { name: 'friccao', label: 'Fricção e cisalhamento', options: [['3', '3 sem problema aparente'], ['2', '2 problema potencial'], ['1', '1 problema']] }],
+};
+const erPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const erSit = (x) => `${x.situacao === 'em_dia' ? badge('em dia') : badge(x.situacao)}${x.ultima ? ` ${x.ultima.pontos} · ${esc(ER_RISCO[x.ultima.risco])}` : ''}<div class="sub">${x.situacao === 'pendente' ? 'fazer' : 'reavaliar'} até ${mrQuando(x.prazo)}</div>`;
+const loadRisk = run(async () => {
+  const r = await api('GET', '/risk-assessments'), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
+  $('#erMorse').hidden = $('#erBraden').hidden = !erPode();
+  $('#erResumo').innerHTML = `<div><b>${r.contagem.abertos}</b><span>internados em acompanhamento (${r.contagem.atrasados} com reavaliação atrasada ou pendente)</span></div>`
+    + `<div><b>${k.avaliacoes_30d}</b><span>avaliações em 30 dias · ${pc(k.morse_com_risco_pct)} com risco de queda · ${pc(k.braden_com_risco_pct)} de lesão</span></div>`
+    + `<div><b>${k.quedas_30d}</b><span>quedas notificadas · ${pc(k.quedas_avaliadas_antes_pct)} avaliadas antes</span></div><div><b>${k.lesoes_pressao_30d}</b><span>lesões por pressão · ${pc(k.lesoes_avaliadas_antes_pct)} avaliadas antes</span></div>`;
+  $('#erList').innerHTML = r.acompanhamentos.length ? table([
+    ['Paciente', (f) => `${esc(f.paciente.nome)}<div class="sub">${esc(f.paciente.prontuario)}${f.setor ? ` · ${esc(f.setor)}` : ''} · desde ${mrQuando(f.aberto.em)}</div>`],
+    ['Queda (Morse)', (f) => erSit(f.morse)], ['Pele (Braden)', (f) => erSit(f.braden)],
+    ['', (f) => `<button class="sm" data-er-ver="${esc(f.paciente.prontuario)}">Abrir</button>${erPode() ? ` <button class="sm" data-er-fim="${f.id}">Alta</button>` : ''}`],
+  ], r.acompanhamentos) : '<p class="muted">Nenhum paciente internado em acompanhamento.</p>';
+  document.querySelectorAll('#erList [data-er-ver]').forEach((b) => b.onclick = () => { $('#erBusca').value = b.dataset.erVer; erPaciente(); });
+  document.querySelectorAll('#erList [data-er-fim]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Encerrar acompanhamento', '', [{ name: 'motivo', label: 'Motivo', options: [['alta', 'Alta'], ['transferencia', 'Transferência'], ['obito', 'Óbito'], ['outro', 'Outro']] },
+      { name: 'nota', label: 'Nota (obrigatória em "outro")' }]);
+    if (f) { await api('POST', `/risk-followups/${b.dataset.erFim}/close`, { motivo: f.motivo, nota: f.nota.trim() || undefined }); toast('Acompanhamento encerrado'); loadRisk(); }
+  }));
+});
+const erPaciente = run(async () => {
+  const pr = $('#erBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/risk-assessments/patient?prontuario=${encodeURIComponent(pr)}`);
+  const ult = (a, nome) => a ? `<div><b>${a.pontos}</b><span>${nome}: ${esc(ER_RISCO[a.risco])} · ${mrQuando(a.em)}</span></div>` : `<div><b>-</b><span>${nome}: sem avaliação</span></div>`;
+  $('#erPaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} · ${esc(r.paciente.prontuario)}</h3>
+    ${r.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    <div class="ld-resumo">${ult(r.morse, 'Queda (Morse)')}${ult(r.braden, 'Pele (Braden)')}</div>
+    ${r.acompanhamento ? `<p class="small">Internado em acompanhamento${r.acompanhamento.setor ? ` (${esc(r.acompanhamento.setor)})` : ''}: Morse ${esc(r.acompanhamento.morse.situacao.replace('_', ' '))}, Braden ${esc(r.acompanhamento.braden.situacao.replace('_', ' '))}.</p>` : ''}
+    ${r.historico.length ? table([
+      ['Data', (a) => mrQuando(a.em)], ['Escala', (a) => `${a.escala === 'morse' ? 'Queda (Morse)' : 'Pele (Braden)'}<div class="sub">${esc(mrNome(ER_CEN, a.cenario))}</div>`],
+      ['Risco', (a) => `<b>${a.pontos}</b> · ${badge(ER_RISCO[a.risco])}`],
+      ['Prevenção', (a) => esc(a.prevencao.map((x) => mrNome(ER_PREV[a.escala], x)).join(', ') || '—') + (a.observacao ? `<div class="sub">${esc(a.observacao)}</div>` : '')],
+      ['Profissional', (a) => esc(a.profissional)],
+    ], r.historico) : '<p class="muted small">Nenhuma avaliação.</p>'}</div>`;
+});
+function erAvaliar(escala) {
+  return run(async () => {
+    const enf = (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'enfermeiro').map((p) => [p.id, p.nome]);
+    const f = await ask(escala === 'morse' ? 'Risco de queda (Morse)' : 'Risco de lesão por pressão (Braden)',
+      `<p class="small">${escala === 'morse' ? 'Baixo 0 a 24, moderado 25 a 44, alto 45 ou mais.' : 'Sem risco 19 a 23, baixo 15 a 18, moderado 13 a 14, alto 10 a 12, muito alto 9 ou menos.'} Risco acima de baixo pede o plano de prevenção.</p>`, [
+      { name: 'prontuario', label: 'Prontuário', required: true, value: $('#erBusca').value.trim() },
+      { name: 'cenario', label: 'Cenário', options: ER_CEN }, { name: 'setor', label: 'Setor ou leito (opcional)' },
+      { name: 'profissional_id', label: 'Enfermeiro(a)', options: enf },
+      ...ER_ITENS[escala],
+      { name: 'prevencao', label: 'Plano de prevenção', type: 'checks', options: ER_PREV[escala], value: [] },
+      { name: 'observacao', label: 'Observação (opcional)', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    const itens = Object.fromEntries(ER_ITENS[escala].map((c) => [c.name, escala === 'morse' ? (f[c.name] === 'true' ? true : f[c.name] === 'false' ? false : f[c.name]) : Number(f[c.name])]));
+    const r = await api('POST', '/risk-assessments', { prontuario: f.prontuario.trim(), escala, cenario: f.cenario, setor: f.setor.trim() || undefined,
+      profissional_id: f.profissional_id, itens, prevencao: f.prevencao, observacao: f.observacao.trim() || undefined });
+    toast(`${escala === 'morse' ? 'Morse' : 'Braden'} ${r.pontos}: risco ${ER_RISCO[r.risco]}${r.acompanhamento_aberto ? ' · acompanhamento aberto' : ''}`);
+    $('#erBusca').value = f.prontuario.trim(); loadRisk(); erPaciente();
+  });
+}
+$('#erMorse').onclick = erAvaliar('morse');
+$('#erBraden').onclick = erAvaliar('braden');
+$('#erRefresh').onclick = () => loadRisk();
+$('#erVer').onclick = () => erPaciente();
+$('#erBusca').onkeydown = (e) => { if (e.key === 'Enter') erPaciente(); };
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -7945,7 +8033,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -7958,7 +8046,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([
