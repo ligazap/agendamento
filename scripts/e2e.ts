@@ -7329,6 +7329,78 @@ async function main() {
       check('auditoria (criação, alteração, fechamento, reabertura, exportação) e isolamento (RLS)',
             ['criacao', 'alteracao', 'fechamento', 'reabertura', 'exportacao'].every((x) => rcAud.includes(x)) && rcRls === 0, { rcAud, rcRls });
     })();
+
+    await (async () => {
+      section('98zzb. Cuidados paliativos: acompanhamento, ESAS com alertas, diretiva antecipada no prontuário, encerramento');
+      await ptPac('Yara Paliativo Costa', null, 'PZ-E2E-A', '1945-07-07');
+      const pzB = await ptPac('Zeca Paliativo Moura', null, 'PZ-E2E-B', '1950-08-08');
+      const ONC = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+      const ini = (b: any, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', '/api/v1/palliative', b);
+      const A0 = { prontuario: 'PZ-E2E-A', motivo: 'Câncer de pâncreas avançado, dor de difícil controle', objetivos: 'Controle da dor e permanecer em casa com a família', revisao_dias: 7 };
+      const i1 = await ini(A0);
+      check('acompanhamento: faturamento 403; motivo curto 400; inicia; de novo → 409', (await ini(A0, 'faturamento')).status === 403
+            && (await ini({ ...A0, motivo: 'dor' })).status === 400 && i1.status === 201 && i1.body.acompanhamento?.revisao_dias === 7
+            && (await ini(A0)).body?.erro?.codigo === 'JA_EM_ACOMPANHAMENTO', i1.body);
+      const esc0 = { dor: 4, cansaco: 5, sonolencia: 2, nausea: 1, apetite: 6, falta_de_ar: 0, depressao: 3, ansiedade: 4, bem_estar: 5 };
+      const av = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/palliative/assessments', { prontuario: 'PZ-E2E-A', profissional_id: ENF, respondente: 'paciente', escores: esc0, ...b }, );
+      check('ESAS: escore 11, item faltando, PPS 55 e outro problema sem escore → 400; profissional inexistente → 422',
+            (await av({ escores: { ...esc0, dor: 11 } })).status === 400 && (await av({ escores: { dor: 4 } })).status === 400 && (await av({ pps: 55 })).status === 400
+            && (await av({ outro_problema: 'Prurido' })).status === 400 && (await av({ profissional_id: '30000000-0000-4000-8000-0000000000ff' })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO');
+      const a1 = await av({ pps: 50 });
+      const a2 = await av({ escores: { ...esc0, dor: 8, ansiedade: 7 }, respondente: 'cuidador', outro_problema: 'Prurido', outro_escore: 3, observacao: 'Dor em faixa no abdome' }, 'farmacia');
+      const [lig] = await q1(`SELECT count(*)::int AS n FROM palliative_assessments WHERE followup_id IS NOT NULL AND patient_id = (SELECT id FROM patients WHERE medical_record = 'PZ-E2E-A')`);
+      check('ESAS: total; dor 8 e ansiedade 7 → sintoma intenso; piora na dor (+4) e na ansiedade (+3); ligada ao acompanhamento',
+            a1.status === 201 && a1.body.total === 30 && a1.body.pps === 50 && a1.body.alertas.intensos.length === 0
+            && a2.body.alertas.intensos.join() === 'Dor,Ansiedade' && a2.body.alertas.pioras.join() === 'Dor (4 → 8),Ansiedade (4 → 7)' && a2.body.outro?.problema === 'Prurido' && lig.n === 2, a2.body);
+      await q1(`INSERT INTO palliative_followups (tenant_id, patient_id, referral_reason, goals, review_days, started_at, started_by)
+                VALUES ($1, $2, 'Insuficiência respiratória por metástases', 'Conforto respiratório', 7, now() - interval '20 days', 'e2e')`, [T1, pzB]);
+      const lst = (await call('faturamento', 'GET', '/api/v1/palliative')).body;
+      const doA = lst.acompanhamentos.find((x: any) => x.paciente.prontuario === 'PZ-E2E-A'), doB = lst.acompanhamentos.find((x: any) => x.paciente.prontuario === 'PZ-E2E-B');
+      check('fila: revisão atrasada primeiro, depois sintoma intenso; contagem', lst.acompanhamentos[0].paciente.prontuario === 'PZ-E2E-B' && doB.revisao_atrasada
+            && !doA.revisao_atrasada && doA.ultima.alertas.intensos.length === 2 && lst.contagem.revisao_atrasada === 1 && lst.contagem.com_sintoma_intenso === 1, lst.contagem);
+      const dir = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/palliative/directives', { prontuario: 'PZ-E2E-A', medico_id: ONC, reanimacao: 'nao_deseja',
+        ventilacao: 'nao_deseja', uti: 'nao_decidido', nutricao_artificial: 'deseja', dialise: 'nao_deseja', local_preferido: 'domicilio', declarado_por: 'paciente',
+        declaracao: 'Não quero ser intubada nem reanimada; quero ficar em casa perto dos netos.', ...b });
+      check('diretiva: enfermeira não registra (422 médico); representante sem nome → 400; faturamento 403',
+            (await dir({ medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await dir({ declarado_por: 'representante' })).status === 400
+            && (await dir({}, 'faturamento')).status === 403);
+      const d1 = await dir({});
+      const rec = (await call('faturamento', 'GET', '/api/v1/records?prontuario=PZ-E2E-A')).body;
+      check('diretiva vigente: uma por paciente (409); alerta no prontuário com o que não deseja', d1.status === 201 && d1.body.situacao === 'vigente'
+            && (await dir({})).body?.erro?.codigo === 'DIRETIVA_VIGENTE'
+            && rec.diretiva_antecipada?.texto === 'Não deseja: reanimação (RCP), ventilação mecânica, diálise', rec.diretiva_antecipada);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        const tenta = async (sql: string, args: any[]) => { await c.query('SAVEPOINT s'); try { await c.query(sql, args); return 'alterou'; } catch (e: any) { await c.query('ROLLBACK TO s'); return e.message as string; } };
+        return [await tenta(`UPDATE advance_directives SET cpr = 'deseja' WHERE id = $1`, [d1.body.id]), await tenta(`UPDATE palliative_assessments SET pain = 0 WHERE id = $1`, [a2.body.id])];
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('o banco recusa alterar a diretiva e a avaliação', trava[0].includes('revogue e registre outra') && (trava[1].includes('permission denied') || trava[1].includes('não pode ser alterada')), trava);
+      const rv = await call('farmacia', 'POST', `/api/v1/palliative/directives/${d1.body.id}/revoke`, { motivo: 'Paciente mudou de ideia sobre a ventilação' });
+      const d2 = await dir({ reanimacao: 'deseja', ventilacao: 'deseja', dialise: 'deseja', declarado_por: 'representante', representante: { nome: 'Ana Costa', vinculo: 'filha' } });
+      const rec2 = (await call('recepcao', 'GET', '/api/v1/records?prontuario=PZ-E2E-A')).body;
+      check('revogar: fica no histórico; de novo → 409; nova diretiva pelo representante; alerta sem limitação',
+            rv.body.situacao === 'revogada' && rv.body.revogacao.motivo.includes('mudou') && (await call('farmacia', 'POST', `/api/v1/palliative/directives/${d1.body.id}/revoke`, { motivo: 'outra vez' })).body?.erro?.codigo === 'JA_REVOGADA'
+            && d2.status === 201 && d2.body.representante?.vinculo === 'filha' && rec2.diretiva_antecipada?.texto.includes('sem limitação'), rec2.diretiva_antecipada);
+      const acId = i1.body.acompanhamento.id;
+      const ob = await call('recepcao', 'PATCH', `/api/v1/palliative/${acId}`, { objetivos: 'Controle da dor; morte em casa se possível', revisao_dias: 3 });
+      const en = await call('recepcao', 'POST', `/api/v1/palliative/${acId}/close`, { motivo: 'obito', nota: 'Óbito em domicílio, assistido pela família' });
+      const pac = (await call('recepcao', 'GET', '/api/v1/palliative/patient?prontuario=PZ-E2E-A')).body;
+      check('objetivos e intervalo editáveis; encerrar por óbito; depois → 409; histórico do paciente com as duas diretivas e as avaliações',
+            ob.body.revisao_dias === 3 && ob.body.objetivos.includes('morte em casa') && en.body.situacao === 'encerrado' && en.body.encerramento.motivo === 'obito'
+            && (await call('recepcao', 'POST', `/api/v1/palliative/${acId}/close`, { motivo: 'alta', nota: 'outra vez' })).body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO'
+            && (await call('recepcao', 'PATCH', `/api/v1/palliative/${acId}`, { revisao_dias: 5 })).body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO'
+            && pac.acompanhamento === null && pac.anteriores.length === 1 && pac.diretivas.length === 2 && pac.avaliacoes.length === 2, pac.anteriores);
+      const tlP = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PZ-E2E-A&tipo=paliativo')).body.eventos;
+      const tlD = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PZ-E2E-A&tipo=diretiva_antecipada')).body.eventos;
+      check('prontuário: avaliações e diretivas na linha do tempo', tlP.length === 2 && tlP[0].titulo.includes('dor 8') && tlD.length === 2, { tlP, tlD });
+      const pzAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity IN ('palliative_followup','palliative_assessment','advance_directive')`)).map((e: any) => e.action);
+      const pzRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM palliative_followups) + (SELECT count(*) FROM palliative_assessments) + (SELECT count(*) FROM advance_directives) AS n`);
+        await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (início, avaliação, registro, revogação, alteração, encerramento) e isolamento (RLS)',
+            ['inicio', 'avaliacao', 'registro', 'revogacao', 'alteracao', 'encerramento'].every((x) => pzAud.includes(x)) && pzRls === 0, { pzAud, pzRls });
+    })();
   }
 
 

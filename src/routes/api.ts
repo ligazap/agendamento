@@ -66,6 +66,7 @@ import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
 import * as rmd from '../services/reuniaoMultidisciplinar.js';
 import * as rhc from '../services/rhc.js';
+import * as pal from '../services/paliativos.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1748,6 +1749,44 @@ api.post('/cancer-cases/:id/reopen', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   const b = rhc.motivoSchema.parse(req.body);
   res.json(await tx(req, (db) => rhc.reabrir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cuidados paliativos (ADR-109)
+const PAL = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/palliative', allow(...STAFF), h(async (req, res) => {
+  const q = pal.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pal.listar(db, q)));
+}));
+api.get('/palliative/patient', allow(...STAFF), h(async (req, res) => {
+  const q = pal.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => pal.paciente(db, q)));
+}));
+api.post('/palliative', allow(...PAL), h(async (req, res) => {
+  const b = pal.acompanhamentoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pal.iniciar(db, req.ctx, b)));
+}));
+api.post('/palliative/assessments', allow(...PAL), h(async (req, res) => {
+  const b = pal.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pal.avaliar(db, req.ctx, b)));
+}));
+api.post('/palliative/directives', allow(...PAL), h(async (req, res) => {
+  const b = pal.diretivaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pal.registrarDiretiva(db, req.ctx, b)));
+}));
+api.post('/palliative/directives/:id/revoke', allow(...PAL), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pal.revogarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pal.revogarDiretiva(db, req.ctx, id, b)));
+}));
+api.patch('/palliative/:id', allow(...PAL), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pal.alterarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pal.alterar(db, req.ctx, id, b)));
+}));
+api.post('/palliative/:id/close', allow(...PAL), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pal.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pal.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

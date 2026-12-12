@@ -219,6 +219,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Estadiamento e Registro Hospitalar de Câncer:** uma ficha por tumor primário, com topografia e morfologia CID-O-3, base do diagnóstico, situação na chegada, TNM e grupo, ECOG, primeiro tratamento (sugerido pela agenda) e o estado da doença ao fim dele.
   - Partindo do laudo de patologia, a ficha herda a data, a base e a morfologia; fechada, não muda (só o admin reabre).
   - Indicadores do ano (estádio, dias até o tratamento, completude) e CSV das fichas fechadas. Ver ADR-108.
+- **Cuidados paliativos:** acompanhamento com objetivos do cuidado e intervalo de revisão; avaliação de sintomas pela ESAS-r e a PPS, com alerta de sintoma intenso (≥ 7) e de piora (3 pontos).
+  - Diretiva antecipada de vontade registrada pelo médico (Res. CFM 1.995/2012): uma vigente, revogável com motivo, com alerta no cabeçalho do prontuário. Ver ADR-109.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
