@@ -7949,6 +7949,73 @@ async function main() {
       check('auditoria (triagem, revisão, encaminhamento, atendimento, recusa) e isolamento (RLS)',
             ['triagem', 'revisao', 'encaminhamento', 'atendimento', 'recusa'].every((x) => dtAud.includes(x)) && dtRls === 0, { dtAud, dtRls });
     })();
+
+    await (async () => {
+      section('98zzk. Navegação do paciente: marcos, prazos de 30 e 60 dias, contatos, barreiras e encerramento');
+      await ptPac('Nara Navega Souza', null, 'NA-E2E-A', '1961-01-21');
+      await ptPac('Nilo Navega Ramos', null, 'NA-E2E-B', '1949-02-12');
+      const ENF = '30000000-0000-4000-8000-000000000006', hj = today();
+      const abre = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/navigation', { prontuario: 'NA-E2E-A', navegador_id: ENF, localizacao: 'Mama esquerda', ...b });
+      check('abertura: faturamento 403; sem marco 422; data futura 422; diagnóstico antes da suspeita 422', (await abre({ suspeita_em: hj }, 'faturamento')).status === 403
+            && (await abre({})).body?.erro?.codigo === 'SEM_MARCO' && (await abre({ suspeita_em: addD(hj, 1) })).body?.erro?.codigo === 'DATA_FUTURA'
+            && (await abre({ suspeita_em: addD(hj, -5), diagnostico_em: addD(hj, -10) })).body?.erro?.codigo === 'FORA_DE_ORDEM');
+      const a = await abre({ suspeita_em: addD(hj, -25), observacao: 'Mamografia BI-RADS 5' });
+      const b = await abre({ prontuario: 'NA-E2E-B', localizacao: 'Próstata', diagnostico_em: addD(hj, -65) });
+      check('suspeita há 25 dias: etapa suspeita, prazo do diagnóstico em 5 dias com alerta; diagnóstico há 65 dias: tratamento fora do prazo; segundo caso 409',
+            a.status === 201 && /^NAV-\d{4}-\d{6}$/.test(a.body.codigo) && a.body.etapa === 'suspeita' && a.body.prazo?.marco === 'diagnostico' && a.body.prazo.dias_restantes === 5
+            && a.body.alertas[0] === 'Diagnóstico: prazo vence em 5 dia(s)' && b.body.prazo?.marco === 'tratamento'
+            && b.body.alertas[0] === 'Início do tratamento fora do prazo (Lei 12.732/2012 (60 dias)): venceu há 5 dia(s)'
+            && (await abre({ suspeita_em: hj })).body?.erro?.codigo === 'CASO_ABERTO', { a: a.body.alertas, b: b.body.alertas });
+      const id = a.body.id;
+      const marco = (m: string, data: string, cid = id) => call('recepcao', 'POST', `/api/v1/navigation/${cid}/milestones`, { marco: m, data });
+      const pSemD = await marco('plano', addD(hj, -2));
+      const dAntes = await marco('diagnostico', addD(hj, -30));
+      const d = await marco('diagnostico', addD(hj, -5));
+      const dDup = await marco('diagnostico', addD(hj, -4));
+      const tSemP = await marco('tratamento', hj);
+      const pl = await marco('plano', addD(hj, -2));
+      check('marcos: plano antes do diagnóstico 422; data anterior à suspeita 422; diagnóstico em 20 dias; repetido 409; tratamento sem plano 422; plano',
+            pSemD.body?.erro?.codigo === 'FORA_DE_ORDEM' && dAntes.body?.erro?.codigo === 'FORA_DE_ORDEM' && d.body.dias_diagnostico === 20 && d.body.etapa === 'diagnostico'
+            && d.body.prazo?.marco === 'tratamento' && d.body.prazo.dias_restantes === 55 && dDup.body?.erro?.codigo === 'MARCO_REGISTRADO'
+            && tSemP.body?.erro?.codigo === 'FORA_DE_ORDEM' && pl.body.etapa === 'plano', d.body.prazo);
+      const post = (rota: string, body: any, cid = id) => call('recepcao', 'POST', `/api/v1/navigation/${cid}/${rota}`, body);
+      const cPass = await post('contacts', { canal: 'telefone', resumo: 'Ligação', proximo_em: addD(hj, -1) });
+      const c1 = await post('contacts', { canal: 'whatsapp', resumo: 'Confirmou a consulta com o mastologista', proximo_em: addD(hj, 3) });
+      const br = await post('barriers', { tipo: 'transporte', descricao: 'Mora em outro município, sem TFD' });
+      const bid = br.body.barreiras_abertas[0]?.id;
+      const res = await call('recepcao', 'POST', `/api/v1/navigation-barriers/${bid}/resolve`, { resolucao: 'TFD autorizado pela secretaria' });
+      const res2 = await call('recepcao', 'POST', `/api/v1/navigation-barriers/${bid}/resolve`, { resolucao: 'De novo' });
+      check('contato com próximo no passado 422; contato; barreira aberta vira alerta; resolvida; resolver de novo 409', cPass.body?.erro?.codigo === 'DATA_PASSADA'
+            && c1.body.proximo_contato === addD(hj, 3) && br.body.alertas.includes('1 barreira(s) aberta(s): Transporte') && res.body.barreiras_abertas.length === 0
+            && res2.body?.erro?.codigo === 'BARREIRA_RESOLVIDA', br.body.alertas);
+      const fila = (await call('faturamento', 'GET', '/api/v1/navigation')).body;
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=NA-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=NA-E2E-A&tipo=navegacao')).body?.eventos ?? [];
+      check('fila com o fora do prazo primeiro; prontuário com a etapa; linha do tempo (abertura, 2 marcos, contato, barreira e resolução)',
+            fila.casos[0]?.codigo === b.body.codigo && fila.contagem.fora_do_prazo >= 1 && rec.navegacao?.etapa === 'plano'
+            && tl.length === 6, { f: fila.casos.slice(0, 2).map((c: any) => c.codigo), n: rec.navegacao, tl: tl.length });
+      const t = await marco('tratamento', hj);
+      const depois = await post('contacts', { canal: 'telefone', resumo: 'Pós-início' });
+      const bOutro = await post('close', { motivo: 'outro' }, b.body.id);
+      const bFim = await post('close', { motivo: 'transferencia', nota: 'Seguirá no hospital da cidade' }, b.body.id);
+      const ind = (await call('recepcao', 'GET', '/api/v1/navigation?situacao=todos')).body.indicadores;
+      check('início do tratamento conclui (5 dias do diagnóstico); fechado 409; encerrar "outro" sem nota 422; transferência; indicadores', t.body.situacao === 'concluido'
+            && t.body.dias_tratamento === 5 && t.body.alertas.length === 0 && depois.body?.erro?.codigo === 'CASO_FECHADO' && bOutro.body?.erro?.codigo === 'SEM_NOTA'
+            && bFim.body.situacao === 'encerrado' && ind.casos_12m >= 2 && ind.diagnostico_no_prazo_pct === 100 && ind.tratamento_no_prazo_pct === 100
+            && ind.mediana_dias_tratamento === 5 && ind.barreiras[0]?.tipo === 'transporte', ind);
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE navigation_cases SET site = 'Mama direita' WHERE id = '${id}'`, `UPDATE navigation_events SET summary = 'x' WHERE case_id = '${id}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('o banco trava o caso concluído e o registro', trava[0].includes('fechado não pode ser alterado') && /não pode ser alterado|permission denied/.test(trava[1]), trava);
+      const naAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'navigation_case'`)).map((e: any) => e.action);
+      const naRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM navigation_cases) + (SELECT count(*) FROM navigation_events) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (abertura, marco, contato, barreira, resolução, encerramento) e isolamento (RLS)',
+            ['abertura', 'marco', 'contato', 'barreira', 'resolucao', 'encerramento'].every((x) => naAud.includes(x)) && naRls === 0, { naAud, naRls });
+    })();
   }
 
 

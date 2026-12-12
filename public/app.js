@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7669,6 +7669,83 @@ $('#dtNova').onclick = run(async () => {
   $('#dtBusca').value = f.prontuario.trim(); loadDistress(); dtPaciente();
 });
 
+// ------------------------------------------------------------------ navegação do paciente (ADR-118)
+const NA_ETAPA = { suspeita: 'Suspeita', diagnostico: 'Diagnóstico', estadiamento: 'Estadiamento', plano: 'Plano terapêutico', tratamento: 'Tratamento' };
+const NA_MARCOS = [['diagnostico', 'Diagnóstico'], ['estadiamento', 'Estadiamento'], ['plano', 'Plano terapêutico'], ['tratamento', 'Início do tratamento']];
+const NA_BARR = [['transporte', 'Transporte'], ['financeira', 'Financeira'], ['agendamento', 'Agendamento'], ['exame', 'Exame ou laudo'], ['convenio', 'Convênio ou autorização'],
+  ['documentacao', 'Documentação'], ['comunicacao', 'Comunicação'], ['emocional', 'Emocional'], ['familiar', 'Familiar'], ['outra', 'Outra']];
+const NA_MOT = [['sem_cancer', 'Sem câncer'], ['obito', 'Óbito'], ['transferencia', 'Transferência'], ['desistencia', 'Desistência'], ['outro', 'Outro']];
+const naPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const naPrazo = (c) => c.prazo ? `${c.prazo.dias_restantes < 0 ? badge('fora do prazo') : ''} ${mrNome(NA_MARCOS, c.prazo.marco)} até ${diaBR(c.prazo.ate)}<div class="sub">${c.prazo.dias_restantes} dia(s) · ${esc(c.prazo.lei)}</div>` : '—';
+const loadNavigation = run(async () => {
+  const r = await api('GET', `/navigation?situacao=${$('#naSit').value}`), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
+  $('#naNovo').hidden = !naPode();
+  $('#naResumo').innerHTML = `<div><b>${r.contagem.ativos}</b><span>em navegação · ${r.contagem.com_alerta} com alerta · ${r.contagem.fora_do_prazo} fora do prazo</span></div>`
+    + `<div><b>${pc(k.diagnostico_no_prazo_pct)}</b><span>diagnóstico em até 30 dias (12 meses)</span></div><div><b>${pc(k.tratamento_no_prazo_pct)}</b><span>tratamento em até 60 dias · mediana ${k.mediana_dias_tratamento ?? '-'} dias</span></div>`
+    + `<div><b>${r.contagem.barreiras_abertas}</b><span>barreiras abertas${k.barreiras.length ? ` · mais comum: ${esc(k.barreiras[0].nome)}` : ''}</span></div>`;
+  $('#naList').innerHTML = r.casos.length ? table([
+    ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)} · ${esc(c.codigo)} · ${esc(c.localizacao)}</div>`],
+    ['Etapa', (c) => `${c.situacao === 'ativo' ? esc(NA_ETAPA[c.etapa]) : badge(c.situacao)}<div class="sub">${esc(c.navegador.nome)}</div>`],
+    ['Prazo', naPrazo],
+    ['Alertas', (c) => c.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('') || '—'],
+    ['', (c) => `<button class="sm" data-na="${c.id}">Abrir</button>`],
+  ], r.casos) : '<p class="muted">Nenhum paciente em navegação.</p>';
+  document.querySelectorAll('#naList [data-na]').forEach((b) => b.onclick = () => naDetalhe(b.dataset.na));
+});
+const naDetalhe = run(async (id) => {
+  const c = await api('GET', `/navigation/${id}`), m = c.marcos, at = c.situacao === 'ativo' && naPode();
+  const marco = (n, d) => `<div><b>${n}</b><span>${d ? diaBR(d) : '—'}</span></div>`;
+  $('#naDetalhe').innerHTML = `<div class="card"><h3>${esc(c.codigo)} · ${esc(c.paciente.nome)} (${esc(c.paciente.prontuario)})</h3>
+    <p class="small">${esc(c.localizacao)} · navegador(a): ${esc(c.navegador.nome)} · ${c.situacao === 'ativo' ? esc(NA_ETAPA[c.etapa]) : esc(c.situacao)}${c.encerramento ? ` (${esc(mrNome(NA_MOT, c.encerramento.motivo))})` : ''}
+      ${c.dias_diagnostico !== null ? ` · suspeita → diagnóstico: ${c.dias_diagnostico} dias` : ''}${c.dias_tratamento !== null ? ` · diagnóstico → tratamento: ${c.dias_tratamento} dias` : ''}</p>
+    <div class="ld-resumo">${marco('Suspeita', m.suspeita)}${marco('Diagnóstico', m.diagnostico)}${marco('Estadiamento', m.estadiamento)}${marco('Plano', m.plano)}${marco('Tratamento', m.tratamento)}</div>
+    ${c.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    ${c.barreiras_abertas.length ? `<p class="small"><b>Barreiras abertas:</b> ${c.barreiras_abertas.map((b) => `${esc(b.nome)}: ${esc(b.descricao)}${at ? ` <button class="sm" data-na-res="${b.id}">Resolver</button>` : ''}`).join('<br>')}</p>` : ''}
+    ${at ? `<div class="toolbar"><button id="naMarco">Registrar marco</button><button id="naContato">Registrar contato</button><button id="naBarreira">Registrar barreira</button><button id="naEncerrar">Encerrar</button></div>` : ''}
+    ${table([['Data', (e) => mrQuando(e.em)], ['Registro', (e) => `${esc(e.tipo === 'contato' ? `Contato (${e.canal})` : e.tipo === 'barreira' ? `Barreira: ${mrNome(NA_BARR, e.barreira)}` : e.tipo === 'resolucao' ? 'Resolução de barreira' : `Marco: ${mrNome(NA_MARCOS, e.marco)} em ${diaBR(e.marco_em)}`)}<div class="sub">${esc(e.resumo)}${e.proximo_em ? ` · próximo contato ${diaBR(e.proximo_em)}` : ''}</div>`], ['Por', (e) => esc(e.por)]], [...c.eventos].reverse())}</div>`;
+  const depois = () => { loadNavigation(); naDetalhe(id); };
+  if (!at) return;
+  $('#naMarco').onclick = run(async () => {
+    const f = await ask('Registrar marco', '', [{ name: 'marco', label: 'Marco', options: NA_MARCOS.filter(([x]) => !m[x]) }, { name: 'data', label: 'Data', type: 'date', value: today() }, { name: 'nota', label: 'Nota (opcional)' }]);
+    if (f) { await api('POST', `/navigation/${id}/milestones`, { marco: f.marco, data: f.data, nota: f.nota || undefined }); toast('Marco registrado'); depois(); }
+  });
+  $('#naContato').onclick = run(async () => {
+    const f = await ask('Registrar contato', '', [{ name: 'canal', label: 'Canal', options: [['telefone', 'Telefone'], ['whatsapp', 'WhatsApp'], ['presencial', 'Presencial']] },
+      { name: 'resumo', label: 'Resumo', required: true }, { name: 'proximo_em', label: 'Próximo contato (opcional)', type: 'date' }]);
+    if (f) { await api('POST', `/navigation/${id}/contacts`, { canal: f.canal, resumo: f.resumo, proximo_em: f.proximo_em || undefined }); toast('Contato registrado'); depois(); }
+  });
+  $('#naBarreira').onclick = run(async () => {
+    const f = await ask('Registrar barreira', '', [{ name: 'tipo', label: 'Tipo', options: NA_BARR }, { name: 'descricao', label: 'Descrição', required: true }]);
+    if (f) { await api('POST', `/navigation/${id}/barriers`, f); toast('Barreira registrada'); depois(); }
+  });
+  $('#naEncerrar').onclick = run(async () => {
+    const f = await ask('Encerrar sem tratamento', '', [{ name: 'motivo', label: 'Motivo', options: NA_MOT }, { name: 'nota', label: 'Nota (obrigatória em "Outro")' }]);
+    if (f) { await api('POST', `/navigation/${id}/close`, { motivo: f.motivo, nota: f.nota || undefined }); toast('Navegação encerrada'); depois(); }
+  });
+  document.querySelectorAll('#naDetalhe [data-na-res]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Resolver barreira', '', [{ name: 'resolucao', label: 'Como foi resolvida', required: true }]);
+    if (f) { await api('POST', `/navigation-barriers/${b.dataset.naRes}/resolve`, f); toast('Barreira resolvida'); depois(); }
+  }));
+});
+$('#naRefresh').onclick = () => loadNavigation();
+$('#naSit').onchange = () => loadNavigation();
+$('#naVer').onclick = run(async () => {
+  const pr = $('#naBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/navigation/patient?prontuario=${encodeURIComponent(pr)}`);
+  if (!r.casos.length) { $('#naDetalhe').innerHTML = `<p class="muted">${esc(r.paciente.nome)} não tem navegação.</p>`; return; }
+  naDetalhe(r.casos[0].id);
+});
+$('#naNovo').onclick = run(async () => {
+  const f = await ask('Abrir navegação', '<p class="small">Informe a data da suspeita (encaminhamento, exame alterado) ou a do diagnóstico (laudo).</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#naBusca').value.trim() }, { name: 'localizacao', label: 'Localização (ex.: mama, próstata)', required: true },
+    { name: 'suspeita_em', label: 'Suspeita em', type: 'date' }, { name: 'diagnostico_em', label: 'Diagnóstico em', type: 'date' },
+    { name: 'navegador_id', label: 'Navegador(a)', options: (state.catalog?.profissionais ?? []).map((p) => [p.id, p.nome]) }, { name: 'observacao', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  const c = await api('POST', '/navigation', { prontuario: f.prontuario, localizacao: f.localizacao, suspeita_em: f.suspeita_em || undefined, diagnostico_em: f.diagnostico_em || undefined,
+    navegador_id: f.navegador_id, observacao: f.observacao || undefined });
+  toast(`Navegação ${c.codigo} aberta`); loadNavigation(); naDetalhe(c.id);
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8456,7 +8533,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -8469,7 +8546,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc(r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([

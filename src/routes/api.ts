@@ -75,6 +75,7 @@ import * as pqc from '../services/pesquisaClinica.js';
 import * as ogn from '../services/oncogenetica.js';
 import * as dor from '../services/dorOncologica.js';
 import * as dt from '../services/distress.js';
+import * as nav from '../services/navegacao.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2064,6 +2065,50 @@ api.post('/distress/referrals/:id/decline', allow(...DT), h(async (req, res) => 
   const id = uuidParam(req);
   const b = dt.recusaSchema.parse(req.body);
   res.json(await tx(req, (db) => dt.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- navegação do paciente (ADR-118)
+const NAV = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/navigation', allow(...STAFF), h(async (req, res) => {
+  const q = nav.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => nav.listar(db, req.ctx, q)));
+}));
+api.get('/navigation/patient', allow(...STAFF), h(async (req, res) => {
+  const q = nav.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => nav.doPaciente(db, req.ctx, q)));
+}));
+api.get('/navigation/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => nav.ver(db, req.ctx, id)));
+}));
+api.post('/navigation', allow(...NAV), h(async (req, res) => {
+  const b = nav.aberturaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => nav.abrir(db, req.ctx, b)));
+}));
+api.post('/navigation/:id/milestones', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.marcoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarMarco(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/contacts', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.contatoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarContato(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/barriers', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.barreiraSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarBarreira(db, req.ctx, id, b)));
+}));
+api.post('/navigation-barriers/:id/resolve', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.resolucaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.resolverBarreira(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/close', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

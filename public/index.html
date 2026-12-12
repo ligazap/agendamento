@@ -101,6 +101,7 @@
         <button data-tab="oncogenetica">Oncogenética</button>
         <button data-tab="dor">Controle da dor</button>
         <button data-tab="distress">Distress psicossocial</button>
+        <button data-tab="navegacao">Navegação</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1712,6 +1713,20 @@
         <h3>A revisar</h3><div id="dtRevisar"></div>
         <h3>Encaminhamentos pendentes</h3><div id="dtEnc"></div>
         <div id="dtPaciente"></div>
+      </section>
+
+      <section id="tab-navegacao" class="tab" hidden>
+        <div class="toolbar">
+          <input id="naBusca" placeholder="Prontuário">
+          <button id="naVer">Ver paciente</button>
+          <select id="naSit"><option value="ativos">Em navegação</option><option value="todos">Todos</option></select>
+          <button id="naRefresh">Atualizar</button>
+          <button id="naNovo" class="primary">Abrir navegação</button>
+        </div>
+        <p class="muted small">Da suspeita ao início do tratamento: 30 dias da suspeita ao diagnóstico (Lei 13.896/2019) e 60 dias do diagnóstico ao tratamento (Lei 12.732/2012). Alerta a 7 dias do prazo, com barreira aberta ou contato atrasado.</p>
+        <div id="naResumo" class="ld-resumo"></div>
+        <div id="naList"></div>
+        <div id="naDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
