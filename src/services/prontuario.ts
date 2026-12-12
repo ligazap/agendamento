@@ -318,6 +318,10 @@ const TIMELINE_SQL = `
            left(tc.decision_detail, 160)
       FROM tumor_board_cases tc JOIN tumor_boards tb ON tb.id = tc.board_id WHERE tc.patient_id = $1 AND tc.status = 'discutido'
     UNION ALL
+    SELECT ar.reported_at, 'reacao_adversa', 'Reação adversa a ' || ar.drug || coalesce(' · CTCAE ' || ar.ctcae_grade, '')
+             || CASE WHEN cardinality(ar.serious_criteria) > 0 THEN ' · grave' ELSE '' END || coalesce(' · ' || ar.causality, ''), ar.code, ar.status, left(ar.description, 160)
+      FROM adverse_drug_reactions ar WHERE ar.patient_id = $1 AND ar.status <> 'descartada'
+    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 

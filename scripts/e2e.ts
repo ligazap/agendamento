@@ -7476,6 +7476,75 @@ async function main() {
       check('auditoria (início, item, alteração, remoção, resposta, conclusão) e isolamento (RLS)',
             ['inicio', 'item', 'item_alterado', 'item_removido', 'resposta', 'conclusao'].every((x) => mrAud.includes(x)) && mrRls === 0, { mrAud, mrRls });
     })();
+
+    await (async () => {
+      section('98zzd. Farmacovigilância: notificação de reação adversa, Naranjo, alergia, envio ao VigiMed e exportação');
+      await ptPac('Caio Vigilancia Prado', null, 'FV-E2E-A', '1958-04-04');
+      const FARM = '30000000-0000-4000-8000-000000000007', ENF = '30000000-0000-4000-8000-000000000006';
+      const hj = today();
+      const notif = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/adverse-reactions', {
+        prontuario: 'FV-E2E-A', medicamento: 'Oxaliplatina 100 mg', classe: 'quimioterapico', lote: 'L123', inicio_reacao: hj, conduta: 'interrompido',
+        descricao: 'Rubor, dispneia e dessaturação 10 minutos após o início da infusão', ...b });
+      check('notificar: faturamento 403; reação no futuro, uso depois da reação e CTCAE 5 sem óbito → 422',
+            (await notif({}, 'faturamento')).status === 403 && (await notif({ inicio_reacao: '2099-01-01' })).body?.erro?.codigo === 'DATA_FUTURA'
+            && (await notif({ inicio_uso: '2099-01-01' })).body?.erro?.codigo === 'DATAS_INVERTIDAS' && (await notif({ ctcae: 5 })).body?.erro?.codigo === 'CTCAE_5');
+      const a0 = await notif({ ctcae: 3, criterios: ['hospitalizacao'], esperada: true, notificador_id: ENF });
+      const a = a0.body;
+      const dias = Math.round((new Date(a.prazo_envio).getTime() - new Date(a.notificacao.em).getTime()) / 86_400_000);
+      check('grave: código RAM, prazo de 3 dias, aberta', a0.status === 201 && /^RAM-\d{4}-\d{6}$/.test(a.codigo) && a.grave && dias === 3 && a.situacao === 'aberta'
+            && !!a.notificacao.profissional, { dias, n: a.notificacao });
+      const b0 = await notif({ medicamento: 'Ondansetrona 8 mg', classe: 'medicamento', descricao: 'Cefaleia leve depois da dose', conduta: 'nenhuma' }, 'farmacia');
+      const lst = (await call('faturamento', 'GET', '/api/v1/adverse-reactions?busca=FV-E2E-A')).body;
+      check('fila: a grave primeiro; não grave com prazo de 30 dias; contagem', lst.notificacoes[0].id === a.id && lst.notificacoes.length === 2
+            && Math.round((new Date(b0.body.prazo_envio).getTime() - new Date(b0.body.notificacao.em).getTime()) / 86_400_000) === 30 && lst.contagem.graves_pendentes >= 1);
+      const av = (id: string, b: any, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', `/api/v1/adverse-reactions/${id}/assess`, { farmaceutico_id: FARM, ...b });
+      const R7 = ['sim', 'sim', 'sim', 'nao_sei', 'nao', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'sim'];
+      const env0 = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${a.id}/submit`, { protocolo: 'VM-2026-0001' });
+      check('avaliar: recepção 403; enfermeira 422; 9 respostas → 400; enviar sem avaliar → 422',
+            (await av(a.id, { respostas: R7 }, 'recepcao')).status === 403 && (await av(a.id, { respostas: R7, farmaceutico_id: ENF })).body?.erro?.codigo === 'FARMACEUTICO_INVALIDO'
+            && (await av(a.id, { respostas: R7.slice(1) })).status === 400 && env0.body?.erro?.codigo === 'SEM_AVALIACAO');
+      const fraco = await av(b0.body.id, { respostas: ['nao_sei', 'sim', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei'], alergia: { gravidade: 'leve' } });
+      const ok = await av(a.id, { respostas: R7, nota: 'Reação infusional típica', alergia: { gravidade: 'grave' } });
+      const alg = await q1(`SELECT substance, severity, category FROM patient_allergies pa JOIN patients p ON p.id = pa.patient_id WHERE p.medical_record = 'FV-E2E-A' AND pa.status = 'ativa'`);
+      check('Naranjo 7 → provável; alergia grave registrada no prontuário; causalidade possível não registra alergia (422)',
+            ok.body.avaliacao?.naranjo === 7 && ok.body.avaliacao.causalidade === 'provavel' && ok.body.avaliacao.alergia_registrada && ok.body.situacao === 'avaliada'
+            && alg.length === 1 && alg[0].substance === 'Oxaliplatina 100 mg' && alg[0].severity === 'grave' && fraco.body?.erro?.codigo === 'CAUSALIDADE_FRACA', { ok: ok.body.avaliacao, alg, fraco: fraco.body });
+      const c0 = await notif({ descricao: 'Novo episódio de rubor na infusão seguinte', inicio_reacao: hj });
+      check('alertas: alergia já registrada e outra notificação do mesmo remédio', c0.body.alertas.some((x: string) => x.startsWith('Alergia já registrada no prontuário: Oxaliplatina'))
+            && c0.body.alertas.some((x: string) => x.includes(a.codigo)), c0.body.alertas);
+      const env = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${a.id}/submit`, { protocolo: 'VM-2026-0001' });
+      const reav = await av(a.id, { respostas: R7 });
+      const des = await call('recepcao', 'POST', `/api/v1/adverse-reactions/${a.id}/outcome`, { desfecho: 'recuperado' });
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE adverse_drug_reactions SET description = 'Alterada depois do envio ao VigiMed' WHERE id = $1`, [a.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('envio registra o protocolo; reavaliar depois → 409; o desfecho ainda muda; o banco recusa outras mudanças',
+            env.body.situacao === 'notificada' && env.body.envio?.protocolo === 'VM-2026-0001' && reav.body?.erro?.codigo === 'NOTIFICACAO_FECHADA'
+            && des.body.desfecho === 'recuperado' && !!des.body.desfecho_atualizado && trava.includes('só o desfecho'), trava);
+      const dc = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${c0.body.id}/discard`, { motivo: 'Duplicada da RAM anterior' });
+      const dcDes = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${c0.body.id}/outcome`, { desfecho: 'recuperado' });
+      const ob = await notif({ medicamento: 'Cetuximabe 500 mg', descricao: 'Anafilaxia na primeira dose, sem resposta às manobras', ctcae: 5, desfecho: 'obito', conduta: 'suspenso' }, 'farmacia');
+      check('descartar; descartada não muda (409); óbito vira critério de gravidade sozinho', dc.body.situacao === 'descartada' && dcDes.body?.erro?.codigo === 'NOTIFICACAO_FECHADA'
+            && ob.body.grave && ob.body.criterios.includes('obito'));
+      const ind = (await call('faturamento', 'GET', '/api/v1/adverse-reactions/indicators')).body;
+      check('indicadores do ano (sem as descartadas): total, graves, quimioterápicos, provável, enviadas no prazo, mais notificado',
+            ind.total === 3 && ind.graves === 2 && ind.quimioterapicos === 2 && ind.causalidade.provavel === 1 && ind.notificadas === 1 && ind.envio_no_prazo_pct === 100
+            && ind.medicamentos.length === 3, ind);
+      const ex403 = await call('faturamento', 'GET', '/api/v1/adverse-reactions/export');
+      const ex = await fetch(`${BASE}/api/v1/adverse-reactions/export`, { headers: { authorization: `Bearer ${KEYS.farmacia}` } });
+      const csv = await ex.text();
+      check('exportação VigiMed: só farmácia/admin; avaliadas e enviadas, com as iniciais e sem o nome', ex403.status === 403 && ex.status === 200
+            && csv.includes(a.codigo) && csv.includes(';CVP;') && !csv.includes('Caio') && csv.includes('VM-2026-0001') && !csv.includes(c0.body.codigo) && ex.headers.get('x-total-linhas') === '1', csv.slice(0, 400));
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=FV-E2E-A&tipo=reacao_adversa')).body?.eventos ?? [];
+      check('linha do tempo do prontuário: reações não descartadas', tl.length === 3 && tl.some((e: any) => String(e.titulo ?? e.descricao ?? JSON.stringify(e)).includes('grave')), tl);
+      const fvAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'adverse_drug_reaction'`)).map((e: any) => e.action);
+      const fvRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT count(*) AS n FROM adverse_drug_reactions`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (notificação, avaliação, envio, desfecho, descarte) e isolamento (RLS)',
+            ['notificacao', 'avaliacao', 'envio', 'desfecho', 'descarte'].every((x) => fvAud.includes(x)) && fvRls === 0, { fvAud, fvRls });
+    })();
   }
 
 

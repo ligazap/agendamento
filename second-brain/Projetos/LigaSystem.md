@@ -271,6 +271,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Conciliação medicamentosa: lista de casa nas transições, discrepâncias e intervenção farmacêutica, alertas, indicadores e portal → [[ADR-110 Conciliação medicamentosa]]
 - [ ] Em produção, definir com a equipe de paliativos quem avalia e o intervalo de revisão; avaliar a ESAS pelo portal e a diretiva no pronto atendimento e na internação
 - [ ] Em produção, definir com a farmácia as transições obrigatórias da conciliação; puxar os remédios do questionário pré-consulta
+- [x] Farmacovigilância: notificação de reação adversa, Naranjo, alergia no prontuário, envio ao VigiMed, indicadores e CSV → [[ADR-111 Farmacovigilância]]
+- [ ] Em produção, definir quem envia ao VigiMed e o prazo interno; ligar a reação infusional da quimio à notificação
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos

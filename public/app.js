@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7059,6 +7059,105 @@ $('#mrNova').onclick = run(async () => {
 $('#mrRefresh').onclick = () => loadReconciliations();
 $('#mrSituacao').onchange = () => { mrAberta = null; loadReconciliations(); };
 
+// ------------------------------------------------------------------ farmacovigilância (ADR-111)
+const FV_CLASSES = [['medicamento', 'Medicamento'], ['quimioterapico', 'Quimioterápico'], ['imunobiologico', 'Imunobiológico'], ['contraste', 'Contraste'], ['outro', 'Outro']];
+const FV_CRIT = [['obito', 'Óbito'], ['risco_vida', 'Risco de vida'], ['hospitalizacao', 'Hospitalização ou prolongamento'], ['incapacidade', 'Incapacidade'], ['anomalia_congenita', 'Anomalia congênita'], ['clinicamente_relevante', 'Clinicamente relevante']];
+const FV_COND = [['nenhuma', 'Nenhuma'], ['dose_reduzida', 'Dose reduzida'], ['interrompido', 'Interrompido e retomado'], ['suspenso', 'Suspenso'], ['nao_se_aplica', 'Não se aplica']];
+const FV_DESF = [['desconhecido', 'Desconhecido'], ['recuperado', 'Recuperado'], ['recuperando', 'Em recuperação'], ['nao_recuperado', 'Não recuperado'], ['recuperado_com_sequela', 'Recuperado com sequela'], ['obito', 'Óbito']];
+const FV_NARANJO = ['Há relatos conclusivos anteriores sobre esta reação?', 'A reação apareceu depois que o remédio foi administrado?',
+  'A reação melhorou quando o remédio foi suspenso ou um antagonista foi dado?', 'A reação voltou quando o remédio foi dado de novo?',
+  'Há outras causas (além do remédio) que poderiam explicar a reação?', 'A reação apareceu com placebo?',
+  'O remédio foi detectado no sangue (ou outro fluido) em concentração tóxica?', 'A reação piorou com dose maior ou melhorou com dose menor?',
+  'O paciente já teve reação parecida ao mesmo remédio (ou semelhante) antes?', 'A reação foi confirmada por evidência objetiva?'];
+const FV_CAUS = { definida: 'definida', provavel: 'provável', possivel: 'possível', duvidosa: 'duvidosa' };
+const fvPode = () => ['farmacia', 'admin'].includes(state.me?.papel);
+const fvNotifica = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+let fvAberta = null;
+const loadAdverse = run(async () => {
+  if (!$('#fvAno').value) $('#fvAno').value = today().slice(0, 4);
+  const qs = new URLSearchParams({ situacao: $('#fvSituacao').value });
+  if ($('#fvBusca').value.trim()) qs.set('busca', $('#fvBusca').value.trim());
+  const [r, k] = await Promise.all([api('GET', `/adverse-reactions?${qs}`), api('GET', `/adverse-reactions/indicators?ano=${$('#fvAno').value}`)]);
+  $('#fvNova').hidden = !fvNotifica(); $('#fvExport').hidden = !fvPode();
+  const c = r.contagem;
+  $('#fvResumo').innerHTML = `<div><b>${c.abertas}</b><span>a avaliar</span></div><div><b>${c.avaliadas}</b><span>a enviar ao VigiMed</span></div><div><b>${c.graves_pendentes}</b><span>graves pendentes · ${c.atrasadas} fora do prazo</span></div>`
+    + `<div><b>${k.total}</b><span>em ${k.ano} · ${k.graves} grave(s) · ${k.quimioterapicos} por quimioterápico</span></div><div><b>${k.envio_no_prazo_pct === null ? '-' : `${k.envio_no_prazo_pct}%`}</b><span>enviadas no prazo (${k.notificadas})</span></div>`
+    + `<div><b>${k.causalidade.definida + k.causalidade.provavel}</b><span>definidas ou prováveis${k.medicamentos.length ? ` · mais notificado: ${esc(k.medicamentos[0].medicamento)}` : ''}</span></div>`;
+  $('#fvList').innerHTML = r.notificacoes.length ? table([
+    ['Paciente', (n) => `${esc(n.paciente.nome)}<div class="sub">${esc(n.paciente.prontuario)} · ${esc(n.codigo)}</div>`],
+    ['Remédio', (n) => `<b>${esc(n.medicamento)}</b><div class="sub">${esc(mrNome(FV_CLASSES, n.classe))}${n.lote ? ` · lote ${esc(n.lote)}` : ''}</div>`],
+    ['Reação', (n) => `${diaBR(n.inicio_reacao)}${n.ctcae ? ` · CTCAE ${n.ctcae}` : ''}${n.grave ? ' · <b style="color:#b42318">grave</b>' : ''}<div class="sub">${esc(n.descricao.slice(0, 90))}</div>`],
+    ['Situação', (n) => `${badge(n.atrasada ? 'atrasada' : n.situacao)}${n.avaliacao ? `<div class="sub">${esc(FV_CAUS[n.avaliacao.causalidade])} (Naranjo ${n.avaliacao.naranjo})</div>` : ''}${n.envio ? `<div class="sub">VigiMed ${esc(n.envio.protocolo)}</div>` : ''}`],
+    ['', (n) => `<button class="sm" data-fv-ver="${n.id}">Abrir</button>`],
+  ], r.notificacoes) : '<p class="muted">Nenhuma notificação.</p>';
+  document.querySelectorAll('#fvList [data-fv-ver]').forEach((b) => b.onclick = () => fvDetalhe(b.dataset.fvVer));
+  if (fvAberta) await fvDetalhe(fvAberta);
+});
+async function fvDetalhe(id) {
+  fvAberta = id;
+  const n = await api('GET', `/adverse-reactions/${id}`), aberta = ['aberta', 'avaliada'].includes(n.situacao);
+  const av = n.avaliacao;
+  $('#fvDetalhe').innerHTML = `<div class="card"><h3>${esc(n.paciente.nome)} · ${esc(n.codigo)} ${badge(n.situacao)}${n.grave ? ' ' + badge('grave') : ''}</h3>
+    ${n.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    <p class="small"><b>${esc(n.medicamento)}</b> (${esc(mrNome(FV_CLASSES, n.classe))})${n.dose ? ` · ${esc(n.dose)}` : ''}${n.via ? ` · ${esc(n.via)}` : ''}${n.lote ? ` · lote ${esc(n.lote)}` : ''}${n.fabricante ? ` · ${esc(n.fabricante)}` : ''}${n.indicacao ? ` · para ${esc(n.indicacao)}` : ''}${n.inicio_uso ? ` · em uso desde ${diaBR(n.inicio_uso)}` : ''}${n.atendimento ? ` · ${esc(n.atendimento)}` : ''}</p>
+    <p class="small">Reação em ${diaBR(n.inicio_reacao)}${n.ctcae ? ` · CTCAE grau ${n.ctcae}` : ''} · ${n.esperada === null ? 'não se sabe se é esperada' : n.esperada ? 'esperada (bula)' : '<b>não esperada</b>'}: ${esc(n.descricao)}</p>
+    <p class="small">Gravidade: ${n.criterios.length ? esc(n.criterios.map((x) => mrNome(FV_CRIT, x)).join(', ')) : 'não grave'} · conduta: ${esc(mrNome(FV_COND, n.conduta))} · desfecho: ${esc(mrNome(FV_DESF, n.desfecho))}${n.desfecho_atualizado ? ` (atualizado por ${esc(n.desfecho_atualizado.por)})` : ''}</p>
+    <p class="small">Notificada por ${esc(n.notificacao.profissional ?? n.notificacao.por)} em ${mrQuando(n.notificacao.em)}${aberta ? ` · enviar até ${mrQuando(n.prazo_envio)}${n.atrasada ? ' <b style="color:#b42318">(fora do prazo)</b>' : ''}` : ''}</p>
+    ${av ? `<p class="small">Causalidade <b>${esc(FV_CAUS[av.causalidade])}</b> (Naranjo ${av.naranjo}) · ${esc(av.farmaceutico)}${av.alergia_registrada ? ' · alergia registrada no prontuário' : ''}${av.nota ? `<br>${esc(av.nota)}` : ''}</p>` : ''}
+    ${n.envio ? `<p class="small">Enviada ao VigiMed: protocolo <b>${esc(n.envio.protocolo)}</b> em ${mrQuando(n.envio.em)}</p>` : ''}${n.descarte ? `<p class="small">Descartada: ${esc(n.descarte)}</p>` : ''}
+    <div class="toolbar">${aberta && fvPode() ? `<button id="fvAvaliar"${av ? '' : ' class="primary"'}>${av ? 'Refazer avaliação' : 'Avaliar causalidade'}</button>${av ? '<button id="fvEnviar" class="primary">Registrar envio ao VigiMed</button>' : ''}<button id="fvDescartar">Descartar</button>` : ''}${n.situacao !== 'descartada' && fvNotifica() ? '<button id="fvDesfecho">Atualizar desfecho</button>' : ''}<button id="fvFechar">Fechar</button></div></div>`;
+  $('#fvFechar').onclick = () => { fvAberta = null; $('#fvDetalhe').innerHTML = ''; };
+  if ($('#fvAvaliar')) $('#fvAvaliar').onclick = run(async () => {
+    const f = await ask(`Causalidade (Naranjo) · ${n.medicamento}`, '<p class="small">Definida ≥ 9 pontos, provável 5 a 8, possível 1 a 4, duvidosa ≤ 0.</p>', [
+      { name: 'farmaceutico_id', label: 'Farmacêutico', options: (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'farmaceutico').map((p) => [p.id, p.nome]) },
+      ...FV_NARANJO.map((q, i) => ({ name: `q${i}`, label: `${i + 1}. ${q}`, options: [['nao_sei', 'Não sei'], ['sim', 'Sim'], ['nao', 'Não']], value: av?.respostas?.[i] ?? 'nao_sei' })),
+      { name: 'alergia', label: 'Registrar alergia no prontuário (só definida ou provável)', options: [['', 'Não'], ['leve', 'Sim, leve'], ['moderada', 'Sim, moderada'], ['grave', 'Sim, grave'], ['anafilaxia', 'Sim, anafilaxia']] },
+      { name: 'nota', label: 'Nota (opcional)', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    const r = await api('POST', `/adverse-reactions/${id}/assess`, { farmaceutico_id: f.farmaceutico_id, respostas: FV_NARANJO.map((_, i) => f[`q${i}`]),
+      nota: f.nota.trim() || undefined, ...(f.alergia ? { alergia: { gravidade: f.alergia } } : {}) });
+    toast(`Causalidade ${FV_CAUS[r.avaliacao.causalidade]} (${r.avaliacao.naranjo} pontos)`); loadAdverse();
+  });
+  if ($('#fvEnviar')) $('#fvEnviar').onclick = run(async () => {
+    const f = await ask('Envio ao VigiMed', '<p class="small">Depois do envio, só o desfecho pode ser atualizado.</p>', [{ name: 'protocolo', label: 'Protocolo do VigiMed', required: true }]);
+    if (f) { await api('POST', `/adverse-reactions/${id}/submit`, { protocolo: f.protocolo.trim() }); toast('Envio registrado'); loadAdverse(); }
+  });
+  if ($('#fvDescartar')) $('#fvDescartar').onclick = run(async () => {
+    const f = await ask('Descartar notificação', '', [{ name: 'motivo', label: 'Motivo (ex.: não é reação adversa, duplicada)', required: true }]);
+    if (f) { await api('POST', `/adverse-reactions/${id}/discard`, f); toast('Notificação descartada'); loadAdverse(); }
+  });
+  if ($('#fvDesfecho')) $('#fvDesfecho').onclick = run(async () => {
+    const f = await ask('Atualizar desfecho', '', [{ name: 'desfecho', label: 'Desfecho', options: FV_DESF, value: n.desfecho },
+      { name: 'criterios', label: 'Critérios de gravidade (acrescentar)', type: 'checks', options: FV_CRIT, value: n.criterios }]);
+    if (f) { await api('POST', `/adverse-reactions/${id}/outcome`, { desfecho: f.desfecho, criterios: f.criterios }); toast('Desfecho atualizado'); fvDetalhe(id); }
+  });
+}
+$('#fvRefresh').onclick = () => loadAdverse();
+$('#fvSituacao').onchange = () => { fvAberta = null; loadAdverse(); };
+$('#fvAno').onchange = () => loadAdverse();
+$('#fvBusca').onkeydown = (e) => { if (e.key === 'Enter') loadAdverse(); };
+$('#fvExport').onclick = run(async () => { await baixarArquivo(`/adverse-reactions/export?ano=${$('#fvAno').value}`, `ligasystem-farmacovigilancia-${$('#fvAno').value}.csv`); });
+$('#fvNova').onclick = run(async () => {
+  const f = await ask('Notificar reação adversa', '<p class="small">Notifique a suspeita: a farmácia avalia a causalidade depois.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true }, { name: 'atendimento', label: 'Atendimento (protocolo, opcional)' },
+    { name: 'medicamento', label: 'Remédio suspeito (nome e concentração)', required: true }, { name: 'classe', label: 'Classe', options: FV_CLASSES },
+    { name: 'lote', label: 'Lote (opcional)' }, { name: 'fabricante', label: 'Fabricante (opcional)' }, { name: 'dose', label: 'Dose (opcional)' }, { name: 'via', label: 'Via (opcional)' },
+    { name: 'indicacao', label: 'Indicação (opcional)' }, { name: 'inicio_uso', label: 'Início do uso (opcional)', type: 'date' },
+    { name: 'inicio_reacao', label: 'Início da reação', type: 'date', required: true, value: today() },
+    { name: 'descricao', label: 'O que aconteceu', type: 'textarea', rows: 3, required: true },
+    { name: 'ctcae', label: 'Grau CTCAE', options: [['', '—'], ['1', '1 leve'], ['2', '2 moderado'], ['3', '3 grave'], ['4', '4 risco de vida'], ['5', '5 óbito']] },
+    { name: 'criterios', label: 'Critérios de gravidade (OMS)', type: 'checks', options: FV_CRIT, value: [] },
+    { name: 'esperada', label: 'Reação descrita na bula?', options: [['', 'Não sei'], ['sim', 'Sim'], ['nao', 'Não']] },
+    { name: 'conduta', label: 'Conduta com o remédio', options: FV_COND }, { name: 'desfecho', label: 'Desfecho até agora', options: FV_DESF }]);
+  if (!f) return;
+  const op = (v) => v.trim() || undefined;
+  const r = await api('POST', '/adverse-reactions', { prontuario: f.prontuario.trim(), atendimento: op(f.atendimento), medicamento: f.medicamento.trim(), classe: f.classe,
+    lote: op(f.lote), fabricante: op(f.fabricante), dose: op(f.dose), via: op(f.via), indicacao: op(f.indicacao), inicio_uso: f.inicio_uso || undefined,
+    inicio_reacao: f.inicio_reacao, descricao: f.descricao.trim(), ctcae: f.ctcae ? Number(f.ctcae) : undefined, criterios: f.criterios,
+    esperada: f.esperada === '' ? null : f.esperada === 'sim', conduta: f.conduta, desfecho: f.desfecho });
+  toast(`Notificação ${r.codigo} registrada`); fvAberta = r.id; loadAdverse();
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -7846,7 +7945,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
