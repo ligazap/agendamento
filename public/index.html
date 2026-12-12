@@ -93,6 +93,7 @@
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
+        <button data-tab="conciliacao">Conciliação medicamentosa</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1597,6 +1598,19 @@
         <div id="pzResumo" class="ld-resumo"></div>
         <div id="pzList"></div>
         <div id="pzPaciente"></div>
+      </section>
+
+      <section id="tab-conciliacao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="mrSituacao"><option value="em_andamento">Em andamento</option><option value="concluida">Concluídas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select>
+          <input id="mrBusca" placeholder="Prontuário ou código">
+          <button id="mrRefresh">Atualizar</button>
+          <button id="mrNova" class="primary">Nova conciliação</button>
+        </div>
+        <p class="muted small">Na admissão, no início da quimio, no pronto atendimento ou na alta: os remédios de casa, a decisão de cada um e as discrepâncias. A não intencional vira intervenção farmacêutica, pendente até a resposta do médico. Prazo: 24 horas. O paciente vê a lista conferida no portal.</p>
+        <div id="mrResumo" class="ld-resumo"></div>
+        <div id="mrList"></div>
+        <div id="mrDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

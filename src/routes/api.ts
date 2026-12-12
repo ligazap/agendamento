@@ -67,6 +67,7 @@ import * as ba from '../services/buscaAtiva.js';
 import * as rmd from '../services/reuniaoMultidisciplinar.js';
 import * as rhc from '../services/rhc.js';
 import * as pal from '../services/paliativos.js';
+import * as cmd from '../services/conciliacao.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1787,6 +1788,51 @@ api.post('/palliative/:id/close', allow(...PAL), h(async (req, res) => {
   const id = uuidParam(req);
   const b = pal.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => pal.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- conciliação medicamentosa (ADR-110)
+const CMD = ['farmacia', 'admin'] as const;
+api.get('/med-reconciliations', allow(...STAFF), h(async (req, res) => {
+  const q = cmd.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cmd.listar(db, q)));
+}));
+api.post('/med-reconciliations', allow(...CMD), h(async (req, res) => {
+  const b = cmd.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cmd.criar(db, req.ctx, b)));
+}));
+api.get('/med-reconciliations/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cmd.ver(db, id)));
+}));
+api.post('/med-reconciliations/:id/items', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.itemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cmd.incluirItem(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliations/:id/conclude', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.concluirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cmd.concluir(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliations/:id/cancel', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.cancelar(db, req.ctx, id, b)));
+}));
+api.patch('/med-reconciliation-items/:id', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.alterarItemSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.alterarItem(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliation-items/:id/remove', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.removerSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.removerItem(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliation-items/:id/response', allow('farmacia', 'recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.respostaSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.responder(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

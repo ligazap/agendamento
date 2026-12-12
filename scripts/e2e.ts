@@ -7401,6 +7401,81 @@ async function main() {
       check('auditoria (início, avaliação, registro, revogação, alteração, encerramento) e isolamento (RLS)',
             ['inicio', 'avaliacao', 'registro', 'revogacao', 'alteracao', 'encerramento'].every((x) => pzAud.includes(x)) && pzRls === 0, { pzAud, pzRls });
     })();
+
+    await (async () => {
+      section('98zzc. Conciliação medicamentosa: lista de casa, alertas, discrepância e intervenção, conclusão e portal');
+      await ptPac('Abel Concilia Ramos', null, 'MR-E2E-A', '1952-09-09');
+      await ptPac('Bia Concilia Nunes', null, 'MR-E2E-B', '1963-10-10');
+      await call('recepcao', 'POST', '/api/v1/records/allergies', { prontuario: 'MR-E2E-A', substancia: 'Dipirona', categoria: 'medicamento', reacao: 'Urticária e edema de face', gravidade: 'grave' });
+      const FARM = '30000000-0000-4000-8000-000000000007', ONC = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+      const nova = (b: any, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', '/api/v1/med-reconciliations', { prontuario: 'MR-E2E-A', transicao: 'inicio_quimio', fontes: ['paciente', 'receitas'], farmaceutico_id: FARM, ...b });
+      check('permissões e validação: recepção 403; sem fonte → 400; enfermeira no lugar do farmacêutico → 422',
+            (await nova({}, 'recepcao')).status === 403 && (await nova({ fontes: [] })).status === 400 && (await nova({ farmaceutico_id: ENF })).body?.erro?.codigo === 'FARMACEUTICO_INVALIDO');
+      const c0 = await nova({});
+      const id = c0.body.id as string;
+      check('inicia (código CMD, prazo de 24 h); uma em andamento por paciente (409)', c0.status === 201 && /^CMD-\d{4}-\d{6}$/.test(c0.body.codigo) && !c0.body.atrasada
+            && (await nova({})).body?.erro?.codigo === 'CONCILIACAO_EM_ANDAMENTO');
+      const item = (b: any) => call('farmacia', 'POST', `/api/v1/med-reconciliations/${id}/items`, { dose: '1 comprimido', via: 'oral', frequencia: '1x ao dia', ...b });
+      const i1 = await item({ medicamento: 'Losartana 50 mg', decisao: 'manter', indicacao: 'Hipertensão' });
+      const sj = await item({ medicamento: 'Varfarina 5 mg', decisao: 'suspender' });
+      const ni = await item({ medicamento: 'Varfarina 5 mg', discrepancia: 'interacao', intencional: false, decisao: 'suspender', decisao_nota: 'Interação com a quimio' });
+      const i2 = await item({ medicamento: 'Varfarina 5 mg', discrepancia: 'interacao', intencional: false, intervencao: 'Sugiro trocar por enoxaparina durante a quimioterapia', decisao: 'substituir', decisao_nota: 'Enoxaparina 40 mg SC 1x ao dia' });
+      const i3 = await item({ medicamento: 'Dipirona 500 mg', frequencia: 'se dor' });
+      const i4 = await item({ medicamento: 'Omeprazol 20 mg', discrepancia: 'omissao', intencional: true, decisao: 'manter' });
+      const v = i4.body, itD = v.itens.find((x: any) => x.medicamento.startsWith('Dipirona')), itV = v.itens.find((x: any) => x.medicamento.startsWith('Varfarina'));
+      check('itens: suspender sem justificativa e não intencional sem intervenção → 422; intervenção pendente; alerta de alergia (dipirona, grave)',
+            i1.status === 201 && sj.body?.erro?.codigo === 'SEM_JUSTIFICATIVA' && ni.body?.erro?.codigo === 'SEM_INTERVENCAO' && i2.status === 201
+            && itV.resposta.situacao === 'pendente' && itD.alertas[0] === 'Alergia registrada: Dipirona (grave)' && v.resumo.itens === 4 && v.resumo.discrepancias === 2
+            && v.resumo.nao_intencionais === 1 && v.resumo.intervencoes_pendentes === 1 && v.resumo.sem_decisao === 1, v.resumo);
+      const dup = await item({ medicamento: 'losartana 50 mg', decisao: 'manter' });
+      const dupIt = dup.body.itens.filter((x: any) => x.alertas.includes('Duplicidade: o mesmo remédio em outro item'));
+      const rm = await call('farmacia', 'POST', `/api/v1/med-reconciliation-items/${dup.body.itens[4].id}/remove`, { motivo: 'Lançado em duplicidade' });
+      check('duplicidade sinalizada nos dois itens; remover com motivo (fica riscado e sem alerta)', dupIt.length === 2 && rm.body.itens[4].removido === 'Lançado em duplicidade'
+            && rm.body.itens.every((x: any) => !x.alertas.includes('Duplicidade: o mesmo remédio em outro item')) && rm.body.resumo.itens === 4);
+      const fecha = (b: any = {}) => call('farmacia', 'POST', `/api/v1/med-reconciliations/${id}/conclude`, b);
+      const semDec = await fecha();
+      await call('farmacia', 'PATCH', `/api/v1/med-reconciliation-items/${itD.id}`, { decisao: 'suspender', decisao_nota: 'Alergia grave registrada; usar paracetamol', discrepancia: 'alergia', intencional: true });
+      const pend = await fecha();
+      const rp = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/med-reconciliation-items/${itV.id}/response`, { medico_id: ONC, ...b });
+      check('concluir: sem decisão → 422; intervenção pendente → 422; resposta: faturamento 403, enfermeira 422, recusa sem nota 422',
+            semDec.body?.erro?.codigo === 'ITENS_SEM_DECISAO' && pend.body?.erro?.codigo === 'INTERVENCAO_PENDENTE' && (await rp({ resposta: 'aceita' }, 'faturamento')).status === 403
+            && (await rp({ resposta: 'aceita', medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await rp({ resposta: 'recusada' })).body?.erro?.codigo === 'SEM_JUSTIFICATIVA');
+      const ac = await rp({ resposta: 'aceita', nota: 'Trocar por enoxaparina' });
+      const sem = await fecha({ sem_medicamentos: true });
+      const fim = await fecha();
+      check('aceita pelo médico; "não usa medicamentos" com itens → 422; concluída; editar depois → 409',
+            ac.body.itens.find((x: any) => x.id === itV.id).resposta.situacao === 'aceita' && sem.body?.erro?.codigo === 'TEM_MEDICAMENTOS'
+            && fim.status === 200 && fim.body.situacao === 'concluida' && fim.body.contexto !== null
+            && (await call('farmacia', 'PATCH', `/api/v1/med-reconciliation-items/${i1.body.itens[0].id}`, { dose: '2 comprimidos' })).body?.erro?.codigo === 'CONCILIACAO_FECHADA', fim.body.resumo);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE med_reconciliation_items SET dose = '3' WHERE reconciliation_id = $1`, [id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('o banco recusa alterar a conciliação concluída', trava.includes('não pode ser alterada'), trava);
+      // B: não usa medicamentos; cancelada
+      const b0 = await nova({ prontuario: 'MR-E2E-B', transicao: 'admissao', fontes: ['cuidador'] });
+      const bVazia = await call('farmacia', 'POST', `/api/v1/med-reconciliations/${b0.body.id}/conclude`, {});
+      const bFim = await call('farmacia', 'POST', `/api/v1/med-reconciliations/${b0.body.id}/conclude`, { sem_medicamentos: true });
+      check('lista vazia → 422; "não usa medicamentos" conclui', bVazia.body?.erro?.codigo === 'LISTA_VAZIA' && bFim.body.situacao === 'concluida' && bFim.body.sem_medicamentos === true);
+      const lst = (await call('faturamento', 'GET', '/api/v1/med-reconciliations?situacao=todas')).body;
+      check('indicadores de 30 dias: concluídas, no prazo, com discrepância não intencional, aceitação', lst.indicadores.concluidas_30d === 2 && lst.indicadores.no_prazo_pct === 100
+            && lst.indicadores.com_discrepancia_nao_intencional_pct === 50 && lst.indicadores.aceitacao_pct === 100 && lst.indicadores.intervencoes_pendentes === 0, lst.indicadores);
+      // portal
+      const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: 'MR-E2E-A', enviar_link: false })).body.link as string;
+      const lr = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1952-09-09', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+      const ck = `lsportal=${(lr.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      const home = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ck } })).text();
+      const sec = home.slice(home.indexOf('Seus remédios'), home.indexOf('Seus remédios') + 2000);
+      check('portal: "Seus remédios" com o que continua (losartana, enoxaparina pela substituição) e o que foi suspenso (dipirona); o removido não aparece',
+            home.includes('Seus remédios') && sec.includes('Continue usando') && sec.includes('Losartana 50 mg') && sec.includes('Enoxaparina 40 mg')
+            && sec.includes('Não use até a equipe liberar') && sec.includes('Dipirona 500 mg') && (sec.match(/Losartana/g) ?? []).length === 1, sec.slice(0, 600));
+      const mrAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'med_reconciliation'`)).map((e: any) => e.action);
+      const mrRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM med_reconciliations) + (SELECT count(*) FROM med_reconciliation_items) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (início, item, alteração, remoção, resposta, conclusão) e isolamento (RLS)',
+            ['inicio', 'item', 'item_alterado', 'item_removido', 'resposta', 'conclusao'].every((x) => mrAud.includes(x)) && mrRls === 0, { mrAud, mrRls });
+    })();
   }
 
 

@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -6958,6 +6958,106 @@ $('#pzAbrir').onclick = run(async () => {
 });
 $('#pzRefresh').onclick = () => loadPalliative();
 $('#pzSituacao').onchange = () => loadPalliative();
+
+// ------------------------------------------------------------------ conciliação medicamentosa (ADR-110)
+const MR_TRANS = [['admissao', 'Admissão'], ['inicio_quimio', 'Início da quimioterapia'], ['pronto_atendimento', 'Pronto atendimento'], ['alta', 'Alta'], ['consulta', 'Consulta']];
+const MR_FONTES = [['paciente', 'Paciente'], ['cuidador', 'Cuidador'], ['receitas', 'Receitas'], ['embalagens', 'Embalagens'], ['prontuario_externo', 'Prontuário externo'], ['farmacia_comunitaria', 'Farmácia comunitária']];
+const MR_VIAS = [['oral', 'Oral'], ['sublingual', 'Sublingual'], ['subcutanea', 'Subcutânea'], ['intramuscular', 'Intramuscular'], ['endovenosa', 'Endovenosa'], ['topica', 'Tópica'], ['inalatoria', 'Inalatória'], ['retal', 'Retal'], ['transdermica', 'Transdérmica'], ['oftalmica', 'Oftálmica'], ['outra', 'Outra']];
+const MR_DEC = [['', '— a decidir'], ['manter', 'Manter'], ['suspender', 'Suspender'], ['suspender_temporariamente', 'Suspender até nova ordem'], ['ajustar', 'Ajustar dose ou horário'], ['substituir', 'Substituir']];
+const MR_DISC = [['nenhuma', 'Nenhuma'], ['omissao', 'Omissão'], ['dose', 'Dose'], ['frequencia', 'Frequência'], ['via', 'Via'], ['duplicidade', 'Duplicidade'], ['interacao', 'Interação'], ['alergia', 'Alergia'], ['sem_indicacao', 'Sem indicação'], ['outra', 'Outra']];
+const mrNome = (l, k) => (l.find((x) => x[0] === k) || [k, k ?? '—'])[1];
+const mrPode = () => ['farmacia', 'admin'].includes(state.me?.papel);
+const mrQuando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: state.tz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+let mrAberta = null;
+const loadReconciliations = run(async () => {
+  const qs = new URLSearchParams({ situacao: $('#mrSituacao').value });
+  if ($('#mrBusca').value.trim()) qs.set('busca', $('#mrBusca').value.trim());
+  const r = await api('GET', `/med-reconciliations?${qs}`), k = r.indicadores;
+  $('#mrNova').hidden = !mrPode();
+  const pc = (v) => v === null ? '-' : `${v}%`;
+  $('#mrResumo').innerHTML = `<div><b>${k.em_andamento}</b><span>em andamento (${k.atrasadas} além de 24 h)</span></div><div><b>${k.intervencoes_pendentes}</b><span>intervenções aguardando o médico</span></div><div><b>${k.concluidas_30d}</b><span>concluídas em 30 dias · ${pc(k.no_prazo_pct)} em 24 h</span></div><div><b>${pc(k.com_discrepancia_nao_intencional_pct)}</b><span>com discrepância não intencional</span></div><div><b>${pc(k.aceitacao_pct)}</b><span>intervenções aceitas</span></div>`;
+  $('#mrList').innerHTML = r.conciliacoes.length ? table([
+    ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)} · ${esc(c.codigo)}</div>`],
+    ['Transição', (c) => `${esc(mrNome(MR_TRANS, c.transicao))}<div class="sub">${mrQuando(c.inicio.em)} · ${esc(c.farmaceutico)}</div>`],
+    ['Remédios', (c) => `${c.sem_medicamentos ? 'não usa' : c.resumo.itens}<div class="sub">${c.resumo.discrepancias} discrepância(s) · ${c.resumo.intervencoes_pendentes} intervenção(ões) pendente(s)</div>`],
+    ['Situação', (c) => `${badge(c.atrasada ? 'atrasada' : c.situacao.replace('_', ' '))}${c.conclusao ? `<div class="sub">${mrQuando(c.conclusao.em)}</div>` : ''}`],
+    ['', (c) => `<button class="sm" data-mr-ver="${c.id}">Abrir</button>`],
+  ], r.conciliacoes) : '<p class="muted">Nenhuma conciliação.</p>';
+  document.querySelectorAll('#mrList [data-mr-ver]').forEach((b) => b.onclick = () => mrDetalhe(b.dataset.mrVer));
+  if (mrAberta) await mrDetalhe(mrAberta);
+});
+const mrItemCampos = (i = {}) => [
+  { name: 'medicamento', label: 'Remédio (nome e concentração)', required: true, value: i.medicamento ?? '' }, { name: 'dose', label: 'Dose (ex.: 1 comprimido, 20 mg)', required: true, value: i.dose ?? '' },
+  { name: 'via', label: 'Via', options: MR_VIAS, value: i.via ?? 'oral' }, { name: 'frequencia', label: 'Frequência (ex.: 12/12 h)', required: true, value: i.frequencia ?? '' },
+  { name: 'indicacao', label: 'Indicação (opcional)', value: i.indicacao ?? '' },
+  { name: 'decisao', label: 'Decisão', options: MR_DEC, value: i.decisao ?? '' }, { name: 'decisao_nota', label: 'Justificativa (para suspender, ajustar ou substituir)', value: i.decisao_nota ?? '' },
+  { name: 'discrepancia', label: 'Discrepância', options: MR_DISC, value: i.discrepancia ?? 'nenhuma' },
+  { name: 'intencional', label: 'Intencional (documentada)?', options: [['', '—'], ['sim', 'Sim'], ['nao', 'Não']], value: i.intencional === true ? 'sim' : i.intencional === false ? 'nao' : '' },
+  { name: 'intervencao', label: 'Intervenção farmacêutica (discrepância não intencional)', type: 'textarea', rows: 2, value: i.intervencao ?? '' }];
+const mrItemCorpo = (f) => ({ medicamento: f.medicamento.trim(), dose: f.dose.trim(), via: f.via, frequencia: f.frequencia.trim(), indicacao: f.indicacao.trim() || null,
+  decisao: f.decisao || null, decisao_nota: f.decisao_nota.trim() || null, discrepancia: f.discrepancia,
+  intencional: f.discrepancia === 'nenhuma' ? null : f.intencional === 'sim' ? true : f.intencional === 'nao' ? false : null, intervencao: f.intervencao.trim() || null });
+async function mrDetalhe(id) {
+  mrAberta = id;
+  const c = await api('GET', `/med-reconciliations/${id}`), pode = mrPode() && c.situacao === 'em_andamento';
+  const ctx = c.contexto;
+  $('#mrDetalhe').innerHTML = `<div class="card"><h3>${esc(c.paciente.nome)} · ${esc(c.codigo)} ${badge(c.situacao.replace('_', ' '))}</h3>
+    <p class="small">${esc(mrNome(MR_TRANS, c.transicao))}${c.atendimento ? ` · ${esc(c.atendimento)}` : ''} · fontes: ${esc(c.fontes.map((f) => mrNome(MR_FONTES, f)).join(', '))} · ${esc(c.farmaceutico)}${c.atrasada ? ' · <b style="color:#b42318">além de 24 h</b>' : ''}</p>
+    ${ctx?.quimioterapia ? `<p class="small ps-alerta">Em quimioterapia: ${esc(ctx.quimioterapia)}${ctx.drogas_quimio.length ? ` · drogas: ${esc(ctx.drogas_quimio.join(', '))}` : ''}. Confira as interações.</p>` : ''}
+    ${c.cancelamento ? `<p class="small">Cancelada: ${esc(c.cancelamento)}</p>` : ''}${c.sem_medicamentos ? '<p class="small">Paciente não usa medicamentos em casa.</p>' : ''}
+    <div class="toolbar">${pode ? '<button id="mrItem">Incluir remédio</button><button id="mrConcluir" class="primary">Concluir</button><button id="mrSem">Não usa medicamentos</button><button id="mrCancelar">Cancelar</button>' : ''}<button id="mrFechar">Fechar</button></div>
+    ${c.itens.length ? table([
+      ['Remédio', (i) => `${i.removido ? '<s>' : ''}<b>${esc(i.medicamento)}</b> ${esc(i.dose)} · ${esc(mrNome(MR_VIAS, i.via))} · ${esc(i.frequencia)}${i.removido ? '</s>' : ''}${i.indicacao ? `<div class="sub">${esc(i.indicacao)}</div>` : ''}${i.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('')}${i.removido ? `<div class="sub">removido: ${esc(i.removido)}</div>` : ''}`],
+      ['Decisão', (i) => i.decisao ? `${esc(mrNome(MR_DEC, i.decisao))}${i.decisao_nota ? `<div class="sub">${esc(i.decisao_nota)}</div>` : ''}` : '<span class="sub">a decidir</span>'],
+      ['Discrepância', (i) => i.discrepancia === 'nenhuma' ? '—' : `${esc(mrNome(MR_DISC, i.discrepancia))} · ${i.intencional ? 'intencional' : '<b>não intencional</b>'}${i.intervencao ? `<div class="sub">${esc(i.intervencao)}</div>` : ''}`],
+      ['Médico', (i) => !i.resposta ? '' : i.resposta.situacao === 'pendente' ? badge('aguardando') : `${badge(i.resposta.situacao)}<div class="sub">${esc(i.resposta.medico ?? '')}${i.resposta.nota ? ` · ${esc(i.resposta.nota)}` : ''}</div>`],
+      ['', (i) => c.situacao !== 'em_andamento' || i.removido ? '' : `${mrPode() ? `<button class="sm" data-mr-ed="${i.id}">Editar</button> <button class="sm" data-mr-rm="${i.id}">Remover</button> ` : ''}${i.resposta?.situacao === 'pendente' && ['farmacia', 'recepcao', 'admin'].includes(state.me?.papel) ? `<button class="sm" data-mr-rp="${i.id}">Resposta do médico</button>` : ''}`],
+    ], c.itens) : '<p class="muted small">Nenhum remédio listado.</p>'}</div>`;
+  $('#mrFechar').onclick = () => { mrAberta = null; $('#mrDetalhe').innerHTML = ''; };
+  const it = (x) => c.itens.find((i) => i.id === x);
+  if ($('#mrItem')) $('#mrItem').onclick = run(async () => {
+    const f = await ask('Incluir remédio de casa', '', mrItemCampos());
+    if (f) { await api('POST', `/med-reconciliations/${id}/items`, Object.fromEntries(Object.entries(mrItemCorpo(f)).filter(([, v]) => v !== null))); toast('Remédio incluído'); mrDetalhe(id); }
+  });
+  if ($('#mrConcluir')) $('#mrConcluir').onclick = run(async () => { await api('POST', `/med-reconciliations/${id}/conclude`, {}); toast('Conciliação concluída'); loadReconciliations(); });
+  if ($('#mrSem')) $('#mrSem').onclick = run(async () => {
+    if (!confirm('Concluir informando que o paciente não usa medicamentos em casa?')) return;
+    await api('POST', `/med-reconciliations/${id}/conclude`, { sem_medicamentos: true }); toast('Conciliação concluída'); loadReconciliations();
+  });
+  if ($('#mrCancelar')) $('#mrCancelar').onclick = run(async () => {
+    const f = await ask('Cancelar conciliação', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (f) { await api('POST', `/med-reconciliations/${id}/cancel`, f); toast('Conciliação cancelada'); loadReconciliations(); }
+  });
+  document.querySelectorAll('#mrDetalhe [data-mr-ed]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Editar remédio', '', mrItemCampos(it(b.dataset.mrEd)));
+    if (f) { await api('PATCH', `/med-reconciliation-items/${b.dataset.mrEd}`, mrItemCorpo(f)); toast('Remédio salvo'); mrDetalhe(id); }
+  }));
+  document.querySelectorAll('#mrDetalhe [data-mr-rm]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Remover remédio', '<p class="small">O item fica riscado no histórico.</p>', [{ name: 'motivo', label: 'Motivo (ex.: lançado em duplicidade)', required: true }]);
+    if (f) { await api('POST', `/med-reconciliation-items/${b.dataset.mrRm}/remove`, f); toast('Remédio removido'); mrDetalhe(id); }
+  }));
+  document.querySelectorAll('#mrDetalhe [data-mr-rp]').forEach((b) => b.onclick = run(async () => {
+    const i = it(b.dataset.mrRp);
+    const f = await ask(`Resposta do médico · ${i.medicamento}`, `<p class="small">${esc(i.intervencao)}</p>`, [
+      { name: 'medico_id', label: 'Médico', options: (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico').map((p) => [p.id, p.nome]) },
+      { name: 'resposta', label: 'Resposta', options: [['aceita', 'Aceita'], ['recusada', 'Recusada']] }, { name: 'nota', label: 'Nota (obrigatória na recusa)' }]);
+    if (f) { await api('POST', `/med-reconciliation-items/${i.id}/response`, { medico_id: f.medico_id, resposta: f.resposta, nota: f.nota.trim() || undefined }); toast('Resposta registrada'); mrDetalhe(id); }
+  }));
+}
+$('#mrNova').onclick = run(async () => {
+  const f = await ask('Nova conciliação medicamentosa', '', [
+    { name: 'prontuario', label: 'Prontuário', required: true }, { name: 'atendimento', label: 'Atendimento (protocolo, opcional)' },
+    { name: 'transicao', label: 'Transição do cuidado', options: MR_TRANS },
+    { name: 'fontes', label: 'Fontes da lista', type: 'checks', options: MR_FONTES, value: ['paciente'] },
+    { name: 'farmaceutico_id', label: 'Farmacêutico', options: (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'farmaceutico').map((p) => [p.id, p.nome]) },
+    { name: 'observacao', label: 'Observação (opcional)', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const r = await api('POST', '/med-reconciliations', { prontuario: f.prontuario.trim(), atendimento: f.atendimento.trim() || undefined, transicao: f.transicao, fontes: f.fontes,
+    farmaceutico_id: f.farmaceutico_id, observacao: f.observacao.trim() || undefined });
+  toast(`Conciliação ${r.codigo} iniciada`); mrAberta = r.id; loadReconciliations();
+});
+$('#mrRefresh').onclick = () => loadReconciliations();
+$('#mrSituacao').onchange = () => { mrAberta = null; loadReconciliations(); };
 
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
