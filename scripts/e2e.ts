@@ -7612,6 +7612,65 @@ async function main() {
         const r = await c.query(`SELECT (SELECT count(*) FROM risk_assessments) + (SELECT count(*) FROM risk_followups) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
       check('auditoria (avaliação, acompanhamento, encerramento) e isolamento (RLS)', ['avaliacao', 'acompanhamento', 'encerramento'].every((x) => erAud.includes(x)) && erRls === 0, { erAud, erRls });
     })();
+
+    await (async () => {
+      section('98zzf. Cateter de longa permanência: implante, manutenção, complicação, retirada, prontuário e portal');
+      await ptPac('Caio Cateter Lima', null, 'CV-E2E-A', '1970-07-07');
+      const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+      const hj = today(), d40 = addD(hj, -40);
+      const imp = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/vascular-devices', {
+        prontuario: 'CV-E2E-A', tipo: 'port_a_cath', local: 'Subclávia direita', implantado_em: d40, implantado_por: 'Dr. Diego Rocha (cirurgia)', ...b });
+      check('implante: faturamento 403; data futura 422', (await imp({}, 'faturamento')).status === 403 && (await imp({ implantado_em: '2099-01-01' })).body?.erro?.codigo === 'DATA_FUTURA');
+      const p0 = await imp({ lote: 'PT-889', marca: 'Marca X' });
+      const p = p0.body;
+      check('port-a-cath de 40 dias sem manutenção: CVC, intervalo de 28 dias, vencido, alerta da ponta; segundo port ativo → 409', p0.status === 201 && /^CVC-\d{4}-\d{6}$/.test(p.codigo)
+            && p.intervalo_dias === 28 && p.vencido && p.alertas.some((x: string) => x.startsWith('Manutenção vencida')) && p.alertas.includes('Posição da ponta não confirmada por imagem')
+            && (await imp({})).body?.erro?.codigo === 'PORT_ATIVO', p);
+      const reg = (b: any, id = p.id) => call('recepcao', 'POST', `/api/v1/vascular-devices/${id}/events`, { profissional_id: ENF, ...b });
+      check('registro: farmacêutico 422; manutenção sem refluxo/flush 422; complicação sem conduta 422',
+            (await reg({ tipo: 'manutencao', refluxo: true, flush: 'heparina', profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+            && (await reg({ tipo: 'manutencao' })).body?.erro?.codigo === 'REFLUXO_FLUSH' && (await reg({ tipo: 'complicacao', complicacao: 'trombose' })).body?.erro?.codigo === 'COMPLICACAO');
+      const m = await reg({ tipo: 'manutencao', refluxo: false, flush: 'heparina', agulha: 'Huber 20G' });
+      const dias = Math.round((new Date(m.body.proxima_manutencao).getTime() - Date.now()) / 86_400_000);
+      check('manutenção zera o prazo (28 dias); sem refluxo → alerta de obstrução', m.status === 201 && !m.body.vencido && dias === 28
+            && m.body.alertas.includes('Sem refluxo no último uso: avaliar obstrução') && m.body.registros.length === 1, m.body.alertas);
+      const u = await reg({ tipo: 'uso', refluxo: true, flush: 'salina' });
+      const c = await reg({ tipo: 'complicacao', complicacao: 'infeccao_local', conduta: 'Coletada cultura do sítio, antibiótico oral, reavaliar em 48 h' });
+      check('uso com refluxo tira o alerta; complicação registrada', !u.body.alertas.some((x: string) => x.startsWith('Sem refluxo')) && c.body.complicacoes === 1);
+      const pc = await imp({ tipo: 'picc', local: 'Basílica esquerda', implantado_em: hj, ponta_confirmada: true });
+      const lst = (await call('faturamento', 'GET', '/api/v1/vascular-devices?busca=CV-E2E-A')).body;
+      check('PICC: intervalo de 7 dias, sem alerta; lista do paciente com os dois', pc.body.intervalo_dias === 7 && pc.body.alertas.length === 0
+            && lst.cateteres.length === 2 && lst.indicadores.ativos >= 2 && lst.indicadores.complicacoes_30d >= 1, pc.body);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=CV-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=CV-E2E-A&tipo=cateter')).body?.eventos ?? [];
+      check('prontuário: cateteres ativos no resumo; linha do tempo com implantes e a complicação', rec.cateteres?.length === 2 && tl.length === 3, { c: rec.cateteres, tl: tl.length });
+      // portal
+      const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: 'CV-E2E-A', enviar_link: false })).body.link as string;
+      const lr = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1970-07-07', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+      const ck = `lsportal=${(lr.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      const home = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ck } })).text();
+      check('portal: "Seu cateter" com a próxima manutenção', home.includes('Seu cateter') && home.includes('Port-a-cath') && home.includes('PICC') && home.includes('Próxima manutenção até'));
+      const rSem = await call('recepcao', 'POST', `/api/v1/vascular-devices/${pc.body.id}/remove`, { data: hj, motivo: 'outro' });
+      const rAnt = await call('recepcao', 'POST', `/api/v1/vascular-devices/${p.id}/remove`, { data: addD(d40, -1), motivo: 'infeccao' });
+      const rOk = await call('recepcao', 'POST', `/api/v1/vascular-devices/${p.id}/remove`, { data: hj, motivo: 'infeccao', nota: 'Infecção do túnel sem resposta ao antibiótico' });
+      const depois = await reg({ tipo: 'curativo' });
+      const novoPort = await imp({ implantado_em: hj, ponta_confirmada: true });
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE vascular_devices SET site = 'Jugular' WHERE id = $1`, [p.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('retirada: "outro" sem nota 422; antes do implante 422; retirado; registro depois → 409; novo port liberado; o banco trava o retirado',
+            rSem.body?.erro?.codigo === 'SEM_NOTA' && rAnt.body?.erro?.codigo === 'ANTES_DO_IMPLANTE' && rOk.body.situacao === 'retirado' && rOk.body.proxima_manutencao === null
+            && depois.body?.erro?.codigo === 'CATETER_RETIRADO' && novoPort.status === 201 && trava.includes('retirado'), trava);
+      const ind = (await call('faturamento', 'GET', '/api/v1/vascular-devices?situacao=todos')).body.indicadores;
+      check('indicadores: retirada por complicação em 12 meses', ind.retirados_12m >= 1 && ind.retirada_por_complicacao_pct !== null && ind.retirada_por_complicacao_pct > 0, ind);
+      const cvAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'vascular_device'`)).map((e: any) => e.action);
+      const cvRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM vascular_devices) + (SELECT count(*) FROM vascular_device_events) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (implante, manutenção, uso, complicação, retirada) e isolamento (RLS)',
+            ['implante', 'manutencao', 'uso', 'complicacao', 'retirada'].every((x) => cvAud.includes(x)) && cvRls === 0, { cvAud, cvRls });
+    })();
   }
 
 

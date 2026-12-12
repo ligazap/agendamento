@@ -96,6 +96,7 @@
         <button data-tab="conciliacao">Conciliação medicamentosa</button>
         <button data-tab="farmacovigilancia">Farmacovigilância</button>
         <button data-tab="riscos">Escalas de risco</button>
+        <button data-tab="cateteres">Cateteres</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1642,6 +1643,19 @@
         <div id="erResumo" class="ld-resumo"></div>
         <div id="erList"></div>
         <div id="erPaciente"></div>
+      </section>
+
+      <section id="tab-cateteres" class="tab" hidden>
+        <div class="toolbar">
+          <select id="vdSituacao"><option value="ativos">Ativos</option><option value="vencidos">Manutenção vencida</option><option value="retirados">Retirados</option><option value="todos">Todos</option></select>
+          <input id="vdBusca" placeholder="Prontuário ou código">
+          <button id="vdRefresh">Atualizar</button>
+          <button id="vdNovo" class="primary">Registrar implante</button>
+        </div>
+        <p class="muted small">Port-a-cath, PICC e cateter tunelizado: implante, uso, manutenção (refluxo e flush), curativo, complicações e retirada. Manutenção a cada 28 dias sem uso no port-a-cath e a cada 7 dias no PICC e no tunelizado. O paciente vê no portal a data da próxima manutenção.</p>
+        <div id="vdResumo" class="ld-resumo"></div>
+        <div id="vdList"></div>
+        <div id="vdDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

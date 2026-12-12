@@ -70,6 +70,7 @@ import * as pal from '../services/paliativos.js';
 import * as cmd from '../services/conciliacao.js';
 import * as fv from '../services/farmacovigilancia.js';
 import * as er from '../services/escalasRisco.js';
+import * as cvc from '../services/cateteres.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1900,6 +1901,31 @@ api.post('/risk-followups/:id/close', allow(...ER), h(async (req, res) => {
   const id = uuidParam(req);
   const b = er.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => er.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cateter de longa permanência (ADR-113)
+const CVC = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/vascular-devices', allow(...STAFF), h(async (req, res) => {
+  const q = cvc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cvc.listar(db, q)));
+}));
+api.post('/vascular-devices', allow(...CVC), h(async (req, res) => {
+  const b = cvc.implanteSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvc.implantar(db, req.ctx, b)));
+}));
+api.get('/vascular-devices/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cvc.ver(db, id)));
+}));
+api.post('/vascular-devices/:id/events', allow(...CVC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvc.registroSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvc.registrar(db, req.ctx, id, b)));
+}));
+api.post('/vascular-devices/:id/remove', allow(...CVC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvc.retiradaSchema.parse(req.body);
+  res.json(await tx(req, (db) => cvc.retirar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

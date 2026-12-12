@@ -227,6 +227,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - A farmácia avalia a causalidade pelo algoritmo de Naranjo, pode registrar a alergia no prontuário e anota o protocolo do envio ao VigiMed; indicadores do ano e CSV com os campos do VigiMed. Ver ADR-111.
 - **Escalas de risco:** risco de queda (Morse) e de lesão por pressão (Braden) avaliado pelo enfermeiro, com plano de prevenção obrigatório quando o risco passa de baixo.
   - Na internação, acompanhamento até a alta com reavaliação em 24 h (risco alto) ou 48 h; alerta no cabeçalho do prontuário e indicadores cruzados com as quedas e lesões notificadas. Ver ADR-112.
+- **Cateter de longa permanência:** port-a-cath, PICC e tunelizado, com implante, uso e manutenção (refluxo e flush), curativo, complicações e retirada.
+  - Prazo de manutenção pelo tipo (28 ou 7 dias), alertas de vencimento e de obstrução, indicadores e "Seu cateter" no portal. Ver ADR-113.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
