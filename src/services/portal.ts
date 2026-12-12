@@ -25,6 +25,8 @@ import { doPaciente as retornosDoPaciente } from './retornos.js';
 import { doPaciente as encaminhamentosDoPaciente } from './encaminhamentos.js';
 import { doPaciente as pedidosDoPaciente } from './pedidoExames.js';
 import { doPaciente as relatoriosDoPaciente, FINALIDADE_NOME } from './relatorioMedico.js';
+import { doPaciente as sintomasDoPaciente, podeRelatar } from './diarioSintomas.js';
+import { doPaciente as faltasDoPaciente } from './buscaAtiva.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 
@@ -268,8 +270,15 @@ export async function painel(db: Db, s: Sessao) {
   const relatorios = (await relatoriosDoPaciente(db, s.ctx, pid)).map((r) => ({ id: r.id, codigo: r.codigo, finalidade: FINALIDADE_NOME[r.finalidade],
     destinatario: r.destinatario, medico: r.medico.nome, emitido_em: r.emitido_em }));
   const chegadas = await chegadaDisponivel(db) ? await chegadasPossiveis(db, s.ctx, pid) : [];
+  const sintomas = { pode: await podeRelatar(db, pid), relatos: (await sintomasDoPaciente(db, pid)).slice(0, 5).map((r) => ({
+    em: r.relatado_em, severidade: r.severidade, alerta: r.alerta?.situacao ?? null, contato_em: r.alerta?.contato?.em ?? null,
+    temperatura: r.temperatura, sintomas: r.itens.filter((i) => i.grau > 0).map((i) => `${i.nome} (${i.grau_nome})`) })) };
+  const faltas = (await faltasDoPaciente(db, pid)).map((f) => ({ em: f.data, procedimento: f.procedimento.nome, procedimento_id: f.procedimento.id,
+    marcar_pelo_portal: f.procedimento.portal }));
   return {
     chegadas,
+    sintomas,
+    faltas,
     documentos,
     atestados,
     relatorios,

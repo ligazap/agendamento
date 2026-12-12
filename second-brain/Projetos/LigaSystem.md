@@ -259,6 +259,16 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Relatório médico: perícia/INSS, escola, trabalho ou outro; CID só com autorização; conferência em /verificar sem texto nem CID e portal → [[ADR-103 Relatório médico]]
 - [x] Chegada por QR code: código da TV que muda a cada 5 min, senha pelo portal, prioridade da idade e o resto pela recepção → [[ADR-104 Chegada por QR code]]
 - [ ] Em produção, ligar o QR da chegada na TV da recepção (aba Chamada → Painéis de TV) e avisar os pacientes; avaliar com o LigaZap mandar o link do portal no lembrete do dia
+- [x] Diário de sintomas: relato pelo portal ou telefone, alarme por regra (febre após a quimio), fila da equipe com prazo e conduta → [[ADR-105 Diário de sintomas]]
+- [ ] Em produção, validar as regras de alarme e os prazos (1 h e 24 h) com a enfermagem/oncologia antes de divulgar; definir quem vigia a aba Sintomas fora do horário; avaliar com o LigaZap o aviso do alerta urgente ao plantão
+- [x] Busca ativa de faltosos: fila por prioridade (quimio, radio, primeira consulta), tentativas, desfecho, remarcação automática e portal → [[ADR-106 Busca ativa de faltosos]]
+- [ ] Em produção, definir quem cuida da aba Faltosos e o roteiro da ligação; combinar com o LigaZap a mensagem ao faltoso (evento appointment.no_show)
+- [x] Reunião multidisciplinar: pauta, quórum, conduta com divergência, execução acompanhada, ata e linha do tempo → [[ADR-107 Reunião multidisciplinar]]
+- [ ] Em produção, cadastrar as reuniões fixas (por tipo de tumor) e definir quem secretaria; conferir a especialidade dos médicos no cadastro (o quórum usa)
+- [x] Estadiamento e RHC: ficha por tumor primário (CID-O-3, TNM, ECOG, 1º tratamento), fechamento, indicadores e CSV → [[ADR-108 Estadiamento e RHC]]
+- [ ] Em produção, definir quem registra o RHC e o prazo de fechamento; confirmar com o INCA o leiaute de importação do SisRHC
+- [x] Cuidados paliativos: acompanhamento, ESAS-r e PPS com alertas, diretiva antecipada com alerta no prontuário → [[ADR-109 Cuidados paliativos]]
+- [ ] Em produção, definir com a equipe de paliativos quem avalia e o intervalo de revisão; avaliar a ESAS pelo portal e a diretiva no pronto atendimento e na internação
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos

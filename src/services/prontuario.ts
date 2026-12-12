@@ -16,6 +16,7 @@ import { audit } from './audit.js';
 import { precaucoesAtivas } from './ccih.js';
 import { emQuimioterapia } from './imunizacao.js';
 import { laboratorioRecente } from './laboratorio.js';
+import { alertaDiretiva, diretivaVigente } from './paliativos.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -236,6 +237,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     db.query(`SELECT code, assessed_at, weight_kg, bmi, nrs_total, at_risk, cachexia FROM nutrition_assessments WHERE patient_id = $1 ORDER BY assessed_at DESC LIMIT 1`, [patientId]),
     evolucoesDe(db, patientId),
   ]);
+  const diretiva = alertaDiretiva(await diretivaVigente(db, patientId));
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -252,6 +254,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     problemas: prs.map(problemaView),
     precaucoes: (prec.get(patientId) ?? []).map((x: any) => ({ tipo: x.tipo, motivo: x.motivo })),
     em_quimioterapia: quimio,
+    diretiva_antecipada: diretiva,
     laboratorio: lab,
     nutricao: nut ? { avaliacao: nut.code, em: nut.assessed_at, peso: Number(nut.weight_kg), imc: Number(nut.bmi), nrs: nut.nrs_total, em_risco: nut.at_risk,
                       caquexia: nut.cachexia, dieta: dieta ? { codigo: dieta.code, via: dieta.route, consistencia: dieta.consistency, kcal: dieta.kcal_day,
@@ -299,6 +302,21 @@ const TIMELINE_SQL = `
     UNION ALL
     SELECT rr.called_at, 'sos', 'Código ' || rr.color || ' · ' || rr.location, rr.code, coalesce(rr.outcome, 'aberto'), rr.reason
       FROM rapid_response_calls rr WHERE rr.patient_id = $1
+    UNION ALL
+    SELECT cc.diagnosis_date::timestamptz, 'diagnostico_cancer', 'Diagnóstico de câncer · ' || cc.topography || coalesce(' · ' || cc.morphology, '')
+             || coalesce(' · estádio ' || cc.stage_group, ''), cc.code, cc.status, NULL
+      FROM cancer_cases cc WHERE cc.patient_id = $1
+    UNION ALL
+    SELECT ad.recorded_at, 'diretiva_antecipada', 'Diretiva antecipada de vontade · RCP ' || replace(ad.cpr, '_', ' '), NULL, ad.status, left(ad.statement, 160)
+      FROM advance_directives ad WHERE ad.patient_id = $1
+    UNION ALL
+    SELECT pa.assessed_at, 'paliativo', 'Avaliação ESAS · dor ' || pa.pain || ', total ' || (pa.pain + pa.tiredness + pa.drowsiness + pa.nausea + pa.appetite + pa.dyspnea
+             + pa.depression + pa.anxiety + pa.wellbeing) || coalesce(' · PPS ' || pa.pps || '%', ''), NULL, NULL, pa.notes
+      FROM palliative_assessments pa WHERE pa.patient_id = $1
+    UNION ALL
+    SELECT tc.decided_at, 'reuniao_multidisciplinar', 'Reunião multidisciplinar · ' || tc.decision, tb.code, CASE WHEN tc.implemented_at IS NULL THEN 'a_executar' ELSE 'executada' END,
+           left(tc.decision_detail, 160)
+      FROM tumor_board_cases tc JOIN tumor_boards tb ON tb.id = tc.board_id WHERE tc.patient_id = $1 AND tc.status = 'discutido'
     UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;

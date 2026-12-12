@@ -207,6 +207,20 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Chegada por QR code:** a TV do painel (se o admin ligar) mostra um QR e um código de 6 letras que mudam a cada 5 minutos; o paciente lê com o celular e pega a senha pelo portal.
   - Vale para os agendamentos de hoje, de 2 h antes do horário até o fim; sem sessão, o código fica guardado e volta depois do link do WhatsApp.
   - Prioridade pelo portal só pela idade; os outros motivos a recepção marca na senha. Ver ADR-104.
+- **Diário de sintomas:** depois da quimio, o paciente registra pelo portal (ou a equipe, por telefone) sintomas em 4 graus e a temperatura.
+  - Regras fixas marcam o alarme: urgente (ex.: febre ≥ 37,8 °C até 21 dias após a quimio, suspeita de neutropenia febril), ligar em até 1 h; moderado, em até 24 h.
+  - A aba Sintomas mostra a fila com prazo; a equipe registra a conduta. O portal avisa o paciente e mostra se a equipe já ligou. Ver ADR-105.
+- **Busca ativa de faltosos:** a aba Faltosos lista as faltas dos últimos 60 dias, com quimio, radioterapia e primeira consulta em prioridade (contato em até 1 dia; as demais, em 3).
+  - A recepção registra as tentativas e o desfecho ("sem contato" só depois de 3 tentativas); a falta sai da fila sozinha quando o paciente remarca o mesmo procedimento.
+  - No portal, a falta recente aparece com o link de remarcar. Ver ADR-106.
+- **Reunião multidisciplinar (tumor board):** pauta dos casos, participantes congelados ao abrir (ao menos 3, com 2 médicos de especialidades diferentes), conduta com consenso ou divergência registrada.
+  - Casos não discutidos ficam adiados; a ata sai para imprimir e a conduta entra na linha do tempo do prontuário.
+  - A conduta fica "a executar" até alguém registrar a execução; depois de 14 dias, aparece atrasada. Ver ADR-107.
+- **Estadiamento e Registro Hospitalar de Câncer:** uma ficha por tumor primário, com topografia e morfologia CID-O-3, base do diagnóstico, situação na chegada, TNM e grupo, ECOG, primeiro tratamento (sugerido pela agenda) e o estado da doença ao fim dele.
+  - Partindo do laudo de patologia, a ficha herda a data, a base e a morfologia; fechada, não muda (só o admin reabre).
+  - Indicadores do ano (estádio, dias até o tratamento, completude) e CSV das fichas fechadas. Ver ADR-108.
+- **Cuidados paliativos:** acompanhamento com objetivos do cuidado e intervalo de revisão; avaliação de sintomas pela ESAS-r e a PPS, com alerta de sintoma intenso (≥ 7) e de piora (3 pontos).
+  - Diretiva antecipada de vontade registrada pelo médico (Res. CFM 1.995/2012): uma vigente, revogável com motivo, com alerta no cabeçalho do prontuário. Ver ADR-109.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

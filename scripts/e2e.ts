@@ -7048,6 +7048,407 @@ async function main() {
       const cqAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity IN ('queue_ticket','call_panel') AND (action IN ('prioridade','chegada_desligada') OR diff->>'canal' = 'portal')`)).map((e: any) => e.action);
       check('auditoria: chegada pelo portal, prioridade e chegada desligada', ['chegada', 'prioridade', 'chegada_desligada'].every((x) => cqAud.includes(x)), cqAud);
     })();
+
+    await (async () => {
+      section('98zx. Diário de sintomas: alarme pela regra (febre após a quimio), contato da equipe, portal');
+      const QT = '70000000-0000-4000-8000-000000000030';
+      const sdA = await ptPac('Lúcia Sintoma Prado', '+5511988887851', 'SD-E2E-A', '1960-07-07');
+      const sdB = await ptPac('Mário Sintoma Rocha', null, 'SD-E2E-B', '1970-08-08');
+      const sdC = await ptPac('Nina Sintoma Costa', null, 'SD-E2E-C', '1980-09-09');
+      const [sdCad] = await q1(`SELECT id, room_id FROM chairs WHERE tenant_id = $1 ORDER BY id LIMIT 1`, [T1]);
+      const sdAg = async (pac: string, status: string, desloc: string) => (await q1(
+        `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by)
+         VALUES ($1, next_protocol(), 'medicacao', 'infusao', $2, $3, $4, $5, $6, now() + $7::interval, now() + $7::interval + interval '2 hours', 'recepcao', 'e2e')
+         RETURNING id, protocol`, [T1, status, pac, QT, sdCad.room_id, sdCad.id, desloc]))[0] as { id: string; protocol: string };
+      const qA = await sdAg(sdA, 'realizado', '-5 days'); await sdAg(sdA, 'realizado', '-40 days');
+      await sdAg(sdB, 'agendado', '61 days 3 hours');
+      const zero = ['nausea', 'vomito', 'diarreia', 'constipacao', 'mucosite', 'dor', 'fadiga', 'falta_de_ar', 'sangramento', 'apetite'].map((sintoma) => ({ sintoma, grau: 0 }));
+      const com = (g: Record<string, number>) => zero.map((i) => ({ ...i, grau: g[i.sintoma] ?? 0 }));
+      const sdP = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/symptom-reports', b);
+      check('permissões e validação: faturamento 403; sintoma repetido, temperatura 50 → 400; prontuário inexistente → 404',
+            (await sdP({ prontuario: 'SD-E2E-A', itens: zero }, 'faturamento')).status === 403
+            && (await sdP({ prontuario: 'SD-E2E-A', itens: [{ sintoma: 'dor', grau: 1 }, { sintoma: 'dor', grau: 2 }] })).status === 400
+            && (await sdP({ prontuario: 'SD-E2E-A', itens: zero, temperatura: 50 })).status === 400
+            && (await sdP({ prontuario: 'SD-E2E-NAO', itens: zero })).status === 404);
+      const febreA = await sdP({ prontuario: 'SD-E2E-A', itens: com({ nausea: 1 }), temperatura: 38.2 }, 'farmacia');
+      const febreB = await sdP({ prontuario: 'SD-E2E-B', itens: zero, temperatura: 38.2 });
+      const arA = await sdP({ prontuario: 'SD-E2E-A', itens: com({ falta_de_ar: 3 }) });
+      const nauA = await sdP({ prontuario: 'SD-E2E-A', itens: com({ nausea: 3, diarreia: 2 }) });
+      const levA = await sdP({ prontuario: 'SD-E2E-A', itens: com({ nausea: 1 }), temperatura: 36.8 });
+      const prazoMin = (r: any) => Math.round((new Date(r.alerta.prazo).getTime() - new Date(r.relatado_em).getTime()) / 60_000);
+      check('febre 5 dias após a quimio → URGENTE (neutropenia febril), prazo 1 h; a mesma febre sem quimio recente → moderado, 24 h',
+            febreA.status === 201 && febreA.body.severidade === 'urgente' && febreA.body.quimio?.dias_depois === 5 && febreA.body.quimio?.protocolo === qA.protocol
+            && febreA.body.motivos[0].includes('neutropenia febril') && prazoMin(febreA.body) === 60 && febreA.body.alerta.situacao === 'aberto'
+            && febreB.body.severidade === 'moderado' && febreB.body.quimio === null && febreB.body.motivos[0] === 'Febre de 38,2 °C' && prazoMin(febreB.body) === 1440,
+            { a: febreA.body, b: febreB.body.motivos });
+      check('falta de ar grave → urgente; enjoo grave e diarreia moderada → moderado com os dois motivos; leve e sem febre → sem alarme, sem alerta',
+            arA.body.severidade === 'urgente' && nauA.body.severidade === 'moderado' && nauA.body.motivos.length === 2
+            && levA.body.severidade === 'sem_alarme' && levA.body.alerta === null && levA.body.motivos.length === 0, { ar: arA.body.motivos, nau: nauA.body.motivos });
+
+      // fila da equipe e contato
+      await q1(`INSERT INTO symptom_reports (tenant_id, patient_id, channel, items, severity, alarm_reasons, due_at, reported_by, reported_at)
+                VALUES ($1, $2, 'equipe', $3, 'moderado', '{"Dor grave"}', now() - interval '1 hour', 'e2e', now() - interval '25 hours')`, [T1, sdB, JSON.stringify(com({ dor: 3 }))]);
+      const fila = (await call('faturamento', 'GET', '/api/v1/symptom-reports?busca=SD-E2E-A')).body;
+      const todosB = (await call('recepcao', 'GET', '/api/v1/symptom-reports?situacao=todos&busca=sd-e2e-b')).body;
+      check('fila: alertas a tratar com os urgentes primeiro (o leve não entra); contagem com o fora do prazo', fila.relatos.length === 3
+            && fila.relatos[0].severidade === 'urgente' && fila.relatos[2].severidade === 'moderado' && !fila.relatos.some((x: any) => x.id === levA.body.id)
+            && fila.contagem.urgentes === 2 && fila.contagem.atrasados === 1 && todosB.relatos.some((x: any) => x.alerta?.situacao === 'atrasado'), fila.contagem);
+      const ct = (id: string, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', `/api/v1/symptom-reports/${id}/contact`, { desfecho: 'pronto_atendimento', nota: 'Orientada a ir ao PA agora; hemograma de urgência' });
+      const c1 = await ct(febreA.body.id);
+      check('contato: faturamento 403; registra a conduta; de novo → 409; relato sem alarme → 422', (await ct(febreA.body.id, 'faturamento')).status === 403
+            && c1.status === 200 && c1.body.alerta.situacao === 'tratado' && c1.body.alerta.contato.desfecho === 'pronto_atendimento'
+            && (await ct(febreA.body.id)).body?.erro?.codigo === 'JA_TRATADO' && (await ct(levA.body.id)).body?.erro?.codigo === 'SEM_ALERTA');
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE symptom_reports SET temperature = 36.5 WHERE id = $1`, [arA.body.id]); return 'alterou'; }
+        catch (e: any) { return e.message as string; } finally { await c.query('ROLLBACK'); } } finally { c.release(); } })();
+      check('o banco recusa alterar o relato gravado', trava.includes('não pode ser alterado'), trava);
+
+      // portal
+      const entrar = async (pront: string, nasc: string) => {
+        const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: pront, enviar_link: false })).body.link as string;
+        const r = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: `nascimento=${nasc}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+        return `lsportal=${(r.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      };
+      const ckA = await entrar('SD-E2E-A', '1960-07-07');
+      const homeA = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckA } })).text();
+      const form = await fetch(`${BASE}/portal/sintomas`, { headers: { cookie: ckA } }), formHtml = await form.text();
+      const csrf = formHtml.match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
+      check('portal: "Como você está?" com os relatos e o contato registrado; formulário com os 10 sintomas e a temperatura', homeA.includes('Como você está?')
+            && homeA.includes('/portal/sintomas') && homeA.includes('a equipe registrou o contato') && form.status === 200
+            && (formHtml.match(/<select id="g_/g) ?? []).length === 10 && formHtml.includes('name="temperatura"') && formHtml.includes('192'), homeA.slice(0, 200));
+      const enviar = async (b: Record<string, string>) => {
+        const r = await fetch(`${BASE}/portal/sintomas`, { method: 'POST', redirect: 'manual', body: new URLSearchParams(b).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: ckA } });
+        return r.status === 303 ? (r.headers.get('location') ?? '').replace('/portal/?m=', '') : `HTTP ${r.status}`;
+      };
+      const e1 = await enviar({ csrf, temperatura: '38,5', g_nausea: '1' });
+      const [pr] = await q1(`SELECT channel, reported_by, temperature, severity FROM symptom_reports WHERE patient_id = $1 AND channel = 'portal'`, [sdA]);
+      const homeA2 = await (await fetch(`${BASE}/portal/?m=${e1}`, { headers: { cookie: ckA } })).text();
+      check('portal: febre 38,5 após a quimio → aviso de urgência (pronto atendimento se piorar); gravado pelo portal; sem CSRF → 403; temperatura inválida → erro',
+            e1 === 'sintomas_urgente' && pr?.channel === 'portal' && pr.reported_by.includes('portal do paciente') && Number(pr.temperature) === 38.5 && pr.severity === 'urgente'
+            && homeA2.includes('sinal de alarme') && homeA2.includes('pronto atendimento') && await enviar({ temperatura: '37' }) === 'HTTP 403'
+            && await enviar({ csrf, temperatura: '99' }) === 'VALIDACAO', { e1, pr });
+      for (let i = 0; i < 5; i++) await enviar({ csrf, g_fadiga: '1' });
+      check('portal: até 6 relatos em 24 h (os da equipe não contam); o 7º pede para ligar ou ir ao pronto atendimento', await enviar({ csrf, g_fadiga: '1' }) === 'LIMITE_DE_RELATOS');
+      const ckC = await entrar('SD-E2E-C', '1980-09-09');
+      check('portal: sem quimio, sem o diário (página 404, sem o atalho)', (await fetch(`${BASE}/portal/sintomas`, { headers: { cookie: ckC } })).status === 404
+            && !(await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckC } })).text()).includes('Como você está?'));
+      const sdAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'symptom_report'`)).map((e: any) => e.action);
+      const sdRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT count(*)::int AS n FROM symptom_reports`); await c.query('ROLLBACK'); return r.rows[0].n; } finally { c.release(); } })();
+      check('auditoria (relato, contato) e isolamento (RLS)', ['relato', 'contato'].every((x) => sdAud.includes(x)) && sdRls === 0, { sdAud, sdRls });
+    })();
+
+    await (async () => {
+      section('98zy. Busca ativa de faltosos: prioridade por grupo, tentativas, desfecho, remarcação e portal');
+      const bfA = await ptPac('Olga Falta Braga', '+5511988887861', 'BF-E2E-A', '1955-03-03');
+      const bfB = await ptPac('Paulo Falta Neves', null, 'BF-E2E-B', '1965-04-04');
+      const [bfCad] = await q1(`SELECT id, room_id FROM chairs WHERE tenant_id = $1 ORDER BY id LIMIT 1`, [T1]);
+      const bfAg = async (pac: string, proc: string, tipo: string, sub: string, status: string, desloc: string, criado = '0 hours') => (await q1(
+        `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by, created_at)
+         VALUES ($1, next_protocol(), $2, $3, $4, $5, $6, $7, $8, now() + $9::interval, now() + $9::interval + interval '1 hour', 'recepcao', 'e2e', now() + $10::interval)
+         RETURNING id, protocol`, [T1, tipo, sub, status, pac, proc, bfCad.room_id, tipo === 'medicacao' ? bfCad.id : null, desloc, criado]))[0] as { id: string; protocol: string };
+      const QT = '70000000-0000-4000-8000-000000000030', US = '70000000-0000-4000-8000-000000000013', RT = '70000000-0000-4000-8000-000000000017';
+      const fQ = await bfAg(bfA, QT, 'medicacao', 'infusao', 'faltou', '-3 days', '-10 days');       // quimio: prazo vencido
+      const fU = await bfAg(bfA, US, 'exame', 'exame', 'faltou', '-2 hours', '-5 days');             // outros: no prazo
+      const fR = await bfAg(bfB, RT, 'exame', 'exame', 'faltou', '-4 days', '-9 days');              // radioterapia
+      const fP = await bfAg(bfB, ONCP, 'consulta', 'primeira_consulta', 'faltou', '-6 days', '-20 days');
+      await bfAg(bfB, ONCP, 'consulta', 'primeira_consulta', 'agendado', '5 days 2 hours', '-1 hours'); // remarcou a primeira consulta depois da falta
+      await bfAg(bfB, US, 'exame', 'exame', 'faltou', '-80 days', '-90 days');                       // fora da janela de 60 dias
+      const ok = await bfAg(bfA, US, 'exame', 'exame', 'realizado', '-7 days', '-8 days');
+      const lst = (qs: string, k: Parameters<typeof call>[0] = 'faturamento') => call(k, 'GET', `/api/v1/no-shows?${qs}`);
+      const ab = (await lst('situacao=abertos&busca=BF-E2E-A')).body, abB = (await lst('situacao=todos&busca=bf-e2e-b')).body;
+      const de = (b: any, id: string) => b.faltas.find((x: any) => x.id === id);
+      check('lista: grupos e prioridade (quimio, radio e primeira consulta altas); quimio de 3 dias fora do prazo vem primeiro; fora de 60 dias não entra',
+            ab.faltas.length === 2 && ab.faltas[0].id === fQ.id && ab.faltas[0].grupo === 'quimioterapia' && ab.faltas[0].prioridade === 'alta' && ab.faltas[0].atrasado
+            && de(ab, fU.id).grupo === 'outros' && de(ab, fU.id).prioridade === 'normal' && !de(ab, fU.id).atrasado
+            && de(abB, fR.id).grupo === 'radioterapia' && de(abB, fP.id).grupo === 'primeira_consulta' && abB.faltas.length === 2, { ab: ab.faltas.map((x: any) => [x.grupo, x.atrasado]), n: abB.faltas.length });
+      check('remarcação: agendamento novo do mesmo procedimento, marcado depois da falta → sai da fila como remarcado',
+            de(abB, fP.id).situacao === 'remarcado' && de(abB, fP.id).remarcado?.situacao === 'agendado' && de(abB, fR.id).situacao === 'pendente'
+            && (await lst('situacao=remarcado&busca=BF-E2E-B')).body.faltas.length === 1 && (await lst('grupo=radioterapia&busca=BF-E2E-B')).body.faltas.length === 1);
+      const tt = (id: string, b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/no-shows/${id}/attempts`, b);
+      const dd = (id: string, b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/no-shows/${id}/outcome`, b);
+      check('permissões e validação: faturamento 403 nas ações; canal inválido → 400; agendamento que não é falta → 422; remarcado → 409',
+            (await tt(fQ.id, { canal: 'telefone', resultado: 'sem_resposta' }, 'faturamento')).status === 403
+            && (await tt(fQ.id, { canal: 'sinal_de_fumaca', resultado: 'sem_resposta' })).status === 400
+            && (await tt(ok.id, { canal: 'telefone', resultado: 'sem_resposta' })).body?.erro?.codigo === 'NAO_E_FALTA'
+            && (await tt(fP.id, { canal: 'telefone', resultado: 'contato' })).body?.erro?.codigo === 'JA_REMARCADO');
+      const t1 = await tt(fQ.id, { canal: 'telefone', resultado: 'sem_resposta' }, 'farmacia');
+      const semCt = await dd(fQ.id, { desfecho: 'sem_contato', nota: 'Não atende' });
+      await tt(fQ.id, { canal: 'whatsapp', resultado: 'recado', nota: 'Mensagem enviada' }); await tt(fQ.id, { canal: 'telefone', resultado: 'sem_resposta' });
+      check('tentativas: a falta passa a "em contato"; "sem contato" só depois de 3 tentativas (422 antes)',
+            t1.status === 201 && t1.body.situacao === 'em_contato' && !t1.body.atrasado && t1.body.tentativas.length === 1
+            && semCt.body?.erro?.codigo === 'POUCAS_TENTATIVAS', semCt.body);
+      const fim = await dd(fQ.id, { desfecho: 'sem_contato', nota: 'Três tentativas sem retorno; avisar a oncologista' });
+      const tR = await tt(fR.id, { canal: 'telefone', resultado: 'contato', nota: 'Família informa internação' });
+      const obito = await dd(fU.id, { desfecho: 'internado', nota: 'Internada em outro hospital' });
+      check('desfecho: encerra a busca (depois → 409), mostra quem registrou e os agendamentos futuros a revisar',
+            fim.status === 201 && fim.body.situacao === 'encerrado' && fim.body.desfecho.tipo === 'sem_contato' && fim.body.desfecho.por.includes('recepcao')
+            && (await tt(fQ.id, { canal: 'telefone', resultado: 'contato' })).body?.erro?.codigo === 'JA_ENCERRADO'
+            && (await dd(fQ.id, { desfecho: 'desistiu', nota: 'Outro registro' })).body?.erro?.codigo === 'JA_ENCERRADO'
+            && tR.body.situacao === 'em_contato' && obito.body.situacao === 'encerrado' && typeof obito.body.agendamentos_futuros === 'number', fim.body);
+      const cont = (await lst('situacao=todos&busca=BF-E2E-A')).body.contagem;
+      check('contagem: abertas, encerradas e taxa de recuperação', cont.abertas === 0 && cont.encerradas === 2 && cont.taxa_recuperacao_pct === 0, cont);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE no_show_actions SET notes = 'outra' WHERE appointment_id = $1`, [fQ.id]); return 'alterou'; }
+        catch (e: any) { return e.message as string; } finally { await c.query('ROLLBACK'); } } finally { c.release(); } })();
+      check('o banco recusa alterar o registro da busca ativa', trava.includes('não pode ser alterado') || trava.includes('permission denied'), trava);
+
+      // portal: a falta recente aparece com o caminho para remarcar
+      const fU2 = await bfAg(bfB, US, 'exame', 'exame', 'faltou', '-1 days', '-3 days');
+      const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: 'BF-E2E-B', enviar_link: false })).body.link as string;
+      const lr = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1965-04-04', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+      const ck = `lsportal=${(lr.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      const home = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ck } })).text();
+      check('portal: "Sentimos sua falta" com o link de remarcar o exame; a radioterapia (fora do portal) pede para falar com a recepção; a remarcada não aparece',
+            home.includes('Sentimos sua falta') && home.includes(`/portal/marcar?proc=${US}`) && home.includes('Radioterapia IMRT') && home.includes('Para remarcar, fale com a recepção')
+            && !home.includes('Primeira consulta - Oncologia Clínica</b> ·'), home.slice(home.indexOf('Sentimos'), home.indexOf('Sentimos') + 600));
+      void fU2;
+      const bfAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'no_show'`)).map((e: any) => e.action);
+      const bfRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT count(*)::int AS n FROM no_show_actions`); await c.query('ROLLBACK'); return r.rows[0].n; } finally { c.release(); } })();
+      check('auditoria (tentativa, desfecho) e isolamento (RLS)', ['tentativa', 'desfecho'].every((x) => bfAud.includes(x)) && bfRls === 0, { bfAud, bfRls });
+    })();
+
+    await (async () => {
+      section('98zz. Reunião multidisciplinar: pauta, quórum, conduta com divergência, execução, ata e prontuário');
+      await ptPac('Rita Junta Alves', null, 'RD-E2E-A', '1958-01-01');
+      await ptPac('Sérgio Junta Melo', null, 'RD-E2E-B', '1962-02-02');
+      await ptPac('Teresa Junta Lopes', null, 'RD-E2E-C', '1971-03-03');
+      const ONC = '30000000-0000-4000-8000-000000000001', MAS = '30000000-0000-4000-8000-000000000003', CIR = '30000000-0000-4000-8000-000000000004',
+        RAD = '30000000-0000-4000-8000-000000000009', ENF = '30000000-0000-4000-8000-000000000006';
+      const amanha = new Date(Date.now() + 86_400_000).toISOString();
+      const nova = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/tumor-boards', b);
+      check('permissões e validação: farmácia e faturamento 403; título curto → 400; data passada → 422',
+            (await nova({ titulo: 'Mama', data_hora: amanha }, 'farmacia')).status === 403 && (await nova({ titulo: 'Mama', data_hora: amanha }, 'faturamento')).status === 403
+            && (await nova({ titulo: 'M', data_hora: amanha })).status === 400
+            && (await nova({ titulo: 'Mama', data_hora: '2020-01-01T10:00:00Z' })).body?.erro?.codigo === 'DATA_PASSADA');
+      const r1 = await nova({ titulo: 'Tumores de mama', data_hora: amanha });
+      const r2 = (await nova({ titulo: 'Tumores gastrointestinais', data_hora: amanha }, 'admin')).body;
+      const id1 = r1.body.id as string;
+      const caso = (bid: string, pront: string, extra: any = {}) => call('recepcao', 'POST', `/api/v1/tumor-boards/${bid}/cases`, {
+        prontuario: pront, apresentado_por: MAS, pergunta: 'Cirurgia conservadora ou neoadjuvância?', resumo: 'Carcinoma ductal invasivo, 3,2 cm, RE+, HER2 negativo; axila clinicamente negativa.', ...extra });
+      const cA = await caso(id1, 'RD-E2E-A', { cid: 'c50.4' });
+      await caso(id1, 'RD-E2E-B'); await caso(id1, 'RD-E2E-C');
+      check('pauta: código RMD, casos com o CID normalizado; o mesmo paciente em outra reunião → 409; profissional inexistente → 422; CID inválido → 400',
+            r1.status === 201 && /^RMD-\d{4}-\d{4}$/.test(r1.body.codigo) && r1.body.situacao === 'agendada' && cA.status === 201 && cA.body.casos.length === 1 && cA.body.casos[0].cid === 'C50.4'
+            && (await caso(r2.id, 'RD-E2E-A')).body?.erro?.codigo === 'JA_EM_PAUTA'
+            && (await caso(r2.id, 'RD-E2E-B', { apresentado_por: '30000000-0000-4000-8000-0000000000ff' })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+            && (await caso(r2.id, 'RD-E2E-B', { cid: 'mama' })).status === 400, cA.body);
+      const det0 = (await call('faturamento', 'GET', `/api/v1/tumor-boards/${id1}`)).body;
+      const [ca, cb, cc] = det0.casos.map((c: any) => c.id);
+      const dec = (id: string, b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/tumor-board-cases/${id}/decision`, b);
+      const D = { conduta: 'quimioterapia', detalhe: 'Neoadjuvância com AC-T e reavaliação para cirurgia conservadora', consenso: true };
+      check('conduta antes de abrir a reunião → 422', (await dec(ca, D)).body?.erro?.codigo === 'REUNIAO_NAO_ABERTA');
+      const abrir = (ids: string[]) => call('recepcao', 'POST', `/api/v1/tumor-boards/${id1}/start`, { participantes: ids });
+      check('quórum: 2 participantes → 400; 3 com um só médico (ou duas especialidades iguais) → 422 QUORUM',
+            (await abrir([ONC, MAS])).status === 400 && (await abrir([ONC, ENF, '30000000-0000-4000-8000-000000000007'])).body?.erro?.codigo === 'QUORUM');
+      const ab = await abrir([ONC, MAS, CIR, RAD, ENF]);
+      check('abrir: participantes congelados com a especialidade; abrir de novo → 409', ab.status === 200 && ab.body.situacao === 'em_andamento'
+            && ab.body.participantes.length === 5 && ab.body.participantes.some((p: any) => p.especialidade === 'Radioterapia')
+            && (await abrir([ONC, MAS, CIR])).body?.erro?.codigo === 'REUNIAO_FECHADA');
+      const d1 = await dec(ca, D);
+      const semDiv = await dec(cb, { conduta: 'cirurgia', detalhe: 'Mastectomia com biópsia do linfonodo sentinela', consenso: false });
+      const d2 = await dec(cb, { conduta: 'cirurgia', detalhe: 'Mastectomia com biópsia do linfonodo sentinela', consenso: false, divergencia: 'Radioterapia defende neoadjuvância antes' });
+      check('conduta: consenso; sem consenso exige a divergência (400); decidir de novo → 409; faturamento 403',
+            d1.status === 200 && d1.body.situacao === 'discutido' && d1.body.decisao.conduta_nome === 'Quimioterapia' && d1.body.execucao.situacao === 'pendente'
+            && semDiv.status === 400 && d2.body.decisao.consenso === false && d2.body.decisao.divergencia.includes('neoadjuvância')
+            && (await dec(ca, D)).body?.erro?.codigo === 'CASO_FECHADO' && (await dec(cc, D, 'faturamento')).status === 403, { d1: d1.body, semDiv: semDiv.body });
+      const enc = await call('recepcao', 'POST', `/api/v1/tumor-boards/${id1}/close`);
+      check('encerrar: o caso não discutido fica adiado; a reunião não aceita caso novo (409)', enc.status === 200 && enc.body.situacao === 'realizada'
+            && enc.body.casos.find((c: any) => c.id === cc).situacao === 'adiado' && enc.body.casos.find((c: any) => c.id === cc).adiamento.motivo.includes('Não discutido')
+            && (await caso(id1, 'RD-E2E-C')).body?.erro?.codigo === 'REUNIAO_FECHADA' && (await caso(r2.id, 'RD-E2E-C')).status === 201);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        const tenta = async (sql: string, args: any[]) => { await c.query('SAVEPOINT s'); try { await c.query(sql, args); return 'alterou'; } catch (e: any) { await c.query('ROLLBACK TO s'); return e.message as string; } };
+        return [await tenta(`UPDATE tumor_board_cases SET decision = 'cirurgia' WHERE id = $1`, [ca]), await tenta(`UPDATE tumor_boards SET title = 'Outra' WHERE id = $1`, [id1])];
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('o banco recusa alterar a conduta decidida e a reunião encerrada', trava[0].includes('não pode ser alterado') && trava[1].includes('não pode ser alterada'), trava);
+
+      const pend = (await call('faturamento', 'GET', '/api/v1/tumor-boards/pending?busca=RD-E2E-A')).body;
+      const rdD = await ptPac('Úrsula Junta Dias', null, 'RD-E2E-D', '1966-04-04');
+      await q1(`INSERT INTO tumor_board_cases (tenant_id, board_id, patient_id, presenter_id, question, summary, status, decision, decision_detail, consensus, decided_at, decided_by, created_by)
+                VALUES ($1, $2, $3, $4, 'Radioterapia adjuvante indicada?', 'Pós-operatório de quadrantectomia, margens livres, pT1N0.', 'discutido', 'radioterapia',
+                        'Radioterapia adjuvante da mama', true, now() - interval '20 days', 'e2e', 'e2e')`, [T1, r2.id, rdD, RAD]);
+      const lista = (await call('recepcao', 'GET', '/api/v1/tumor-boards?situacao=todas')).body;
+      const pendB = (await call('recepcao', 'GET', '/api/v1/tumor-boards/pending?busca=RD-E2E-D')).body;
+      check('condutas a executar: pendente e, depois de 14 dias, atrasada; contagem', pend.casos.length === 1 && pend.casos[0].execucao.situacao === 'pendente'
+            && pendB.casos[0].execucao.situacao === 'atrasada' && lista.contagem.execucao_atrasada >= 1 && lista.contagem.em_pauta >= 1
+            && lista.reunioes.some((x: any) => x.id === id1 && x.casos === 3 && x.discutidos === 2), lista.contagem);
+      const ex = (id: string, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', `/api/v1/tumor-board-cases/${id}/implementation`, { nota: 'Quimio AC-T prescrita, ciclo 1 agendado' });
+      const e1 = await ex(ca);
+      check('execução: registrada (qualquer da equipe); de novo → 409; caso adiado → 422', e1.status === 200 && e1.body.execucao.situacao === 'executada'
+            && (await ex(ca)).body?.erro?.codigo === 'JA_EXECUTADA' && (await ex(cc)).body?.erro?.codigo === 'SEM_DECISAO'
+            && (await call('recepcao', 'GET', '/api/v1/tumor-boards/pending?busca=RD-E2E-A')).body.casos.length === 0);
+      const ata = await fetch(`${BASE}/api/v1/tumor-boards/${id1}/minutes`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }), ataHtml = await ata.text();
+      check('ata: participantes, condutas, divergência e o adiado', ata.status === 200 && ataHtml.includes('Ata da reunião multidisciplinar') && ataHtml.includes('Dra. Júlia Torres (Radioterapia)')
+            && ataHtml.includes('Neoadjuvância com AC-T') && ataHtml.includes('Sem consenso') && ataHtml.includes('Não discutido') && !ataHtml.includes('<script'));
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=RD-E2E-A&tipo=reuniao_multidisciplinar')).body.eventos;
+      check('prontuário: a decisão entra na linha do tempo (executada)', tl.length === 1 && tl[0].situacao === 'executada' && tl[0].ref === r1.body.codigo, tl);
+      const cn = await call('recepcao', 'POST', `/api/v1/tumor-boards/${r2.id}/cancel`, { motivo: 'Feriado municipal' });
+      check('cancelar: os casos em pauta ficam adiados com o motivo', cn.body.situacao === 'cancelada' && cn.body.casos[0].situacao === 'adiado'
+            && cn.body.casos[0].adiamento.motivo.includes('Feriado'));
+      const rdAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity IN ('tumor_board','tumor_board_case')`)).map((e: any) => e.action);
+      const rdRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM tumor_boards) + (SELECT count(*) FROM tumor_board_cases) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (criação, pauta, abertura, decisão, encerramento, execução, cancelamento) e isolamento (RLS)',
+            ['criacao', 'pauta', 'abertura', 'decisao', 'encerramento', 'execucao', 'cancelamento'].every((x) => rdAud.includes(x)) && rdRls === 0, { rdAud, rdRls });
+    })();
+
+    await (async () => {
+      section('98zza. Estadiamento e RHC: ficha a partir do laudo, TNM, sugestão do tratamento, fechamento, indicadores e exportação');
+      const rcA = await ptPac('Vera Registro Santos', null, 'RC-E2E-A', '1957-05-05');
+      const rcB = await ptPac('Wagner Registro Lima', null, 'RC-E2E-B', '1949-06-06');
+      const [dx] = await q1(`SELECT to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date - 40, 'YYYY-MM-DD') AS d`);
+      const dxDia = dx.d as string;
+      await q1(`INSERT INTO pathology_exams (tenant_id, code, patient_id, exam_kind, specimen, site, collected_at, lab, status, result_on, diagnosis, malignant, morphology, starts_treatment_clock, created_by)
+                VALUES ($1, 'AP-E2E-RC0001', $2, 'histopatologico', 'biopsia', 'mama esquerda', now() - interval '50 days', 'Lab e2e', 'laudado', $3::date,
+                        'Carcinoma ductal invasivo', true, '8500/3', true, 'e2e')`, [T1, rcA, dxDia]);
+      await q1(`INSERT INTO pathology_exams (tenant_id, code, patient_id, exam_kind, specimen, site, collected_at, lab, status, result_on, diagnosis, malignant, created_by)
+                VALUES ($1, 'AP-E2E-RC0002', $2, 'histopatologico', 'biopsia', 'pulmão', now() - interval '50 days', 'Lab e2e', 'laudado', $3::date, 'Benigno', false, 'e2e')`, [T1, rcB, dxDia]);
+      const [rcCad] = await q1(`SELECT id, room_id FROM chairs WHERE tenant_id = $1 ORDER BY id LIMIT 1`, [T1]);
+      await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by)
+                VALUES ($1, next_protocol(), 'medicacao', 'infusao', 'realizado', $2, '70000000-0000-4000-8000-000000000030', $3, $4,
+                        ($5::date + 20 + time '13:00') AT TIME ZONE 'America/Sao_Paulo', ($5::date + 20 + time '15:00') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e')`,
+                [T1, rcA, rcCad.room_id, rcCad.id, dxDia]);
+      const nova = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/cancer-cases', b);
+      check('permissões e validação: farmácia 403; topografia C50 → 400; cT T9 → 400; morfologia 850/3 → 400',
+            (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50.4' }, 'farmacia')).status === 403
+            && (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50' })).status === 400
+            && (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50.4', ct: 'T9' })).status === 400
+            && (await nova({ prontuario: 'RC-E2E-A', exame_patologia: 'AP-E2E-RC0001', topografia: 'C50.4', morfologia: '850/3' })).status === 400);
+      check('laudo: de outro paciente → 422; benigno → 422; sem exame e sem data → 422',
+            (await nova({ prontuario: 'RC-E2E-B', exame_patologia: 'AP-E2E-RC0001', topografia: 'C34.1' })).body?.erro?.codigo === 'EXAME_DE_OUTRO_PACIENTE'
+            && (await nova({ prontuario: 'RC-E2E-B', exame_patologia: 'AP-E2E-RC0002', topografia: 'C34.1' })).body?.erro?.codigo === 'EXAME_SEM_MALIGNIDADE'
+            && (await nova({ prontuario: 'RC-E2E-B', topografia: 'C34.1', base_diagnostico: 'imagem' })).body?.erro?.codigo === 'SEM_DATA_DIAGNOSTICO');
+      const fA = await nova({ prontuario: 'rc-e2e-a', exame_patologia: 'ap-e2e-rc0001', topografia: 'c50.4', lateralidade: 'esquerda', ct: 't2', cn: 'n1', cm: 'm0' });
+      const A = fA.body;
+      check('ficha a partir do laudo: data, base e morfologia do exame; TNM normalizado; sugestão do 1º tratamento pela agenda (quimio 20 dias depois); pendências',
+            fA.status === 201 && /^RHC-\d{4}-\d{5}$/.test(A.codigo) && A.data_diagnostico === dxDia && A.base_diagnostico === 'histologia_primario' && A.morfologia === '8500/3'
+            && A.topografia === 'C50.4' && A.tnm.ct === 'T2' && A.tnm.cn === 'N1' && A.tnm.edicao === 8 && A.sugestao_tratamento?.tipo === 'quimioterapia'
+            && A.pendencias.falta.includes('grupo do estadiamento') && A.pendencias.convem.includes('ECOG'), A);
+      check('um tumor primário por topografia: C50.1 do mesmo paciente → 409',
+            (await nova({ prontuario: 'RC-E2E-A', topografia: 'C50.1', data_diagnostico: dxDia, base_diagnostico: 'clinica' })).body?.erro?.codigo === 'JA_REGISTRADO');
+      const ed = (id: string, b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'PATCH', `/api/v1/cancer-cases/${id}`, b);
+      const fecha = (id: string) => call('recepcao', 'POST', `/api/v1/cancer-cases/${id}/close`);
+      const incompleta = await fecha(A.id);
+      const antes = await ed(A.id, { tratamento_data: '2000-01-01' });
+      const misto = await ed(A.id, { tratamento_tipos: ['nenhum', 'cirurgia'] });
+      const e1 = await ed(A.id, { chegada: 'diagnostico_sem_tratamento', grupo: 'IIA', ecog: 1, tratamento_data: A.sugestao_tratamento.data, tratamento_tipos: ['quimioterapia'],
+                                  estado_final: 'remissao_parcial', primeira_consulta: dxDia });
+      check('fechar incompleta → 422 com o que falta; tratamento muito antes do diagnóstico e "nenhum" com cirurgia → 422; completa: 20 dias, no prazo de 60',
+            incompleta.body?.erro?.codigo === 'FICHA_INCOMPLETA' && incompleta.body.erro.mensagem.includes('grupo do estadiamento')
+            && antes.body?.erro?.codigo === 'TRATAMENTO_ANTES_DO_DIAGNOSTICO' && misto.body?.erro?.codigo === 'TRATAMENTO_INCOERENTE'
+            && e1.status === 200 && e1.body.pendencias.falta.length === 0 && e1.body.tratamento.dias_do_diagnostico === 20 && e1.body.tratamento.no_prazo_60 === true, e1.body);
+      const f1 = await fecha(A.id);
+      const ed409 = (await ed(A.id, { ecog: 2 })).body?.erro?.codigo;
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE cancer_cases SET stage_group = 'IV' WHERE id = $1`, [A.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      const reab = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/cancer-cases/${A.id}/reopen`, { motivo: 'Revisão do estadiamento patológico' });
+      const r403 = await reab('recepcao'), r1 = await reab('admin');
+      check('fechada: editar → 409; o banco recusa; reabrir só o admin, com motivo; fecha de novo',
+            f1.body.situacao === 'fechada' && ed409 === 'FICHA_FECHADA' && trava.includes('não pode ser alterada')
+            && r403.status === 403 && r1.body.situacao === 'aberta' && r1.body.reabertura.includes('Revisão') && (await fecha(A.id)).body.situacao === 'fechada', trava);
+      const fB = await nova({ prontuario: 'RC-E2E-B', topografia: 'C34.1', data_diagnostico: dxDia, base_diagnostico: 'imagem', chegada: 'sem_diagnostico', grupo: 'IV',
+                              ecog: 3, sem_tratamento_motivo: 'Sem condições clínicas; cuidados paliativos exclusivos', estado_final: 'suporte' });
+      check('sem tratamento: o motivo substitui a data; fecha', fB.status === 201 && fB.body.pendencias.falta.length === 0 && (await fecha(fB.body.id)).body.situacao === 'fechada');
+      const ano = dxDia.slice(0, 4);
+      const ind = (await call('faturamento', 'GET', `/api/v1/cancer-cases/indicators?ano=${ano}`)).body;
+      check('indicadores do ano: estádio (II e IV), inicial 50%, mediana de 20 dias, 100% em até 60, ECOG 100%, completas 100%',
+            ind.fichas === 2 && ind.fechadas === 2 && ind.por_estadio.II === 1 && ind.por_estadio.IV === 1 && ind.inicial_pct === 50 && ind.tratamento.mediana_dias === 20
+            && ind.tratamento.ate_60_dias_pct === 100 && ind.ecog_pct === 100 && ind.completas_pct === 100 && ind.topografias.length === 2, ind);
+      const csv = await fetch(`${BASE}/api/v1/cancer-cases/export?ano=${ano}`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }), csvT = await csv.text();
+      check('exportação CSV das fechadas (faturamento 403)', csv.status === 200 && csvT.trim().split('\r\n').length === 3 && csvT.includes('C50.4') && csvT.includes('8500/3')
+            && csvT.includes('IIA') && csvT.includes('quimioterapia') && (await fetch(`${BASE}/api/v1/cancer-cases/export?ano=${ano}`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } })).status === 403);
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=RC-E2E-A&tipo=diagnostico_cancer')).body.eventos;
+      const lst = (await call('recepcao', 'GET', `/api/v1/cancer-cases?ano=${ano}&busca=C50`)).body.fichas;
+      check('prontuário: o diagnóstico com o estádio na linha do tempo; busca pela topografia', tl.length === 1 && tl[0].titulo.includes('C50.4') && tl[0].titulo.includes('estádio IIA')
+            && lst.length === 1 && lst[0].id === A.id, tl);
+      const rcAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'cancer_case' OR (entity = 'relatorio' AND entity_id = 'rhc')`)).map((e: any) => e.action);
+      const rcRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT count(*)::int AS n FROM cancer_cases`); await c.query('ROLLBACK'); return r.rows[0].n; } finally { c.release(); } })();
+      check('auditoria (criação, alteração, fechamento, reabertura, exportação) e isolamento (RLS)',
+            ['criacao', 'alteracao', 'fechamento', 'reabertura', 'exportacao'].every((x) => rcAud.includes(x)) && rcRls === 0, { rcAud, rcRls });
+    })();
+
+    await (async () => {
+      section('98zzb. Cuidados paliativos: acompanhamento, ESAS com alertas, diretiva antecipada no prontuário, encerramento');
+      await ptPac('Yara Paliativo Costa', null, 'PZ-E2E-A', '1945-07-07');
+      const pzB = await ptPac('Zeca Paliativo Moura', null, 'PZ-E2E-B', '1950-08-08');
+      const ONC = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+      const ini = (b: any, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', '/api/v1/palliative', b);
+      const A0 = { prontuario: 'PZ-E2E-A', motivo: 'Câncer de pâncreas avançado, dor de difícil controle', objetivos: 'Controle da dor e permanecer em casa com a família', revisao_dias: 7 };
+      const i1 = await ini(A0);
+      check('acompanhamento: faturamento 403; motivo curto 400; inicia; de novo → 409', (await ini(A0, 'faturamento')).status === 403
+            && (await ini({ ...A0, motivo: 'dor' })).status === 400 && i1.status === 201 && i1.body.acompanhamento?.revisao_dias === 7
+            && (await ini(A0)).body?.erro?.codigo === 'JA_EM_ACOMPANHAMENTO', i1.body);
+      const esc0 = { dor: 4, cansaco: 5, sonolencia: 2, nausea: 1, apetite: 6, falta_de_ar: 0, depressao: 3, ansiedade: 4, bem_estar: 5 };
+      const av = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/palliative/assessments', { prontuario: 'PZ-E2E-A', profissional_id: ENF, respondente: 'paciente', escores: esc0, ...b }, );
+      check('ESAS: escore 11, item faltando, PPS 55 e outro problema sem escore → 400; profissional inexistente → 422',
+            (await av({ escores: { ...esc0, dor: 11 } })).status === 400 && (await av({ escores: { dor: 4 } })).status === 400 && (await av({ pps: 55 })).status === 400
+            && (await av({ outro_problema: 'Prurido' })).status === 400 && (await av({ profissional_id: '30000000-0000-4000-8000-0000000000ff' })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO');
+      const a1 = await av({ pps: 50 });
+      const a2 = await av({ escores: { ...esc0, dor: 8, ansiedade: 7 }, respondente: 'cuidador', outro_problema: 'Prurido', outro_escore: 3, observacao: 'Dor em faixa no abdome' }, 'farmacia');
+      const [lig] = await q1(`SELECT count(*)::int AS n FROM palliative_assessments WHERE followup_id IS NOT NULL AND patient_id = (SELECT id FROM patients WHERE medical_record = 'PZ-E2E-A')`);
+      check('ESAS: total; dor 8 e ansiedade 7 → sintoma intenso; piora na dor (+4) e na ansiedade (+3); ligada ao acompanhamento',
+            a1.status === 201 && a1.body.total === 30 && a1.body.pps === 50 && a1.body.alertas.intensos.length === 0
+            && a2.body.alertas.intensos.join() === 'Dor,Ansiedade' && a2.body.alertas.pioras.join() === 'Dor (4 → 8),Ansiedade (4 → 7)' && a2.body.outro?.problema === 'Prurido' && lig.n === 2, a2.body);
+      await q1(`INSERT INTO palliative_followups (tenant_id, patient_id, referral_reason, goals, review_days, started_at, started_by)
+                VALUES ($1, $2, 'Insuficiência respiratória por metástases', 'Conforto respiratório', 7, now() - interval '20 days', 'e2e')`, [T1, pzB]);
+      const lst = (await call('faturamento', 'GET', '/api/v1/palliative')).body;
+      const doA = lst.acompanhamentos.find((x: any) => x.paciente.prontuario === 'PZ-E2E-A'), doB = lst.acompanhamentos.find((x: any) => x.paciente.prontuario === 'PZ-E2E-B');
+      check('fila: revisão atrasada primeiro, depois sintoma intenso; contagem', lst.acompanhamentos[0].paciente.prontuario === 'PZ-E2E-B' && doB.revisao_atrasada
+            && !doA.revisao_atrasada && doA.ultima.alertas.intensos.length === 2 && lst.contagem.revisao_atrasada === 1 && lst.contagem.com_sintoma_intenso === 1, lst.contagem);
+      const dir = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/palliative/directives', { prontuario: 'PZ-E2E-A', medico_id: ONC, reanimacao: 'nao_deseja',
+        ventilacao: 'nao_deseja', uti: 'nao_decidido', nutricao_artificial: 'deseja', dialise: 'nao_deseja', local_preferido: 'domicilio', declarado_por: 'paciente',
+        declaracao: 'Não quero ser intubada nem reanimada; quero ficar em casa perto dos netos.', ...b });
+      check('diretiva: enfermeira não registra (422 médico); representante sem nome → 400; faturamento 403',
+            (await dir({ medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await dir({ declarado_por: 'representante' })).status === 400
+            && (await dir({}, 'faturamento')).status === 403);
+      const d1 = await dir({});
+      const rec = (await call('faturamento', 'GET', '/api/v1/records?prontuario=PZ-E2E-A')).body;
+      check('diretiva vigente: uma por paciente (409); alerta no prontuário com o que não deseja', d1.status === 201 && d1.body.situacao === 'vigente'
+            && (await dir({})).body?.erro?.codigo === 'DIRETIVA_VIGENTE'
+            && rec.diretiva_antecipada?.texto === 'Não deseja: reanimação (RCP), ventilação mecânica, diálise', rec.diretiva_antecipada);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        const tenta = async (sql: string, args: any[]) => { await c.query('SAVEPOINT s'); try { await c.query(sql, args); return 'alterou'; } catch (e: any) { await c.query('ROLLBACK TO s'); return e.message as string; } };
+        return [await tenta(`UPDATE advance_directives SET cpr = 'deseja' WHERE id = $1`, [d1.body.id]), await tenta(`UPDATE palliative_assessments SET pain = 0 WHERE id = $1`, [a2.body.id])];
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('o banco recusa alterar a diretiva e a avaliação', trava[0].includes('revogue e registre outra') && (trava[1].includes('permission denied') || trava[1].includes('não pode ser alterada')), trava);
+      const rv = await call('farmacia', 'POST', `/api/v1/palliative/directives/${d1.body.id}/revoke`, { motivo: 'Paciente mudou de ideia sobre a ventilação' });
+      const d2 = await dir({ reanimacao: 'deseja', ventilacao: 'deseja', dialise: 'deseja', declarado_por: 'representante', representante: { nome: 'Ana Costa', vinculo: 'filha' } });
+      const rec2 = (await call('recepcao', 'GET', '/api/v1/records?prontuario=PZ-E2E-A')).body;
+      check('revogar: fica no histórico; de novo → 409; nova diretiva pelo representante; alerta sem limitação',
+            rv.body.situacao === 'revogada' && rv.body.revogacao.motivo.includes('mudou') && (await call('farmacia', 'POST', `/api/v1/palliative/directives/${d1.body.id}/revoke`, { motivo: 'outra vez' })).body?.erro?.codigo === 'JA_REVOGADA'
+            && d2.status === 201 && d2.body.representante?.vinculo === 'filha' && rec2.diretiva_antecipada?.texto.includes('sem limitação'), rec2.diretiva_antecipada);
+      const acId = i1.body.acompanhamento.id;
+      const ob = await call('recepcao', 'PATCH', `/api/v1/palliative/${acId}`, { objetivos: 'Controle da dor; morte em casa se possível', revisao_dias: 3 });
+      const en = await call('recepcao', 'POST', `/api/v1/palliative/${acId}/close`, { motivo: 'obito', nota: 'Óbito em domicílio, assistido pela família' });
+      const pac = (await call('recepcao', 'GET', '/api/v1/palliative/patient?prontuario=PZ-E2E-A')).body;
+      check('objetivos e intervalo editáveis; encerrar por óbito; depois → 409; histórico do paciente com as duas diretivas e as avaliações',
+            ob.body.revisao_dias === 3 && ob.body.objetivos.includes('morte em casa') && en.body.situacao === 'encerrado' && en.body.encerramento.motivo === 'obito'
+            && (await call('recepcao', 'POST', `/api/v1/palliative/${acId}/close`, { motivo: 'alta', nota: 'outra vez' })).body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO'
+            && (await call('recepcao', 'PATCH', `/api/v1/palliative/${acId}`, { revisao_dias: 5 })).body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO'
+            && pac.acompanhamento === null && pac.anteriores.length === 1 && pac.diretivas.length === 2 && pac.avaliacoes.length === 2, pac.anteriores);
+      const tlP = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PZ-E2E-A&tipo=paliativo')).body.eventos;
+      const tlD = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PZ-E2E-A&tipo=diretiva_antecipada')).body.eventos;
+      check('prontuário: avaliações e diretivas na linha do tempo', tlP.length === 2 && tlP[0].titulo.includes('dor 8') && tlD.length === 2, { tlP, tlD });
+      const pzAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity IN ('palliative_followup','palliative_assessment','advance_directive')`)).map((e: any) => e.action);
+      const pzRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM palliative_followups) + (SELECT count(*) FROM palliative_assessments) + (SELECT count(*) FROM advance_directives) AS n`);
+        await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (início, avaliação, registro, revogação, alteração, encerramento) e isolamento (RLS)',
+            ['inicio', 'avaliacao', 'registro', 'revogacao', 'alteracao', 'encerramento'].every((x) => pzAud.includes(x)) && pzRls === 0, { pzAud, pzRls });
+    })();
   }
 
 
