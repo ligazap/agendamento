@@ -68,6 +68,7 @@ import * as rmd from '../services/reuniaoMultidisciplinar.js';
 import * as rhc from '../services/rhc.js';
 import * as pal from '../services/paliativos.js';
 import * as cmd from '../services/conciliacao.js';
+import * as fv from '../services/farmacovigilancia.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1833,6 +1834,52 @@ api.post('/med-reconciliation-items/:id/response', allow('farmacia', 'recepcao',
   const id = uuidParam(req);
   const b = cmd.respostaSchema.parse(req.body);
   res.json(await tx(req, (db) => cmd.responder(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- farmacovigilância (ADR-111)
+const FV_NOTIFICA = ['recepcao', 'farmacia', 'admin'] as const;
+const FV = ['farmacia', 'admin'] as const;
+api.get('/adverse-reactions', allow(...STAFF), h(async (req, res) => {
+  const q = fv.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fv.listar(db, q)));
+}));
+api.get('/adverse-reactions/indicators', allow(...STAFF), h(async (req, res) => {
+  const q = fv.anoSchema.parse(req.query);
+  res.json(await tx(req, (db) => fv.indicadores(db, req.ctx, q)));
+}));
+api.get('/adverse-reactions/export', allow(...FV), h(async (req, res) => {
+  const q = fv.anoSchema.parse(req.query);
+  const out = await tx(req, (db) => fv.exportar(db, req.ctx, q));
+  res.set('content-type', 'text/csv; charset=utf-8').set('content-disposition', `attachment; filename="${out.nome}"`)
+     .set('cache-control', 'no-store').set('x-total-linhas', String(out.linhas)).send(out.csv);
+}));
+api.post('/adverse-reactions', allow(...FV_NOTIFICA), h(async (req, res) => {
+  const b = fv.notificarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fv.notificar(db, req.ctx, b)));
+}));
+api.get('/adverse-reactions/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => fv.ver(db, id)));
+}));
+api.post('/adverse-reactions/:id/assess', allow(...FV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.avaliarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.avaliar(db, req.ctx, id, b)));
+}));
+api.post('/adverse-reactions/:id/submit', allow(...FV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.enviarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.enviar(db, req.ctx, id, b)));
+}));
+api.post('/adverse-reactions/:id/discard', allow(...FV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.descartarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.descartar(db, req.ctx, id, b)));
+}));
+api.post('/adverse-reactions/:id/outcome', allow(...FV_NOTIFICA), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.desfechoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.atualizarDesfecho(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

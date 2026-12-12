@@ -94,6 +94,7 @@
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
         <button data-tab="conciliacao">Conciliação medicamentosa</button>
+        <button data-tab="farmacovigilancia">Farmacovigilância</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1611,6 +1612,21 @@
         <div id="mrResumo" class="ld-resumo"></div>
         <div id="mrList"></div>
         <div id="mrDetalhe"></div>
+      </section>
+
+      <section id="tab-farmacovigilancia" class="tab" hidden>
+        <div class="toolbar">
+          <select id="fvSituacao"><option value="pendentes">A avaliar ou enviar</option><option value="aberta">Abertas</option><option value="avaliada">Avaliadas</option><option value="notificada">Enviadas ao VigiMed</option><option value="descartada">Descartadas</option><option value="todas">Todas</option></select>
+          <input id="fvBusca" placeholder="Prontuário, código ou remédio">
+          <button id="fvRefresh">Atualizar</button>
+          <input id="fvAno" type="number" min="2000" max="2100" style="width:6em" title="Ano dos indicadores e da exportação">
+          <button id="fvExport">Exportar CSV (VigiMed)</button>
+          <button id="fvNova" class="primary">Notificar reação adversa</button>
+        </div>
+        <p class="muted small">Suspeita de reação adversa a medicamento, quimioterápico inclusive: qualquer pessoa da equipe notifica. A farmácia avalia a causalidade (algoritmo de Naranjo), pode registrar a alergia no prontuário e anota o protocolo do envio ao VigiMed (Anvisa). Prazo interno de envio: 3 dias para a grave, 30 para as demais.</p>
+        <div id="fvResumo" class="ld-resumo"></div>
+        <div id="fvList"></div>
+        <div id="fvDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
