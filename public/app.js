@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7575,6 +7575,100 @@ $('#dxConv').onclick = run(async () => {
     <p class="small">Resgate: ${esc(c.resgate.droga)} de ${c.resgate.min} a ${c.resgate.max} mg. Confira com o médico antes de prescrever.</p>`, []);
 });
 
+// ------------------------------------------------------------------ distress psicossocial (ADR-117)
+const DT_SERV = [['psicologia', 'Psicologia'], ['servico_social', 'Serviço social'], ['nutricao', 'Nutrição'], ['capelania', 'Capelania'], ['psiquiatria', 'Psiquiatria'],
+  ['equipe_medica', 'Equipe médica'], ['cuidados_paliativos', 'Cuidados paliativos']];
+const DT_PROB = [['moradia', 'Moradia'], ['financeiro', 'Dinheiro ou plano de saúde'], ['transporte', 'Transporte'], ['trabalho', 'Trabalho ou escola'],
+  ['cuidado_dependentes', 'Cuidado de dependentes'], ['relacao_parceiro', 'Relação com o(a) parceiro(a)'], ['relacao_filhos', 'Relação com os filhos'], ['familia', 'Saúde da família'],
+  ['preocupacao', 'Preocupação'], ['tristeza', 'Tristeza'], ['medo', 'Medo'], ['nervosismo', 'Nervosismo'], ['perda_interesse', 'Perda de interesse'], ['solidao', 'Solidão'],
+  ['fe_espiritualidade', 'Fé ou espiritualidade'], ['dor', 'Dor'], ['fadiga', 'Cansaço'], ['sono', 'Sono'], ['alimentacao', 'Alimentação ou peso'], ['nausea', 'Enjoo'],
+  ['memoria', 'Memória ou concentração'], ['sexualidade', 'Sexualidade']];
+const dtPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const dtSit = { pendente: 'pendente', atendido: 'atendido', recusado: 'recusado' };
+const dtTri = (t) => `<b>${t.nota}/10</b> · ${esc(t.codigo)}${t.canal === 'portal' ? ' · portal' : ''}<div class="sub">${esc(t.problemas.map((x) => x.nome).join(', ') || 'sem problema marcado')}</div>`
+  + t.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('');
+/** Encaminhar: os serviços sugeridos já vêm marcados; urgência para os marcados como urgentes. */
+async function dtEncaminhar(t) {
+  const sug = t.sugeridos.map((x) => x.servico), urg = t.sugeridos.filter((x) => x.urgente).map((x) => x.servico);
+  const f = await ask(`Revisar ${t.codigo}`, `<p class="small">${esc(t.paciente.nome)} · ${t.nota}/10${t.autolesao ? ' · <b style="color:#b42318">risco de autolesão: encaminhe com urgência à psicologia ou à psiquiatria</b>' : ''}</p>
+    <p class="small">Sugeridos pelos problemas: ${esc(t.sugeridos.map((x) => `${x.nome}${x.motivos.length ? ` (${x.motivos.join(', ')})` : ''}`).join('; ') || 'nenhum')}</p>`, [
+    { name: 'servicos', label: 'Encaminhar para', type: 'checks', options: DT_SERV, value: sug },
+    { name: 'urgentes', label: 'Com urgência', type: 'checks', options: DT_SERV, value: urg },
+    { name: 'conduta', label: 'Conduta (obrigatória sem encaminhamento)' }]);
+  if (!f) return null;
+  return { encaminhar: f.servicos.map((s) => ({ servico: s, urgente: f.urgentes.includes(s) })), conduta: f.conduta || undefined };
+}
+const loadDistress = run(async () => {
+  const r = await api('GET', '/distress'), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
+  $('#dtNova').hidden = !dtPode();
+  $('#dtResumo').innerHTML = `<div><b>${r.contagem.a_revisar}</b><span>triagens a revisar${r.contagem.autolesao ? ` · <b style="color:#b42318">${r.contagem.autolesao} com risco de autolesão</b>` : ''}</span></div>`
+    + `<div><b>${r.contagem.pendentes}</b><span>encaminhamentos pendentes · ${r.contagem.urgentes} urgentes</span></div>`
+    + `<div><b>${k.triagens_30d}</b><span>triagens em 30 dias · ${pc(k.significativo_pct)} significativas · ${pc(k.portal_pct)} pelo portal</span></div>`
+    + `<div><b>${pc(k.encaminhado_pct)}</b><span>das significativas encaminhadas · ${k.dias_ate_atendimento ?? '-'} dias até o atendimento</span></div>`;
+  $('#dtRevisar').innerHTML = r.revisar.length ? table([
+    ['Paciente', (t) => `${esc(t.paciente.nome)}<div class="sub">${esc(t.paciente.prontuario)} · ${mrQuando(t.em)}</div>`], ['Triagem', dtTri],
+    ['Sugeridos', (t) => esc(t.sugeridos.map((x) => x.nome + (x.urgente ? ' (urgente)' : '')).join(', '))],
+    ['', (t) => `${dtPode() ? `<button class="sm" data-dt-rev="${t.id}">Revisar</button> ` : ''}<button class="sm" data-dt-ver="${esc(t.paciente.prontuario)}">Abrir</button>`],
+  ], r.revisar) : '<p class="muted">Nenhuma triagem a revisar.</p>';
+  $('#dtEnc').innerHTML = r.encaminhamentos.length ? table([
+    ['Paciente', (e) => `${esc(e.paciente.nome)}<div class="sub">${esc(e.paciente.prontuario)} · ${esc(e.triagem)}</div>`],
+    ['Serviço', (e) => `${esc(e.servico_nome)} ${e.urgente ? badge('urgente') : ''}${e.motivo ? `<div class="sub">${esc(e.motivo)}</div>` : ''}`],
+    ['Desde', (e) => mrQuando(e.criado.em)],
+    ['', (e) => dtPode() ? `<button class="sm" data-dt-at="${e.id}">Atendido</button> <button class="sm" data-dt-rec="${e.id}">Recusou</button>` : ''],
+  ], r.encaminhamentos) : '<p class="muted">Nenhum encaminhamento pendente.</p>';
+  document.querySelectorAll('#dtRevisar [data-dt-ver]').forEach((b) => b.onclick = () => { $('#dtBusca').value = b.dataset.dtVer; dtPaciente(); });
+  document.querySelectorAll('#dtRevisar [data-dt-rev]').forEach((b) => b.onclick = run(async () => {
+    const t = r.revisar.find((x) => x.id === b.dataset.dtRev), body = await dtEncaminhar(t);
+    if (body) { await api('POST', `/distress/screenings/${t.id}/review`, body); toast('Triagem revisada'); loadDistress(); }
+  }));
+  document.querySelectorAll('#dtEnc [data-dt-at]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Atendimento do encaminhamento', '', [{ name: 'data', label: 'Data', type: 'date', value: today() }, { name: 'desfecho', label: 'Desfecho', required: true }]);
+    if (f) { await api('POST', `/distress/referrals/${b.dataset.dtAt}/attend`, f); toast('Atendimento registrado'); loadDistress(); }
+  }));
+  document.querySelectorAll('#dtEnc [data-dt-rec]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Paciente recusou', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (f) { await api('POST', `/distress/referrals/${b.dataset.dtRec}/decline`, f); toast('Recusa registrada'); loadDistress(); }
+  }));
+});
+const dtPaciente = run(async () => {
+  const pr = $('#dtBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/distress/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#dtPaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} · ${esc(r.paciente.prontuario)}</h3>
+    <p class="small">${r.proxima ? `Próxima triagem: ${diaBR(new Date(r.proxima).toISOString().slice(0, 10))}` : 'Sem triagem.'}${r.pendentes.length ? ` · pendentes: ${esc(r.pendentes.map((e) => e.servico_nome).join(', '))}` : ''}</p>
+    ${r.triagens.length ? table([
+      ['Data', (t) => mrQuando(t.em)], ['Triagem', dtTri],
+      ['Revisão', (t) => t.revisao ? `${esc(t.revisao.por)}${t.revisao.conduta ? `<div class="sub">${esc(t.revisao.conduta)}</div>` : ''}` : t.significativo ? badge('a revisar') : '—'],
+      ['Encaminhamentos', (t) => t.encaminhamentos.map((e) => `${esc(e.servico_nome)}${e.urgente ? ' (urgente)' : ''} · ${dtSit[e.situacao]}${e.fechado ? `<div class="sub">${esc(e.fechado.desfecho)}</div>` : ''}`).join('<br>') || '—'],
+      ['Profissional', (t) => esc(t.profissional ?? t.registrado_por)],
+    ], r.triagens) : ''}</div>`;
+});
+$('#dtRefresh').onclick = () => loadDistress();
+$('#dtVer').onclick = () => dtPaciente();
+$('#dtBusca').onkeydown = (e) => { if (e.key === 'Enter') dtPaciente(); };
+$('#dtNova').onclick = run(async () => {
+  const f = await ask('Termômetro de distress', '<p class="small">"De 0 a 10, quanto sofrimento ou angústia você sentiu na última semana, incluindo hoje?"</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#dtBusca').value.trim() }, { name: 'nota', label: 'Nota (0 a 10)', type: 'number', required: true },
+    { name: 'problemas', label: 'Problemas na última semana', type: 'checks', options: DT_PROB, value: [] },
+    { name: 'sinais', label: 'Também', type: 'checks', options: [['quer_ajuda', 'Quer conversar com alguém da equipe'], ['autolesao', 'Pensou em se machucar']], value: [] },
+    { name: 'profissional_id', label: 'Profissional', options: (state.catalog?.profissionais ?? []).filter((p) => ['enfermeiro', 'medico', 'psicologo'].includes(p.categoria)).map((p) => [p.id, p.nome]) },
+    { name: 'observacao', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  const nota = Number(f.nota), quer = f.sinais.includes('quer_ajuda'), auto = f.sinais.includes('autolesao');
+  let rev = { encaminhar: [] };
+  if (nota >= 4 || quer || auto) {
+    const map = { moradia: 'servico_social', financeiro: 'servico_social', transporte: 'servico_social', trabalho: 'servico_social', cuidado_dependentes: 'servico_social',
+      fe_espiritualidade: 'capelania', alimentacao: 'nutricao', dor: 'equipe_medica', fadiga: 'equipe_medica', sono: 'equipe_medica', nausea: 'equipe_medica', memoria: 'equipe_medica', sexualidade: 'equipe_medica' };
+    const sug = [...new Set(f.problemas.map((p) => map[p] ?? 'psicologia'))]; if (auto) sug.push('psiquiatria'); if (!sug.length) sug.push('psicologia');
+    const nome = Object.fromEntries(DT_SERV);
+    rev = await dtEncaminhar({ codigo: 'nova triagem', paciente: { nome: f.prontuario }, nota, autolesao: auto,
+      sugeridos: sug.map((s) => ({ servico: s, nome: nome[s], urgente: s === 'psiquiatria' && auto, motivos: [] })) }) ?? { encaminhar: [] };
+  }
+  const r = await api('POST', '/distress/screenings', { prontuario: f.prontuario.trim(), nota, problemas: f.problemas, quer_ajuda: quer, autolesao: auto,
+    profissional_id: f.profissional_id, observacao: f.observacao || undefined, ...rev });
+  toast(`Triagem ${r.codigo}: ${r.nota}/10${r.significativo ? (r.revisao ? ' · encaminhada' : ' · vai para a revisão') : ''}`);
+  $('#dtBusca').value = f.prontuario.trim(); loadDistress(); dtPaciente();
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8362,7 +8456,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -8375,7 +8469,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([

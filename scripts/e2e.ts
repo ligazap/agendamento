@@ -7859,6 +7859,96 @@ async function main() {
         const r = await cn.query(`SELECT (SELECT count(*) FROM pain_plans) + (SELECT count(*) FROM pain_assessments) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
       check('auditoria (prescrição, encerramento, reavaliação) e isolamento (RLS)', ['prescricao', 'encerramento', 'reavaliacao'].every((x) => dxAud.includes(x)) && dxRls === 0, { dxAud, dxRls });
     })();
+
+    await (async () => {
+      section('98zzj. Distress psicossocial: termômetro, problemas, revisão com encaminhamentos, portal e alertas');
+      await ptPac('Diana Distress Reis', null, 'DT-E2E-A', '1966-06-06');
+      await ptPac('Davi Distress Melo', null, 'DT-E2E-B', '1971-07-17');
+      await ptPac('Denise Distress Luz', null, 'DT-E2E-C', '1975-05-15');
+      const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007', hj = today();
+      const tri = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/distress/screenings', { prontuario: 'DT-E2E-A', profissional_id: ENF, ...b });
+      check('triagem: faturamento 403; farmacêutico não aplica; nota 11 → 400', (await tri({ nota: 3 }, 'faturamento')).status === 403
+            && (await tri({ nota: 3, profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO' && (await tri({ nota: 11 })).status === 400);
+      const t1 = await tri({ nota: 2 });
+      const dias = (t: any) => Math.round((new Date(t.proxima).getTime() - new Date(t.em).getTime()) / 86_400_000);
+      check('nota 2 sem problemas: não significativo, sem sugestão, nova triagem em 30 dias', t1.status === 201 && /^DT-\d{4}-\d{6}$/.test(t1.body.codigo)
+            && !t1.body.significativo && t1.body.sugeridos.length === 0 && t1.body.alertas.length === 0 && t1.body.revisao === null && dias(t1.body) === 30, t1.body);
+      const t3 = await tri({ nota: 6, problemas: ['financeiro', 'tristeza', 'fe_espiritualidade', 'alimentacao', 'tristeza'] });
+      check('nota 6 com problemas: significativo, alerta, serviços sugeridos pelos problemas, a revisar, nova triagem em 14 dias', t3.body.significativo
+            && t3.body.alertas[0] === 'Distress significativo (6/10)' && t3.body.sugeridos.map((x: any) => x.servico).join(',') === 'servico_social,psicologia,capelania,nutricao'
+            && t3.body.problemas.length === 4 && t3.body.revisao === null && dias(t3.body) === 14, t3.body.sugeridos);
+      const semEnc = await tri({ nota: 3, autolesao: true });
+      const naoUrg = await tri({ nota: 3, autolesao: true, encaminhar: [{ servico: 'psicologia' }] });
+      const t4 = await tri({ nota: 3, autolesao: true, encaminhar: [{ servico: 'psiquiatria', urgente: true, motivo: 'Ideação sem plano' }] });
+      check('risco de autolesão: sem encaminhamento ou sem urgência 422; com psiquiatria urgente, revisada na hora', semEnc.body?.erro?.codigo === 'AUTOLESAO_SEM_URGENCIA'
+            && naoUrg.body?.erro?.codigo === 'AUTOLESAO_SEM_URGENCIA' && t4.status === 201 && t4.body.significativo && t4.body.revisao !== null
+            && t4.body.encaminhamentos[0]?.servico === 'psiquiatria' && t4.body.encaminhamentos[0].urgente && t4.body.alertas[0].startsWith('Risco de autolesão'), t4.body);
+      const rv = (b: any, id = t3.body.id) => call('recepcao', 'POST', `/api/v1/distress/screenings/${id}/review`, b);
+      const r0 = await rv({});
+      const rRep = await rv({ encaminhar: [{ servico: 'psicologia' }, { servico: 'psicologia' }] });
+      const rDup = await rv({ encaminhar: [{ servico: 'psiquiatria' }] });
+      const r1 = await rv({ encaminhar: [{ servico: 'servico_social', motivo: 'Benefício e transporte' }, { servico: 'psicologia' }], conduta: 'Acolhimento pela enfermagem' });
+      const r2 = await rv({ conduta: 'De novo' });
+      check('revisão: sem conduta 422; serviço repetido 422; pendente do mesmo serviço 409; revisada com 2 encaminhamentos; revisar de novo 409',
+            r0.body?.erro?.codigo === 'SEM_CONDUTA' && rRep.body?.erro?.codigo === 'SERVICO_REPETIDO' && rDup.body?.erro?.codigo === 'JA_ENCAMINHADO'
+            && r1.status === 200 && r1.body.encaminhamentos.length === 2 && r1.body.revisao?.conduta === 'Acolhimento pela enfermagem' && r2.body?.erro?.codigo === 'JA_REVISADA', r1.body);
+      const ss = r1.body.encaminhamentos.find((e: any) => e.servico === 'servico_social').id, ps = r1.body.encaminhamentos.find((e: any) => e.servico === 'psicologia').id;
+      const fut = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ss}/attend`, { data: addD(hj, 1), desfecho: 'Orientado' });
+      const at = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ss}/attend`, { data: hj, desfecho: 'Orientado sobre auxílio-doença e TFD' });
+      const at2 = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ss}/attend`, { data: hj, desfecho: 'De novo' });
+      const rc = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ps}/decline`, { motivo: 'Prefere conversar com o pastor da igreja' });
+      check('encaminhamento: data futura 422; atendido; fechado 409; recusa', fut.body?.erro?.codigo === 'DATA_INVALIDA' && at.body.situacao === 'atendido'
+            && at.body.fechado?.desfecho.startsWith('Orientado') && at2.body?.erro?.codigo === 'ENCAMINHAMENTO_FECHADO' && rc.body.situacao === 'recusado');
+      // portal
+      const entrar = async (pront: string, nasc: string) => {
+        const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: pront, enviar_link: false })).body.link as string;
+        const r = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: `nascimento=${nasc}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+        return `lsportal=${(r.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      };
+      const ckB = await entrar('DT-E2E-B', '1971-07-17');
+      const homeB = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckB } })).text();
+      const formB = await (await fetch(`${BASE}/portal/distress`, { headers: { cookie: ckB } })).text();
+      const csrfB = formB.match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
+      check('portal: convite "Como você está se sentindo?"; formulário com a nota, 22 problemas e o CVV 188', homeB.includes('Como você está se sentindo?')
+            && homeB.includes('/portal/distress') && (formB.match(/name="problemas"/g) ?? []).length === 22 && formB.includes('188') && formB.includes('<select id="nota"'));
+      const enviar = async (ck: string, b: [string, string][]) => {
+        const r = await fetch(`${BASE}/portal/distress`, { method: 'POST', redirect: 'manual', body: new URLSearchParams(b).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: ck } });
+        return r.status === 303 ? (r.headers.get('location') ?? '').replace('/portal/?m=', '') : `HTTP ${r.status}`;
+      };
+      const pB = await enviar(ckB, [['csrf', csrfB], ['nota', '8'], ['problemas', 'medo'], ['problemas', 'transporte'], ['quer_ajuda', 'sim']]);
+      const pB2 = await enviar(ckB, [['csrf', csrfB], ['nota', '1']]);
+      const semCsrf = await enviar(ckB, [['nota', '1']]);
+      const homeB2 = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckB } })).text();
+      const ckC = await entrar('DT-E2E-C', '1975-05-15');
+      const csrfC = (await (await fetch(`${BASE}/portal/distress`, { headers: { cookie: ckC } })).text()).match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
+      const pC = await enviar(ckC, [['csrf', csrfC], ['nota', '2'], ['autolesao', 'sim']]);
+      check('portal: nota 8 → a equipe entra em contato; segunda na semana → limite; sem CSRF 403; respondida; autolesão → mensagem com o 188',
+            pB === 'distress_alto' && pB2 === 'LIMITE_DISTRESS' && semCsrf === 'HTTP 403' && homeB2.includes('Você respondeu em') && pC === 'distress_autolesao', { pB, pB2, semCsrf, pC });
+      const fila = (await call('faturamento', 'GET', '/api/v1/distress')).body;
+      const fB = fila.revisar.find((t: any) => t.paciente.prontuario === 'DT-E2E-B');
+      check('fila: autolesão primeiro; a resposta do portal com os sugeridos; o pendente urgente primeiro; indicadores', fila.revisar[0]?.autolesao === true
+            && fila.revisar[0].paciente.prontuario === 'DT-E2E-C' && fB?.canal === 'portal' && fB.sugeridos.map((x: any) => x.servico).join(',') === 'psicologia,servico_social'
+            && !fila.revisar.some((t: any) => t.id === t3.body.id) && fila.encaminhamentos[0]?.urgente === true && fila.contagem.autolesao >= 1
+            && fila.indicadores.triagens_30d >= 5 && fila.indicadores.encaminhado_pct !== null && fila.indicadores.dias_ate_atendimento === 0, { c: fila.contagem, i: fila.indicadores });
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=DT-E2E-A')).body;
+      const recC = (await call('recepcao', 'GET', '/api/v1/records?prontuario=DT-E2E-C')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=DT-E2E-A&tipo=distress')).body?.eventos ?? [];
+      check('prontuário: autolesão recente e o pendente urgente; revisão pendente vira alerta; linha do tempo (3 triagens e 3 encaminhamentos)',
+            rec.distress?.alertas[0] === 'Risco de autolesão relatado nos últimos 30 dias' && rec.distress.pendentes.join() === 'Psiquiatria (urgente)'
+            && recC.distress?.alertas[0]?.startsWith('Risco de autolesão relatado: avaliação') && recC.distress.ultima.revisada === false && tl.length === 6, { d: rec.distress, c: recC.distress, tl: tl.length });
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE distress_screenings SET score = 0 WHERE id = '${t1.body.id}'`, `UPDATE distress_referrals SET outcome = 'outro' WHERE id = '${ss}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('o banco trava a triagem e o encaminhamento fechado', trava[0].includes('não pode ser alterada') && trava[1].includes('não pode ser alterado'), trava);
+      const dtAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'distress_screening'`)).map((e: any) => e.action);
+      const dtRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM distress_screenings) + (SELECT count(*) FROM distress_referrals) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (triagem, revisão, encaminhamento, atendimento, recusa) e isolamento (RLS)',
+            ['triagem', 'revisao', 'encaminhamento', 'atendimento', 'recusa'].every((x) => dtAud.includes(x)) && dtRls === 0, { dtAud, dtRls });
+    })();
   }
 
 

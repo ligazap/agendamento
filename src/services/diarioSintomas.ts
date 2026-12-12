@@ -177,6 +177,15 @@ export async function podeRelatar(db: Db, patientId: string) {
     [patientId, REGRAS.PORTAL_DIAS]);
   return r.ok as boolean;
 }
+/** Portal: se pode relatar e os relatos recentes, numa consulta só (o painel do portal tem teto de consultas). */
+export async function doPortal(db: Db, patientId: string) {
+  const { rows } = await db.query(
+    `SELECT x.pode, r.* FROM (SELECT EXISTS (SELECT 1 FROM appointments WHERE patient_id = $1 AND type = 'medicacao'
+        AND ((status = 'realizado' AND start_at > now() - make_interval(days => $2)) OR (status IN ('agendado','confirmado') AND start_at > now()))) AS pode) x
+     LEFT JOIN LATERAL (${SQL} WHERE r.patient_id = $1 AND r.reported_at > now() - make_interval(days => $2) ORDER BY r.reported_at DESC LIMIT 10) r ON true`,
+    [patientId, REGRAS.PORTAL_DIAS]);
+  return { pode: rows[0].pode as boolean, relatos: rows.filter((r: any) => r.id).map(view) };
+}
 export async function doPaciente(db: Db, patientId: string) {
   const { rows } = await db.query(`${SQL} WHERE r.patient_id = $1 AND r.reported_at > now() - make_interval(days => $2) ORDER BY r.reported_at DESC LIMIT 10`,
     [patientId, REGRAS.PORTAL_DIAS]);

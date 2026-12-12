@@ -283,6 +283,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Em produção, revisar os critérios com o serviço de genética; triagem pelo questionário pré-consulta
 - [x] Controle da dor oncológica: plano pela escada da OMS, equivalente de morfina, conversão de opioides, reavaliação e alertas → [[ADR-116 Controle da dor oncológica]]
 - [ ] Em produção, validar fatores e regras com a equipe de dor e a farmácia; ligar o plano à prescrição e o resgate à checagem de enfermagem
+- [x] Distress psicossocial: termômetro, lista de problemas, revisão com encaminhamentos, portal, alertas e indicadores → [[ADR-117 Distress psicossocial]]
+- [ ] Em produção, validar o corte e o mapa de serviços com a psicologia e o serviço social; convite pelo LigaZap; aviso imediato do risco de autolesão vindo do portal
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos

@@ -300,10 +300,14 @@ export async function cancelar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof c
 
 /** A última lista conferida pela farmácia: o que continua e o que foi suspenso. */
 export async function listaDoPaciente(db: Db, patientId: string) {
+  // uma consulta só (o painel do portal tem teto de consultas): a última concluída e os itens dela
   const { rows: [c] } = await db.query(
-    `SELECT id, concluded_at, no_home_meds FROM med_reconciliations WHERE patient_id = $1 AND status = 'concluida' ORDER BY concluded_at DESC LIMIT 1`, [patientId]);
+    `SELECT r.concluded_at, r.no_home_meds,
+            coalesce((SELECT json_agg(json_build_object('drug', i.drug, 'dose', i.dose, 'route', i.route, 'frequency', i.frequency, 'decision', i.decision, 'decision_note', i.decision_note) ORDER BY i.drug)
+                        FROM med_reconciliation_items i WHERE i.reconciliation_id = r.id AND i.removed_reason IS NULL), '[]') AS itens
+       FROM med_reconciliations r WHERE r.patient_id = $1 AND r.status = 'concluida' ORDER BY r.concluded_at DESC LIMIT 1`, [patientId]);
   if (!c) return null;
-  const { rows } = await db.query(`SELECT drug, dose, route, frequency, decision, decision_note FROM med_reconciliation_items WHERE reconciliation_id = $1 AND removed_reason IS NULL ORDER BY drug`, [c.id]);
+  const rows = c.itens as any[];
   const it = (r: any) => ({ medicamento: r.drug as string, dose: r.dose as string, via: r.route as string, frequencia: r.frequency as string, decisao: r.decision as string, nota: r.decision_note as string | null });
   return {
     conferida_em: c.concluded_at as Date, sem_medicamentos: c.no_home_meds as boolean,
