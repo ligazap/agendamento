@@ -71,6 +71,7 @@ import * as cmd from '../services/conciliacao.js';
 import * as fv from '../services/farmacovigilancia.js';
 import * as er from '../services/escalasRisco.js';
 import * as cvc from '../services/cateteres.js';
+import * as pqc from '../services/pesquisaClinica.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1926,6 +1927,50 @@ api.post('/vascular-devices/:id/remove', allow(...CVC), h(async (req, res) => {
   const id = uuidParam(req);
   const b = cvc.retiradaSchema.parse(req.body);
   res.json(await tx(req, (db) => cvc.retirar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pesquisa clínica (ADR-114)
+const PQC = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/clinical-trials', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pqc.listar(db, req.ctx)));
+}));
+api.post('/clinical-trials', allow('admin'), h(async (req, res) => {
+  const b = pqc.estudoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.criar(db, req.ctx, b)));
+}));
+api.get('/clinical-trials/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pqc.ver(db, req.ctx, id)));
+}));
+api.post('/clinical-trials/:id/status', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.situacaoEstudoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.mudarSituacao(db, req.ctx, id, b)));
+}));
+api.post('/clinical-trials/:id/screenings', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.triar(db, req.ctx, id, b)));
+}));
+api.post('/trial-visits/:id', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.visitaSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.registrarVisita(db, req.ctx, id, b)));
+}));
+api.post('/trial-participants/:id/adverse-events', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.eventoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.registrarEvento(db, req.ctx, id, b)));
+}));
+api.post('/trial-adverse-events/:id/report', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.comunicarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.comunicarEvento(db, req.ctx, id, b)));
+}));
+api.post('/trial-participants/:id/end', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

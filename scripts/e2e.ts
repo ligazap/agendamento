@@ -7671,6 +7671,82 @@ async function main() {
       check('auditoria (implante, manutenção, uso, complicação, retirada) e isolamento (RLS)',
             ['implante', 'manutencao', 'uso', 'complicacao', 'retirada'].every((x) => cvAud.includes(x)) && cvRls === 0, { cvAud, cvRls });
     })();
+
+    await (async () => {
+      section('98zzg. Pesquisa clínica: estudo, triagem, TCLE, inclusão, visitas, evento adverso grave, encerramento e aviso no prontuário');
+      await ptPac('Paula Estudo Reis', null, 'PQ-E2E-A', '1965-05-05');
+      await ptPac('Pedro Estudo Neves', null, 'PQ-E2E-B', '1959-06-06');
+      await ptPac('Plínio Estudo Dias', null, 'PQ-E2E-C', '1961-07-07');
+      const ONC = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+      const hj = today();
+      const estudo = (b: any, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/clinical-trials', {
+        sigla: 'MAMA-301', titulo: 'Estudo fase III de inibidor de CDK4/6 adjuvante em câncer de mama RH+', patrocinador: 'Patrocinador Exemplo', protocolo: 'PX-2026-301',
+        fase: 'III', caae: '12345678.9.0000.5555', aprovado_cep_em: addD(hj, -60), investigador_id: ONC, meta: 2, tcle_versao: '2.0',
+        inclusao: ['Mulher com 18 anos ou mais', 'Câncer de mama RH+ HER2- operado', 'ECOG 0 a 1'], exclusao: ['Gestação', 'Cirrose'],
+        visitas: [{ nome: 'Basal', dia: 0, janela: 0 }, { nome: 'Ciclo 2', dia: 28, janela: 3 }], ...b });
+      check('estudo: só admin; CAAE inválido 400; investigador não médico 422', (await estudo({}, 'recepcao')).status === 403
+            && (await estudo({ caae: '123' })).status === 400 && (await estudo({ investigador_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO');
+      const e0 = await estudo({});
+      const id = e0.body.id;
+      check('cadastrado recrutando; sigla repetida 409', e0.status === 201 && e0.body.situacao === 'recrutando' && (await estudo({})).body?.erro?.codigo === 'SIGLA_EM_USO');
+      const tri = (b: any) => call('recepcao', 'POST', `/api/v1/clinical-trials/${id}/screenings`, { prontuario: 'PQ-E2E-A', inclusao: [true, true, true], exclusao: [false, false], ...b });
+      const TC = { versao: '2.0', assinado_em: hj, profissional_id: ONC };
+      const inel = await tri({ prontuario: 'PQ-E2E-B', inclusao: [true, true, false] });
+      check('triagem: respostas faltando 422; ECOG fora → inelegível registrado com o motivo', (await tri({ inclusao: [true] })).body?.erro?.codigo === 'CRITERIOS'
+            && inel.status === 201 && inel.body.situacao === 'inelegivel' && inel.body.motivo.includes('Inclusão não atendida: ECOG 0 a 1'), inel.body);
+      check('elegível: sem TCLE 422; versão antiga 422; enfermeira 422', (await tri({})).body?.erro?.codigo === 'SEM_TCLE'
+            && (await tri({ tcle: { ...TC, versao: '1.0' } })).body?.erro?.codigo === 'TCLE_VERSAO'
+            && (await tri({ tcle: { ...TC, profissional_id: ENF } })).body?.erro?.codigo === 'MEDICO_INVALIDO');
+      const inc = await tri({ tcle: TC, braco: 'A' });
+      const pa = inc.body.estudo.participantes.find((x: any) => x.sujeito === '001');
+      check('incluído: sujeito 001, duas visitas geradas (basal hoje, ciclo 2 em 28 dias)', inc.body.situacao === 'incluido' && inc.body.sujeito === '001'
+            && pa.visitas.length === 2 && pa.visitas[0].prevista === hj && pa.visitas[1].prevista === addD(hj, 28) && pa.consentimento.versao === '2.0', pa);
+      const dup = await tri({ tcle: TC });
+      const incC = await tri({ prontuario: 'PQ-E2E-C', tcle: TC });
+      check('mesmo paciente de novo → 409 (já em estudo); segundo incluído (002); a meta de 2 foi atingida → 409',
+            dup.body?.erro?.codigo === 'EM_OUTRO_ESTUDO' && incC.body.sujeito === '002'
+            && (await tri({ prontuario: 'PQ-E2E-B', tcle: TC })).body?.erro?.codigo === 'META_ATINGIDA');
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=PQ-E2E-A')).body;
+      check('prontuário avisa o estudo e o investigador', rec.pesquisa_clinica?.estudo === 'MAMA-301' && rec.pesquisa_clinica.sujeito === '001'
+            && rec.pesquisa_clinica.texto.includes('antes de mudar o tratamento'), rec.pesquisa_clinica);
+      const vb = pa.visitas[0].id, vc2 = pa.visitas[1].id;
+      const vFora = await call('recepcao', 'POST', `/api/v1/trial-visits/${vc2}`, { situacao: 'realizada', data: hj });
+      const vOk = await call('recepcao', 'POST', `/api/v1/trial-visits/${vb}`, { situacao: 'realizada', data: hj });
+      const vDe = await call('recepcao', 'POST', `/api/v1/trial-visits/${vb}`, { situacao: 'perdida', nota: 'teste' });
+      check('visita: basal no dia; ciclo 2 hoje (fora da janela) sem justificativa 422; registrada não muda (409)', vFora.body?.erro?.codigo === 'FORA_DA_JANELA'
+            && vOk.status === 200 && vDe.body?.erro?.codigo === 'VISITA_REGISTRADA');
+      const ev = (b: any) => call('recepcao', 'POST', `/api/v1/trial-participants/${pa.id}/adverse-events`, { termo: 'Neutropenia febril', inicio: hj, grau: 4, grave: true, relacao: 'provavel', ...b });
+      const evG = await ev({ grave: false });
+      const ev1 = await ev({ acao: 'Internação e antibiótico; dose suspensa' });
+      const lst = (await call('faturamento', 'GET', '/api/v1/clinical-trials')).body.estudos.find((x: any) => x.id === id);
+      const aid = ev1.body.participantes.find((x: any) => x.id === pa.id).eventos[0].id;
+      const co = await call('recepcao', 'POST', `/api/v1/trial-adverse-events/${aid}/report`, { referencia: 'SAE-0001' });
+      const co2 = await call('recepcao', 'POST', `/api/v1/trial-adverse-events/${aid}/report`, { referencia: 'SAE-0002' });
+      check('evento: grau 4 não grave 422; grave fica "a comunicar"; comunicado com a referência; de novo 409', evG.body?.erro?.codigo === 'GRAU_GRAVE'
+            && lst.contagem.graves_a_comunicar === 1 && co.body.contagem.graves_a_comunicar === 0 && co2.body?.erro?.codigo === 'JA_COMUNICADO');
+      const concl = await call('recepcao', 'POST', `/api/v1/trial-participants/${pa.id}/end`, { situacao: 'concluido', data: hj, motivo: 'Fim do tratamento' });
+      const ret = await call('recepcao', 'POST', `/api/v1/trial-participants/${pa.id}/end`, { situacao: 'retirado', data: hj, motivo: 'Toxicidade grau 4 (neutropenia febril)' });
+      const pDepois = ret.body.participantes.find((x: any) => x.id === pa.id);
+      const enc = await call('admin', 'POST', `/api/v1/clinical-trials/${id}/status`, { situacao: 'encerrado', nota: 'Recrutamento completo' });
+      check('concluir com visita prevista 422; retirada cancela a visita; encerrar o estudo com participante ativo 422',
+            concl.body?.erro?.codigo === 'VISITAS_PENDENTES' && pDepois.situacao === 'retirado' && pDepois.visitas[1].situacao === 'cancelada'
+            && enc.body?.erro?.codigo === 'PARTICIPANTES_ATIVOS');
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE trial_participants SET status = 'incluido', ended_on = NULL, end_reason = NULL WHERE id = $1`, [pa.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      const rec2 = (await call('recepcao', 'GET', '/api/v1/records?prontuario=PQ-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PQ-E2E-A&tipo=pesquisa_clinica')).body?.eventos ?? [];
+      check('o banco trava a participação encerrada; o prontuário tira o aviso; a linha do tempo mantém a inclusão',
+            trava.includes('encerrada') && rec2.pesquisa_clinica === null && tl.length === 1, { trava, tl });
+      const pqAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'clinical_trial'`)).map((e: any) => e.action);
+      const pqRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM clinical_trials) + (SELECT count(*) FROM trial_participants) + (SELECT count(*) FROM trial_visits) + (SELECT count(*) FROM trial_adverse_events) AS n`);
+        await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (cadastro, triagem, inclusão, visita, evento, comunicação, retirada) e isolamento (RLS)',
+            ['cadastro', 'triagem', 'inclusao', 'visita', 'evento_adverso', 'comunicacao', 'retirada'].every((x) => pqAud.includes(x)) && pqRls === 0, { pqAud, pqRls });
+    })();
   }
 
 
