@@ -92,6 +92,7 @@
         <button data-tab="faltosos">Faltosos</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
+        <button data-tab="paliativos">Cuidados paliativos</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1583,6 +1584,19 @@
         <p class="muted small">Uma ficha por tumor primário: topografia e morfologia (CID-O-3), base do diagnóstico, situação na chegada, TNM e grupo, ECOG, primeiro tratamento e estado da doença ao fim dele. A agenda sugere o primeiro tratamento. A ficha fechada não muda; só o admin reabre, com motivo.</p>
         <div id="rhResumo" class="ld-resumo"></div>
         <div id="rhList"></div>
+      </section>
+
+      <section id="tab-paliativos" class="tab" hidden>
+        <div class="toolbar">
+          <select id="pzSituacao"><option value="ativos">Em acompanhamento</option><option value="encerrados">Encerrados</option></select>
+          <input id="pzBusca" placeholder="Prontuário">
+          <button id="pzRefresh">Atualizar</button>
+          <button id="pzAbrir" class="primary">Abrir paciente</button>
+        </div>
+        <p class="muted small">Avaliação de sintomas pela ESAS-r (0 a 10; 7 ou mais é sintoma intenso; piora de 3 pontos é destacada) e a PPS. Diretivas antecipadas de vontade registradas pelo médico (Res. CFM 1.995/2012): uma vigente por paciente, alerta no prontuário. Sem avaliação no intervalo de revisão, o acompanhamento fica atrasado.</p>
+        <div id="pzResumo" class="ld-resumo"></div>
+        <div id="pzList"></div>
+        <div id="pzPaciente"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
