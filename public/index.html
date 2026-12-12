@@ -96,6 +96,10 @@
         <button data-tab="conciliacao">Conciliação medicamentosa</button>
         <button data-tab="farmacovigilancia">Farmacovigilância</button>
         <button data-tab="riscos">Escalas de risco</button>
+        <button data-tab="cateteres">Cateteres</button>
+        <button data-tab="pesquisa">Pesquisa clínica</button>
+        <button data-tab="oncogenetica">Oncogenética</button>
+        <button data-tab="dor">Controle da dor</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1642,6 +1646,57 @@
         <div id="erResumo" class="ld-resumo"></div>
         <div id="erList"></div>
         <div id="erPaciente"></div>
+      </section>
+
+      <section id="tab-cateteres" class="tab" hidden>
+        <div class="toolbar">
+          <select id="vdSituacao"><option value="ativos">Ativos</option><option value="vencidos">Manutenção vencida</option><option value="retirados">Retirados</option><option value="todos">Todos</option></select>
+          <input id="vdBusca" placeholder="Prontuário ou código">
+          <button id="vdRefresh">Atualizar</button>
+          <button id="vdNovo" class="primary">Registrar implante</button>
+        </div>
+        <p class="muted small">Port-a-cath, PICC e cateter tunelizado: implante, uso, manutenção (refluxo e flush), curativo, complicações e retirada. Manutenção a cada 28 dias sem uso no port-a-cath e a cada 7 dias no PICC e no tunelizado. O paciente vê no portal a data da próxima manutenção.</p>
+        <div id="vdResumo" class="ld-resumo"></div>
+        <div id="vdList"></div>
+        <div id="vdDetalhe"></div>
+      </section>
+
+      <section id="tab-pesquisa" class="tab" hidden>
+        <div class="toolbar">
+          <button id="pqRefresh">Atualizar</button>
+          <button id="pqNovo" class="primary">Cadastrar estudo</button>
+        </div>
+        <p class="muted small">Estudos aprovados pelo CEP (CAAE), triagem pelos critérios, inclusão com o TCLE na versão vigente, visitas do protocolo com janela e eventos adversos (o grave é comunicado ao patrocinador em 24 h). O prontuário avisa que o paciente está em estudo.</p>
+        <div id="pqList"></div>
+        <div id="pqDetalhe"></div>
+      </section>
+
+      <section id="tab-oncogenetica" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ogSituacao"><option value="abertas">Em andamento</option><option value="resultado">Com resultado</option><option value="todas">Todas</option></select>
+          <input id="ogBusca" placeholder="Prontuário ou código">
+          <button id="ogRefresh">Atualizar</button>
+          <button id="ogNova" class="primary">Triagem de risco hereditário</button>
+        </div>
+        <p class="muted small">História pessoal e familiar de câncer; o sistema aponta os critérios atendidos (simplificados do NCCN para mama, ovário, pâncreas, próstata e Lynch). Indicado → encaminhado → aconselhamento → resultado. Variante patogênica aparece no cabeçalho do prontuário.</p>
+        <div id="ogResumo" class="ld-resumo"></div>
+        <div id="ogList"></div>
+        <div id="ogDetalhe"></div>
+      </section>
+
+      <section id="tab-dor" class="tab" hidden>
+        <div class="toolbar">
+          <input id="dxBusca" placeholder="Prontuário">
+          <button id="dxVer">Ver paciente</button>
+          <button id="dxRefresh">Atualizar</button>
+          <button id="dxPlano" class="primary">Prescrever plano analgésico</button>
+          <button id="dxAval" class="primary">Reavaliar a dor</button>
+          <button id="dxConv">Conversão de opioides</button>
+        </div>
+        <p class="muted small">Escada analgésica da OMS: dose de horário, resgate, adjuvante e laxante com opioide. A dose diária aparece em equivalente de morfina oral. Reavaliar em 24 h com dor acima da meta e em 72 h nos demais; 3 ou mais resgates pedem rever a dose de horário.</p>
+        <div id="dxResumo" class="ld-resumo"></div>
+        <div id="dxList"></div>
+        <div id="dxPaciente"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

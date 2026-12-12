@@ -70,6 +70,10 @@ import * as pal from '../services/paliativos.js';
 import * as cmd from '../services/conciliacao.js';
 import * as fv from '../services/farmacovigilancia.js';
 import * as er from '../services/escalasRisco.js';
+import * as cvc from '../services/cateteres.js';
+import * as pqc from '../services/pesquisaClinica.js';
+import * as ogn from '../services/oncogenetica.js';
+import * as dor from '../services/dorOncologica.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1900,6 +1904,136 @@ api.post('/risk-followups/:id/close', allow(...ER), h(async (req, res) => {
   const id = uuidParam(req);
   const b = er.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => er.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cateter de longa permanência (ADR-113)
+const CVC = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/vascular-devices', allow(...STAFF), h(async (req, res) => {
+  const q = cvc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cvc.listar(db, q)));
+}));
+api.post('/vascular-devices', allow(...CVC), h(async (req, res) => {
+  const b = cvc.implanteSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvc.implantar(db, req.ctx, b)));
+}));
+api.get('/vascular-devices/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cvc.ver(db, id)));
+}));
+api.post('/vascular-devices/:id/events', allow(...CVC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvc.registroSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvc.registrar(db, req.ctx, id, b)));
+}));
+api.post('/vascular-devices/:id/remove', allow(...CVC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvc.retiradaSchema.parse(req.body);
+  res.json(await tx(req, (db) => cvc.retirar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pesquisa clínica (ADR-114)
+const PQC = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/clinical-trials', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pqc.listar(db, req.ctx)));
+}));
+api.post('/clinical-trials', allow('admin'), h(async (req, res) => {
+  const b = pqc.estudoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.criar(db, req.ctx, b)));
+}));
+api.get('/clinical-trials/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pqc.ver(db, req.ctx, id)));
+}));
+api.post('/clinical-trials/:id/status', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.situacaoEstudoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.mudarSituacao(db, req.ctx, id, b)));
+}));
+api.post('/clinical-trials/:id/screenings', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.triar(db, req.ctx, id, b)));
+}));
+api.post('/trial-visits/:id', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.visitaSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.registrarVisita(db, req.ctx, id, b)));
+}));
+api.post('/trial-participants/:id/adverse-events', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.eventoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.registrarEvento(db, req.ctx, id, b)));
+}));
+api.post('/trial-adverse-events/:id/report', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.comunicarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.comunicarEvento(db, req.ctx, id, b)));
+}));
+api.post('/trial-participants/:id/end', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- oncogenética (ADR-115)
+const OGN = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/genetic-assessments', allow(...STAFF), h(async (req, res) => {
+  const q = ogn.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ogn.listar(db, q)));
+}));
+api.post('/genetic-assessments', allow(...OGN), h(async (req, res) => {
+  const b = ogn.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ogn.triar(db, req.ctx, b)));
+}));
+api.get('/genetic-assessments/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ogn.ver(db, id)));
+}));
+api.post('/genetic-assessments/:id/refer', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.encaminharSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/counseling', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.aconselhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.aconselhar(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/result', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.resultadoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.registrarResultado(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/decline', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.recusaSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- controle da dor oncológica (ADR-116)
+const DOR = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/pain', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dor.fila(db)));
+}));
+api.get('/pain/patient', allow(...STAFF), h(async (req, res) => {
+  const q = dor.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => dor.doPaciente(db, q)));
+}));
+api.get('/pain/convert', allow(...STAFF), h(async (req, res) => {
+  res.json(dor.converter(dor.conversaoSchema.parse(req.query)));
+}));
+api.post('/pain/plans', allow(...DOR), h(async (req, res) => {
+  const b = dor.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dor.prescrever(db, req.ctx, b)));
+}));
+api.post('/pain/plans/:id/close', allow(...DOR), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dor.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => dor.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
+  const b = dor.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dor.avaliar(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

@@ -28,6 +28,7 @@ import { doPaciente as relatoriosDoPaciente, FINALIDADE_NOME } from './relatorio
 import { doPaciente as sintomasDoPaciente, podeRelatar } from './diarioSintomas.js';
 import { doPaciente as faltasDoPaciente } from './buscaAtiva.js';
 import { listaDoPaciente as remediosDoPaciente } from './conciliacao.js';
+import { ativosDoPaciente as cateteresDoPaciente } from './cateteres.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 
@@ -277,11 +278,13 @@ export async function painel(db: Db, s: Sessao) {
   const faltas = (await faltasDoPaciente(db, pid)).map((f) => ({ em: f.data, procedimento: f.procedimento.nome, procedimento_id: f.procedimento.id,
     marcar_pelo_portal: f.procedimento.portal }));
   const remedios = await remediosDoPaciente(db, pid);
+  const cateteres = (await cateteresDoPaciente(db, pid)).map((c) => ({ nome: c.nome, local: c.local, proxima_manutencao: c.proxima_manutencao, vencido: c.vencido }));
   return {
     chegadas,
     sintomas,
     faltas,
     remedios,
+    cateteres,
     documentos,
     atestados,
     relatorios,

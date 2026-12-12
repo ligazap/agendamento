@@ -275,6 +275,14 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Em produção, definir quem envia ao VigiMed e o prazo interno; ligar a reação infusional da quimio à notificação
 - [x] Escalas de risco: Morse e Braden, prevenção, acompanhamento da internação com prazos, alerta no prontuário e indicadores → [[ADR-112 Escalas de risco]]
 - [ ] Em produção, validar com a enfermagem as listas de prevenção e o prazo de reavaliação por setor
+- [x] Cateter de longa permanência: implante, manutenção, complicações, retirada, alertas, indicadores e portal → [[ADR-113 Cateter de longa permanência]]
+- [ ] Em produção, aviso pelo LigaZap da manutenção vencida do cateter; ligar o uso à punção da central de infusão
+- [x] Pesquisa clínica: estudos, triagem, TCLE, inclusão, visitas com janela, eventos adversos e aviso no prontuário → [[ADR-114 Pesquisa clínica]]
+- [ ] Em produção, definir com a coordenação de pesquisa quem faz a triagem e o registro; ligar as visitas do estudo à agenda
+- [x] Oncogenética: triagem com critérios, encaminhamento, aconselhamento, resultado e alerta no prontuário → [[ADR-115 Oncogenética]]
+- [ ] Em produção, revisar os critérios com o serviço de genética; triagem pelo questionário pré-consulta
+- [x] Controle da dor oncológica: plano pela escada da OMS, equivalente de morfina, conversão de opioides, reavaliação e alertas → [[ADR-116 Controle da dor oncológica]]
+- [ ] Em produção, validar fatores e regras com a equipe de dor e a farmácia; ligar o plano à prescrição e o resgate à checagem de enfermagem
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos
