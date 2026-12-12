@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -6667,6 +6667,114 @@ $('#bfRefresh').onclick = () => loadNoShows();
 $('#bfSituacao').onchange = () => loadNoShows();
 $('#bfGrupo').onchange = () => loadNoShows();
 
+// ------------------------------------------------------------------ reunião multidisciplinar (ADR-107)
+const RD_CONDUTA = [['cirurgia', 'Cirurgia'], ['quimioterapia', 'Quimioterapia'], ['radioterapia', 'Radioterapia'], ['quimiorradioterapia', 'Quimiorradioterapia'],
+  ['hormonioterapia', 'Hormonioterapia'], ['terapia_alvo', 'Terapia-alvo ou imunoterapia'], ['seguimento', 'Seguimento (sem tratamento ativo agora)'],
+  ['cuidados_paliativos', 'Cuidados paliativos'], ['mais_exames', 'Mais exames antes de decidir'], ['outro', 'Outra conduta']];
+const RD_SIT = { agendada: 'agendada', em_andamento: 'em andamento', realizada: 'realizada', cancelada: 'cancelada' };
+const rdPode = () => ['recepcao', 'admin'].includes(state.me?.papel);
+let rdAberta = null;
+const rdQuando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: state.tz, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const loadBoards = run(async () => {
+  const r = await api('GET', `/tumor-boards?situacao=${$('#rdSituacao').value}`), c = r.contagem;
+  $('#rdNova').hidden = !rdPode();
+  $('#rdResumo').innerHTML = `<div><b>${c.em_pauta}</b><span>casos em pauta</span></div><div><b>${c.execucao_pendente}</b><span>condutas a executar</span></div><div><b>${c.execucao_atrasada}</b><span>atrasadas (mais de 14 dias)</span></div>`;
+  $('#rdList').innerHTML = r.reunioes.length ? table([
+    ['Reunião', (x) => `${esc(x.titulo)}<div class="sub">${esc(x.codigo)}</div>`],
+    ['Data', (x) => rdQuando(x.data_hora)],
+    ['Situação', (x) => badge(RD_SIT[x.situacao])],
+    ['Casos', (x) => `${x.casos}${x.discutidos ? ` <span class="sub">(${x.discutidos} discutidos)</span>` : ''}`],
+    ['', (x) => `<button class="sm" data-rd-ver="${x.id}">Abrir</button>`],
+  ], r.reunioes) : '<p class="muted">Nenhuma reunião.</p>';
+  document.querySelectorAll('#rdList [data-rd-ver]').forEach((b) => b.onclick = () => rdDetalhe(b.dataset.rdVer));
+  if (rdAberta) await rdDetalhe(rdAberta); else $('#rdDetalhe').innerHTML = '';
+  await rdPendentes();
+});
+async function rdPendentes() {
+  const p = await api('GET', '/tumor-boards/pending');
+  $('#rdPendentes').innerHTML = p.casos.length ? table([
+    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`],
+    ['Conduta', (x) => `${esc(x.decisao.conduta_nome)}<div class="sub">${esc(x.decisao.detalhe)}</div>`],
+    ['Reunião', (x) => `${esc(x.reuniao.codigo)}<div class="sub">${rdQuando(x.decisao.em)}</div>`],
+    ['Prazo', (x) => `${badge(x.execucao.situacao === 'atrasada' ? 'atrasada' : 'a executar')}<div class="sub">até ${rdQuando(x.execucao.prazo)}</div>`],
+    ['', (x) => `<button class="sm" data-rd-ex="${x.id}">Executada</button>`],
+  ], p.casos) : '<p class="muted">Nenhuma conduta pendente.</p>';
+  document.querySelectorAll('#rdPendentes [data-rd-ex]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Registrar execução', '<p class="small">Ex.: cirurgia agendada para 20/01; quimioterapia prescrita; exames pedidos.</p>', [{ name: 'nota', label: 'O que foi feito', type: 'textarea', rows: 2, required: true }]);
+    if (f) { await api('POST', `/tumor-board-cases/${b.dataset.rdEx}/implementation`, f); toast('Execução registrada'); loadBoards(); }
+  }));
+}
+async function rdDetalhe(id) {
+  rdAberta = id;
+  const r = await api('GET', `/tumor-boards/${id}`), pode = rdPode(), viva = ['agendada', 'em_andamento'].includes(r.situacao);
+  $('#rdDetalhe').innerHTML = `<div class="card"><h3>${esc(r.titulo)} · ${esc(r.codigo)} · ${rdQuando(r.data_hora)} ${badge(RD_SIT[r.situacao])}</h3>
+    <p class="small"><b>Participantes:</b> ${r.participantes.map((p) => `${esc(p.nome)}${p.especialidade ? ` (${esc(p.especialidade)})` : ''}`).join('; ') || '<span class="muted">definidos ao abrir a reunião</span>'}</p>
+    ${r.cancelamento ? `<p class="small">Cancelada: ${esc(r.cancelamento)}</p>` : ''}
+    <div class="toolbar">${pode && viva ? '<button id="rdCaso">Incluir caso</button>' : ''}${pode && r.situacao === 'agendada' ? '<button id="rdAbrir" class="primary">Abrir reunião</button><button id="rdCancelar">Cancelar</button>' : ''}${pode && r.situacao === 'em_andamento' ? '<button id="rdEncerrar" class="primary">Encerrar reunião</button>' : ''}<button id="rdAta">Ata</button><button id="rdFechar">Fechar</button></div>
+    ${r.casos.length ? table([
+      ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)}${c.cid ? ` · CID ${esc(c.cid)}` : ''} · apresenta ${esc(c.apresentado_por.nome)}</div>`],
+      ['Pergunta', (c) => `${esc(c.pergunta)}<div class="sub">${esc(c.resumo)}</div>`],
+      ['Conduta', (c) => c.decisao ? `<b>${esc(c.decisao.conduta_nome)}</b><div class="sub">${esc(c.decisao.detalhe)}</div><div class="sub">${c.decisao.consenso ? 'consenso' : `sem consenso: ${esc(c.decisao.divergencia)}`}</div>${c.execucao?.situacao === 'executada' ? `<div class="sub">executada: ${esc(c.execucao.nota)}</div>` : ''}`
+        : c.adiamento ? `${badge('adiado')}<div class="sub">${esc(c.adiamento.motivo)}</div>` : badge('em pauta')],
+      ['', (c) => pode && c.situacao === 'pauta' ? `${r.situacao === 'em_andamento' ? `<button class="sm" data-rd-dec="${c.id}">Conduta</button> ` : ''}<button class="sm" data-rd-adi="${c.id}">Adiar</button>` : ''],
+    ], r.casos) : '<p class="muted">Pauta vazia.</p>'}</div>`;
+  $('#rdFechar').onclick = () => { rdAberta = null; $('#rdDetalhe').innerHTML = ''; };
+  $('#rdAta').onclick = run(async () => {
+    const x = await fetch(`/api/v1/tumor-boards/${id}/minutes`, { headers: { authorization: `Bearer ${state.key}` } });
+    if (!x.ok) throw new Error((await x.json().catch(() => ({})))?.erro?.mensagem ?? `HTTP ${x.status}`);
+    const href = URL.createObjectURL(new Blob([await x.text()], { type: 'text/html' }));
+    if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: `ata-${r.codigo}.html` }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  });
+  const profs = state.catalog?.profissionais ?? [];
+  if ($('#rdCaso')) $('#rdCaso').onclick = run(async () => {
+    const f = await ask('Incluir caso na pauta', '<p class="small">Um caso em pauta por paciente.</p>', [
+      { name: 'prontuario', label: 'Prontuário', required: true },
+      { name: 'apresentado_por', label: 'Quem apresenta', options: profs.map((p) => [p.id, p.nome]) },
+      { name: 'pergunta', label: 'Pergunta à reunião', type: 'textarea', rows: 2, required: true },
+      { name: 'resumo', label: 'Resumo do caso (história, exames, estadiamento)', type: 'textarea', rows: 4, required: true },
+      { name: 'cid', label: 'CID-10 (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/tumor-boards/${id}/cases`, { ...f, cid: f.cid.trim() || undefined }); toast('Caso incluído'); rdDetalhe(id);
+  });
+  if ($('#rdAbrir')) $('#rdAbrir').onclick = run(async () => {
+    const f = await ask('Abrir reunião', '<p class="small">Marque quem está presente: ao menos 3, com 2 médicos de especialidades diferentes. A lista fica congelada na ata.</p>', [
+      { name: 'participantes', label: 'Participantes', type: 'checks', options: profs.map((p) => [p.id, p.nome]) }]);
+    if (f) { await api('POST', `/tumor-boards/${id}/start`, { participantes: f.participantes }); toast('Reunião aberta'); loadBoards(); }
+  });
+  if ($('#rdCancelar')) $('#rdCancelar').onclick = run(async () => {
+    const f = await ask('Cancelar reunião', '<p class="small">Os casos em pauta ficam adiados (podem entrar em outra reunião).</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (f) { await api('POST', `/tumor-boards/${id}/cancel`, f); toast('Reunião cancelada'); loadBoards(); }
+  });
+  if ($('#rdEncerrar')) $('#rdEncerrar').onclick = run(async () => {
+    if (!confirm('Encerrar a reunião? Os casos não discutidos ficam adiados e a ata não muda mais.')) return;
+    await api('POST', `/tumor-boards/${id}/close`); toast('Reunião encerrada'); loadBoards();
+  });
+  document.querySelectorAll('#rdDetalhe [data-rd-dec]').forEach((b) => b.onclick = run(async () => {
+    const c = r.casos.find((y) => y.id === b.dataset.rdDec);
+    const f = await ask(`Conduta · ${c.paciente.nome}`, `<p class="small">${esc(c.pergunta)}</p>`, [
+      { name: 'conduta', label: 'Conduta', options: RD_CONDUTA }, { name: 'detalhe', label: 'Detalhe da conduta', type: 'textarea', rows: 3, required: true },
+      { name: 'consenso', label: 'Consenso?', options: [['sim', 'Sim'], ['nao', 'Não']] }, { name: 'divergencia', label: 'Divergência (obrigatória sem consenso)', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    await api('POST', `/tumor-board-cases/${c.id}/decision`, { conduta: f.conduta, detalhe: f.detalhe, consenso: f.consenso === 'sim', divergencia: f.divergencia.trim() || undefined });
+    toast('Conduta registrada'); loadBoards();
+  }));
+  document.querySelectorAll('#rdDetalhe [data-rd-adi]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Adiar caso', '', [{ name: 'motivo', label: 'Motivo (ex.: aguardando anatomopatológico)', required: true }]);
+    if (f) { await api('POST', `/tumor-board-cases/${b.dataset.rdAdi}/postpone`, f); toast('Caso adiado'); rdDetalhe(id); }
+  }));
+}
+$('#rdNova').onclick = run(async () => {
+  const f = await ask('Nova reunião multidisciplinar', '', [
+    { name: 'titulo', label: 'Título (ex.: Tumores de mama)', required: true },
+    { name: 'data_hora', label: 'Data e hora', type: 'datetime-local', required: true, value: agoraLocal(24) }]);
+  if (!f) return;
+  const r = await api('POST', '/tumor-boards', { titulo: f.titulo, data_hora: new Date(f.data_hora).toISOString() });
+  toast(`Reunião ${r.codigo} criada`); rdAberta = r.id; loadBoards();
+});
+$('#rdRefresh').onclick = () => loadBoards();
+$('#rdSituacao').onchange = () => { rdAberta = null; loadBoards(); };
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -7454,7 +7562,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;

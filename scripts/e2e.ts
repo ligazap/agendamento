@@ -7164,6 +7164,92 @@ async function main() {
         const r = await c.query(`SELECT count(*)::int AS n FROM no_show_actions`); await c.query('ROLLBACK'); return r.rows[0].n; } finally { c.release(); } })();
       check('auditoria (tentativa, desfecho) e isolamento (RLS)', ['tentativa', 'desfecho'].every((x) => bfAud.includes(x)) && bfRls === 0, { bfAud, bfRls });
     })();
+
+    await (async () => {
+      section('98zz. Reunião multidisciplinar: pauta, quórum, conduta com divergência, execução, ata e prontuário');
+      await ptPac('Rita Junta Alves', null, 'RD-E2E-A', '1958-01-01');
+      await ptPac('Sérgio Junta Melo', null, 'RD-E2E-B', '1962-02-02');
+      await ptPac('Teresa Junta Lopes', null, 'RD-E2E-C', '1971-03-03');
+      const ONC = '30000000-0000-4000-8000-000000000001', MAS = '30000000-0000-4000-8000-000000000003', CIR = '30000000-0000-4000-8000-000000000004',
+        RAD = '30000000-0000-4000-8000-000000000009', ENF = '30000000-0000-4000-8000-000000000006';
+      const amanha = new Date(Date.now() + 86_400_000).toISOString();
+      const nova = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/tumor-boards', b);
+      check('permissões e validação: farmácia e faturamento 403; título curto → 400; data passada → 422',
+            (await nova({ titulo: 'Mama', data_hora: amanha }, 'farmacia')).status === 403 && (await nova({ titulo: 'Mama', data_hora: amanha }, 'faturamento')).status === 403
+            && (await nova({ titulo: 'M', data_hora: amanha })).status === 400
+            && (await nova({ titulo: 'Mama', data_hora: '2020-01-01T10:00:00Z' })).body?.erro?.codigo === 'DATA_PASSADA');
+      const r1 = await nova({ titulo: 'Tumores de mama', data_hora: amanha });
+      const r2 = (await nova({ titulo: 'Tumores gastrointestinais', data_hora: amanha }, 'admin')).body;
+      const id1 = r1.body.id as string;
+      const caso = (bid: string, pront: string, extra: any = {}) => call('recepcao', 'POST', `/api/v1/tumor-boards/${bid}/cases`, {
+        prontuario: pront, apresentado_por: MAS, pergunta: 'Cirurgia conservadora ou neoadjuvância?', resumo: 'Carcinoma ductal invasivo, 3,2 cm, RE+, HER2 negativo; axila clinicamente negativa.', ...extra });
+      const cA = await caso(id1, 'RD-E2E-A', { cid: 'c50.4' });
+      await caso(id1, 'RD-E2E-B'); await caso(id1, 'RD-E2E-C');
+      check('pauta: código RMD, casos com o CID normalizado; o mesmo paciente em outra reunião → 409; profissional inexistente → 422; CID inválido → 400',
+            r1.status === 201 && /^RMD-\d{4}-\d{4}$/.test(r1.body.codigo) && r1.body.situacao === 'agendada' && cA.status === 201 && cA.body.casos.length === 1 && cA.body.casos[0].cid === 'C50.4'
+            && (await caso(r2.id, 'RD-E2E-A')).body?.erro?.codigo === 'JA_EM_PAUTA'
+            && (await caso(r2.id, 'RD-E2E-B', { apresentado_por: '30000000-0000-4000-8000-0000000000ff' })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+            && (await caso(r2.id, 'RD-E2E-B', { cid: 'mama' })).status === 400, cA.body);
+      const det0 = (await call('faturamento', 'GET', `/api/v1/tumor-boards/${id1}`)).body;
+      const [ca, cb, cc] = det0.casos.map((c: any) => c.id);
+      const dec = (id: string, b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/tumor-board-cases/${id}/decision`, b);
+      const D = { conduta: 'quimioterapia', detalhe: 'Neoadjuvância com AC-T e reavaliação para cirurgia conservadora', consenso: true };
+      check('conduta antes de abrir a reunião → 422', (await dec(ca, D)).body?.erro?.codigo === 'REUNIAO_NAO_ABERTA');
+      const abrir = (ids: string[]) => call('recepcao', 'POST', `/api/v1/tumor-boards/${id1}/start`, { participantes: ids });
+      check('quórum: 2 participantes → 400; 3 com um só médico (ou duas especialidades iguais) → 422 QUORUM',
+            (await abrir([ONC, MAS])).status === 400 && (await abrir([ONC, ENF, '30000000-0000-4000-8000-000000000007'])).body?.erro?.codigo === 'QUORUM');
+      const ab = await abrir([ONC, MAS, CIR, RAD, ENF]);
+      check('abrir: participantes congelados com a especialidade; abrir de novo → 409', ab.status === 200 && ab.body.situacao === 'em_andamento'
+            && ab.body.participantes.length === 5 && ab.body.participantes.some((p: any) => p.especialidade === 'Radioterapia')
+            && (await abrir([ONC, MAS, CIR])).body?.erro?.codigo === 'REUNIAO_FECHADA');
+      const d1 = await dec(ca, D);
+      const semDiv = await dec(cb, { conduta: 'cirurgia', detalhe: 'Mastectomia com biópsia do linfonodo sentinela', consenso: false });
+      const d2 = await dec(cb, { conduta: 'cirurgia', detalhe: 'Mastectomia com biópsia do linfonodo sentinela', consenso: false, divergencia: 'Radioterapia defende neoadjuvância antes' });
+      check('conduta: consenso; sem consenso exige a divergência (400); decidir de novo → 409; faturamento 403',
+            d1.status === 200 && d1.body.situacao === 'discutido' && d1.body.decisao.conduta_nome === 'Quimioterapia' && d1.body.execucao.situacao === 'pendente'
+            && semDiv.status === 400 && d2.body.decisao.consenso === false && d2.body.decisao.divergencia.includes('neoadjuvância')
+            && (await dec(ca, D)).body?.erro?.codigo === 'CASO_FECHADO' && (await dec(cc, D, 'faturamento')).status === 403, { d1: d1.body, semDiv: semDiv.body });
+      const enc = await call('recepcao', 'POST', `/api/v1/tumor-boards/${id1}/close`);
+      check('encerrar: o caso não discutido fica adiado; a reunião não aceita caso novo (409)', enc.status === 200 && enc.body.situacao === 'realizada'
+            && enc.body.casos.find((c: any) => c.id === cc).situacao === 'adiado' && enc.body.casos.find((c: any) => c.id === cc).adiamento.motivo.includes('Não discutido')
+            && (await caso(id1, 'RD-E2E-C')).body?.erro?.codigo === 'REUNIAO_FECHADA' && (await caso(r2.id, 'RD-E2E-C')).status === 201);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        const tenta = async (sql: string, args: any[]) => { await c.query('SAVEPOINT s'); try { await c.query(sql, args); return 'alterou'; } catch (e: any) { await c.query('ROLLBACK TO s'); return e.message as string; } };
+        return [await tenta(`UPDATE tumor_board_cases SET decision = 'cirurgia' WHERE id = $1`, [ca]), await tenta(`UPDATE tumor_boards SET title = 'Outra' WHERE id = $1`, [id1])];
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('o banco recusa alterar a conduta decidida e a reunião encerrada', trava[0].includes('não pode ser alterado') && trava[1].includes('não pode ser alterada'), trava);
+
+      const pend = (await call('faturamento', 'GET', '/api/v1/tumor-boards/pending?busca=RD-E2E-A')).body;
+      const rdD = await ptPac('Úrsula Junta Dias', null, 'RD-E2E-D', '1966-04-04');
+      await q1(`INSERT INTO tumor_board_cases (tenant_id, board_id, patient_id, presenter_id, question, summary, status, decision, decision_detail, consensus, decided_at, decided_by, created_by)
+                VALUES ($1, $2, $3, $4, 'Radioterapia adjuvante indicada?', 'Pós-operatório de quadrantectomia, margens livres, pT1N0.', 'discutido', 'radioterapia',
+                        'Radioterapia adjuvante da mama', true, now() - interval '20 days', 'e2e', 'e2e')`, [T1, r2.id, rdD, RAD]);
+      const lista = (await call('recepcao', 'GET', '/api/v1/tumor-boards?situacao=todas')).body;
+      const pendB = (await call('recepcao', 'GET', '/api/v1/tumor-boards/pending?busca=RD-E2E-D')).body;
+      check('condutas a executar: pendente e, depois de 14 dias, atrasada; contagem', pend.casos.length === 1 && pend.casos[0].execucao.situacao === 'pendente'
+            && pendB.casos[0].execucao.situacao === 'atrasada' && lista.contagem.execucao_atrasada >= 1 && lista.contagem.em_pauta >= 1
+            && lista.reunioes.some((x: any) => x.id === id1 && x.casos === 3 && x.discutidos === 2), lista.contagem);
+      const ex = (id: string, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', `/api/v1/tumor-board-cases/${id}/implementation`, { nota: 'Quimio AC-T prescrita, ciclo 1 agendado' });
+      const e1 = await ex(ca);
+      check('execução: registrada (qualquer da equipe); de novo → 409; caso adiado → 422', e1.status === 200 && e1.body.execucao.situacao === 'executada'
+            && (await ex(ca)).body?.erro?.codigo === 'JA_EXECUTADA' && (await ex(cc)).body?.erro?.codigo === 'SEM_DECISAO'
+            && (await call('recepcao', 'GET', '/api/v1/tumor-boards/pending?busca=RD-E2E-A')).body.casos.length === 0);
+      const ata = await fetch(`${BASE}/api/v1/tumor-boards/${id1}/minutes`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }), ataHtml = await ata.text();
+      check('ata: participantes, condutas, divergência e o adiado', ata.status === 200 && ataHtml.includes('Ata da reunião multidisciplinar') && ataHtml.includes('Dra. Júlia Torres (Radioterapia)')
+            && ataHtml.includes('Neoadjuvância com AC-T') && ataHtml.includes('Sem consenso') && ataHtml.includes('Não discutido') && !ataHtml.includes('<script'));
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=RD-E2E-A&tipo=reuniao_multidisciplinar')).body.eventos;
+      check('prontuário: a decisão entra na linha do tempo (executada)', tl.length === 1 && tl[0].situacao === 'executada' && tl[0].ref === r1.body.codigo, tl);
+      const cn = await call('recepcao', 'POST', `/api/v1/tumor-boards/${r2.id}/cancel`, { motivo: 'Feriado municipal' });
+      check('cancelar: os casos em pauta ficam adiados com o motivo', cn.body.situacao === 'cancelada' && cn.body.casos[0].situacao === 'adiado'
+            && cn.body.casos[0].adiamento.motivo.includes('Feriado'));
+      const rdAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity IN ('tumor_board','tumor_board_case')`)).map((e: any) => e.action);
+      const rdRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM tumor_boards) + (SELECT count(*) FROM tumor_board_cases) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (criação, pauta, abertura, decisão, encerramento, execução, cancelamento) e isolamento (RLS)',
+            ['criacao', 'pauta', 'abertura', 'decisao', 'encerramento', 'execucao', 'cancelamento'].every((x) => rdAud.includes(x)) && rdRls === 0, { rdAud, rdRls });
+    })();
   }
 
 

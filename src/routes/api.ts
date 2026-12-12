@@ -64,6 +64,7 @@ import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
+import * as rmd from '../services/reuniaoMultidisciplinar.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1648,6 +1649,65 @@ api.post('/no-shows/:id/outcome', allow(...FRENTE), h(async (req, res) => {
   const id = uuidParam(req);
   const b = ba.desfechoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => ba.registrarDesfecho(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- reunião multidisciplinar (ADR-107)
+const RMD = ['recepcao', 'admin'] as const;
+api.get('/tumor-boards', allow(...STAFF), h(async (req, res) => {
+  const q = rmd.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rmd.listar(db, q)));
+}));
+api.post('/tumor-boards', allow(...RMD), h(async (req, res) => {
+  const b = rmd.reuniaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rmd.criar(db, req.ctx, b)));
+}));
+api.get('/tumor-boards/pending', allow(...STAFF), h(async (req, res) => {
+  const q = rmd.pendentesSchema.parse(req.query);
+  res.json(await tx(req, (db) => rmd.pendentes(db, q)));
+}));
+api.get('/tumor-boards/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rmd.ver(db, id)));
+}));
+api.get('/tumor-boards/:id/minutes', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const r = await tx(req, (db) => rmd.ver(db, id));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="ata-${r.codigo}.html"`);
+  res.send(rmd.ata(r, req.ctx.tenantName, req.ctx.timezone));
+}));
+api.post('/tumor-boards/:id/cases', allow(...RMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmd.casoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rmd.incluirCaso(db, req.ctx, id, b)));
+}));
+api.post('/tumor-boards/:id/start', allow(...RMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmd.abrirSchema.parse(req.body);
+  res.json(await tx(req, (db) => rmd.abrir(db, req.ctx, id, b)));
+}));
+api.post('/tumor-boards/:id/close', allow(...RMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rmd.encerrar(db, req.ctx, id)));
+}));
+api.post('/tumor-boards/:id/cancel', allow(...RMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmd.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rmd.cancelar(db, req.ctx, id, b)));
+}));
+api.post('/tumor-board-cases/:id/decision', allow(...RMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmd.decisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rmd.decidir(db, req.ctx, id, b)));
+}));
+api.post('/tumor-board-cases/:id/postpone', allow(...RMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmd.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rmd.adiar(db, req.ctx, id, b)));
+}));
+api.post('/tumor-board-cases/:id/implementation', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmd.execucaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rmd.executar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
