@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7420,6 +7420,77 @@ $('#pqNovo').onclick = run(async () => {
   toast(`Estudo ${r.sigla} cadastrado`); pqAberto = r.id; loadTrials();
 });
 
+// ------------------------------------------------------------------ oncogenética (ADR-115)
+const OG_TIPOS = [['mama', 'Mama'], ['mama_triplo_negativo', 'Mama triplo-negativo'], ['mama_masculina', 'Mama masculina'], ['ovario', 'Ovário'], ['pancreas', 'Pâncreas'],
+  ['prostata_metastatico', 'Próstata metastática'], ['prostata', 'Próstata'], ['colorretal', 'Colorretal'], ['endometrio', 'Endométrio'], ['gastrico', 'Gástrico'], ['outro', 'Outro']];
+const OG_RES = [['negativa', 'Negativa'], ['vus', 'Variante de significado incerto'], ['provavelmente_patogenica', 'Provavelmente patogênica'], ['patogenica', 'Patogênica']];
+const OG_SIT = { indicado: 'indicado', nao_indicado: 'não indicado', encaminhado: 'encaminhado', aconselhado: 'aconselhado', resultado: 'resultado', recusado: 'recusado' };
+const ogPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+let ogAberta = null;
+const loadGenetics = run(async () => {
+  const qs = new URLSearchParams({ situacao: $('#ogSituacao').value });
+  if ($('#ogBusca').value.trim()) qs.set('busca', $('#ogBusca').value.trim());
+  const r = await api('GET', `/genetic-assessments?${qs}`), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
+  $('#ogNova').hidden = !ogPode();
+  $('#ogResumo').innerHTML = `<div><b>${k.triagens_12m}</b><span>triagens em 12 meses · ${pc(k.indicados_pct)} com indicação</span></div><div><b>${pc(k.encaminhados_pct)}</b><span>dos indicados encaminhados</span></div>`
+    + `<div><b>${k.testados}</b><span>testados · ${k.patogenicas} com variante patogênica</span></div><div><b>${k.dias_encaminhamento_resultado ?? '-'}</b><span>dias, em média, do encaminhamento ao resultado</span></div>`;
+  $('#ogList').innerHTML = r.avaliacoes.length ? table([
+    ['Paciente', (g) => `${esc(g.paciente.nome)}<div class="sub">${esc(g.paciente.prontuario)} · ${esc(g.codigo)}</div>`],
+    ['Critérios', (g) => g.criterios.length ? g.criterios.map((c) => `<div class="sub">${esc(c.nome)}</div>`).join('') : '<span class="sub">nenhum</span>'],
+    ['Situação', (g) => `${badge(OG_SIT[g.situacao])}${g.resultado ? `<div class="sub">${esc(mrNome(OG_RES, g.resultado.classificacao))}${g.resultado.gene ? ` · ${esc(g.resultado.gene)}` : ''}</div>` : ''}`],
+    ['', (g) => `<button class="sm" data-og-ver="${g.id}">Abrir</button>`],
+  ], r.avaliacoes) : '<p class="muted">Nenhuma avaliação.</p>';
+  document.querySelectorAll('#ogList [data-og-ver]').forEach((b) => b.onclick = () => ogDetalhe(b.dataset.ogVer));
+  if (ogAberta) await ogDetalhe(ogAberta);
+});
+async function ogDetalhe(id) {
+  ogAberta = id;
+  const g = await api('GET', `/genetic-assessments/${id}`), pode = ogPode(), s = g.situacao;
+  const tipo = (t) => mrNome(OG_TIPOS, t);
+  $('#ogDetalhe').innerHTML = `<div class="card"><h3>${esc(g.paciente.nome)} · ${esc(g.codigo)} ${badge(OG_SIT[s])}</h3>
+    <p class="small"><b>Pessoal:</b> ${esc(g.historia_pessoal.map((c) => `${tipo(c.tipo)} aos ${c.idade}${c.bilateral ? ' (bilateral)' : ''}`).join('; ') || '—')}<br>
+    <b>Família:</b> ${esc(g.historia_familiar.map((f) => `${f.parente} (${f.grau}º grau${f.lado !== 'nao_se_aplica' ? `, ${f.lado}` : ''}): ${tipo(f.tipo)}${f.idade !== undefined ? ` aos ${f.idade}` : ''}`).join('; ') || '—')}
+    ${g.asquenaze ? '<br>Ascendência asquenaze.' : ''}${g.variante_familiar ? `<br>Variante na família: ${esc(g.variante_familiar)}` : ''}</p>
+    <p class="small"><b>Critérios:</b> ${g.criterios.length ? esc(g.criterios.map((c) => c.nome).join('; ')) : 'nenhum atendido'}</p>
+    ${g.encaminhamento ? `<p class="small">Encaminhado a ${esc(g.encaminhamento.servico)} em ${diaBR(g.encaminhamento.em)}${g.encaminhamento.justificativa ? ` (${esc(g.encaminhamento.justificativa)})` : ''}</p>` : ''}
+    ${g.aconselhamento ? `<p class="small">Aconselhamento em ${diaBR(g.aconselhamento.em)} com ${esc(g.aconselhamento.profissional)}${g.aconselhamento.painel ? ` · painel: ${esc(g.aconselhamento.painel)}` : ''}</p>` : ''}
+    ${g.resultado ? `<p class="small"><b>Resultado (${diaBR(g.resultado.em)}, ${esc(g.resultado.laboratorio)}):</b> ${esc(mrNome(OG_RES, g.resultado.classificacao))}${g.resultado.gene ? ` · ${esc(g.resultado.gene)} ${esc(g.resultado.variante)}` : ''}${g.resultado.parentes_a_testar !== null ? ` · ${g.resultado.parentes_a_testar} parente(s) a testar em cascata` : ''}</p>` : ''}
+    ${g.recusa ? `<p class="small">Recusado: ${esc(g.recusa)}</p>` : ''}
+    <div class="toolbar">${pode && ['indicado', 'nao_indicado'].includes(s) ? '<button id="ogEnc" class="primary">Encaminhar</button>' : ''}${pode && s === 'encaminhado' ? '<button id="ogAc" class="primary">Registrar aconselhamento</button>' : ''}${pode && s === 'aconselhado' ? '<button id="ogRes" class="primary">Registrar resultado</button>' : ''}${pode && ['indicado', 'encaminhado', 'aconselhado'].includes(s) ? '<button id="ogRec">Paciente recusou</button>' : ''}<button id="ogFechar">Fechar</button></div></div>`;
+  $('#ogFechar').onclick = () => { ogAberta = null; $('#ogDetalhe').innerHTML = ''; };
+  const acao = (sel, titulo, campos, rota, msg, corpo = (f) => f) => { if ($(sel)) $(sel).onclick = run(async () => {
+    const f = await ask(titulo, '', campos); if (f) { await api('POST', `/genetic-assessments/${id}/${rota}`, corpo(f)); toast(msg); loadGenetics(); } }); };
+  acao('#ogEnc', 'Encaminhar ao aconselhamento genético', [{ name: 'servico', label: 'Serviço', required: true }, { name: 'data', label: 'Data', type: 'date', required: true, value: today() },
+    ...(s === 'nao_indicado' ? [{ name: 'justificativa', label: 'Justificativa (sem critério atendido)', required: true }] : [])], 'refer', 'Encaminhado',
+    (f) => ({ servico: f.servico.trim(), data: f.data, justificativa: f.justificativa?.trim() || undefined }));
+  acao('#ogAc', 'Aconselhamento genético', [{ name: 'data', label: 'Data', type: 'date', required: true, value: today() }, { name: 'profissional', label: 'Profissional (geneticista ou conselheiro)', required: true },
+    { name: 'painel', label: 'Painel solicitado (opcional)' }], 'counseling', 'Aconselhamento registrado', (f) => ({ data: f.data, profissional: f.profissional.trim(), painel: f.painel.trim() || undefined }));
+  acao('#ogRes', 'Resultado do teste', [{ name: 'data', label: 'Data do laudo', type: 'date', required: true, value: today() }, { name: 'laboratorio', label: 'Laboratório', required: true },
+    { name: 'resultado', label: 'Classificação', options: OG_RES }, { name: 'gene', label: 'Gene (se patogênica)' }, { name: 'variante', label: 'Variante (HGVS)' },
+    { name: 'parentes', label: 'Parentes a testar em cascata', type: 'number' }], 'result', 'Resultado registrado',
+    (f) => ({ data: f.data, laboratorio: f.laboratorio.trim(), resultado: f.resultado, gene: f.gene.trim() || undefined, variante: f.variante.trim() || undefined,
+      parentes_a_testar: f.parentes === '' ? undefined : Number(f.parentes) }));
+  acao('#ogRec', 'Recusa do paciente', [{ name: 'motivo', label: 'Motivo', required: true }], 'decline', 'Recusa registrada');
+}
+$('#ogRefresh').onclick = () => loadGenetics();
+$('#ogSituacao').onchange = () => { ogAberta = null; loadGenetics(); };
+$('#ogBusca').onkeydown = (e) => { if (e.key === 'Enter') loadGenetics(); };
+$('#ogNova').onclick = run(async () => {
+  const cod = OG_TIPOS.map((t) => t[0]).join(', ');
+  const f = await ask('Triagem de risco hereditário', `<p class="small">Uma linha por câncer. Pessoal: "tipo; idade; bilateral" (bilateral opcional). Família: "parente; grau (1 a 3); lado (materno, paterno ou nao_se_aplica); tipo; idade". Tipos: ${esc(cod)}.</p>`, [
+    { name: 'prontuario', label: 'Prontuário', required: true },
+    { name: 'pessoal', label: 'Cânceres do paciente', type: 'textarea', rows: 3 }, { name: 'familia', label: 'Cânceres na família', type: 'textarea', rows: 4 },
+    { name: 'asquenaze', label: 'Ascendência judaica asquenaze?', options: [['nao', 'Não'], ['sim', 'Sim']] },
+    { name: 'variante', label: 'Variante patogênica conhecida na família (opcional)' }, { name: 'observacao', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  const linhas = (t) => t.split('\n').map((l) => l.split(';').map((x) => x.trim())).filter((l) => l[0]);
+  const r = await api('POST', '/genetic-assessments', { prontuario: f.prontuario.trim(),
+    historia_pessoal: linhas(f.pessoal).map(([tipo, idade, bil]) => ({ tipo, idade: Number(idade), ...(bil ? { bilateral: /^s|bilat/i.test(bil) } : {}) })),
+    historia_familiar: linhas(f.familia).map(([parente, grau, lado, tipo, idade]) => ({ parente, grau: Number(grau), lado, tipo, ...(idade ? { idade: Number(idade) } : {}) })),
+    asquenaze: f.asquenaze === 'sim', variante_familiar: f.variante.trim() || undefined, observacao: f.observacao.trim() || undefined });
+  toast(r.indicado ? `Teste indicado: ${r.criterios.length} critério(s)` : 'Nenhum critério atendido'); ogAberta = r.id; loadGenetics();
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8207,7 +8278,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -8220,7 +8291,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([

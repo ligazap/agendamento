@@ -70,4 +70,4 @@ A equipe assistencial também precisa saber que o paciente está em estudo antes
   - gatilho;
   - linha do tempo;
   - auditoria e RLS.
-- **Pendências:** definir com a coordenação de pesquisa quem triagem e registra; ligar as visitas à agenda; relatório para o CEP (desvios e eventos graves).
+- **Pendências:** definir com a coordenação de pesquisa quem faz a triagem e o registro; ligar as visitas à agenda; relatório para o CEP (desvios e eventos graves).

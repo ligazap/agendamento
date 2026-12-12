@@ -72,6 +72,7 @@ import * as fv from '../services/farmacovigilancia.js';
 import * as er from '../services/escalasRisco.js';
 import * as cvc from '../services/cateteres.js';
 import * as pqc from '../services/pesquisaClinica.js';
+import * as ogn from '../services/oncogenetica.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1971,6 +1972,41 @@ api.post('/trial-participants/:id/end', allow(...PQC), h(async (req, res) => {
   const id = uuidParam(req);
   const b = pqc.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => pqc.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- oncogenética (ADR-115)
+const OGN = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/genetic-assessments', allow(...STAFF), h(async (req, res) => {
+  const q = ogn.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ogn.listar(db, q)));
+}));
+api.post('/genetic-assessments', allow(...OGN), h(async (req, res) => {
+  const b = ogn.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ogn.triar(db, req.ctx, b)));
+}));
+api.get('/genetic-assessments/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ogn.ver(db, id)));
+}));
+api.post('/genetic-assessments/:id/refer', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.encaminharSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/counseling', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.aconselhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.aconselhar(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/result', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.resultadoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.registrarResultado(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/decline', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.recusaSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.recusar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

@@ -7747,6 +7747,63 @@ async function main() {
       check('auditoria (cadastro, triagem, inclusão, visita, evento, comunicação, retirada) e isolamento (RLS)',
             ['cadastro', 'triagem', 'inclusao', 'visita', 'evento_adverso', 'comunicacao', 'retirada'].every((x) => pqAud.includes(x)) && pqRls === 0, { pqAud, pqRls });
     })();
+
+    await (async () => {
+      section('98zzh. Oncogenética: critérios de risco hereditário, encaminhamento, aconselhamento, resultado e alerta no prontuário');
+      await ptPac('Olga Gene Prado', null, 'OG-E2E-A', '1980-08-08');
+      await ptPac('Otto Gene Silva', null, 'OG-E2E-B', '1950-09-09');
+      await ptPac('Orlando Gene Cruz', null, 'OG-E2E-C', '1960-10-10');
+      const hj = today();
+      const tri = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/genetic-assessments', { prontuario: 'OG-E2E-A', ...b });
+      check('triagem: faturamento 403; sem história 422; tipo inválido 400', (await tri({ historia_pessoal: [{ tipo: 'mama', idade: 40 }] }, 'faturamento')).status === 403
+            && (await tri({})).body?.erro?.codigo === 'SEM_HISTORIA' && (await tri({ historia_pessoal: [{ tipo: 'pulmao', idade: 40 }] })).status === 400);
+      const a0 = await tri({ historia_pessoal: [{ tipo: 'mama_triplo_negativo', idade: 42 }],
+        historia_familiar: [{ parente: 'mãe', grau: 1, lado: 'materno', tipo: 'ovario', idade: 55 }, { parente: 'tia', grau: 2, lado: 'materno', tipo: 'mama', idade: 60 },
+                            { parente: 'avó', grau: 2, lado: 'materno', tipo: 'mama', idade: 70 }] });
+      const crit = a0.body.criterios.map((c: any) => c.codigo).sort().join(',');
+      check('mama triplo-negativo aos 42 + mãe com ovário + duas parentes com mama: critérios e "indicado"', a0.status === 201 && /^OG-\d{4}-\d{6}$/.test(a0.body.codigo)
+            && a0.body.situacao === 'indicado' && crit === 'familiar_proximo,familiares_mama,mama_ate_50,triplo_negativo_ate_60', crit);
+      const b0 = await tri({ prontuario: 'OG-E2E-B', historia_pessoal: [{ tipo: 'prostata', idade: 70 }] });
+      const c0 = await tri({ prontuario: 'OG-E2E-C', historia_pessoal: [{ tipo: 'colorretal', idade: 48 }],
+        historia_familiar: [{ parente: 'pai', grau: 1, lado: 'paterno', tipo: 'colorretal', idade: 52 }, { parente: 'tia', grau: 2, lado: 'paterno', tipo: 'endometrio', idade: 58 }] });
+      check('próstata localizada aos 70: não indicado; colorretal aos 48 com pai e tia: Lynch pessoal e familiar; aberta de novo → 409',
+            b0.body.situacao === 'nao_indicado' && b0.body.criterios.length === 0 && c0.body.criterios.map((c: any) => c.codigo).sort().join(',') === 'lynch_familiar,lynch_pessoal'
+            && (await tri({ historia_pessoal: [{ tipo: 'mama', idade: 40 }] })).body?.erro?.codigo === 'AVALIACAO_ABERTA', c0.body.criterios);
+      const id = a0.body.id;
+      const post = (rota: string, b: any, gid = id) => call('recepcao', 'POST', `/api/v1/genetic-assessments/${gid}/${rota}`, b);
+      const fora = await post('counseling', { data: hj, profissional: 'Dra. Genética' });
+      const encB = await post('refer', { servico: 'Ambulatório de genética', data: hj }, b0.body.id);
+      const encBj = await post('refer', { servico: 'Ambulatório de genética', data: hj, justificativa: 'Três parentes paternos com câncer de próstata' }, b0.body.id);
+      const enc = await post('refer', { servico: 'Ambulatório de genética do hospital', data: hj });
+      check('fluxo: aconselhar antes de encaminhar 409; não indicado só com justificativa; encaminhado', fora.body?.erro?.codigo === 'FORA_DE_ORDEM'
+            && encB.body?.erro?.codigo === 'SEM_CRITERIO' && encBj.body.situacao === 'encaminhado' && enc.body.situacao === 'encaminhado');
+      const ac = await post('counseling', { data: hj, profissional: 'Dra. Genética Clínica', painel: 'Painel de câncer hereditário (BRCA1, BRCA2, PALB2, ...)' });
+      const semVar = await post('result', { data: hj, laboratorio: 'Lab. Genômica', resultado: 'patogenica', gene: 'BRCA1' });
+      const semCasc = await post('result', { data: hj, laboratorio: 'Lab. Genômica', resultado: 'patogenica', gene: 'BRCA1', variante: 'c.5266dupC (p.Gln1756fs)' });
+      const res = await post('result', { data: hj, laboratorio: 'Lab. Genômica', resultado: 'patogenica', gene: 'brca1', variante: 'c.5266dupC (p.Gln1756fs)', parentes_a_testar: 4 });
+      const depois = await post('decline', { motivo: 'teste' });
+      check('resultado patogênico pede gene, variante e a cascata; registrado (gene em maiúsculas); encerrada não muda', ac.body.situacao === 'aconselhado'
+            && semVar.body?.erro?.codigo === 'SEM_VARIANTE' && semCasc.body?.erro?.codigo === 'CASCATA' && res.body.resultado?.gene === 'BRCA1'
+            && res.body.resultado.parentes_a_testar === 4 && depois.body?.erro?.codigo === 'AVALIACAO_ENCERRADA', res.body.resultado);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=OG-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=OG-E2E-A&tipo=oncogenetica')).body?.eventos ?? [];
+      const rc = await post('decline', { motivo: 'Prefere não fazer o teste agora' }, c0.body.id);
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE genetic_assessments SET status = 'aconselhado', result = NULL, result_on = NULL WHERE id = $1`, [id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('prontuário com o alerta da variante; linha do tempo; recusa; o banco trava o encerrado', rec.oncogenetica?.gene === 'BRCA1'
+            && rec.oncogenetica.texto === 'Variante patogênica em BRCA1 (síndrome hereditária)' && tl.length === 1 && rc.body.situacao === 'recusado'
+            && trava.includes('encerrada'), { o: rec.oncogenetica, trava });
+      const ind = (await call('faturamento', 'GET', '/api/v1/genetic-assessments?situacao=todas')).body.indicadores;
+      check('indicadores de 12 meses', ind.triagens_12m >= 3 && ind.indicados >= 2 && ind.testados >= 1 && ind.patogenicas >= 1 && ind.dias_encaminhamento_resultado === 0, ind);
+      const ogAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'genetic_assessment'`)).map((e: any) => e.action);
+      const ogRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT count(*) AS n FROM genetic_assessments`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (triagem, encaminhamento, aconselhamento, resultado, recusa) e isolamento (RLS)',
+            ['triagem', 'encaminhamento', 'aconselhamento', 'resultado', 'recusa'].every((x) => ogAud.includes(x)) && ogRls === 0, { ogAud, ogRls });
+    })();
   }
 
 
