@@ -7,7 +7,7 @@
  *    E para o pedido de exames (ADR-102): os exames pedidos, para notar acréscimo, sem a indicação nem o CID.
  */
 import express from 'express';
-import { pool, withTenantTx } from '../db.js';
+import { conectar, withTenantTx } from '../db.js';
 import * as atd from '../services/atestados.js';
 import * as rec from '../services/receituario.js';
 import * as encm from '../services/encaminhamentos.js';
@@ -29,7 +29,7 @@ ${erro ? `<div class="card aviso">${esc(erro)}</div>` : ''}
 
 async function conferir(res: express.Response, codigo: string) {
   try {
-    const c = await pool.connect();
+    const c = await conectar();
     let r: Awaited<ReturnType<typeof atd.localizar>>, rc: Awaited<ReturnType<typeof rec.localizar>> = null, en: Awaited<ReturnType<typeof encm.localizar>> = null;
     let px: Awaited<ReturnType<typeof pex.localizar>> = null;
     try {
