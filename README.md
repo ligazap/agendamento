@@ -310,6 +310,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Interconsulta:** pedido de parecer a outra especialidade, com prazo pela prioridade, consulta de parecer na agenda e resposta registrada. Ver ADR-157.
 - **Mapa de ocupação:** mapa de calor da agenda por dia da semana e hora, com as horas mais cheias e ociosas. Ver ADR-158.
 - **Regra de retorno:** retorno sem cobrança dentro do prazo do convênio ou da tabela particular, ligado à consulta de origem. Ver ADR-159.
+- **Política de faltas:** com N faltas em X dias, o bot e o portal não marcam sozinhos; a recepção marca e pode liberar com um motivo. Ver ADR-160.
+- **Pré-requisitos de agendamento:** o procedimento exige outro nos N dias anteriores, com aviso ou bloqueio e dispensa justificada. Ver ADR-161.
+- **Necessidades de acessibilidade:** Libras, cadeira de rodas, maca e outras no cadastro, na busca, no agendamento e na lista do dia. Ver ADR-162.
+- **Janela de agendamento:** antecedência mínima e máxima por procedimento ou tipo, para todos os canais ou só para o bot e o portal. Ver ADR-163.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

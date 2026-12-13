@@ -12,6 +12,10 @@ import * as cotas from './cotas.js';
 import * as preferencias from './preferencias.js';
 import * as reservas from './reservas.js';
 import * as retorno from './retorno.js';
+import * as faltas from './politicaFaltas.js';
+import * as preReq from './preRequisitos.js';
+import * as janela from './janelaAgendamento.js';
+import * as acessibilidade from './acessibilidade.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -143,6 +147,9 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     if (!procedures.length) throw new AppError(404, 'NAO_ENCONTRADO', 'Nenhum procedimento para os filtros informados');
   }
 
+  // Política de faltas (ADR-160) e acessibilidade (ADR-162): do paciente, uma vez por busca.
+  const sitFaltas = patient ? await faltas.situacao(db, patient.id) : null;
+  const acess = patient && !ctx.isBot ? await acessibilidade.dePaciente(db, patient.id) : null;
   const resultados = [];
   for (const p of procedures) {
     if (p.appointment_type !== q.tipo)
@@ -163,15 +170,25 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const reqs = await requirements(db, p.id, proto?.id ?? null);
     const estoque = evaluate(reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone);
     bloqueios.push(...estoque.bloqueios);
+    if (ctx.isBot && sitFaltas?.bloqueado) bloqueios.push({ codigo: 'BLOQUEIO_POR_FALTAS', mensagem: faltas.mensagem(sitFaltas) });
+    // Pré-requisitos (ADR-161), avaliados no primeiro dia da busca; no canal automático, o de bloqueio pendente barra.
+    const pre = patient ? await preReq.avaliar(db, { patientId: patient.id, procedureId: p.id, start: new Date(`${q.data_inicio}T23:59:00Z`) }) : [];
+    const preBloq = pre.filter((x) => !x.atendido && x.regra.modo === 'bloquear');
+    if (ctx.isBot && preBloq.length)
+      bloqueios.push({ codigo: 'PRE_REQUISITO_PENDENTE', mensagem: `Falta o pré-requisito: ${preBloq.map(preReq.texto).join('; ')}. Fale com a central de agendamento.` });
+    // Janela de agendamento (ADR-163): só o que está dentro da antecedência mínima e máxima.
+    const jan = await janela.resolver(db, ctx, p);
+    const ateJanela = jan?.ate && jan.ate < q.data_fim ? jan.ate : q.data_fim;
 
-    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE'].includes(b.codigo));
+    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE'].includes(b.codigo))
+      || ateJanela < q.data_inicio;
     // Estoque por dia: pula os dias em que um item crítico estaria vencido ou com a cota diária esgotada.
-    const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, q.data_fim);
+    const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, ateJanela);
     if (skipDays.length)
       estoque.alertas.push(`Sem estoque de item crítico (lote vencido ou cota diária esgotada) em ${skipDays.length} dia(s): ${skipDays.slice(0, 10).join(', ')}${skipDays.length > 10 ? '…' : ''}`);
     const brutos = hardBlock ? [] : await findSlots(db, ctx, {
-      procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: q.data_fim,
-      periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays,
+      procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: ateJanela,
+      periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays, minStart: jan?.min_horas ? jan.desde : undefined,
     });
     // Cotas de vagas por convênio (ADR-146): some o dia em que as vagas restantes são de outra categoria.
     const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, p.default_subtype),
@@ -195,6 +212,10 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       preferencias: pref ? { dias_semana: pref.dias, turno: pref.turno, profissional_id: pref.profissional_id } : undefined,
       retorno: rt?.origem ? { sem_cobranca_ate: rt.ate, consulta_de_origem: rt.origem.protocolo, prazo_dias: rt.regra.dias,
         profissional_id: rt.regra.mesmo_profissional ? rt.origem.profissional_id : null } : undefined,
+      politica_faltas: sitFaltas && !ctx.isBot ? sitFaltas : undefined,
+      pre_requisitos: pre.length && !ctx.isBot ? pre : undefined,
+      janela: jan ? janela.descrever(jan) : undefined,
+      acessibilidade: acess ?? undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',
       preparo: await getPreparo(db, p.preparo_id),
       sugestao: slots.length === 0 && !bloqueios.some((b) => b.codigo === 'REQUER_ATENDIMENTO_HUMANO')

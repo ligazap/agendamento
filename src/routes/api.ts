@@ -117,6 +117,10 @@ import * as cld from '../services/calendario.js';
 import * as itc from '../services/interconsulta.js';
 import * as ocp from '../services/ocupacao.js';
 import * as rgr from '../services/retorno.js';
+import * as nsp from '../services/politicaFaltas.js';
+import * as prq from '../services/preRequisitos.js';
+import * as acb from '../services/acessibilidade.js';
+import * as jng from '../services/janelaAgendamento.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3197,6 +3201,73 @@ api.post('/return-rules', allow('faturamento', 'admin'), h(async (req, res) => {
 api.post('/return-rules/:id/deactivate', allow('faturamento', 'admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => rgr.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- política de faltas (ADR-160)
+api.get('/no-show-policy', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => nsp.painel(db)));
+}));
+api.get('/no-show-policy/patient', allow(...STAFF), h(async (req, res) => {
+  const q = nsp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => nsp.consultar(db, q)));
+}));
+api.post('/no-show-policy', allow('admin'), h(async (req, res) => {
+  const b = nsp.politicaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => nsp.definir(db, req.ctx, b)));
+}));
+api.post('/no-show-policy/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => nsp.desativar(db, req.ctx)));
+}));
+api.post('/no-show-policy/release', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = nsp.liberarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => nsp.liberar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- pré-requisitos de agendamento (ADR-161)
+api.get('/scheduling-prerequisites', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => prq.lista(db)));
+}));
+api.get('/scheduling-prerequisites/check', allow(...STAFF), h(async (req, res) => {
+  const q = prq.checarSchema.parse(req.query);
+  res.json(await tx(req, (db) => prq.checar(db, req.ctx, q)));
+}));
+api.post('/scheduling-prerequisites', allow('admin'), h(async (req, res) => {
+  const b = prq.regraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => prq.criar(db, req.ctx, b)));
+}));
+api.post('/scheduling-prerequisites/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => prq.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- necessidades de acessibilidade (ADR-162)
+api.get('/accessibility', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => acb.lista(db)));
+}));
+api.get('/accessibility/patient', allow(...STAFF), h(async (req, res) => {
+  const q = acb.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => acb.ver(db, q)));
+}));
+api.get('/accessibility/day', allow(...STAFF), h(async (req, res) => {
+  const q = acb.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => acb.dia(db, req.ctx, q)));
+}));
+api.put('/accessibility', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = acb.salvarSchema.parse(req.body);
+  res.json(await tx(req, (db) => acb.salvar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- janela de agendamento (ADR-163)
+api.get('/booking-windows', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jng.lista(db)));
+}));
+api.post('/booking-windows', allow('admin'), h(async (req, res) => {
+  const b = jng.regraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => jng.criar(db, req.ctx, b)));
+}));
+api.post('/booking-windows/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => jng.desativar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

@@ -109,6 +109,10 @@
         <button data-tab="interconsulta">Interconsulta</button>
         <button data-tab="mapaocupacao">Mapa de ocupação</button>
         <button data-tab="regrasretorno">Regras de retorno</button>
+        <button data-tab="politicafaltas">Política de faltas</button>
+        <button data-tab="prerequisitos">Pré-requisitos</button>
+        <button data-tab="acessibilidade">Acessibilidade</button>
+        <button data-tab="janelaagenda">Janela de agendamento</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2317,6 +2321,54 @@
         <div id="rrList"></div>
         <h3>Retornos sem cobrança (30 dias)</h3>
         <div id="rrRetornos"></div>
+      </section>
+
+      <section id="tab-politicafaltas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xfRefresh">Atualizar</button>
+          <button id="xfDefinir" class="primary" data-admin>Definir política</button>
+          <button id="xfDesativar" data-admin>Desativar política</button>
+          <button id="xfConsultar">Consultar paciente</button>
+        </div>
+        <p class="muted small">Política de faltas: com N faltas em X dias, o bot do WhatsApp e o portal do paciente não marcam sozinhos; a recepção marca normalmente e pode liberar o paciente com um motivo (as faltas anteriores à liberação deixam de contar). A remarcação pelo bot continua livre.</p>
+        <div id="xfResumo" class="ld-resumo"></div>
+        <div id="xfPolitica"></div>
+        <h3>Pacientes bloqueados para o autoagendamento</h3>
+        <div id="xfList"></div>
+        <h3>Liberações (90 dias)</h3>
+        <div id="xfLib"></div>
+      </section>
+      <section id="tab-prerequisitos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xqRefresh">Atualizar</button>
+          <button id="xqNovo" class="primary" data-admin>Novo pré-requisito</button>
+          <button id="xqChecar">Checar paciente</button>
+        </div>
+        <p class="muted small">Pré-requisitos de agendamento: o procedimento exige outro, realizado ou marcado antes do horário, nos N dias anteriores. Avisar: a marcação segue com o aviso. Bloquear: o bot e o portal não marcam, e a equipe só marca com a dispensa justificada (fica na auditoria). Nas séries, o bloqueio vira aviso.</p>
+        <div id="xqResumo" class="ld-resumo"></div>
+        <div id="xqList"></div>
+      </section>
+      <section id="tab-acessibilidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="abData" type="date">
+          <button id="abRefresh">Atualizar</button>
+          <button id="abEditar" class="primary">Registrar necessidades</button>
+        </div>
+        <p class="muted small">Necessidades de acessibilidade do paciente (intérprete de Libras, cadeira de rodas, maca, acompanhante etc.). Aparecem na busca de horários e no agendamento; a lista do dia junta quem vem e precisa de preparo.</p>
+        <div id="abResumo" class="ld-resumo"></div>
+        <h3>Atendimentos do dia</h3>
+        <div id="abDia"></div>
+        <h3>Pacientes com necessidades registradas</h3>
+        <div id="abList"></div>
+      </section>
+      <section id="tab-janelaagenda" class="tab" hidden>
+        <div class="toolbar">
+          <button id="jwRefresh">Atualizar</button>
+          <button id="jwNovo" class="primary" data-admin>Nova janela</button>
+        </div>
+        <p class="muted small">Janela de agendamento: antecedência mínima (horas) e máxima (dias) por procedimento ou por tipo de atendimento, para todos os canais ou só para o bot e o portal. A regra do procedimento vale antes da regra do tipo; no canal automático fica a mais restritiva. O encaixe e as séries não seguem a janela.</p>
+        <div id="jwResumo" class="ld-resumo"></div>
+        <div id="jwList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
