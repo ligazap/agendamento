@@ -17,6 +17,7 @@ import { vacinaVivaRecente } from './imunizacao.js';
 import { avaliacaoNutricionalRecente } from './nutricao.js';
 import { alergiasQueCasam } from './prontuario.js';
 import { pharmaValidate } from './appointments.js';
+import { exigirParaPrescrever } from './toxicidade.js';
 
 const UNIDADES = ['mg/m2', 'mg/kg', 'mg', 'AUC', 'UI/m2'] as const;
 export const drogaSchema = z.object({
@@ -284,6 +285,8 @@ export async function prescrever(db: Db, ctx: Ctx, b: z.infer<typeof prescricaoS
       `SELECT count(*)::int AS n FROM chemo_prescriptions WHERE patient_id = $1 AND protocol_id = $2 AND status = 'validada'`, [c.paciente.id, c.protocolo.id]);
     ciclo = n.n + 1;
   }
+  const tox = await exigirParaPrescrever(db, c.atendimento.id, ciclo, Object.values(b.reducoes));
+  if (tox) c.alertas.push(tox);
   const ano = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone }).slice(0, 4);
   const { rows: [k] } = await db.query(
     `INSERT INTO tenant_counters (tenant_id, name, value) VALUES ($1, $2, 1)

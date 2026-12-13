@@ -78,6 +78,7 @@ import * as dt from '../services/distress.js';
 import * as nav from '../services/navegacao.js';
 import * as fer from '../services/oncofertilidade.js';
 import * as sob from '../services/sobrevivencia.js';
+import * as tox from '../services/toxicidade.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2170,6 +2171,24 @@ api.get('/survivorship/:id', allow(...STAFF), h(async (req, res) => {
 api.post('/survivorship', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
   const b = sob.planoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => sob.emitir(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- toxicidade por ciclo (ADR-121)
+api.get('/toxicity', allow(...STAFF), h(async (req, res) => {
+  const q = tox.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => tox.painel(db, req.ctx, q)));
+}));
+api.get('/toxicity/patient', allow(...STAFF), h(async (req, res) => {
+  const q = tox.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => tox.doPaciente(db, req.ctx, q)));
+}));
+api.get('/toxicity/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tox.ver(db, req.ctx, id)));
+}));
+api.post('/toxicity', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = tox.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => tox.avaliar(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

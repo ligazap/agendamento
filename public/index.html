@@ -104,6 +104,7 @@
         <button data-tab="navegacao">Navegação</button>
         <button data-tab="fertilidade">Oncofertilidade</button>
         <button data-tab="sobrevivencia">Sobrevivência</button>
+        <button data-tab="toxicidade">Toxicidade</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1756,6 +1757,22 @@
         <div id="svResumo" class="ld-resumo"></div>
         <div id="svList"></div>
         <div id="svDetalhe"></div>
+      </section>
+
+      <section id="tab-toxicidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="txBusca" placeholder="Prontuário">
+          <button id="txVer">Ver paciente</button>
+          <select id="txDias"><option value="3">Próximos 3 dias</option><option value="7" selected>Próximos 7 dias</option><option value="14">Próximos 14 dias</option></select>
+          <button id="txRefresh">Atualizar</button>
+          <button id="txNovo" class="primary">Avaliar toxicidade</button>
+        </div>
+        <p class="muted small">Antes de cada ciclo de quimioterapia, o médico gradua os eventos adversos (CTCAE 0 a 4) e o ECOG; o hemograma é graduado sozinho. Conduta: liberar, reduzir a dose, adiar ou suspender. A partir do 2º ciclo, a prescrição de QT só sai com a avaliação liberando ou reduzindo (com a redução aplicada).</p>
+        <div id="txResumo" class="ld-resumo"></div>
+        <h3>Infusões sem avaliação (2º ciclo em diante)</h3>
+        <div id="txPend"></div>
+        <h3>Avaliações dos últimos 30 dias</h3>
+        <div id="txList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

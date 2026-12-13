@@ -8138,6 +8138,7 @@ async function main() {
         const r = await cn.query(`SELECT count(*) AS n FROM survivorship_plans`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
       check('auditoria (emissão) e isolamento (RLS)', svAud.includes('emissao') && svRls === 0, { svAud, svRls });
     })();
+    await secaoToxicidade(q1);
   }
 
 
@@ -8148,6 +8149,75 @@ async function main() {
   console.log(`\n${failed ? '❌' : '✅'} ${passed} verificações OK, ${failed} falha(s)`);
   worker.kill(); receiver.close(); server.close(); await pool.end();
   process.exit(failed ? 1 : 0);
+}
+
+/** Seção fora de main(): o corpo de main passou do limite da análise de fluxo do TypeScript. */
+async function secaoToxicidade(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  section('98zzn. Toxicidade por ciclo: CTCAE com hemograma, conduta, trava da prescrição a partir do 2º ciclo e substituição');
+  const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+  const book = async (n: number, ciclo: number, d: number) => {
+    const dia = weekday(d);
+    const r = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: dia, data_fim: weekday(d + 6), limite: 3 })).body?.resultados?.[0];
+    return call('recepcao', 'POST', '/api/v1/appointments', { slot_token: r?.slots?.[0]?.slot_token, paciente: newPatient(n), ciclo, aceita_particular: true });
+  };
+  const aA = await book(5101, 2, 3), aB = await book(5102, 1, 4), aC = await book(5103, 3, 20);
+  check('infusões de AC agendadas (C2, C1 e C3)', aA.status === 201 && aB.status === 201 && aC.status === 201, [aA.body?.erro, aB.body?.erro, aC.body?.erro]);
+  const ac = ((await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? []).find((p: any) => p.codigo === 'AC');
+  const cic = ac?.drogas?.find((d: any) => d.droga === 'Ciclofosfamida')?.id;
+  const pres = (a: any, extra: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/chemo/prescriptions',
+    { atendimento: a.body?.protocolo, profissional_id: MED, peso: 65, altura: 165, sexo: 'F', idade: 50, ...extra });
+  check('2º ciclo sem avaliação de toxicidade → 422', (await pres(aA)).body?.erro?.codigo === 'TOXICIDADE_NAO_AVALIADA');
+  const pB = await pres(aB);
+  check('1º ciclo prescreve sem avaliação', pB.status === 201, pB.body?.erro);
+  const av = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/toxicity', { medico_id: MED, ecog: 1, ...b });
+  check('faturamento não avalia → 403; enfermeiro não é médico → 422; adiar com prescrição ativa → 409',
+    (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar' }, 'faturamento')).status === 403
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO'
+    && (await av({ atendimento: aB.body?.protocolo, conduta: 'adiar', adiar_dias: 7 })).body?.erro?.codigo === 'PRESCRICAO_ATIVA');
+  check('liberar com neutrófilos < 1.500 sem justificativa → 422; reduzir sem % → 422; "outro" sem descrição → 400; neutropenia febril grau 2 → 400',
+    (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', neutrofilos: 1200 })).body?.erro?.codigo === 'LIBERACAO_SEM_JUSTIFICATIVA'
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'reduzir' })).body?.erro?.codigo === 'REDUCAO_INVALIDA'
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', eventos: [{ evento: 'outro', grau: 1 }] })).status === 400
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', eventos: [{ evento: 'neutropenia_febril', grau: 2 }] })).status === 400);
+  const t1 = await av({ atendimento: aA.body?.protocolo, conduta: 'reduzir', reducao_pct: 20, eventos: [{ evento: 'neuropatia_periferica', grau: 2 }, { evento: 'neutropenia', grau: 0 }],
+    neutrofilos: 1800, plaquetas: 90000, hemoglobina: 11.5 });
+  const ev = (t: any, e: string) => t?.eventos?.find((x: any) => x.evento === e);
+  check('avaliação: hemograma graduado pela CTCAE (neutrófilos G1 vence o clínico 0, plaquetas G1, anemia G1); grau máximo 2; ciclo 2', t1.status === 201 && /^TOX-\d{4}-\d{6}$/.test(t1.body.codigo)
+    && ev(t1.body, 'neutropenia')?.grau === 1 && ev(t1.body, 'neutropenia').origem === 'exame' && ev(t1.body, 'plaquetopenia')?.grau === 1 && ev(t1.body, 'anemia')?.grau === 1
+    && ev(t1.body, 'neuropatia_periferica')?.grau === 2 && t1.body.grau_maximo === 2 && t1.body.ciclo === 2 && t1.body.exames.plaquetas.origem === 'informado', t1.body);
+  check('redução de 20% não aplicada (10%) → 422', (await pres(aA, { reducoes: { [cic]: 10 } })).body?.erro?.codigo === 'REDUCAO_NAO_APLICADA');
+  const pA = await pres(aA, { reducoes: { [cic]: 20 } });
+  check('prescrição com a redução aplicada traz o alerta da avaliação', pA.status === 201 && pA.body.alertas.some((a: string) => a.includes(t1.body.codigo) && a.includes('20%')), pA.body?.erro ?? pA.body?.alertas);
+  await call('recepcao', 'POST', `/api/v1/chemo/prescriptions/${pA.body?.id}/suspend`, { motivo: 'Reavaliar toxicidade hematológica' });
+  const t2 = await av({ atendimento: aA.body?.protocolo, conduta: 'adiar', adiar_dias: 7, neutrofilos: 800, observacao: 'Repetir hemograma em 7 dias' });
+  check('nova avaliação adia e substitui a anterior; neutrófilos 800 = G3', t2.status === 201 && t2.body.substituiu === t1.body.codigo && t2.body.grau_maximo === 3
+    && t2.body.adiar_dias === 7, t2.body?.erro ?? t2.body);
+  check('prescrição com ciclo adiado → 422', (await pres(aA, { reducoes: { [cic]: 20 } })).body?.erro?.codigo === 'TOXICIDADE_IMPEDE');
+  const t3 = await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', neutrofilos: 1300, justificativa: 'Neutrófilos em recuperação; G-CSF profilático prescrito' });
+  check('liberar com justificativa; prescreve de novo', t3.status === 201 && t3.body.substituiu === t2.body.codigo && (await pres(aA)).status === 201, t3.body?.erro);
+  const pn = (await call('faturamento', 'GET', '/api/v1/toxicity?dias=30')).body;
+  check('painel: C3 sem avaliação pendente (C1 e avaliado não); indicadores e eventos grau ≥ 3', pn?.pendentes?.some((a: any) => a.id === aC.body?.id && a.ciclo === 3)
+    && !pn.pendentes.some((a: any) => [aA.body?.id, aB.body?.id].includes(a.id)) && pn.avaliacoes.some((t: any) => t.codigo === t3.body.codigo)
+    && !pn.avaliacoes.some((t: any) => t.codigo === t1.body.codigo) && pn.indicadores.por_conduta.liberar >= 1, pn?.indicadores);
+  const [pr] = await q1(`SELECT medical_record FROM patients WHERE id = $1`, [aA.body?.paciente?.id]);
+  const hist = (await call('recepcao', 'GET', `/api/v1/toxicity/patient?prontuario=${pr?.medical_record}`)).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${pr?.medical_record}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${pr?.medical_record}&tipo=toxicidade`)).body?.eventos ?? [];
+  check('histórico do paciente (2 substituídas), prontuário com a vigente e linha do tempo', hist?.avaliacoes?.length === 3
+    && hist.avaliacoes.filter((t: any) => t.situacao === 'substituida').length === 2 && rec?.toxicidade?.codigo === t3.body.codigo && rec.toxicidade.conduta === 'liberar' && tl.length === 3,
+    [hist?.avaliacoes?.length, rec?.toxicidade, tl.length]);
+  const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE chemo_toxicity_assessments SET decision = 'liberar', postpone_days = NULL WHERE id = '${t2.body.id}'`, `UPDATE chemo_toxicity_assessments SET ecog = 0 WHERE id = '${t3.body.id}'`]) {
+      await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+  check('o banco trava a avaliação registrada e a substituída', trava.every((x) => x.includes('não pode ser alterada')), trava);
+  const txAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'chemo_toxicity'`)).map((e: any) => e.action);
+  const txRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await cn.query(`SELECT count(*) AS n FROM chemo_toxicity_assessments`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+  check('auditoria (avaliação) e isolamento (RLS)', txAud.includes('avaliacao') && txRls === 0, { txAud, txRls });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -26,6 +26,7 @@ import { distressDoPaciente } from './distress.js';
 import { navegacaoDoPaciente } from './navegacao.js';
 import { fertilidadeDoPaciente } from './oncofertilidade.js';
 import { vigenteDoPaciente as sobrevivenciaDoPaciente } from './sobrevivencia.js';
+import { ultimaDoPaciente as toxicidadeDoPaciente } from './toxicidade.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -256,6 +257,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const navegacao = await navegacaoDoPaciente(db, ctx, patientId);
   const oncofertilidade = await fertilidadeDoPaciente(db, ctx, patientId);
   const sobrevivencia = await sobrevivenciaDoPaciente(db, ctx, patientId);
+  const toxicidade = await toxicidadeDoPaciente(db, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -281,6 +283,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     navegacao,
     oncofertilidade,
     sobrevivencia,
+    toxicidade,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -391,6 +394,10 @@ const TIMELINE_SQL = `
       FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
     SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
            CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT ct.assessed_at, 'toxicidade', 'Toxicidade · ciclo ' || ct.cycle || ' · grau máximo ' || ct.max_grade || ' · ECOG ' || ct.ecog || ' · '
+             || CASE ct.decision WHEN 'liberar' THEN 'ciclo liberado' WHEN 'reduzir' THEN 'reduzir ' || ct.reduction_pct || '%'
+                                 WHEN 'adiar' THEN 'adiar ' || ct.postpone_days || ' dia(s)' ELSE 'suspender o tratamento' END, ct.code, ct.status, ct.justification
+      FROM chemo_toxicity_assessments ct WHERE ct.patient_id = $1    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 
