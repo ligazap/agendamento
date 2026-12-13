@@ -8179,6 +8179,10 @@ async function main() {
     await secaoQtc(q1);
     await secaoProfilaxiaInfecciosa(q1);
     await secaoDessensibilizacao(q1);
+    await secaoCiclosQt(q1);
+    await secaoRemarcacaoLote(q1);
+    await secaoConfirmacao(q1);
+    await secaoTransporte(q1);
   }
 
 
@@ -9448,4 +9452,189 @@ async function secaoDessensibilizacao(q1: (sql: string, params?: unknown[]) => P
   const rls = await linhasOutroTenant(['desensitization_plans', 'desensitization_sessions']);
   check('auditoria (plano, sessão, encerramento, invalidação) e isolamento (RLS)', ['desensitization_plan:plano', 'desensitization_session:sessao', 'desensitization_plan:encerramento',
     'desensitization_session:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoCiclosQt(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  const diaL = (x: string | Date) => new Date(x).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  section('98zzzh. Plano de ciclos de QT: intervalo do protocolo, agenda de todos os ciclos, adiamento em cascata e encerramento');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6014), nome: 'Paciente Plano de Ciclos' });
+  const PA = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  const pacli = ((await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens ?? []).find((i: any) => /paclitaxel/i.test(i.nome));
+  await call('farmacia', 'POST', `/api/v1/inventory/${pacli?.id}/entries`, { quantidade: 20, lote: 'PCX-CIC', validade: addD(hj, 365) });
+  const pn0 = (await call('recepcao', 'GET', '/api/v1/chemo-cycles')).body;
+  const pac = pn0?.protocolos?.find((p: any) => p.codigo === 'PACLI_SEM');
+  const def = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'PUT', `/api/v1/chemo-cycles/protocols/${pac?.id}/schedule`, b);
+  check('recepção não define o ciclo → 403; dias fora de ordem ou sem D1 → 400', (await def({ intervalo_dias: 7, dias_aplicacao: [1] }, 'recepcao')).status === 403
+    && (await def({ intervalo_dias: 7, dias_aplicacao: [2] })).status === 400 && (await def({ intervalo_dias: 21, dias_aplicacao: [1, 8, 8] })).status === 400);
+  const pl = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/chemo-cycles',
+    { prontuario: PA, protocolo: 'PACLI_SEM', ciclos: 3, data_inicio: weekday(20), horario: '09:00', aceita_particular: true, ...b });
+  check('protocolo sem intervalo → 422', (await pl({})).body?.erro?.codigo === 'PROTOCOLO_SEM_CICLO');
+  const d = await def({ intervalo_dias: 7, dias_aplicacao: [1] });
+  check('farmácia define o PACLI_SEM semanal (D1 a cada 7 dias)', d.status === 200, d.body);
+  check('faturamento → 403; início no passado → 422', (await pl({}, 'faturamento')).status === 403 && (await pl({ data_inicio: addD(hj, -1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const D1 = weekday(20);
+  const c = await pl({});
+  const ag = (c.body?.agendamentos ?? []).filter((a: any) => a.status === 'agendado');
+  check('plano CIC com 3 ciclos agendados a cada 7 dias', c.status === 201 && /^CIC-\d{4}-\d{6}$/.test(c.body?.codigo) && ag.length === 3
+    && ag.map((a: any) => `${a.ciclo}:D${a.dia}:${diaL(a.inicio)}`).join(',') === [1, 2, 3].map((n) => `${n}:D1:${addD(D1, 7 * (n - 1))}`).join(','), c.body?.agendamentos ?? c.body);
+  check('outro plano ativo no mesmo protocolo → 409', (await pl({})).body?.erro?.codigo === 'PLANO_ATIVO');
+  const CID = c.body?.id;
+  const ad = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/chemo-cycles/${CID}/postpone`, { motivo: 'Neutropenia: adiar uma semana', ...b });
+  check('ciclo fora do plano → 422', (await ad({ ciclo: 5, nova_data: addD(D1, 14) })).body?.erro?.codigo === 'CICLO_INVALIDO');
+  const a2 = await ad({ ciclo: 2, nova_data: addD(D1, 14) });
+  const v2 = (a2.body?.agendamentos ?? []).filter((a: any) => !['cancelado', 'reagendado'].includes(a.status));
+  check('adiar o ciclo 2: ciclos 2 e 3 andam uma semana, os antigos ficam reagendados', a2.status === 200 && v2.length === 3
+    && v2.map((a: any) => diaL(a.inicio)).join(',') === [D1, addD(D1, 14), addD(D1, 21)].join(',')
+    && (a2.body?.agendamentos ?? []).filter((a: any) => a.status === 'reagendado').length === 2, a2.body?.agendamentos ?? a2.body);
+  const pp = (await call('recepcao', 'GET', `/api/v1/chemo-cycles/patient?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/chemo-cycles')).body;
+  check('paciente e painel com o plano; próximo é o ciclo 1', pp?.planos?.[0]?.id === CID && pn?.planos?.some((p: any) => p.id === CID)
+    && pn?.contagem?.aplicacoes_pendentes >= 3 && pp.planos[0].proximo?.ciclo === 1, [pp?.planos?.[0]?.proximo, pn?.contagem]);
+  const en = await call('recepcao', 'POST', `/api/v1/chemo-cycles/${CID}/close`, { motivo: 'Troca de protocolo pelo oncologista' });
+  check('encerrado: aplicações futuras canceladas; encerrar ou adiar de novo → 409', en.body?.status === 'encerrado' && en.body.contagem.pendentes === 0
+    && (await call('recepcao', 'POST', `/api/v1/chemo-cycles/${CID}/close`, { motivo: 'De novo agora' })).status === 409
+    && (await ad({ ciclo: 2, nova_data: addD(D1, 28) })).body?.erro?.codigo === 'PLANO_ENCERRADO', en.body?.contagem);
+  await def({ intervalo_dias: 7, dias_aplicacao: [1] });
+  const trava = await tentarAlterar([`UPDATE chemo_cycle_plans SET cycles = 10 WHERE id = '${CID}'`, `UPDATE chemo_cycle_plans SET status = 'ativo' WHERE id = '${CID}'`]);
+  check('o banco trava o plano', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('chemo_cycle_plan','therapy_protocol')`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['chemo_cycle_plans']);
+  check('auditoria (ciclo do protocolo, criação, adiamento, encerramento) e isolamento (RLS)', ['therapy_protocol:ciclo', 'chemo_cycle_plan:criacao', 'chemo_cycle_plan:adiamento',
+    'chemo_cycle_plan:encerramento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+/** Agenda uma consulta de oncologia no período; devolve o agendamento e o slot. */
+async function agendarConsulta(cpf: string, de: number, ate: number, profissional_id?: string) {
+  const sl = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', cpf, ...(profissional_id ? { profissional_id } : {}), data_inicio: weekday(de), data_fim: weekday(ate), limite: 5 })).body?.resultados?.[0]?.slots ?? [];
+  const ag = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl[0]?.slot_token, paciente: { cpf }, aceita_particular: true });
+  return { ag, slot: sl[0], outros: sl.slice(1) };
+}
+
+async function secaoRemarcacaoLote(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const diaL = (x: string | Date) => new Date(x).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  section('98zzzi. Remarcação em lote: proposta sem conflito, confirmação item a item, ausência do profissional e cancelamento');
+  for (const n of [6015, 6016, 6017]) await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(n), nome: `Paciente Lote ${n}` });
+  const c1 = await agendarConsulta(newPatient(6015).cpf, 30, 32), c2 = await agendarConsulta(newPatient(6016).cpf, 30, 32);
+  const lt = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/reschedule-batches', { origem: 'manual', motivo: 'Congresso da equipe', ...b });
+  check('faturamento → 403; protocolo inexistente → 404; ausência sem período → 422', c1.ag.status === 201 && c2.ag.status === 201
+    && (await lt({ agendamentos: [c1.ag.body?.protocolo] }, 'faturamento')).status === 403 && (await lt({ agendamentos: ['NAOEXISTE1'] })).status === 404
+    && (await lt({ origem: 'ausencia', profissional_id: c1.slot?.profissional?.id })).body?.erro?.codigo === 'AUSENCIA_INCOMPLETA', [c1.ag.body?.erro, c2.ag.body?.erro]);
+  const DE = weekday(40);
+  const l1 = await lt({ agendamentos: [c1.ag.body?.protocolo, c2.ag.body?.protocolo], a_partir_de: DE });
+  const it = l1.body?.itens ?? [];
+  check('lote RML proposto: 2 itens com horário a partir da data, sem sobreposição', l1.status === 201 && /^RML-\d{4}-\d{6}$/.test(l1.body?.codigo) && l1.body.contagem.proposto === 2
+    && it.every((i: any) => diaL(i.proposta?.inicio) >= DE) && it[0].proposta.inicio !== it[1].proposta.inicio, it.map((i: any) => [i.status, i.proposta, i.erro]));
+  check('agendamento já em lote aberto → 409', (await lt({ agendamentos: [c1.ag.body?.protocolo] })).body?.erro?.codigo === 'JA_EM_LOTE');
+  const ign = it.find((i: any) => i.agendamento.protocolo === c2.ag.body?.protocolo)?.id;
+  const cf = await call('recepcao', 'POST', `/api/v1/reschedule-batches/${l1.body?.id}/confirm`, { ignorar: [ign] });
+  const r1 = cf.body?.itens?.find((i: any) => i.agendamento.protocolo === c1.ag.body?.protocolo);
+  const st = await q1(`SELECT protocol, status FROM appointments WHERE protocol = ANY($1)`, [[c1.ag.body?.protocolo, c2.ag.body?.protocolo, r1?.novo_agendamento]]);
+  const s = Object.fromEntries(st.map((x: any) => [x.protocol, x.status]));
+  check('confirmado: um remarcado (o antigo vira reagendado), o ignorado segue agendado', cf.body?.status === 'concluido' && r1?.status === 'remarcado' && !!r1.novo_agendamento
+    && s[c1.ag.body?.protocolo] === 'reagendado' && s[r1.novo_agendamento] === 'agendado' && s[c2.ag.body?.protocolo] === 'agendado' && cf.body.contagem.ignorado === 1, [cf.body?.contagem, s]);
+  check('confirmar ou cancelar lote concluído → 409', (await call('recepcao', 'POST', `/api/v1/reschedule-batches/${l1.body?.id}/confirm`, {})).status === 409
+    && (await call('recepcao', 'POST', `/api/v1/reschedule-batches/${l1.body?.id}/cancel`, {})).status === 409);
+  const c3 = await agendarConsulta(newPatient(6017).cpf, 33, 35);
+  const DA = diaL(c3.slot?.inicio);
+  const l2 = await lt({ origem: 'ausencia', profissional_id: c3.slot?.profissional?.id, ausencia_de: DA, ausencia_ate: DA, motivo: 'Licença médica de um dia' });
+  const i3 = l2.body?.itens?.find((i: any) => i.agendamento.protocolo === c3.ag.body?.protocolo);
+  check('ausência: os agendamentos do dia vão para depois da ausência', l2.status === 201 && i3?.status === 'proposto' && diaL(i3.proposta.inicio) > DA, l2.body?.itens ?? l2.body);
+  const cc = await call('recepcao', 'POST', `/api/v1/reschedule-batches/${l2.body?.id}/cancel`, {});
+  const pn = (await call('faturamento', 'GET', '/api/v1/reschedule-batches')).body;
+  check('lote cancelado; agendamento intacto; painel com os 2 lotes', cc.body?.status === 'cancelado'
+    && (await q1(`SELECT status FROM appointments WHERE id = $1`, [c3.ag.body?.id]))[0]?.status === 'agendado'
+    && [l1.body?.id, l2.body?.id].every((x) => pn?.lotes?.some((l: any) => l.id === x)), pn?.contagem);
+  const trava = await tentarAlterar([`UPDATE reschedule_batches SET reason = 'Outro motivo' WHERE id = '${l1.body?.id}'`,
+    `UPDATE reschedule_batch_items SET status = 'proposto' WHERE id = '${ign}'`]);
+  check('o banco trava o lote e os itens finalizados', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'reschedule_batch'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['reschedule_batches', 'reschedule_batch_items']);
+  check('auditoria (proposta, confirmação, cancelamento) e isolamento (RLS)', ['reschedule_batch:proposta', 'reschedule_batch:confirmacao', 'reschedule_batch:cancelamento']
+    .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoConfirmacao(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzj. Risco de falta e confirmação ativa: escore, prioridade, ligação que confirma ou cancela, sugestão de encaixe');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6018), nome: 'Paciente Faltoso' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6019), nome: 'Paciente Pontual' });
+  const a1 = await agendarConsulta(newPatient(6018).cpf, 1, 3), a2 = await agendarConsulta(newPatient(6019).cpf, 1, 3);
+  const room = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [a1.ag.body?.id]))[0]?.room_id;
+  for (const [ini, cri] of [['-41 days 3 hours 17 minutes', '-50 days'], ['-103 days 2 hours 13 minutes', '-110 days']])
+    await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by, created_at)
+              VALUES ('10000000-0000-4000-8000-000000000001', next_protocol(), 'exame', 'exame', 'faltou', $1, '70000000-0000-4000-8000-000000000013', $2,
+                      now() + $3::interval, now() + $3::interval + interval '20 minutes', 'recepcao', 'e2e', now() + $4::interval)`, [pa.body?.id, room, ini, cri]);
+  const ls = async (k: Parameters<typeof call>[0] = 'recepcao') => (await call(k, 'GET', '/api/v1/confirmations?dias=7')).body;
+  const l = await ls('faturamento');
+  const x1 = l?.agendamentos?.find((a: any) => a.id === a1.ag.body?.id), x2 = l?.agendamentos?.find((a: any) => a.id === a2.ag.body?.id);
+  check('faltoso: 2 faltas + primeira consulta + não confirmado = 6 (alto), com sugestão de encaixe; pontual: 2 (médio)', a1.ag.status === 201 && x1?.risco?.pontos === 6 && x1.risco.nivel === 'alto'
+    && x1.sugestao_encaixe && x2?.risco?.pontos === 2 && x2.risco.nivel === 'medio' && !x2.sugestao_encaixe, [x1?.risco, x2?.risco, a1.ag.body?.erro]);
+  const idx = (lst: any, id: string) => lst?.agendamentos?.findIndex((a: any) => a.id === id);
+  check('lista em prioridade: o de risco alto vem antes', idx(l, a1.ag.body?.id) < idx(l, a2.ag.body?.id) && l.contagem.risco_alto >= 1, l?.contagem);
+  check('dias fora de 1 a 7 → 400', (await call('recepcao', 'GET', '/api/v1/confirmations?dias=9')).status === 400);
+  const lg = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/confirmations/${id}/calls`, b);
+  check('faturamento não liga → 403; cancelar sem motivo → 422', (await lg(a1.ag.body?.id, { resultado: 'sem_contato' }, 'faturamento')).status === 403
+    && (await lg(a2.ag.body?.id, { resultado: 'cancelado' })).body?.erro?.codigo === 'MOTIVO_OBRIGATORIO');
+  const s1 = await lg(a1.ag.body?.id, { resultado: 'sem_contato', observacao: 'Caixa postal' });
+  check('sem contato: o escore sobe para 7', s1.status === 201 && s1.body?.risco?.pontos === 7 && s1.body.tentativas === 1 && s1.body.ligacoes[0].risco.pontos === 6, s1.body?.risco ?? s1.body);
+  const s2 = await lg(a1.ag.body?.id, { resultado: 'confirmado' });
+  check('confirmou: agendamento confirmado, escore 5, sem sugestão de encaixe', s2.body?.status === 'confirmado' && s2.body.risco.pontos === 5 && !s2.body.sugestao_encaixe
+    && (await q1(`SELECT status FROM appointments WHERE id = $1`, [a1.ag.body?.id]))[0]?.status === 'confirmado', s2.body?.risco ?? s2.body);
+  const s3 = await lg(a2.ag.body?.id, { resultado: 'cancelado', motivo: 'Vai viajar na data' });
+  check('cancelou: agendamento cancelado; nova ligação → 422', s3.status === 201 && (await q1(`SELECT status FROM appointments WHERE id = $1`, [a2.ag.body?.id]))[0]?.status === 'cancelado'
+    && (await lg(a2.ag.body?.id, { resultado: 'recado' })).body?.erro?.codigo === 'AGENDAMENTO_INVALIDO', s3.body?.erro);
+  const hist = (await call('recepcao', 'GET', `/api/v1/confirmations/${a1.ag.body?.id}/calls`)).body ?? [];
+  check('histórico com 2 ligações; a lista mostra a confirmação', hist.length === 2 && hist[0].resultado === 'confirmado'
+    && (await ls())?.agendamentos?.find((a: any) => a.id === a1.ag.body?.id)?.ultima_ligacao?.resultado === 'confirmado', hist);
+  const trava = await tentarAlterar([`UPDATE confirmation_calls SET result = 'confirmado' WHERE appointment_id = '${a2.ag.body?.id}'`]);
+  check('ligação não se altera', trava.every((x) => /não pode ser alterad|permission denied/.test(x)), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'confirmation_call'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['confirmation_calls']);
+  check('auditoria e isolamento (RLS)', aud.includes('confirmation_call:ligacao') && rls === 0, { aud, rls });
+}
+
+async function secaoTransporte(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzk. Transporte do paciente: pedido ligado ao agendamento, confirmação, revisão quando o agendamento muda, transferência');
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6020), nome: 'Paciente TFD' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6021), nome: 'Paciente Outro' });
+  const a1 = await agendarConsulta(newPatient(6020).cpf, 4, 6), a2 = await agendarConsulta(newPatient(6021).cpf, 4, 6);
+  const P = a1.ag.body?.protocolo;
+  const pd = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/transports',
+    { agendamento: P, tipo: 'tfd', transportador: 'Secretaria de Saúde de Itu', local_embarque: 'Praça da Matriz, Itu', horario_embarque: '05:00', mobilidade: 'cadeira_de_rodas', acompanhante: true, ...b });
+  check('faturamento → 403; embarque depois do horário → 422; agendamento inexistente → 404', a1.ag.status === 201 && (await pd({}, 'faturamento')).status === 403
+    && (await pd({ horario_embarque: '23:30' })).body?.erro?.codigo === 'EMBARQUE_APOS_AGENDAMENTO' && (await pd({ agendamento: 'NAOEXISTE1' })).status === 404, a1.ag.body?.erro);
+  const t = await pd({});
+  const TID = t.body?.id;
+  check('pedido TRP solicitado; outro pedido para o mesmo agendamento → 409', t.status === 201 && /^TRP-\d{4}-\d{6}$/.test(t.body?.codigo) && t.body.status === 'solicitado'
+    && t.body.mobilidade_nome === 'Cadeira de rodas' && (await pd({})).body?.erro?.codigo === 'TRANSPORTE_EXISTENTE', t.body);
+  const ac = (acao: string, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/transports/${TID}/${acao}`, b);
+  check('realizar sem confirmar → 409', (await ac('done')).body?.erro?.codigo === 'NAO_CONFIRMADO');
+  const cf = await ac('confirm', { referencia: 'TFD 2026/123' });
+  check('confirmado com a referência', cf.body?.status === 'confirmado' && cf.body.confirmacao?.referencia === 'TFD 2026/123', cf.body);
+  const rm = await call('recepcao', 'PATCH', `/api/v1/appointments/${a1.ag.body?.id}/reschedule`, { slot_token: a1.outros.at(-1)?.slot_token, motivo: 'Paciente pediu outro horário' });
+  const NOVO = rm.body?.novo_agendamento?.protocolo;
+  const rv = (await call('recepcao', 'GET', `/api/v1/transports/${TID}`)).body;
+  check('agendamento remarcado: o pedido fica em revisão e não se realiza', !!NOVO && rv?.revisao === `Agendamento ${P} remarcado` && (await ac('done')).body?.erro?.codigo === 'TRANSPORTE_EM_REVISAO', [rm.body?.erro, rv?.revisao]);
+  check('transferir para agendamento de outro paciente → 422', (await ac('move', { agendamento: a2.ag.body?.protocolo })).body?.erro?.codigo === 'OUTRO_PACIENTE');
+  const mv = await ac('move', { agendamento: NOVO, horario_embarque: '05:30' });
+  check('transferido: volta a solicitado, sem revisão, embarque 05:30', mv.body?.status === 'solicitado' && !mv.body.revisao && mv.body.agendamento.protocolo === NOVO
+    && mv.body.embarque_local.endsWith('05:30') && !mv.body.confirmacao, mv.body);
+  await ac('confirm', { referencia: 'TFD 2026/124' });
+  const dn = await ac('done');
+  check('realizado; cancelar depois → 409', dn.body?.status === 'realizado' && (await ac('cancel', { motivo: 'Paciente desistiu' })).body?.erro?.codigo === 'TRANSPORTE_FINALIZADO', dn.body?.status);
+  const t2 = await pd({ agendamento: a2.ag.body?.protocolo, tipo: 'van_prefeitura', mobilidade: 'deambula' });
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${a2.ag.body?.id}/cancel`, { motivo: 'Paciente desistiu' });
+  const pn = (await call('faturamento', 'GET', '/api/v1/transports')).body;
+  const r2 = pn?.transportes?.find((x: any) => x.id === t2.body?.id);
+  check('agendamento cancelado: o painel mostra o pedido em revisão', r2?.revisao === `Agendamento ${a2.ag.body?.protocolo} cancelado` && pn.contagem.em_revisao >= 1, [r2?.revisao, pn?.contagem]);
+  const cx = await call('recepcao', 'POST', `/api/v1/transports/${t2.body?.id}/cancel`, { motivo: 'Consulta cancelada' });
+  const pp = (await call('recepcao', 'GET', `/api/v1/transports/patient?prontuario=${rv?.paciente?.prontuario}`)).body;
+  check('cancelado, sem revisão; histórico do paciente', cx.body?.status === 'cancelado' && !cx.body.revisao && pp?.transportes?.length === 1, pp?.transportes?.length);
+  const trava = await tentarAlterar([`UPDATE transport_requests SET kind = 'outro' WHERE id = '${TID}'`, `UPDATE transport_requests SET status = 'solicitado' WHERE id = '${t2.body?.id}'`]);
+  check('o banco trava o pedido finalizado', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'transport_request'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['transport_requests']);
+  check('auditoria (solicitação, confirmação, transferência, realização, cancelamento) e isolamento (RLS)', ['solicitacao', 'confirmacao', 'transferencia', 'realizacao', 'cancelamento']
+    .every((x) => aud.includes(`transport_request:${x}`)) && rls === 0, { aud, rls });
 }

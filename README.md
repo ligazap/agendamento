@@ -282,6 +282,14 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - A prescrição de QT avisa. Ver ADR-139.
 - **Dessensibilização:** após reação de hipersensibilidade, protocolo de 12 passos em 3 bolsas com a dose de cada passo e o registro das sessões.
   - Reação cutânea grave contraindica a reexposição e bloqueia a prescrição de QT. Ver ADR-140.
+- **Plano de ciclos de QT:** a farmácia define o intervalo e os dias de aplicação do protocolo; a recepção agenda todos os ciclos de uma vez, no horário preferido.
+  - Adiar um ciclo leva os seguintes junto; encerrar cancela as aplicações futuras. Ver ADR-141.
+- **Remarcação em lote:** a partir de bloqueios, da ausência de um profissional ou de uma lista, o sistema propõe novos horários sem conflito entre eles.
+  - A recepção revisa, ignora o que não quiser e confirma; cada paciente é avisado. Ver ADR-142.
+- **Risco de falta e confirmação ativa:** os agendamentos dos próximos dias em ordem de risco (faltas anteriores, primeira consulta, antecedência, não confirmado), com o registro das ligações.
+  - A ligação confirma ou cancela o agendamento; consulta de risco alto sugere encaixe. Ver ADR-143.
+- **Transporte do paciente:** TFD, ambulância ou van ligados ao agendamento, com embarque, volta, acompanhante e mobilidade.
+  - Agendamento cancelado, remarcado ou com falta põe o transporte em revisão. Ver ADR-144.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
