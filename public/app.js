@@ -8118,7 +8118,7 @@ let bmCat = null;
 const bmPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
 const bmTabela = (lista, comPaciente) => table([
   ...(comPaciente ? [['Paciente', (b) => `${esc(b.paciente.nome)}<div class="sub">${esc(b.paciente.prontuario)}</div>`]] : []),
-  ['Biomarcador', (b) => `${esc(b.nome)}<div class="sub">${esc(b.metodo.toUpperCase())} · ${esc(b.sitio)} (${esc(b.amostra.replace('_', ' '))})</div>`],
+  ['Biomarcador', (b) => `${esc(b.nome)}<div class="sub">${esc(b.metodo.toUpperCase())} · ${esc(b.sitio)} (${({ primario: 'primário', metastase: 'metástase', biopsia_liquida: 'biópsia líquida' })[b.amostra] ?? esc(b.amostra)})</div>`],
   ['Resultado', (b) => `${badge(b.invalidacao ? 'invalidado' : b.status)} ${esc(b.interpretacao)}${b.invalidacao ? `<div class="sub">${esc(b.invalidacao.motivo)}</div>` : ''}`],
   ['Amostra', (b) => `${diaBR(b.data_amostra)}<div class="sub">${esc(b.origem)}</div>`],
   ['', (b) => bmPode() && !b.invalidacao ? `<button class="sm" data-bm-inv="${b.id}">Invalidar</button>` : ''],
