@@ -86,6 +86,10 @@ import * as rct from '../services/recist.js';
 import * as mqt from '../services/manipulacaoQt.js';
 import * as msr from '../services/marcadoresSericos.js';
 import * as lnf from '../services/linfedema.js';
+import * as cdo from '../services/cardioOncologia.js';
+import * as kho from '../services/khorana.js';
+import * as gcs from '../services/gcsf.js';
+import * as g8 from '../services/g8.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2427,6 +2431,134 @@ api.post('/lymphedema/:id/close', allow('recepcao', 'admin'), h(async (req, res)
   const id = uuidParam(req);
   const b = lnf.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => lnf.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cardio-oncologia (ADR-129)
+api.get('/cardio-oncology', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cdo.painel(db, req.ctx)));
+}));
+api.get('/cardio-oncology/patient', allow(...STAFF), h(async (req, res) => {
+  const q = cdo.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => cdo.doPaciente(db, req.ctx, q)));
+}));
+api.get('/cardio-oncology/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cdo.ver(db, req.ctx, id)));
+}));
+api.post('/cardio-oncology', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = cdo.casoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cdo.abrir(db, req.ctx, b)));
+}));
+api.post('/cardio-oncology/:id/echos', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cdo.exameSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cdo.registrarExame(db, req.ctx, id, b)));
+}));
+api.post('/cardio-oncology/echos/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cdo.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => cdo.invalidar(db, req.ctx, id, b)));
+}));
+api.post('/cardio-oncology/:id/release', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cdo.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => cdo.liberar(db, req.ctx, id, b)));
+}));
+api.post('/cardio-oncology/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cdo.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cdo.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- risco de trombose: Khorana (ADR-130)
+api.get('/khorana', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => kho.painel(db)));
+}));
+api.get('/khorana/patient', allow(...STAFF), h(async (req, res) => {
+  const q = kho.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => kho.doPaciente(db, q)));
+}));
+api.get('/khorana/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => kho.ver(db, id)));
+}));
+api.post('/khorana', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = kho.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => kho.avaliar(db, req.ctx, b)));
+}));
+api.post('/khorana/:id/decision', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = kho.decisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => kho.decidir(db, req.ctx, id, b)));
+}));
+api.post('/khorana/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = kho.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => kho.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- profilaxia com G-CSF (ADR-131)
+api.get('/gcsf', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => gcs.painel(db)));
+}));
+api.get('/gcsf/patient', allow(...STAFF), h(async (req, res) => {
+  const q = gcs.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => gcs.doPaciente(db, q)));
+}));
+api.get('/gcsf/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => gcs.ver(db, id)));
+}));
+api.put('/gcsf/protocols/:id/risk', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gcs.riscoProtocoloSchema.parse(req.body);
+  res.json(await tx(req, (db) => gcs.definirRiscoProtocolo(db, req.ctx, id, b)));
+}));
+api.post('/gcsf', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = gcs.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => gcs.avaliar(db, req.ctx, b)));
+}));
+api.post('/gcsf/:id/decision', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gcs.decisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => gcs.decidir(db, req.ctx, id, b)));
+}));
+api.post('/gcsf/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gcs.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => gcs.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- triagem geriátrica G8 (ADR-132)
+api.get('/g8', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => g8.painel(db)));
+}));
+api.get('/g8/patient', allow(...STAFF), h(async (req, res) => {
+  const q = g8.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => g8.doPaciente(db, q)));
+}));
+api.get('/g8/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => g8.ver(db, id)));
+}));
+api.post('/g8', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = g8.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => g8.triar(db, req.ctx, b)));
+}));
+api.post('/g8/:id/refer', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = g8.encaminharSchema.parse(req.body);
+  res.json(await tx(req, (db) => g8.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/g8/:id/cga', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = g8.agaSchema.parse(req.body);
+  res.json(await tx(req, (db) => g8.registrarAga(db, req.ctx, id, b)));
+}));
+api.post('/g8/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = g8.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => g8.invalidar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

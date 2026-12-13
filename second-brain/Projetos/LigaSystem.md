@@ -298,6 +298,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Manipulação de QT: preparo, dupla checagem, etiqueta, descarte e trava na administração → [[ADR-126 Manipulação de quimioterapia]]
 - [x] Marcadores séricos: curva, elevação, tempo de duplicação do PSA e ciência → [[ADR-127 Marcadores tumorais séricos]]
 - [x] Linfedema: perimetria, volume, RVC, classificação, fisioterapia e alertas → [[ADR-128 Linfedema]]
+- [x] Cardio-oncologia: FEVE, queda em pontos, suspensão do anti-HER2 com bloqueio da prescrição → [[ADR-129 Cardio-oncologia]]
+- [x] Risco de trombose: escore de Khorana, decisão sobre a profilaxia e alerta na prescrição → [[ADR-130 Risco de trombose (Khorana)]]
+- [x] Profilaxia com G-CSF: risco do protocolo, fatores do paciente, decisão e alerta na prescrição → [[ADR-131 Profilaxia com G-CSF]]
+- [x] Triagem geriátrica G8: escore, AGA e alerta na prescrição → [[ADR-132 Avaliação geriátrica (G8)]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

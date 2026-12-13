@@ -137,7 +137,11 @@ export async function listar(db: Db, q: z.infer<typeof listaSchema>) {
 export async function alertaGenetico(db: Db, patientId: string) {
   const { rows: [g] } = await db.query(`SELECT gene, variant, result FROM genetic_assessments WHERE patient_id = $1 AND result IN ('patogenica','provavelmente_patogenica')
     ORDER BY result_on DESC LIMIT 1`, [patientId]);
-  return g ? { gene: g.gene as string, variante: g.variant as string, classificacao: g.result as string,
+  return alertaGeneticoDe(g);
+}
+/** O alerta a partir da linha (gene, variant, result), para quem já a buscou junto com outras. */
+export function alertaGeneticoDe(g: { gene: string; variant: string; result: string } | null | undefined) {
+  return g ? { gene: g.gene, variante: g.variant, classificacao: g.result,
     texto: `Variante ${g.result === 'patogenica' ? 'patogênica' : 'provavelmente patogênica'} em ${g.gene} (síndrome hereditária)` } : null;
 }
 
