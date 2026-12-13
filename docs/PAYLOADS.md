@@ -203,6 +203,10 @@ curl -s -X PATCH "$API/appointments/<id>/pharma-validation" -H "Authorization: B
 | Exame a menos do intervalo mínimo de outro | `POST /appointments` | `422` `INTERVALO_MINIMO` → oferecer outro horário (a busca do bot já não oferece estes) |
 | Guia de sessões sem saldo ou vencida | `POST /appointments` | `422` `SESSOES_ESGOTADAS` ou `GUIA_VENCIDA` → atendimento humano |
 | Pré-check-in fora das 72 h ou repetido | `POST .../precheck` | `422` `PRECHECK_FORA_DO_PRAZO` ou `409` `PRECHECK_EXISTENTE` |
+| Paciente com óbito registrado | `POST /appointments`, `/walk-in/bookings`, `/portal/links` | `422` `PACIENTE_FALECIDO` → atendimento humano, sem insistir |
+| Horário protegido pela equipe | `POST /appointments` | `422` `VAGA_PROTEGIDA` → oferecer outro horário (a busca do bot já não oferece estes) |
+| Sem hora marcada: vagas do dia acabaram | `POST /walk-in/bookings` | `409` `SEM_VAGAS_NO_DIA` → oferecer outro dia (`GET /walk-in/availability`) |
+| Sem hora marcada: dia sem atendimento ou já encerrado | `POST /walk-in/bookings` | `422` `DIA_SEM_ATENDIMENTO`, `DIA_INVALIDO` ou `FORA_DO_HORARIO` |
 
 Exemplo:
 ```json
@@ -287,6 +291,10 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `appointment.delayed` | atraso do profissional no dia, registrado pela recepção (ADR-150): os dados do agendamento (como em `appointment.created`), `atraso` (`minutos`, `motivo`, `previsao`, `previsao_local`; `minutos` 0 = atendimento normalizado) e `mensagem_whatsapp` |
 | `group_session.notice` | atendimento em grupo (ADR-149): `tipo` (`inscricao`, `espera`, `vaga` liberada da espera ou `cancelamento` da sessão), `paciente` (nome, telefone, prontuário), `sessao` (`codigo`, `titulo`, `inicio`, `fim`, `sala`, `profissional`) e `mensagem_whatsapp` |
 | `fit_in_request.declined` | pedido de encaixe recusado (ADR-153): `pedido` (`codigo`, `data_desejada`, `profissional`, `procedimento`, `motivo` interno, que não vai na mensagem), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
+| `patient.deceased` | óbito registrado pela recepção (ADR-172): `paciente` (prontuário, telefone) e `data_obito`. **Sem** mensagem: o LigaZap deve parar lembretes, campanhas e cobranças desse telefone |
+| `walk_in.booked` | reserva de atendimento sem hora marcada (ADR-174): `reserva` (`id`, `servico`, `dia`, `horario`, `orientacoes`), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
+
+Nos eventos `appointment.cancelled` e `appointment.no_show`, o campo `taxa` (`valor`, `mensagem`) aparece quando o particular gera taxa de cancelamento tardio ou de falta (ADR-175).
 
 A entrega é *at-least-once*, com retry exponencial (10 s → 1 h, até 8 tentativas). O receptor deve deduplicar por `event_id` (veja `scripts/mock-whatsapp.ts`).
 

@@ -34,6 +34,7 @@ import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
+import * as obito from './registroObito.js';
 
 export const LINK_DIAS = 7;
 export const SESSAO_MIN = 30;
@@ -94,6 +95,7 @@ const LINK_SQL = `SELECT l.*, p.name AS paciente, p.medical_record FROM portal_l
 
 export async function gerarLink(db: Db, ctx: Ctx, b: z.infer<typeof linkSchema>, baseUrl: string) {
   const p = await acharPaciente(db, ctx, b);
+  if (await obito.ativo(db, p.id)) throw new AppError(422, 'PACIENTE_FALECIDO', 'Há registro de óbito do paciente: o portal não é liberado');
   if (!p.birth_date) throw new AppError(422, 'SEM_DATA_NASCIMENTO', 'O portal confere a data de nascimento: complete o cadastro do paciente antes');
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('portal:' || $1::text))`, [p.id]);
   const { rowCount: revogados } = await db.query(

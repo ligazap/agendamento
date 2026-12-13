@@ -266,11 +266,13 @@ export async function convidar(db: Db, ctx: Ctx, b: z.infer<typeof conviteSchema
   const alvo = rows.map((x: any) => ({ x, v: view(x, hoje) })).filter(({ v }) => v.situacao === 'nunca_rastreado' || v.situacao === 'atrasado');
   const oposicao = await semConsentimento(db, alvo.map(({ x }) => x.patient_id), 'whatsapp_nao_essencial');
   const recente = (x: any) => x.convidado_em && Date.now() - new Date(x.convidado_em).getTime() < 30 * 86_400_000;
-  const out = { convidados: 0, sem_whatsapp: 0, oposicao: 0, convidados_recentemente: 0 };
+  const out = { convidados: 0, sem_whatsapp: 0, oposicao: 0, convidados_recentemente: 0, obito: 0 };
+  const falecidos = new Set((await db.query(`SELECT patient_id FROM patient_deaths WHERE revoked_at IS NULL AND patient_id = ANY($1::uuid[])`, [alvo.map(({ x }) => x.patient_id)])).rows.map((r: any) => r.patient_id));
   const { rows: tel } = await db.query(`SELECT id, phone_whatsapp FROM patients WHERE id = ANY($1::uuid[])`, [alvo.map(({ x }) => x.patient_id)]);
   const fone = new Map(tel.map((t: any) => [t.id as string, t.phone_whatsapp as string | null]));
   for (const { x, v } of alvo) {
     if (out.convidados >= b.limite) break;
+    if (falecidos.has(x.patient_id)) { out.obito++; continue; }
     if (!fone.get(x.patient_id)) { out.sem_whatsapp++; continue; }
     if (oposicao.has(x.patient_id)) { out.oposicao++; continue; }
     if (recente(x)) { out.convidados_recentemente++; continue; }

@@ -121,6 +121,10 @@
         <button data-tab="intervalos">Intervalo entre exames</button>
         <button data-tab="sessoes">Sessões autorizadas</button>
         <button data-tab="documentos">Documentos exigidos</button>
+        <button data-tab="obitos">Registro de óbito</button>
+        <button data-tab="vagasprotegidas">Vagas protegidas</button>
+        <button data-tab="semhora">Sem hora marcada</button>
+        <button data-tab="taxas">Taxa de falta</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2470,6 +2474,50 @@
         <div id="kdList"></div>
         <h3>Documentos por procedimento</h3>
         <div id="kdDocs"></div>
+      </section>
+      <section id="tab-obitos" class="tab" hidden>
+        <div class="toolbar">
+          <select id="koSituacao"><option value="ativos">Ativos</option><option value="todos">Todos</option></select>
+          <input id="koBusca" placeholder="Paciente ou prontuário">
+          <button id="koRefresh">Atualizar</button>
+          <button id="koNovo" class="primary">Registrar óbito</button>
+        </div>
+        <p class="muted small">Registro de óbito: cancela a agenda futura (sem aviso ao paciente), a fila de espera, os retornos, as consultas de resultado e as reservas sem hora marcada; revoga o link do portal e avisa o LigaZap para parar as mensagens. O paciente sai da régua de cobrança e dos convites de rastreamento e não pode ser agendado. Só o administrador anula um registro feito por engano.</p>
+        <div id="koList"></div>
+      </section>
+      <section id="tab-vagasprotegidas" class="tab" hidden>
+        <div class="toolbar">
+          <select id="kvSituacao"><option value="ativas">Ativas</option><option value="todas">Todas</option></select>
+          <button id="kvRefresh">Atualizar</button>
+          <button id="kvNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Vagas protegidas: horários do profissional que o bot e o portal não oferecem (urgências, pacientes novos, retornos do próprio médico). A vaga volta para o canal automático N horas antes (0 = só a equipe marca). Na agenda, a equipe vê a vaga marcada com 🔒 e agenda normalmente.</p>
+        <div id="kvList"></div>
+      </section>
+      <section id="tab-semhora" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kwData" type="date">
+          <button id="kwRefresh">Atualizar</button>
+          <button id="kwNovo" class="primary">Nova reserva</button>
+          <button id="kwFechar">Fechar o dia</button>
+          <button id="kwServico" data-admin>Novo serviço</button>
+        </div>
+        <p class="muted small">Atendimento sem hora marcada: coleta, vacina, curativo e outros serviços por ordem de chegada. O paciente reserva o dia (WhatsApp, portal ou recepção) dentro do limite diário; na chegada recebe a senha. Ao fechar o dia, quem não veio vira falta.</p>
+        <div id="kwResumo"></div>
+        <div id="kwList"></div>
+      </section>
+      <section id="tab-taxas" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ktSituacao"><option value="pendentes">Pendentes</option><option value="todas">Todas</option></select>
+          <input id="ktBusca" placeholder="Paciente, prontuário ou protocolo">
+          <button id="ktRefresh">Atualizar</button>
+          <button id="ktNova" data-admin>Nova política</button>
+        </div>
+        <p class="muted small">Taxa de falta e cancelamento tardio: só no particular. A falta e o cancelamento a menos de N horas geram a taxa (motivos do hospital, clínicos e do convênio não geram); remarcar não gera. A taxa pendente conta como pendência financeira do paciente.</p>
+        <div id="ktResumo" class="ld-resumo"></div>
+        <div id="ktList"></div>
+        <h3>Políticas</h3>
+        <div id="ktPol"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

@@ -21,6 +21,9 @@ import * as preReq from './preRequisitos.js';
 import * as janela from './janelaAgendamento.js';
 import * as acessibilidade from './acessibilidade.js';
 import * as motivosCancel from './motivosCancelamento.js';
+import * as obito from './registroObito.js';
+import * as vagasProt from './vagasProtegidas.js';
+import * as taxas from './taxaFalta.js';
 import * as limiteRemarc from './limiteRemarcacoes.js';
 import * as responsaveis from './responsaveis.js';
 import { canalDe } from '../lib/canal.js';
@@ -210,9 +213,13 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // Janela de agendamento (ADR-163): o encaixe e as séries não seguem a janela.
   const serie = !!(memo || opts.grupo);
   if (!isEncaixe && !serie) await janela.verificar(db, ctx, p, slot.start);
+  // Vagas protegidas (ADR-173): o canal automático não marca o horário reservado pela equipe.
+  if (!isEncaixe) await vagasProt.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start });
 
   // 3. Paciente (travado FOR UPDATE: serializa agendamentos simultâneos do mesmo paciente)
   const patient = await umaVez(memo, `paciente:${JSON.stringify(b.paciente)}`, () => resolvePatient(db, ctx, b.paciente));
+  // Registro de óbito (ADR-172)
+  await umaVez(memo, `obito:${patient.id}`, () => obito.verificar(db, patient.id));
   // Política de faltas (ADR-160): o canal automático não marca o paciente acima do limite; a remarcação segue.
   if (!opts.rescheduledFrom) await faltas.verificar(db, ctx, patient.id);
 
@@ -263,6 +270,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   }
   let finStatus = cov.status_financeiro_inicial as FinancialStatus;
   if (finStatus === 'pendente_autorizacao' && b.guia?.senha && !ctx.isBot) finStatus = 'autorizado';
+  // Taxa de falta e cancelamento tardio (ADR-175): o particular é avisado da política.
+  if (finStatus.startsWith('particular')) { const av = await taxas.aviso(db, p.id); if (av) cov.avisos.push(av); }
   // Regra de retorno (ADR-159): o retorno dentro do prazo de uma consulta realizada não é cobrado.
   let returnOf: string | null = null;
   if (p.appointment_type === 'consulta' && subtype === 'retorno') {
@@ -650,11 +659,15 @@ export async function cancelAppointment(db: Db, ctx: Ctx, id: string, b: z.infer
   // Motivo padronizado (ADR-164): o texto livre continua; sem ele, vale o nome do motivo.
   const padrao = b.motivo_id ? await motivosCancel.validar(db, b.motivo_id) : null;
   const motivo = b.motivo ?? padrao!.name;
+  const finAntes = dto.financeiro?.status;
   const r = await releaseAppointment(db, ctx, dto, 'cancelado', motivo);
   await motivosCancel.registrar(db, ctx, id, padrao?.id ?? null);
+  // Taxa de cancelamento tardio (ADR-175)
+  const taxa = await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
+    start: new Date(dto.inicio), financeiro: finAntes, tipo: 'cancelamento_tardio', categoriaMotivo: padrao?.category ?? null });
   const out = await getAppointment(db, ctx, id);
-  await enqueue(db, ctx.tenantId, 'appointment.cancelled', webhookData(out, { motivo }));
-  return { ...publicView(out), estoque_estornado_itens: r.estornos, fila_espera_notificados: r.notified };
+  await enqueue(db, ctx.tenantId, 'appointment.cancelled', webhookData(out, { motivo, ...(taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}) }));
+  return { ...publicView(out), estoque_estornado_itens: r.estornos, fila_espera_notificados: r.notified, taxa };
 }
 
 export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.infer<typeof rescheduleSchema>) {
@@ -699,10 +712,14 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     if (em) throw new AppError(422, 'ADMINISTRACAO_EM_ANDAMENTO', `${em.drug} ainda está em infusão: conclua ou interrompa na aba Enfermagem antes de dar alta`);
   }
   if (b.status === 'faltou') {
+    const finAntes = dto.financeiro?.status;
     const r = await releaseAppointment(db, ctx, dto, 'faltou', b.motivo ?? 'Paciente não compareceu');
+    // Taxa de falta (ADR-175)
+    const taxa = await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
+      start: new Date(dto.inicio), financeiro: finAntes, tipo: 'falta' });
     const out = await getAppointment(db, ctx, id);
-    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out));
-    return { ...publicView(out), fila_espera_notificados: r.notified };
+    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}));
+    return { ...publicView(out), fila_espera_notificados: r.notified, taxa };
   }
   await setStatus(db, id, b.status);
   if (b.status === 'realizado') {

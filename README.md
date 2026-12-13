@@ -322,6 +322,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Intervalo mínimo entre exames:** regra entre procedimentos (ex.: contrastes a 48 h), que avisa ou bloqueia na busca e na marcação. Ver ADR-169.
 - **Saldo de sessões autorizadas:** a guia do convênio libera N sessões; cada agendamento consome uma, e sem saldo o bot não marca. Ver ADR-170.
 - **Documentos exigidos:** lista por procedimento na mensagem do agendamento e conferência na chegada. Ver ADR-171.
+- **Registro de óbito:** cancela a agenda, a fila, os retornos e o portal, para as mensagens do LigaZap e bloqueia novos agendamentos. Ver ADR-172.
+- **Vagas protegidas:** horários do profissional que o bot e o portal não oferecem, liberados N horas antes. Ver ADR-173.
+- **Atendimento sem hora marcada:** reserva do dia com limite de vagas, senha na chegada e falta no fechamento. Ver ADR-174.
+- **Taxa de falta e cancelamento tardio:** só no particular, entra na pendência financeira; recebida ou isenta pela recepção. Ver ADR-175.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
