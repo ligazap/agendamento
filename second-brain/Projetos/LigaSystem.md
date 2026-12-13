@@ -326,6 +326,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Substituição de profissional no mesmo horário → [[ADR-154 Substituição de profissional]]
 - [x] Reserva temporária de vaga → [[ADR-155 Reserva temporária de vaga]]
 - [x] Calendário iCal do profissional → [[ADR-156 Calendário do profissional]]
+- [x] Interconsulta (pedido de parecer) com prazo e resposta → [[ADR-157 Interconsulta]]
+- [x] Mapa de ocupação da agenda por dia e hora → [[ADR-158 Mapa de ocupação]]
+- [x] Regra de retorno sem cobrança → [[ADR-159 Regra de retorno]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

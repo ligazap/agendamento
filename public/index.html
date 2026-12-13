@@ -106,6 +106,9 @@
         <button data-tab="substituicao">Substituição</button>
         <button data-tab="reservas">Reservas de vaga</button>
         <button data-tab="calendario">Calendário do profissional</button>
+        <button data-tab="interconsulta">Interconsulta</button>
+        <button data-tab="mapaocupacao">Mapa de ocupação</button>
+        <button data-tab="regrasretorno">Regras de retorno</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2275,6 +2278,45 @@
         <p class="muted small">Calendário do profissional: link privado (iCal) para assinar a agenda no Google Agenda, no Outlook ou no celular. Mostra consultas, exames, sessões em grupo e bloqueios dos próximos 90 dias, sem nome de paciente. O link aparece uma única vez; revogue se vazar.</p>
         <div id="clNovoLink"></div>
         <div id="clList"></div>
+      </section>
+
+      <section id="tab-interconsulta" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Situação <select id="icStatus"><option value="abertas">Abertas</option><option value="respondida">Respondidas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select></label>
+          <button id="icRefresh">Atualizar</button>
+          <button id="icNovo" class="primary">Nova interconsulta</button>
+        </div>
+        <p class="muted small">Interconsulta: o médico assistente pede o parecer de outra especialidade (ambulatorial ou internado). Prazo pela prioridade: urgente 24 h, prioritária 72 h, rotina 7 dias. Pode virar uma consulta de parecer na agenda; a resposta do especialista é registrada uma vez. Diferente do encaminhamento, o paciente continua com o médico assistente.</p>
+        <div id="icResumo" class="ld-resumo"></div>
+        <div id="icList"></div>
+      </section>
+
+      <section id="tab-mapaocupacao" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Tipo <select id="moTipo"><option value="consulta">Consultas</option><option value="exame">Exames</option><option value="medicacao">Infusão</option></select></label>
+          <label class="small">Período <select id="moPeriodo"><option value="passado">Últimas semanas</option><option value="futuro">Próximas semanas</option></select></label>
+          <label class="small">Semanas <select id="moSemanas"><option>4</option><option>8</option><option>12</option></select></label>
+          <label class="small">Profissional <select id="moProf"><option value="">Todos</option></select></label>
+          <button id="moRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Mapa de ocupação: minutos agendados sobre os minutos de grade em cada dia da semana e hora. Nas últimas semanas conta o realizado (e as faltas à parte); nas próximas, o agendado, para ver onde ainda há vaga.</p>
+        <div id="moResumo" class="ld-resumo"></div>
+        <div id="moMapa"></div>
+        <div id="moDestaques"></div>
+        <h3>Por profissional</h3>
+        <div id="moList"></div>
+      </section>
+
+      <section id="tab-regrasretorno" class="tab" hidden>
+        <div class="toolbar">
+          <button id="rrRefresh">Atualizar</button>
+          <button id="rrNovo" class="primary">Nova regra</button>
+        </div>
+        <p class="muted small">Regras de retorno: por convênio (ou particular) e especialidade, o prazo em que a consulta de retorno não é cobrada. Agendada como Retorno dentro do prazo de uma consulta realizada, sai com valor zero e ligada à consulta de origem (um retorno sem cobrança por consulta). A regra da especialidade vale antes da geral do convênio.</p>
+        <div id="rrResumo" class="ld-resumo"></div>
+        <div id="rrList"></div>
+        <h3>Retornos sem cobrança (30 dias)</h3>
+        <div id="rrRetornos"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

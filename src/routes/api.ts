@@ -114,6 +114,9 @@ import * as pec from '../services/pedidosEncaixe.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
+import * as itc from '../services/interconsulta.js';
+import * as ocp from '../services/ocupacao.js';
+import * as rgr from '../services/retorno.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3149,6 +3152,51 @@ api.post('/calendar-feeds', allow('admin'), h(async (req, res) => {
 api.post('/calendar-feeds/:id/revoke', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => cld.revogar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- interconsulta (ADR-157)
+api.get('/consult-requests', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = itc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => itc.lista(db, q)));
+}));
+api.get('/consult-requests/:id', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => itc.ver(db, id)));
+}));
+api.post('/consult-requests', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = itc.pedidoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => itc.criar(db, req.ctx, b)));
+}));
+api.post('/consult-requests/:id/schedule', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = itc.agendarSchema.parse(req.body);
+  res.json(await tx(req, (db) => itc.agendar(db, req.ctx, id, b)));
+}));
+api.post('/consult-requests/:id/answer', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = itc.respostaSchema.parse(req.body);
+  res.json(await tx(req, (db) => itc.responder(db, req.ctx, id, b)));
+}));
+api.post('/consult-requests/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = itc.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => itc.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- mapa de ocupação (ADR-158)
+api.get('/occupancy-map', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const q = ocp.mapaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ocp.mapa(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- regra de retorno (ADR-159)
+api.get('/return-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rgr.lista(db, req.ctx)));
+}));
+api.post('/return-rules', allow('faturamento', 'admin'), h(async (req, res) => {
+  const b = rgr.regraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rgr.criar(db, req.ctx, b)));
+}));
+api.post('/return-rules/:id/deactivate', allow('faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rgr.desativar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
