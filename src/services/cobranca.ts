@@ -171,6 +171,8 @@ export async function enviarLembrete(db: Db, ctx: Ctx, prontuario: string) {
   const [d] = await devedores(db, ctx, p.id);
   if (!d) throw new AppError(422, 'SEM_DIVIDA', 'O paciente não tem atendimento particular em aberto');
   if (!p.phone_whatsapp) throw new AppError(422, 'SEM_WHATSAPP', 'Paciente sem WhatsApp cadastrado');
+  const { rows: [ob] } = await db.query(`SELECT 1 FROM patient_deaths WHERE patient_id = $1 AND revoked_at IS NULL`, [p.id]);
+  if (ob) throw new AppError(422, 'PACIENTE_FALECIDO', 'Há registro de óbito do paciente: não se envia cobrança pelo WhatsApp');
   if ((await semConsentimento(db, [p.id], 'whatsapp_nao_essencial')).size)
     throw new AppError(422, 'OPOSICAO_WHATSAPP', 'O paciente se opôs a mensagens não essenciais pelo WhatsApp (LGPD): cobre por outro canal');
   if (d.ultimo_lembrete && Date.now() - new Date(d.ultimo_lembrete).getTime() < INTERVALO_LEMBRETE_DIAS * 864e5)
@@ -185,7 +187,9 @@ export async function regua(db: Db, ctx: Ctx, b: z.infer<typeof reguaSchema>) {
   const todos = await devedores(db, ctx);
   const corte = Date.now() - b.intervalo_dias * 864e5;
   const oposicao = await semConsentimento(db, todos.map((d) => d.paciente_id), 'whatsapp_nao_essencial');
-  const motivo = (d: (typeof todos)[number]) => (d.dias < b.dias_minimos ? 'recente' : !d.tem_whatsapp ? 'sem_whatsapp' : oposicao.has(d.paciente_id) ? 'oposicao_lgpd' : d.contestacao ? 'contestacao'
+  // Registro de óbito (ADR-172): fora da régua
+  const falecidos = new Set((await db.query(`SELECT patient_id FROM patient_deaths WHERE revoked_at IS NULL AND patient_id = ANY($1::uuid[])`, [todos.map((d) => d.paciente_id)])).rows.map((r: any) => r.patient_id));
+  const motivo = (d: (typeof todos)[number]) => (falecidos.has(d.paciente_id) ? 'obito' : d.dias < b.dias_minimos ? 'recente' : !d.tem_whatsapp ? 'sem_whatsapp' : oposicao.has(d.paciente_id) ? 'oposicao_lgpd' : d.contestacao ? 'contestacao'
     : d.promessa?.situacao === 'em_dia' ? 'promessa_em_dia' : d.ultimo_lembrete && new Date(d.ultimo_lembrete).getTime() > corte ? 'lembrete_recente' : null);
   const alvo = todos.filter((d) => !motivo(d));
   const fora: Record<string, number> = {};

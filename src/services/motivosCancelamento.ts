@@ -71,9 +71,9 @@ export async function desativar(db: Db, ctx: Ctx, id: string) {
 
 /** Motivo ativo escolhido no cancelamento (422 se não existe ou está inativo). */
 export async function validar(db: Db, id: string) {
-  const { rows: [r] } = await db.query(`SELECT id, name FROM cancellation_reasons WHERE id = $1 AND active`, [id]);
+  const { rows: [r] } = await db.query(`SELECT id, name, category FROM cancellation_reasons WHERE id = $1 AND active`, [id]);
   if (!r) throw new AppError(422, 'MOTIVO_INVALIDO', 'Motivo de cancelamento inexistente ou inativo');
-  return r as { id: string; name: string };
+  return r as { id: string; name: string; category: string };
 }
 
 /** Grava no agendamento cancelado o motivo padronizado, o canal e a hora. */

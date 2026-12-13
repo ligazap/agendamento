@@ -7,7 +7,7 @@ export type EventType =
   | 'waitlist.added' | 'inventory.low_stock' | 'report.ready' | 'billing.reminder'
   | 'appointment.telehealth' | 'patient.portal' | 'document.signature_requested'
   | 'quote.sent' | 'follow_up.due' | 'screening.invitation' | 'appointment.delayed' | 'group_session.notice'
-  | 'fit_in_request.declined';
+  | 'fit_in_request.declined' | 'patient.deceased' | 'walk_in.booked';
 
 /**
  * Transactional outbox: o evento é gravado na MESMA transação da mudança de estado.

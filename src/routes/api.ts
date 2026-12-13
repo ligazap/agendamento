@@ -129,6 +129,10 @@ import * as pck from '../services/preCheckin.js';
 import * as itv from '../services/intervaloExames.js';
 import * as ssn from '../services/saldoSessoes.js';
 import * as dex from '../services/documentosExigidos.js';
+import * as obi from '../services/registroObito.js';
+import * as vpr from '../services/vagasProtegidas.js';
+import * as shm from '../services/semHoraMarcada.js';
+import * as txf from '../services/taxaFalta.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3424,6 +3428,104 @@ api.post('/appointments/:id/documents', allow('recepcao', 'admin'), h(async (req
   const id = uuidParam(req);
   const b = dex.conferirSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => dex.conferir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- registro de óbito (ADR-172)
+api.get('/patient-deaths', allow(...STAFF), h(async (req, res) => {
+  const q = obi.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => obi.lista(db, q)));
+}));
+api.post('/patient-deaths', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = obi.registrarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => obi.registrar(db, req.ctx, b)));
+}));
+api.post('/patient-deaths/:id/revoke', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = obi.anularSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => obi.anular(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- vagas protegidas (ADR-173)
+api.get('/protected-slots', allow(...STAFF), h(async (req, res) => {
+  const q = vpr.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => vpr.lista(db, q)));
+}));
+api.post('/protected-slots', allow('admin'), h(async (req, res) => {
+  const b = vpr.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vpr.criar(db, req.ctx, b)));
+}));
+api.post('/protected-slots/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => vpr.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- atendimento sem hora marcada (ADR-174)
+api.get('/walk-in/services', allow(...BOT_AND_STAFF, 'farmacia', 'faturamento'), h(async (req, res) => {
+  res.json(await tx(req, (db) => shm.servicos(db, req.ctx, req.query.todos === '1')));
+}));
+api.post('/walk-in/services', allow('admin'), h(async (req, res) => {
+  const b = shm.servicoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => shm.criarServico(db, req.ctx, b)));
+}));
+api.post('/walk-in/services/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => shm.desativarServico(db, req.ctx, id)));
+}));
+api.get('/walk-in/availability', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const q = shm.disponibilidadeSchema.parse(req.query);
+  res.json(await tx(req, (db) => shm.disponibilidade(db, req.ctx, q)));
+}));
+api.post('/walk-in/bookings', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const b = shm.reservaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => shm.reservar(db, req.ctx, b)));
+}));
+api.get('/walk-in/bookings', allow(...STAFF), h(async (req, res) => {
+  const q = shm.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => shm.painel(db, req.ctx, q)));
+}));
+api.post('/walk-in/bookings/:id/cancel', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = shm.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => shm.cancelar(db, req.ctx, id, b)));
+}));
+api.post('/walk-in/bookings/:id/arrive', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => shm.chegada(db, req.ctx, id)));
+}));
+api.post('/walk-in/bookings/:id/finish', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => shm.atender(db, req.ctx, id)));
+}));
+api.post('/walk-in/close-day', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = shm.fecharSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => shm.fecharDia(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- taxa de falta e cancelamento tardio (ADR-175)
+api.get('/fee-policies', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => txf.politicas(db)));
+}));
+api.post('/fee-policies', allow('admin'), h(async (req, res) => {
+  const b = txf.politicaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => txf.criarPolitica(db, req.ctx, b)));
+}));
+api.post('/fee-policies/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => txf.desativarPolitica(db, req.ctx, id)));
+}));
+api.get('/appointment-fees', allow(...STAFF), h(async (req, res) => {
+  const q = txf.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => txf.lista(db, q)));
+}));
+api.post('/appointment-fees/:id/pay', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = txf.pagarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => txf.pagar(db, req.ctx, id, b)));
+}));
+api.post('/appointment-fees/:id/waive', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = txf.isentarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => txf.isentar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
