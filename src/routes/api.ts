@@ -141,6 +141,10 @@ import * as dup from '../services/duplicidade.js';
 import * as rpx from '../services/restricaoPaciente.js';
 import * as mut from '../services/mutirao.js';
 import * as cmp from '../services/comprovante.js';
+import * as cko from '../services/checkout.js';
+import * as jen from '../services/janelaEnvio.js';
+import * as apv from '../services/autorizacaoPrevia.js';
+import * as avg from '../services/avisosAgenda.js';
 import { resolvePatient } from '../services/patients.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
@@ -3666,6 +3670,77 @@ api.get('/appointments/:id/receipt/print', allow(...STAFF), h(async (req, res) =
   const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
   res.type('html').setHeader('Content-Disposition', `inline; filename="${r.codigo}.html"`);
   res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url));
+}));
+
+// ---------------------------------------------------------------- check-out da consulta (ADR-184)
+api.get('/checkout', allow(...STAFF), h(async (req, res) => {
+  const q = cko.filaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cko.fila(db, req.ctx, q)));
+}));
+api.get('/checkout/indicators', allow(...STAFF), h(async (req, res) => {
+  const q = cko.indicadorSchema.parse(req.query);
+  res.json(await tx(req, (db) => cko.indicador(db, req.ctx, q)));
+}));
+api.get('/appointments/:id/checkout', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cko.ver(db, id)));
+}));
+api.post('/appointments/:id/checkout', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cko.concluirSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cko.concluir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- janela de envio do WhatsApp (ADR-185)
+api.get('/send-window', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jen.atual(db)));
+}));
+api.post('/send-window', allow('admin'), h(async (req, res) => {
+  const b = jen.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => jen.criar(db, req.ctx, b)));
+}));
+api.post('/send-window/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => jen.desativar(db, req.ctx)));
+}));
+api.post('/send-window/release', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => jen.liberar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- autorização prévia com prazo (ADR-186)
+api.get('/authorization-requests', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => apv.painel(db)));
+}));
+api.post('/authorization-requests', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const b = apv.solicitarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => apv.solicitar(db, req.ctx, b)));
+}));
+api.get('/appointments/:id/authorization-requests', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => apv.doAgendamento(db, id)));
+}));
+api.post('/authorization-requests/:id/answer', allow('faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = apv.responderSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => apv.responder(db, req.ctx, id, b)));
+}));
+api.post('/authorization-requests/:id/cancel', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = apv.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => apv.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- avisos da agenda (ADR-187)
+api.get('/schedule-notices', allow(...STAFF), h(async (req, res) => {
+  const q = avg.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => avg.lista(db, req.ctx, q)));
+}));
+api.post('/schedule-notices', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = avg.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => avg.criar(db, req.ctx, b)));
+}));
+api.post('/schedule-notices/:id/deactivate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => avg.desativar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

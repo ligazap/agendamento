@@ -20,6 +20,7 @@ import * as intervalos from './intervaloExames.js';
 import * as obito from './registroObito.js';
 import * as vagasProt from './vagasProtegidas.js';
 import * as limites from './limiteDiario.js';
+import * as avisosAgenda from './avisosAgenda.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -224,6 +225,9 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const rt = patient && p.appointment_type === 'consulta' && !ctx.isBot ? await retorno.avaliar(db, ctx, { patientId: patient.id,
       insurerId: cobertura.tipo_pagamento === 'convenio' ? cobertura.convenio?.id ?? null : null, specialtyId: p.specialty_id, start: new Date() }) : null;
 
+    // Avisos da agenda (ADR-187): recados dos profissionais e salas da busca no período (o bot só os públicos).
+    const avAg = await avisosAgenda.paraBusca(db, ctx, { profissionais: slots.map((s) => s.professional_id).concat(q.profissional_id ?? null),
+      salas: slots.map((s) => s.room_id), de: q.data_inicio, ate: q.data_fim });
     resultados.push({
       procedimento: { id: p.id, codigo: p.code, nome: p.name, tipo: p.appointment_type },
       protocolo: proto && { id: proto.id, codigo: proto.code, nome: proto.name },
@@ -241,6 +245,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       intervalos: itv.length && !ctx.isBot ? itv.map((j) => ({ outro: j.outro, horas: j.regra.horas, modo: j.regra.modo, motivo: j.regra.motivo,
         evitar_de: j.de, evitar_ate: j.ate })) : undefined,
       janela: jan ? janela.descrever(jan) : undefined,
+      avisos_agenda: avAg.length ? avAg : undefined,
       acessibilidade: acess ?? undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',
       preparo: await getPreparo(db, p.preparo_id),

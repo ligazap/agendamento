@@ -8222,6 +8222,10 @@ async function main() {
     await secaoRestricaoIdadeSexo(q1);
     await secaoMutirao(q1);
     await secaoComprovante(q1);
+    await secaoCheckout(q1);
+    await secaoJanelaEnvio(q1);
+    await secaoAutorizacaoPrevia(q1);
+    await secaoAvisosAgenda(q1);
   }
 
 
@@ -11469,4 +11473,171 @@ async function secaoComprovante(q1: (sql: string, params?: unknown[]) => Promise
   const aud = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'appointment_receipt' AND action = 'emissao'`))[0].n;
   const rls = await linhasOutroTenant(['appointment_receipts']);
   check('auditoria da emissão e isolamento (RLS)', aud >= 2 && rls === 0, { aud, rls });
+}
+
+async function secaoCheckout(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001', SALA = '40000000-0000-4000-8000-000000000001', ONC1 = '70000000-0000-4000-8000-000000000001',
+    T1 = '10000000-0000-4000-8000-000000000001';
+  section('98zzzzy. Check-out da consulta: pendências (retorno), documentos, concluído ou com observação, indicador');
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const pids: string[] = [];
+  for (const i of [6111, 6112]) pids.push((await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Checkout ${i}` })).body?.id);
+  const ag = async (pac: string, status: string, dia: string, hora: string) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'primeira_consulta', $2, $3, $4, $5, $6, ($7::date + $8::time) AT TIME ZONE 'America/Sao_Paulo',
+             ($7::date + $8::time + interval '40 minutes') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e') RETURNING id, protocol`,
+    [T1, status, pac, ONC1, ANA, SALA, dia, hora]))[0] as { id: string; protocol: string };
+  const A = await ag(pids[0], 'realizado', hoje, '06:00');
+  const B = await ag(pids[1], 'realizado', hoje, '06:40');
+  const F = await ag(pids[1], 'agendado', weekday(20), '10:00');
+  const fu = await call('recepcao', 'POST', '/api/v1/follow-ups', { protocolo: A.protocol, dias: 30 });
+  check('retorno pedido no atendimento A', fu.status === 201, fu.body?.erro);
+  const ck = (id: string, b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/appointments/${id}/checkout`, b);
+  const V = await call('recepcao', 'GET', `/api/v1/appointments/${A.id}/checkout`);
+  check('o check-out lista o retorno sem horário', V.status === 200 && V.body?.pendencias?.length === 1 && V.body.pendencias[0].tipo === 'retorno' && V.body.checkout === null, V.body);
+  const fl = await call('recepcao', 'GET', `/api/v1/checkout?data=${hoje}`);
+  const itA = fl.body?.itens?.find((x: any) => x.agendamento.id === A.id);
+  check('fila do dia: os dois atendimentos, A com pendência', fl.status === 200 && !!itA && itA.pendencias.length === 1 && fl.body.itens.some((x: any) => x.agendamento.id === B.id)
+    && fl.body.com_pendencia >= 1 && fl.body.sem_checkout >= 2, fl.body?.total);
+  check('farmácia → 403; atendimento ainda não feito → 422', (await ck(A.id, {}, 'farmacia')).status === 403
+    && (await ck(F.id)).body?.erro?.codigo === 'ATENDIMENTO_NAO_INICIADO');
+  const s1 = await ck(A.id);
+  check('com pendência e sem observação → 422 com as pendências', s1.status === 422 && s1.body?.erro?.codigo === 'PENDENCIA_SEM_OBSERVACAO' && s1.body.erro.detalhes?.pendencias?.length === 1, s1.body?.erro);
+  const C1 = await ck(A.id, { observacoes: 'Paciente vai ligar para marcar o retorno' });
+  check('check-out com pendência registrado', C1.status === 201 && C1.body?.checkout?.resultado === 'pendente' && C1.body.checkout.pendencias === 1
+    && C1.body.checkout.observacoes.includes('ligar'), C1.body);
+  check('check-out de novo → 409', (await ck(A.id, { observacoes: 'outra vez' })).body?.erro?.codigo === 'CHECKOUT_FEITO');
+  const C2 = await ck(B.id);
+  check('sem pendência: concluído sem observação', C2.status === 201 && C2.body?.checkout?.resultado === 'concluido' && C2.body.checkout.pendencias === 0, C2.body);
+  const ind = await call('recepcao', 'GET', '/api/v1/checkout/indicators');
+  check('indicador: com check-out e saíram com pendência', ind.status === 200 && ind.body?.com_checkout >= 2 && ind.body.sairam_com_pendencia >= 1 && ind.body.realizados >= 2, ind.body);
+  check('período invertido → 422', (await call('recepcao', 'GET', '/api/v1/checkout/indicators?de=2026-05-10&ate=2026-05-01')).body?.erro?.codigo === 'PERIODO_INVALIDO');
+  const trava = await tentarAlterar([`UPDATE appointment_checkouts SET note = 'mudou a observação' WHERE appointment_id = '${A.id}'`]);
+  check('o banco trava o check-out', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'appointment_checkout' AND action = 'checkout'`))[0].n;
+  const rls = await linhasOutroTenant(['appointment_checkouts']);
+  check('auditoria do check-out e isolamento (RLS)', aud >= 2 && rls === 0, { aud, rls });
+}
+
+async function secaoJanelaEnvio(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  section('98zzzzz. Janela de envio do WhatsApp: o lembrete fora da janela espera; o urgente sai e libera os retidos');
+  const jw = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/send-window', b);
+  const amanha = new Date(Date.parse(`${today()}T12:00:00Z`) + 864e5).getUTCDay();
+  check('recepção → 403; fim antes do início → 400; evento urgente → 422', (await jw({ inicio: '08:00', fim: '09:00', dias_semana: [amanha] }, 'recepcao')).status === 403
+    && (await jw({ inicio: '09:00', fim: '08:00', dias_semana: [amanha] })).status === 400
+    && (await jw({ inicio: '08:00', fim: '09:00', dias_semana: [amanha], eventos: ['appointment.reminder', 'appointment.cancelled'] })).body?.erro?.codigo === 'EVENTO_URGENTE');
+  const J = await jw({ inicio: '08:00', fim: '09:00', dias_semana: [amanha] });
+  check('janela criada só amanhã das 8 às 9, com os eventos padrão', J.status === 201 && J.body?.janela?.inicio === '08:00' && J.body.janela.dias_semana[0] === amanha
+    && J.body.janela.eventos.includes('appointment.reminder') && !J.body.janela.eventos.includes('appointment.cancelled'), J.body);
+  const ins = async (tipo: string, id: string) => (await q1(
+    `INSERT INTO webhook_outbox (tenant_id, subscription_id, event_type, payload)
+     SELECT tenant_id, id, $2, jsonb_build_object('id', $3::text, 'e2e', true) FROM webhook_subscriptions WHERE tenant_id = $1 ORDER BY id LIMIT 1
+     RETURNING id, next_attempt_at > now() AS retido, held_until`, [T1, tipo, id]))[0];
+  const e1 = await ins('appointment.reminder', 'e2e-janela-1');
+  const e2 = await ins('appointment.reminder', 'e2e-janela-2');
+  check('o lembrete fora da janela fica retido até amanhã às 8h', !!e1 && e1.retido === true && !!e1.held_until
+    && new Date(e1.held_until).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) === '08:00', e1);
+  const st = await call('recepcao', 'GET', '/api/v1/send-window');
+  check('a tela mostra os retidos por evento', st.status === 200 && st.body?.total_retidos >= 2 && st.body.retidos.some((x: any) => x.evento === 'appointment.reminder'), st.body?.retidos);
+  const u = await ins('appointment.cancelled', 'e2e-janela-1');
+  const solto = (await q1(`SELECT next_attempt_at <= now() AS saiu FROM webhook_outbox WHERE id = $1`, [e1.id]))[0];
+  const preso = (await q1(`SELECT next_attempt_at > now() AS preso FROM webhook_outbox WHERE id = $1`, [e2.id]))[0];
+  check('o cancelamento sai na hora e libera o lembrete do mesmo agendamento (o outro segue retido)', u.retido === false && u.held_until === null && solto.saiu === true && preso.preso === true, { u, solto, preso });
+  const L = await call('admin', 'POST', '/api/v1/send-window/release', {});
+  check('liberar agora solta os retidos', L.status === 200 && L.body?.liberados >= 1 && L.body.total_retidos === 0, L.body);
+  const D = await call('admin', 'POST', '/api/v1/send-window/deactivate', {});
+  const e3 = await ins('appointment.reminder', 'e2e-janela-3');
+  check('janela desativada: o lembrete sai a qualquer hora; desativar de novo → 409', D.status === 200 && D.body?.janela === null && e3.retido === false
+    && (await call('admin', 'POST', '/api/v1/send-window/deactivate', {})).body?.erro?.codigo === 'SEM_JANELA', D.body);
+  await q1(`UPDATE webhook_outbox SET status = 'enviado', sent_at = now() WHERE payload->>'e2e' = 'true' AND payload->>'id' LIKE 'e2e-janela-%' AND status = 'pendente'`).catch(() => null);
+  const trava = await tentarAlterar([`UPDATE message_send_windows SET start_time = '07:00' WHERE id = '${J.body?.janela?.id}'`]);
+  check('o banco trava a janela', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'message_send_window'`))[0].n;
+  const rls = await linhasOutroTenant(['message_send_windows']);
+  check('auditoria da janela e isolamento (RLS)', aud >= 2 && rls === 0, { aud, rls });
+}
+
+async function secaoAutorizacaoPrevia(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const UNIMED = '50000000-0000-4000-8000-000000000002';
+  section('98zzzzza. Autorização prévia com prazo: pedido à operadora, aviso ao paciente, resposta no financeiro e painel de risco');
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6113), nome: 'Paciente Autorizacao 6113' })).body?.id;
+  const slots = (await avail('recepcao', { tipo: 'exame', procedimento_codigo: '40901122-US', paciente_id: pid, data_inicio: weekday(15), data_fim: weekday(18), limite: 4 })).body?.resultados?.[0]?.slots ?? [];
+  const ag = async (i: number) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: slots[i]?.slot_token, paciente: { id: pid }, aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
+    await q1(`UPDATE financial_records SET status = 'pendente_autorizacao', insurer_id = $2 WHERE appointment_id = $1`, [r.body?.id, UNIMED]);
+    return r.body;
+  };
+  const A = await ag(0), B = await ag(2);
+  const sp = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/authorization-requests', b);
+  const P0 = await call('faturamento', 'GET', '/api/v1/authorization-requests');
+  check('painel: os dois sem pedido', P0.status === 200 && P0.body?.itens?.filter((x: any) => [A?.id, B?.id].includes(x.agendamento.id)).every((x: any) => x.risco === 'sem_pedido' && x.pedido === null), P0.body?.sem_pedido);
+  check('farmácia → 403; canal inválido → 400', (await sp({ protocolo: A?.protocolo, canal: 'telefone' }, 'farmacia')).status === 403
+    && (await sp({ protocolo: A?.protocolo, canal: 'fax' })).status === 400);
+  const R = await sp({ protocolo: A?.protocolo, canal: 'portal_operadora', protocolo_operadora: 'UNI-778899' });
+  const dias = Math.round((Date.parse(R.body?.prazo) - Date.parse(R.body?.solicitado?.em)) / 864e5);
+  check('pedido registrado: exame com prazo de 10 dias, situação solicitada', R.status === 201 && R.body?.situacao === 'solicitada' && dias === 10
+    && R.body.protocolo_operadora === 'UNI-778899' && R.body.convenio === 'Unimed', R.body);
+  const ev = (await q1(`SELECT payload->>'mensagem_whatsapp' AS msg FROM webhook_outbox WHERE event_type = 'appointment.authorization_requested' AND payload->>'pedido_id' = $1`, [R.body?.id]))[0];
+  check('o paciente é avisado do pedido e do prazo', !!ev?.msg && ev.msg.includes('Unimed') && ev.msg.includes(A?.protocolo) && ev.msg.includes('prazo'), ev);
+  check('outro pedido aberto → 409', (await sp({ protocolo: A?.protocolo, canal: 'telefone' })).body?.erro?.codigo === 'PEDIDO_ABERTO');
+  const P1 = await call('recepcao', 'GET', '/api/v1/authorization-requests');
+  const itA = P1.body?.itens?.find((x: any) => x.agendamento.id === A?.id);
+  check('painel: o pedido aparece com o prazo e o risco', itA?.pedido?.id === R.body?.id && ['no_prazo', 'vence_depois_do_atendimento'].includes(itA.risco), itA);
+  const rp = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'faturamento') => call(k, 'POST', `/api/v1/authorization-requests/${id}/answer`, b);
+  check('recepção não responde; autorizada sem senha → 422; negada sem motivo → 422', (await rp(R.body?.id, { resultado: 'autorizada', senha: '1' }, 'recepcao')).status === 403
+    && (await rp(R.body?.id, { resultado: 'autorizada' })).body?.erro?.codigo === 'SENHA_OBRIGATORIA'
+    && (await rp(R.body?.id, { resultado: 'negada' })).body?.erro?.codigo === 'MOTIVO_OBRIGATORIO');
+  const OK = await rp(R.body?.id, { resultado: 'autorizada', senha: 'SEN-445566', numero_guia: 'G-1001' });
+  const fin = (await q1(`SELECT status, authorization_number FROM financial_records WHERE appointment_id = $1`, [A?.id]))[0];
+  check('autorizada: o financeiro do agendamento recebe a senha', OK.status === 200 && OK.body?.situacao === 'autorizada' && OK.body.resposta?.por
+    && fin?.status === 'autorizado' && fin.authorization_number === 'SEN-445566', { b: OK.body, fin });
+  check('responder de novo → 409; pedir sem pendência → 409', (await rp(R.body?.id, { resultado: 'negada', observacoes: 'teste' })).body?.erro?.codigo === 'PEDIDO_RESPONDIDO'
+    && (await sp({ protocolo: A?.protocolo, canal: 'telefone' })).body?.erro?.codigo === 'SEM_PENDENCIA_AUTORIZACAO');
+  const RB = await sp({ protocolo: B?.protocolo, canal: 'telefone', prazo_dias: 3 });
+  const CB = await call('recepcao', 'POST', `/api/v1/authorization-requests/${RB.body?.id}/cancel`, { motivo: 'Paciente vai pagar particular' });
+  check('pedido com prazo informado e cancelado', RB.status === 201 && CB.status === 200 && CB.body?.situacao === 'cancelada' && CB.body.resposta?.observacoes?.includes('particular'), CB.body);
+  const hist = await call('recepcao', 'GET', `/api/v1/appointments/${B?.id}/authorization-requests`);
+  check('histórico do agendamento', hist.status === 200 && hist.body?.length === 1 && hist.body[0].situacao === 'cancelada', hist.body);
+  for (const x of [A, B]) await call('recepcao', 'PATCH', `/api/v1/appointments/${x?.id}/cancel`, { motivo: 'Limpeza do teste' }, { 'idempotency-key': crypto.randomUUID() });
+  const trava = await tentarAlterar([`UPDATE authorization_requests SET result_note = 'mudou a resposta' WHERE id = '${R.body?.id}'`]);
+  check('o banco trava o pedido respondido', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'authorization_request'`))[0].n;
+  const rls = await linhasOutroTenant(['authorization_requests']);
+  check('auditoria do pedido e isolamento (RLS)', aud >= 4 && rls === 0, { aud, rls });
+}
+
+async function secaoAvisosAgenda(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  section('98zzzzzb. Avisos da agenda: recado do profissional na busca e no agendamento; o bot só vê o público');
+  const av = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/schedule-notices', b);
+  const de = weekday(21), ate = weekday(24);
+  check('farmácia → 403; fim antes do início → 400; período passado → 422', (await av({ profissional_id: ANA, de, ate, mensagem: 'Teste' }, 'farmacia')).status === 403
+    && (await av({ de: ate, ate: de, mensagem: 'Teste de aviso' })).status === 400
+    && (await av({ de: '2020-01-01', ate: '2020-01-02', mensagem: 'Teste de aviso' })).body?.erro?.codigo === 'PERIODO_PASSADO');
+  const P = await av({ profissional_id: ANA, de, ate, mensagem: 'Dra. Ana atende só retornos nestes dias', publico: true });
+  const I = await av({ de, ate, mensagem: 'Elevador do bloco B em manutenção' });
+  check('aviso público da Dra. Ana e aviso interno geral', P.status === 201 && P.body?.profissional?.id === ANA && P.body.publico === true && I.status === 201 && I.body?.profissional === null && I.body.publico === false, [P.body, I.body]);
+  const np = newPatient(6114);
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: 'Paciente Aviso 6114' })).body?.id;
+  const busca = async (k: 'bot' | 'recepcao') => (await avail(k, { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    ...(k === 'bot' ? { telefone: np.telefone } : { paciente_id: pid }), data_inicio: de, data_fim: ate, limite: 3 })).body?.resultados?.[0];
+  const rb = await busca('bot'), rr = await busca('recepcao');
+  check('busca: a equipe vê os dois, o bot só o público', rr?.avisos_agenda?.length === 2 && rb?.avisos_agenda?.length === 1 && rb.avisos_agenda[0].mensagem.includes('retornos')
+    && rb.avisos_agenda[0].texto.includes('Dr'), { rb: rb?.avisos_agenda, rr: rr?.avisos_agenda });
+  const A = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: rr?.slots?.[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
+  check('o agendamento leva o aviso nos avisos', A.status === 201 && (A.body?.financeiro?.avisos ?? A.body?.avisos ?? []).some((x: string) => x.includes('Aviso da agenda') && x.includes('retornos')), A.body?.financeiro?.avisos ?? A.body?.erro);
+  const L = await call('recepcao', 'GET', `/api/v1/schedule-notices?data=${de}`);
+  check('lista do dia', L.status === 200 && [P.body?.id, I.body?.id].every((id) => L.body?.avisos?.some((x: any) => x.id === id)), L.body);
+  const off = (id: string) => call('recepcao', 'POST', `/api/v1/schedule-notices/${id}/deactivate`, {});
+  const D = await off(P.body?.id);
+  check('desativado: sai da busca; de novo → 409', D.status === 200 && D.body?.ativo === false && (await busca('bot'))?.avisos_agenda === undefined
+    && (await off(P.body?.id)).body?.erro?.codigo === 'JA_DESATIVADO', D.body);
+  await off(I.body?.id);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${A.body?.id}/cancel`, { motivo: 'Limpeza do teste' }, { 'idempotency-key': crypto.randomUUID() });
+  const trava = await tentarAlterar([`UPDATE schedule_notices SET message = 'outro recado qualquer' WHERE id = '${I.body?.id}'`]);
+  check('o banco trava o aviso', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'schedule_notice'`))[0].n;
+  const rls = await linhasOutroTenant(['schedule_notices']);
+  check('auditoria dos avisos e isolamento (RLS)', aud >= 4 && rls === 0, { aud, rls });
 }
