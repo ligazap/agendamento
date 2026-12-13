@@ -29,6 +29,7 @@ import { vigenteDoPaciente as sobrevivenciaDoPaciente } from './sobrevivencia.js
 import { ultimaDoPaciente as toxicidadeDoPaciente } from './toxicidade.js';
 import { doProntuario as consentimentosQt } from './consentimentoQuimio.js';
 import { doProntuario as rastreamentoDoPaciente } from './rastreamento.js';
+import { doProntuario as biomarcadoresDoPaciente } from './biomarcadores.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -262,6 +263,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const toxicidade = await toxicidadeDoPaciente(db, patientId);
   const consentimentos_qt = await consentimentosQt(db, patientId);
   const rastreamento = await rastreamentoDoPaciente(db, ctx, patientId);
+  const biomarcadores = await biomarcadoresDoPaciente(db, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -290,6 +292,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     toxicidade,
     consentimentos_qt,
     rastreamento,
+    biomarcadores,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -400,6 +403,9 @@ const TIMELINE_SQL = `
       FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
     SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
            CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT tb.recorded_at, 'biomarcador', 'Biomarcador ' || tb.biomarker || ' (' || tb.tumor_site || ', amostra de ' || to_char(tb.sample_date, 'DD/MM/YYYY') || '): ' || tb.interpretation,
+           NULL, CASE WHEN tb.invalidated_at IS NOT NULL THEN 'invalidado' ELSE tb.status END, tb.invalidate_reason
+      FROM tumor_biomarkers tb WHERE tb.patient_id = $1    UNION ALL
     SELECT se.recorded_at, 'rastreamento', 'Rastreamento · ' || CASE se.program WHEN 'mama' THEN 'mamografia' WHEN 'colo' THEN 'citopatológico' ELSE 'sangue oculto nas fezes' END
              || ' de ' || to_char(se.exam_date, 'DD/MM/YYYY') || ' · ' || se.classification || coalesce(' · encaminhado a ' || se.referred_to, ''), NULL, se.outcome,
            CASE se.resolution WHEN 'cancer_confirmado' THEN 'Câncer confirmado' WHEN 'lesao_precursora' THEN 'Lesão precursora' WHEN 'benigno' THEN 'Benigno' WHEN 'perda_seguimento' THEN 'Perda de seguimento' END

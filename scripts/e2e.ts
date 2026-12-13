@@ -8162,6 +8162,7 @@ async function main() {
     await secaoToxicidade(q1);
     await secaoConsentimentoQt(q1);
     await secaoRastreamento(q1);
+    await secaoBiomarcadores(q1);
   }
 
 
@@ -8406,6 +8407,89 @@ async function secaoRastreamento(q1: (sql: string, params?: unknown[]) => Promis
     await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
   check('auditoria (inscrição, exame, encaminhamento, investigação, encerramento, convocação) e isolamento (RLS)',
     ['inscricao', 'exame', 'encaminhamento', 'investigacao', 'encerramento', 'convocacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+/** Seção dos biomarcadores tumorais (ADR-124), fora de main() pelo mesmo motivo. */
+async function secaoBiomarcadores(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzq. Biomarcadores tumorais: interpretação (RE, HER2, PD-L1, MSI, mutações), origem, terapias-alvo, alerta na prescrição e invalidação');
+  const pA = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5401), nome: 'Paciente Biomarcador A' });
+  const pB = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5402), nome: 'Paciente Biomarcador B' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pA.body?.id), PB = await pr(pB.body?.id);
+  const ago = new Date(Date.now() - 120 * 60_000).toISOString();
+  const ap = await call('recepcao', 'POST', '/api/v1/pathology', { material: 'biopsia', topografia: 'Mama direita', lateralidade: 'direita', laboratorio: 'Lab. Patologia Central',
+    paciente_cpf: newPatient(5401).cpf, coletado_em: ago, fixacao_em: ago });
+  await call('recepcao', 'POST', `/api/v1/pathology/${ap.body?.id}/send`, {});
+  const apB = await call('recepcao', 'POST', '/api/v1/pathology', { material: 'biopsia', topografia: 'Pulmão', lateralidade: 'direita', laboratorio: 'Lab. Patologia Central',
+    paciente_cpf: newPatient(5402).cpf, coletado_em: ago, fixacao_em: ago });
+  const reg = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/biomarkers',
+    { prontuario: PA, metodo: 'ihq', data_amostra: addD(hj, -5), sitio: 'Mama direita', amostra: 'primario', laudo_ap: ap.body?.codigo, ...b });
+  check('laudo AP ainda não laudado → 422', ap.status === 201 && (await reg({ biomarcador: 're', resultado: { percentual: 90 } })).body?.erro?.codigo === 'LAUDO_PENDENTE', ap.body?.erro);
+  await call('recepcao', 'POST', `/api/v1/pathology/${ap.body?.id}/result`, { data_laudo: hj, numero_laudo: 'LP-26-9001', diagnostico: 'Carcinoma invasivo de mama', maligno: true, cid10: 'C50.9' });
+  check('faturamento não registra → 403; sem origem → 422; laudo de outro paciente → 422; biomarcador desconhecido → 422; percentual faltando → 422',
+    (await reg({ biomarcador: 're', resultado: { percentual: 90 } }, 'faturamento')).status === 403
+    && (await reg({ biomarcador: 're', resultado: { percentual: 90 }, laudo_ap: undefined })).body?.erro?.codigo === 'ORIGEM_INVALIDA'
+    && (await reg({ biomarcador: 're', resultado: { percentual: 90 }, prontuario: PB })).body?.erro?.codigo === 'LAUDO_DE_OUTRO_PACIENTE'
+    && (await reg({ biomarcador: 'xyz', resultado: {} })).body?.erro?.codigo === 'BIOMARCADOR_INVALIDO'
+    && (await reg({ biomarcador: 're', resultado: { escore: 3 } })).body?.erro?.codigo === 'RESULTADO_INVALIDO');
+  const re = await reg({ biomarcador: 're', resultado: { percentual: 5 } });
+  const h2a = await reg({ biomarcador: 'her2', resultado: { ihq: '2+' } });
+  const h2b = await reg({ biomarcador: 'her2', metodo: 'ish', resultado: { ihq: '2+', ish: 'nao_amplificado' } });
+  const ki = await reg({ biomarcador: 'ki67', resultado: { percentual: 30 } });
+  check('RE 5% positivo baixo; HER2 2+ sem ISH inconclusivo; com ISH não amplificado = HER2-low; Ki-67 alto; origem no laudo', re.body?.status === 'positivo' && re.body.interpretacao === 'Positivo (5%), baixo'
+    && h2a.body?.status === 'inconclusivo' && h2b.body?.interpretacao?.startsWith('HER2-low') && ki.body?.interpretacao === 'Ki-67 30% (alto)' && re.body.origem === `Laudo ${ap.body?.codigo}`,
+    [re.body, h2a.body?.interpretacao, h2b.body?.interpretacao, ki.body?.interpretacao]);
+  const regB = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/biomarkers',
+    { prontuario: PB, metodo: 'ngs', data_amostra: addD(hj, -3), sitio: 'Pulmão', amostra: 'metastase', laboratorio: 'Genômica Externa', ...b });
+  const eg = await regB({ biomarcador: 'egfr', resultado: { achado: 'detectada', variante: 'L858R' } });
+  const kr = await regB({ biomarcador: 'kras', resultado: { achado: 'detectada', variante: 'G12C' } });
+  const pd = await regB({ biomarcador: 'pdl1_tps', metodo: 'ihq', resultado: { percentual: 60 } });
+  const ms = await regB({ biomarcador: 'msi', metodo: 'pcr', resultado: { categoria: 'msi_h' } });
+  check('laboratório externo; EGFR L858R, KRAS G12C, PD-L1 TPS 60% alto, MSI-H; categoria inválida → 422', eg.body?.interpretacao === 'Detectada (L858R)' && eg.body.origem === 'Genômica Externa'
+    && kr.body?.status === 'positivo' && pd.body?.interpretacao === 'Alto (TPS 60%)' && ms.body?.status === 'positivo' && apB.status === 201
+    && (await regB({ biomarcador: 'mmr', resultado: { categoria: 'msi_h' } })).body?.erro?.codigo === 'RESULTADO_INVALIDO', [eg.body, kr.body?.erro, pd.body?.interpretacao, ms.body?.erro]);
+  const vA = (await call('recepcao', 'GET', `/api/v1/biomarkers/patient?prontuario=${PA}`)).body;
+  const vB = (await call('recepcao', 'GET', `/api/v1/biomarkers/patient?prontuario=${PB}`)).body;
+  const tem = (xs: any[], re2: RegExp) => (xs ?? []).some((x: any) => re2.test(x.terapia));
+  check('vigente é o último HER2; alvos: hormonioterapia e T-DXd (A); EGFR, KRAS G12C, imunoterapia e anti-EGFR contraindicado (B)', vA?.vigentes?.length === 3
+    && vA.vigentes.find((v: any) => v.biomarcador === 'her2')?.id === h2b.body?.id && tem(vA.alvos.elegiveis, /Hormonioterapia/) && tem(vA.alvos.elegiveis, /deruxtecana/)
+    && !tem(vA.alvos.elegiveis, /^Anti-HER2/) && tem(vB?.alvos?.elegiveis, /EGFR/) && tem(vB.alvos.elegiveis, /G12C/) && tem(vB.alvos.elegiveis, /pembrolizumabe/)
+    && tem(vB.alvos.contraindicadas, /cetuximabe/), [vA?.alvos, vB?.alvos]);
+  // alerta na prescrição: protocolo com trastuzumabe para paciente sem HER2 positivo
+  const prots = (await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? [];
+  const pac = prots.find((p: any) => p.codigo === 'PACLI_SEM');
+  const tz = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Trastuzumabe', dose: 6, unidade: 'mg/kg', infusao: 'SF 0,9% 250 mL em 90 min' });
+  const sl = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'PACLI_SEM', cpf: newPatient(5402).cpf, data_inicio: weekday(6), data_fim: weekday(12), limite: 3 })).body?.resultados?.[0];
+  const agB = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(5402).cpf }, ciclo: 1, aceita_particular: true });
+  const calc = await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: agB.body?.protocolo, peso: 70, altura: 170, sexo: 'M', idade: 60, creatinina: 1 });
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${tz.body?.id}`, { ativo: false });
+  check('prescrição de QT avisa trastuzumabe sem HER2 registrado', tz.status === 201 && agB.status === 201 && (calc.body?.alertas ?? []).some((a: string) => /Trastuzumabe: sem HER2 registrado/.test(a)),
+    [tz.body?.erro, agB.body?.erro, calc.body?.alertas ?? calc.body?.erro]);
+  const inv = await call('recepcao', 'POST', `/api/v1/biomarkers/${h2b.body?.id}/invalidate`, { motivo: 'ISH digitada no exame errado' });
+  const vA2 = (await call('recepcao', 'GET', `/api/v1/biomarkers/patient?prontuario=${PA}`)).body;
+  check('invalidado: volta o HER2 anterior (inconclusivo), sem T-DXd; invalidar de novo → 409', inv.body?.invalidacao?.motivo?.includes('ISH')
+    && vA2?.vigentes?.find((v: any) => v.biomarcador === 'her2')?.id === h2a.body?.id && !tem(vA2.alvos.elegiveis, /deruxtecana/)
+    && (await call('recepcao', 'POST', `/api/v1/biomarkers/${h2b.body?.id}/invalidate`, { motivo: 'Outra vez' })).status === 409, vA2?.vigentes);
+  const ls = (await call('faturamento', 'GET', '/api/v1/biomarkers')).body;
+  const cat = (await call('faturamento', 'GET', '/api/v1/biomarkers/catalog')).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PB}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=biomarcador`)).body?.eventos ?? [];
+  check('lista e positividade (sem os invalidados); catálogo; prontuário com vigentes e alvos; linha do tempo', ls?.recentes?.length >= 8 && ls.por_biomarcador_12m.find((i: any) => i.biomarcador === 'her2')?.testes === 1
+    && cat?.biomarcadores?.length === 18 && rec?.biomarcadores?.vigentes?.length === 4 && rec.biomarcadores.contraindicadas.length === 1 && tl.length === 4,
+    [ls?.por_biomarcador_12m, cat?.biomarcadores?.length, rec?.biomarcadores, tl.length]);
+  const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE tumor_biomarkers SET status = 'negativo' WHERE id = '${re.body.id}'`, `UPDATE tumor_biomarkers SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${h2b.body.id}'`]) {
+      await c.query('SAVEPOINT s'); try { await c.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await c.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await c.query('ROLLBACK'); c.release(); } })();
+  check('o banco trava o registro e a invalidação', trava.every((x) => x.includes('não pode ser alterado')), trava);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'tumor_biomarker'`)).map((e: any) => e.action);
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await c.query(`SELECT count(*) AS n FROM tumor_biomarkers`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (registro, invalidação) e isolamento (RLS)', aud.includes('registro') && aud.includes('invalidacao') && rls === 0, { aud, rls });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

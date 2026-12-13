@@ -107,6 +107,7 @@
         <button data-tab="toxicidade">Toxicidade</button>
         <button data-tab="consentimento">Consentimento de QT</button>
         <button data-tab="rastreamento">Rastreamento</button>
+        <button data-tab="biomarcadores">Biomarcadores</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1808,6 +1809,21 @@
         <div id="raResumo"></div>
         <div id="raList"></div>
         <div id="raDetalhe"></div>
+      </section>
+
+      <section id="tab-biomarcadores" class="tab" hidden>
+        <div class="toolbar">
+          <input id="bmBusca" placeholder="Prontuário">
+          <button id="bmVer">Ver paciente</button>
+          <button id="bmRefresh">Atualizar</button>
+          <button id="bmNovo" class="primary">Registrar biomarcador</button>
+        </div>
+        <p class="muted small">Resultado estruturado de RE, RP, HER2, Ki-67, PD-L1, TMB, EGFR, ALK, ROS1, BRAF, KRAS, NRAS, NTRK, BRCA, PIK3CA, MSI e MMR, com a origem (laudo de anatomia patológica ou laboratório externo). O sistema interpreta e mostra as terapias-alvo elegíveis e as contraindicações; a prescrição de QT avisa anti-HER2 sem HER2 positivo e anti-EGFR com KRAS/NRAS mutado.</p>
+        <div id="bmPaciente"></div>
+        <h3>Positividade em 12 meses</h3>
+        <div id="bmInd"></div>
+        <h3>Registros dos últimos 30 dias</h3>
+        <div id="bmList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
