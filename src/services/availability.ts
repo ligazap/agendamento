@@ -19,6 +19,7 @@ import * as acessibilidade from './acessibilidade.js';
 import * as intervalos from './intervaloExames.js';
 import * as obito from './registroObito.js';
 import * as vagasProt from './vagasProtegidas.js';
+import * as limites from './limiteDiario.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -206,7 +207,19 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     // Vagas protegidas (ADR-173): o canal automático não recebe o horário reservado pela equipe; a equipe o vê marcado.
     const prot = await vagasProt.regras(db, ordenados.map((s) => s.professional_id));
     const protDe = (s: any) => vagasProt.protegida(prot, s.professional_id, s.start_at, ctx.timezone);
-    const slots = ctx.isBot ? ordenados.filter((s) => !itv.some((j) => j.regra.modo === 'bloquear' && intervalos.dentro(j, s.start_at)) && !protDe(s)) : ordenados;
+    // Limite diário por profissional (ADR-177): o canal automático não recebe o turno cheio; a equipe vê o horário marcado.
+    const lim = await limites.regras(db, ordenados.map((s) => s.professional_id));
+    const usoLim = new Map<string, Awaited<ReturnType<typeof limites.uso>>>();
+    for (const s of ordenados) {
+      if (!s.professional_id || !lim.some((r) => r.professional_id === s.professional_id)) continue;
+      const k = `${s.professional_id}:${limites.local(s.start_at, ctx.timezone).dia}`;
+      if (!usoLim.has(k)) usoLim.set(k, await limites.uso(db, ctx, s.professional_id, limites.local(s.start_at, ctx.timezone).dia));
+    }
+    const limDe = (s: any) => {
+      const u = s.professional_id && usoLim.get(`${s.professional_id}:${limites.local(s.start_at, ctx.timezone).dia}`);
+      return u ? limites.cheio(lim, s.professional_id, s.start_at, ctx.timezone, u) : null;
+    };
+    const slots = ctx.isBot ? ordenados.filter((s) => !itv.some((j) => j.regra.modo === 'bloquear' && intervalos.dentro(j, s.start_at)) && !protDe(s) && !limDe(s)) : ordenados;
     // Regra de retorno (ADR-159): até quando o retorno sai sem cobrança.
     const rt = patient && p.appointment_type === 'consulta' && !ctx.isBot ? await retorno.avaliar(db, ctx, { patientId: patient.id,
       insurerId: cobertura.tipo_pagamento === 'convenio' ? cobertura.convenio?.id ?? null : null, specialtyId: p.specialty_id, start: new Date() }) : null;
@@ -246,6 +259,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
         leito_pos_operatorio_reservavel: p.postop_bed_kind ? !!s.bed_id : undefined,
         preferido: pref ? preferencias.atende(pref, s, ctx.timezone) : undefined,
         vaga_protegida: ctx.isBot ? undefined : protDe(s) ?? undefined,
+        limite_diario: ctx.isBot ? undefined : limDe(s) ?? undefined,
       })),
     });
   }

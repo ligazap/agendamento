@@ -326,6 +326,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Vagas protegidas:** horários do profissional que o bot e o portal não oferecem, liberados N horas antes. Ver ADR-173.
 - **Atendimento sem hora marcada:** reserva do dia com limite de vagas, senha na chegada e falta no fechamento. Ver ADR-174.
 - **Taxa de falta e cancelamento tardio:** só no particular, entra na pendência financeira; recebida ou isenta pela recepção. Ver ADR-175.
+- **Orientações pós-procedimento:** cuidados, sinais de alerta e contato pelo WhatsApp na baixa do atendimento; reenvio pela recepção. Ver ADR-176.
+- **Limite diário por profissional:** teto por dia ou turno além da grade; o bot não oferece o turno cheio, a equipe marca com justificativa. Ver ADR-177.
+- **Reativação de pacientes sem retorno:** convite pelo WhatsApp a quem não vem há N meses, com as exclusões de LGPD e óbito, e o resultado. Ver ADR-178.
+- **Pontualidade e duração real:** atraso no início por profissional e duração real x prevista por procedimento, com a sugestão de ajuste. Ver ADR-179.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

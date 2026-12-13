@@ -207,6 +207,7 @@ curl -s -X PATCH "$API/appointments/<id>/pharma-validation" -H "Authorization: B
 | Horário protegido pela equipe | `POST /appointments` | `422` `VAGA_PROTEGIDA` → oferecer outro horário (a busca do bot já não oferece estes) |
 | Sem hora marcada: vagas do dia acabaram | `POST /walk-in/bookings` | `409` `SEM_VAGAS_NO_DIA` → oferecer outro dia (`GET /walk-in/availability`) |
 | Sem hora marcada: dia sem atendimento ou já encerrado | `POST /walk-in/bookings` | `422` `DIA_SEM_ATENDIMENTO`, `DIA_INVALIDO` ou `FORA_DO_HORARIO` |
+| Turno do profissional cheio (limite diário) | `POST /appointments` | `422` `LIMITE_DIARIO_PROFISSIONAL` → oferecer outro dia (a busca do bot já não oferece o turno cheio) |
 
 Exemplo:
 ```json
@@ -293,6 +294,8 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `fit_in_request.declined` | pedido de encaixe recusado (ADR-153): `pedido` (`codigo`, `data_desejada`, `profissional`, `procedimento`, `motivo` interno, que não vai na mensagem), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
 | `patient.deceased` | óbito registrado pela recepção (ADR-172): `paciente` (prontuário, telefone) e `data_obito`. **Sem** mensagem: o LigaZap deve parar lembretes, campanhas e cobranças desse telefone |
 | `walk_in.booked` | reserva de atendimento sem hora marcada (ADR-174): `reserva` (`id`, `servico`, `dia`, `horario`, `orientacoes`), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
+| `appointment.aftercare` | orientações pós-procedimento na baixa do atendimento ou no reenvio (ADR-176): `agendamento` (`id`, `protocolo`, `procedimento`), `paciente` (nome, telefone, prontuário), `orientacao` (`titulo`) e `mensagem_whatsapp` |
+| `patient.reactivation` | convite a paciente sem retorno há N meses (ADR-178): `paciente` (nome, telefone, prontuário), `ultimo_atendimento`, `especialidade` e `mensagem_whatsapp`; a resposta SAIR deve virar oposição a mensagens não essenciais |
 
 Nos eventos `appointment.cancelled` e `appointment.no_show`, o campo `taxa` (`valor`, `mensagem`) aparece quando o particular gera taxa de cancelamento tardio ou de falta (ADR-175).
 

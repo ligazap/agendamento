@@ -133,6 +133,10 @@ import * as obi from '../services/registroObito.js';
 import * as vpr from '../services/vagasProtegidas.js';
 import * as shm from '../services/semHoraMarcada.js';
 import * as txf from '../services/taxaFalta.js';
+import * as opp from '../services/orientacoesPos.js';
+import * as ldp from '../services/limiteDiario.js';
+import * as rea from '../services/reativacao.js';
+import * as pnt from '../services/pontualidade.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3526,6 +3530,68 @@ api.post('/appointment-fees/:id/waive', allow('recepcao', 'faturamento', 'admin'
   const id = uuidParam(req);
   const b = txf.isentarSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => txf.isentar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- orientações pós-procedimento (ADR-176)
+api.get('/aftercare-instructions', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => opp.lista(db)));
+}));
+api.post('/aftercare-instructions', allow('admin'), h(async (req, res) => {
+  const b = opp.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => opp.criar(db, req.ctx, b)));
+}));
+api.post('/aftercare-instructions/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => opp.desativar(db, req.ctx, id)));
+}));
+api.post('/aftercare-sends', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = z.object({ protocolo: z.string().trim().min(3).max(40) }).strict().parse(req.body ?? {});
+  res.status(201).json(await tx(req, async (db) => {
+    const { rows: [a] } = await db.query(`SELECT id FROM appointments WHERE protocol = $1`, [b.protocolo]);
+    if (!a) throw new AppError(404, 'NAO_ENCONTRADO', 'Agendamento não encontrado');
+    return opp.enviar(db, req.ctx, a.id, 'manual');
+  }));
+}));
+api.get('/appointments/:id/aftercare', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json({ envios: await tx(req, (db) => opp.envios(db, id)) });
+}));
+api.post('/appointments/:id/aftercare', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.status(201).json(await tx(req, (db) => opp.enviar(db, req.ctx, id, 'manual')));
+}));
+
+// ---------------------------------------------------------------- limite diário por profissional (ADR-177)
+api.get('/daily-limits', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ldp.lista(db, req.ctx)));
+}));
+api.post('/daily-limits', allow('admin'), h(async (req, res) => {
+  const b = ldp.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ldp.criar(db, req.ctx, b)));
+}));
+api.post('/daily-limits/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ldp.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- reativação de pacientes sem retorno (ADR-178)
+api.get('/reactivation', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = rea.candidatosSchema.parse(req.query);
+  res.json(await tx(req, (db) => rea.lista(db, req.ctx, q)));
+}));
+api.post('/reactivation/send', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = rea.enviarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rea.enviar(db, req.ctx, b)));
+}));
+api.get('/reactivation/results', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = rea.resultadoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rea.resultado(db, q)));
+}));
+
+// ---------------------------------------------------------------- pontualidade e duração real (ADR-179)
+api.get('/punctuality', allow(...STAFF), h(async (req, res) => {
+  const q = pnt.relatorioSchema.parse(req.query);
+  res.json(await tx(req, (db) => pnt.relatorio(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

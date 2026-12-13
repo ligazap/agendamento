@@ -125,6 +125,10 @@
         <button data-tab="vagasprotegidas">Vagas protegidas</button>
         <button data-tab="semhora">Sem hora marcada</button>
         <button data-tab="taxas">Taxa de falta</button>
+        <button data-tab="posprocedimento">Orientações pós-procedimento</button>
+        <button data-tab="limitediario">Limite diário</button>
+        <button data-tab="reativacao">Reativação de pacientes</button>
+        <button data-tab="pontualidade">Pontualidade</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2518,6 +2522,48 @@
         <div id="ktList"></div>
         <h3>Políticas</h3>
         <div id="ktPol"></div>
+      </section>
+      <section id="tab-posprocedimento" class="tab" hidden>
+        <div class="toolbar">
+          <button id="knRefresh">Atualizar</button>
+          <button id="knNovo" class="primary" data-admin>Nova orientação</button>
+          <button id="knReenviar">Reenviar por protocolo</button>
+        </div>
+        <p class="muted small">Orientações pós-procedimento: na baixa do atendimento (realizado), o paciente recebe pelo WhatsApp os cuidados do procedimento, os sinais de alerta e o contato, uma vez por atendimento. A recepção pode reenviar. Sem WhatsApp, entregue impresso.</p>
+        <div id="knList"></div>
+      </section>
+      <section id="tab-limitediario" class="tab" hidden>
+        <div class="toolbar">
+          <button id="klRefresh">Atualizar</button>
+          <button id="klNovo" class="primary" data-admin>Novo limite</button>
+        </div>
+        <p class="muted small">Limite diário por profissional: teto de atendimentos no dia, na manhã ou na tarde, além da grade. O bot e o portal não oferecem o turno cheio; a equipe vê o horário marcado e só agenda com justificativa. O encaixe não conta.</p>
+        <div id="klList"></div>
+      </section>
+      <section id="tab-reativacao" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Sem atendimento há <input id="kaMeses" type="number" min="3" max="60" value="12" style="width:4em"> meses</label>
+          <select id="kaEsp"><option value="">Todas as especialidades</option></select>
+          <button id="kaRefresh">Atualizar</button>
+          <button id="kaEnviar" class="primary">Enviar convites</button>
+        </div>
+        <p class="muted small">Reativação de pacientes sem retorno: quem não tem atendimento realizado há N meses e nada marcado recebe um convite pelo WhatsApp para agendar. Ficam de fora: óbito, sem WhatsApp, oposição LGPD a mensagens não essenciais e convite nos últimos 90 dias.</p>
+        <div id="kaResumo" class="ld-resumo"></div>
+        <div id="kaList"></div>
+        <h3>Convites dos últimos 90 dias</h3>
+        <div id="kaRes"></div>
+      </section>
+      <section id="tab-pontualidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kjDe" type="date"> <input id="kjAte" type="date">
+          <button id="kjRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Pontualidade e duração real: o início (em atendimento) e o fim (realizado) são gravados na baixa. Atraso no início por profissional (pontual = até 10 min) e duração real x prevista por procedimento, com a sugestão de ajuste da grade.</p>
+        <div id="kjResumo" class="ld-resumo"></div>
+        <h3>Profissionais</h3>
+        <div id="kjProf"></div>
+        <h3>Procedimentos</h3>
+        <div id="kjProc"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">
