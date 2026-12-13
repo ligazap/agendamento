@@ -290,6 +290,13 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - A ligação confirma ou cancela o agendamento; consulta de risco alto sugere encaixe. Ver ADR-143.
 - **Transporte do paciente:** TFD, ambulância ou van ligados ao agendamento, com embarque, volta, acompanhante e mobilidade.
   - Agendamento cancelado, remarcado ou com falta põe o transporte em revisão. Ver ADR-144.
+- **Fila cirúrgica:** indicação com prioridade clínica e prazo-alvo, pendências pré-operatórias (exames, risco cirúrgico, autorização, consentimento) e agendamento no mapa cirúrgico pela fila.
+  - Cancelamento ou falta devolve o item para "a reagendar". Ver ADR-145.
+- **Cotas de vagas por convênio:** parte da agenda de consultas reservada para um convênio, o SUS, o particular ou a primeira consulta.
+  - A busca de horários e o agendamento respeitam a reserva; a sobra é liberada dias antes. Ver ADR-146.
+- **Sessões recorrentes:** séries de consultas ou exames em dias fixos da semana, com alteração de dias e horário e encerramento. Ver ADR-147.
+- **Overbooking pelo risco de falta:** encaixe extra controlado sobre consultas não confirmadas de alto risco, só para profissionais com muitas faltas e até o limite por turno.
+  - O histórico mostra se a vaga foi aproveitada ou se houve sobrecarga. Ver ADR-148.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

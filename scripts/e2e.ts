@@ -8183,6 +8183,10 @@ async function main() {
     await secaoRemarcacaoLote(q1);
     await secaoConfirmacao(q1);
     await secaoTransporte(q1);
+    await secaoFilaCirurgica(q1);
+    await secaoCotas(q1);
+    await secaoRecorrente(q1);
+    await secaoOverbooking(q1);
   }
 
 
@@ -9505,6 +9509,13 @@ async function secaoCiclosQt(q1: (sql: string, params?: unknown[]) => Promise<an
     'chemo_cycle_plan:encerramento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
+/** Horários da lista que não se sobrepõem (a grade oferece inícios a cada passo, menor que a duração). */
+function semSobrepor(sl: any[]): any[] {
+  const out: any[] = [];
+  for (const s of sl) if (!out.length || Date.parse(s.inicio) >= Date.parse(out[out.length - 1].fim)) out.push(s);
+  return out;
+}
+
 /** Agenda uma consulta de oncologia no período; devolve o agendamento e o slot. */
 async function agendarConsulta(cpf: string, de: number, ate: number, profissional_id?: string) {
   const sl = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', cpf, ...(profissional_id ? { profissional_id } : {}), data_inicio: weekday(de), data_fim: weekday(ate), limite: 5 })).body?.resultados?.[0]?.slots ?? [];
@@ -9637,4 +9648,201 @@ async function secaoTransporte(q1: (sql: string, params?: unknown[]) => Promise<
   const rls = await linhasOutroTenant(['transport_requests']);
   check('auditoria (solicitação, confirmação, transferência, realização, cancelamento) e isolamento (RLS)', ['solicitacao', 'confirmacao', 'transferencia', 'realizacao', 'cancelamento']
     .every((x) => aud.includes(`transport_request:${x}`)) && rls === 0, { aud, rls });
+}
+
+async function secaoFilaCirurgica(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzzl. Fila cirúrgica: prioridade e prazo, pendências pré-operatórias, agendamento pela fila, cancelamento e retirada');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6022), nome: 'Paciente Fila Cirúrgica' });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6023), nome: 'Paciente Fila Eletiva' });
+  const PR = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await PR(pa.body?.id), PB = await PR(pb.body?.id);
+  const inc = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/surgical-queue',
+    { prontuario: PA, procedimento: '31003079-COLEC', prioridade: 'oncologica', data_indicacao: addD(hj, -40), cid: 'C18.7', lateralidade: 'nao_se_aplica', ...b });
+  check('faturamento → 403; consulta não é cirurgia → 422; indicação futura → 422', (await inc({}, 'faturamento')).status === 403
+    && (await inc({ procedimento: '10101012-ONC1' })).body?.erro?.codigo === 'PROCEDIMENTO_INVALIDO' && (await inc({ data_indicacao: addD(hj, 2) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const f = await inc({});
+  const FID = f.body?.id;
+  check('oncológica: prazo de 30 dias, vencido há 10, com 4 pendências', f.status === 201 && /^FCR-\d{4}-\d{6}$/.test(f.body?.codigo) && f.body.prazo_dias === 30
+    && f.body.alertas.includes('Prazo vencido há 10 dia(s)') && f.body.pendencias.length === 4 && !f.body.pronto && f.body.situacao === 'aguardando', f.body);
+  check('mesmo paciente e procedimento → 409', (await inc({})).body?.erro?.codigo === 'JA_NA_FILA');
+  const sr = (await avail('recepcao', { tipo: 'cirurgia', procedimento_codigo: '31003079-COLEC', cpf: newPatient(6022).cpf, data_inicio: weekday(36), data_fim: weekday(60), limite: 2 })).body?.resultados?.[0];
+  const ag = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/surgical-queue/${FID}/schedule`, { slot_token: sr?.slots?.[0]?.slot_token, aceita_particular: true,
+    guia: { numero: 'G-FCR-1', senha: 'AUT-FCR-1' }, cirurgia: { anestesia: 'geral', equipe: [{ profissional_id: '30000000-0000-4000-8000-000000000005', papel: 'anestesista' }] }, ...b });
+  check('agendar com pendências → 409', (await ag()).body?.erro?.codigo === 'PENDENCIAS_PREOP');
+  const pend = (item: string, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/surgical-queue/${FID}/checklist`, { item, feito: true, ...b });
+  check('autorização sem número → 422', (await pend('autorizacao')).body?.erro?.codigo === 'REFERENCIA_OBRIGATORIA');
+  for (const it of ['exames', 'risco_cirurgico', 'consentimento']) await pend(it);
+  const pr = await pend('autorizacao', { referencia: 'AUT-FCR-1' });
+  check('pendências resolvidas: pronto', pr.body?.pronto === true && pr.body.pendencias.find((p: any) => p.item === 'autorizacao')?.referencia === 'AUT-FCR-1', pr.body?.pendencias);
+  const sc = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', data_inicio: weekday(25), data_fim: weekday(30), limite: 1 })).body?.resultados?.[0]?.slots?.[0];
+  check('horário de outro procedimento → 422', (await ag({ slot_token: sc?.slot_token })).body?.erro?.codigo === 'PROCEDIMENTO_DIFERENTE');
+  const a1 = await ag();
+  check('agendada pela fila, depois do prazo', a1.status === 200 && a1.body?.situacao === 'agendada' && !!a1.body.agendamento?.protocolo
+    && a1.body.alertas.some((x: string) => /^Agendada \d+ dia\(s\) depois do prazo$/.test(x)), a1.body?.erro ?? a1.body?.alertas);
+  check('agendar de novo → 409; retirar agendada → 409', (await ag()).body?.erro?.codigo === 'JA_AGENDADA'
+    && (await call('recepcao', 'POST', `/api/v1/surgical-queue/${FID}/remove`, { motivo: 'Paciente desistiu' })).body?.erro?.codigo === 'AGENDADA_NA_AGENDA');
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${a1.body?.agendamento?.id}/cancel`, { motivo: 'Sala interditada' });
+  const v2 = (await call('recepcao', 'GET', `/api/v1/surgical-queue/${FID}`)).body;
+  check('agendamento cancelado: a reagendar', v2?.situacao === 'a_reagendar' && v2.alertas.includes(`Agendamento ${a1.body?.agendamento?.protocolo} cancelado: reagendar`), v2?.alertas);
+  const rc = await call('recepcao', 'POST', `/api/v1/surgical-queue/${FID}/priority`, { prioridade: 'urgencia', motivo: 'Sangramento tumoral' });
+  check('reclassificada para urgência: prazo de 7 dias', rc.body?.prioridade === 'urgencia' && rc.body.prazo_dias === 7, rc.body);
+  const e = await call('recepcao', 'POST', '/api/v1/surgical-queue', { prontuario: PB, procedimento: '30602238-MAST', prioridade: 'eletiva', data_indicacao: hj });
+  const rt = await call('recepcao', 'POST', `/api/v1/surgical-queue/${e.body?.id}/remove`, { motivo: 'Operado em outro serviço' });
+  check('eletiva: 180 dias; retirada; retirar de novo → 409', e.body?.prazo_dias === 180 && rt.body?.situacao === 'removido'
+    && (await call('recepcao', 'POST', `/api/v1/surgical-queue/${e.body?.id}/remove`, { motivo: 'De novo agora' })).body?.erro?.codigo === 'RETIRADO_DA_FILA', rt.body);
+  const pn = (await call('faturamento', 'GET', '/api/v1/surgical-queue')).body;
+  const pp = (await call('recepcao', 'GET', `/api/v1/surgical-queue/patient?prontuario=${PB}`)).body;
+  check('painel: a urgência a reagendar na frente; retirada fora; paciente com o histórico', pn?.itens?.[0]?.id === FID && !pn.itens.some((i: any) => i.id === e.body?.id)
+    && pn.contagem.a_reagendar >= 1 && pp?.itens?.[0]?.situacao === 'removido', [pn?.itens?.slice(0, 2).map((i: any) => [i.codigo, i.situacao]), pn?.contagem]);
+  const trava = await tentarAlterar([`UPDATE surgical_queue SET procedure_id = '70000000-0000-4000-8000-000000000001' WHERE id = '${FID}'`,
+    `UPDATE surgical_queue SET status = 'aguardando', removed_at = NULL, removed_by = NULL, remove_reason = NULL WHERE id = '${e.body?.id}'`]);
+  check('o banco trava o procedimento e a retirada', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'surgical_queue'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['surgical_queue']);
+  check('auditoria (inclusão, pendência, agendamento, reclassificação, retirada) e isolamento (RLS)', ['inclusao', 'pendencia', 'agendamento', 'reclassificacao', 'retirada']
+    .every((x) => aud.includes(`surgical_queue:${x}`)) && rls === 0, { aud, rls });
+}
+
+async function secaoCotas(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001', UNIMED = '50000000-0000-4000-8000-000000000002', PART = '50000000-0000-4000-8000-000000000001';
+  section('98zzzm. Cotas de vagas por convênio: reserva por dia, busca sem o dia lotado, 409 no agendamento e desativação');
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6024), nome: 'Paciente Cota Particular 1' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6025), nome: 'Paciente Cota Particular 2' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6026), nome: 'Paciente Cota Unimed', convenio_id: UNIMED, plano_id: '51000000-0000-4000-8000-000000000001' });
+  const DIA = weekday(47);
+  const dow = new Date(DIA + 'T12:00:00Z').getUTCDay();
+  const livres = async (n: number, extra: Record<string, unknown> = {}) => (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    cpf: newPatient(n).cpf, data_inicio: DIA, data_fim: DIA, limite: 50, max_por_dia: 50, ...extra })).body?.resultados?.[0];
+  const L0 = (await livres(6024))?.slots ?? [];
+  const N = semSobrepor(L0).length;
+  const ct = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/schedule-quotas',
+    { profissional_id: ANA, procedimento: '10101012-ONC1', dia_semana: dow, categoria: 'convenio', convenio_id: UNIMED, vagas: N - 1, liberar_dias_antes: 2, ...b });
+  check('recepção não cria cota → 403; convênio sem id → 400; particular como convênio → 422', N >= 3 && (await ct({}, 'recepcao')).status === 403
+    && (await ct({ convenio_id: undefined })).status === 400 && (await ct({ convenio_id: PART })).body?.erro?.codigo === 'CONVENIO_INVALIDO', N);
+  const c = await ct({ observacao: 'Contrato Unimed: 1 dia por semana' });
+  check(`cota de ${N - 1} vagas para a Unimed no dia da semana; repetida → 409`, c.status === 201 && c.body?.categoria_nome === 'Unimed' && c.body.vagas === N - 1
+    && (await ct({})).body?.erro?.codigo === 'COTA_EXISTENTE', c.body);
+  const L1 = await livres(6024);
+  check('particular ainda vê o dia (sobra 1 vaga fora da cota)', (L1?.slots ?? []).length === L0.length && !L1?.cotas, L1?.cotas);
+  const b1 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: L1?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(6024).cpf }, aceita_particular: true });
+  const L2 = await livres(6025);
+  const b2 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: semSobrepor(L1?.slots ?? [])[1]?.slot_token, paciente: { cpf: newPatient(6025).cpf }, aceita_particular: true });
+  check('ocupada a sobra: o outro particular não vê o dia e o agendamento → 409 COTA_RESERVADA', b1.status === 201 && (L2?.slots ?? []).length === 0
+    && L2?.cotas?.[0]?.includes('vagas reservadas (Unimed)') && b2.body?.erro?.codigo === 'COTA_RESERVADA', [b1.body?.erro, L2?.cotas, b2.body?.erro]);
+  const L3 = await livres(6026);
+  const b3 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: L3?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(6026).cpf } });
+  check('Unimed vê e agenda na cota', semSobrepor(L3?.slots ?? []).length === N - 1 && b3.status === 201, [L3?.slots?.length, b3.body?.erro]);
+  const enc = await call('recepcao', 'POST', '/api/v1/appointments', { procedimento_id: '70000000-0000-4000-8000-000000000001', inicio: semSobrepor(L1?.slots ?? [])[1]?.inicio,
+    profissional_id: ANA, sala_id: (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [b1.body?.id]))[0]?.room_id, subtipo: 'encaixe',
+    encaixe_motivo: 'Dor descontrolada', paciente: { cpf: newPatient(6025).cpf }, aceita_particular: true });
+  check('o encaixe não é barrado pela cota', enc.status === 201, enc.body?.erro);
+  const pn = (await call('faturamento', 'GET', '/api/v1/schedule-quotas')).body;
+  check('painel com a cota', pn?.cotas?.some((x: any) => x.id === c.body?.id) && pn.contagem.cotas >= 1, pn?.contagem);
+  const dv = await call('admin', 'POST', `/api/v1/schedule-quotas/${c.body?.id}/deactivate`, {});
+  const b4 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await livres(6025))?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(6025).cpf }, aceita_particular: true });
+  check('desativada: o particular agenda; desativar de novo → 409', dv.body?.ativa === false && b4.status === 201
+    && (await call('admin', 'POST', `/api/v1/schedule-quotas/${c.body?.id}/deactivate`, {})).status === 409, b4.body?.erro);
+  const trava = await tentarAlterar([`UPDATE schedule_quotas SET slots = 1 WHERE id = '${c.body?.id}'`,
+    `UPDATE schedule_quotas SET active = true, deactivated_at = NULL, deactivated_by = NULL WHERE id = '${c.body?.id}'`]);
+  check('o banco trava a cota', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'schedule_quota'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['schedule_quotas']);
+  check('auditoria (criação, desativação) e isolamento (RLS)', aud.includes('schedule_quota:criacao') && aud.includes('schedule_quota:desativacao') && rls === 0, { aud, rls });
+}
+
+async function secaoRecorrente(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  const diaL = (x: string | Date) => new Date(x).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const dowL = (x: string | Date) => new Date(diaL(x) + 'T12:00:00Z').getUTCDay();
+  section('98zzzn. Agendamento recorrente: série de sessões em dias fixos, alteração de dias e horário, encerramento');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6027), nome: 'Paciente Série Psico' });
+  const PA = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  const DI = weekday(50, [1]);
+  const se = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/appointment-series',
+    { prontuario: PA, procedimento: '50000144-PSI', dias_semana: [1, 3], horario: '10:00', data_inicio: DI, sessoes: 4, aceita_particular: true, ...b });
+  check('faturamento → 403; cirurgia → 422; início no passado → 422', (await se({}, 'faturamento')).status === 403
+    && (await se({ procedimento: '30602238-MAST' })).body?.erro?.codigo === 'PROCEDIMENTO_INVALIDO' && (await se({ data_inicio: addD(hj, -1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const s = await se({});
+  const SID = s.body?.id;
+  const ativas = (b: any) => (b?.agendamentos ?? []).filter((a: any) => !['cancelado', 'reagendado'].includes(a.status));
+  const v1 = ativas(s.body);
+  check('série SER: 4 sessões às segundas e quartas, perto das 10h', s.status === 201 && /^SER-\d{4}-\d{6}$/.test(s.body?.codigo) && v1.length === 4
+    && v1.map((a: any) => a.sessao).join() === '1,2,3,4' && v1.every((a: any) => [1, 3].includes(dowL(a.inicio))) && diaL(v1[0].inicio) === DI
+    && s.body.dias_semana_nome === 'seg, qua', v1.map((a: any) => [a.sessao, diaL(a.inicio), a.status]));
+  check('outra série ativa no mesmo procedimento → 409', (await se({})).body?.erro?.codigo === 'SERIE_ATIVA');
+  const de = diaL(v1[2].inicio);
+  const al = await call('recepcao', 'POST', `/api/v1/appointment-series/${SID}/change`, { a_partir_de: de, dias_semana: [5], horario: '09:00', motivo: 'Paciente mudou o horário de trabalho' });
+  const v2 = ativas(al.body);
+  check('alterada a partir da 3ª: sessões 3 e 4 às sextas; as antigas reagendadas', al.status === 200 && v2.length === 4 && v2.slice(2).every((a: any) => dowL(a.inicio) === 5)
+    && v2.map((a: any) => a.sessao).join() === '1,2,3,4' && (al.body?.agendamentos ?? []).filter((a: any) => a.status === 'reagendado').length === 2
+    && al.body.dias_semana_nome === 'sex', v2.map((a: any) => [a.sessao, diaL(a.inicio)]));
+  const pn = (await call('faturamento', 'GET', '/api/v1/appointment-series')).body;
+  check('painel com a série e a próxima sessão', pn?.series?.some((x: any) => x.id === SID && x.proxima?.sessao === 1) && pn.contagem.sessoes_pendentes >= 4, pn?.contagem);
+  const en = await call('recepcao', 'POST', `/api/v1/appointment-series/${SID}/close`, { motivo: 'Alta da psico-oncologia' });
+  check('encerrada: sessões futuras canceladas; encerrar ou alterar de novo → 409', en.body?.status === 'encerrada' && en.body.contagem.pendentes === 0
+    && (await call('recepcao', 'POST', `/api/v1/appointment-series/${SID}/close`, { motivo: 'De novo agora' })).status === 409
+    && (await call('recepcao', 'POST', `/api/v1/appointment-series/${SID}/change`, { a_partir_de: de, dias_semana: [1], horario: '09:00', motivo: 'De novo agora' })).body?.erro?.codigo === 'SERIE_ENCERRADA', en.body?.contagem);
+  const pp = (await call('recepcao', 'GET', `/api/v1/appointment-series/patient?prontuario=${PA}`)).body;
+  check('histórico do paciente', pp?.series?.[0]?.id === SID, pp?.series?.length);
+  const trava = await tentarAlterar([`UPDATE appointment_series SET sessions = 10 WHERE id = '${SID}'`, `UPDATE appointment_series SET status = 'ativa', closed_at = NULL, closed_by = NULL, close_reason = NULL WHERE id = '${SID}'`]);
+  check('o banco trava a série', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'appointment_series'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['appointment_series']);
+  check('auditoria (criação, alteração, encerramento) e isolamento (RLS)', ['criacao', 'alteracao', 'encerramento'].every((x) => aud.includes(`appointment_series:${x}`)) && rls === 0, { aud, rls });
+}
+
+async function secaoOverbooking(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001', T1 = '10000000-0000-4000-8000-000000000001', US = '70000000-0000-4000-8000-000000000013';
+  section('98zzzo. Overbooking pelo risco de falta: regra do profissional, candidatos de alto risco, limite por turno e resultado');
+  const ids: Record<number, string> = {};
+  for (const n of [6028, 6029, 6030, 6031]) ids[n] = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(n), nome: `Paciente Overbooking ${n}` })).body?.id;
+  const DIA = weekday(55);
+  const sl = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA, data_inicio: DIA, data_fim: DIA, limite: 20, max_por_dia: 20 })).body?.resultados?.[0]?.slots ?? [];
+  const manha = semSobrepor(sl).filter((s: any) => Number(new Date(s.inicio).toLocaleTimeString('sv-SE', { timeZone: 'America/Sao_Paulo', hour: '2-digit' })) < 12);
+  const book = (n: number, s: any) => call('recepcao', 'POST', '/api/v1/appointments', { slot_token: s?.slot_token, paciente: { cpf: newPatient(n).cpf }, aceita_particular: true });
+  const r1 = await book(6028, manha[0]), r2 = await book(6029, manha[1]), r3 = await book(6031, manha[2]);
+  const room = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [r1.body?.id]))[0]?.room_id;
+  // histórico: 2 faltas de cada paciente de alto risco e 60% de faltas da Dra. Ana nos últimos 90 dias
+  for (const [pac, ini] of [[ids[6028], '-41 days 3 hours 7 minutes'], [ids[6028], '-97 days 2 hours 11 minutes'], [ids[6031], '-43 days 3 hours 9 minutes'], [ids[6031], '-99 days 2 hours 19 minutes']])
+    await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by, created_at)
+              VALUES ($1, next_protocol(), 'exame', 'exame', 'faltou', $2, $3, $4, now() + $5::interval, now() + $5::interval + interval '20 minutes', 'recepcao', 'e2e', now() + $5::interval - interval '7 days')`,
+      [T1, pac, US, room, ini]);
+  for (const [st, d] of [['faltou', 11], ['faltou', 12], ['faltou', 13], ['realizado', 14], ['realizado', 15]])
+    await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by, created_at)
+              VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, '70000000-0000-4000-8000-000000000002', $4, $5,
+                      now() - ($6 || ' days')::interval + interval '17 minutes', now() - ($6 || ' days')::interval + interval '37 minutes', 'recepcao', 'e2e', now() - interval '120 days')`,
+      [T1, st, ids[6030], ANA, room, String(d)]);
+  const rg = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/overbooking/rules', { profissional_id: ANA, max_por_turno: 1, escore_minimo: 4, taxa_falta_minima: 20, ...b });
+  check('recepção não cria regra → 403', r1.status === 201 && r2.status === 201 && r3.status === 201 && (await rg({}, 'recepcao')).status === 403, [r1.body?.erro, r2.body?.erro, r3.body?.erro]);
+  const R = await rg({});
+  check('regra criada; outra ativa → 409', R.status === 201 && R.body?.max_por_turno === 1 && (await rg({})).body?.erro?.codigo === 'REGRA_ATIVA', R.body);
+  const sg = (await call('faturamento', 'GET', `/api/v1/overbooking?data=${DIA}`)).body;
+  const pf = sg?.profissionais?.find((p: any) => p.regra.profissional.id === ANA);
+  const cand = pf?.candidatos ?? [];
+  check('Dra. Ana elegível (faltas acima de 20%); candidatos de alto risco, sem o de baixo risco', pf?.elegivel && pf.taxa_falta.pct >= 20
+    && cand.some((c: any) => c.id === r1.body?.id && c.risco.pontos === 7 && c.disponivel) && !cand.some((c: any) => c.id === r2.body?.id), [pf?.taxa_falta, cand.map((c: any) => [c.protocolo, c.risco.pontos])]);
+  const PRO = async (n: number) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [ids[n]]))[0]?.medical_record;
+  const obx = async (ref: string, n: number) => call('recepcao', 'POST', '/api/v1/overbooking', { referencia_id: ref, paciente: { prontuario: await PRO(n) }, aceita_particular: true });
+  check('referência de baixo risco → 422', (await obx(r2.body?.id, 6030)).body?.erro?.codigo === 'RISCO_BAIXO');
+  const o1 = await obx(r1.body?.id, 6030);
+  const ex = (await q1(`SELECT subtype, start_at, professional_id FROM appointments WHERE id = $1`, [o1.body?.agendamento?.id]))[0];
+  check('overbooking: encaixe no horário da referência', o1.status === 201 && o1.body?.turno === 'manha' && ex?.subtype === 'encaixe'
+    && new Date(ex.start_at).toISOString() === new Date(manha[0].inicio).toISOString(), o1.body?.erro ?? o1.body);
+  check('mesma referência → 409; outra no mesmo turno → 409 (limite 1)', (await obx(r1.body?.id, 6029)).body?.erro?.codigo === 'REFERENCIA_JA_USADA'
+    && (await obx(r3.body?.id, 6029)).body?.erro?.codigo === 'LIMITE_DO_TURNO');
+  await call('recepcao', 'POST', `/api/v1/confirmations/${r3.body?.id}/calls`, { resultado: 'confirmado' });
+  check('referência confirmada → 409', (await obx(r3.body?.id, 6029)).body?.erro?.codigo === 'REFERENCIA_CONFIRMADA');
+  const pn = (await call('recepcao', 'GET', `/api/v1/overbooking?data=${DIA}`)).body;
+  check('painel: turno da manhã esgotado e o overbooking no histórico', pn?.profissionais?.find((p: any) => p.regra.id === R.body?.id)?.turnos?.manha?.usados === 1
+    && pn.historico.some((h: any) => h.id === o1.body?.id && h.resultado === 'pendente'), pn?.contagem);
+  const dv = await call('admin', 'POST', `/api/v1/overbooking/rules/${R.body?.id}/deactivate`, {});
+  check('regra desativada: overbooking → 422 SEM_REGRA', dv.body?.ativa === false && (await obx(r1.body?.id, 6029)).body?.erro?.codigo === 'SEM_REGRA');
+  const trava = await tentarAlterar([`UPDATE overbooking_rules SET max_per_shift = 5 WHERE id = '${R.body?.id}'`, `UPDATE overbooking_bookings SET anchor_risk = 0 WHERE id = '${o1.body?.id}'`]);
+  check('o banco trava a regra e o overbooking', trava.every((x) => /não pode ser alterad|permission denied/.test(x)), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity LIKE 'overbooking%'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['overbooking_rules', 'overbooking_bookings']);
+  check('auditoria (regra, desativação, encaixe) e isolamento (RLS)', ['overbooking_rule:criacao', 'overbooking_rule:desativacao', 'overbooking_booking:encaixe'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

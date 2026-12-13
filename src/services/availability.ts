@@ -8,6 +8,7 @@ import { getPreparo, getProcedure, getProtocol, occupancyMinutes, resolveSpecial
 import { evaluateCoverage } from './financial.js';
 import { diaLocal, evaluate, requirements, usoDaCota, type Requirement } from './inventory.js';
 import { findPatients } from './patients.js';
+import * as cotas from './cotas.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -163,10 +164,14 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, q.data_fim);
     if (skipDays.length)
       estoque.alertas.push(`Sem estoque de item crítico (lote vencido ou cota diária esgotada) em ${skipDays.length} dia(s): ${skipDays.slice(0, 10).join(', ')}${skipDays.length > 10 ? '…' : ''}`);
-    const slots = hardBlock ? [] : await findSlots(db, ctx, {
+    const brutos = hardBlock ? [] : await findSlots(db, ctx, {
       procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: q.data_fim,
       periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays,
     });
+    // Cotas de vagas por convênio (ADR-146): some o dia em que as vagas restantes são de outra categoria.
+    const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, p.default_subtype),
+      livres: async (pf, dia) => cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId: pf, from: dia, to: dia, limit: 500, perDay: 500 })) });
+    const slots = cota.slots;
 
     resultados.push({
       procedimento: { id: p.id, codigo: p.code, nome: p.name, tipo: p.appointment_type },
@@ -176,6 +181,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       bloqueios,
       cobertura: { ...cobertura, bloqueios: undefined },
       estoque: { status: estoque.status, alertas: estoque.alertas },
+      cotas: cota.avisos.length ? cota.avisos : undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',
       preparo: await getPreparo(db, p.preparo_id),
       sugestao: slots.length === 0 && !bloqueios.some((b) => b.codigo === 'REQUER_ATENDIMENTO_HUMANO')

@@ -26,7 +26,7 @@ export const ligacaoSchema = z.object({
   observacao: z.string().trim().max(500).optional(),
 }).strict();
 
-const SQL = `SELECT a.id, a.protocol, a.start_at, a.status, a.type, a.subtype, a.created_at, a.patient_id, p.name AS paciente, p.medical_record,
+export const SQL = `SELECT a.id, a.protocol, a.start_at, a.status, a.type, a.subtype, a.created_at, a.patient_id, p.name AS paciente, p.medical_record,
        pr.name AS procedimento, pf.name AS profissional,
        (SELECT count(*) FROM appointments x WHERE x.patient_id = a.patient_id AND x.status = 'faltou' AND x.start_at > now() - interval '365 days')::int AS faltas,
        (SELECT count(*) FROM appointments x WHERE x.patient_id = a.patient_id AND x.status IN ('realizado','faltou') AND x.start_at > now() - interval '365 days')::int AS passados,

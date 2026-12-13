@@ -12,6 +12,8 @@ import { diaLocal, requirements, reserve, settle, settlePorAgendamento } from '.
 import { enqueue } from './outbox.js';
 import { resolvePatient, findPatients } from './patients.js';
 import { notifyWaitlist } from './waitlist.js';
+import { findSlots } from './availability.js';
+import * as cotas from './cotas.js';
 
 // =====================================================================================
 // Schemas
@@ -135,6 +137,10 @@ async function resolveSlot(db: Db, ctx: Ctx, b: CreateAppointmentInput, memo?: M
            equipmentId, chairId, bedId: null, viaToken: false };
 }
 
+/** Vagas livres do procedimento com o profissional no dia (para as cotas). */
+export const livresDe = (db: Db, ctx: Ctx, p: Procedure) => async (professionalId: string, dia: string) =>
+  cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId, from: dia, to: dia, limit: 500, perDay: 500 }));
+
 /** Lock pessimista nos recursos, sempre na mesma ordem (evita deadlock entre transações concorrentes). */
 async function lockResources(db: Db, s: { professionalId: string | null; roomId: string; equipmentId: string | null; chairId: string | null }) {
   if (s.professionalId) await db.query(`SELECT id FROM professionals WHERE id = $1 FOR UPDATE`, [s.professionalId]);
@@ -212,6 +218,10 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     const first = cov.bloqueios[0];
     throw new AppError(422, first.codigo, first.mensagem, { cobertura: cov });
   }
+  // Cotas de vagas por convênio (ADR-146): o encaixe não ocupa vaga da grade.
+  if (!isEncaixe && p.appointment_type === 'consulta' && slot.professionalId)
+    await cotas.verificar(db, ctx, { procedure: p, professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId,
+      perfil: await cotas.perfil(db, cov, subtype), livres: livresDe(db, ctx, p) });
   if (ctx.settings.block_on_financial_pendency) {
     const pend = await umaVez(memo, `pendencia:${patient.id}`, () => financialPendency(db, patient.id));
     if (pend.quantidade > 0)

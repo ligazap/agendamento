@@ -102,6 +102,10 @@ import * as cqt from '../services/ciclosQt.js';
 import * as rml from '../services/remarcacaoLote.js';
 import * as cnf from '../services/confirmacao.js';
 import * as trp from '../services/transporte.js';
+import * as fcr from '../services/filaCirurgica.js';
+import * as cta from '../services/cotas.js';
+import * as ser from '../services/recorrente.js';
+import * as ovb from '../services/overbooking.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2908,6 +2912,102 @@ api.post('/transports/:id/move', allow('recepcao', 'admin'), h(async (req, res) 
   const id = uuidParam(req);
   const b = trp.transferirSchema.parse(req.body);
   res.json(await tx(req, (db) => trp.transferir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- fila cirúrgica (ADR-145)
+api.get('/surgical-queue', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => fcr.painel(db, req.ctx)));
+}));
+api.get('/surgical-queue/patient', allow(...STAFF), h(async (req, res) => {
+  const q = fcr.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => fcr.doPaciente(db, req.ctx, q)));
+}));
+api.get('/surgical-queue/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => fcr.ver(db, req.ctx, id)));
+}));
+api.post('/surgical-queue', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = fcr.itemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fcr.incluir(db, req.ctx, b)));
+}));
+api.post('/surgical-queue/:id/checklist', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fcr.pendenciaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fcr.pendencia(db, req.ctx, id, b)));
+}));
+api.post('/surgical-queue/:id/priority', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fcr.prioridadeSchema.parse(req.body);
+  res.json(await tx(req, (db) => fcr.reclassificar(db, req.ctx, id, b)));
+}));
+api.post('/surgical-queue/:id/schedule', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fcr.agendarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fcr.agendar(db, req.ctx, id, b)));
+}));
+api.post('/surgical-queue/:id/remove', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fcr.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fcr.retirar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cotas de vagas por convênio (ADR-146)
+api.get('/schedule-quotas', allow(...STAFF), h(async (req, res) => {
+  const dias = req.query.dias ? Number(req.query.dias) : undefined;
+  res.json(await tx(req, (db) => cta.painel(db, req.ctx, { dias })));
+}));
+api.post('/schedule-quotas', allow('admin'), h(async (req, res) => {
+  const b = cta.cotaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cta.criar(db, req.ctx, b)));
+}));
+api.post('/schedule-quotas/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cta.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- agendamento recorrente (ADR-147)
+api.get('/appointment-series', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ser.painel(db)));
+}));
+api.get('/appointment-series/patient', allow(...STAFF), h(async (req, res) => {
+  const q = ser.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => ser.doPaciente(db, q)));
+}));
+api.get('/appointment-series/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ser.ver(db, id)));
+}));
+api.post('/appointment-series', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = ser.serieSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ser.criar(db, req.ctx, b)));
+}));
+api.post('/appointment-series/:id/change', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ser.alterarSchema.parse(req.body);
+  res.json(await tx(req, (db) => ser.alterar(db, req.ctx, id, b)));
+}));
+api.post('/appointment-series/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ser.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ser.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- overbooking pelo risco de falta (ADR-148)
+api.get('/overbooking', allow(...STAFF), h(async (req, res) => {
+  const q = ovb.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ovb.painel(db, req.ctx, q)));
+}));
+api.post('/overbooking/rules', allow('admin'), h(async (req, res) => {
+  const b = ovb.regraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ovb.criarRegra(db, req.ctx, b)));
+}));
+api.post('/overbooking/rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ovb.desativarRegra(db, req.ctx, id)));
+}));
+api.post('/overbooking', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = ovb.encaixeSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ovb.encaixar(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
