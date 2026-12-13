@@ -23,6 +23,9 @@ import { estudoDoPaciente } from './pesquisaClinica.js';
 import { alertaGenetico } from './oncogenetica.js';
 import { dorDoPaciente } from './dorOncologica.js';
 import { distressDoPaciente } from './distress.js';
+import { navegacaoDoPaciente } from './navegacao.js';
+import { fertilidadeDoPaciente } from './oncofertilidade.js';
+import { vigenteDoPaciente as sobrevivenciaDoPaciente } from './sobrevivencia.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -250,6 +253,9 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const genetica = await alertaGenetico(db, patientId);
   const dorAtual = await dorDoPaciente(db, patientId);
   const distressAtual = await distressDoPaciente(db, patientId);
+  const navegacao = await navegacaoDoPaciente(db, ctx, patientId);
+  const oncofertilidade = await fertilidadeDoPaciente(db, ctx, patientId);
+  const sobrevivencia = await sobrevivenciaDoPaciente(db, ctx, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -272,6 +278,9 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     oncogenetica: genetica,
     dor: dorAtual,
     distress: distressAtual,
+    navegacao,
+    oncofertilidade,
+    sobrevivencia,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -372,6 +381,16 @@ const TIMELINE_SQL = `
     UNION ALL
     SELECT dr.created_at, 'distress', 'Encaminhamento psicossocial · ' || replace(dr.service, '_', ' ') || CASE WHEN dr.urgent THEN ' (urgente)' ELSE '' END, NULL, dr.status, dr.outcome
       FROM distress_referrals dr WHERE dr.patient_id = $1    UNION ALL
+    SELECT nc.opened_at, 'navegacao', 'Navegação aberta · ' || nc.site, nc.code, nc.status, nc.close_reason FROM navigation_cases nc WHERE nc.patient_id = $1
+    UNION ALL
+    SELECT ne.recorded_at, 'navegacao', CASE ne.kind WHEN 'marco' THEN 'Marco: ' || ne.milestone || ' em ' || to_char(ne.milestone_on, 'DD/MM/YYYY')
+             WHEN 'barreira' THEN 'Barreira: ' || ne.barrier WHEN 'resolucao' THEN 'Barreira resolvida' ELSE 'Contato (' || ne.channel || ')' END, nc.code, NULL, ne.summary
+      FROM navigation_events ne JOIN navigation_cases nc ON nc.id = ne.case_id WHERE nc.patient_id = $1    UNION ALL
+    SELECT fc.created_at, 'oncofertilidade', 'Oncofertilidade · risco ' || fc.risk || ' · ' || fc.treatment_plan
+             || coalesce(' · ' || replace(fc.decision, '_', ' '), '') || coalesce(' · ' || replace(fc.method, '_', ' '), ''), fc.code, fc.status, fc.not_done_reason
+      FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
+    SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
+           CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 

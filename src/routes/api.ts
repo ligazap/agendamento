@@ -75,6 +75,9 @@ import * as pqc from '../services/pesquisaClinica.js';
 import * as ogn from '../services/oncogenetica.js';
 import * as dor from '../services/dorOncologica.js';
 import * as dt from '../services/distress.js';
+import * as nav from '../services/navegacao.js';
+import * as fer from '../services/oncofertilidade.js';
+import * as sob from '../services/sobrevivencia.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2040,7 +2043,7 @@ api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
 // ---------------------------------------------------------------- distress psicossocial (ADR-117)
 const DT = ['recepcao', 'farmacia', 'admin'] as const;
 api.get('/distress', allow(...STAFF), h(async (req, res) => {
-  res.json(await tx(req, (db) => dt.fila(db)));
+  res.json(await tx(req, (db) => dt.fila(db, req.ctx)));
 }));
 api.get('/distress/patient', allow(...STAFF), h(async (req, res) => {
   const q = dt.pacienteSchema.parse(req.query);
@@ -2064,6 +2067,109 @@ api.post('/distress/referrals/:id/decline', allow(...DT), h(async (req, res) => 
   const id = uuidParam(req);
   const b = dt.recusaSchema.parse(req.body);
   res.json(await tx(req, (db) => dt.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- navegação do paciente (ADR-118)
+const NAV = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/navigation', allow(...STAFF), h(async (req, res) => {
+  const q = nav.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => nav.listar(db, req.ctx, q)));
+}));
+api.get('/navigation/patient', allow(...STAFF), h(async (req, res) => {
+  const q = nav.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => nav.doPaciente(db, req.ctx, q)));
+}));
+api.get('/navigation/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => nav.ver(db, req.ctx, id)));
+}));
+api.post('/navigation', allow(...NAV), h(async (req, res) => {
+  const b = nav.aberturaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => nav.abrir(db, req.ctx, b)));
+}));
+api.post('/navigation/:id/milestones', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.marcoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarMarco(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/contacts', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.contatoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarContato(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/barriers', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.barreiraSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarBarreira(db, req.ctx, id, b)));
+}));
+api.post('/navigation-barriers/:id/resolve', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.resolucaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.resolverBarreira(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/close', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- oncofertilidade (ADR-119)
+const FER = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/fertility', allow(...STAFF), h(async (req, res) => {
+  const q = fer.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fer.listar(db, req.ctx, q)));
+}));
+api.get('/fertility/patient', allow(...STAFF), h(async (req, res) => {
+  const q = fer.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => fer.doPaciente(db, req.ctx, q)));
+}));
+api.post('/fertility', allow(...FER), h(async (req, res) => {
+  const b = fer.aberturaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fer.abrir(db, req.ctx, b)));
+}));
+api.post('/fertility/:id/counseling', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.aconselhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.aconselhar(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/refer', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.encaminhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/preservation', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.preservacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.registrarPreservacao(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/not-done', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.naoRealizadaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.naoRealizada(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- plano de sobrevivência (ADR-120)
+api.get('/survivorship', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sob.listar(db, req.ctx)));
+}));
+api.get('/survivorship/late-effects', allow(...STAFF), h(async (req, res) => {
+  const q = sob.efeitosSchema.parse(req.query);
+  const ag = q.agentes.split(',').map((x) => x.trim()).filter(Boolean);
+  const invalidos = ag.filter((a) => !(a in sob.AGENTES));
+  if (invalidos.length) throw new AppError(400, 'AGENTE_INVALIDO', `Agente desconhecido: ${invalidos.join(', ')}`);
+  res.json({ efeitos: sob.efeitosTardios(ag as (keyof typeof sob.AGENTES)[]) });
+}));
+api.get('/survivorship/patient', allow(...STAFF), h(async (req, res) => {
+  const q = sob.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => sob.doPaciente(db, req.ctx, q)));
+}));
+api.get('/survivorship/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sob.ver(db, req.ctx, id)));
+}));
+api.post('/survivorship', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = sob.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sob.emitir(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

@@ -114,7 +114,7 @@ function triView(t: any, encs: any[] = []) {
 }
 
 /** Fila: triagens significativas a revisar (autolesão primeiro), encaminhamentos pendentes (urgentes primeiro) e indicadores de 30 dias. */
-export async function fila(db: Db) {
+export async function fila(db: Db, ctx: Ctx) {
   const [{ rows: rv }, { rows: es }, { rows: [i] }] = await Promise.all([
     db.query(`${T_SQL} WHERE t.significant AND t.reviewed_at IS NULL ORDER BY t.self_harm DESC, t.score DESC, t.screened_at LIMIT 200`),
     db.query(`${E_SQL} WHERE e.status = 'pendente' ORDER BY e.urgent DESC, e.created_at LIMIT 300`),
@@ -123,8 +123,8 @@ export async function fila(db: Db) {
              (SELECT count(*) FROM t WHERE significant AND reviewed_at IS NOT NULL)::int AS revisadas,
              (SELECT count(*) FROM t WHERE significant AND EXISTS (SELECT 1 FROM distress_referrals e WHERE e.screening_id = t.id))::int AS encaminhadas,
              (SELECT count(*) FROM t WHERE channel = 'portal')::int AS portal,
-             (SELECT round(avg(e.closed_on - (e.created_at AT TIME ZONE 'UTC')::date), 1) FROM distress_referrals e
-               WHERE e.status = 'atendido' AND e.closed_on > current_date - 30) AS dias_atendimento`),
+             (SELECT round(avg(e.closed_on - (e.created_at AT TIME ZONE $1)::date), 1) FROM distress_referrals e
+               WHERE e.status = 'atendido' AND e.closed_on > current_date - 30) AS dias_atendimento`, [ctx.timezone]),
   ]);
   const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : null);
   const revisar = rv.map((t: any) => triView(t));
@@ -169,11 +169,15 @@ export async function distressDoPaciente(db: Db, patientId: string) {
 }
 
 /** Portal: a última resposta e se já pode responder de novo. */
+/** Colunas do portal (o painel junta numa consulta só, por causa do teto de consultas): $1 = paciente. */
+export const PORTAL_SQL = `(SELECT max(screened_at) FROM distress_screenings WHERE patient_id = $1) AS distress_ultima,
+            coalesce((SELECT array_agg(service ORDER BY created_at) FROM distress_referrals WHERE patient_id = $1 AND status = 'pendente'), '{}') AS distress_pendentes`;
 export async function doPortal(db: Db, patientId: string) {
-  const { rows: [x] } = await db.query(
-    `SELECT (SELECT max(screened_at) FROM distress_screenings WHERE patient_id = $1) AS ultima,
-            coalesce((SELECT array_agg(service ORDER BY created_at) FROM distress_referrals WHERE patient_id = $1 AND status = 'pendente'), '{}') AS pendentes`, [patientId]);
-  const t = x.ultima ? { screened_at: x.ultima } : null, es = (x.pendentes as string[]).map((service) => ({ service }));
+  const { rows: [x] } = await db.query(`SELECT ${PORTAL_SQL}`, [patientId]);
+  return portalDe(x);
+}
+export function portalDe(x: { distress_ultima: Date | null; distress_pendentes: string[] }) {
+  const t = x.distress_ultima ? { screened_at: x.distress_ultima } : null, es = x.distress_pendentes.map((service) => ({ service }));
   const libera = t ? new Date(new Date(t.screened_at).getTime() + REGRAS.PORTAL_DIAS * 86_400_000) : null;
   return { ultima: t ? (t.screened_at as Date) : null, pode: !libera || libera <= new Date(), libera,
     encaminhamentos: es.map((e: any) => SERVICOS[e.service as Servico]) };
@@ -257,7 +261,7 @@ async function fechar(db: Db, ctx: Ctx, id: string, situacao: 'atendido' | 'recu
   const { rows: [e] } = await db.query(`SELECT * FROM distress_referrals WHERE id = $1 FOR UPDATE`, [id]);
   if (!e) throw notFound('Encaminhamento');
   if (e.status !== 'pendente') throw new AppError(409, 'ENCAMINHAMENTO_FECHADO', 'O encaminhamento já foi fechado');
-  if (data < new Date(e.created_at).toISOString().slice(0, 10) || data > hojeDe(ctx)) throw new AppError(422, 'DATA_INVALIDA', 'A data fica entre o encaminhamento e hoje');
+  if (data < new Date(e.created_at).toLocaleDateString('sv-SE', { timeZone: ctx.timezone }) || data > hojeDe(ctx)) throw new AppError(422, 'DATA_INVALIDA', 'A data fica entre o encaminhamento e hoje');
   await db.query(`UPDATE distress_referrals SET status = $2, closed_on = $3, outcome = $4, closed_by = $5 WHERE id = $1`, [id, situacao, data, texto, ator(ctx)]);
   await audit(db, ctx, { entity: 'distress_screening', entityId: e.screening_id, action: situacao === 'atendido' ? 'atendimento' : 'recusa',
     oldStatus: 'pendente', newStatus: situacao, diff: { encaminhamento: id, servico: e.service } });
