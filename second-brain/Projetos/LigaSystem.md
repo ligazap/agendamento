@@ -349,6 +349,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Limite diário por profissional → [[ADR-177 Limite diário por profissional]]
 - [x] Reativação de pacientes sem retorno → [[ADR-178 Reativação de pacientes sem retorno]]
 - [x] Pontualidade e duração real → [[ADR-179 Pontualidade e duração real]]
+- [x] Duplicidade por especialidade → [[ADR-180 Duplicidade por especialidade]]
+- [x] Restrição de idade e sexo → [[ADR-181 Restrição de idade e sexo]]
+- [x] Mutirão de atendimento → [[ADR-182 Mutirão de atendimento]]
+- [x] Comprovante de agendamento → [[ADR-183 Comprovante de agendamento]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

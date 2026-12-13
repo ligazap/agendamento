@@ -137,6 +137,11 @@ import * as opp from '../services/orientacoesPos.js';
 import * as ldp from '../services/limiteDiario.js';
 import * as rea from '../services/reativacao.js';
 import * as pnt from '../services/pontualidade.js';
+import * as dup from '../services/duplicidade.js';
+import * as rpx from '../services/restricaoPaciente.js';
+import * as mut from '../services/mutirao.js';
+import * as cmp from '../services/comprovante.js';
+import { resolvePatient } from '../services/patients.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3592,6 +3597,75 @@ api.get('/reactivation/results', allow('recepcao', 'admin'), h(async (req, res) 
 api.get('/punctuality', allow(...STAFF), h(async (req, res) => {
   const q = pnt.relatorioSchema.parse(req.query);
   res.json(await tx(req, (db) => pnt.relatorio(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- duplicidade por especialidade (ADR-180)
+api.get('/duplicate-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dup.lista(db)));
+}));
+api.post('/duplicate-rules', allow('admin'), h(async (req, res) => {
+  const b = dup.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dup.criar(db, req.ctx, b)));
+}));
+api.post('/duplicate-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dup.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- restrição de idade e sexo (ADR-181)
+api.get('/booking-restrictions', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rpx.lista(db)));
+}));
+api.post('/booking-restrictions', allow('admin'), h(async (req, res) => {
+  const b = rpx.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rpx.criar(db, req.ctx, b)));
+}));
+api.post('/booking-restrictions/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rpx.desativar(db, req.ctx, id)));
+}));
+const sexoPacienteSchema = rpx.sexoSchema.extend({
+  paciente: z.object({ cpf: z.string().optional(), telefone: z.string().optional(), prontuario: z.string().optional(), id: z.string().uuid().optional() }).strict(),
+});
+api.post('/patients/sex', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const b = sexoPacienteSchema.parse(req.body ?? {});
+  res.json(await tx(req, async (db) => rpx.definirSexo(db, req.ctx, (await resolvePatient(db, req.ctx, b.paciente)).id, { sexo: b.sexo })));
+}));
+
+// ---------------------------------------------------------------- mutirão de atendimento (ADR-182)
+api.get('/task-forces', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => mut.lista(db, req.ctx)));
+}));
+api.post('/task-forces', allow('admin'), h(async (req, res) => {
+  const b = mut.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => mut.criar(db, req.ctx, b)));
+}));
+api.get('/task-forces/:id/invitations', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => mut.convidados(db, req.ctx, id)));
+}));
+api.post('/task-forces/:id/invite', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = mut.convocarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => mut.convocar(db, req.ctx, id, b)));
+}));
+api.post('/task-forces/:id/cancel', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = mut.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => mut.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- comprovante de agendamento (ADR-183)
+api.post('/appointments/:id/receipt', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
+  res.status(r.ja_emitido ? 200 : 201).json(r);
+}));
+api.get('/appointments/:id/receipt/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
+  res.type('html').setHeader('Content-Disposition', `inline; filename="${r.codigo}.html"`);
+  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
