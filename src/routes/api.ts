@@ -82,6 +82,10 @@ import * as tox from '../services/toxicidade.js';
 import * as tcq from '../services/consentimentoQuimio.js';
 import * as ras from '../services/rastreamento.js';
 import * as bio from '../services/biomarcadores.js';
+import * as rct from '../services/recist.js';
+import * as mqt from '../services/manipulacaoQt.js';
+import * as msr from '../services/marcadoresSericos.js';
+import * as lnf from '../services/linfedema.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2301,6 +2305,128 @@ api.post('/biomarkers/:id/invalidate', allow('recepcao', 'farmacia', 'admin'), h
   const id = uuidParam(req);
   const b = bio.invalidarSchema.parse(req.body);
   res.json(await tx(req, (db) => bio.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- resposta RECIST (ADR-125)
+api.get('/recist', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rct.painel(db, req.ctx)));
+}));
+api.get('/recist/patient', allow(...STAFF), h(async (req, res) => {
+  const q = rct.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => rct.doPaciente(db, req.ctx, q)));
+}));
+api.get('/recist/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rct.ver(db, req.ctx, id)));
+}));
+api.post('/recist', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = rct.serieSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rct.criar(db, req.ctx, b)));
+}));
+api.post('/recist/:id/assessments', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rct.reavaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rct.reavaliar(db, req.ctx, id, b)));
+}));
+api.post('/recist/assessments/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rct.invalidarSchema.parse(req.body);
+  res.json(await tx(req, (db) => rct.invalidar(db, req.ctx, id, b)));
+}));
+api.post('/recist/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rct.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => rct.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- manipulação de quimioterapia (ADR-126)
+api.get('/compounding', allow(...STAFF), h(async (req, res) => {
+  const q = mqt.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => mqt.painel(db, req.ctx, q)));
+}));
+api.get('/compounding/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => mqt.ver(db, req.ctx, id)));
+}));
+api.get('/compounding/:id/label', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const m = await tx(req, (db) => mqt.ver(db, req.ctx, id));
+  const html = mqt.etiqueta(m, req.ctx.tenantName, req.ctx.timezone);
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="${m.codigo}.html"`);
+  res.send(html);
+}));
+api.post('/compounding', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = mqt.preparoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => mqt.preparar(db, req.ctx, b)));
+}));
+api.post('/compounding/:id/release', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = mqt.liberacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => mqt.liberar(db, req.ctx, id, b)));
+}));
+api.post('/compounding/:id/discard', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = mqt.descarteSchema.parse(req.body);
+  res.json(await tx(req, (db) => mqt.descartar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- marcadores tumorais séricos (ADR-127)
+api.get('/serum-markers', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => msr.painel(db, req.ctx)));
+}));
+api.get('/serum-markers/patient', allow(...STAFF), h(async (req, res) => {
+  const q = msr.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => msr.doPaciente(db, req.ctx, q)));
+}));
+api.post('/serum-markers', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = msr.externoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => msr.registrarExterno(db, req.ctx, b)));
+}));
+api.post('/serum-markers/review', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = msr.cienciaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => msr.registrarCiencia(db, req.ctx, b)));
+}));
+api.post('/serum-markers/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = msr.invalidarSchema.parse(req.body);
+  res.json(await tx(req, (db) => msr.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- linfedema (ADR-128)
+api.get('/lymphedema', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lnf.painel(db, req.ctx)));
+}));
+api.get('/lymphedema/patient', allow(...STAFF), h(async (req, res) => {
+  const q = lnf.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => lnf.doPaciente(db, req.ctx, q)));
+}));
+api.get('/lymphedema/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lnf.ver(db, req.ctx, id)));
+}));
+api.post('/lymphedema', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = lnf.casoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => lnf.abrir(db, req.ctx, b)));
+}));
+api.post('/lymphedema/:id/measurements', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lnf.medidaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => lnf.medir(db, req.ctx, id, b)));
+}));
+api.post('/lymphedema/measurements/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lnf.invalidarSchema.parse(req.body);
+  res.json(await tx(req, (db) => lnf.invalidar(db, req.ctx, id, b)));
+}));
+api.post('/lymphedema/:id/refer', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lnf.encaminharSchema.parse(req.body);
+  res.json(await tx(req, (db) => lnf.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/lymphedema/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lnf.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => lnf.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

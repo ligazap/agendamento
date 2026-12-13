@@ -10,6 +10,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { exigirParaAdministrar } from './manipulacaoQt.js';
 import { notificarEvento } from './segurancaPaciente.js';
 import { precaucoesAtivas } from './ccih.js';
 import { alergiasAtivas } from './prontuario.js';
@@ -161,12 +162,13 @@ export async function iniciarAdministracao(db: Db, ctx: Ctx, b: z.infer<typeof a
     `SELECT ci.drug FROM drug_administrations d JOIN chemo_prescription_items ci ON ci.id = d.prescription_item_id
       WHERE d.appointment_id = $1 AND d.status = 'em_andamento'`, [i.appointment_id]);
   if (outra) throw new AppError(409, 'OUTRA_EM_ANDAMENTO', `${outra.drug} ainda está em infusão: conclua ou interrompa antes da próxima droga`);
+  const lote = await exigirParaAdministrar(db, i.id, b.lote);
   const { rows: [d] } = await db.query(
     `INSERT INTO drug_administrations (tenant_id, appointment_id, prescription_item_id, dose_mg, batch, checklist, nurse_id, checker_id, started_by, notes)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-    [ctx.tenantId, i.appointment_id, i.id, b.dose_mg, b.lote ?? null, JSON.stringify(b.checagem), nurse.id, conf.id, ator(ctx), b.observacao ?? null]);
+    [ctx.tenantId, i.appointment_id, i.id, b.dose_mg, lote ?? null, JSON.stringify(b.checagem), nurse.id, conf.id, ator(ctx), b.observacao ?? null]);
   await audit(db, ctx, { entity: 'drug_administration', entityId: d.id, action: 'inicio', newStatus: 'em_andamento',
-                         diff: { atendimento: i.protocol, prescricao: i.presc_code, droga: i.drug, dose_mg: b.dose_mg, lote: b.lote, enfermeiro: nurse.name, conferente: conf.name } });
+                         diff: { atendimento: i.protocol, prescricao: i.presc_code, droga: i.drug, dose_mg: b.dose_mg, lote, enfermeiro: nurse.name, conferente: conf.name } });
   return admView({ ...d, droga: i.drug, enfermeiro: nurse.name, conferente: conf.name });
 }
 
