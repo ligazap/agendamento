@@ -78,6 +78,10 @@ import * as dt from '../services/distress.js';
 import * as nav from '../services/navegacao.js';
 import * as fer from '../services/oncofertilidade.js';
 import * as sob from '../services/sobrevivencia.js';
+import * as tox from '../services/toxicidade.js';
+import * as tcq from '../services/consentimentoQuimio.js';
+import * as ras from '../services/rastreamento.js';
+import * as bio from '../services/biomarcadores.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2170,6 +2174,133 @@ api.get('/survivorship/:id', allow(...STAFF), h(async (req, res) => {
 api.post('/survivorship', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
   const b = sob.planoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => sob.emitir(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- toxicidade por ciclo (ADR-121)
+api.get('/toxicity', allow(...STAFF), h(async (req, res) => {
+  const q = tox.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => tox.painel(db, req.ctx, q)));
+}));
+api.get('/toxicity/patient', allow(...STAFF), h(async (req, res) => {
+  const q = tox.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => tox.doPaciente(db, req.ctx, q)));
+}));
+api.get('/toxicity/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tox.ver(db, req.ctx, id)));
+}));
+api.post('/toxicity', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = tox.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => tox.avaliar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- consentimento para quimioterapia (ADR-122)
+const TCQ = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/chemo-consents', allow(...STAFF), h(async (req, res) => {
+  const q = tcq.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => tcq.listar(db, req.ctx, q)));
+}));
+api.get('/chemo-consents/patient', allow(...STAFF), h(async (req, res) => {
+  const q = tcq.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => tcq.doPaciente(db, req.ctx, q)));
+}));
+api.get('/chemo-consents/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tcq.ver(db, req.ctx, id)));
+}));
+api.get('/chemo-consents/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const c = await tx(req, (db) => tcq.ver(db, req.ctx, id));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="${c.codigo}.html"`);
+  res.send(tcq.paginaImpressa(c, req.ctx.tenantName, req.ctx.timezone));
+}));
+api.post('/chemo-consents', allow(...TCQ), h(async (req, res) => {
+  const b = tcq.emitirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => tcq.emitir(db, req.ctx, b, baseLink(req))));
+}));
+api.post('/chemo-consents/:id/paper-signature', allow(...TCQ), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcq.papelSchema.parse(req.body);
+  res.json(await tx(req, (db) => tcq.assinarPapel(db, req.ctx, id, b)));
+}));
+api.post('/chemo-consents/:id/revoke', allow(...TCQ), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcq.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => tcq.revogar(db, req.ctx, id, b)));
+}));
+api.post('/chemo-consents/:id/cancel', allow(...TCQ), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcq.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => tcq.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- rastreamento oncológico (ADR-123)
+const RAS = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/screening', allow(...STAFF), h(async (req, res) => {
+  const q = ras.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ras.listar(db, req.ctx, q)));
+}));
+api.get('/screening/candidates', allow(...STAFF), h(async (req, res) => {
+  const q = ras.candidatosSchema.parse(req.query);
+  res.json(await tx(req, (db) => ras.candidatos(db, req.ctx, q)));
+}));
+api.get('/screening/patient', allow(...STAFF), h(async (req, res) => {
+  const q = ras.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => ras.doPaciente(db, req.ctx, q)));
+}));
+api.get('/screening/participants/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ras.ver(db, req.ctx, id)));
+}));
+api.post('/screening/participants', allow(...RAS), h(async (req, res) => {
+  const b = ras.inscricaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ras.inscrever(db, req.ctx, b)));
+}));
+api.post('/screening/participants/:id/exams', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.exameSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ras.registrarExame(db, req.ctx, id, b)));
+}));
+api.post('/screening/participants/:id/close', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/screening/exams/:id/refer', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.encaminhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/screening/exams/:id/resolve', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.desfechoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.concluirInvestigacao(db, req.ctx, id, b)));
+}));
+api.post('/screening/invitations', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = ras.conviteSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.convidar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- biomarcadores tumorais (ADR-124)
+api.get('/biomarkers', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => bio.listar(db, req.ctx)));
+}));
+api.get('/biomarkers/catalog', allow(...STAFF), h(async (_req, res) => {
+  res.json({ biomarcadores: Object.entries(bio.CATALOGO).map(([codigo, c]) => ({ codigo, nome: c.nome, tipo: c.tipo, categorias: c.categorias?.map(([k, n]) => ({ codigo: k, nome: n })) })),
+             metodos: bio.METODOS });
+}));
+api.get('/biomarkers/patient', allow(...STAFF), h(async (req, res) => {
+  const q = bio.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => bio.doPaciente(db, req.ctx, q)));
+}));
+api.post('/biomarkers', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = bio.registroSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => bio.registrar(db, req.ctx, b)));
+}));
+api.post('/biomarkers/:id/invalidate', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = bio.invalidarSchema.parse(req.body);
+  res.json(await tx(req, (db) => bio.invalidar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

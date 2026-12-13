@@ -17,6 +17,9 @@ import { vacinaVivaRecente } from './imunizacao.js';
 import { avaliacaoNutricionalRecente } from './nutricao.js';
 import { alergiasQueCasam } from './prontuario.js';
 import { pharmaValidate } from './appointments.js';
+import { exigirParaPrescrever } from './toxicidade.js';
+import { exigirParaPrescrever as exigirConsentimento } from './consentimentoQuimio.js';
+import { alertasPrescricao as alertasBiomarcadores } from './biomarcadores.js';
 
 const UNIDADES = ['mg/m2', 'mg/kg', 'mg', 'AUC', 'UI/m2'] as const;
 export const drogaSchema = z.object({
@@ -149,6 +152,7 @@ export async function calcular(db: Db, ctx: Ctx, b: z.infer<typeof calculoSchema
       alertas.push(`Peso informado difere mais de 10% da avaliação nutricional de ${quando} (${String(nut.peso).replace('.', ',')} kg)`);
   }
   if (lab.HB && lab.HB.valor < 8) alertas.push(`Hemoglobina ${br(lab.HB.valor)} g/dL (${lab.HB.pedido}): avaliar transfusão`);
+  alertas.push(...(await alertasBiomarcadores(db, a.patient_id, drogas.map((d: any) => d.drug as string))));
   if (crcl !== null && crcl < 30) alertas.push(`Clearance de creatinina ${String(crcl).replace('.', ',')} mL/min: revisar ajuste renal das drogas`);
   const { rows: [ant] } = await db.query(
     `SELECT weight_kg, code FROM chemo_prescriptions WHERE patient_id = $1 AND status = 'validada' ORDER BY prescribed_at DESC LIMIT 1`, [a.patient_id]);
@@ -284,6 +288,9 @@ export async function prescrever(db: Db, ctx: Ctx, b: z.infer<typeof prescricaoS
       `SELECT count(*)::int AS n FROM chemo_prescriptions WHERE patient_id = $1 AND protocol_id = $2 AND status = 'validada'`, [c.paciente.id, c.protocolo.id]);
     ciclo = n.n + 1;
   }
+  await exigirConsentimento(db, c.paciente.id, c.protocolo.id, c.protocolo.codigo);
+  const tox = await exigirParaPrescrever(db, c.atendimento.id, ciclo, Object.values(b.reducoes));
+  if (tox) c.alertas.push(tox);
   const ano = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone }).slice(0, 4);
   const { rows: [k] } = await db.query(
     `INSERT INTO tenant_counters (tenant_id, name, value) VALUES ($1, $2, 1)

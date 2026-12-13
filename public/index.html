@@ -104,6 +104,10 @@
         <button data-tab="navegacao">Navegação</button>
         <button data-tab="fertilidade">Oncofertilidade</button>
         <button data-tab="sobrevivencia">Sobrevivência</button>
+        <button data-tab="toxicidade">Toxicidade</button>
+        <button data-tab="consentimento">Consentimento de QT</button>
+        <button data-tab="rastreamento">Rastreamento</button>
+        <button data-tab="biomarcadores">Biomarcadores</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1756,6 +1760,70 @@
         <div id="svResumo" class="ld-resumo"></div>
         <div id="svList"></div>
         <div id="svDetalhe"></div>
+      </section>
+
+      <section id="tab-toxicidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="txBusca" placeholder="Prontuário">
+          <button id="txVer">Ver paciente</button>
+          <select id="txDias"><option value="3">Próximos 3 dias</option><option value="7" selected>Próximos 7 dias</option><option value="14">Próximos 14 dias</option></select>
+          <button id="txRefresh">Atualizar</button>
+          <button id="txNovo" class="primary">Avaliar toxicidade</button>
+        </div>
+        <p class="muted small">Antes de cada ciclo de quimioterapia, o médico gradua os eventos adversos (CTCAE 0 a 4) e o ECOG; o hemograma é graduado sozinho. Conduta: liberar, reduzir a dose, adiar ou suspender. A partir do 2º ciclo, a prescrição de QT só sai com a avaliação liberando ou reduzindo (com a redução aplicada).</p>
+        <div id="txResumo" class="ld-resumo"></div>
+        <h3>Infusões sem avaliação (2º ciclo em diante)</h3>
+        <div id="txPend"></div>
+        <h3>Avaliações dos últimos 30 dias</h3>
+        <div id="txList"></div>
+      </section>
+
+      <section id="tab-consentimento" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cqBusca" placeholder="Prontuário">
+          <button id="cqVer">Ver paciente</button>
+          <select id="cqSituacao"><option value="todos">Todos</option><option value="pendentes">Aguardando assinatura</option><option value="assinados">Assinados</option></select>
+          <button id="cqRefresh">Atualizar</button>
+          <button id="cqNovo" class="primary">Emitir consentimento</button>
+        </div>
+        <p class="muted small">Termo gerado do protocolo (drogas, intenção, riscos de cada classe de droga, alternativas e o direito de revogar), assinado pelo link eletrônico (WhatsApp ou portal) ou em papel com testemunha. Antes do 1º ciclo, a prescrição de QT exige o consentimento assinado; revogado, impede qualquer ciclo.</p>
+        <div id="cqResumo" class="ld-resumo"></div>
+        <h3>Infusões de 1º ciclo sem consentimento assinado (14 dias)</h3>
+        <div id="cqSem"></div>
+        <h3>Consentimentos</h3>
+        <div id="cqList"></div>
+      </section>
+
+      <section id="tab-rastreamento" class="tab" hidden>
+        <div class="toolbar">
+          <select id="raPrograma"><option value="">Todos os programas</option><option value="mama">Mama</option><option value="colo">Colo do útero</option><option value="colorretal">Colorretal</option></select>
+          <select id="raSituacao"><option value="">Todas as situações</option><option value="alterado_sem_encaminhamento">Alterado sem encaminhamento</option><option value="em_investigacao">Em investigação</option><option value="atrasado">Atrasado</option><option value="nunca_rastreado">Nunca rastreado</option><option value="perda_seguimento">Perda de seguimento</option><option value="em_dia">Em dia</option></select>
+          <input id="raBusca" placeholder="Prontuário">
+          <button id="raVer">Ver paciente</button>
+          <button id="raRefresh">Atualizar</button>
+          <button id="raCandidatos">Candidatos</button>
+          <button id="raConvidar">Convocar atrasados</button>
+          <button id="raNovo" class="primary">Inscrever</button>
+        </div>
+        <p class="muted small">Mama (mulheres de 50 a 69 anos, mamografia a cada 2 anos), colo do útero (mulheres de 25 a 64, citopatológico a cada 3 anos depois de dois anuais negativos) e colorretal (50 a 75 anos, sangue oculto nas fezes anual). A classificação do exame define a próxima data; o alterado exige encaminhamento e o desfecho da investigação. A convocação sai pelo WhatsApp, sem resultado de exame.</p>
+        <div id="raResumo"></div>
+        <div id="raList"></div>
+        <div id="raDetalhe"></div>
+      </section>
+
+      <section id="tab-biomarcadores" class="tab" hidden>
+        <div class="toolbar">
+          <input id="bmBusca" placeholder="Prontuário">
+          <button id="bmVer">Ver paciente</button>
+          <button id="bmRefresh">Atualizar</button>
+          <button id="bmNovo" class="primary">Registrar biomarcador</button>
+        </div>
+        <p class="muted small">Resultado estruturado de RE, RP, HER2, Ki-67, PD-L1, TMB, EGFR, ALK, ROS1, BRAF, KRAS, NRAS, NTRK, BRCA, PIK3CA, MSI e MMR, com a origem (laudo de anatomia patológica ou laboratório externo). O sistema interpreta e mostra as terapias-alvo elegíveis e as contraindicações; a prescrição de QT avisa anti-HER2 sem HER2 positivo e anti-EGFR com KRAS/NRAS mutado.</p>
+        <div id="bmPaciente"></div>
+        <h3>Positividade em 12 meses</h3>
+        <div id="bmInd"></div>
+        <h3>Registros dos últimos 30 dias</h3>
+        <div id="bmList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
