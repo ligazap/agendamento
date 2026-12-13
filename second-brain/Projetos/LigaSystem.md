@@ -322,6 +322,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Atraso do profissional: aviso pelo WhatsApp com a nova previsão e espera na recepção → [[ADR-150 Atraso do profissional]]
 - [x] Indicadores de acesso: terceira vaga livre, ocupação, faltas, antecedência e espera → [[ADR-151 Indicadores de acesso]]
 - [x] Preferências do paciente: dias, turno e profissional na busca e na remarcação → [[ADR-152 Preferências do paciente]]
+- [x] Pedido de encaixe com decisão do médico e aviso de recusa → [[ADR-153 Pedido de encaixe]]
+- [x] Substituição de profissional no mesmo horário → [[ADR-154 Substituição de profissional]]
+- [x] Reserva temporária de vaga → [[ADR-155 Reserva temporária de vaga]]
+- [x] Calendário iCal do profissional → [[ADR-156 Calendário do profissional]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

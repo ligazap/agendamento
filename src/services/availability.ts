@@ -10,6 +10,7 @@ import { diaLocal, evaluate, requirements, usoDaCota, type Requirement } from '.
 import { findPatients } from './patients.js';
 import * as cotas from './cotas.js';
 import * as preferencias from './preferencias.js';
+import * as reservas from './reservas.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -112,7 +113,8 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
     [p.appointment_type, p.id, p.specialty_id, a.professionalId ?? null, ctx.isBot, a.from, a.to, ctx.timezone,
      dur, leadHours, a.periodo ?? null, a.patientId ?? null, p.postop_bed_kind, p.postop_days, p.exam_modality,
      a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? []]);
-  return rows;
+  // Reserva temporária de vaga (ADR-155): o horário reservado não é oferecido.
+  return reservas.filtrar(db, p.appointment_type, rows);
 }
 
 export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any } = {}) {

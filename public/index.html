@@ -102,6 +102,10 @@
         <button data-tab="atrasos">Atrasos</button>
         <button data-tab="acesso">Acesso à agenda</button>
         <button data-tab="preferencias">Preferências</button>
+        <button data-tab="pedidosencaixe">Pedidos de encaixe</button>
+        <button data-tab="substituicao">Substituição</button>
+        <button data-tab="reservas">Reservas de vaga</button>
+        <button data-tab="calendario">Calendário do profissional</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2226,6 +2230,51 @@
         </div>
         <p class="muted small">Dias, turno e profissional preferidos do paciente. A busca de horários e a remarcação em lote põem primeiro os horários preferidos; o bot usa o turno preferido na lista de espera.</p>
         <div id="pfDetalhe"></div>
+      </section>
+
+      <section id="tab-pedidosencaixe" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Situação <select id="peStatus"><option value="pendente">Pendentes</option><option value="aprovado">Aprovados</option><option value="recusado">Recusados</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select></label>
+          <button id="peRefresh">Atualizar</button>
+          <button id="peNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Pedido de encaixe: a recepção ou o bot do WhatsApp pede, o médico responsável (perfil administrador) aprova com o horário ou recusa. Na aprovação o encaixe entra na agenda; na recusa o paciente recebe o aviso pelo WhatsApp.</p>
+        <div id="peResumo" class="ld-resumo"></div>
+        <div id="peList"></div>
+      </section>
+
+      <section id="tab-substituicao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="sbRefresh">Atualizar</button>
+          <button id="sbNovo" class="primary">Nova substituição</button>
+        </div>
+        <p class="muted small">Substituição de profissional: os agendamentos do período passam, no mesmo horário, para outro profissional da especialidade com grade livre naquele horário (ou o substituto indicado). Revise a proposta e aplique: cada paciente recebe o aviso da troca. O que ficar sem substituto pode seguir para a remarcação em lote.</p>
+        <div id="sbResumo" class="ld-resumo"></div>
+        <div id="sbDetalhe"></div>
+        <div id="sbList"></div>
+      </section>
+
+      <section id="tab-reservas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="rvRefresh">Atualizar</button>
+          <button id="rvNovo" class="primary">Reservar vaga</button>
+        </div>
+        <p class="muted small">Reserva temporária: o horário fica guardado por até 15 minutos enquanto o paciente confirma (convênio, transporte, acompanhante). Nesse tempo ele some da busca de horários e só o agendamento com a reserva o ocupa. Vencido o prazo, a vaga volta sozinha.</p>
+        <div id="rvResumo" class="ld-resumo"></div>
+        <h3>Ativas</h3>
+        <div id="rvAtivas"></div>
+        <h3>Últimas 24 horas</h3>
+        <div id="rvList"></div>
+      </section>
+
+      <section id="tab-calendario" class="tab" hidden>
+        <div class="toolbar">
+          <button id="clRefresh">Atualizar</button>
+          <button id="clNovo" class="primary">Novo link</button>
+        </div>
+        <p class="muted small">Calendário do profissional: link privado (iCal) para assinar a agenda no Google Agenda, no Outlook ou no celular. Mostra consultas, exames, sessões em grupo e bloqueios dos próximos 90 dias, sem nome de paciente. O link aparece uma única vez; revogue se vazar.</p>
+        <div id="clNovoLink"></div>
+        <div id="clList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

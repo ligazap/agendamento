@@ -277,6 +277,7 @@ Corpo:
 | `screening.invitation` | convocação para o exame preventivo do rastreamento oncológico (mama, colo do útero, colorretal), disparada pela equipe: `paciente` (nome, telefone, prontuário), `rastreamento` (`programa`, `exame`, `etapa`: `primeiro` ou `atraso`, `vencido_em`) e `mensagem_whatsapp`; sem resultado de exame; não sai com oposição a mensagens não essenciais nem a quem foi convidado nos últimos 30 dias |
 | `appointment.delayed` | atraso do profissional no dia, registrado pela recepção (ADR-150): os dados do agendamento (como em `appointment.created`), `atraso` (`minutos`, `motivo`, `previsao`, `previsao_local`; `minutos` 0 = atendimento normalizado) e `mensagem_whatsapp` |
 | `group_session.notice` | atendimento em grupo (ADR-149): `tipo` (`inscricao`, `espera`, `vaga` liberada da espera ou `cancelamento` da sessão), `paciente` (nome, telefone, prontuário), `sessao` (`codigo`, `titulo`, `inicio`, `fim`, `sala`, `profissional`) e `mensagem_whatsapp` |
+| `fit_in_request.declined` | pedido de encaixe recusado (ADR-153): `pedido` (`codigo`, `data_desejada`, `profissional`, `procedimento`, `motivo` interno, que não vai na mensagem), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
 
 A entrega é *at-least-once*, com retry exponencial (10 s → 1 h, até 8 tentativas). O receptor deve deduplicar por `event_id` (veja `scripts/mock-whatsapp.ts`).
 
