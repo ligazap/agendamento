@@ -247,6 +247,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - A partir do 2º ciclo, a prescrição de QT só sai com a avaliação liberando ou reduzindo (com a redução aplicada). Ver ADR-121.
 - **Consentimento para quimioterapia:** termo gerado do protocolo, com as drogas, a intenção, os riscos de cada classe de droga e as alternativas, assinado pelo link eletrônico ou em papel com testemunha.
   - Antes do 1º ciclo, a prescrição de QT exige o termo assinado; revogado, impede qualquer ciclo. Ver ADR-122.
+- **Rastreamento oncológico:** programas de mama, colo do útero e colorretal, com inscrição pela faixa etária, a próxima data pela classificação do exame e o alterado com encaminhamento e resultado da investigação.
+  - Convocação de atrasados pelo WhatsApp, sem resultado de exame e respeitando a oposição a mensagens. Ver ADR-123.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

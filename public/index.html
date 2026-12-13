@@ -106,6 +106,7 @@
         <button data-tab="sobrevivencia">Sobrevivência</button>
         <button data-tab="toxicidade">Toxicidade</button>
         <button data-tab="consentimento">Consentimento de QT</button>
+        <button data-tab="rastreamento">Rastreamento</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1790,6 +1791,23 @@
         <div id="cqSem"></div>
         <h3>Consentimentos</h3>
         <div id="cqList"></div>
+      </section>
+
+      <section id="tab-rastreamento" class="tab" hidden>
+        <div class="toolbar">
+          <select id="raPrograma"><option value="">Todos os programas</option><option value="mama">Mama</option><option value="colo">Colo do útero</option><option value="colorretal">Colorretal</option></select>
+          <select id="raSituacao"><option value="">Todas as situações</option><option value="alterado_sem_encaminhamento">Alterado sem encaminhamento</option><option value="em_investigacao">Em investigação</option><option value="atrasado">Atrasado</option><option value="nunca_rastreado">Nunca rastreado</option><option value="perda_seguimento">Perda de seguimento</option><option value="em_dia">Em dia</option></select>
+          <input id="raBusca" placeholder="Prontuário">
+          <button id="raVer">Ver paciente</button>
+          <button id="raRefresh">Atualizar</button>
+          <button id="raCandidatos">Candidatos</button>
+          <button id="raConvidar">Convocar atrasados</button>
+          <button id="raNovo" class="primary">Inscrever</button>
+        </div>
+        <p class="muted small">Mama (mulheres de 50 a 69 anos, mamografia a cada 2 anos), colo do útero (mulheres de 25 a 64, citopatológico a cada 3 anos depois de dois anuais negativos) e colorretal (50 a 75 anos, sangue oculto nas fezes anual). A classificação do exame define a próxima data; o alterado exige encaminhamento e o desfecho da investigação. A convocação sai pelo WhatsApp, sem resultado de exame.</p>
+        <div id="raResumo"></div>
+        <div id="raList"></div>
+        <div id="raDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

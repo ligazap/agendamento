@@ -6,7 +6,7 @@ export type EventType =
   | 'appointment.pharma_validated' | 'appointment.authorization_updated' | 'waitlist.slot_available'
   | 'waitlist.added' | 'inventory.low_stock' | 'report.ready' | 'billing.reminder'
   | 'appointment.telehealth' | 'patient.portal' | 'document.signature_requested'
-  | 'quote.sent' | 'follow_up.due';
+  | 'quote.sent' | 'follow_up.due' | 'screening.invitation';
 
 /**
  * Transactional outbox: o evento é gravado na MESMA transação da mudança de estado.

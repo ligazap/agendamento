@@ -28,6 +28,7 @@ import { fertilidadeDoPaciente } from './oncofertilidade.js';
 import { vigenteDoPaciente as sobrevivenciaDoPaciente } from './sobrevivencia.js';
 import { ultimaDoPaciente as toxicidadeDoPaciente } from './toxicidade.js';
 import { doProntuario as consentimentosQt } from './consentimentoQuimio.js';
+import { doProntuario as rastreamentoDoPaciente } from './rastreamento.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -260,6 +261,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const sobrevivencia = await sobrevivenciaDoPaciente(db, ctx, patientId);
   const toxicidade = await toxicidadeDoPaciente(db, patientId);
   const consentimentos_qt = await consentimentosQt(db, patientId);
+  const rastreamento = await rastreamentoDoPaciente(db, ctx, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -287,6 +289,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     sobrevivencia,
     toxicidade,
     consentimentos_qt,
+    rastreamento,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -397,6 +400,10 @@ const TIMELINE_SQL = `
       FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
     SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
            CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT se.recorded_at, 'rastreamento', 'Rastreamento · ' || CASE se.program WHEN 'mama' THEN 'mamografia' WHEN 'colo' THEN 'citopatológico' ELSE 'sangue oculto nas fezes' END
+             || ' de ' || to_char(se.exam_date, 'DD/MM/YYYY') || ' · ' || se.classification || coalesce(' · encaminhado a ' || se.referred_to, ''), NULL, se.outcome,
+           CASE se.resolution WHEN 'cancer_confirmado' THEN 'Câncer confirmado' WHEN 'lesao_precursora' THEN 'Lesão precursora' WHEN 'benigno' THEN 'Benigno' WHEN 'perda_seguimento' THEN 'Perda de seguimento' END
+      FROM screening_exams se WHERE se.patient_id = $1    UNION ALL
     SELECT cc.issued_at, 'consentimento_qt', 'Consentimento para quimioterapia · ' || cc.drugs[1] || CASE WHEN cardinality(cc.drugs) > 1 THEN ' e outras' ELSE '' END
              || ' · ' || CASE WHEN cc.channel = 'papel' THEN 'papel' ELSE 'eletrônico' END, cc.code,
            CASE WHEN cc.cancelled_at IS NOT NULL THEN 'cancelado' WHEN cc.revoked_at IS NOT NULL THEN 'revogado' WHEN cc.paper_signed_at IS NOT NULL THEN 'assinado'
