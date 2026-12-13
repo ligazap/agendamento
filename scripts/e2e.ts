@@ -8167,6 +8167,10 @@ async function main() {
     await secaoManipulacao(q1);
     await secaoMarcadores(q1);
     await secaoLinfedema(q1);
+    await secaoCardioOnc(q1);
+    await secaoKhorana(q1);
+    await secaoGcsf(q1);
+    await secaoG8(q1);
   }
 
 
@@ -8766,6 +8770,246 @@ async function secaoLinfedema(q1: (sql: string, params?: unknown[]) => Promise<a
     const r = await cn.query(`SELECT (SELECT count(*) FROM lymphedema_cases) + (SELECT count(*) FROM lymphedema_measurements) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
   check('auditoria (abertura, perimetria, invalidação, encaminhamento, encerramento) e isolamento (RLS)', ['lymphedema_case:abertura', 'lymphedema_measurement:perimetria',
     'lymphedema_measurement:invalidacao', 'lymphedema_case:encaminhamento', 'lymphedema_case:encerramento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+/** Tenta cada UPDATE como ligasystem_app (tenant 1) e devolve a mensagem de erro de cada um (ou 'alterou'). */
+async function tentarAlterar(sqls: string[]) {
+  const cn = await pool.connect();
+  try {
+    await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true)`);
+    const out: string[] = [];
+    for (const sql of sqls) { await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out;
+  } finally { await cn.query('ROLLBACK'); cn.release(); }
+}
+/** Linhas visíveis das tabelas pelo tenant 2 (RLS): deve ser 0. */
+async function linhasOutroTenant(tabelas: string[]) {
+  const cn = await pool.connect();
+  try {
+    await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await cn.query(`SELECT ${tabelas.map((t) => `(SELECT count(*) FROM ${t})`).join(' + ')} AS n`);
+    return Number(r.rows[0].n);
+  } finally { await cn.query('ROLLBACK'); cn.release(); }
+}
+/** Agenda uma infusão do protocolo para o paciente (ciclo 1). */
+async function agendarInfusao(cpf: string, protocolo: string, de: number) {
+  const sl = (await avail('recepcao', { tipo: 'medicacao', protocolo, cpf, data_inicio: weekday(de), data_fim: weekday(de + 8), limite: 3 })).body?.resultados?.[0];
+  return call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl?.slots?.[0]?.slot_token, paciente: { cpf }, ciclo: 1, aceita_particular: true });
+}
+
+async function secaoCardioOnc(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzv. Cardio-oncologia: FEVE de base, queda em pontos, suspensão do anti-HER2 com bloqueio da prescrição, liberação e alertas');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5901), nome: 'Paciente Cardio-oncologia' });
+  const PR = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  const novo = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/cardio-oncology',
+    { prontuario: PR, agentes: ['antraciclina', 'anti_her2'], risco: 'moderado', intervalo_dias: 90, ...b });
+  check('faturamento não abre → 403; sem agente → 400', (await novo({}, 'faturamento')).status === 403 && (await novo({ agentes: [] })).status === 400);
+  const c = await novo();
+  const CID = c.body?.id;
+  check('caso aberto (CDO), sem eco de base; outro caso ativo → 409', c.status === 201 && /^CDO-\d{4}-\d{6}$/.test(c.body?.codigo) && c.body.alertas.includes('Sem ecocardiograma de base')
+    && (await novo()).body?.erro?.codigo === 'CASO_ATIVO', c.body);
+  const eco = (data: string, feve: number, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/cardio-oncology/${CID}/echos`, { profissional_id: MED, data, feve, ...b });
+  check('enfermeiro no laudo → 422; data futura → 422', (await eco(addD(hj, -120), 62, { profissional_id: ENF })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+    && (await eco(addD(hj, 2), 62)).body?.erro?.codigo === 'DATA_INVALIDA');
+  const e1 = await eco(addD(hj, -120), 62, { gls: -20 });
+  check('base 62%: atrasado (intervalo de 90 dias), sem suspensão', e1.status === 201 && e1.body.feve_base === 62 && e1.body.exames[0].classificacao === 'base'
+    && e1.body.alertas.some((x: string) => x.startsWith('Ecocardiograma atrasado')) && !e1.body.suspensao_anti_her2, e1.body?.alertas ?? e1.body);
+  const e2 = await eco(addD(hj, -40), 50);
+  check('FEVE 50% com queda de 12 pontos → alerta e anti-HER2 suspenso', e2.body?.ultimo?.classificacao === 'alerta' && e2.body.ultimo.queda_pontos === 12
+    && e2.body.suspensao_anti_her2?.motivo?.includes('queda de 12 pontos') && e2.body.alertas[0].startsWith('Anti-HER2 suspenso'), e2.body);
+  // prescrição com trastuzumabe bloqueada
+  const prots = (await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? [];
+  const pac = prots.find((p: any) => p.codigo === 'PACLI_SEM');
+  const tz = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Trastuzumabe', dose: 6, unidade: 'mg/kg', infusao: 'SF 0,9% 250 mL em 90 min' });
+  const ag = await agendarInfusao(newPatient(5901).cpf, 'PACLI_SEM', 13);
+  const pres = { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 170, sexo: 'F', idade: 56, creatinina: 1 };
+  const calc = await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres);
+  const bloq = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', pres);
+  check('cálculo avisa ANTI-HER2 SUSPENSO em primeiro; prescrever → 409 ANTI_HER2_SUSPENSO', ag.status === 201 && calc.body?.alertas?.[0]?.startsWith('ANTI-HER2 SUSPENSO')
+    && bloq.body?.erro?.codigo === 'ANTI_HER2_SUSPENSO', [ag.body?.erro, calc.body?.alertas ?? calc.body?.erro, bloq.body?.erro]);
+  const lib = await call('recepcao', 'POST', `/api/v1/cardio-oncology/${CID}/release`, { motivo: 'Cardio-oncologia: FEVE estável, IECA iniciado, liberar' });
+  const calc2 = await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres);
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${tz.body?.id}`, { ativo: false });
+  check('liberado: sem suspensão, o cálculo não avisa mais; liberar de novo → 409', lib.body?.suspensao_anti_her2 === null && lib.body.ultima_liberacao?.motivo?.includes('IECA')
+    && !(calc2.body?.alertas ?? []).some((a: string) => a.startsWith('ANTI-HER2')) && (await call('recepcao', 'POST', `/api/v1/cardio-oncology/${CID}/release`, { motivo: 'Outra vez agora' })).body?.erro?.codigo === 'SEM_SUSPENSAO',
+    [lib.body, calc2.body?.alertas]);
+  const e3 = await eco(addD(hj, -5), 38, { sintomas: true });
+  check('FEVE 38% com sintomas → disfunção, suspenso de novo e alerta de encaminhamento', e3.body?.ultimo?.classificacao === 'disfuncao' && !!e3.body.suspensao_anti_her2
+    && e3.body.alertas.some((x: string) => x.startsWith('Disfunção cardíaca')), e3.body?.alertas);
+  const u = (r: any) => r.body?.exames?.at(-1);
+  const invMeio = await call('recepcao', 'POST', `/api/v1/cardio-oncology/echos/${e2.body?.exames?.[1]?.id}/invalidate`, { motivo: 'Laudo de outro paciente' });
+  const inv = await call('recepcao', 'POST', `/api/v1/cardio-oncology/echos/${u(e3)?.id}/invalidate`, { motivo: 'Janela acústica ruim, repetir' });
+  check('invalidar o do meio → 409; o último → volta ao alerta, a suspensão continua', invMeio.body?.erro?.codigo === 'NAO_E_O_ULTIMO' && inv.body?.ultimo?.classificacao === 'alerta'
+    && !!inv.body.suspensao_anti_her2, [invMeio.body?.erro, inv.body?.ultimo]);
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PR}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/cardio-oncology')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/cardio-oncology/patient?prontuario=${PR}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PR}&tipo=cardio`)).body?.eventos ?? [];
+  check('prontuário com anti-HER2 suspenso; painel; paciente; linha do tempo com os 3 exames', rec?.cardio_oncologia?.anti_her2_suspenso === true && Number(rec.cardio_oncologia.feve) === 50
+    && pn?.contagem?.anti_her2_suspenso >= 1 && pn.casos.some((x: any) => x.id === CID) && doP?.casos?.length === 1 && tl.length === 3, [rec?.cardio_oncologia, pn?.contagem, tl.length]);
+  const fim = await call('recepcao', 'POST', `/api/v1/cardio-oncology/${CID}/close`, { motivo: 'fim_tratamento' });
+  check('encerrado; exame ou encerrar de novo → 409', fim.body?.status === 'encerrado' && (await eco(hj, 55)).status === 409
+    && (await call('recepcao', 'POST', `/api/v1/cardio-oncology/${CID}/close`, { motivo: 'alta' })).status === 409);
+  const trava = await tentarAlterar([`UPDATE cardio_onc_cases SET status = 'ativo', closed_at = NULL, closed_by = NULL, close_reason = NULL WHERE id = '${CID}'`,
+    `UPDATE cardio_onc_echos SET lvef = 60 WHERE id = '${e1.body?.exames?.[0]?.id}'`, `UPDATE cardio_onc_echos SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${u(e3)?.id}'`]);
+  check('o banco trava o caso encerrado, o exame e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity LIKE 'cardio_onc%'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['cardio_onc_cases', 'cardio_onc_echos']);
+  check('auditoria (abertura, exame, suspensão, liberação, invalidação, encerramento) e isolamento (RLS)', ['cardio_onc_case:abertura', 'cardio_onc_echo:exame', 'cardio_onc_case:suspensao_anti_her2',
+    'cardio_onc_case:liberacao_anti_her2', 'cardio_onc_echo:invalidacao', 'cardio_onc_case:encerramento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoKhorana(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzw. Risco de trombose (Khorana): escore, exames do laboratório ou informados, decisão sobre a profilaxia e alerta na prescrição');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5902), nome: 'Paciente Khorana' });
+  const PR = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  const av = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/khorana',
+    { prontuario: PR, data: hj, sitio: 'pancreas', peso: 70, altura: 170, plaquetas: 400000, hemoglobina: 9.5, leucocitos: 8000, ...b });
+  check('faturamento não avalia → 403; sem hemograma no laboratório → 422; data futura → 422', (await av({}, 'faturamento')).status === 403
+    && (await av({ plaquetas: undefined })).body?.erro?.codigo === 'EXAMES_OBRIGATORIOS' && (await av({ data: addD(hj, 1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const a1 = await av();
+  check('pâncreas (2) + plaquetas + Hb < 10 = 4, risco alto, sugere profilaxia, alerta sem decisão', a1.status === 201 && /^KHO-\d{4}-\d{6}$/.test(a1.body?.codigo) && a1.body.pontos === 4
+    && a1.body.risco === 'alto' && a1.body.itens.length === 3 && a1.body.imc === 24.2 && a1.body.origem_exames === 'informado' && a1.body.sugere_profilaxia && a1.body.alertas.length === 1, a1.body);
+  const dec = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/khorana/${id}/decision`, b);
+  check('profilaxia sem anticoagulante → 422; sem profilaxia sem motivo → 422', (await dec(a1.body?.id, { decisao: 'profilaxia' })).body?.erro?.codigo === 'ANTICOAGULANTE_OBRIGATORIO'
+    && (await dec(a1.body?.id, { decisao: 'sem_profilaxia' })).body?.erro?.codigo === 'MOTIVO_OBRIGATORIO');
+  const d1 = await dec(a1.body?.id, { decisao: 'profilaxia', anticoagulante: 'apixabana' });
+  check('profilaxia com apixabana: sem alerta; decidir de novo → 409', d1.body?.decisao?.anticoagulante === 'apixabana' && d1.body.alertas.length === 0
+    && (await dec(a1.body?.id, { decisao: 'contraindicada', motivo: 'Plaquetopenia' })).body?.erro?.codigo === 'JA_DECIDIDA', d1.body);
+  const a2 = await av({ sitio: 'outro', plaquetas: 200000, hemoglobina: 13, leucocitos: 7000, peso: 110, altura: 175 });
+  check('IMC 35,9 conta 1 ponto (risco intermediário, sem sugestão)', a2.body?.pontos === 1 && a2.body.risco === 'intermediario' && a2.body.imc === 35.9 && !a2.body.sugere_profilaxia, a2.body);
+  const inv = await call('recepcao', 'POST', `/api/v1/khorana/${a2.body?.id}/invalidate`, { motivo: 'Peso digitado errado' });
+  check('invalidada; decidir ou invalidar de novo → 409', !!inv.body?.invalidacao && (await dec(a2.body?.id, { decisao: 'sem_profilaxia', motivo: 'Baixo risco' })).status === 409
+    && (await call('recepcao', 'POST', `/api/v1/khorana/${a2.body?.id}/invalidate`, { motivo: 'De novo agora' })).status === 409);
+  const a3 = await av({ sitio: 'pulmao', plaquetas: 200000, hemoglobina: 12, leucocitos: 12000 });
+  const ag = await agendarInfusao(newPatient(5902).cpf, 'PACLI_SEM', 13);
+  const calc = await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: ag.body?.protocolo, peso: 70, altura: 170, sexo: 'M', idade: 56, creatinina: 1 });
+  check('pulmão + leucócitos = 2 sem decisão: a prescrição de QT avisa', a3.body?.pontos === 2 && (calc.body?.alertas ?? []).some((a: string) => a.startsWith(`Khorana 2 (${a3.body?.codigo}`)),
+    [a3.body?.pontos, calc.body?.alertas ?? calc.body?.erro]);
+  await dec(a3.body?.id, { decisao: 'contraindicada', motivo: 'Sangramento digestivo recente' });
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PR}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/khorana')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/khorana/patient?prontuario=${PR}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PR}&tipo=khorana`)).body?.eventos ?? [];
+  check('prontuário com a última (contraindicada); painel; paciente com 3; linha do tempo', rec?.khorana?.codigo === a3.body?.codigo && rec.khorana.decisao === 'contraindicada'
+    && pn?.avaliacoes?.some((x: any) => x.id === a3.body?.id) && doP?.avaliacoes?.length === 3 && tl.length === 3, [rec?.khorana, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE khorana_assessments SET score = 0 WHERE id = '${a1.body?.id}'`,
+    `UPDATE khorana_assessments SET decision = 'sem_profilaxia', anticoagulant = NULL, decision_reason = 'Mudou de ideia' WHERE id = '${a1.body?.id}'`,
+    `UPDATE khorana_assessments SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${a2.body?.id}'`]);
+  check('o banco trava o escore, a decisão e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'khorana_assessment'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['khorana_assessments']);
+  check('auditoria (avaliação, decisão, invalidação) e isolamento (RLS)', ['khorana_assessment:avaliacao', 'khorana_assessment:decisao', 'khorana_assessment:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoGcsf(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today(), ano = Number(hj.slice(0, 4));
+  section('98zzx. Profilaxia com G-CSF: risco de neutropenia febril do protocolo, fatores do paciente, decisão e alertas na prescrição (com a G8)');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5903), nome: 'Paciente G-CSF', data_nascimento: `${ano - 71}-01-01` });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5904), nome: 'Paciente G-CSF Jovem' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
+  const prots = (await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? [];
+  const PAC = prots.find((p: any) => p.codigo === 'PACLI_SEM')?.id, PEM = prots.find((p: any) => p.codigo === 'PEMBRO')?.id;
+  const ag = await agendarInfusao(newPatient(5903).cpf, 'PACLI_SEM', 13);
+  const calc = async () => (await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: ag.body?.protocolo, peso: 62, altura: 160, sexo: 'F', creatinina: 0.8 })).body?.alertas ?? [];
+  const c0 = await calc();
+  check('protocolo sem risco definido: sem alerta de G-CSF; 71 anos sem G8 → alerta', ag.status === 201 && !c0.some((a: string) => /G-CSF/.test(a))
+    && c0.includes('Paciente de 71 anos sem triagem geriátrica G8 nos últimos 180 dias'), c0);
+  check('recepção não define o risco do protocolo → 403', (await call('recepcao', 'PUT', `/api/v1/gcsf/protocols/${PAC}/risk`, { risco: 'alto' })).status === 403);
+  const rk = await call('farmacia', 'PUT', `/api/v1/gcsf/protocols/${PAC}/risk`, { risco: 'intermediario' });
+  const c1 = await calc();
+  check('risco intermediário definido pela farmácia: a prescrição avisa para avaliar', rk.body?.risco_nf === 'intermediario'
+    && c1.includes('Protocolo PACLI_SEM com risco intermediario de neutropenia febril: avaliar a profilaxia primária com G-CSF'), c1);
+  const av = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/gcsf', { prontuario: PA, protocolo_id: PAC, data: hj, fatores: [], ...b });
+  check('protocolo sem risco → 422', (await av({ protocolo_id: PEM })).body?.erro?.codigo === 'PROTOCOLO_SEM_RISCO');
+  const a1 = await av();
+  const c2 = await calc();
+  check('71 anos conta como fator: indicada; a prescrição pede a decisão', a1.status === 201 && /^GCS-\d{4}-\d{6}$/.test(a1.body?.codigo) && a1.body.indicada
+    && a1.body.fatores.includes('Idade ≥ 65 anos') && c2.some((a: string) => a.startsWith(`G-CSF indicado (${a1.body.codigo})`)), [a1.body, c2]);
+  const b1 = await av({ prontuario: PB });
+  check('56 anos sem fatores, risco intermediário: não indicada, sem alerta', b1.body?.indicada === false && b1.body.alertas.length === 0, b1.body);
+  const dec = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/gcsf/${id}/decision`, b);
+  check('prescrita sem agente → 422; não prescrita sem motivo → 422', (await dec(a1.body?.id, { decisao: 'prescrita' })).body?.erro?.codigo === 'AGENTE_OBRIGATORIO'
+    && (await dec(a1.body?.id, { decisao: 'nao_prescrita' })).body?.erro?.codigo === 'MOTIVO_OBRIGATORIO');
+  const d1 = await dec(a1.body?.id, { decisao: 'prescrita', agente: 'filgrastim' });
+  const c3 = await calc();
+  check('filgrastim prescrito: a prescrição mostra a profilaxia; decidir de novo → 409', d1.body?.decisao?.agente === 'filgrastim'
+    && c3.some((a: string) => a.startsWith(`Profilaxia primária com G-CSF (${a1.body?.codigo}): Filgrastim`))
+    && (await dec(a1.body?.id, { decisao: 'nao_prescrita', motivo: 'Sem acesso' })).body?.erro?.codigo === 'JA_DECIDIDA', c3);
+  const inv = await call('recepcao', 'POST', `/api/v1/gcsf/${b1.body?.id}/invalidate`, { motivo: 'Protocolo errado na avaliação' });
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/gcsf')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/gcsf/patient?prontuario=${PB}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=gcsf`)).body?.eventos ?? [];
+  check('invalidada; prontuário com o filgrastim; painel com o risco do protocolo; linha do tempo', !!inv.body?.invalidacao && rec?.gcsf?.agente === 'filgrastim'
+    && pn?.protocolos?.find((t: any) => t.id === PAC)?.risco_nf === 'intermediario' && pn.avaliacoes.some((x: any) => x.id === a1.body?.id)
+    && doP?.avaliacoes?.[0]?.invalidacao && tl.length === 1, [rec?.gcsf, pn?.contagem, tl.length]);
+  await call('farmacia', 'PUT', `/api/v1/gcsf/protocols/${PAC}/risk`, { risco: null });
+  const trava = await tentarAlterar([`UPDATE gcsf_assessments SET indicated = false WHERE id = '${a1.body?.id}'`,
+    `UPDATE gcsf_assessments SET decision = 'nao_prescrita', agent = NULL, decision_reason = 'Mudou de ideia' WHERE id = '${a1.body?.id}'`,
+    `UPDATE gcsf_assessments SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${b1.body?.id}'`]);
+  check('o banco trava a indicação, a decisão e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('gcsf_assessment', 'therapy_protocol')`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['gcsf_assessments']);
+  check('auditoria (risco do protocolo, avaliação, decisão, invalidação) e isolamento (RLS)', ['therapy_protocol:risco_neutropenia_febril', 'gcsf_assessment:avaliacao', 'gcsf_assessment:decisao',
+    'gcsf_assessment:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoG8(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+  const hj = today(), ano = Number(hj.slice(0, 4));
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzy. Triagem geriátrica G8: itens, idade pela data de nascimento, G8 ≤ 14, encaminhamento e resultado da AGA');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5905), nome: 'Paciente G8 Idoso', data_nascimento: `${ano - 81}-01-01` });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5906), nome: 'Paciente G8 Robusto', data_nascimento: `${ano - 74}-01-01` });
+  const pc = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5907), nome: 'Paciente G8 Jovem' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id), PC = await pr(pc.body?.id);
+  const R = { a: 1, b: 2, c: 2, d: 2, e: 3, f: 0, g: 0.5 };
+  const tri = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/g8', { prontuario: PA, profissional_id: ENF, data: hj, respostas: R, ...b });
+  check('faturamento → 403; 56 anos → 422; farmacêutico → 422; resposta fora da escala → 400', (await tri({}, 'faturamento')).status === 403
+    && (await tri({ prontuario: PC })).body?.erro?.codigo === 'IDADE_INVALIDA' && (await tri({ profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+    && (await tri({ respostas: { ...R, b: 5 } })).status === 400);
+  const g1 = await tri();
+  check('81 anos (H = 1): G8 = 11,5, alterado, alerta para encaminhar', g1.status === 201 && /^G8A-\d{4}-\d{6}$/.test(g1.body?.codigo) && g1.body.total === 11.5 && g1.body.alterado
+    && g1.body.respostas.find((r: any) => r.item === 'H')?.pontos === 1 && g1.body.alertas[0] === 'G8 = 11,5: encaminhar à avaliação geriátrica ampla', g1.body);
+  const g2 = await tri({ prontuario: PB, profissional_id: MED, respostas: { a: 2, b: 3, c: 2, d: 2, e: 3, f: 1, g: 2 } });
+  check('74 anos com tudo bem: G8 = 17, normal; encaminhar → 422 G8_NORMAL', g2.body?.total === 17 && !g2.body.alterado
+    && (await call('recepcao', 'POST', `/api/v1/g8/${g2.body?.id}/refer`, { destino: 'Geriatria' })).body?.erro?.codigo === 'G8_NORMAL', g2.body);
+  const enc = await call('recepcao', 'POST', `/api/v1/g8/${g1.body?.id}/refer`, { destino: 'Ambulatório de geriatria' });
+  check('encaminhada: alerta aguardando; de novo → 409', enc.body?.encaminhamento?.destino === 'Ambulatório de geriatria' && enc.body.alertas[0] === 'AGA encaminhada: aguardando o resultado'
+    && (await call('recepcao', 'POST', `/api/v1/g8/${g1.body?.id}/refer`, { destino: 'Outro' })).body?.erro?.codigo === 'JA_ENCAMINHADA', enc.body);
+  const aga = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/g8/${g1.body?.id}/cga`, { data: hj, conclusao: 'tratamento_ajustado', resumo: 'Fragilidade leve, polifarmácia: reduzir dose inicial em 20% e revisar medicamentos', ...b });
+  check('AGA antes da triagem → 422', (await aga({ data: addD(hj, -1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const a1 = await aga();
+  check('AGA registrada (tratamento ajustado), sem alerta; de novo → 409', a1.body?.aga?.conclusao === 'tratamento_ajustado' && a1.body.alertas.length === 0
+    && (await aga()).body?.erro?.codigo === 'AGA_REGISTRADA', a1.body);
+  const ag = await agendarInfusao(newPatient(5905).cpf, 'PACLI_SEM', 13);
+  const calc = await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: ag.body?.protocolo, peso: 58, altura: 158, sexo: 'F', creatinina: 0.8 });
+  check('a prescrição de QT mostra a conclusão da AGA', (calc.body?.alertas ?? []).includes(`AGA de ${hj.split('-').reverse().join('/')} (${g1.body?.codigo}): Tratamento ajustado`), calc.body?.alertas ?? calc.body?.erro);
+  const inv = await call('recepcao', 'POST', `/api/v1/g8/${g2.body?.id}/invalidate`, { motivo: 'Triagem de outro paciente' });
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/g8')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/g8/patient?prontuario=${PB}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=g8`)).body?.eventos ?? [];
+  check('invalidada; prontuário com G8 e AGA; painel; linha do tempo', !!inv.body?.invalidacao && Number(rec?.g8?.total) === 11.5 && rec.g8.aga === 'tratamento_ajustado'
+    && pn?.triagens?.some((x: any) => x.id === g1.body?.id) && !pn.triagens.some((x: any) => x.id === g2.body?.id) && doP?.triagens?.[0]?.invalidacao && tl.length === 1,
+    [rec?.g8, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE g8_assessments SET score = 16, abnormal = false WHERE id = '${g1.body?.id}'`,
+    `UPDATE g8_assessments SET cga_conclusion = 'tratamento_padrao' WHERE id = '${g1.body?.id}'`,
+    `UPDATE g8_assessments SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${g2.body?.id}'`]);
+  check('o banco trava o escore, a AGA e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'g8_assessment'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['g8_assessments']);
+  check('auditoria (triagem, encaminhamento, AGA, invalidação) e isolamento (RLS)', ['g8_assessment:triagem', 'g8_assessment:encaminhamento_aga', 'g8_assessment:resultado_aga',
+    'g8_assessment:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

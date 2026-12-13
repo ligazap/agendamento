@@ -20,6 +20,10 @@ import { pharmaValidate } from './appointments.js';
 import { exigirParaPrescrever } from './toxicidade.js';
 import { exigirParaPrescrever as exigirConsentimento } from './consentimentoQuimio.js';
 import { alertasPrescricao as alertasBiomarcadores } from './biomarcadores.js';
+import { alertasPrescricao as alertasCardio } from './cardioOncologia.js';
+import { alertasPrescricao as alertasKhorana } from './khorana.js';
+import { alertasPrescricao as alertasGcsf } from './gcsf.js';
+import { alertasPrescricao as alertasG8 } from './g8.js';
 
 const UNIDADES = ['mg/m2', 'mg/kg', 'mg', 'AUC', 'UI/m2'] as const;
 export const drogaSchema = z.object({
@@ -153,6 +157,12 @@ export async function calcular(db: Db, ctx: Ctx, b: z.infer<typeof calculoSchema
   }
   if (lab.HB && lab.HB.valor < 8) alertas.push(`Hemoglobina ${br(lab.HB.valor)} g/dL (${lab.HB.pedido}): avaliar transfusão`);
   alertas.push(...(await alertasBiomarcadores(db, a.patient_id, drogas.map((d: any) => d.drug as string))));
+  const cardio = await alertasCardio(db, ctx, a.patient_id, drogas.map((d: any) => d.drug as string));
+  if (cardio.bloqueio) alertas.unshift(cardio.alertas[0]);
+  alertas.push(...cardio.alertas.slice(cardio.bloqueio ? 1 : 0));
+  alertas.push(...(await alertasKhorana(db, a.patient_id, a.cycle_number)));
+  alertas.push(...(await alertasGcsf(db, a.patient_id, a.therapy_protocol_id)));
+  alertas.push(...(await alertasG8(db, a.patient_id, idade)));
   if (crcl !== null && crcl < 30) alertas.push(`Clearance de creatinina ${String(crcl).replace('.', ',')} mL/min: revisar ajuste renal das drogas`);
   const { rows: [ant] } = await db.query(
     `SELECT weight_kg, code FROM chemo_prescriptions WHERE patient_id = $1 AND status = 'validada' ORDER BY prescribed_at DESC LIMIT 1`, [a.patient_id]);
@@ -193,7 +203,7 @@ export async function calcular(db: Db, ctx: Ctx, b: z.infer<typeof calculoSchema
     atendimento: { id: a.id, protocolo: a.protocol, inicio: a.start_at, ciclo: a.cycle_number }, paciente: { id: a.patient_id, nome: a.paciente },
     protocolo: { id: a.therapy_protocol_id, codigo: a.protocolo, nome: a.protocolo_nome },
     peso: b.peso, altura: b.altura, sexo: b.sexo, idade, creatinina: creatinina ?? null, creatinina_do_laboratorio: !b.creatinina && !!lab.CREAT, laboratorio: lab, sc, sc_real: scReal, sc_limitada: sc !== scReal, clcr: crcl,
-    itens, alertas, passou_cumulativa: passouCumulativa,
+    itens, alertas, passou_cumulativa: passouCumulativa, bloqueio_anti_her2: cardio.bloqueio,
   };
 }
 
@@ -280,6 +290,7 @@ export async function prescrever(db: Db, ctx: Ctx, b: z.infer<typeof prescricaoS
   await db.query(`SELECT id FROM appointments WHERE id = $1 FOR UPDATE`, [c.atendimento.id]);
   const { rows: [ativa] } = await db.query(`SELECT code FROM chemo_prescriptions WHERE appointment_id = $1 AND status IN ('prescrita','validada')`, [c.atendimento.id]);
   if (ativa) throw new AppError(409, 'PRESCRICAO_JA_EXISTE', `O atendimento já tem a prescrição ${ativa.code}: suspenda-a para prescrever de novo`);
+  if (c.bloqueio_anti_her2) throw new AppError(409, 'ANTI_HER2_SUSPENSO', `${c.bloqueio_anti_her2}: a prescrição só depois da liberação médica`);
   if (c.passou_cumulativa && !b.ciencia_cumulativa)
     throw new AppError(422, 'DOSE_CUMULATIVA_EXCEDIDA', 'A dose cumulativa passa do limite: o médico precisa registrar a ciência e a justificativa', c.alertas);
   let ciclo = b.ciclo ?? c.atendimento.ciclo;

@@ -258,6 +258,14 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Alertas de elevação, duas altas seguidas e PSA dobrando em menos de 10 meses; ciência do médico com a conduta. Ver ADR-127.
 - **Linfedema:** perimetria dos dois braços depois da cirurgia da mama, com volume, diferença e RVC, classificação (subclínico, linfedema) e estágio ISL.
   - Alertas de linfedema sem fisioterapia e de perimetria atrasada. Ver ADR-128.
+- **Cardio-oncologia:** FEVE de base e ecocardiogramas seriados com antraciclina e anti-HER2, com a queda em pontos e a classificação (alerta, disfunção).
+  - Com anti-HER2, a queda suspende o anti-HER2 e bloqueia a prescrição de QT até a liberação médica. Ver ADR-129.
+- **Risco de trombose (Khorana):** escore antes da QT com os exames do laboratório ou informados; escore ≥ 2 pede a decisão sobre a profilaxia.
+  - A prescrição de QT avisa. Ver ADR-130.
+- **Profilaxia com G-CSF:** risco de neutropenia febril de cada protocolo e fatores do paciente indicam filgrastim ou pegfilgrastim, com a decisão registrada.
+  - A prescrição de QT avisa. Ver ADR-131.
+- **Triagem geriátrica G8:** para 70 anos ou mais antes da QT; G8 ≤ 14 indica a avaliação geriátrica ampla, com o encaminhamento e a conclusão.
+  - A prescrição de QT avisa. Ver ADR-132.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

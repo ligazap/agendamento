@@ -112,6 +112,10 @@
         <button data-tab="manipulacao">Manipulação de QT</button>
         <button data-tab="marcadores">Marcadores séricos</button>
         <button data-tab="linfedema">Linfedema</button>
+        <button data-tab="cardio">Cardio-oncologia</button>
+        <button data-tab="khorana">Risco de trombose</button>
+        <button data-tab="gcsf">G-CSF</button>
+        <button data-tab="g8">Triagem G8</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1882,6 +1886,64 @@
         <div id="lfDetalhe"></div>
         <h3>Casos ativos</h3>
         <div id="lfList"></div>
+      </section>
+
+      <section id="tab-cardio" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cdBusca" placeholder="Prontuário">
+          <button id="cdVer">Ver paciente</button>
+          <button id="cdRefresh">Atualizar</button>
+          <button id="cdNovo" class="primary">Novo caso</button>
+        </div>
+        <p class="muted small">Vigilância da FEVE com antraciclina e anti-HER2: o primeiro ecocardiograma é a base; queda ≥ 10 pontos ou FEVE &lt; 50% é alerta, e as duas juntas (ou FEVE &lt; 40% ou sintomas) é disfunção. Com anti-HER2, alerta ou disfunção suspende o anti-HER2 e bloqueia a prescrição até a liberação médica. Eco atrasado vira alerta.</p>
+        <div id="cdResumo" class="ld-resumo"></div>
+        <div id="cdDetalhe"></div>
+        <h3>Casos ativos</h3>
+        <div id="cdList"></div>
+      </section>
+
+      <section id="tab-khorana" class="tab" hidden>
+        <div class="toolbar">
+          <input id="khBusca" placeholder="Prontuário">
+          <button id="khVer">Ver paciente</button>
+          <button id="khRefresh">Atualizar</button>
+          <button id="khNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Escore de Khorana antes da quimioterapia: sítio do tumor, plaquetas, hemoglobina (ou eritropoetina), leucócitos e IMC; os exames vêm do laboratório quando não informados. Escore ≥ 2 sugere profilaxia de trombose e pede o registro da decisão, que aparece na prescrição de QT.</p>
+        <div id="khResumo" class="ld-resumo"></div>
+        <div id="khDetalhe"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="khList"></div>
+      </section>
+
+      <section id="tab-gcsf" class="tab" hidden>
+        <div class="toolbar">
+          <input id="gfBusca" placeholder="Prontuário">
+          <button id="gfVer">Ver paciente</button>
+          <button id="gfRefresh">Atualizar</button>
+          <button id="gfNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Profilaxia primária com G-CSF: a farmácia define o risco de neutropenia febril de cada protocolo; o risco alto, ou intermediário com um fator do paciente, indica filgrastim ou pegfilgrastim. A prescrição de QT avisa o protocolo sem avaliação e a indicação sem decisão.</p>
+        <div id="gfResumo" class="ld-resumo"></div>
+        <div id="gfDetalhe"></div>
+        <h3>Protocolos</h3>
+        <div id="gfProtList"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="gfList"></div>
+      </section>
+
+      <section id="tab-g8" class="tab" hidden>
+        <div class="toolbar">
+          <input id="geBusca" placeholder="Prontuário">
+          <button id="geVer">Ver paciente</button>
+          <button id="geRefresh">Atualizar</button>
+          <button id="geNovo" class="primary">Nova triagem</button>
+        </div>
+        <p class="muted small">Triagem geriátrica G8 para pacientes com 70 anos ou mais antes da quimioterapia (0 a 17 pontos). G8 ≤ 14 indica a avaliação geriátrica ampla (AGA); o encaminhamento e a conclusão ficam registrados e aparecem na prescrição de QT.</p>
+        <div id="geResumo" class="ld-resumo"></div>
+        <div id="geDetalhe"></div>
+        <h3>Triagens recentes</h3>
+        <div id="geList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
