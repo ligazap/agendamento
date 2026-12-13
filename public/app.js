@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7810,6 +7810,67 @@ $('#feNovo').onclick = run(async () => {
   toast(`Aconselhamento ${r.codigo} aberto`); $('#feBusca').value = f.prontuario; loadFertility(); fePaciente();
 });
 
+// ------------------------------------------------------------------ plano de sobrevivência (ADR-120)
+const SV_TIPOS = [['cirurgia', 'Cirurgia'], ['quimioterapia', 'Quimioterapia'], ['radioterapia', 'Radioterapia'], ['hormonioterapia', 'Hormonioterapia'], ['imunoterapia', 'Imunoterapia'],
+  ['terapia_alvo', 'Terapia-alvo'], ['transplante', 'Transplante de medula']];
+const SV_AGENTES = [['antraciclina', 'Antraciclina'], ['trastuzumabe', 'Trastuzumabe'], ['platina', 'Platina'], ['taxano', 'Taxano'], ['bleomicina', 'Bleomicina'], ['alquilante', 'Alquilante'],
+  ['inibidor_aromatase', 'Inibidor de aromatase'], ['tamoxifeno', 'Tamoxifeno'], ['imunoterapia', 'Imunoterapia'], ['rt_toracica', 'RT torácica'], ['rt_pelvica', 'RT pélvica'], ['rt_cabeca_pescoco', 'RT de cabeça e pescoço']];
+const SV_SEG = 'Consulta com o oncologista; 3; 2\nConsulta com o oncologista (depois de 2 anos); 6; 5\nExames de seguimento; 12; 5';
+const svPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const svIso = (x) => { const t = x.trim(); const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : t; };
+const loadSurvivorship = run(async () => {
+  const r = await api('GET', '/survivorship'), k = r.indicadores;
+  $('#svNovo').hidden = !svPode();
+  $('#svResumo').innerHTML = `<div><b>${r.planos.length}</b><span>planos vigentes</span></div><div><b>${k.emitidos_12m}</b><span>emitidos em 12 meses · ${k.ate_90_dias_pct ?? '-'}% em até 90 dias do fim do tratamento</span></div>`
+    + `<div><b>${k.mediana_dias ?? '-'}</b><span>dias (mediana) do fim do tratamento ao plano</span></div>`;
+  $('#svList').innerHTML = r.planos.length ? table([
+    ['Paciente', (s) => `${esc(s.paciente.nome)}<div class="sub">${esc(s.paciente.prontuario)} · ${esc(s.codigo)}</div>`],
+    ['Diagnóstico', (s) => `${esc(s.diagnostico)}<div class="sub">fim do tratamento ${diaBR(s.fim_tratamento)}</div>`],
+    ['Próximo', (s) => s.proximos[0] ? `${esc(s.proximos[0].item)}<div class="sub">${diaBR(s.proximos[0].data)}</div>` : '—'],
+    ['', (s) => `<button class="sm" data-sv="${s.id}">Abrir</button>`],
+  ], r.planos) : '<p class="muted">Nenhum plano emitido.</p>';
+  document.querySelectorAll('#svList [data-sv]').forEach((b) => b.onclick = () => svDetalhe(b.dataset.sv));
+});
+const svDetalhe = run(async (id) => {
+  const s = await api('GET', `/survivorship/${id}`);
+  $('#svDetalhe').innerHTML = `<div class="card"><h3>${esc(s.codigo)} · ${esc(s.paciente.nome)} (${esc(s.paciente.prontuario)})${s.situacao !== 'vigente' ? ` ${badge('substituído')}` : ''}</h3>
+    <p class="small">${esc(s.diagnostico)}${s.estadiamento ? ` · ${esc(s.estadiamento)}` : ''} · diagnóstico ${diaBR(s.diagnosticado_em)} · fim do tratamento ${diaBR(s.fim_tratamento)} · ${esc(s.medico)}</p>
+    <p class="small"><b>Tratamentos:</b> ${s.tratamentos.map((t) => `${esc(t.tipo_nome)}: ${esc(t.descricao)} (${diaBR(t.inicio)}${t.fim ? ` a ${diaBR(t.fim)}` : ''})`).join('; ')}</p>
+    ${table([['Efeito tardio', (e) => `${esc(e.nome)}${e.causas.length ? `<div class="sub">${esc(e.causas.join(', '))}</div>` : ''}`], ['Acompanhamento', (e) => esc(e.acompanhamento)]], s.efeitos_tardios)}
+    <p class="small"><b>Seguimento:</b> ${s.seguimento.map((x) => `${esc(x.item)} a cada ${x.intervalo_meses} mes(es) por ${x.ate_anos} ano(s)`).join('; ')}</p>
+    ${s.proximos.length ? `<p class="small"><b>Próximos:</b> ${s.proximos.map((x) => `${esc(x.item)} em ${diaBR(x.data)}`).join('; ')}</p>` : ''}
+    ${s.recomendacoes ? `<p class="small"><b>Recomendações:</b> ${esc(s.recomendacoes)}</p>` : ''}</div>`;
+});
+$('#svRefresh').onclick = () => loadSurvivorship();
+$('#svVer').onclick = run(async () => {
+  const pr = $('#svBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/survivorship/patient?prontuario=${encodeURIComponent(pr)}`);
+  if (!r.planos.length) { $('#svDetalhe').innerHTML = `<p class="muted">${esc(r.paciente.nome)} não tem plano de sobrevivência.</p>`; return; }
+  svDetalhe(r.planos[0].id);
+});
+$('#svNovo').onclick = run(async () => {
+  const f = await ask('Emitir plano de sobrevivência', '<p class="small">Tratamentos: um por linha, "tipo; descrição; início; fim" (tipo: cirurgia, quimioterapia, radioterapia, hormonioterapia, imunoterapia, terapia_alvo, transplante; datas em dd/mm/aaaa). Seguimento: "item; a cada (meses); por (anos)".</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#svBusca').value.trim() },
+    { name: 'medico_id', label: 'Médico', options: (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico').map((p) => [p.id, p.nome]) },
+    { name: 'diagnostico', label: 'Diagnóstico', required: true }, { name: 'diagnosticado_em', label: 'Data do diagnóstico', type: 'date', required: true },
+    { name: 'estadiamento', label: 'Estadiamento (opcional)' },
+    { name: 'tratamentos', label: 'Tratamentos', type: 'textarea', rows: 4, required: true }, { name: 'fim_tratamento', label: 'Fim do tratamento', type: 'date', required: true },
+    { name: 'agentes', label: 'Agentes e radioterapia (para os efeitos tardios)', type: 'checks', options: SV_AGENTES, value: [] },
+    { name: 'seguimento', label: 'Seguimento', type: 'textarea', rows: 4, value: SV_SEG },
+    { name: 'extras', label: 'Outros efeitos a vigiar (opcional): "nome; acompanhamento", um por linha', type: 'textarea', rows: 2 },
+    { name: 'recomendacoes', label: 'Recomendações (opcional)', type: 'textarea', rows: 3, value: 'Atividade física regular, alimentação equilibrada, não fumar e evitar álcool; protetor solar; vacinas em dia.' }]);
+  if (!f) return;
+  const linhas = (t) => t.split('\n').map((l) => l.split(';').map((x) => x.trim())).filter((l) => l[0]);
+  const tratamentos = linhas(f.tratamentos).map(([tipo, descricao, inicio, fim]) => ({ tipo: (SV_TIPOS.find(([c, n]) => c === tipo || n.toLowerCase() === tipo.toLowerCase()) ?? [tipo])[0],
+    descricao, inicio: svIso(inicio ?? ''), fim: fim ? svIso(fim) : undefined }));
+  const seguimento = linhas(f.seguimento).map(([item, m, a]) => ({ item, intervalo_meses: Number(m), ate_anos: Number(a) }));
+  const efeitos_extras = linhas(f.extras).map(([nome, acompanhamento]) => ({ nome, acompanhamento }));
+  const r = await api('POST', '/survivorship', { prontuario: f.prontuario, medico_id: f.medico_id, diagnostico: f.diagnostico, diagnosticado_em: f.diagnosticado_em,
+    estadiamento: f.estadiamento || undefined, tratamentos, fim_tratamento: f.fim_tratamento, agentes: f.agentes, seguimento, efeitos_extras, recomendacoes: f.recomendacoes || undefined });
+  toast(`Plano ${r.codigo} emitido${r.substituiu ? ` (substitui ${r.substituiu})` : ''}: o paciente vê pelo portal`);
+  $('#svBusca').value = f.prontuario; loadSurvivorship(); svDetalhe(r.id);
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8597,7 +8658,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;

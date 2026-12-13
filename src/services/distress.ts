@@ -169,11 +169,15 @@ export async function distressDoPaciente(db: Db, patientId: string) {
 }
 
 /** Portal: a última resposta e se já pode responder de novo. */
+/** Colunas do portal (o painel junta numa consulta só, por causa do teto de consultas): $1 = paciente. */
+export const PORTAL_SQL = `(SELECT max(screened_at) FROM distress_screenings WHERE patient_id = $1) AS distress_ultima,
+            coalesce((SELECT array_agg(service ORDER BY created_at) FROM distress_referrals WHERE patient_id = $1 AND status = 'pendente'), '{}') AS distress_pendentes`;
 export async function doPortal(db: Db, patientId: string) {
-  const { rows: [x] } = await db.query(
-    `SELECT (SELECT max(screened_at) FROM distress_screenings WHERE patient_id = $1) AS ultima,
-            coalesce((SELECT array_agg(service ORDER BY created_at) FROM distress_referrals WHERE patient_id = $1 AND status = 'pendente'), '{}') AS pendentes`, [patientId]);
-  const t = x.ultima ? { screened_at: x.ultima } : null, es = (x.pendentes as string[]).map((service) => ({ service }));
+  const { rows: [x] } = await db.query(`SELECT ${PORTAL_SQL}`, [patientId]);
+  return portalDe(x);
+}
+export function portalDe(x: { distress_ultima: Date | null; distress_pendentes: string[] }) {
+  const t = x.distress_ultima ? { screened_at: x.distress_ultima } : null, es = x.distress_pendentes.map((service) => ({ service }));
   const libera = t ? new Date(new Date(t.screened_at).getTime() + REGRAS.PORTAL_DIAS * 86_400_000) : null;
   return { ultima: t ? (t.screened_at as Date) : null, pode: !libera || libera <= new Date(), libera,
     encaminhamentos: es.map((e: any) => SERVICOS[e.service as Servico]) };

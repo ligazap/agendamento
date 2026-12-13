@@ -103,6 +103,7 @@
         <button data-tab="distress">Distress psicossocial</button>
         <button data-tab="navegacao">Navegação</button>
         <button data-tab="fertilidade">Oncofertilidade</button>
+        <button data-tab="sobrevivencia">Sobrevivência</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1742,6 +1743,19 @@
         <div id="feResumo" class="ld-resumo"></div>
         <div id="feList"></div>
         <div id="fePaciente"></div>
+      </section>
+
+      <section id="tab-sobrevivencia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="svBusca" placeholder="Prontuário">
+          <button id="svVer">Ver paciente</button>
+          <button id="svRefresh">Atualizar</button>
+          <button id="svNovo" class="primary">Emitir plano</button>
+        </div>
+        <p class="muted small">Plano de cuidados ao fim do tratamento: resumo do tratamento, efeitos tardios a vigiar (sugeridos pelos agentes usados), seguimento programado e recomendações. O paciente vê e imprime pelo portal. O emitido não muda; um novo substitui o anterior.</p>
+        <div id="svResumo" class="ld-resumo"></div>
+        <div id="svList"></div>
+        <div id="svDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

@@ -8077,6 +8077,65 @@ async function main() {
       check('auditoria (abertura, aconselhamento, encaminhamento, preservação, não realizada) e isolamento (RLS)',
             ['abertura', 'aconselhamento', 'encaminhamento', 'preservacao', 'nao_realizada'].every((x) => feAud.includes(x)) && feRls === 0, { feAud, feRls });
     })();
+
+    await (async () => {
+      section('98zzm. Plano de sobrevivência: efeitos tardios pelos agentes, seguimento, substituição e portal');
+      await ptPac('Sara Sobrevive Gomes', null, 'SV-E2E-A', '1970-10-10');
+      await ptPac('Sílvio Sobrevive Lima', null, 'SV-E2E-B', '1966-11-11');
+      const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006', hj = today();
+      const base = { prontuario: 'SV-E2E-A', medico_id: MED, diagnostico: 'Carcinoma ductal invasivo da mama esquerda', diagnosticado_em: addD(hj, -300), estadiamento: 'IIA',
+        tratamentos: [{ tipo: 'cirurgia', descricao: 'Quadrantectomia com biópsia do linfonodo sentinela', inicio: addD(hj, -280) },
+                      { tipo: 'quimioterapia', descricao: 'AC-T', inicio: addD(hj, -250), fim: addD(hj, -120) },
+                      { tipo: 'radioterapia', descricao: 'Mama esquerda, 15 frações', inicio: addD(hj, -100), fim: addD(hj, -60) }],
+        agentes: ['antraciclina', 'alquilante', 'taxano', 'rt_toracica'], fim_tratamento: addD(hj, -30),
+        seguimento: [{ item: 'Consulta com o oncologista', intervalo_meses: 3, ate_anos: 2 }, { item: 'Mamografia', intervalo_meses: 12, ate_anos: 5 }],
+        efeitos_extras: [{ nome: 'Linfedema do braço esquerdo', acompanhamento: 'Fisioterapia se houver inchaço' }], recomendacoes: 'Atividade física 150 minutos por semana' };
+      const emite = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/survivorship', { ...base, ...b });
+      check('emissão: faturamento 403; enfermeiro não emite; tratamento em curso 422; tratamento antes do diagnóstico 422', (await emite({}, 'faturamento')).status === 403
+            && (await emite({ medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await emite({ fim_tratamento: addD(hj, 5) })).body?.erro?.codigo === 'TRATAMENTO_EM_CURSO'
+            && (await emite({ tratamentos: [{ tipo: 'cirurgia', descricao: 'Antes', inicio: addD(hj, -400) }] })).body?.erro?.codigo === 'DATAS_INVALIDAS');
+      const ef = (await call('faturamento', 'GET', '/api/v1/survivorship/late-effects?agentes=antraciclina,rt_toracica,inibidor_aromatase')).body?.efeitos ?? [];
+      const efBad = await call('faturamento', 'GET', '/api/v1/survivorship/late-effects?agentes=cafeina');
+      check('efeitos sugeridos: cardiotoxicidade (2 causas), pulmão, osso e os 3 gerais; agente desconhecido 400', ef.length === 6
+            && ef.find((e: any) => e.codigo === 'cardiotoxicidade')?.causas.length === 2 && ef.some((e: any) => e.codigo === 'osso') && efBad.status === 400, ef.map((e: any) => e.codigo));
+      const p1 = await emite({});
+      check('plano emitido: 9 efeitos (com o extra), próximos itens do seguimento, sem substituir', p1.status === 201 && /^SOB-\d{4}-\d{6}$/.test(p1.body.codigo)
+            && p1.body.efeitos_tardios.length === 9 && p1.body.efeitos_tardios.some((e: any) => e.nome.startsWith('Linfedema')) && p1.body.substituiu === null
+            && p1.body.proximos.length === 2 && p1.body.proximos[0].item === 'Consulta com o oncologista' && p1.body.proximos[0].data >= hj, p1.body.proximos);
+      const p2 = await emite({ estadiamento: 'IIA (pT2 pN0)' });
+      const pac = (await call('recepcao', 'GET', '/api/v1/survivorship/patient?prontuario=SV-E2E-A')).body;
+      check('novo plano substitui o vigente', p2.body.substituiu === p1.body.codigo && pac.planos.length === 2
+            && pac.planos.find((x: any) => x.id === p1.body.id)?.situacao === 'substituido' && pac.planos.find((x: any) => x.id === p1.body.id).proximos.length === 0);
+      const entrar = async (pront: string, nasc: string) => {
+        const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: pront, enviar_link: false })).body.link as string;
+        const r = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: `nascimento=${nasc}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+        return `lsportal=${(r.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      };
+      const ckA = await entrar('SV-E2E-A', '1970-10-10'), ckB = await entrar('SV-E2E-B', '1966-11-11');
+      const homeA = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckA } })).text();
+      const pg = await fetch(`${BASE}/portal/sobrevivencia`, { headers: { cookie: ckA } }), pgHtml = await pg.text();
+      const pgB = await fetch(`${BASE}/portal/sobrevivencia`, { headers: { cookie: ckB } });
+      check('portal: cartão "Seu plano de cuidados"; página com diagnóstico, tratamentos, efeitos e seguimento; sem plano 404', homeA.includes('Seu plano de cuidados')
+            && homeA.includes('/portal/sobrevivencia') && pg.status === 200 && pgHtml.includes('IIA (pT2 pN0)') && pgHtml.includes('Quadrantectomia') && pgHtml.includes('Cardiotoxicidade')
+            && pgHtml.includes('Linfedema') && pgHtml.includes('Mamografia') && !pgHtml.includes('<script') && pgB.status === 404);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=SV-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=SV-E2E-A&tipo=sobrevivencia')).body?.eventos ?? [];
+      const lista = (await call('faturamento', 'GET', '/api/v1/survivorship')).body;
+      check('prontuário com o vigente e o próximo item; linha do tempo; lista e indicadores', rec.sobrevivencia?.codigo === p2.body.codigo && !!rec.sobrevivencia.proximo
+            && tl.length === 2 && lista.planos.some((x: any) => x.codigo === p2.body.codigo) && !lista.planos.some((x: any) => x.codigo === p1.body.codigo)
+            && lista.indicadores.emitidos_12m >= 2 && lista.indicadores.ate_90_dias_pct === 100 && lista.indicadores.mediana_dias === 30, lista.indicadores);
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE survivorship_plans SET diagnosis = 'Outro' WHERE id = '${p2.body.id}'`, `UPDATE survivorship_plans SET status = 'vigente', replaced_by = NULL WHERE id = '${p1.body.id}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('o banco trava o plano emitido e o substituído', trava.every((x) => x.includes('não pode ser alterado')), trava);
+      const svAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'survivorship_plan'`)).map((e: any) => e.action);
+      const svRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT count(*) AS n FROM survivorship_plans`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (emissão) e isolamento (RLS)', svAud.includes('emissao') && svRls === 0, { svAud, svRls });
+    })();
   }
 
 

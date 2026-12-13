@@ -29,7 +29,8 @@ import { doPortal as sintomasDoPortal } from './diarioSintomas.js';
 import { doPaciente as faltasDoPaciente } from './buscaAtiva.js';
 import { listaDoPaciente as remediosDoPaciente } from './conciliacao.js';
 import { ativosDoPaciente as cateteresDoPaciente } from './cateteres.js';
-import { doPortal as distressDoPortal } from './distress.js';
+import { PORTAL_SQL as DISTRESS_SQL, portalDe as distressDe } from './distress.js';
+import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './sobrevivencia.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 
@@ -281,7 +282,10 @@ export async function painel(db: Db, s: Sessao) {
     marcar_pelo_portal: f.procedimento.portal }));
   const remedios = await remediosDoPaciente(db, pid);
   const cateteres = (await cateteresDoPaciente(db, pid)).map((c) => ({ nome: c.nome, local: c.local, proxima_manutencao: c.proxima_manutencao, vencido: c.vencido }));
-  const distress = await distressDoPortal(db, pid);
+  // distress (ADR-117) e plano de sobrevivência (ADR-120) numa consulta só: o painel tem teto de consultas
+  const { rows: [onco] } = await db.query(`SELECT ${DISTRESS_SQL}, ${SOBREVIVENCIA_SQL}`, [pid]);
+  const distress = distressDe(onco);
+  const sobrevivencia = sobrevivenciaDe(onco, new Date().toLocaleDateString('sv-SE', { timeZone: s.ctx.timezone }));
   return {
     chegadas,
     sintomas,
@@ -289,6 +293,7 @@ export async function painel(db: Db, s: Sessao) {
     remedios,
     cateteres,
     distress,
+    sobrevivencia,
     documentos,
     atestados,
     relatorios,

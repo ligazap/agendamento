@@ -77,6 +77,7 @@ import * as dor from '../services/dorOncologica.js';
 import * as dt from '../services/distress.js';
 import * as nav from '../services/navegacao.js';
 import * as fer from '../services/oncofertilidade.js';
+import * as sob from '../services/sobrevivencia.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2145,6 +2146,30 @@ api.post('/fertility/:id/not-done', allow(...FER), h(async (req, res) => {
   const id = uuidParam(req);
   const b = fer.naoRealizadaSchema.parse(req.body);
   res.json(await tx(req, (db) => fer.naoRealizada(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- plano de sobrevivência (ADR-120)
+api.get('/survivorship', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sob.listar(db, req.ctx)));
+}));
+api.get('/survivorship/late-effects', allow(...STAFF), h(async (req, res) => {
+  const q = sob.efeitosSchema.parse(req.query);
+  const ag = q.agentes.split(',').map((x) => x.trim()).filter(Boolean);
+  const invalidos = ag.filter((a) => !(a in sob.AGENTES));
+  if (invalidos.length) throw new AppError(400, 'AGENTE_INVALIDO', `Agente desconhecido: ${invalidos.join(', ')}`);
+  res.json({ efeitos: sob.efeitosTardios(ag as (keyof typeof sob.AGENTES)[]) });
+}));
+api.get('/survivorship/patient', allow(...STAFF), h(async (req, res) => {
+  const q = sob.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => sob.doPaciente(db, req.ctx, q)));
+}));
+api.get('/survivorship/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sob.ver(db, req.ctx, id)));
+}));
+api.post('/survivorship', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = sob.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sob.emitir(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
