@@ -16,6 +16,10 @@ import { findSlots } from './availability.js';
 import * as cotas from './cotas.js';
 import * as reservas from './reservas.js';
 import * as retorno from './retorno.js';
+import * as faltas from './politicaFaltas.js';
+import * as preReq from './preRequisitos.js';
+import * as janela from './janelaAgendamento.js';
+import * as acessibilidade from './acessibilidade.js';
 
 // =====================================================================================
 // Schemas
@@ -54,6 +58,7 @@ export const createAppointmentSchema = z.object({
   ciclo: z.number().int().min(1).max(99).optional(),
   waitlist_id: z.string().uuid().optional(),
   reserva_id: z.string().uuid().optional(),   // reserva temporária da vaga (ADR-155)
+  prerequisito_dispensa: z.string().trim().min(10).max(300).optional(),   // dispensa justificada do pré-requisito (ADR-161)
   observacoes: z.string().max(500).optional(),
   cirurgia: z.object({
     anestesia: z.string().optional(),
@@ -191,9 +196,14 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (['primeira_consulta', 'retorno', 'parecer'].includes(subtype) && p.appointment_type !== 'consulta')
     throw new AppError(422, 'SUBTIPO_INVALIDO', `Subtipo ${subtype} só se aplica a consultas.`);
   if (slot.start.getTime() < Date.now() - 5 * 60_000) throw new AppError(422, 'HORARIO_PASSADO', 'Horário no passado');
+  // Janela de agendamento (ADR-163): o encaixe e as séries não seguem a janela.
+  const serie = !!(memo || opts.grupo);
+  if (!isEncaixe && !serie) await janela.verificar(db, ctx, p, slot.start);
 
   // 3. Paciente (travado FOR UPDATE: serializa agendamentos simultâneos do mesmo paciente)
   const patient = await umaVez(memo, `paciente:${JSON.stringify(b.paciente)}`, () => resolvePatient(db, ctx, b.paciente));
+  // Política de faltas (ADR-160): o canal automático não marca o paciente acima do limite; a remarcação segue.
+  if (!opts.rescheduledFrom) await faltas.verificar(db, ctx, patient.id);
 
   // 4. Locks de agenda (valem até o fim da transação) + revalidação de conflitos (fonte única: slot_conflicts)
   await umaVez(memo, `locks:${slot.professionalId}:${slot.roomId}:${slot.equipmentId}:${slot.chairId}`, () => lockResources(db, slot));
@@ -252,6 +262,10 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
       cov.avisos.push(`Retorno sem cobrança: consulta ${rt.origem.protocolo} de ${new Date(rt.origem.inicio).toLocaleDateString('pt-BR', { timeZone: ctx.timezone })} (prazo de ${rt.regra.dias} dias).`);
     } else if (rt) cov.avisos.push(`Retorno fora do prazo de ${rt.regra.dias} dias, ou a consulta de origem já teve o seu retorno: cobrado normalmente.`);
   }
+  // Pré-requisitos de agendamento (ADR-161)
+  const pre = await preReq.aplicar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start, ignoreId: opts.ignoreId,
+    dispensa: b.prerequisito_dispensa, serie });
+  cov.avisos.push(...pre.avisos);
 
   // 6. Agendamento (EXCLUDE gist é a última linha de defesa contra overbooking)
   const { rows: [ap] } = await db.query(
@@ -293,7 +307,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // 11. Auditoria + eventos (outbox, mesma transação)
   await audit(db, ctx, { entity: 'appointment', entityId: ap.id, action: opts.rescheduledFrom ? 'reagendamento' : 'criacao',
     newStatus: 'agendado', reason: b.encaixe_motivo ?? b.observacoes,
-    diff: { protocolo: ap.protocol, procedimento: p.code, inicio: slot.start, financeiro: finStatus, estoque: stock.status } });
+    diff: { protocolo: ap.protocol, procedimento: p.code, inicio: slot.start, financeiro: finStatus, estoque: stock.status,
+            ...(pre.dispensados.length ? { pre_requisito_dispensado: { exige: pre.dispensados, justificativa: b.prerequisito_dispensa } } : {}) } });
   // ex.: frações 2..N da radioterapia: sem uma mensagem de WhatsApp por sessão (e sem remontar o agendamento)
   if (opts.silent) return { id: ap.id as string, protocolo: ap.protocol as string, inicio: new Date(ap.start_at).toISOString(), dto: null };
   const dto = await getAppointment(db, ctx, ap.id);
@@ -423,6 +438,7 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
       opme: surgery.opme_required, equipe: surgery.equipe, leito_pos_operatorio: surgery.leito,
     },
     preparo,
+    acessibilidade: ctx.isBot ? undefined : await acessibilidade.dePaciente(db, a.patient_id),
     mensagem_whatsapp: buildMessage(a, preparo, fin, tz),
     criado_em: a.created_at,
     _internal: { patient_id: a.patient_id, phone: a.phone_whatsapp, cpf: a.cpf, procedure_id: a.procedure_id,
@@ -448,7 +464,8 @@ function buildMessage(a: any, preparo: any, fin: any, tz: string): string {
 
 /** Payload enviado à plataforma de WhatsApp (contém o telefone para disparo). */
 export function webhookData(dto: AppointmentDTO, extra: Record<string, unknown> = {}) {
-  const { _internal, ...pub } = dto;
+  // as necessidades de acessibilidade (ADR-162) ficam no hospital: não vão no evento para o LigaZap
+  const { _internal, acessibilidade: _a, ...pub } = dto;
   return { ...pub, paciente: { ...pub.paciente, telefone: _internal.phone }, ...extra };
 }
 
