@@ -98,6 +98,10 @@ import * as ira from '../services/imunoterapia.js';
 import * as qtc from '../services/qtc.js';
 import * as pai from '../services/profilaxiaInfecciosa.js';
 import * as dss from '../services/dessensibilizacao.js';
+import * as cqt from '../services/ciclosQt.js';
+import * as rml from '../services/remarcacaoLote.js';
+import * as cnf from '../services/confirmacao.js';
+import * as trp from '../services/transporte.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2798,6 +2802,112 @@ api.post('/desensitization/:id/close', allow('recepcao', 'admin'), h(async (req,
   const id = uuidParam(req);
   const b = dss.motivoSchema.parse(req.body);
   res.json(await tx(req, (db) => dss.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- plano de ciclos de QT (ADR-141)
+api.get('/chemo-cycles', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cqt.painel(db)));
+}));
+api.get('/chemo-cycles/patient', allow(...STAFF), h(async (req, res) => {
+  const q = cqt.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => cqt.doPaciente(db, q)));
+}));
+api.put('/chemo-cycles/protocols/:id/schedule', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cqt.protocoloSchema.parse(req.body);
+  res.json(await tx(req, (db) => cqt.definirProtocolo(db, req.ctx, id, b)));
+}));
+api.get('/chemo-cycles/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cqt.ver(db, id)));
+}));
+api.post('/chemo-cycles', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = cqt.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cqt.criar(db, req.ctx, b)));
+}));
+api.post('/chemo-cycles/:id/postpone', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cqt.adiarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cqt.adiar(db, req.ctx, id, b)));
+}));
+api.post('/chemo-cycles/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cqt.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => cqt.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- remarcação em lote (ADR-142)
+api.get('/reschedule-batches', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rml.painel(db, req.ctx)));
+}));
+api.get('/reschedule-batches/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rml.ver(db, req.ctx, id)));
+}));
+api.post('/reschedule-batches', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = rml.loteSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rml.propor(db, req.ctx, b)));
+}));
+api.post('/reschedule-batches/:id/confirm', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rml.confirmarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rml.confirmar(db, req.ctx, id, b)));
+}));
+api.post('/reschedule-batches/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rml.cancelar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- risco de falta e confirmação ativa (ADR-143)
+api.get('/confirmations', allow(...STAFF), h(async (req, res) => {
+  const q = cnf.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cnf.lista(db, req.ctx, q)));
+}));
+api.get('/confirmations/:id/calls', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cnf.ligacoes(db, id)));
+}));
+api.post('/confirmations/:id/calls', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cnf.ligacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cnf.registrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- transporte do paciente (ADR-144)
+api.get('/transports', allow(...STAFF), h(async (req, res) => {
+  const q = trp.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => trp.painel(db, req.ctx, q)));
+}));
+api.get('/transports/patient', allow(...STAFF), h(async (req, res) => {
+  const q = trp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => trp.doPaciente(db, req.ctx, q)));
+}));
+api.get('/transports/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => trp.ver(db, req.ctx, id)));
+}));
+api.post('/transports', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = trp.pedidoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => trp.solicitar(db, req.ctx, b)));
+}));
+api.post('/transports/:id/confirm', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = trp.confirmarSchema.parse(req.body);
+  res.json(await tx(req, (db) => trp.confirmar(db, req.ctx, id, b)));
+}));
+api.post('/transports/:id/done', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => trp.realizar(db, req.ctx, id)));
+}));
+api.post('/transports/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = trp.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => trp.cancelar(db, req.ctx, id, b)));
+}));
+api.post('/transports/:id/move', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = trp.transferirSchema.parse(req.body);
+  res.json(await tx(req, (db) => trp.transferir(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

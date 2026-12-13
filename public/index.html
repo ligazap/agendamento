@@ -90,6 +90,10 @@
         <button data-tab="chamada">Chamada</button>
         <button data-tab="sintomas">Sintomas</button>
         <button data-tab="faltosos">Faltosos</button>
+        <button data-tab="confirmacao">Confirmação ativa</button>
+        <button data-tab="remarcacao">Remarcação em lote</button>
+        <button data-tab="transporte">Transporte</button>
+        <button data-tab="ciclos">Ciclos de QT</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2066,6 +2070,59 @@
         <div id="dzDetalhe"></div>
         <h3>Planos ativos</h3>
         <div id="dzList"></div>
+      </section>
+
+      <section id="tab-ciclos" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cyBusca" placeholder="Prontuário">
+          <button id="cyVer">Ver paciente</button>
+          <button id="cyRefresh">Atualizar</button>
+          <button id="cyNovo" class="primary">Novo plano</button>
+        </div>
+        <p class="muted small">Plano de ciclos de quimioterapia: a farmácia define o intervalo do ciclo e os dias de aplicação de cada protocolo (D1, D8...); a recepção agenda todos os ciclos de uma vez, na poltrona e no horário mais próximos do preferido. Adiar um ciclo leva os seguintes junto; encerrar cancela as aplicações futuras.</p>
+        <div id="cyResumo" class="ld-resumo"></div>
+        <div id="cyDetalhe"></div>
+        <h3>Planos ativos</h3>
+        <div id="cyList"></div>
+        <h3>Ciclo dos protocolos</h3>
+        <div id="cyProt"></div>
+      </section>
+
+      <section id="tab-remarcacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="rlRefresh">Atualizar</button>
+          <button id="rlNovo" class="primary">Novo lote</button>
+        </div>
+        <p class="muted small">Remarcação em lote: a partir de bloqueios de agenda, da ausência de um profissional ou de uma lista de agendamentos, o sistema propõe um novo horário para cada um, sem conflito entre eles. A recepção revisa, ignora o que não quiser e confirma; cada paciente recebe o aviso de remarcação.</p>
+        <div id="rlResumo" class="ld-resumo"></div>
+        <div id="rlDetalhe"></div>
+        <h3>Lotes</h3>
+        <div id="rlList"></div>
+      </section>
+
+      <section id="tab-confirmacao" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Próximos <select id="cnDias"><option value="1">1 dia</option><option value="2" selected>2 dias</option><option value="3">3 dias</option><option value="7">7 dias</option></select></label>
+          <button id="cnRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Confirmação ativa por telefone: os agendamentos dos próximos dias em ordem de risco de falta (faltas nos últimos 12 meses, primeira consulta, marcado com muita antecedência, não confirmado, ligação sem contato). Consulta de risco alto não confirmada sugere um encaixe no horário.</p>
+        <div id="cnResumo" class="ld-resumo"></div>
+        <div id="cnList"></div>
+      </section>
+
+      <section id="tab-transporte" class="tab" hidden>
+        <div class="toolbar">
+          <input id="tvBusca" placeholder="Prontuário">
+          <button id="tvVer">Ver paciente</button>
+          <input id="tvDe" type="date"> <input id="tvAte" type="date">
+          <button id="tvRefresh">Atualizar</button>
+          <button id="tvNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Transporte do paciente (TFD, ambulância, van da prefeitura, carro do hospital) ligado ao agendamento: embarque, volta, acompanhante e mobilidade. Se o agendamento for cancelado, remarcado ou tiver falta, o pedido entra em revisão para ser transferido ou cancelado.</p>
+        <div id="tvResumo" class="ld-resumo"></div>
+        <div id="tvDetalhe"></div>
+        <h3>Pedidos</h3>
+        <div id="tvList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -9218,6 +9218,192 @@ $('#dzNovo').onclick = run(async () => {
     teste_cutaneo: f.teste_cutaneo, triptase: f.triptase === '' ? undefined : Number(f.triptase), dose_alvo_mg: f.dose_alvo_mg === '' ? undefined : Number(f.dose_alvo_mg),
     pre_medicacao: f.pre_medicacao || undefined, observacao: f.observacao || undefined });
   toast(a.decisao === 'contraindicada' ? 'Reexposição contraindicada' : `Plano ${a.codigo}: 12 passos`); $('#dzBusca').value = f.prontuario; dzPaciente(f.prontuario); loadDesens();
+});
+
+// ------------------------------------------------------------------ plano de ciclos de QT (ADR-141)
+const cyQuando = (x) => new Date(x).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const cyCard = (p) => `<div class="card"><h3>${esc(p.protocolo.codigo)} · ${esc(p.paciente.nome)} (${esc(p.paciente.prontuario)}) ${badge(p.status)}</h3>
+  <p class="small">${esc(p.codigo)} · ciclos ${p.primeiro_ciclo} a ${p.primeiro_ciclo + p.ciclos - 1}, a cada ${p.intervalo_dias} dias (D${p.dias_aplicacao.join(', D')}) · início ${diaBR(p.data_inicio)} às ${esc(p.horario)}
+  · ${p.contagem.realizadas} realizada(s), ${p.contagem.pendentes} pendente(s)${p.contagem.faltas ? `, <b>${p.contagem.faltas} falta(s)</b>` : ''}${p.encerramento ? ` · encerrado: ${esc(p.encerramento.motivo)}` : ''}</p>
+  ${(p.deslocados ?? []).length ? `<p class="small"><b>Fora do dia previsto:</b> ${p.deslocados.map((d) => `ciclo ${d.ciclo} D${d.dia} em ${diaBR(d.agendado)} (previsto ${diaBR(d.previsto)})`).join('; ')}</p>` : ''}
+  <details${p.deslocados ? ' open' : ''}><summary class="small">Aplicações</summary>${table([['Ciclo', (a) => `${a.ciclo} · D${a.dia}`], ['Quando', (a) => cyQuando(a.inicio)], ['Protocolo', (a) => esc(a.protocolo)],
+    ['Poltrona', (a) => esc(a.poltrona ?? '-')], ['Situação', (a) => badge(a.status)]], p.agendamentos)}</details>
+  ${p.status === 'ativo' && cdPode() ? `<p><button class="sm" data-cy-adiar="${p.id}">Adiar ciclo</button> <button class="sm" data-cy-enc="${p.id}">Encerrar plano</button></p>` : ''}</div>`;
+const cyAcoes = (root, depois) => {
+  document.querySelectorAll(`${root} [data-cy-adiar]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Adiar ciclo', '<p class="small">O ciclo escolhido e os seguintes são remarcados a partir da nova data.</p>', [
+      { name: 'ciclo', label: 'Ciclo', type: 'number', required: true }, { name: 'nova_data', label: 'Nova data do D1', type: 'date', required: true },
+      { name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    const p = await api('POST', `/chemo-cycles/${x.dataset.cyAdiar}/postpone`, { ciclo: Number(f.ciclo), nova_data: f.nova_data, motivo: f.motivo });
+    toast(`Ciclo ${f.ciclo} adiado${p.deslocados.length ? `; ${p.deslocados.length} aplicação(ões) fora do dia previsto` : ''}`); depois(p);
+  }));
+  document.querySelectorAll(`${root} [data-cy-enc]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Encerrar plano', '<p class="small">As aplicações futuras são canceladas.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/chemo-cycles/${x.dataset.cyEnc}/close`, f); toast('Plano encerrado'); depois();
+  }));
+};
+const loadCycles = run(async () => {
+  const r = await api('GET', '/chemo-cycles');
+  $('#cyNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#cyResumo').innerHTML = `<div><b>${c.planos}</b><span>planos ativos</span></div><div><b>${c.aplicacoes_pendentes}</b><span>aplicações pendentes</span></div><div><b>${c.proximos_7_dias}</b><span>com aplicação em 7 dias</span></div><div><b>${c.com_falta}</b><span>com falta</span></div>`;
+  $('#cyList').innerHTML = r.planos.length ? r.planos.map(cyCard).join('') : '<p class="muted">Nenhum plano ativo.</p>';
+  cyAcoes('#cyList', () => loadCycles());
+  const farm = ['farmacia', 'admin'].includes(state.me?.papel);
+  $('#cyProt').innerHTML = table([['Protocolo', (p) => `${esc(p.codigo)} · ${esc(p.nome)}`], ['Ciclo', (p) => (p.intervalo_dias ? `a cada ${p.intervalo_dias} dias` : '<span class="muted">não definido</span>')],
+    ['Aplicações', (p) => (p.intervalo_dias ? `D${p.dias_aplicacao.join(', D')}` : '-')], ['Duração', (p) => `${p.duracao_min} min`],
+    ['', (p) => (farm ? `<button class="sm" data-cy-prot="${p.id}" data-int="${p.intervalo_dias ?? ''}" data-dias="${p.dias_aplicacao.join(',')}">Definir ciclo</button>` : '')]], r.protocolos);
+  document.querySelectorAll('#cyProt [data-cy-prot]').forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Ciclo do protocolo', '<p class="small">Dias de aplicação separados por vírgula, começando no 1 (ex.: 1, 8, 15).</p>', [
+      { name: 'intervalo_dias', label: 'Intervalo do ciclo (dias)', type: 'number', required: true, value: x.dataset.int || '21' },
+      { name: 'dias', label: 'Dias de aplicação', required: true, value: x.dataset.dias || '1' }]);
+    if (!f) return;
+    await api('PUT', `/chemo-cycles/protocols/${x.dataset.cyProt}/schedule`, { intervalo_dias: Number(f.intervalo_dias), dias_aplicacao: f.dias.split(/[,; ]+/).filter(Boolean).map(Number) });
+    toast('Ciclo do protocolo salvo'); loadCycles();
+  }));
+});
+const cyPaciente = run(async (pr) => {
+  const r = await api('GET', `/chemo-cycles/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#cyDetalhe').innerHTML = r.planos.length ? r.planos.map(cyCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted">Sem plano.</p></div>`;
+  cyAcoes('#cyDetalhe', () => { cyPaciente(pr); loadCycles(); });
+});
+$('#cyRefresh').onclick = () => loadCycles();
+$('#cyVer').onclick = () => { const pr = $('#cyBusca').value.trim(); if (pr) cyPaciente(pr); };
+$('#cyNovo').onclick = run(async () => {
+  const prots = (await api('GET', '/chemo-cycles')).protocolos.filter((p) => p.intervalo_dias);
+  if (!prots.length) return toast('Nenhum protocolo com ciclo definido: a farmácia define o ciclo abaixo', true);
+  const f = await ask('Plano de ciclos de QT', '<p class="small">Agenda todos os ciclos de uma vez; dia sem poltrona vai para o próximo dia útil (até 3 dias).</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#cyBusca').value.trim() },
+    { name: 'protocolo', label: 'Protocolo', options: prots.map((p) => [p.codigo, `${p.codigo} · a cada ${p.intervalo_dias} dias (D${p.dias_aplicacao.join(', D')})`]) },
+    { name: 'ciclos', label: 'Número de ciclos', type: 'number', required: true, value: '6' }, { name: 'primeiro_ciclo', label: 'Primeiro ciclo', type: 'number', value: '1' },
+    { name: 'data_inicio', label: 'D1 do primeiro ciclo', type: 'date', required: true, value: today() }, { name: 'horario', label: 'Horário preferido', type: 'time', required: true, value: '08:00' },
+    { name: 'aceita_particular', label: 'Particular se o convênio não cobrir?', options: [['nao', 'Não'], ['sim', 'Sim']] }, { name: 'observacoes', label: 'Observações', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const p = await api('POST', '/chemo-cycles', { prontuario: f.prontuario, protocolo: f.protocolo, ciclos: Number(f.ciclos), primeiro_ciclo: Number(f.primeiro_ciclo || 1),
+    data_inicio: f.data_inicio, horario: f.horario, aceita_particular: f.aceita_particular === 'sim', observacoes: f.observacoes || undefined });
+  toast(`Plano ${p.codigo}: ${p.contagem.pendentes} aplicações agendadas`); $('#cyBusca').value = f.prontuario;
+  $('#cyDetalhe').innerHTML = cyCard(p); cyAcoes('#cyDetalhe', () => { cyPaciente(f.prontuario); loadCycles(); }); loadCycles();
+});
+
+// ------------------------------------------------------------------ remarcação em lote (ADR-142)
+const RL_IT = { proposto: 'proposto', sem_horario: 'sem horário', remarcado: 'remarcado', ignorado: 'ignorado', falhou: 'falhou' };
+const rlCard = (l) => `<div class="card"><h3>${esc(l.codigo)} · ${esc(l.origem_nome)} ${badge(l.status)}</h3>
+  <p class="small">${esc(l.motivo)} · a partir de ${diaBR(l.a_partir_de)}${l.mesmo_profissional ? ' · mesmo profissional' : ''} · por ${esc(l.criado.por)}</p>
+  ${table([['', (i) => (l.status === 'proposto' && i.status === 'proposto' ? `<input type="checkbox" data-rl-it="${i.id}" checked>` : '')],
+    ['Paciente', (i) => `${esc(i.paciente.nome)} (${esc(i.paciente.prontuario)})`], ['Agendamento', (i) => `${esc(i.agendamento.protocolo)} · ${esc(i.agendamento.procedimento)}`],
+    ['Era', (i) => `${esc(i.original.inicio_local)}${i.original.profissional ? ` · ${esc(i.original.profissional)}` : ''}`],
+    ['Proposta', (i) => (i.proposta ? `${esc(i.proposta.inicio_local)}${i.proposta.profissional ? ` · ${esc(i.proposta.profissional)}` : ''}${i.proposta.poltrona ? ` · poltrona ${esc(i.proposta.poltrona)}` : ''}` : '-')],
+    ['Situação', (i) => `${badge(RL_IT[i.status])}${i.novo_agendamento ? ` ${esc(i.novo_agendamento)}` : ''}${i.erro ? ` <span class="small">${esc(i.erro)}</span>` : ''}`]], l.itens)}
+  ${l.status === 'proposto' && cdPode() ? `<p><button class="sm primary" data-rl-conf="${l.id}">Confirmar marcados</button> <button class="sm" data-rl-canc="${l.id}">Cancelar lote</button></p>` : ''}</div>`;
+const rlMostrar = (l) => {
+  $('#rlDetalhe').innerHTML = rlCard(l);
+  document.querySelectorAll('#rlDetalhe [data-rl-conf]').forEach((x) => x.onclick = run(async () => {
+    const ignorar = [...document.querySelectorAll('#rlDetalhe [data-rl-it]')].filter((c) => !c.checked).map((c) => c.dataset.rlIt);
+    const r = await api('POST', `/reschedule-batches/${x.dataset.rlConf}/confirm`, { ignorar });
+    toast(`${r.contagem.remarcado} remarcado(s)${r.contagem.falhou ? `, ${r.contagem.falhou} falha(s)` : ''}`); rlMostrar(r); loadBatches();
+  }));
+  document.querySelectorAll('#rlDetalhe [data-rl-canc]').forEach((x) => x.onclick = run(async () => {
+    rlMostrar(await api('POST', `/reschedule-batches/${x.dataset.rlCanc}/cancel`, {})); toast('Lote cancelado'); loadBatches();
+  }));
+};
+const loadBatches = run(async () => {
+  const r = await api('GET', '/reschedule-batches');
+  $('#rlNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#rlResumo').innerHTML = `<div><b>${c.abertos}</b><span>lotes abertos</span></div><div><b>${c.remarcados_30_dias}</b><span>remarcados em 30 dias</span></div><div><b>${c.sem_horario}</b><span>sem horário ou com falha</span></div>`;
+  $('#rlList').innerHTML = r.lotes.length ? table([['Lote', (l) => `<a href="#" data-rl-ver="${l.id}">${esc(l.codigo)}</a>`], ['Origem', (l) => esc(l.origem_nome)], ['Motivo', (l) => esc(l.motivo)],
+    ['Itens', (l) => `${l.itens} (${l.remarcados} remarcados${l.pendentes ? `, ${l.pendentes} pendentes` : ''})`], ['Situação', (l) => badge(l.status)]], r.lotes) : '<p class="muted">Nenhum lote.</p>';
+  document.querySelectorAll('#rlList [data-rl-ver]').forEach((x) => x.onclick = run(async (e) => { e.preventDefault(); rlMostrar(await api('GET', `/reschedule-batches/${x.dataset.rlVer}`)); }));
+});
+$('#rlRefresh').onclick = () => loadBatches();
+$('#rlNovo').onclick = run(async () => {
+  const pros = (state.catalog ?? await api('GET', '/catalog')).profissionais ?? [];
+  const f = await ask('Novo lote de remarcação', '<p class="small">Ausência: informe o profissional e o período. Lista: os protocolos separados por vírgula. Bloqueios: crie o bloqueio na aba Bloqueios e informe os agendamentos afetados aqui.</p>', [
+    { name: 'origem', label: 'Origem', options: [['ausencia', 'Ausência do profissional'], ['manual', 'Lista de agendamentos']] },
+    { name: 'motivo', label: 'Motivo (vai para o paciente)', required: true },
+    { name: 'profissional_id', label: 'Profissional', options: [['', '-'], ...pros.map((p) => [p.id, p.nome])] },
+    { name: 'ausencia_de', label: 'Ausência de', type: 'date' }, { name: 'ausencia_ate', label: 'Ausência até', type: 'date' },
+    { name: 'agendamentos', label: 'Protocolos (lista)', type: 'textarea', rows: 2 }, { name: 'a_partir_de', label: 'Remarcar a partir de', type: 'date' },
+    { name: 'mesmo_profissional', label: 'Manter o profissional?', options: [['sim', 'Sim'], ['nao', 'Não, qualquer um habilitado']] }]);
+  if (!f) return;
+  const l = await api('POST', '/reschedule-batches', { origem: f.origem, motivo: f.motivo, profissional_id: f.profissional_id || undefined, ausencia_de: f.ausencia_de || undefined,
+    ausencia_ate: f.ausencia_ate || undefined, agendamentos: f.origem === 'manual' ? f.agendamentos.split(/[\s,;]+/).filter(Boolean) : undefined,
+    a_partir_de: f.a_partir_de || undefined, mesmo_profissional: f.mesmo_profissional === 'sim' });
+  toast(`Lote ${l.codigo}: ${l.contagem.proposto} proposta(s)`); rlMostrar(l); loadBatches();
+});
+
+// ------------------------------------------------------------------ risco de falta e confirmação ativa (ADR-143)
+const CN_RES = { confirmado: 'Confirmou', cancelado: 'Cancelou', remarcar: 'Pediu para remarcar', sem_contato: 'Sem contato', recado: 'Deixou recado' };
+const loadConfirm = run(async () => {
+  const r = await api('GET', `/confirmations?dias=${$('#cnDias').value}`);
+  const c = r.contagem;
+  $('#cnResumo').innerHTML = `<div><b>${c.a_confirmar}</b><span>a confirmar</span></div><div><b>${c.confirmados}</b><span>confirmados</span></div><div><b>${c.risco_alto}</b><span>risco alto</span></div><div><b>${c.risco_medio}</b><span>risco médio</span></div><div><b>${c.sem_contato}</b><span>sem contato</span></div><div><b>${c.sugestoes_encaixe}</b><span>sugestões de encaixe</span></div><div><b>${c.taxa_falta_30_dias === null ? '-' : `${cdNum(c.taxa_falta_30_dias)}%`}</b><span>faltas em 30 dias</span></div>`;
+  $('#cnList').innerHTML = r.agendamentos.length ? table([['Quando', (a) => esc(a.inicio_local)], ['Paciente', (a) => `${esc(a.paciente.nome)} (${esc(a.paciente.prontuario)})`],
+    ['Agendamento', (a) => `${esc(a.protocolo)} · ${esc(a.procedimento)}${a.profissional ? ` · ${esc(a.profissional)}` : ''}`],
+    ['Risco', (a) => `${badge(a.risco.nivel === 'medio' ? 'médio' : a.risco.nivel)} ${a.risco.pontos} <span class="small">${esc(a.risco.motivos.join(', '))}</span>${a.sugestao_encaixe ? ' <span class="small"><b>sugere encaixe</b></span>' : ''}`],
+    ['Última ligação', (a) => (a.ultima_ligacao ? `${esc(a.ultima_ligacao.resultado_nome)} <span class="small">(${a.tentativas})</span>` : '-')], ['Situação', (a) => badge(a.status)],
+    ['', (a) => (cdPode() ? `<button class="sm" data-cn-lig="${a.id}">Registrar ligação</button>` : '')]], r.agendamentos) : '<p class="muted">Nenhum agendamento no período.</p>';
+  document.querySelectorAll('#cnList [data-cn-lig]').forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Ligação de confirmação', '<p class="small">Confirmou: o agendamento é confirmado. Cancelou: o agendamento é cancelado (informe o motivo). Pediu para remarcar: remarque pela agenda.</p>', [
+      { name: 'resultado', label: 'Resultado', options: Object.entries(CN_RES) }, { name: 'motivo', label: 'Motivo do cancelamento' }, { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    await api('POST', `/confirmations/${x.dataset.cnLig}/calls`, { resultado: f.resultado, motivo: f.motivo || undefined, observacao: f.observacao || undefined });
+    toast(`Ligação registrada: ${CN_RES[f.resultado].toLowerCase()}`); loadConfirm();
+  }));
+});
+$('#cnRefresh').onclick = () => loadConfirm();
+$('#cnDias').onchange = () => loadConfirm();
+
+// ------------------------------------------------------------------ transporte do paciente (ADR-144)
+const tvAcoes = (root, depois) => {
+  const acao = (sel, titulo, campos, rota, msg) => document.querySelectorAll(`${root} [${sel}]`).forEach((x) => x.onclick = run(async () => {
+    const f = campos.length ? await ask(titulo, '', campos) : {};
+    if (!f) return;
+    await api('POST', `/transports/${x.getAttribute(sel)}/${rota}`, f); toast(msg); depois();
+  }));
+  acao('data-tv-conf', 'Confirmar transporte', [{ name: 'referencia', label: 'Referência do transportador', required: true }], 'confirm', 'Transporte confirmado');
+  acao('data-tv-done', '', [], 'done', 'Transporte realizado');
+  acao('data-tv-canc', 'Cancelar transporte', [{ name: 'motivo', label: 'Motivo', required: true }], 'cancel', 'Transporte cancelado');
+  acao('data-tv-mov', 'Transferir para outro agendamento', [{ name: 'agendamento', label: 'Protocolo do novo agendamento', required: true },
+    { name: 'horario_embarque', label: 'Horário de embarque (vazio: o mesmo)', type: 'time' }], 'move', 'Transporte transferido: reconfirme com o transportador');
+};
+const tvTabela = (lista) => table([['Embarque', (t) => `${esc(t.embarque_local)} · ${esc(t.local_embarque)}`], ['Paciente', (t) => `${esc(t.paciente.nome)} (${esc(t.paciente.prontuario)})`],
+  ['Agendamento', (t) => `${esc(t.agendamento.protocolo)} · ${esc(t.agendamento.inicio_local)}`], ['Transporte', (t) => `${esc(t.tipo_nome)}${t.transportador ? ` · ${esc(t.transportador)}` : ''}`],
+  ['Paciente precisa', (t) => `${esc(t.mobilidade_nome)}${t.acompanhante ? ' · acompanhante' : ''}${t.volta ? ' · ida e volta' : ' · só ida'}`],
+  ['Situação', (t) => `${badge(t.status)}${t.revisao ? ` <b class="small">${esc(t.revisao)}</b>` : ''}${t.confirmacao?.referencia ? ` <span class="small">${esc(t.confirmacao.referencia)}</span>` : ''}`],
+  ['', (t) => (cdPode() && ['solicitado', 'confirmado'].includes(t.status) ? [t.revisao ? `<button class="sm" data-tv-mov="${t.id}">Transferir</button>` : '',
+    !t.revisao && t.status === 'solicitado' ? `<button class="sm" data-tv-conf="${t.id}">Confirmar</button>` : '', !t.revisao && t.status === 'confirmado' ? `<button class="sm" data-tv-done="${t.id}">Realizado</button>` : '',
+    `<button class="sm" data-tv-canc="${t.id}">Cancelar</button>`].join(' ') : '')]], lista);
+const loadTransports = run(async () => {
+  const q = new URLSearchParams(); if ($('#tvDe').value) q.set('de', $('#tvDe').value); if ($('#tvAte').value) q.set('ate', $('#tvAte').value);
+  const r = await api('GET', `/transports?${q}`);
+  $('#tvNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#tvResumo').innerHTML = `<div><b>${c.solicitados}</b><span>a confirmar</span></div><div><b>${c.confirmados}</b><span>confirmados</span></div><div><b>${c.em_revisao}</b><span>em revisão</span></div><div><b>${c.maca_ou_cadeira}</b><span>maca ou cadeira de rodas</span></div>`;
+  $('#tvList').innerHTML = r.transportes.length ? tvTabela(r.transportes) : `<p class="muted">Nenhum pedido de ${diaBR(r.periodo.de)} a ${diaBR(r.periodo.ate)}.</p>`;
+  tvAcoes('#tvList', loadTransports);
+});
+const tvPaciente = run(async (pr) => {
+  const r = await api('GET', `/transports/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#tvDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.transportes.length ? tvTabela(r.transportes) : '<p class="muted">Sem pedidos.</p>'}</div>`;
+  tvAcoes('#tvDetalhe', () => { tvPaciente(pr); loadTransports(); });
+});
+$('#tvRefresh').onclick = () => loadTransports();
+$('#tvVer').onclick = () => { const pr = $('#tvBusca').value.trim(); if (pr) tvPaciente(pr); };
+$('#tvNovo').onclick = run(async () => {
+  const f = await ask('Pedido de transporte', '<p class="small">O embarque é no dia do agendamento, antes do horário dele.</p>', [
+    { name: 'agendamento', label: 'Protocolo do agendamento', required: true },
+    { name: 'tipo', label: 'Tipo', options: [['tfd', 'TFD (tratamento fora do domicílio)'], ['ambulancia', 'Ambulância'], ['van_prefeitura', 'Van da prefeitura'], ['carro_hospital', 'Carro do hospital'], ['outro', 'Outro']] },
+    { name: 'transportador', label: 'Transportador (prefeitura, empresa)' }, { name: 'local_embarque', label: 'Local de embarque', required: true },
+    { name: 'horario_embarque', label: 'Horário de embarque', type: 'time', required: true }, { name: 'volta', label: 'Volta', options: [['sim', 'Ida e volta'], ['nao', 'Só ida']] },
+    { name: 'mobilidade', label: 'Mobilidade', options: [['deambula', 'Deambula'], ['cadeira_de_rodas', 'Cadeira de rodas'], ['maca', 'Maca']] },
+    { name: 'acompanhante', label: 'Acompanhante?', options: [['nao', 'Não'], ['sim', 'Sim']] }, { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const t = await api('POST', '/transports', { agendamento: f.agendamento, tipo: f.tipo, transportador: f.transportador || undefined, local_embarque: f.local_embarque,
+    horario_embarque: f.horario_embarque, volta: f.volta === 'sim', acompanhante: f.acompanhante === 'sim', mobilidade: f.mobilidade, observacao: f.observacao || undefined });
+  toast(`Pedido ${t.codigo} solicitado`); tvPaciente(t.paciente.prontuario); loadTransports();
 });
 
 // ------------------------------------------------------------------ retorno programado (ADR-098)
