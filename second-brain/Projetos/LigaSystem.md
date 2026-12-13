@@ -294,6 +294,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Consentimento para quimioterapia: termo pelo protocolo, assinatura eletrônica ou em papel, revogação e trava do 1º ciclo → [[ADR-122 Consentimento para quimioterapia]]
 - [x] Rastreamento oncológico: mama, colo e colorretal, classificação e próxima data, alterado com encaminhamento e convocação → [[ADR-123 Rastreamento oncológico]]
 - [x] Biomarcadores tumorais: interpretação, origem, terapias-alvo, contraindicação e alerta na prescrição → [[ADR-124 Biomarcadores tumorais]]
+- [x] Resposta RECIST 1.1: lesões-alvo, soma, nadir, resposta, melhor resposta e progressão → [[ADR-125 Resposta RECIST]]
+- [x] Manipulação de QT: preparo, dupla checagem, etiqueta, descarte e trava na administração → [[ADR-126 Manipulação de quimioterapia]]
+- [x] Marcadores séricos: curva, elevação, tempo de duplicação do PSA e ciência → [[ADR-127 Marcadores tumorais séricos]]
+- [x] Linfedema: perimetria, volume, RVC, classificação, fisioterapia e alertas → [[ADR-128 Linfedema]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

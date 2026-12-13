@@ -108,6 +108,10 @@
         <button data-tab="consentimento">Consentimento de QT</button>
         <button data-tab="rastreamento">Rastreamento</button>
         <button data-tab="biomarcadores">Biomarcadores</button>
+        <button data-tab="recist">Resposta RECIST</button>
+        <button data-tab="manipulacao">Manipulação de QT</button>
+        <button data-tab="marcadores">Marcadores séricos</button>
+        <button data-tab="linfedema">Linfedema</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1824,6 +1828,60 @@
         <div id="bmInd"></div>
         <h3>Registros dos últimos 30 dias</h3>
         <div id="bmList"></div>
+      </section>
+
+      <section id="tab-recist" class="tab" hidden>
+        <div class="toolbar">
+          <input id="rsBusca" placeholder="Prontuário">
+          <button id="rsVer">Ver paciente</button>
+          <button id="rsRefresh">Atualizar</button>
+          <button id="rsNova" class="primary">Nova série</button>
+        </div>
+        <p class="muted small">Resposta ao tratamento pelo RECIST 1.1: lesões-alvo definidas no exame de base e medidas a cada reavaliação. O sistema calcula a soma, a variação desde a base e desde o nadir e a resposta (completa, parcial, estável ou progressão), a melhor resposta e a data da progressão.</p>
+        <div id="rsResumo" class="ld-resumo"></div>
+        <div id="rsDetalhe"></div>
+        <h3>Séries ativas</h3>
+        <div id="rsList"></div>
+      </section>
+
+      <section id="tab-manipulacao" class="tab" hidden>
+        <div class="toolbar">
+          <input id="mqData" type="date">
+          <button id="mqRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Farmácia oncológica: cada droga das prescrições validadas do dia é manipulada (lote e validade do medicamento, diluente, volumes, estabilidade), conferida por outro farmacêutico e liberada com a etiqueta. A enfermagem só administra a bolsa liberada e dentro da validade.</p>
+        <div id="mqResumo" class="ld-resumo"></div>
+        <div id="mqList"></div>
+      </section>
+
+      <section id="tab-marcadores" class="tab" hidden>
+        <div class="toolbar">
+          <input id="mkBusca" placeholder="Prontuário">
+          <button id="mkVer">Ver paciente</button>
+          <button id="mkRefresh">Atualizar</button>
+          <button id="mkExterno" class="primary">Resultado externo</button>
+        </div>
+        <p class="muted small">Curva de CEA, CA 125, CA 15-3, CA 19-9, PSA e AFP com os resultados do laboratório do hospital e os externos. Alerta elevação (≥ 25% acima do anterior e acima da referência, ou duas altas seguidas) e PSA dobrando em menos de 10 meses; o médico registra a ciência com a conduta.</p>
+        <div id="mkResumo" class="ld-resumo"></div>
+        <div id="mkPaciente"></div>
+        <h3>Alertas sem ciência</h3>
+        <div id="mkList"></div>
+        <h3>Resultados externos (30 dias)</h3>
+        <div id="mkExt"></div>
+      </section>
+
+      <section id="tab-linfedema" class="tab" hidden>
+        <div class="toolbar">
+          <input id="lfBusca" placeholder="Prontuário">
+          <button id="lfVer">Ver paciente</button>
+          <button id="lfRefresh">Atualizar</button>
+          <button id="lfNovo" class="primary">Novo caso</button>
+        </div>
+        <p class="muted small">Acompanhamento do braço em risco depois da cirurgia da mama: perimetria nos dois braços, volume, diferença e mudança relativa desde a base (RVC). Subclínico de 5 a 10%, linfedema a partir de 10%; linfedema sem encaminhamento à fisioterapia e perimetria atrasada viram alerta.</p>
+        <div id="lfResumo" class="ld-resumo"></div>
+        <div id="lfDetalhe"></div>
+        <h3>Casos ativos</h3>
+        <div id="lfList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

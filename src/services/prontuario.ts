@@ -30,6 +30,9 @@ import { ultimaDoPaciente as toxicidadeDoPaciente } from './toxicidade.js';
 import { doProntuario as consentimentosQt } from './consentimentoQuimio.js';
 import { doProntuario as rastreamentoDoPaciente } from './rastreamento.js';
 import { doProntuario as biomarcadoresDoPaciente } from './biomarcadores.js';
+import { doProntuario as recistDoPaciente } from './recist.js';
+import { doProntuario as marcadoresDoPaciente } from './marcadoresSericos.js';
+import { doProntuario as linfedemaDoPaciente } from './linfedema.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -237,19 +240,26 @@ export async function adendo(db: Db, ctx: Ctx, id: string, b: z.infer<typeof ade
 
 // ------------------------------------------------------------------ resumo e linha do tempo
 export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
-  const { patientId } = await paciente(db, q);
   const { rows: [p] } = await db.query(
-    `SELECT p.*, i.name AS convenio FROM patients p LEFT JOIN insurers i ON i.id = p.insurer_id WHERE p.id = $1`, [patientId]);
-  const [{ rows: als }, { rows: prs }, prec, quimio, lab, { rows: [dieta] }, { rows: [nut] }, evolucoes] = await Promise.all([
+    `SELECT p.*, i.name AS convenio FROM patients p LEFT JOIN insurers i ON i.id = p.insurer_id WHERE p.medical_record = upper($1)`, [q.prontuario]);
+  if (!p) throw new AppError(404, 'PACIENTE_NAO_ENCONTRADO', `Prontuário ${q.prontuario} não encontrado`);
+  const patientId = p.id as string;
+  const [{ rows: als }, { rows: prs }, prec, quimio, lab, { rows: [nd] }, evolucoes] = await Promise.all([
     db.query(`SELECT * FROM patient_allergies WHERE patient_id = $1 ORDER BY status, recorded_at DESC`, [patientId]),
     db.query(`SELECT * FROM patient_problems WHERE patient_id = $1 ORDER BY status, recorded_at DESC`, [patientId]),
     precaucoesAtivas(db, [patientId]),
     emQuimioterapia(db, patientId),
     laboratorioRecente(db, patientId),
-    db.query(`SELECT code, route, consistency, kcal_day, protein_g_day FROM diet_prescriptions WHERE patient_id = $1 AND status = 'ativa'`, [patientId]),
-    db.query(`SELECT code, assessed_at, weight_kg, bmi, nrs_total, at_risk, cachexia FROM nutrition_assessments WHERE patient_id = $1 ORDER BY assessed_at DESC LIMIT 1`, [patientId]),
+    // avaliação nutricional mais recente e dieta ativa numa consulta só
+    db.query(`SELECT n.code, n.assessed_at, n.weight_kg, n.bmi, n.nrs_total, n.at_risk, n.cachexia,
+                     d.code AS d_code, d.route AS d_route, d.consistency AS d_consistency, d.kcal_day AS d_kcal_day, d.protein_g_day AS d_protein_g_day
+                FROM (SELECT 1) x
+                LEFT JOIN LATERAL (SELECT * FROM nutrition_assessments WHERE patient_id = $1 ORDER BY assessed_at DESC LIMIT 1) n ON true
+                LEFT JOIN LATERAL (SELECT * FROM diet_prescriptions WHERE patient_id = $1 AND status = 'ativa' LIMIT 1) d ON true`, [patientId]),
     evolucoesDe(db, patientId),
   ]);
+  const nut = nd?.code ? nd : null;
+  const dieta = nd?.d_code ? { code: nd.d_code, route: nd.d_route, consistency: nd.d_consistency, kcal_day: nd.d_kcal_day, protein_g_day: nd.d_protein_g_day } : null;
   const diretiva = alertaDiretiva(await diretivaVigente(db, patientId));
   const riscos = await riscosAtuais(db, patientId);
   const cateteres = await cateteresAtivos(db, patientId);
@@ -264,6 +274,9 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const consentimentos_qt = await consentimentosQt(db, patientId);
   const rastreamento = await rastreamentoDoPaciente(db, ctx, patientId);
   const biomarcadores = await biomarcadoresDoPaciente(db, patientId);
+  const resposta_recist = await recistDoPaciente(db, patientId);
+  const marcadores_sericos = await marcadoresDoPaciente(db, ctx, patientId);
+  const linfedema = await linfedemaDoPaciente(db, ctx, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -293,6 +306,9 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     consentimentos_qt,
     rastreamento,
     biomarcadores,
+    resposta_recist,
+    marcadores_sericos,
+    linfedema,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -403,6 +419,19 @@ const TIMELINE_SQL = `
       FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
     SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
            CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT lm.recorded_at, 'linfedema', 'Perimetria (' || lc.side || ') em ' || to_char(lm.measured_on, 'DD/MM/YYYY') || ': diferença de ' || replace(lm.diff_pct::text, '.', ',') || '%'
+             || coalesce(', RVC ' || replace(lm.rvc_pct::text, '.', ',') || '%', '') || coalesce(' · ISL ' || lm.isl_stage, ''), lc.code,
+           CASE WHEN lm.invalidated_at IS NOT NULL THEN 'invalidada' ELSE lm.classification END, lm.invalidate_reason
+      FROM lymphedema_measurements lm JOIN lymphedema_cases lc ON lc.id = lm.case_id WHERE lm.patient_id = $1    UNION ALL
+    SELECT smr.recorded_at, 'marcador', smr.marker || ' ' || replace(trim(trailing '.' FROM trim(trailing '0' FROM smr.value::text)), '.', ',') || ' em ' || to_char(smr.collected_on, 'DD/MM/YYYY') || ' (' || smr.lab || ')',
+           NULL, CASE WHEN smr.invalidated_at IS NOT NULL THEN 'invalidado' ELSE 'externo' END, smr.invalidate_reason
+      FROM serum_marker_results smr WHERE smr.patient_id = $1    UNION ALL
+    SELECT smv.reviewed_at, 'marcador', 'Ciência do ' || smv.marker || ' de ' || to_char(smv.value_date, 'DD/MM/YYYY') || ': ' || replace(smv.conduct, '_', ' '), NULL, 'ciente', smv.notes
+      FROM serum_marker_reviews smv WHERE smv.patient_id = $1    UNION ALL
+    SELECT ra.recorded_at, 'recist', 'RECIST ' || rs.code || ' · ' || rs.treatment || ' · exame de ' || to_char(ra.exam_date, 'DD/MM/YYYY') || ': ' || ra.response
+             || coalesce(' (' || CASE WHEN ra.pct_baseline > 0 THEN '+' ELSE '' END || replace(ra.pct_baseline::text, '.', ',') || '% da base)', ''), rs.code,
+           CASE WHEN ra.invalidated_at IS NOT NULL THEN 'invalidada' ELSE ra.response END, ra.invalidate_reason
+      FROM recist_assessments ra JOIN recist_series rs ON rs.id = ra.series_id WHERE ra.patient_id = $1    UNION ALL
     SELECT tb.recorded_at, 'biomarcador', 'Biomarcador ' || tb.biomarker || ' (' || tb.tumor_site || ', amostra de ' || to_char(tb.sample_date, 'DD/MM/YYYY') || '): ' || tb.interpretation,
            NULL, CASE WHEN tb.invalidated_at IS NOT NULL THEN 'invalidado' ELSE tb.status END, tb.invalidate_reason
       FROM tumor_biomarkers tb WHERE tb.patient_id = $1    UNION ALL
