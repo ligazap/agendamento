@@ -94,6 +94,10 @@
         <button data-tab="remarcacao">Remarcação em lote</button>
         <button data-tab="transporte">Transporte</button>
         <button data-tab="ciclos">Ciclos de QT</button>
+        <button data-tab="filacirurgica">Fila cirúrgica</button>
+        <button data-tab="series">Sessões recorrentes</button>
+        <button data-tab="cotas">Cotas de vagas</button>
+        <button data-tab="overbooking">Overbooking</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2123,6 +2127,57 @@
         <div id="tvDetalhe"></div>
         <h3>Pedidos</h3>
         <div id="tvList"></div>
+      </section>
+
+      <section id="tab-filacirurgica" class="tab" hidden>
+        <div class="toolbar">
+          <input id="fqBusca" placeholder="Prontuário">
+          <button id="fqVer">Ver paciente</button>
+          <button id="fqRefresh">Atualizar</button>
+          <button id="fqNovo" class="primary">Incluir na fila</button>
+        </div>
+        <p class="muted small">Fila cirúrgica: a indicação com prioridade clínica e prazo-alvo, as pendências pré-operatórias (exames, risco cirúrgico, autorização, consentimento) e o agendamento no mapa cirúrgico pela fila. Só agenda com as pendências resolvidas; cancelamento ou falta devolve para "a reagendar".</p>
+        <div id="fqResumo" class="ld-resumo"></div>
+        <div id="fqDetalhe"></div>
+        <h3>Fila</h3>
+        <div id="fqList"></div>
+      </section>
+
+      <section id="tab-series" class="tab" hidden>
+        <div class="toolbar">
+          <input id="srBusca" placeholder="Prontuário">
+          <button id="srVer">Ver paciente</button>
+          <button id="srRefresh">Atualizar</button>
+          <button id="srNovo" class="primary">Nova série</button>
+        </div>
+        <p class="muted small">Sessões recorrentes (psico-oncologia, nutrição, fisioterapia, curativo): N sessões nos dias da semana escolhidos, no horário mais perto do preferido. Alterar os dias ou o horário remarca as sessões futuras; encerrar cancela as futuras.</p>
+        <div id="srResumo" class="ld-resumo"></div>
+        <div id="srDetalhe"></div>
+        <h3>Séries ativas</h3>
+        <div id="srList"></div>
+      </section>
+
+      <section id="tab-cotas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="sqRefresh">Atualizar</button>
+          <button id="sqNovo" class="primary">Nova cota</button>
+        </div>
+        <p class="muted small">Cotas de vagas: parte da agenda de consultas de um profissional reservada para um convênio, o SUS, o particular ou a primeira consulta. A busca de horários e o agendamento respeitam a reserva; a sobra é liberada alguns dias antes da data. O encaixe não ocupa vaga.</p>
+        <div id="sqResumo" class="ld-resumo"></div>
+        <div id="sqList"></div>
+      </section>
+
+      <section id="tab-overbooking" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Dia <input id="obDia" type="date"></label>
+          <button id="obRefresh">Atualizar</button>
+          <button id="obRegra" class="primary">Nova regra</button>
+        </div>
+        <p class="muted small">Overbooking controlado: um encaixe extra no horário de uma consulta não confirmada com alto risco de falta, só para profissionais com muitas faltas e até o limite por turno. O histórico mostra se a vaga foi aproveitada ou se houve sobrecarga.</p>
+        <div id="obResumo" class="ld-resumo"></div>
+        <div id="obList"></div>
+        <h3>Últimos 30 dias</h3>
+        <div id="obHist"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
