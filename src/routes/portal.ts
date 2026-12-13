@@ -6,6 +6,8 @@
  *  - GET /portal/marcar, POST /portal/marcar e /portal/fila → autoagendamento de consulta e exame (ADR-095).
  *  - GET /portal/chegada?c=... (QR da TV) e POST /portal/chegada → a senha do painel de chamada (ADR-104).
  *  - GET/POST /portal/sintomas → diário de sintomas depois da quimio, com o aviso de alarme (ADR-105).
+ *  - GET/POST /portal/distress → termômetro de distress e a lista de problemas, para a equipe acolher (ADR-117).
+ *  - GET /portal/sobrevivencia → o plano de cuidados depois do tratamento, para ler e imprimir (ADR-120).
  * As mensagens de volta vão por código fixo na URL (?m=...), nunca por texto livre.
  */
 import express, { type Request, type Response } from 'express';
@@ -24,6 +26,8 @@ import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
 import * as ch from '../services/chamada.js';
 import * as ds from '../services/diarioSintomas.js';
+import * as dt from '../services/distress.js';
+import * as sob from '../services/sobrevivencia.js';
 import { corpoDocumento, corpoFechado } from './assinar.js';
 
 export const portalRouter = express.Router();
@@ -78,6 +82,37 @@ function faltasDoPortal(fs: Awaited<ReturnType<typeof portal.painel>>['faltas'],
 ${f.marcar_pelo_portal ? `<p><a href="/portal/marcar?proc=${esc(f.procedimento_id)}">Remarcar</a></p>`
   : '<p class="muted">Para remarcar, fale com a recepção ou responda pelo WhatsApp.</p>'}</div>`).join('')}`;
 }
+/** Conciliação medicamentosa (ADR-110): a última lista conferida pela farmácia. */
+function remediosDoPortal(r: Awaited<ReturnType<typeof portal.painel>>['remedios'], tz: string) {
+  if (!r) return '';
+  const VIA: Record<string, string> = { oral: 'pela boca', sublingual: 'embaixo da língua', subcutanea: 'injeção na pele', intramuscular: 'injeção no músculo',
+    endovenosa: 'na veia', topica: 'na pele', inalatoria: 'inalação', retal: 'via retal', transdermica: 'adesivo', oftalmica: 'colírio', outra: '' };
+  const li = (m: (typeof r.continuar)[number]) => `<div style="border-top:1px solid #e3e8ec;padding:6px 0"><b>${esc(m.medicamento)}</b> ${esc(m.dose)} · ${esc(m.frequencia)}${VIA[m.via] ? ` · ${esc(VIA[m.via])}` : ''}${m.decisao === 'ajustar' || m.decisao === 'substituir' ? `<div class="muted">${esc(m.nota ?? '')}</div>` : ''}</div>`;
+  return `<h2>Seus remédios</h2><div class="card"><p class="muted">Lista conferida pela farmácia em ${esc(new Date(r.conferida_em).toLocaleDateString('pt-BR', { timeZone: tz }))}. Dúvidas, fale com a equipe antes de mudar qualquer remédio.</p>
+${r.sem_medicamentos ? '<p>Você não usa remédios em casa.</p>' : ''}${r.continuar.length ? `<p><b>Continue usando</b></p>${r.continuar.map(li).join('')}` : ''}
+${r.suspensos.length ? `<p style="margin-top:12px"><b>Não use até a equipe liberar</b></p>${r.suspensos.map(li).join('')}` : ''}</div>`;
+}
+/** Cateter de longa permanência (ADR-113): quando é a próxima manutenção. */
+function cateteresDoPortal(cs: Awaited<ReturnType<typeof portal.painel>>['cateteres'], tz: string) {
+  if (!cs.length) return '';
+  const d = (x: Date | string | null) => x ? new Date(x).toLocaleDateString('pt-BR', { timeZone: tz }) : '';
+  return `<h2>Seu cateter</h2>${cs.map((c) => `<div class="card${c.vencido ? ' aviso' : ''}"><b>${esc(c.nome)}</b> · ${esc(c.local)}
+<div class="muted">${c.vencido ? `A manutenção venceu em ${esc(d(c.proxima_manutencao))}: procure a central de infusão para lavar o cateter.` : `Próxima manutenção até ${esc(d(c.proxima_manutencao))}.`}</div>
+<p class="muted">Febre, vermelhidão, inchaço ou dor no local do cateter: procure o pronto atendimento.</p></div>`).join('')}`;
+}
+/** Plano de sobrevivência (ADR-120): o vigente e o próximo item do seguimento. */
+function sobrevivenciaDoPortal(sv: Awaited<ReturnType<typeof portal.painel>>['sobrevivencia']) {
+  if (!sv) return '';
+  return `<h2>Seu plano de cuidados</h2><div class="card"><b>${esc(sv.diagnostico)}</b><div class="muted">Plano entregue pela equipe ao fim do tratamento: o que acompanhar, quando voltar e os cuidados com a saúde.</div>
+${sv.proximo ? `<p>Próximo: <b>${esc(sv.proximo.item)}</b> por volta de ${esc(sv.proximo.data.split('-').reverse().join('/'))}.</p>` : ''}<p><a href="/portal/sobrevivencia">Ver e imprimir o plano</a></p></div>`;
+}
+/** Distress psicossocial (ADR-117): o convite para o termômetro e os encaminhamentos em andamento. */
+function distressDoPortal(d: Awaited<ReturnType<typeof portal.painel>>['distress'], tz: string) {
+  const dia = (x: Date | string) => new Date(x).toLocaleDateString('pt-BR', { timeZone: tz });
+  return `<h2>Como você está se sentindo?</h2><div class="card"><p>O tratamento do câncer mexe com a vida toda: emoções, família, trabalho, dinheiro. Conte para a equipe; ela pode ajudar.</p>
+${d.pode ? '<p><a href="/portal/distress">Responder o termômetro (2 minutos)</a></p>' : `<p class="muted">Você respondeu em ${esc(dia(d.ultima!))}. Pode responder de novo a partir de ${esc(dia(d.libera!))}.</p>`}
+${d.encaminhamentos.length ? `<p class="muted">Encaminhado para: ${esc(d.encaminhamentos.join(', '))}. A equipe entra em contato.</p>` : ''}</div>`;
+}
 /** Retornos programados ainda sem agendamento (ADR-098): marcar pelo portal quando o procedimento permite. */
 function retornosAbertos(rs: Awaited<ReturnType<typeof portal.painel>>['retornos']) {
   const abertos = rs.filter((r) => r.situacao === 'pendente' || r.situacao === 'atrasado');
@@ -130,6 +165,10 @@ const MSG: Record<string, [string, boolean]> = {
   agendado: ['Agendamento marcado! Ele já aparece abaixo, com o preparo. Você também recebe a confirmação pelo WhatsApp.', false],
   fila: ['Você entrou na fila de espera. Quando abrir um horário, o hospital avisa pelo WhatsApp.', false],
   chegada: ['Chegada confirmada! Sua senha está abaixo: acompanhe a chamada pela TV.', false],
+  distress_ok: ['Obrigado por responder! A equipe vê suas respostas no próximo atendimento.', false],
+  distress_alto: ['Obrigado por responder. A equipe vai entrar em contato para conversar e ver como ajudar.', true],
+  distress_autolesao: ['Obrigado por confiar na equipe. Vamos entrar em contato hoje. Se pensar em se machucar agora, ligue 188 (CVV, 24 horas, grátis) ou 192, ou vá ao pronto atendimento.', true],
+  LIMITE_DISTRESS: ['Você já respondeu o termômetro nesta semana. Se precisar falar com a equipe antes, ligue para o hospital.', true],
   sintomas_ok: ['Sintomas registrados. Obrigado! A equipe vê o seu relato na próxima consulta.', false],
   sintomas_moderado: ['Sintomas registrados. A equipe vai ligar para você em até 24 horas. Se piorar, ligue para o hospital ou vá ao pronto atendimento.', true],
   sintomas_urgente: ['ATENÇÃO: o que você relatou é um sinal de alarme. A equipe vai ligar em até 1 hora. Se piorar ou se não receber a ligação, vá agora ao pronto atendimento.', true],
@@ -317,7 +356,7 @@ ${f('consentimento', `<input type="hidden" name="finalidade" value="${esc(c.fina
   pagina(res, 200, 'Portal do paciente', `<div class="topo"><div><p class="muted">${esc(s.ctx.tenantName)}</p><h1>Olá, ${esc(s.paciente.nome.split(' ')[0])}</h1>
 <p class="muted">Prontuário ${esc(s.paciente.prontuario)} · link válido até ${esc(dia(s.vence_em, tz))}</p></div>${f('sair', '<button type="submit" class="sec">Sair</button>')}</div>
 ${msg}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
-<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${sintomasDoPortal(p.sintomas, tz)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Financeiro</h2>${fin}
+<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Financeiro</h2>${fin}
 <h2>Privacidade (LGPD)</h2><p class="muted">Avisos essenciais (confirmação, preparo, laudo) chegam sempre. Aqui você escolhe o resto.</p>${cons}${peds}
 <details class="card"><summary>Fazer um pedido sobre os meus dados</summary>${f('pedido', `<label>Pedido</label><select name="tipo">${tipos}</select>
 <label>Detalhes</label><textarea name="detalhes" rows="4" required minlength="5" maxlength="2000"></textarea><button type="submit">Enviar pedido</button>`)}</details>`);
@@ -371,6 +410,46 @@ acao('/sintomas', async (db, s, req) => {
     temperatura: t ? Number(t) : undefined, observacao: String(b.observacao ?? '').trim() || undefined,
   }));
   return r.severidade === 'urgente' ? 'sintomas_urgente' : r.severidade === 'moderado' ? 'sintomas_moderado' : 'sintomas_ok';
+});
+
+// Plano de sobrevivência (ADR-120): só o vigente do paciente da sessão
+portalRouter.get('/sobrevivencia', (req, res) => comSessao(req, res, async (db, s) => {
+  const v = await sob.vigenteDoPaciente(db, s.ctx, s.paciente.id);
+  if (!v) return void simples(res, 404, 'Plano de cuidados', 'Você ainda não tem um plano de cuidados. Ele é entregue ao fim do tratamento.');
+  const pl = await sob.ver(db, s.ctx, v.id), d = (x: string) => x.split('-').reverse().join('/');
+  pagina(res, 200, 'Seu plano de cuidados', `<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p><h1>Seu plano de cuidados depois do tratamento</h1>
+<p class="muted">${esc(s.ctx.tenantName)} · ${esc(pl.codigo)} · Dr(a). ${esc(pl.medico)}</p>
+<div class="card"><b>Diagnóstico</b><p>${esc(pl.diagnostico)}${pl.estadiamento ? ` (estádio ${esc(pl.estadiamento)})` : ''}, em ${esc(d(pl.diagnosticado_em))}. Fim do tratamento: ${esc(d(pl.fim_tratamento))}.</p></div>
+<div class="card"><b>Tratamentos que você fez</b>${pl.tratamentos.map((t) => `<p>${esc(t.tipo_nome)}: ${esc(t.descricao)} <span class="muted">(${esc(d(t.inicio))}${t.fim ? ` a ${esc(d(t.fim))}` : ''})</span></p>`).join('')}</div>
+<div class="card"><b>Próximas consultas e exames</b>${pl.proximos.map((x) => `<p>${esc(x.item)}: por volta de ${esc(d(x.data))}</p>`).join('') || '<p class="muted">Conforme a equipe orientar.</p>'}
+${pl.seguimento.map((x) => `<p class="muted">${esc(x.item)}: a cada ${x.intervalo_meses} mes(es), por ${x.ate_anos} ano(s).</p>`).join('')}</div>
+<div class="card"><b>O que acompanhar</b>${pl.efeitos_tardios.map((e) => `<p>${esc(e.nome)}: ${esc(e.acompanhamento)}</p>`).join('')}</div>
+${pl.recomendacoes ? `<div class="card"><b>Recomendações</b><p>${esc(pl.recomendacoes)}</p></div>` : ''}
+<div class="card aviso">Procure a equipe se aparecer um sintoma novo que não passa (caroço, dor, perda de peso, sangramento). Leve este plano às consultas com outros médicos.</div>`);
+}));
+
+// Termômetro de distress (ADR-117)
+portalRouter.get('/distress', (req, res) => comSessao(req, res, async (db, s, tok) => {
+  const grupos = Object.entries(dt.GRUPOS).map(([g, nome]) => `<fieldset class="card"><legend><b>${esc(nome)}</b></legend>${Object.entries(dt.PROBLEMAS)
+    .filter(([, v]) => v[0] === g).map(([k, v]) => `<label class="check"><input type="checkbox" name="problemas" value="${k}"> ${esc(v[1])}</label>`).join('')}</fieldset>`).join('');
+  pagina(res, 200, 'Como você está se sentindo?', `<p><a href="/portal/">← Voltar ao portal</a></p><h1>Como você está se sentindo?</h1>
+<div class="card aviso">Se pensar em se machucar ou em tirar a própria vida, não espere: ligue 188 (CVV, 24 horas, grátis) ou 192, ou vá ao pronto atendimento.</div>
+<form method="post" action="/portal/distress"><input type="hidden" name="csrf" value="${csrfDe(tok)}">
+<div class="card"><label for="nota">De 0 (nenhum) a 10 (extremo), quanto sofrimento ou angústia você sentiu na última semana, incluindo hoje?</label>
+<select id="nota" name="nota">${Array.from({ length: 11 }, (_, i) => `<option value="${i}">${i}${i === 0 ? ' · nenhum' : i === 10 ? ' · extremo' : ''}</option>`).join('')}</select></div>
+<p>Na última semana, algum destes foi um problema para você?</p>${grupos}
+<div class="card"><label class="check"><input type="checkbox" name="quer_ajuda" value="sim"> Quero conversar com alguém da equipe sobre isso</label>
+<label class="check"><input type="checkbox" name="autolesao" value="sim"> Pensei em me machucar ou que seria melhor estar morto(a)</label>
+<label for="observacao">Quer contar mais alguma coisa? (opcional)</label><textarea id="observacao" name="observacao" rows="3" maxlength="1000"></textarea>
+<button type="submit">Enviar para a equipe</button></div></form>`);
+}));
+acao('/distress', async (db, s, req) => {
+  const b = req.body ?? {};
+  const r = await dt.triarPeloPortal(db, s.ctx, s.paciente.id, dt.portalSchema.parse({
+    nota: Number(b.nota), problemas: ([] as string[]).concat(b.problemas ?? []), quer_ajuda: b.quer_ajuda === 'sim', autolesao: b.autolesao === 'sim',
+    observacao: String(b.observacao ?? '').trim() || undefined,
+  }));
+  return r.autolesao ? 'distress_autolesao' : r.significativo ? 'distress_alto' : 'distress_ok';
 });
 
 // Chegada pelo QR da TV (ADR-104): com sessão, mostra os agendamentos de hoje; sem sessão, guarda o código e pede o link.

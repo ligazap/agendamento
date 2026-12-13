@@ -268,7 +268,33 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Estadiamento e RHC: ficha por tumor primário (CID-O-3, TNM, ECOG, 1º tratamento), fechamento, indicadores e CSV → [[ADR-108 Estadiamento e RHC]]
 - [ ] Em produção, definir quem registra o RHC e o prazo de fechamento; confirmar com o INCA o leiaute de importação do SisRHC
 - [x] Cuidados paliativos: acompanhamento, ESAS-r e PPS com alertas, diretiva antecipada com alerta no prontuário → [[ADR-109 Cuidados paliativos]]
+- [x] Conciliação medicamentosa: lista de casa nas transições, discrepâncias e intervenção farmacêutica, alertas, indicadores e portal → [[ADR-110 Conciliação medicamentosa]]
 - [ ] Em produção, definir com a equipe de paliativos quem avalia e o intervalo de revisão; avaliar a ESAS pelo portal e a diretiva no pronto atendimento e na internação
+- [ ] Em produção, definir com a farmácia as transições obrigatórias da conciliação; puxar os remédios do questionário pré-consulta
+- [x] Farmacovigilância: notificação de reação adversa, Naranjo, alergia no prontuário, envio ao VigiMed, indicadores e CSV → [[ADR-111 Farmacovigilância]]
+- [ ] Em produção, definir quem envia ao VigiMed e o prazo interno; ligar a reação infusional da quimio à notificação
+- [x] Escalas de risco: Morse e Braden, prevenção, acompanhamento da internação com prazos, alerta no prontuário e indicadores → [[ADR-112 Escalas de risco]]
+- [ ] Em produção, validar com a enfermagem as listas de prevenção e o prazo de reavaliação por setor
+- [x] Cateter de longa permanência: implante, manutenção, complicações, retirada, alertas, indicadores e portal → [[ADR-113 Cateter de longa permanência]]
+- [ ] Em produção, aviso pelo LigaZap da manutenção vencida do cateter; ligar o uso à punção da central de infusão
+- [x] Pesquisa clínica: estudos, triagem, TCLE, inclusão, visitas com janela, eventos adversos e aviso no prontuário → [[ADR-114 Pesquisa clínica]]
+- [ ] Em produção, definir com a coordenação de pesquisa quem faz a triagem e o registro; ligar as visitas do estudo à agenda
+- [x] Oncogenética: triagem com critérios, encaminhamento, aconselhamento, resultado e alerta no prontuário → [[ADR-115 Oncogenética]]
+- [ ] Em produção, revisar os critérios com o serviço de genética; triagem pelo questionário pré-consulta
+- [x] Controle da dor oncológica: plano pela escada da OMS, equivalente de morfina, conversão de opioides, reavaliação e alertas → [[ADR-116 Controle da dor oncológica]]
+- [ ] Em produção, validar fatores e regras com a equipe de dor e a farmácia; ligar o plano à prescrição e o resgate à checagem de enfermagem
+- [x] Distress psicossocial: termômetro, lista de problemas, revisão com encaminhamentos, portal, alertas e indicadores → [[ADR-117 Distress psicossocial]]
+- [ ] Em produção, validar o corte e o mapa de serviços com a psicologia e o serviço social; convite pelo LigaZap; aviso imediato do risco de autolesão vindo do portal
+- [x] Navegação do paciente: marcos, prazos de 30 e 60 dias, contatos, barreiras, alertas e indicadores → [[ADR-118 Navegação do paciente]]
+- [ ] Em produção, abrir a navegação a partir do encaminhamento ou do laudo maligno; lembrete do próximo contato pelo LigaZap
+- [x] Oncofertilidade: faixa etária, aconselhamento antes do tratamento, encaminhamento, preservação, alertas e indicadores → [[ADR-119 Oncofertilidade]]
+- [ ] Em produção, validar faixa e riscos com a oncologia; abrir a partir da prescrição de quimioterapia ou do plano de radioterapia
+- [x] Plano de sobrevivência: tratamentos, efeitos tardios pelos agentes, seguimento, substituição e portal → [[ADR-120 Plano de sobrevivência]]
+- [x] Toxicidade por ciclo: CTCAE com hemograma, conduta e trava da prescrição de QT a partir do 2º ciclo → [[ADR-121 Toxicidade por ciclo]]
+- [x] Consentimento para quimioterapia: termo pelo protocolo, assinatura eletrônica ou em papel, revogação e trava do 1º ciclo → [[ADR-122 Consentimento para quimioterapia]]
+- [x] Rastreamento oncológico: mama, colo e colorretal, classificação e próxima data, alterado com encaminhamento e convocação → [[ADR-123 Rastreamento oncológico]]
+- [x] Biomarcadores tumorais: interpretação, origem, terapias-alvo, contraindicação e alerta na prescrição → [[ADR-124 Biomarcadores tumorais]]
+- [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
 - [ ] Em produção, cadastrar o CNES (Convênios → Dados TISS do hospital), o registro ANS e o código do prestador de cada convênio, e o CBO dos médicos

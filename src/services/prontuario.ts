@@ -17,6 +17,19 @@ import { precaucoesAtivas } from './ccih.js';
 import { emQuimioterapia } from './imunizacao.js';
 import { laboratorioRecente } from './laboratorio.js';
 import { alertaDiretiva, diretivaVigente } from './paliativos.js';
+import { ultimas as riscosAtuais } from './escalasRisco.js';
+import { ativosDoPaciente as cateteresAtivos } from './cateteres.js';
+import { estudoDoPaciente } from './pesquisaClinica.js';
+import { alertaGenetico } from './oncogenetica.js';
+import { dorDoPaciente } from './dorOncologica.js';
+import { distressDoPaciente } from './distress.js';
+import { navegacaoDoPaciente } from './navegacao.js';
+import { fertilidadeDoPaciente } from './oncofertilidade.js';
+import { vigenteDoPaciente as sobrevivenciaDoPaciente } from './sobrevivencia.js';
+import { ultimaDoPaciente as toxicidadeDoPaciente } from './toxicidade.js';
+import { doProntuario as consentimentosQt } from './consentimentoQuimio.js';
+import { doProntuario as rastreamentoDoPaciente } from './rastreamento.js';
+import { doProntuario as biomarcadoresDoPaciente } from './biomarcadores.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -238,6 +251,19 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     evolucoesDe(db, patientId),
   ]);
   const diretiva = alertaDiretiva(await diretivaVigente(db, patientId));
+  const riscos = await riscosAtuais(db, patientId);
+  const cateteres = await cateteresAtivos(db, patientId);
+  const pesquisa = await estudoDoPaciente(db, patientId);
+  const genetica = await alertaGenetico(db, patientId);
+  const dorAtual = await dorDoPaciente(db, patientId);
+  const distressAtual = await distressDoPaciente(db, patientId);
+  const navegacao = await navegacaoDoPaciente(db, ctx, patientId);
+  const oncofertilidade = await fertilidadeDoPaciente(db, ctx, patientId);
+  const sobrevivencia = await sobrevivenciaDoPaciente(db, ctx, patientId);
+  const toxicidade = await toxicidadeDoPaciente(db, patientId);
+  const consentimentos_qt = await consentimentosQt(db, patientId);
+  const rastreamento = await rastreamentoDoPaciente(db, ctx, patientId);
+  const biomarcadores = await biomarcadoresDoPaciente(db, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -255,6 +281,20 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     precaucoes: (prec.get(patientId) ?? []).map((x: any) => ({ tipo: x.tipo, motivo: x.motivo })),
     em_quimioterapia: quimio,
     diretiva_antecipada: diretiva,
+    cateteres,
+    pesquisa_clinica: pesquisa,
+    oncogenetica: genetica,
+    dor: dorAtual,
+    distress: distressAtual,
+    navegacao,
+    oncofertilidade,
+    sobrevivencia,
+    toxicidade,
+    consentimentos_qt,
+    rastreamento,
+    biomarcadores,
+    riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
+              braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
     nutricao: nut ? { avaliacao: nut.code, em: nut.assessed_at, peso: Number(nut.weight_kg), imc: Number(nut.bmi), nrs: nut.nrs_total, em_risco: nut.at_risk,
                       caquexia: nut.cachexia, dieta: dieta ? { codigo: dieta.code, via: dieta.route, consistencia: dieta.consistency, kcal: dieta.kcal_day,
@@ -318,6 +358,67 @@ const TIMELINE_SQL = `
            left(tc.decision_detail, 160)
       FROM tumor_board_cases tc JOIN tumor_boards tb ON tb.id = tc.board_id WHERE tc.patient_id = $1 AND tc.status = 'discutido'
     UNION ALL
+    SELECT ar.reported_at, 'reacao_adversa', 'Reação adversa a ' || ar.drug || coalesce(' · CTCAE ' || ar.ctcae_grade, '')
+             || CASE WHEN cardinality(ar.serious_criteria) > 0 THEN ' · grave' ELSE '' END || coalesce(' · ' || ar.causality, ''), ar.code, ar.status, left(ar.description, 160)
+      FROM adverse_drug_reactions ar WHERE ar.patient_id = $1 AND ar.status <> 'descartada'
+    UNION ALL
+    SELECT ra.assessed_at, 'escala_risco', CASE ra.scale WHEN 'morse' THEN 'Risco de queda (Morse ' ELSE 'Risco de lesão por pressão (Braden ' END || ra.score || ') · '
+             || replace(ra.risk, '_', ' '), NULL, ra.risk, nullif(array_to_string(ra.interventions, ', '), '')
+      FROM risk_assessments ra WHERE ra.patient_id = $1
+    UNION ALL
+    SELECT vd.created_at, 'cateter', vd.code || ' · implante de ' || CASE vd.kind WHEN 'port_a_cath' THEN 'port-a-cath' WHEN 'picc' THEN 'PICC' ELSE 'cateter tunelizado' END
+             || ' (' || vd.site || ')' || CASE WHEN vd.status = 'retirado' THEN ' · retirado em ' || to_char(vd.removed_on, 'DD/MM/YYYY') || ' (' || replace(vd.removal_reason, '_', ' ') || ')' ELSE '' END,
+           vd.code, vd.status, vd.notes FROM vascular_devices vd WHERE vd.patient_id = $1
+    UNION ALL
+    SELECT ve.occurred_at, 'cateter', 'Complicação do cateter ' || vd.code || ': ' || replace(ve.complication, '_', ' '), vd.code, 'complicacao', ve.conduct
+      FROM vascular_device_events ve JOIN vascular_devices vd ON vd.id = ve.device_id WHERE vd.patient_id = $1 AND ve.kind = 'complicacao'
+    UNION ALL
+    SELECT tp.included_on::timestamptz, 'pesquisa_clinica', 'Inclusão no estudo ' || ct.acronym || ' (sujeito ' || tp.subject_number || ')'
+             || CASE WHEN tp.ended_on IS NOT NULL THEN ' · ' || tp.status || ' em ' || to_char(tp.ended_on, 'DD/MM/YYYY') ELSE '' END, ct.acronym, tp.status, tp.end_reason
+      FROM trial_participants tp JOIN clinical_trials ct ON ct.id = tp.trial_id WHERE tp.patient_id = $1 AND tp.status <> 'inelegivel'
+    UNION ALL
+    SELECT ga.assessed_at, 'oncogenetica', 'Triagem de risco hereditário · ' || CASE WHEN cardinality(ga.criteria) > 0 THEN cardinality(ga.criteria) || ' critério(s)' ELSE 'sem critério' END
+             || coalesce(' · resultado: ' || replace(ga.result, '_', ' ') || coalesce(' (' || ga.gene || ')', ''), ''), ga.code, ga.status, ga.decline_reason
+      FROM genetic_assessments ga WHERE ga.patient_id = $1
+    UNION ALL
+    SELECT pp.started_at, 'dor', 'Plano analgésico · degrau ' || pp.step || ' · ' || pp.mme_day || ' mg/dia de morfina oral (equivalente)', pp.code, pp.status, pp.end_reason
+      FROM pain_plans pp WHERE pp.patient_id = $1
+    UNION ALL
+    SELECT pq.assessed_at, 'dor', 'Dor ' || pq.score || '/10' || CASE WHEN pq.rescues_24h > 0 THEN ' · ' || pq.rescues_24h || ' resgate(s) em 24 h' ELSE '' END, NULL, NULL,
+           nullif(array_to_string(pq.side_effects, ', '), '') FROM pain_assessments pq WHERE pq.patient_id = $1
+    UNION ALL
+    SELECT ds.screened_at, 'distress', 'Termômetro de distress ' || ds.score || '/10' || CASE WHEN ds.channel = 'portal' THEN ' (portal)' ELSE '' END
+             || CASE WHEN ds.significant THEN ' · significativo' ELSE '' END, ds.code, CASE WHEN ds.reviewed_at IS NOT NULL THEN 'revisada' WHEN ds.significant THEN 'a_revisar' ELSE 'sem_distress' END,
+           ds.review_note FROM distress_screenings ds WHERE ds.patient_id = $1
+    UNION ALL
+    SELECT dr.created_at, 'distress', 'Encaminhamento psicossocial · ' || replace(dr.service, '_', ' ') || CASE WHEN dr.urgent THEN ' (urgente)' ELSE '' END, NULL, dr.status, dr.outcome
+      FROM distress_referrals dr WHERE dr.patient_id = $1    UNION ALL
+    SELECT nc.opened_at, 'navegacao', 'Navegação aberta · ' || nc.site, nc.code, nc.status, nc.close_reason FROM navigation_cases nc WHERE nc.patient_id = $1
+    UNION ALL
+    SELECT ne.recorded_at, 'navegacao', CASE ne.kind WHEN 'marco' THEN 'Marco: ' || ne.milestone || ' em ' || to_char(ne.milestone_on, 'DD/MM/YYYY')
+             WHEN 'barreira' THEN 'Barreira: ' || ne.barrier WHEN 'resolucao' THEN 'Barreira resolvida' ELSE 'Contato (' || ne.channel || ')' END, nc.code, NULL, ne.summary
+      FROM navigation_events ne JOIN navigation_cases nc ON nc.id = ne.case_id WHERE nc.patient_id = $1    UNION ALL
+    SELECT fc.created_at, 'oncofertilidade', 'Oncofertilidade · risco ' || fc.risk || ' · ' || fc.treatment_plan
+             || coalesce(' · ' || replace(fc.decision, '_', ' '), '') || coalesce(' · ' || replace(fc.method, '_', ' '), ''), fc.code, fc.status, fc.not_done_reason
+      FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
+    SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
+           CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT tb.recorded_at, 'biomarcador', 'Biomarcador ' || tb.biomarker || ' (' || tb.tumor_site || ', amostra de ' || to_char(tb.sample_date, 'DD/MM/YYYY') || '): ' || tb.interpretation,
+           NULL, CASE WHEN tb.invalidated_at IS NOT NULL THEN 'invalidado' ELSE tb.status END, tb.invalidate_reason
+      FROM tumor_biomarkers tb WHERE tb.patient_id = $1    UNION ALL
+    SELECT se.recorded_at, 'rastreamento', 'Rastreamento · ' || CASE se.program WHEN 'mama' THEN 'mamografia' WHEN 'colo' THEN 'citopatológico' ELSE 'sangue oculto nas fezes' END
+             || ' de ' || to_char(se.exam_date, 'DD/MM/YYYY') || ' · ' || se.classification || coalesce(' · encaminhado a ' || se.referred_to, ''), NULL, se.outcome,
+           CASE se.resolution WHEN 'cancer_confirmado' THEN 'Câncer confirmado' WHEN 'lesao_precursora' THEN 'Lesão precursora' WHEN 'benigno' THEN 'Benigno' WHEN 'perda_seguimento' THEN 'Perda de seguimento' END
+      FROM screening_exams se WHERE se.patient_id = $1    UNION ALL
+    SELECT cc.issued_at, 'consentimento_qt', 'Consentimento para quimioterapia · ' || cc.drugs[1] || CASE WHEN cardinality(cc.drugs) > 1 THEN ' e outras' ELSE '' END
+             || ' · ' || CASE WHEN cc.channel = 'papel' THEN 'papel' ELSE 'eletrônico' END, cc.code,
+           CASE WHEN cc.cancelled_at IS NOT NULL THEN 'cancelado' WHEN cc.revoked_at IS NOT NULL THEN 'revogado' WHEN cc.paper_signed_at IS NOT NULL THEN 'assinado'
+                ELSE coalesce((SELECT s.status FROM signature_requests s WHERE s.id = cc.signature_request_id), 'pendente') END, coalesce(cc.revoke_reason, cc.cancel_reason)
+      FROM chemo_consents cc WHERE cc.patient_id = $1    UNION ALL
+    SELECT ct.assessed_at, 'toxicidade', 'Toxicidade · ciclo ' || ct.cycle || ' · grau máximo ' || ct.max_grade || ' · ECOG ' || ct.ecog || ' · '
+             || CASE ct.decision WHEN 'liberar' THEN 'ciclo liberado' WHEN 'reduzir' THEN 'reduzir ' || ct.reduction_pct || '%'
+                                 WHEN 'adiar' THEN 'adiar ' || ct.postpone_days || ' dia(s)' ELSE 'suspender o tratamento' END, ct.code, ct.status, ct.justification
+      FROM chemo_toxicity_assessments ct WHERE ct.patient_id = $1    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 

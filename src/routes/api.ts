@@ -67,6 +67,21 @@ import * as ba from '../services/buscaAtiva.js';
 import * as rmd from '../services/reuniaoMultidisciplinar.js';
 import * as rhc from '../services/rhc.js';
 import * as pal from '../services/paliativos.js';
+import * as cmd from '../services/conciliacao.js';
+import * as fv from '../services/farmacovigilancia.js';
+import * as er from '../services/escalasRisco.js';
+import * as cvc from '../services/cateteres.js';
+import * as pqc from '../services/pesquisaClinica.js';
+import * as ogn from '../services/oncogenetica.js';
+import * as dor from '../services/dorOncologica.js';
+import * as dt from '../services/distress.js';
+import * as nav from '../services/navegacao.js';
+import * as fer from '../services/oncofertilidade.js';
+import * as sob from '../services/sobrevivencia.js';
+import * as tox from '../services/toxicidade.js';
+import * as tcq from '../services/consentimentoQuimio.js';
+import * as ras from '../services/rastreamento.js';
+import * as bio from '../services/biomarcadores.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -1787,6 +1802,505 @@ api.post('/palliative/:id/close', allow(...PAL), h(async (req, res) => {
   const id = uuidParam(req);
   const b = pal.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => pal.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- conciliação medicamentosa (ADR-110)
+const CMD = ['farmacia', 'admin'] as const;
+api.get('/med-reconciliations', allow(...STAFF), h(async (req, res) => {
+  const q = cmd.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cmd.listar(db, q)));
+}));
+api.post('/med-reconciliations', allow(...CMD), h(async (req, res) => {
+  const b = cmd.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cmd.criar(db, req.ctx, b)));
+}));
+api.get('/med-reconciliations/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cmd.ver(db, id)));
+}));
+api.post('/med-reconciliations/:id/items', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.itemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cmd.incluirItem(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliations/:id/conclude', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.concluirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cmd.concluir(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliations/:id/cancel', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.cancelar(db, req.ctx, id, b)));
+}));
+api.patch('/med-reconciliation-items/:id', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.alterarItemSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.alterarItem(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliation-items/:id/remove', allow(...CMD), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.removerSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.removerItem(db, req.ctx, id, b)));
+}));
+api.post('/med-reconciliation-items/:id/response', allow('farmacia', 'recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmd.respostaSchema.parse(req.body);
+  res.json(await tx(req, (db) => cmd.responder(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- farmacovigilância (ADR-111)
+const FV_NOTIFICA = ['recepcao', 'farmacia', 'admin'] as const;
+const FV = ['farmacia', 'admin'] as const;
+api.get('/adverse-reactions', allow(...STAFF), h(async (req, res) => {
+  const q = fv.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fv.listar(db, q)));
+}));
+api.get('/adverse-reactions/indicators', allow(...STAFF), h(async (req, res) => {
+  const q = fv.anoSchema.parse(req.query);
+  res.json(await tx(req, (db) => fv.indicadores(db, req.ctx, q)));
+}));
+api.get('/adverse-reactions/export', allow(...FV), h(async (req, res) => {
+  const q = fv.anoSchema.parse(req.query);
+  const out = await tx(req, (db) => fv.exportar(db, req.ctx, q));
+  res.set('content-type', 'text/csv; charset=utf-8').set('content-disposition', `attachment; filename="${out.nome}"`)
+     .set('cache-control', 'no-store').set('x-total-linhas', String(out.linhas)).send(out.csv);
+}));
+api.post('/adverse-reactions', allow(...FV_NOTIFICA), h(async (req, res) => {
+  const b = fv.notificarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fv.notificar(db, req.ctx, b)));
+}));
+api.get('/adverse-reactions/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => fv.ver(db, id)));
+}));
+api.post('/adverse-reactions/:id/assess', allow(...FV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.avaliarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.avaliar(db, req.ctx, id, b)));
+}));
+api.post('/adverse-reactions/:id/submit', allow(...FV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.enviarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.enviar(db, req.ctx, id, b)));
+}));
+api.post('/adverse-reactions/:id/discard', allow(...FV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.descartarSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.descartar(db, req.ctx, id, b)));
+}));
+api.post('/adverse-reactions/:id/outcome', allow(...FV_NOTIFICA), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fv.desfechoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fv.atualizarDesfecho(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- escalas de risco: Morse e Braden (ADR-112)
+const ER = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/risk-assessments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => er.fila(db)));
+}));
+api.get('/risk-assessments/patient', allow(...STAFF), h(async (req, res) => {
+  const q = er.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => er.doPaciente(db, q)));
+}));
+api.post('/risk-assessments', allow(...ER), h(async (req, res) => {
+  const b = er.avaliarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => er.avaliar(db, req.ctx, b)));
+}));
+api.post('/risk-followups/:id/close', allow(...ER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = er.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => er.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cateter de longa permanência (ADR-113)
+const CVC = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/vascular-devices', allow(...STAFF), h(async (req, res) => {
+  const q = cvc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cvc.listar(db, q)));
+}));
+api.post('/vascular-devices', allow(...CVC), h(async (req, res) => {
+  const b = cvc.implanteSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvc.implantar(db, req.ctx, b)));
+}));
+api.get('/vascular-devices/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cvc.ver(db, id)));
+}));
+api.post('/vascular-devices/:id/events', allow(...CVC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvc.registroSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvc.registrar(db, req.ctx, id, b)));
+}));
+api.post('/vascular-devices/:id/remove', allow(...CVC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvc.retiradaSchema.parse(req.body);
+  res.json(await tx(req, (db) => cvc.retirar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pesquisa clínica (ADR-114)
+const PQC = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/clinical-trials', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pqc.listar(db, req.ctx)));
+}));
+api.post('/clinical-trials', allow('admin'), h(async (req, res) => {
+  const b = pqc.estudoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.criar(db, req.ctx, b)));
+}));
+api.get('/clinical-trials/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pqc.ver(db, req.ctx, id)));
+}));
+api.post('/clinical-trials/:id/status', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.situacaoEstudoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.mudarSituacao(db, req.ctx, id, b)));
+}));
+api.post('/clinical-trials/:id/screenings', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.triar(db, req.ctx, id, b)));
+}));
+api.post('/trial-visits/:id', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.visitaSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.registrarVisita(db, req.ctx, id, b)));
+}));
+api.post('/trial-participants/:id/adverse-events', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.eventoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pqc.registrarEvento(db, req.ctx, id, b)));
+}));
+api.post('/trial-adverse-events/:id/report', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.comunicarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.comunicarEvento(db, req.ctx, id, b)));
+}));
+api.post('/trial-participants/:id/end', allow(...PQC), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pqc.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pqc.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- oncogenética (ADR-115)
+const OGN = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/genetic-assessments', allow(...STAFF), h(async (req, res) => {
+  const q = ogn.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ogn.listar(db, q)));
+}));
+api.post('/genetic-assessments', allow(...OGN), h(async (req, res) => {
+  const b = ogn.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ogn.triar(db, req.ctx, b)));
+}));
+api.get('/genetic-assessments/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ogn.ver(db, id)));
+}));
+api.post('/genetic-assessments/:id/refer', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.encaminharSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/counseling', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.aconselhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.aconselhar(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/result', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.resultadoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.registrarResultado(db, req.ctx, id, b)));
+}));
+api.post('/genetic-assessments/:id/decline', allow(...OGN), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ogn.recusaSchema.parse(req.body);
+  res.json(await tx(req, (db) => ogn.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- controle da dor oncológica (ADR-116)
+const DOR = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/pain', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dor.fila(db)));
+}));
+api.get('/pain/patient', allow(...STAFF), h(async (req, res) => {
+  const q = dor.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => dor.doPaciente(db, q)));
+}));
+api.get('/pain/convert', allow(...STAFF), h(async (req, res) => {
+  res.json(dor.converter(dor.conversaoSchema.parse(req.query)));
+}));
+api.post('/pain/plans', allow(...DOR), h(async (req, res) => {
+  const b = dor.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dor.prescrever(db, req.ctx, b)));
+}));
+api.post('/pain/plans/:id/close', allow(...DOR), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dor.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => dor.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
+  const b = dor.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dor.avaliar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- distress psicossocial (ADR-117)
+const DT = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/distress', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dt.fila(db, req.ctx)));
+}));
+api.get('/distress/patient', allow(...STAFF), h(async (req, res) => {
+  const q = dt.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => dt.doPaciente(db, q)));
+}));
+api.post('/distress/screenings', allow(...DT), h(async (req, res) => {
+  const b = dt.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dt.triar(db, req.ctx, b)));
+}));
+api.post('/distress/screenings/:id/review', allow(...DT), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dt.revisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dt.revisar(db, req.ctx, id, b)));
+}));
+api.post('/distress/referrals/:id/attend', allow(...DT), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dt.atendimentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dt.atender(db, req.ctx, id, b)));
+}));
+api.post('/distress/referrals/:id/decline', allow(...DT), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dt.recusaSchema.parse(req.body);
+  res.json(await tx(req, (db) => dt.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- navegação do paciente (ADR-118)
+const NAV = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/navigation', allow(...STAFF), h(async (req, res) => {
+  const q = nav.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => nav.listar(db, req.ctx, q)));
+}));
+api.get('/navigation/patient', allow(...STAFF), h(async (req, res) => {
+  const q = nav.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => nav.doPaciente(db, req.ctx, q)));
+}));
+api.get('/navigation/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => nav.ver(db, req.ctx, id)));
+}));
+api.post('/navigation', allow(...NAV), h(async (req, res) => {
+  const b = nav.aberturaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => nav.abrir(db, req.ctx, b)));
+}));
+api.post('/navigation/:id/milestones', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.marcoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarMarco(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/contacts', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.contatoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarContato(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/barriers', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.barreiraSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.registrarBarreira(db, req.ctx, id, b)));
+}));
+api.post('/navigation-barriers/:id/resolve', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.resolucaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.resolverBarreira(db, req.ctx, id, b)));
+}));
+api.post('/navigation/:id/close', allow(...NAV), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = nav.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => nav.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- oncofertilidade (ADR-119)
+const FER = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/fertility', allow(...STAFF), h(async (req, res) => {
+  const q = fer.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fer.listar(db, req.ctx, q)));
+}));
+api.get('/fertility/patient', allow(...STAFF), h(async (req, res) => {
+  const q = fer.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => fer.doPaciente(db, req.ctx, q)));
+}));
+api.post('/fertility', allow(...FER), h(async (req, res) => {
+  const b = fer.aberturaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fer.abrir(db, req.ctx, b)));
+}));
+api.post('/fertility/:id/counseling', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.aconselhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.aconselhar(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/refer', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.encaminhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/preservation', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.preservacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.registrarPreservacao(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/not-done', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.naoRealizadaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.naoRealizada(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- plano de sobrevivência (ADR-120)
+api.get('/survivorship', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sob.listar(db, req.ctx)));
+}));
+api.get('/survivorship/late-effects', allow(...STAFF), h(async (req, res) => {
+  const q = sob.efeitosSchema.parse(req.query);
+  const ag = q.agentes.split(',').map((x) => x.trim()).filter(Boolean);
+  const invalidos = ag.filter((a) => !(a in sob.AGENTES));
+  if (invalidos.length) throw new AppError(400, 'AGENTE_INVALIDO', `Agente desconhecido: ${invalidos.join(', ')}`);
+  res.json({ efeitos: sob.efeitosTardios(ag as (keyof typeof sob.AGENTES)[]) });
+}));
+api.get('/survivorship/patient', allow(...STAFF), h(async (req, res) => {
+  const q = sob.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => sob.doPaciente(db, req.ctx, q)));
+}));
+api.get('/survivorship/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sob.ver(db, req.ctx, id)));
+}));
+api.post('/survivorship', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = sob.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sob.emitir(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- toxicidade por ciclo (ADR-121)
+api.get('/toxicity', allow(...STAFF), h(async (req, res) => {
+  const q = tox.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => tox.painel(db, req.ctx, q)));
+}));
+api.get('/toxicity/patient', allow(...STAFF), h(async (req, res) => {
+  const q = tox.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => tox.doPaciente(db, req.ctx, q)));
+}));
+api.get('/toxicity/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tox.ver(db, req.ctx, id)));
+}));
+api.post('/toxicity', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = tox.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => tox.avaliar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- consentimento para quimioterapia (ADR-122)
+const TCQ = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/chemo-consents', allow(...STAFF), h(async (req, res) => {
+  const q = tcq.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => tcq.listar(db, req.ctx, q)));
+}));
+api.get('/chemo-consents/patient', allow(...STAFF), h(async (req, res) => {
+  const q = tcq.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => tcq.doPaciente(db, req.ctx, q)));
+}));
+api.get('/chemo-consents/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tcq.ver(db, req.ctx, id)));
+}));
+api.get('/chemo-consents/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const c = await tx(req, (db) => tcq.ver(db, req.ctx, id));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="${c.codigo}.html"`);
+  res.send(tcq.paginaImpressa(c, req.ctx.tenantName, req.ctx.timezone));
+}));
+api.post('/chemo-consents', allow(...TCQ), h(async (req, res) => {
+  const b = tcq.emitirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => tcq.emitir(db, req.ctx, b, baseLink(req))));
+}));
+api.post('/chemo-consents/:id/paper-signature', allow(...TCQ), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcq.papelSchema.parse(req.body);
+  res.json(await tx(req, (db) => tcq.assinarPapel(db, req.ctx, id, b)));
+}));
+api.post('/chemo-consents/:id/revoke', allow(...TCQ), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcq.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => tcq.revogar(db, req.ctx, id, b)));
+}));
+api.post('/chemo-consents/:id/cancel', allow(...TCQ), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcq.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => tcq.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- rastreamento oncológico (ADR-123)
+const RAS = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/screening', allow(...STAFF), h(async (req, res) => {
+  const q = ras.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ras.listar(db, req.ctx, q)));
+}));
+api.get('/screening/candidates', allow(...STAFF), h(async (req, res) => {
+  const q = ras.candidatosSchema.parse(req.query);
+  res.json(await tx(req, (db) => ras.candidatos(db, req.ctx, q)));
+}));
+api.get('/screening/patient', allow(...STAFF), h(async (req, res) => {
+  const q = ras.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => ras.doPaciente(db, req.ctx, q)));
+}));
+api.get('/screening/participants/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ras.ver(db, req.ctx, id)));
+}));
+api.post('/screening/participants', allow(...RAS), h(async (req, res) => {
+  const b = ras.inscricaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ras.inscrever(db, req.ctx, b)));
+}));
+api.post('/screening/participants/:id/exams', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.exameSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ras.registrarExame(db, req.ctx, id, b)));
+}));
+api.post('/screening/participants/:id/close', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/screening/exams/:id/refer', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.encaminhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/screening/exams/:id/resolve', allow(...RAS), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ras.desfechoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.concluirInvestigacao(db, req.ctx, id, b)));
+}));
+api.post('/screening/invitations', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = ras.conviteSchema.parse(req.body);
+  res.json(await tx(req, (db) => ras.convidar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- biomarcadores tumorais (ADR-124)
+api.get('/biomarkers', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => bio.listar(db, req.ctx)));
+}));
+api.get('/biomarkers/catalog', allow(...STAFF), h(async (_req, res) => {
+  res.json({ biomarcadores: Object.entries(bio.CATALOGO).map(([codigo, c]) => ({ codigo, nome: c.nome, tipo: c.tipo, categorias: c.categorias?.map(([k, n]) => ({ codigo: k, nome: n })) })),
+             metodos: bio.METODOS });
+}));
+api.get('/biomarkers/patient', allow(...STAFF), h(async (req, res) => {
+  const q = bio.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => bio.doPaciente(db, req.ctx, q)));
+}));
+api.post('/biomarkers', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = bio.registroSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => bio.registrar(db, req.ctx, b)));
+}));
+api.post('/biomarkers/:id/invalidate', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = bio.invalidarSchema.parse(req.body);
+  res.json(await tx(req, (db) => bio.invalidar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

@@ -274,6 +274,7 @@ Corpo:
 | `document.signature_requested` | documento para o paciente assinar: `documento` (`codigo`, `titulo`, `link`, `vence_em`), `agendamento` (protocolo ou null), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp`; o link pede a data de nascimento e um novo link invalida o anterior |
 | `quote.sent` | orçamento particular para o paciente: `orcamento` (`codigo`, `total`, `validade`, `link`), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp`; o link pede a data de nascimento, mostra os itens e aceita ou recusa; um novo link invalida o anterior |
 | `follow_up.due` | retorno programado sem agendamento: `retorno` (`id`, `data_prevista`, `tolerancia_dias`, `etapa`: `aviso` antes da data ou `atraso` depois da tolerância), `paciente` (nome, telefone, prontuário), `profissional` e `mensagem_whatsapp`; uma vez por etapa, das 8h às 20h no fuso do hospital, sem procedimento nem diagnóstico. É aviso de cuidado, como o lembrete de consulta |
+| `screening.invitation` | convocação para o exame preventivo do rastreamento oncológico (mama, colo do útero, colorretal), disparada pela equipe: `paciente` (nome, telefone, prontuário), `rastreamento` (`programa`, `exame`, `etapa`: `primeiro` ou `atraso`, `vencido_em`) e `mensagem_whatsapp`; sem resultado de exame; não sai com oposição a mensagens não essenciais nem a quem foi convidado nos últimos 30 dias |
 
 A entrega é *at-least-once*, com retry exponencial (10 s → 1 h, até 8 tentativas). O receptor deve deduplicar por `event_id` (veja `scripts/mock-whatsapp.ts`).
 

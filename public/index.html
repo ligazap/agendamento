@@ -93,6 +93,21 @@
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
+        <button data-tab="conciliacao">Conciliação medicamentosa</button>
+        <button data-tab="farmacovigilancia">Farmacovigilância</button>
+        <button data-tab="riscos">Escalas de risco</button>
+        <button data-tab="cateteres">Cateteres</button>
+        <button data-tab="pesquisa">Pesquisa clínica</button>
+        <button data-tab="oncogenetica">Oncogenética</button>
+        <button data-tab="dor">Controle da dor</button>
+        <button data-tab="distress">Distress psicossocial</button>
+        <button data-tab="navegacao">Navegação</button>
+        <button data-tab="fertilidade">Oncofertilidade</button>
+        <button data-tab="sobrevivencia">Sobrevivência</button>
+        <button data-tab="toxicidade">Toxicidade</button>
+        <button data-tab="consentimento">Consentimento de QT</button>
+        <button data-tab="rastreamento">Rastreamento</button>
+        <button data-tab="biomarcadores">Biomarcadores</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1597,6 +1612,218 @@
         <div id="pzResumo" class="ld-resumo"></div>
         <div id="pzList"></div>
         <div id="pzPaciente"></div>
+      </section>
+
+      <section id="tab-conciliacao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="mrSituacao"><option value="em_andamento">Em andamento</option><option value="concluida">Concluídas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select>
+          <input id="mrBusca" placeholder="Prontuário ou código">
+          <button id="mrRefresh">Atualizar</button>
+          <button id="mrNova" class="primary">Nova conciliação</button>
+        </div>
+        <p class="muted small">Na admissão, no início da quimio, no pronto atendimento ou na alta: os remédios de casa, a decisão de cada um e as discrepâncias. A não intencional vira intervenção farmacêutica, pendente até a resposta do médico. Prazo: 24 horas. O paciente vê a lista conferida no portal.</p>
+        <div id="mrResumo" class="ld-resumo"></div>
+        <div id="mrList"></div>
+        <div id="mrDetalhe"></div>
+      </section>
+
+      <section id="tab-farmacovigilancia" class="tab" hidden>
+        <div class="toolbar">
+          <select id="fvSituacao"><option value="pendentes">A avaliar ou enviar</option><option value="aberta">Abertas</option><option value="avaliada">Avaliadas</option><option value="notificada">Enviadas ao VigiMed</option><option value="descartada">Descartadas</option><option value="todas">Todas</option></select>
+          <input id="fvBusca" placeholder="Prontuário, código ou remédio">
+          <button id="fvRefresh">Atualizar</button>
+          <input id="fvAno" type="number" min="2000" max="2100" style="width:6em" title="Ano dos indicadores e da exportação">
+          <button id="fvExport">Exportar CSV (VigiMed)</button>
+          <button id="fvNova" class="primary">Notificar reação adversa</button>
+        </div>
+        <p class="muted small">Suspeita de reação adversa a medicamento, quimioterápico inclusive: qualquer pessoa da equipe notifica. A farmácia avalia a causalidade (algoritmo de Naranjo), pode registrar a alergia no prontuário e anota o protocolo do envio ao VigiMed (Anvisa). Prazo interno de envio: 3 dias para a grave, 30 para as demais.</p>
+        <div id="fvResumo" class="ld-resumo"></div>
+        <div id="fvList"></div>
+        <div id="fvDetalhe"></div>
+      </section>
+
+      <section id="tab-riscos" class="tab" hidden>
+        <div class="toolbar">
+          <input id="erBusca" placeholder="Prontuário">
+          <button id="erVer">Ver paciente</button>
+          <button id="erRefresh">Atualizar</button>
+          <button id="erMorse" class="primary">Avaliar queda (Morse)</button>
+          <button id="erBraden" class="primary">Avaliar pele (Braden)</button>
+        </div>
+        <p class="muted small">Risco de queda (Morse) e de lesão por pressão (Braden) na admissão e em cada cenário. Risco acima de baixo pede o plano de prevenção. Na internação, a primeira avaliação abre o acompanhamento: reavaliar em 24 h com risco alto e em 48 h nos demais, até a alta. O último risco aparece no cabeçalho do prontuário.</p>
+        <div id="erResumo" class="ld-resumo"></div>
+        <div id="erList"></div>
+        <div id="erPaciente"></div>
+      </section>
+
+      <section id="tab-cateteres" class="tab" hidden>
+        <div class="toolbar">
+          <select id="vdSituacao"><option value="ativos">Ativos</option><option value="vencidos">Manutenção vencida</option><option value="retirados">Retirados</option><option value="todos">Todos</option></select>
+          <input id="vdBusca" placeholder="Prontuário ou código">
+          <button id="vdRefresh">Atualizar</button>
+          <button id="vdNovo" class="primary">Registrar implante</button>
+        </div>
+        <p class="muted small">Port-a-cath, PICC e cateter tunelizado: implante, uso, manutenção (refluxo e flush), curativo, complicações e retirada. Manutenção a cada 28 dias sem uso no port-a-cath e a cada 7 dias no PICC e no tunelizado. O paciente vê no portal a data da próxima manutenção.</p>
+        <div id="vdResumo" class="ld-resumo"></div>
+        <div id="vdList"></div>
+        <div id="vdDetalhe"></div>
+      </section>
+
+      <section id="tab-pesquisa" class="tab" hidden>
+        <div class="toolbar">
+          <button id="pqRefresh">Atualizar</button>
+          <button id="pqNovo" class="primary">Cadastrar estudo</button>
+        </div>
+        <p class="muted small">Estudos aprovados pelo CEP (CAAE), triagem pelos critérios, inclusão com o TCLE na versão vigente, visitas do protocolo com janela e eventos adversos (o grave é comunicado ao patrocinador em 24 h). O prontuário avisa que o paciente está em estudo.</p>
+        <div id="pqList"></div>
+        <div id="pqDetalhe"></div>
+      </section>
+
+      <section id="tab-oncogenetica" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ogSituacao"><option value="abertas">Em andamento</option><option value="resultado">Com resultado</option><option value="todas">Todas</option></select>
+          <input id="ogBusca" placeholder="Prontuário ou código">
+          <button id="ogRefresh">Atualizar</button>
+          <button id="ogNova" class="primary">Triagem de risco hereditário</button>
+        </div>
+        <p class="muted small">História pessoal e familiar de câncer; o sistema aponta os critérios atendidos (simplificados do NCCN para mama, ovário, pâncreas, próstata e Lynch). Indicado → encaminhado → aconselhamento → resultado. Variante patogênica aparece no cabeçalho do prontuário.</p>
+        <div id="ogResumo" class="ld-resumo"></div>
+        <div id="ogList"></div>
+        <div id="ogDetalhe"></div>
+      </section>
+
+      <section id="tab-dor" class="tab" hidden>
+        <div class="toolbar">
+          <input id="dxBusca" placeholder="Prontuário">
+          <button id="dxVer">Ver paciente</button>
+          <button id="dxRefresh">Atualizar</button>
+          <button id="dxPlano" class="primary">Prescrever plano analgésico</button>
+          <button id="dxAval" class="primary">Reavaliar a dor</button>
+          <button id="dxConv">Conversão de opioides</button>
+        </div>
+        <p class="muted small">Escada analgésica da OMS: dose de horário, resgate, adjuvante e laxante com opioide. A dose diária aparece em equivalente de morfina oral. Reavaliar em 24 h com dor acima da meta e em 72 h nos demais; 3 ou mais resgates pedem rever a dose de horário.</p>
+        <div id="dxResumo" class="ld-resumo"></div>
+        <div id="dxList"></div>
+        <div id="dxPaciente"></div>
+      </section>
+
+      <section id="tab-distress" class="tab" hidden>
+        <div class="toolbar">
+          <input id="dtBusca" placeholder="Prontuário">
+          <button id="dtVer">Ver paciente</button>
+          <button id="dtRefresh">Atualizar</button>
+          <button id="dtNova" class="primary">Aplicar o termômetro</button>
+        </div>
+        <p class="muted small">Termômetro de distress (NCCN): nota ≥ 4, pedido de ajuda ou risco de autolesão vão para a revisão da equipe, que encaminha ou registra a conduta. O paciente também responde pelo portal, uma vez por semana. Nova triagem em 14 dias depois de um distress significativo; em 30 nos demais.</p>
+        <div id="dtResumo" class="ld-resumo"></div>
+        <h3>A revisar</h3><div id="dtRevisar"></div>
+        <h3>Encaminhamentos pendentes</h3><div id="dtEnc"></div>
+        <div id="dtPaciente"></div>
+      </section>
+
+      <section id="tab-navegacao" class="tab" hidden>
+        <div class="toolbar">
+          <input id="naBusca" placeholder="Prontuário">
+          <button id="naVer">Ver paciente</button>
+          <select id="naSit"><option value="ativos">Em navegação</option><option value="todos">Todos</option></select>
+          <button id="naRefresh">Atualizar</button>
+          <button id="naNovo" class="primary">Abrir navegação</button>
+        </div>
+        <p class="muted small">Da suspeita ao início do tratamento: 30 dias da suspeita ao diagnóstico (Lei 13.896/2019) e 60 dias do diagnóstico ao tratamento (Lei 12.732/2012). Alerta a 7 dias do prazo, com barreira aberta ou contato atrasado.</p>
+        <div id="naResumo" class="ld-resumo"></div>
+        <div id="naList"></div>
+        <div id="naDetalhe"></div>
+      </section>
+
+      <section id="tab-fertilidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="feBusca" placeholder="Prontuário">
+          <button id="feVer">Ver paciente</button>
+          <select id="feSit"><option value="abertos">Em andamento</option><option value="todos">Todos</option></select>
+          <button id="feRefresh">Atualizar</button>
+          <button id="feNovo" class="primary">Novo aconselhamento</button>
+        </div>
+        <p class="muted small">Antes de tratamento com risco à fertilidade (quimioterapia com alquilantes, radioterapia pélvica, cirurgia), em idade reprodutiva: aconselhar, encaminhar quem deseja preservar e registrar a preservação. Alerta com o tratamento a 14 dias sem aconselhamento.</p>
+        <div id="feResumo" class="ld-resumo"></div>
+        <div id="feList"></div>
+        <div id="fePaciente"></div>
+      </section>
+
+      <section id="tab-sobrevivencia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="svBusca" placeholder="Prontuário">
+          <button id="svVer">Ver paciente</button>
+          <button id="svRefresh">Atualizar</button>
+          <button id="svNovo" class="primary">Emitir plano</button>
+        </div>
+        <p class="muted small">Plano de cuidados ao fim do tratamento: resumo do tratamento, efeitos tardios a vigiar (sugeridos pelos agentes usados), seguimento programado e recomendações. O paciente vê e imprime pelo portal. O emitido não muda; um novo substitui o anterior.</p>
+        <div id="svResumo" class="ld-resumo"></div>
+        <div id="svList"></div>
+        <div id="svDetalhe"></div>
+      </section>
+
+      <section id="tab-toxicidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="txBusca" placeholder="Prontuário">
+          <button id="txVer">Ver paciente</button>
+          <select id="txDias"><option value="3">Próximos 3 dias</option><option value="7" selected>Próximos 7 dias</option><option value="14">Próximos 14 dias</option></select>
+          <button id="txRefresh">Atualizar</button>
+          <button id="txNovo" class="primary">Avaliar toxicidade</button>
+        </div>
+        <p class="muted small">Antes de cada ciclo de quimioterapia, o médico gradua os eventos adversos (CTCAE 0 a 4) e o ECOG; o hemograma é graduado sozinho. Conduta: liberar, reduzir a dose, adiar ou suspender. A partir do 2º ciclo, a prescrição de QT só sai com a avaliação liberando ou reduzindo (com a redução aplicada).</p>
+        <div id="txResumo" class="ld-resumo"></div>
+        <h3>Infusões sem avaliação (2º ciclo em diante)</h3>
+        <div id="txPend"></div>
+        <h3>Avaliações dos últimos 30 dias</h3>
+        <div id="txList"></div>
+      </section>
+
+      <section id="tab-consentimento" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cqBusca" placeholder="Prontuário">
+          <button id="cqVer">Ver paciente</button>
+          <select id="cqSituacao"><option value="todos">Todos</option><option value="pendentes">Aguardando assinatura</option><option value="assinados">Assinados</option></select>
+          <button id="cqRefresh">Atualizar</button>
+          <button id="cqNovo" class="primary">Emitir consentimento</button>
+        </div>
+        <p class="muted small">Termo gerado do protocolo (drogas, intenção, riscos de cada classe de droga, alternativas e o direito de revogar), assinado pelo link eletrônico (WhatsApp ou portal) ou em papel com testemunha. Antes do 1º ciclo, a prescrição de QT exige o consentimento assinado; revogado, impede qualquer ciclo.</p>
+        <div id="cqResumo" class="ld-resumo"></div>
+        <h3>Infusões de 1º ciclo sem consentimento assinado (14 dias)</h3>
+        <div id="cqSem"></div>
+        <h3>Consentimentos</h3>
+        <div id="cqList"></div>
+      </section>
+
+      <section id="tab-rastreamento" class="tab" hidden>
+        <div class="toolbar">
+          <select id="raPrograma"><option value="">Todos os programas</option><option value="mama">Mama</option><option value="colo">Colo do útero</option><option value="colorretal">Colorretal</option></select>
+          <select id="raSituacao"><option value="">Todas as situações</option><option value="alterado_sem_encaminhamento">Alterado sem encaminhamento</option><option value="em_investigacao">Em investigação</option><option value="atrasado">Atrasado</option><option value="nunca_rastreado">Nunca rastreado</option><option value="perda_seguimento">Perda de seguimento</option><option value="em_dia">Em dia</option></select>
+          <input id="raBusca" placeholder="Prontuário">
+          <button id="raVer">Ver paciente</button>
+          <button id="raRefresh">Atualizar</button>
+          <button id="raCandidatos">Candidatos</button>
+          <button id="raConvidar">Convocar atrasados</button>
+          <button id="raNovo" class="primary">Inscrever</button>
+        </div>
+        <p class="muted small">Mama (mulheres de 50 a 69 anos, mamografia a cada 2 anos), colo do útero (mulheres de 25 a 64, citopatológico a cada 3 anos depois de dois anuais negativos) e colorretal (50 a 75 anos, sangue oculto nas fezes anual). A classificação do exame define a próxima data; o alterado exige encaminhamento e o desfecho da investigação. A convocação sai pelo WhatsApp, sem resultado de exame.</p>
+        <div id="raResumo"></div>
+        <div id="raList"></div>
+        <div id="raDetalhe"></div>
+      </section>
+
+      <section id="tab-biomarcadores" class="tab" hidden>
+        <div class="toolbar">
+          <input id="bmBusca" placeholder="Prontuário">
+          <button id="bmVer">Ver paciente</button>
+          <button id="bmRefresh">Atualizar</button>
+          <button id="bmNovo" class="primary">Registrar biomarcador</button>
+        </div>
+        <p class="muted small">Resultado estruturado de RE, RP, HER2, Ki-67, PD-L1, TMB, EGFR, ALK, ROS1, BRAF, KRAS, NRAS, NTRK, BRCA, PIK3CA, MSI e MMR, com a origem (laudo de anatomia patológica ou laboratório externo). O sistema interpreta e mostra as terapias-alvo elegíveis e as contraindicações; a prescrição de QT avisa anti-HER2 sem HER2 positivo e anti-EGFR com KRAS/NRAS mutado.</p>
+        <div id="bmPaciente"></div>
+        <h3>Positividade em 12 meses</h3>
+        <div id="bmInd"></div>
+        <h3>Registros dos últimos 30 dias</h3>
+        <div id="bmList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

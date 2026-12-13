@@ -189,20 +189,48 @@ export async function solicitar(db: Db, ctx: Ctx, b: z.infer<typeof solicitarSch
     'agendamento.protocolo': ag?.protocol ?? '', 'agendamento.data': ag ? fmtData(ag.start_at) : '', procedimento: ag?.procedimento ?? '', profissional: ag?.profissional ?? 'médico responsável',
   };
   const texto = m.body.replace(/\{\{\s*([a-z.]+)\s*\}\}/g, (_: string, c: string) => valores[c] ?? '');
+  return criarPedido(db, ctx, { p, ag, m, titulo: m.title, texto, enviar_link: b.enviar_link }, baseUrl);
+}
+
+async function criarPedido(db: Db, ctx: Ctx, x: { p: any; ag: any; m: any; titulo: string; texto: string; enviar_link: boolean }, baseUrl: string) {
+  const { p, ag, m, texto } = x;
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('assinatura:codigo:' || $1))`, [ctx.tenantId]);
   const ano = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone }).slice(0, 4);
   const { rows: [n] } = await db.query(`SELECT count(*)::int + 1 AS n FROM signature_requests WHERE code LIKE $1`, [`ASS-${ano}-%`]);
   const { rows: [r0] } = await db.query(
     `INSERT INTO signature_requests (tenant_id, code, patient_id, appointment_id, template_id, template_version, title, body, body_sha256, token_hash, expires_at, created_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(days => $11), $12) RETURNING id`,
-    [ctx.tenantId, `ASS-${ano}-${String(n.n).padStart(6, '0')}`, p.id, ag?.id ?? null, m.id, m.version, m.title, texto, sha(texto),
+    [ctx.tenantId, `ASS-${ano}-${String(n.n).padStart(6, '0')}`, p.id, ag?.id ?? null, m.id, m.version, x.titulo, texto, sha(texto),
      sha(randomBytes(24).toString('hex')), LINK_DIAS, ator(ctx)]);
   const link = await novoToken(db, r0.id, baseUrl);
   const r = await pedido(db, r0.id);
-  const env = b.enviar_link ? await enviarLink(db, ctx, r, p.phone_whatsapp, link) : { enviado: false, aviso: null };
+  const env = x.enviar_link ? await enviarLink(db, ctx, r, p.phone_whatsapp, link) : { enviado: false, aviso: null };
   await audit(db, ctx, { entity: 'signature_request', entityId: r.id, action: 'inclusao', newStatus: 'pendente',
                          diff: { codigo: r.code, modelo: m.title, versao: m.version, agendamento: ag?.protocol ?? null, enviado: env.enviado } });
   return { ...reqView(await pedido(db, r.id), true), link, link_enviado: env.enviado, avisos: env.aviso ? [env.aviso] : [] };
+}
+
+/**
+ * Pedido de assinatura com um texto já pronto e congelado por outro módulo (ex.: consentimento de quimioterapia,
+ * ADR-122). Usa o modelo do sistema com o título dado (criado inativo na primeira vez, para não aparecer na lista) só como origem.
+ */
+export async function solicitarTexto(db: Db, ctx: Ctx, b: { patientId: string; titulo: string; texto: string; enviar_link: boolean }, baseUrl: string) {
+  const { rows: [p] } = await db.query(`SELECT id, name, medical_record, birth_date, phone_whatsapp FROM patients WHERE id = $1`, [b.patientId]);
+  if (!p) throw notFound('Paciente');
+  if (!p.birth_date) throw new AppError(422, 'SEM_DATA_NASCIMENTO', 'A assinatura confere a data de nascimento: complete o cadastro do paciente antes');
+  const corpo = `${b.titulo}: texto gerado pelo sistema a cada documento, a partir dos dados clínicos do paciente.`;
+  await db.query(
+    `INSERT INTO signature_templates (tenant_id, title, category, body, active, created_by) VALUES ($1, $2, 'consentimento_procedimento', $3, false, 'sistema')
+     ON CONFLICT (tenant_id, lower(title)) DO NOTHING`, [ctx.tenantId, b.titulo, corpo]);
+  const { rows: [m] } = await db.query(`SELECT * FROM signature_templates WHERE lower(title) = lower($1)`, [b.titulo]);
+  return criarPedido(db, ctx, { p, ag: null, m, titulo: b.titulo, texto: b.texto, enviar_link: b.enviar_link }, baseUrl);
+}
+
+/** Situação de um pedido (para os módulos que dependem da assinatura). */
+export async function situacaoDoPedido(db: Db, id: string) {
+  const { rows: [r] } = await db.query(`SELECT status, blocked_at, expires_at, signed_at, signer_name, signer_role, signer_channel, refused_at, refuse_reason FROM signature_requests WHERE id = $1`, [id]);
+  return r ? { situacao: situacaoDe(r) as string, assinatura: r.signed_at ? { em: r.signed_at as Date, nome: r.signer_name as string, vinculo: r.signer_role as string, canal: r.signer_channel as string } : null,
+               recusa: r.refused_at ? { em: r.refused_at as Date, motivo: r.refuse_reason as string } : null } : null;
 }
 
 export async function listar(db: Db, q: z.infer<typeof listaSchema>) {

@@ -46,7 +46,9 @@ const section = (t: string) => console.log(`\n▶ ${t}`);
 
 /** Próximo dia útil a partir de hoje + n dias (YYYY-MM-DD). */
 function weekday(n: number, wanted?: number[]): string {
-  const d = new Date(Date.now() + n * 86_400_000);
+  // a data de hoje no fuso do hospital (como today()), para não virar o dia entre 21h e 0h
+  const d = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
   while ([0, 6].includes(d.getUTCDay()) || (wanted && !wanted.includes(d.getUTCDay()))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
@@ -57,6 +59,17 @@ function weekdayAfter(d: string, wanted?: number[]): string {
   return x.toISOString().slice(0, 10);
 }
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+/** Consentimento de QT assinado em papel (ADR-122), exigido antes do 1º ciclo de cada protocolo. */
+async function consentirQt(pacienteOuTelefone: string, protocolo: string) {
+  const c = await pool.connect();
+  let pr: string;
+  try { await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true)`);
+        pr = (await c.query(`SELECT medical_record FROM patients WHERE id::text = $1 OR phone_whatsapp = $1`, [pacienteOuTelefone])).rows[0]?.medical_record; await c.query('COMMIT'); } finally { c.release(); }
+  const t = await call('recepcao', 'POST', '/api/v1/chemo-consents', { prontuario: pr, protocolo, medico_id: '30000000-0000-4000-8000-000000000001', intencao: 'adjuvante',
+    alternativas: 'Acompanhamento sem quimioterapia, com maior risco de a doença voltar', canal: 'papel' });
+  return call('recepcao', 'POST', `/api/v1/chemo-consents/${t.body?.id}/paper-signature`, { nome: 'Paciente Teste', vinculo: 'titular', testemunha: 'Enfermeira Teste' });
+}
 function cpf(seed: number): string {
   const base = String(100000000 + seed * 7919).slice(0, 9).split('').map(Number);
   const dv = (arr: number[]) => { const s = arr.reduce((a, n, i) => a + n * (arr.length + 1 - i), 0); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
@@ -1200,6 +1213,7 @@ async function main() {
   const presAC = { atendimento: acA.body?.protocolo, profissional_id: DRA_ANA, peso: 70, altura: 170, sexo: 'F', idade: 52 };
   check('prescritor que não é médico ativo → 422', (await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { ...presAC, profissional_id: '30000000-0000-4000-8000-0000000000ff' })).body?.erro?.codigo === 'PRESCRITOR_INVALIDO');
   check('atendimento que não é infusão → 422', (await call('recepcao', 'POST', '/api/v1/chemo/calculate', { ...presAC, atendimento: cA.body?.protocolo })).body?.erro?.codigo === 'ATENDIMENTO_SEM_PROTOCOLO');
+  for (const pc of ['AC', 'PACLI_SEM']) await consentirQt(MARIA, pc);
   const q1 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', presAC);
   const q1d = q1.body?.itens?.find((i: any) => i.droga === 'Doxorrubicina'), q1c = q1.body?.itens?.find((i: any) => i.droga === 'Ciclofosfamida');
   check('AC: SC de Mosteller 1,82 m²; doxorrubicina 109,2 mg; ciclofosfamida 1092 mg; cumulativa 60 mg/m²', q1.status === 201 && /^PQ-\d{4}-\d{6}$/.test(q1.body.codigo)
@@ -2496,13 +2510,20 @@ async function main() {
   const ck_pk = await ck_post('/packages', ck_pac);
   check('pacote com preço avulso e desconto', ck_pk.status === 201 && ck_pk.body.codigo === 'CK-MAMA' && ck_pk.body.preco_avulso === 1330 && ck_pk.body.desconto_pct === 25.6
         && ck_pk.body.itens.filter((i: any) => i.devolutiva).length === 1, ck_pk.body);
-  // exames em dias úteis distintos (weekday(20) e weekday(21) caem no mesmo dia quando o dia 20 é sábado ou domingo);
-  // devolutiva depois de todos, num dia da mastologia (seg, qua e sex)
-  const ck_E = weekday(20), ck_DUs = weekdayAfter(ck_E), ck_DUs2 = weekdayAfter(ck_DUs), ck_C0 = weekday(14), ck_C = weekdayAfter(ck_DUs2 > weekday(30) ? ck_DUs2 : weekday(30), [1, 3, 5]);
+  // dias úteis distintos e em ordem (weekday(n) e weekday(n+1) caem na mesma segunda quando hoje é domingo)
+  const ck_util = (d: string) => { const x = new Date(`${d}T12:00:00Z`); do x.setUTCDate(x.getUTCDate() + 1); while ([0, 6].includes(x.getUTCDay())); return x.toISOString().slice(0, 10); };
+  const ck_E = weekday(20), ck_U1 = ck_util(ck_E), ck_U2 = ck_util(ck_U1), ck_C0 = weekday(14);
+  let ck_C = weekday(30);
   const ck_book = async (codigo: string, dia: string, n: number, i = 0) => {
     const r = (await avail('recepcao', { tipo: codigo.startsWith('10101012') ? 'consulta' : 'exame', procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 20 })).body?.resultados?.[0];
     return call('recepcao', 'POST', '/api/v1/appointments', { slot_token: r?.slots?.[i]?.slot_token, paciente: newPatient(n), aceita_particular: true });
   };
+  // devolutiva: o primeiro dia útil, a partir do 30, com dois horários de mastologia
+  for (let n = 30; n < 45; n++) {
+    ck_C = weekday(n);
+    const sl = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-MAS1', data_inicio: ck_C, data_fim: ck_C, limite: 20 })).body?.resultados?.[0]?.slots ?? [];
+    if (sl.length >= 2) break;
+  }
   const ck_mamo = await ck_book('40808041-MAMO', ck_E, 960);
   const ck_pid = ck_mamo.body?.paciente?.id;
   const ck_o = await ck_post('/orders', { paciente_id: ck_pid, pacote_id: ck_pk.body?.id, empresa: 'Metalúrgica Exemplo' }, 'recepcao');
@@ -2517,7 +2538,7 @@ async function main() {
   check('vínculo: o título particular passa a ser a parte do pacote', ck_it(ck_l1.body, '40808041-MAMO')?.etapa === 'agendado'
         && ck_it(ck_l1.body, '40808041-MAMO')?.agendamento?.financeiro?.valor_previsto === 223.31, ck_it(ck_l1.body, '40808041-MAMO'));
   check('agendamento já usado → 409', (await ck_link(ck_l1.body, '40808041-MAMO', ck_mamo)).body?.erro?.codigo === 'ITEM_JA_AGENDADO');
-  const ck_us = await ck_book('40901122-US', ck_DUs, 960);
+  const ck_us = await ck_book('40901122-US', ck_U1, 960);
   const ck_cand = (await call('recepcao', 'GET', `/api/v1/checkup/orders/${ck_o.body?.id}`)).body?.itens;
   check('item pendente lista os agendamentos vinculáveis do paciente', ck_it({ itens: ck_cand }, '40901122-US')?.candidatos?.some((c: any) => c.id === ck_us.body?.id)
         && !ck_it({ itens: ck_cand }, '40901122-US')?.candidatos?.some((c: any) => c.id === ck_mamo.body?.id) && ck_it({ itens: ck_cand }, '40808041-MAMO')?.candidatos === undefined);
@@ -2539,7 +2560,7 @@ async function main() {
   await call('recepcao', 'PATCH', `/api/v1/appointments/${ck_us.body?.id}/status`, { status: 'faltou', motivo: 'Não compareceu' });
   const ck_f = (await call('recepcao', 'GET', `/api/v1/checkup/orders/${ck_o.body?.id}`)).body;
   check('falta devolve o item para pendente', ck_it(ck_f, '40901122-US')?.etapa === 'pendente' && ck_it(ck_f, '40901122-US')?.ultimo_agendamento_inativo === 'faltou' && ck_f.etapa === 'agendando', ck_it(ck_f, '40901122-US'));
-  const ck_us2 = await ck_book('40901122-US', ck_DUs2, 960);
+  const ck_us2 = await ck_book('40901122-US', ck_U2, 960);
   await ck_link(ck_o.body, '40901122-US', ck_us2);
   for (const ag of [ck_mamo, ck_us2, ck_cons]) {
     await call('recepcao', 'PATCH', `/api/v1/appointments/${ag.body?.id}/status`, { status: 'em_atendimento' });
@@ -5582,9 +5603,9 @@ async function main() {
     const tlCons = async (pac: string, minutos: number, o: { tipo?: string; prof?: string; status?: string } = {}) => {
       const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
                             VALUES ($1, $2, $3::appointment_type, $4::appointment_subtype, $5, $6, $7, $8, $10, now() + make_interval(mins => $9), now() + make_interval(mins => $9 + 30), 'recepcao', 'e2e')
-                            RETURNING id, protocol`,
+                            RETURNING id, protocol, ((start_at AT TIME ZONE 'America/Sao_Paulo')::date)::text AS dia`,
                          [T1, `TEL-E2E-${++tlSeq}`, o.tipo ?? 'consulta', o.tipo === 'exame' ? 'exame' : 'retorno', o.status ?? 'agendado', pac, ONCP, o.prof ?? tlProf.id, minutos, tlSala.id]);
-      return a as { id: string; protocol: string };
+      return a as { id: string; protocol: string; dia: string };
     };
     // presencial realizado com a Dra. Tele há 20 dias (o seguimento a distância pode)
     await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
@@ -5654,7 +5675,7 @@ async function main() {
     check('cancelar a consulta cancela a teleconsulta junto', tlCa.status === 200 && tlL?.teleconsultas?.length === 2
           && tlL.teleconsultas.every((t: any) => t.situacao === 'cancelada') && tlL.resumo.total === 0
           && tlL.teleconsultas.some((t: any) => t.cancelamento?.includes('Paciente desistiu')), tlL);
-    const tlH = (await call('recepcao', 'GET', `/api/v1/telehealth?dia=${crHoje}`)).body;
+    const tlH = (await call('recepcao', 'GET', `/api/v1/telehealth?dia=${tlA.dia}`)).body;   // o dia da consulta (perto da meia-noite, é amanhã)
     check('lista do dia: resumo com aceite e realizadas', tlH?.resumo?.total >= 1 && tlH.resumo.com_aceite >= 1 && tlH.resumo.realizadas >= 1
           && tlH.teleconsultas.some((t: any) => t.consentimento?.versao === 1), tlH?.resumo);
     // configuração: só admin; termo novo sobe a versão
@@ -7449,6 +7470,745 @@ async function main() {
       check('auditoria (início, avaliação, registro, revogação, alteração, encerramento) e isolamento (RLS)',
             ['inicio', 'avaliacao', 'registro', 'revogacao', 'alteracao', 'encerramento'].every((x) => pzAud.includes(x)) && pzRls === 0, { pzAud, pzRls });
     })();
+
+    await (async () => {
+      section('98zzc. Conciliação medicamentosa: lista de casa, alertas, discrepância e intervenção, conclusão e portal');
+      await ptPac('Abel Concilia Ramos', null, 'MR-E2E-A', '1952-09-09');
+      await ptPac('Bia Concilia Nunes', null, 'MR-E2E-B', '1963-10-10');
+      await call('recepcao', 'POST', '/api/v1/records/allergies', { prontuario: 'MR-E2E-A', substancia: 'Dipirona', categoria: 'medicamento', reacao: 'Urticária e edema de face', gravidade: 'grave' });
+      const FARM = '30000000-0000-4000-8000-000000000007', ONC = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+      const nova = (b: any, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', '/api/v1/med-reconciliations', { prontuario: 'MR-E2E-A', transicao: 'inicio_quimio', fontes: ['paciente', 'receitas'], farmaceutico_id: FARM, ...b });
+      check('permissões e validação: recepção 403; sem fonte → 400; enfermeira no lugar do farmacêutico → 422',
+            (await nova({}, 'recepcao')).status === 403 && (await nova({ fontes: [] })).status === 400 && (await nova({ farmaceutico_id: ENF })).body?.erro?.codigo === 'FARMACEUTICO_INVALIDO');
+      const c0 = await nova({});
+      const id = c0.body.id as string;
+      check('inicia (código CMD, prazo de 24 h); uma em andamento por paciente (409)', c0.status === 201 && /^CMD-\d{4}-\d{6}$/.test(c0.body.codigo) && !c0.body.atrasada
+            && (await nova({})).body?.erro?.codigo === 'CONCILIACAO_EM_ANDAMENTO');
+      const item = (b: any) => call('farmacia', 'POST', `/api/v1/med-reconciliations/${id}/items`, { dose: '1 comprimido', via: 'oral', frequencia: '1x ao dia', ...b });
+      const i1 = await item({ medicamento: 'Losartana 50 mg', decisao: 'manter', indicacao: 'Hipertensão' });
+      const sj = await item({ medicamento: 'Varfarina 5 mg', decisao: 'suspender' });
+      const ni = await item({ medicamento: 'Varfarina 5 mg', discrepancia: 'interacao', intencional: false, decisao: 'suspender', decisao_nota: 'Interação com a quimio' });
+      const i2 = await item({ medicamento: 'Varfarina 5 mg', discrepancia: 'interacao', intencional: false, intervencao: 'Sugiro trocar por enoxaparina durante a quimioterapia', decisao: 'substituir', decisao_nota: 'Enoxaparina 40 mg SC 1x ao dia' });
+      const i3 = await item({ medicamento: 'Dipirona 500 mg', frequencia: 'se dor' });
+      const i4 = await item({ medicamento: 'Omeprazol 20 mg', discrepancia: 'omissao', intencional: true, decisao: 'manter' });
+      const v = i4.body, itD = v.itens.find((x: any) => x.medicamento.startsWith('Dipirona')), itV = v.itens.find((x: any) => x.medicamento.startsWith('Varfarina'));
+      check('itens: suspender sem justificativa e não intencional sem intervenção → 422; intervenção pendente; alerta de alergia (dipirona, grave)',
+            i1.status === 201 && sj.body?.erro?.codigo === 'SEM_JUSTIFICATIVA' && ni.body?.erro?.codigo === 'SEM_INTERVENCAO' && i2.status === 201
+            && itV.resposta.situacao === 'pendente' && itD.alertas[0] === 'Alergia registrada: Dipirona (grave)' && v.resumo.itens === 4 && v.resumo.discrepancias === 2
+            && v.resumo.nao_intencionais === 1 && v.resumo.intervencoes_pendentes === 1 && v.resumo.sem_decisao === 1, v.resumo);
+      const dup = await item({ medicamento: 'losartana 50 mg', decisao: 'manter' });
+      const dupIt = dup.body.itens.filter((x: any) => x.alertas.includes('Duplicidade: o mesmo remédio em outro item'));
+      const rm = await call('farmacia', 'POST', `/api/v1/med-reconciliation-items/${dup.body.itens[4].id}/remove`, { motivo: 'Lançado em duplicidade' });
+      check('duplicidade sinalizada nos dois itens; remover com motivo (fica riscado e sem alerta)', dupIt.length === 2 && rm.body.itens[4].removido === 'Lançado em duplicidade'
+            && rm.body.itens.every((x: any) => !x.alertas.includes('Duplicidade: o mesmo remédio em outro item')) && rm.body.resumo.itens === 4);
+      const fecha = (b: any = {}) => call('farmacia', 'POST', `/api/v1/med-reconciliations/${id}/conclude`, b);
+      const semDec = await fecha();
+      await call('farmacia', 'PATCH', `/api/v1/med-reconciliation-items/${itD.id}`, { decisao: 'suspender', decisao_nota: 'Alergia grave registrada; usar paracetamol', discrepancia: 'alergia', intencional: true });
+      const pend = await fecha();
+      const rp = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/med-reconciliation-items/${itV.id}/response`, { medico_id: ONC, ...b });
+      check('concluir: sem decisão → 422; intervenção pendente → 422; resposta: faturamento 403, enfermeira 422, recusa sem nota 422',
+            semDec.body?.erro?.codigo === 'ITENS_SEM_DECISAO' && pend.body?.erro?.codigo === 'INTERVENCAO_PENDENTE' && (await rp({ resposta: 'aceita' }, 'faturamento')).status === 403
+            && (await rp({ resposta: 'aceita', medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await rp({ resposta: 'recusada' })).body?.erro?.codigo === 'SEM_JUSTIFICATIVA');
+      const ac = await rp({ resposta: 'aceita', nota: 'Trocar por enoxaparina' });
+      const sem = await fecha({ sem_medicamentos: true });
+      const fim = await fecha();
+      check('aceita pelo médico; "não usa medicamentos" com itens → 422; concluída; editar depois → 409',
+            ac.body.itens.find((x: any) => x.id === itV.id).resposta.situacao === 'aceita' && sem.body?.erro?.codigo === 'TEM_MEDICAMENTOS'
+            && fim.status === 200 && fim.body.situacao === 'concluida' && fim.body.contexto !== null
+            && (await call('farmacia', 'PATCH', `/api/v1/med-reconciliation-items/${i1.body.itens[0].id}`, { dose: '2 comprimidos' })).body?.erro?.codigo === 'CONCILIACAO_FECHADA', fim.body.resumo);
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE med_reconciliation_items SET dose = '3' WHERE reconciliation_id = $1`, [id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('o banco recusa alterar a conciliação concluída', trava.includes('não pode ser alterada'), trava);
+      // B: não usa medicamentos; cancelada
+      const b0 = await nova({ prontuario: 'MR-E2E-B', transicao: 'admissao', fontes: ['cuidador'] });
+      const bVazia = await call('farmacia', 'POST', `/api/v1/med-reconciliations/${b0.body.id}/conclude`, {});
+      const bFim = await call('farmacia', 'POST', `/api/v1/med-reconciliations/${b0.body.id}/conclude`, { sem_medicamentos: true });
+      check('lista vazia → 422; "não usa medicamentos" conclui', bVazia.body?.erro?.codigo === 'LISTA_VAZIA' && bFim.body.situacao === 'concluida' && bFim.body.sem_medicamentos === true);
+      const lst = (await call('faturamento', 'GET', '/api/v1/med-reconciliations?situacao=todas')).body;
+      check('indicadores de 30 dias: concluídas, no prazo, com discrepância não intencional, aceitação', lst.indicadores.concluidas_30d === 2 && lst.indicadores.no_prazo_pct === 100
+            && lst.indicadores.com_discrepancia_nao_intencional_pct === 50 && lst.indicadores.aceitacao_pct === 100 && lst.indicadores.intervencoes_pendentes === 0, lst.indicadores);
+      // portal
+      const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: 'MR-E2E-A', enviar_link: false })).body.link as string;
+      const lr = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1952-09-09', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+      const ck = `lsportal=${(lr.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      const home = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ck } })).text();
+      const sec = home.slice(home.indexOf('Seus remédios'), home.indexOf('Seus remédios') + 2000);
+      check('portal: "Seus remédios" com o que continua (losartana, enoxaparina pela substituição) e o que foi suspenso (dipirona); o removido não aparece',
+            home.includes('Seus remédios') && sec.includes('Continue usando') && sec.includes('Losartana 50 mg') && sec.includes('Enoxaparina 40 mg')
+            && sec.includes('Não use até a equipe liberar') && sec.includes('Dipirona 500 mg') && (sec.match(/Losartana/g) ?? []).length === 1, sec.slice(0, 600));
+      const mrAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'med_reconciliation'`)).map((e: any) => e.action);
+      const mrRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM med_reconciliations) + (SELECT count(*) FROM med_reconciliation_items) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (início, item, alteração, remoção, resposta, conclusão) e isolamento (RLS)',
+            ['inicio', 'item', 'item_alterado', 'item_removido', 'resposta', 'conclusao'].every((x) => mrAud.includes(x)) && mrRls === 0, { mrAud, mrRls });
+    })();
+
+    await (async () => {
+      section('98zzd. Farmacovigilância: notificação de reação adversa, Naranjo, alergia, envio ao VigiMed e exportação');
+      await ptPac('Caio Vigilancia Prado', null, 'FV-E2E-A', '1958-04-04');
+      const FARM = '30000000-0000-4000-8000-000000000007', ENF = '30000000-0000-4000-8000-000000000006';
+      const hj = today();
+      const notif = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/adverse-reactions', {
+        prontuario: 'FV-E2E-A', medicamento: 'Oxaliplatina 100 mg', classe: 'quimioterapico', lote: 'L123', inicio_reacao: hj, conduta: 'interrompido',
+        descricao: 'Rubor, dispneia e dessaturação 10 minutos após o início da infusão', ...b });
+      check('notificar: faturamento 403; reação no futuro, uso depois da reação e CTCAE 5 sem óbito → 422',
+            (await notif({}, 'faturamento')).status === 403 && (await notif({ inicio_reacao: '2099-01-01' })).body?.erro?.codigo === 'DATA_FUTURA'
+            && (await notif({ inicio_uso: '2099-01-01' })).body?.erro?.codigo === 'DATAS_INVERTIDAS' && (await notif({ ctcae: 5 })).body?.erro?.codigo === 'CTCAE_5');
+      const a0 = await notif({ ctcae: 3, criterios: ['hospitalizacao'], esperada: true, notificador_id: ENF });
+      const a = a0.body;
+      const dias = Math.round((new Date(a.prazo_envio).getTime() - new Date(a.notificacao.em).getTime()) / 86_400_000);
+      check('grave: código RAM, prazo de 3 dias, aberta', a0.status === 201 && /^RAM-\d{4}-\d{6}$/.test(a.codigo) && a.grave && dias === 3 && a.situacao === 'aberta'
+            && !!a.notificacao.profissional, { dias, n: a.notificacao });
+      const b0 = await notif({ medicamento: 'Ondansetrona 8 mg', classe: 'medicamento', descricao: 'Cefaleia leve depois da dose', conduta: 'nenhuma' }, 'farmacia');
+      const lst = (await call('faturamento', 'GET', '/api/v1/adverse-reactions?busca=FV-E2E-A')).body;
+      check('fila: a grave primeiro; não grave com prazo de 30 dias; contagem', lst.notificacoes[0].id === a.id && lst.notificacoes.length === 2
+            && Math.round((new Date(b0.body.prazo_envio).getTime() - new Date(b0.body.notificacao.em).getTime()) / 86_400_000) === 30 && lst.contagem.graves_pendentes >= 1);
+      const av = (id: string, b: any, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', `/api/v1/adverse-reactions/${id}/assess`, { farmaceutico_id: FARM, ...b });
+      const R7 = ['sim', 'sim', 'sim', 'nao_sei', 'nao', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'sim'];
+      const env0 = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${a.id}/submit`, { protocolo: 'VM-2026-0001' });
+      check('avaliar: recepção 403; enfermeira 422; 9 respostas → 400; enviar sem avaliar → 422',
+            (await av(a.id, { respostas: R7 }, 'recepcao')).status === 403 && (await av(a.id, { respostas: R7, farmaceutico_id: ENF })).body?.erro?.codigo === 'FARMACEUTICO_INVALIDO'
+            && (await av(a.id, { respostas: R7.slice(1) })).status === 400 && env0.body?.erro?.codigo === 'SEM_AVALIACAO');
+      const fraco = await av(b0.body.id, { respostas: ['nao_sei', 'sim', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei', 'nao_sei'], alergia: { gravidade: 'leve' } });
+      const ok = await av(a.id, { respostas: R7, nota: 'Reação infusional típica', alergia: { gravidade: 'grave' } });
+      const alg = await q1(`SELECT substance, severity, category FROM patient_allergies pa JOIN patients p ON p.id = pa.patient_id WHERE p.medical_record = 'FV-E2E-A' AND pa.status = 'ativa'`);
+      check('Naranjo 7 → provável; alergia grave registrada no prontuário; causalidade possível não registra alergia (422)',
+            ok.body.avaliacao?.naranjo === 7 && ok.body.avaliacao.causalidade === 'provavel' && ok.body.avaliacao.alergia_registrada && ok.body.situacao === 'avaliada'
+            && alg.length === 1 && alg[0].substance === 'Oxaliplatina 100 mg' && alg[0].severity === 'grave' && fraco.body?.erro?.codigo === 'CAUSALIDADE_FRACA', { ok: ok.body.avaliacao, alg, fraco: fraco.body });
+      const c0 = await notif({ descricao: 'Novo episódio de rubor na infusão seguinte', inicio_reacao: hj });
+      check('alertas: alergia já registrada e outra notificação do mesmo remédio', c0.body.alertas.some((x: string) => x.startsWith('Alergia já registrada no prontuário: Oxaliplatina'))
+            && c0.body.alertas.some((x: string) => x.includes(a.codigo)), c0.body.alertas);
+      const env = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${a.id}/submit`, { protocolo: 'VM-2026-0001' });
+      const reav = await av(a.id, { respostas: R7 });
+      const des = await call('recepcao', 'POST', `/api/v1/adverse-reactions/${a.id}/outcome`, { desfecho: 'recuperado' });
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE adverse_drug_reactions SET description = 'Alterada depois do envio ao VigiMed' WHERE id = $1`, [a.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('envio registra o protocolo; reavaliar depois → 409; o desfecho ainda muda; o banco recusa outras mudanças',
+            env.body.situacao === 'notificada' && env.body.envio?.protocolo === 'VM-2026-0001' && reav.body?.erro?.codigo === 'NOTIFICACAO_FECHADA'
+            && des.body.desfecho === 'recuperado' && !!des.body.desfecho_atualizado && trava.includes('só o desfecho'), trava);
+      const dc = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${c0.body.id}/discard`, { motivo: 'Duplicada da RAM anterior' });
+      const dcDes = await call('farmacia', 'POST', `/api/v1/adverse-reactions/${c0.body.id}/outcome`, { desfecho: 'recuperado' });
+      const ob = await notif({ medicamento: 'Cetuximabe 500 mg', descricao: 'Anafilaxia na primeira dose, sem resposta às manobras', ctcae: 5, desfecho: 'obito', conduta: 'suspenso' }, 'farmacia');
+      check('descartar; descartada não muda (409); óbito vira critério de gravidade sozinho', dc.body.situacao === 'descartada' && dcDes.body?.erro?.codigo === 'NOTIFICACAO_FECHADA'
+            && ob.body.grave && ob.body.criterios.includes('obito'));
+      const ind = (await call('faturamento', 'GET', '/api/v1/adverse-reactions/indicators')).body;
+      check('indicadores do ano (sem as descartadas): total, graves, quimioterápicos, provável, enviadas no prazo, mais notificado',
+            ind.total === 3 && ind.graves === 2 && ind.quimioterapicos === 2 && ind.causalidade.provavel === 1 && ind.notificadas === 1 && ind.envio_no_prazo_pct === 100
+            && ind.medicamentos.length === 3, ind);
+      const ex403 = await call('faturamento', 'GET', '/api/v1/adverse-reactions/export');
+      const ex = await fetch(`${BASE}/api/v1/adverse-reactions/export`, { headers: { authorization: `Bearer ${KEYS.farmacia}` } });
+      const csv = await ex.text();
+      check('exportação VigiMed: só farmácia/admin; avaliadas e enviadas, com as iniciais e sem o nome', ex403.status === 403 && ex.status === 200
+            && csv.includes(a.codigo) && csv.includes(';CVP;') && !csv.includes('Caio') && csv.includes('VM-2026-0001') && !csv.includes(c0.body.codigo) && ex.headers.get('x-total-linhas') === '1', csv.slice(0, 400));
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=FV-E2E-A&tipo=reacao_adversa')).body?.eventos ?? [];
+      check('linha do tempo do prontuário: reações não descartadas', tl.length === 3 && tl.some((e: any) => String(e.titulo ?? e.descricao ?? JSON.stringify(e)).includes('grave')), tl);
+      const fvAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'adverse_drug_reaction'`)).map((e: any) => e.action);
+      const fvRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT count(*) AS n FROM adverse_drug_reactions`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (notificação, avaliação, envio, desfecho, descarte) e isolamento (RLS)',
+            ['notificacao', 'avaliacao', 'envio', 'desfecho', 'descarte'].every((x) => fvAud.includes(x)) && fvRls === 0, { fvAud, fvRls });
+    })();
+
+    await (async () => {
+      section('98zze. Escalas de risco: queda (Morse), lesão por pressão (Braden), acompanhamento da internação e alerta no prontuário');
+      const erA = await ptPac('Elza Risco Moura', null, 'ER-E2E-A', '1941-02-02');
+      await ptPac('Edu Risco Pinto', null, 'ER-E2E-B', '1950-03-03');
+      const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+      const ind0 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body.indicadores;
+      const M0 = { historia_queda: false, diagnostico_secundario: false, auxilio: 'nenhum', terapia_ev: false, marcha: 'normal', estado_mental: 'orientado' };
+      const MA = { historia_queda: true, diagnostico_secundario: true, auxilio: 'muleta_bengala_andador', terapia_ev: true, marcha: 'normal', estado_mental: 'orientado' };
+      const av = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/risk-assessments', { prontuario: 'ER-E2E-A', profissional_id: ENF, ...b });
+      check('validação: faturamento 403; farmacêutico → 422; item de Braden fora da escala → 400; item de Morse faltando → 400',
+            (await av({ escala: 'morse', cenario: 'ambulatorio', itens: M0 }, 'faturamento')).status === 403
+            && (await av({ escala: 'morse', cenario: 'ambulatorio', itens: M0, profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+            && (await av({ escala: 'braden', cenario: 'ambulatorio', itens: { percepcao: 5, umidade: 3, atividade: 3, mobilidade: 3, nutricao: 3, friccao: 3 } })).status === 400
+            && (await av({ escala: 'morse', cenario: 'ambulatorio', itens: { ...M0, marcha: undefined } })).status === 400);
+      const amb = await av({ escala: 'morse', cenario: 'central_infusao', itens: M0 });
+      check('Morse 0 na central de infusão: risco baixo, sem acompanhamento e sem alerta', amb.status === 201 && amb.body.pontos === 0 && amb.body.risco === 'baixo'
+            && amb.body.alerta === null && amb.body.proxima === null && amb.body.acompanhamento === null, amb.body);
+      const semPrev = await av({ escala: 'morse', cenario: 'internacao', itens: MA });
+      const m1 = await av({ escala: 'morse', cenario: 'internacao', setor: 'Enfermaria 3, leito 12', itens: MA, prevencao: ['sinalizacao', 'grades', 'campainha'] });
+      const h1 = Math.round((new Date(m1.body.proxima).getTime() - new Date(m1.body.em).getTime()) / 3_600_000);
+      check('Morse 75 na internação: alto; sem prevenção → 422; abre o acompanhamento; reavaliar em 24 h', semPrev.body?.erro?.codigo === 'SEM_PREVENCAO'
+            && m1.body.pontos === 75 && m1.body.risco === 'alto' && m1.body.acompanhamento_aberto === true && h1 === 24 && m1.body.alerta === 'Risco alto de queda (Morse 75)', m1.body);
+      const fila1 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body;
+      const fA = fila1.acompanhamentos.find((f: any) => f.paciente.prontuario === 'ER-E2E-A');
+      check('fila: internado com Morse em dia e Braden pendente (conta como atrasado)', fA?.morse.situacao === 'em_dia' && fA.braden.situacao === 'pendente' && fA.atrasado
+            && fA.setor === 'Enfermaria 3, leito 12', fA);
+      const b1 = await av({ escala: 'braden', cenario: 'internacao', itens: { percepcao: 3, umidade: 3, atividade: 2, mobilidade: 3, nutricao: 2, friccao: 2 } });
+      const h2 = Math.round((new Date(b1.body.proxima).getTime() - new Date(b1.body.em).getTime()) / 3_600_000);
+      const fA2 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body.acompanhamentos.find((f: any) => f.paciente.prontuario === 'ER-E2E-A');
+      check('Braden 15: baixo, no mesmo acompanhamento, reavaliar em 48 h; a fila fica em dia', b1.body.pontos === 15 && b1.body.risco === 'baixo'
+            && b1.body.acompanhamento_aberto === false && b1.body.acompanhamento === m1.body.acompanhamento && h2 === 48 && fA2.braden.situacao === 'em_dia' && !fA2.atrasado, b1.body);
+      const bB = (b: any) => av({ prontuario: 'ER-E2E-B', escala: 'braden', cenario: 'home_care', itens: { percepcao: 1, umidade: 2, atividade: 1, mobilidade: 2, nutricao: 2, friccao: 1 }, ...b });
+      const bSem = await bB({}), bOk = await bB({ prevencao: ['decubito', 'colchao', 'proeminencias'] });
+      check('Braden 9 (home care): muito alto, pede prevenção', bSem.body?.erro?.codigo === 'SEM_PREVENCAO' && bOk.body.pontos === 9 && bOk.body.risco === 'muito_alto'
+            && bOk.body.alerta === 'Risco muito alto de lesão por pressão (Braden 9)', bOk.body);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=ER-E2E-A')).body;
+      const pac = (await call('faturamento', 'GET', '/api/v1/risk-assessments/patient?prontuario=ER-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=ER-E2E-A&tipo=escala_risco')).body?.eventos ?? [];
+      check('prontuário: alerta do último risco (só o que passa de baixo); histórico e linha do tempo', rec.riscos?.alertas?.length === 1
+            && rec.riscos.alertas[0] === 'Risco alto de queda (Morse 75)' && rec.riscos.braden?.pontos === 15 && pac.historico.length === 3 && pac.morse.pontos === 75
+            && !!pac.acompanhamento && tl.length === 3, { r: rec.riscos, tl: tl.length });
+      const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await c.query(`UPDATE risk_assessments SET score = 0 WHERE id = $1`, [m1.body.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await c.query('ROLLBACK'); c.release(); } })();
+      check('a avaliação não muda no banco', trava !== 'alterou', trava);
+      const fid = m1.body.acompanhamento as string;
+      const fimSem = await call('recepcao', 'POST', `/api/v1/risk-followups/${fid}/close`, { motivo: 'outro' });
+      const fim = await call('recepcao', 'POST', `/api/v1/risk-followups/${fid}/close`, { motivo: 'alta' });
+      const fim2 = await call('recepcao', 'POST', `/api/v1/risk-followups/${fid}/close`, { motivo: 'alta' });
+      const fila3 = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body;
+      const nova = await av({ escala: 'morse', cenario: 'internacao', itens: M0 });
+      check('alta: "outro" sem nota → 422; encerra; de novo → 409; sai da fila; nova internação abre outro acompanhamento',
+            fimSem.body?.erro?.codigo === 'SEM_NOTA' && fim.body.encerramento?.motivo === 'alta' && fim2.body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO'
+            && !fila3.acompanhamentos.some((f: any) => f.id === fid) && nova.body.acompanhamento_aberto === true && nova.body.acompanhamento !== fid);
+      await q1(`INSERT INTO safety_events (tenant_id, code, occurred_at, location, patient_id, category, kind, description, reported_by)
+                VALUES ($1, 'EV-E2E-ER1', now(), 'Enfermaria 3', $2, 'queda', 'incidente_sem_dano', 'Paciente escorregou ao ir ao banheiro sem ajuda', 'e2e')`, [T1, erA]);
+      const ind = (await call('faturamento', 'GET', '/api/v1/risk-assessments')).body.indicadores;
+      check('indicadores: avaliações em 30 dias e a queda notificada, com avaliação de Morse antes', ind.avaliacoes_30d - ind0.avaliacoes_30d === 5
+            && ind.quedas_30d - ind0.quedas_30d === 1 && ind.quedas_avaliadas_antes_pct !== null && ind.quedas_avaliadas_antes_pct > 0, { ind0, ind });
+      const erAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'risk_assessment'`)).map((e: any) => e.action);
+      const erRls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+        await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await c.query(`SELECT (SELECT count(*) FROM risk_assessments) + (SELECT count(*) FROM risk_followups) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+      check('auditoria (avaliação, acompanhamento, encerramento) e isolamento (RLS)', ['avaliacao', 'acompanhamento', 'encerramento'].every((x) => erAud.includes(x)) && erRls === 0, { erAud, erRls });
+    })();
+
+    await (async () => {
+      section('98zzf. Cateter de longa permanência: implante, manutenção, complicação, retirada, prontuário e portal');
+      await ptPac('Caio Cateter Lima', null, 'CV-E2E-A', '1970-07-07');
+      const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+      const hj = today(), d40 = addD(hj, -40);
+      const imp = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/vascular-devices', {
+        prontuario: 'CV-E2E-A', tipo: 'port_a_cath', local: 'Subclávia direita', implantado_em: d40, implantado_por: 'Dr. Diego Rocha (cirurgia)', ...b });
+      check('implante: faturamento 403; data futura 422', (await imp({}, 'faturamento')).status === 403 && (await imp({ implantado_em: '2099-01-01' })).body?.erro?.codigo === 'DATA_FUTURA');
+      const p0 = await imp({ lote: 'PT-889', marca: 'Marca X' });
+      const p = p0.body;
+      check('port-a-cath de 40 dias sem manutenção: CVC, intervalo de 28 dias, vencido, alerta da ponta; segundo port ativo → 409', p0.status === 201 && /^CVC-\d{4}-\d{6}$/.test(p.codigo)
+            && p.intervalo_dias === 28 && p.vencido && p.alertas.some((x: string) => x.startsWith('Manutenção vencida')) && p.alertas.includes('Posição da ponta não confirmada por imagem')
+            && (await imp({})).body?.erro?.codigo === 'PORT_ATIVO', p);
+      const reg = (b: any, id = p.id) => call('recepcao', 'POST', `/api/v1/vascular-devices/${id}/events`, { profissional_id: ENF, ...b });
+      check('registro: farmacêutico 422; manutenção sem refluxo/flush 422; complicação sem conduta 422',
+            (await reg({ tipo: 'manutencao', refluxo: true, flush: 'heparina', profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+            && (await reg({ tipo: 'manutencao' })).body?.erro?.codigo === 'REFLUXO_FLUSH' && (await reg({ tipo: 'complicacao', complicacao: 'trombose' })).body?.erro?.codigo === 'COMPLICACAO');
+      const m = await reg({ tipo: 'manutencao', refluxo: false, flush: 'heparina', agulha: 'Huber 20G' });
+      const dias = Math.round((new Date(m.body.proxima_manutencao).getTime() - Date.now()) / 86_400_000);
+      check('manutenção zera o prazo (28 dias); sem refluxo → alerta de obstrução', m.status === 201 && !m.body.vencido && dias === 28
+            && m.body.alertas.includes('Sem refluxo no último uso: avaliar obstrução') && m.body.registros.length === 1, m.body.alertas);
+      const u = await reg({ tipo: 'uso', refluxo: true, flush: 'salina' });
+      const c = await reg({ tipo: 'complicacao', complicacao: 'infeccao_local', conduta: 'Coletada cultura do sítio, antibiótico oral, reavaliar em 48 h' });
+      check('uso com refluxo tira o alerta; complicação registrada', !u.body.alertas.some((x: string) => x.startsWith('Sem refluxo')) && c.body.complicacoes === 1);
+      const pc = await imp({ tipo: 'picc', local: 'Basílica esquerda', implantado_em: hj, ponta_confirmada: true });
+      const lst = (await call('faturamento', 'GET', '/api/v1/vascular-devices?busca=CV-E2E-A')).body;
+      check('PICC: intervalo de 7 dias, sem alerta; lista do paciente com os dois', pc.body.intervalo_dias === 7 && pc.body.alertas.length === 0
+            && lst.cateteres.length === 2 && lst.indicadores.ativos >= 2 && lst.indicadores.complicacoes_30d >= 1, pc.body);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=CV-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=CV-E2E-A&tipo=cateter')).body?.eventos ?? [];
+      check('prontuário: cateteres ativos no resumo; linha do tempo com implantes e a complicação', rec.cateteres?.length === 2 && tl.length === 3, { c: rec.cateteres, tl: tl.length });
+      // portal
+      const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: 'CV-E2E-A', enviar_link: false })).body.link as string;
+      const lr = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1970-07-07', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+      const ck = `lsportal=${(lr.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      const home = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ck } })).text();
+      check('portal: "Seu cateter" com a próxima manutenção', home.includes('Seu cateter') && home.includes('Port-a-cath') && home.includes('PICC') && home.includes('Próxima manutenção até'));
+      const rSem = await call('recepcao', 'POST', `/api/v1/vascular-devices/${pc.body.id}/remove`, { data: hj, motivo: 'outro' });
+      const rAnt = await call('recepcao', 'POST', `/api/v1/vascular-devices/${p.id}/remove`, { data: addD(d40, -1), motivo: 'infeccao' });
+      const rOk = await call('recepcao', 'POST', `/api/v1/vascular-devices/${p.id}/remove`, { data: hj, motivo: 'infeccao', nota: 'Infecção do túnel sem resposta ao antibiótico' });
+      const depois = await reg({ tipo: 'curativo' });
+      const novoPort = await imp({ implantado_em: hj, ponta_confirmada: true });
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE vascular_devices SET site = 'Jugular' WHERE id = $1`, [p.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('retirada: "outro" sem nota 422; antes do implante 422; retirado; registro depois → 409; novo port liberado; o banco trava o retirado',
+            rSem.body?.erro?.codigo === 'SEM_NOTA' && rAnt.body?.erro?.codigo === 'ANTES_DO_IMPLANTE' && rOk.body.situacao === 'retirado' && rOk.body.proxima_manutencao === null
+            && depois.body?.erro?.codigo === 'CATETER_RETIRADO' && novoPort.status === 201 && trava.includes('retirado'), trava);
+      const ind = (await call('faturamento', 'GET', '/api/v1/vascular-devices?situacao=todos')).body.indicadores;
+      check('indicadores: retirada por complicação em 12 meses', ind.retirados_12m >= 1 && ind.retirada_por_complicacao_pct !== null && ind.retirada_por_complicacao_pct > 0, ind);
+      const cvAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'vascular_device'`)).map((e: any) => e.action);
+      const cvRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM vascular_devices) + (SELECT count(*) FROM vascular_device_events) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (implante, manutenção, uso, complicação, retirada) e isolamento (RLS)',
+            ['implante', 'manutencao', 'uso', 'complicacao', 'retirada'].every((x) => cvAud.includes(x)) && cvRls === 0, { cvAud, cvRls });
+    })();
+
+    await (async () => {
+      section('98zzg. Pesquisa clínica: estudo, triagem, TCLE, inclusão, visitas, evento adverso grave, encerramento e aviso no prontuário');
+      await ptPac('Paula Estudo Reis', null, 'PQ-E2E-A', '1965-05-05');
+      await ptPac('Pedro Estudo Neves', null, 'PQ-E2E-B', '1959-06-06');
+      await ptPac('Plínio Estudo Dias', null, 'PQ-E2E-C', '1961-07-07');
+      const ONC = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+      const hj = today();
+      const estudo = (b: any, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/clinical-trials', {
+        sigla: 'MAMA-301', titulo: 'Estudo fase III de inibidor de CDK4/6 adjuvante em câncer de mama RH+', patrocinador: 'Patrocinador Exemplo', protocolo: 'PX-2026-301',
+        fase: 'III', caae: '12345678.9.0000.5555', aprovado_cep_em: addD(hj, -60), investigador_id: ONC, meta: 2, tcle_versao: '2.0',
+        inclusao: ['Mulher com 18 anos ou mais', 'Câncer de mama RH+ HER2- operado', 'ECOG 0 a 1'], exclusao: ['Gestação', 'Cirrose'],
+        visitas: [{ nome: 'Basal', dia: 0, janela: 0 }, { nome: 'Ciclo 2', dia: 28, janela: 3 }], ...b });
+      check('estudo: só admin; CAAE inválido 400; investigador não médico 422', (await estudo({}, 'recepcao')).status === 403
+            && (await estudo({ caae: '123' })).status === 400 && (await estudo({ investigador_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO');
+      const e0 = await estudo({});
+      const id = e0.body.id;
+      check('cadastrado recrutando; sigla repetida 409', e0.status === 201 && e0.body.situacao === 'recrutando' && (await estudo({})).body?.erro?.codigo === 'SIGLA_EM_USO');
+      const tri = (b: any) => call('recepcao', 'POST', `/api/v1/clinical-trials/${id}/screenings`, { prontuario: 'PQ-E2E-A', inclusao: [true, true, true], exclusao: [false, false], ...b });
+      const TC = { versao: '2.0', assinado_em: hj, profissional_id: ONC };
+      const inel = await tri({ prontuario: 'PQ-E2E-B', inclusao: [true, true, false] });
+      check('triagem: respostas faltando 422; ECOG fora → inelegível registrado com o motivo', (await tri({ inclusao: [true] })).body?.erro?.codigo === 'CRITERIOS'
+            && inel.status === 201 && inel.body.situacao === 'inelegivel' && inel.body.motivo.includes('Inclusão não atendida: ECOG 0 a 1'), inel.body);
+      check('elegível: sem TCLE 422; versão antiga 422; enfermeira 422', (await tri({})).body?.erro?.codigo === 'SEM_TCLE'
+            && (await tri({ tcle: { ...TC, versao: '1.0' } })).body?.erro?.codigo === 'TCLE_VERSAO'
+            && (await tri({ tcle: { ...TC, profissional_id: ENF } })).body?.erro?.codigo === 'MEDICO_INVALIDO');
+      const inc = await tri({ tcle: TC, braco: 'A' });
+      const pa = inc.body.estudo.participantes.find((x: any) => x.sujeito === '001');
+      check('incluído: sujeito 001, duas visitas geradas (basal hoje, ciclo 2 em 28 dias)', inc.body.situacao === 'incluido' && inc.body.sujeito === '001'
+            && pa.visitas.length === 2 && pa.visitas[0].prevista === hj && pa.visitas[1].prevista === addD(hj, 28) && pa.consentimento.versao === '2.0', pa);
+      const dup = await tri({ tcle: TC });
+      const incC = await tri({ prontuario: 'PQ-E2E-C', tcle: TC });
+      check('mesmo paciente de novo → 409 (já em estudo); segundo incluído (002); a meta de 2 foi atingida → 409',
+            dup.body?.erro?.codigo === 'EM_OUTRO_ESTUDO' && incC.body.sujeito === '002'
+            && (await tri({ prontuario: 'PQ-E2E-B', tcle: TC })).body?.erro?.codigo === 'META_ATINGIDA');
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=PQ-E2E-A')).body;
+      check('prontuário avisa o estudo e o investigador', rec.pesquisa_clinica?.estudo === 'MAMA-301' && rec.pesquisa_clinica.sujeito === '001'
+            && rec.pesquisa_clinica.texto.includes('antes de mudar o tratamento'), rec.pesquisa_clinica);
+      const vb = pa.visitas[0].id, vc2 = pa.visitas[1].id;
+      const vFora = await call('recepcao', 'POST', `/api/v1/trial-visits/${vc2}`, { situacao: 'realizada', data: hj });
+      const vOk = await call('recepcao', 'POST', `/api/v1/trial-visits/${vb}`, { situacao: 'realizada', data: hj });
+      const vDe = await call('recepcao', 'POST', `/api/v1/trial-visits/${vb}`, { situacao: 'perdida', nota: 'teste' });
+      check('visita: basal no dia; ciclo 2 hoje (fora da janela) sem justificativa 422; registrada não muda (409)', vFora.body?.erro?.codigo === 'FORA_DA_JANELA'
+            && vOk.status === 200 && vDe.body?.erro?.codigo === 'VISITA_REGISTRADA');
+      const ev = (b: any) => call('recepcao', 'POST', `/api/v1/trial-participants/${pa.id}/adverse-events`, { termo: 'Neutropenia febril', inicio: hj, grau: 4, grave: true, relacao: 'provavel', ...b });
+      const evG = await ev({ grave: false });
+      const ev1 = await ev({ acao: 'Internação e antibiótico; dose suspensa' });
+      const lst = (await call('faturamento', 'GET', '/api/v1/clinical-trials')).body.estudos.find((x: any) => x.id === id);
+      const aid = ev1.body.participantes.find((x: any) => x.id === pa.id).eventos[0].id;
+      const co = await call('recepcao', 'POST', `/api/v1/trial-adverse-events/${aid}/report`, { referencia: 'SAE-0001' });
+      const co2 = await call('recepcao', 'POST', `/api/v1/trial-adverse-events/${aid}/report`, { referencia: 'SAE-0002' });
+      check('evento: grau 4 não grave 422; grave fica "a comunicar"; comunicado com a referência; de novo 409', evG.body?.erro?.codigo === 'GRAU_GRAVE'
+            && lst.contagem.graves_a_comunicar === 1 && co.body.contagem.graves_a_comunicar === 0 && co2.body?.erro?.codigo === 'JA_COMUNICADO');
+      const concl = await call('recepcao', 'POST', `/api/v1/trial-participants/${pa.id}/end`, { situacao: 'concluido', data: hj, motivo: 'Fim do tratamento' });
+      const ret = await call('recepcao', 'POST', `/api/v1/trial-participants/${pa.id}/end`, { situacao: 'retirado', data: hj, motivo: 'Toxicidade grau 4 (neutropenia febril)' });
+      const pDepois = ret.body.participantes.find((x: any) => x.id === pa.id);
+      const enc = await call('admin', 'POST', `/api/v1/clinical-trials/${id}/status`, { situacao: 'encerrado', nota: 'Recrutamento completo' });
+      check('concluir com visita prevista 422; retirada cancela a visita; encerrar o estudo com participante ativo 422',
+            concl.body?.erro?.codigo === 'VISITAS_PENDENTES' && pDepois.situacao === 'retirado' && pDepois.visitas[1].situacao === 'cancelada'
+            && enc.body?.erro?.codigo === 'PARTICIPANTES_ATIVOS');
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE trial_participants SET status = 'incluido', ended_on = NULL, end_reason = NULL WHERE id = $1`, [pa.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      const rec2 = (await call('recepcao', 'GET', '/api/v1/records?prontuario=PQ-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PQ-E2E-A&tipo=pesquisa_clinica')).body?.eventos ?? [];
+      check('o banco trava a participação encerrada; o prontuário tira o aviso; a linha do tempo mantém a inclusão',
+            trava.includes('encerrada') && rec2.pesquisa_clinica === null && tl.length === 1, { trava, tl });
+      const pqAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'clinical_trial'`)).map((e: any) => e.action);
+      const pqRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM clinical_trials) + (SELECT count(*) FROM trial_participants) + (SELECT count(*) FROM trial_visits) + (SELECT count(*) FROM trial_adverse_events) AS n`);
+        await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (cadastro, triagem, inclusão, visita, evento, comunicação, retirada) e isolamento (RLS)',
+            ['cadastro', 'triagem', 'inclusao', 'visita', 'evento_adverso', 'comunicacao', 'retirada'].every((x) => pqAud.includes(x)) && pqRls === 0, { pqAud, pqRls });
+    })();
+
+    await (async () => {
+      section('98zzh. Oncogenética: critérios de risco hereditário, encaminhamento, aconselhamento, resultado e alerta no prontuário');
+      await ptPac('Olga Gene Prado', null, 'OG-E2E-A', '1980-08-08');
+      await ptPac('Otto Gene Silva', null, 'OG-E2E-B', '1950-09-09');
+      await ptPac('Orlando Gene Cruz', null, 'OG-E2E-C', '1960-10-10');
+      const hj = today();
+      const tri = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/genetic-assessments', { prontuario: 'OG-E2E-A', ...b });
+      check('triagem: faturamento 403; sem história 422; tipo inválido 400', (await tri({ historia_pessoal: [{ tipo: 'mama', idade: 40 }] }, 'faturamento')).status === 403
+            && (await tri({})).body?.erro?.codigo === 'SEM_HISTORIA' && (await tri({ historia_pessoal: [{ tipo: 'pulmao', idade: 40 }] })).status === 400);
+      const a0 = await tri({ historia_pessoal: [{ tipo: 'mama_triplo_negativo', idade: 42 }],
+        historia_familiar: [{ parente: 'mãe', grau: 1, lado: 'materno', tipo: 'ovario', idade: 55 }, { parente: 'tia', grau: 2, lado: 'materno', tipo: 'mama', idade: 60 },
+                            { parente: 'avó', grau: 2, lado: 'materno', tipo: 'mama', idade: 70 }] });
+      const crit = a0.body.criterios.map((c: any) => c.codigo).sort().join(',');
+      check('mama triplo-negativo aos 42 + mãe com ovário + duas parentes com mama: critérios e "indicado"', a0.status === 201 && /^OG-\d{4}-\d{6}$/.test(a0.body.codigo)
+            && a0.body.situacao === 'indicado' && crit === 'familiar_proximo,familiares_mama,mama_ate_50,triplo_negativo_ate_60', crit);
+      const b0 = await tri({ prontuario: 'OG-E2E-B', historia_pessoal: [{ tipo: 'prostata', idade: 70 }] });
+      const c0 = await tri({ prontuario: 'OG-E2E-C', historia_pessoal: [{ tipo: 'colorretal', idade: 48 }],
+        historia_familiar: [{ parente: 'pai', grau: 1, lado: 'paterno', tipo: 'colorretal', idade: 52 }, { parente: 'tia', grau: 2, lado: 'paterno', tipo: 'endometrio', idade: 58 }] });
+      check('próstata localizada aos 70: não indicado; colorretal aos 48 com pai e tia: Lynch pessoal e familiar; aberta de novo → 409',
+            b0.body.situacao === 'nao_indicado' && b0.body.criterios.length === 0 && c0.body.criterios.map((c: any) => c.codigo).sort().join(',') === 'lynch_familiar,lynch_pessoal'
+            && (await tri({ historia_pessoal: [{ tipo: 'mama', idade: 40 }] })).body?.erro?.codigo === 'AVALIACAO_ABERTA', c0.body.criterios);
+      const id = a0.body.id;
+      const post = (rota: string, b: any, gid = id) => call('recepcao', 'POST', `/api/v1/genetic-assessments/${gid}/${rota}`, b);
+      const fora = await post('counseling', { data: hj, profissional: 'Dra. Genética' });
+      const encB = await post('refer', { servico: 'Ambulatório de genética', data: hj }, b0.body.id);
+      const encBj = await post('refer', { servico: 'Ambulatório de genética', data: hj, justificativa: 'Três parentes paternos com câncer de próstata' }, b0.body.id);
+      const enc = await post('refer', { servico: 'Ambulatório de genética do hospital', data: hj });
+      check('fluxo: aconselhar antes de encaminhar 409; não indicado só com justificativa; encaminhado', fora.body?.erro?.codigo === 'FORA_DE_ORDEM'
+            && encB.body?.erro?.codigo === 'SEM_CRITERIO' && encBj.body.situacao === 'encaminhado' && enc.body.situacao === 'encaminhado');
+      const ac = await post('counseling', { data: hj, profissional: 'Dra. Genética Clínica', painel: 'Painel de câncer hereditário (BRCA1, BRCA2, PALB2, ...)' });
+      const semVar = await post('result', { data: hj, laboratorio: 'Lab. Genômica', resultado: 'patogenica', gene: 'BRCA1' });
+      const semCasc = await post('result', { data: hj, laboratorio: 'Lab. Genômica', resultado: 'patogenica', gene: 'BRCA1', variante: 'c.5266dupC (p.Gln1756fs)' });
+      const res = await post('result', { data: hj, laboratorio: 'Lab. Genômica', resultado: 'patogenica', gene: 'brca1', variante: 'c.5266dupC (p.Gln1756fs)', parentes_a_testar: 4 });
+      const depois = await post('decline', { motivo: 'teste' });
+      check('resultado patogênico pede gene, variante e a cascata; registrado (gene em maiúsculas); encerrada não muda', ac.body.situacao === 'aconselhado'
+            && semVar.body?.erro?.codigo === 'SEM_VARIANTE' && semCasc.body?.erro?.codigo === 'CASCATA' && res.body.resultado?.gene === 'BRCA1'
+            && res.body.resultado.parentes_a_testar === 4 && depois.body?.erro?.codigo === 'AVALIACAO_ENCERRADA', res.body.resultado);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=OG-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=OG-E2E-A&tipo=oncogenetica')).body?.eventos ?? [];
+      const rc = await post('decline', { motivo: 'Prefere não fazer o teste agora' }, c0.body.id);
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE genetic_assessments SET status = 'aconselhado', result = NULL, result_on = NULL WHERE id = $1`, [id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('prontuário com o alerta da variante; linha do tempo; recusa; o banco trava o encerrado', rec.oncogenetica?.gene === 'BRCA1'
+            && rec.oncogenetica.texto === 'Variante patogênica em BRCA1 (síndrome hereditária)' && tl.length === 1 && rc.body.situacao === 'recusado'
+            && trava.includes('encerrada'), { o: rec.oncogenetica, trava });
+      const ind = (await call('faturamento', 'GET', '/api/v1/genetic-assessments?situacao=todas')).body.indicadores;
+      check('indicadores de 12 meses', ind.triagens_12m >= 3 && ind.indicados >= 2 && ind.testados >= 1 && ind.patogenicas >= 1 && ind.dias_encaminhamento_resultado === 0, ind);
+      const ogAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'genetic_assessment'`)).map((e: any) => e.action);
+      const ogRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT count(*) AS n FROM genetic_assessments`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (triagem, encaminhamento, aconselhamento, resultado, recusa) e isolamento (RLS)',
+            ['triagem', 'encaminhamento', 'aconselhamento', 'resultado', 'recusa'].every((x) => ogAud.includes(x)) && ogRls === 0, { ogAud, ogRls });
+    })();
+
+    await (async () => {
+      section('98zzi. Controle da dor oncológica: plano pela escada da OMS, equivalente de morfina, conversão de opioides, reavaliação e alertas');
+      await ptPac('Dora Dor Lima', null, 'DX-E2E-A', '1958-03-03');
+      const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007';
+      const pl = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/pain/plans', { prontuario: 'DX-E2E-A', tipo_dor: 'nociceptiva_somatica', medico_id: MED, ...b });
+      const mor = { droga: 'morfina_oral', dose: 10, intervalo_h: 4 }, dip = { droga: 'dipirona', dose: 1000, intervalo_h: 6 };
+      check('prescrição: faturamento 403; enfermeiro não prescreve; opioide fraco + forte; opioide sem laxante; fentanil fora de 72 h',
+            (await pl({ horario: [dip] }, 'faturamento')).status === 403 && (await pl({ horario: [dip], medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO'
+            && (await pl({ horario: [mor, { droga: 'tramadol_oral', dose: 50, intervalo_h: 6 }], laxante: 'Lactulose' })).body?.erro?.codigo === 'OPIOIDES_DUPLOS'
+            && (await pl({ horario: [mor] })).body?.erro?.codigo === 'SEM_LAXANTE'
+            && (await pl({ horario: [{ droga: 'fentanil_transdermico', dose: 25, intervalo_h: 24 }], laxante: 'Lactulose' })).body?.erro?.codigo === 'INTERVALO');
+      const p1 = await pl({ horario: [mor, dip], resgate: { droga: 'morfina_oral', dose: 10 }, laxante: 'Lactulose 10 mL 12/12 h' });
+      check('morfina oral 10 mg de 4/4 h + dipirona: degrau 3, 60 mg/dia de morfina oral, sem avisos', p1.status === 201 && /^DOR-\d{4}-\d{6}$/.test(p1.body.codigo)
+            && p1.body.degrau === 3 && p1.body.mme_dia === 60 && p1.body.avisos.length === 0 && p1.body.substituiu === null, p1.body);
+      const p2 = await pl({ tipo_dor: 'neuropatica', horario: [{ droga: 'morfina_oral', dose: 30, intervalo_h: 12 }], resgate: { droga: 'morfina_oral', dose: 20 }, laxante: 'Lactulose' });
+      const pac = (await call('recepcao', 'GET', '/api/v1/pain/patient?prontuario=dx-e2e-a')).body;
+      check('novo plano substitui o ativo; avisos de neuropática sem adjuvante e de resgate fora de 10 a 20%', p2.body.substituiu === p1.body.codigo && p2.body.mme_dia === 60
+            && p2.body.avisos.some((x: string) => x.includes('neuropática')) && p2.body.avisos.some((x: string) => x.startsWith('Resgate de 20 mg'))
+            && pac.plano?.codigo === p2.body.codigo && pac.planos_anteriores[0]?.fim?.motivo === `Substituído pelo plano ${p2.body.codigo}`, p2.body.avisos);
+      const cv = (await call('faturamento', 'GET', '/api/v1/pain/convert?de=morfina_oral&dose=10&intervalo_h=4&para=oxicodona_oral&intervalo_para_h=12')).body;
+      const cf = (await call('recepcao', 'GET', '/api/v1/pain/convert?de=morfina_oral&dose=30&intervalo_h=12&para=fentanil_transdermico&reducao=0')).body;
+      const cn0 = await call('recepcao', 'GET', '/api/v1/pain/convert?de=morfina_oral&dose=10&para=dipirona');
+      check('conversão: morfina 60 mg/dia → oxicodona 30 mg/dia (15 mg de 12/12 h, redução de 25%); → fentanil 25 mcg/h; não opioide 422',
+            cv.mme_dia === 60 && cv.dose_dia === 30 && cv.por_tomada === 15 && cv.resgate.min === 3 && cf.mcg_h === 25 && cf.intervalo_h === 72
+            && cn0.body?.erro?.codigo === 'NAO_OPIOIDE', { cv, cf });
+      const av = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/pain/assessments', { prontuario: 'DX-E2E-A', profissional_id: ENF, ...b });
+      const ruim = await av({ dor: 3, profissional_id: FARM });
+      const a1 = await av({ dor: 6, resgates_24h: 3, efeitos: ['constipacao', 'sonolencia'], local: 'Coluna lombar' });
+      const hrs = (new Date(a1.body.proxima).getTime() - new Date(a1.body.em).getTime()) / 3_600_000;
+      check('reavaliação: farmacêutico não reavalia; dor 6 acima da meta 3 e 3 resgates: dois alertas e nova reavaliação em 24 h',
+            ruim.body?.erro?.codigo === 'PROFISSIONAL_INVALIDO' && a1.status === 201 && a1.body.alertas.length === 2
+            && a1.body.alertas[0] === 'Dor não controlada (6/10, meta ≤ 3)' && a1.body.alertas[1].startsWith('3 resgates') && hrs === 24, a1.body);
+      const fila = (await call('faturamento', 'GET', '/api/v1/pain')).body;
+      const nafila = fila.pacientes.find((x: any) => x.plano.paciente.prontuario === 'DX-E2E-A');
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=DX-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=DX-E2E-A&tipo=dor')).body?.eventos ?? [];
+      check('fila com o paciente e os alertas; indicadores; resumo e linha do tempo do prontuário', nafila?.alertas.length === 2 && fila.contagem.com_alerta >= 1
+            && fila.indicadores.opioide_com_laxante_pct === 100 && fila.indicadores.avaliacoes_30d >= 1 && rec.dor?.plano?.mme_dia === 60
+            && rec.dor.alertas.length === 2 && rec.dor.ultima?.dor === 6 && tl.length === 3, { i: fila.indicadores, d: rec.dor, tl: tl.length });
+      const fim = await call('recepcao', 'POST', `/api/v1/pain/plans/${p2.body.id}/close`, { motivo: 'Dor controlada com radioterapia' });
+      const fim2 = await call('recepcao', 'POST', `/api/v1/pain/plans/${p2.body.id}/close`, { motivo: 'De novo' });
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE pain_plans SET goal = 5 WHERE id = '${p2.body.id}'`, `UPDATE pain_assessments SET score = 0 WHERE id = '${a1.body.id}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('encerrar; encerrado de novo 409; o banco trava plano e reavaliação', fim.body.situacao === 'encerrado' && fim2.status === 409
+            && fim2.body?.erro?.codigo === 'PLANO_ENCERRADO' && trava[0].includes('não pode ser alterado') && /não pode ser alterada|permission denied/.test(trava[1]), trava);
+      const dxAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'pain_plan'`)).map((e: any) => e.action);
+      const dxRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM pain_plans) + (SELECT count(*) FROM pain_assessments) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (prescrição, encerramento, reavaliação) e isolamento (RLS)', ['prescricao', 'encerramento', 'reavaliacao'].every((x) => dxAud.includes(x)) && dxRls === 0, { dxAud, dxRls });
+    })();
+
+    await (async () => {
+      section('98zzj. Distress psicossocial: termômetro, problemas, revisão com encaminhamentos, portal e alertas');
+      await ptPac('Diana Distress Reis', null, 'DT-E2E-A', '1966-06-06');
+      await ptPac('Davi Distress Melo', null, 'DT-E2E-B', '1971-07-17');
+      await ptPac('Denise Distress Luz', null, 'DT-E2E-C', '1975-05-15');
+      const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007', hj = today();
+      const tri = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/distress/screenings', { prontuario: 'DT-E2E-A', profissional_id: ENF, ...b });
+      check('triagem: faturamento 403; farmacêutico não aplica; nota 11 → 400', (await tri({ nota: 3 }, 'faturamento')).status === 403
+            && (await tri({ nota: 3, profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO' && (await tri({ nota: 11 })).status === 400);
+      const t1 = await tri({ nota: 2 });
+      const dias = (t: any) => Math.round((new Date(t.proxima).getTime() - new Date(t.em).getTime()) / 86_400_000);
+      check('nota 2 sem problemas: não significativo, sem sugestão, nova triagem em 30 dias', t1.status === 201 && /^DT-\d{4}-\d{6}$/.test(t1.body.codigo)
+            && !t1.body.significativo && t1.body.sugeridos.length === 0 && t1.body.alertas.length === 0 && t1.body.revisao === null && dias(t1.body) === 30, t1.body);
+      const t3 = await tri({ nota: 6, problemas: ['financeiro', 'tristeza', 'fe_espiritualidade', 'alimentacao', 'tristeza'] });
+      check('nota 6 com problemas: significativo, alerta, serviços sugeridos pelos problemas, a revisar, nova triagem em 14 dias', t3.body.significativo
+            && t3.body.alertas[0] === 'Distress significativo (6/10)' && t3.body.sugeridos.map((x: any) => x.servico).join(',') === 'servico_social,psicologia,capelania,nutricao'
+            && t3.body.problemas.length === 4 && t3.body.revisao === null && dias(t3.body) === 14, t3.body.sugeridos);
+      const semEnc = await tri({ nota: 3, autolesao: true });
+      const naoUrg = await tri({ nota: 3, autolesao: true, encaminhar: [{ servico: 'psicologia' }] });
+      const t4 = await tri({ nota: 3, autolesao: true, encaminhar: [{ servico: 'psiquiatria', urgente: true, motivo: 'Ideação sem plano' }] });
+      check('risco de autolesão: sem encaminhamento ou sem urgência 422; com psiquiatria urgente, revisada na hora', semEnc.body?.erro?.codigo === 'AUTOLESAO_SEM_URGENCIA'
+            && naoUrg.body?.erro?.codigo === 'AUTOLESAO_SEM_URGENCIA' && t4.status === 201 && t4.body.significativo && t4.body.revisao !== null
+            && t4.body.encaminhamentos[0]?.servico === 'psiquiatria' && t4.body.encaminhamentos[0].urgente && t4.body.alertas[0].startsWith('Risco de autolesão'), t4.body);
+      const rv = (b: any, id = t3.body.id) => call('recepcao', 'POST', `/api/v1/distress/screenings/${id}/review`, b);
+      const r0 = await rv({});
+      const rRep = await rv({ encaminhar: [{ servico: 'psicologia' }, { servico: 'psicologia' }] });
+      const rDup = await rv({ encaminhar: [{ servico: 'psiquiatria' }] });
+      const r1 = await rv({ encaminhar: [{ servico: 'servico_social', motivo: 'Benefício e transporte' }, { servico: 'psicologia' }], conduta: 'Acolhimento pela enfermagem' });
+      const r2 = await rv({ conduta: 'De novo' });
+      check('revisão: sem conduta 422; serviço repetido 422; pendente do mesmo serviço 409; revisada com 2 encaminhamentos; revisar de novo 409',
+            r0.body?.erro?.codigo === 'SEM_CONDUTA' && rRep.body?.erro?.codigo === 'SERVICO_REPETIDO' && rDup.body?.erro?.codigo === 'JA_ENCAMINHADO'
+            && r1.status === 200 && r1.body.encaminhamentos.length === 2 && r1.body.revisao?.conduta === 'Acolhimento pela enfermagem' && r2.body?.erro?.codigo === 'JA_REVISADA', r1.body);
+      const ss = r1.body.encaminhamentos.find((e: any) => e.servico === 'servico_social').id, ps = r1.body.encaminhamentos.find((e: any) => e.servico === 'psicologia').id;
+      const fut = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ss}/attend`, { data: addD(hj, 1), desfecho: 'Orientado' });
+      const at = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ss}/attend`, { data: hj, desfecho: 'Orientado sobre auxílio-doença e TFD' });
+      const at2 = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ss}/attend`, { data: hj, desfecho: 'De novo' });
+      const rc = await call('recepcao', 'POST', `/api/v1/distress/referrals/${ps}/decline`, { motivo: 'Prefere conversar com o pastor da igreja' });
+      check('encaminhamento: data futura 422; atendido; fechado 409; recusa', fut.body?.erro?.codigo === 'DATA_INVALIDA' && at.body.situacao === 'atendido'
+            && at.body.fechado?.desfecho.startsWith('Orientado') && at2.body?.erro?.codigo === 'ENCAMINHAMENTO_FECHADO' && rc.body.situacao === 'recusado');
+      // portal
+      const entrar = async (pront: string, nasc: string) => {
+        const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: pront, enviar_link: false })).body.link as string;
+        const r = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: `nascimento=${nasc}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+        return `lsportal=${(r.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      };
+      const ckB = await entrar('DT-E2E-B', '1971-07-17');
+      const homeB = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckB } })).text();
+      const formB = await (await fetch(`${BASE}/portal/distress`, { headers: { cookie: ckB } })).text();
+      const csrfB = formB.match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
+      check('portal: convite "Como você está se sentindo?"; formulário com a nota, 22 problemas e o CVV 188', homeB.includes('Como você está se sentindo?')
+            && homeB.includes('/portal/distress') && (formB.match(/name="problemas"/g) ?? []).length === 22 && formB.includes('188') && formB.includes('<select id="nota"'));
+      const enviar = async (ck: string, b: [string, string][]) => {
+        const r = await fetch(`${BASE}/portal/distress`, { method: 'POST', redirect: 'manual', body: new URLSearchParams(b).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: ck } });
+        return r.status === 303 ? (r.headers.get('location') ?? '').replace('/portal/?m=', '') : `HTTP ${r.status}`;
+      };
+      const pB = await enviar(ckB, [['csrf', csrfB], ['nota', '8'], ['problemas', 'medo'], ['problemas', 'transporte'], ['quer_ajuda', 'sim']]);
+      const pB2 = await enviar(ckB, [['csrf', csrfB], ['nota', '1']]);
+      const semCsrf = await enviar(ckB, [['nota', '1']]);
+      const homeB2 = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckB } })).text();
+      const ckC = await entrar('DT-E2E-C', '1975-05-15');
+      const csrfC = (await (await fetch(`${BASE}/portal/distress`, { headers: { cookie: ckC } })).text()).match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
+      const pC = await enviar(ckC, [['csrf', csrfC], ['nota', '2'], ['autolesao', 'sim']]);
+      check('portal: nota 8 → a equipe entra em contato; segunda na semana → limite; sem CSRF 403; respondida; autolesão → mensagem com o 188',
+            pB === 'distress_alto' && pB2 === 'LIMITE_DISTRESS' && semCsrf === 'HTTP 403' && homeB2.includes('Você respondeu em') && pC === 'distress_autolesao', { pB, pB2, semCsrf, pC });
+      const fila = (await call('faturamento', 'GET', '/api/v1/distress')).body;
+      const fB = fila.revisar.find((t: any) => t.paciente.prontuario === 'DT-E2E-B');
+      check('fila: autolesão primeiro; a resposta do portal com os sugeridos; o pendente urgente primeiro; indicadores', fila.revisar[0]?.autolesao === true
+            && fila.revisar[0].paciente.prontuario === 'DT-E2E-C' && fB?.canal === 'portal' && fB.sugeridos.map((x: any) => x.servico).join(',') === 'psicologia,servico_social'
+            && !fila.revisar.some((t: any) => t.id === t3.body.id) && fila.encaminhamentos[0]?.urgente === true && fila.contagem.autolesao >= 1
+            && fila.indicadores.triagens_30d >= 5 && fila.indicadores.encaminhado_pct !== null && fila.indicadores.dias_ate_atendimento === 0, { c: fila.contagem, i: fila.indicadores });
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=DT-E2E-A')).body;
+      const recC = (await call('recepcao', 'GET', '/api/v1/records?prontuario=DT-E2E-C')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=DT-E2E-A&tipo=distress')).body?.eventos ?? [];
+      check('prontuário: autolesão recente e o pendente urgente; revisão pendente vira alerta; linha do tempo (3 triagens e 3 encaminhamentos)',
+            rec.distress?.alertas[0] === 'Risco de autolesão relatado nos últimos 30 dias' && rec.distress.pendentes.join() === 'Psiquiatria (urgente)'
+            && recC.distress?.alertas[0]?.startsWith('Risco de autolesão relatado: avaliação') && recC.distress.ultima.revisada === false && tl.length === 6, { d: rec.distress, c: recC.distress, tl: tl.length });
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE distress_screenings SET score = 0 WHERE id = '${t1.body.id}'`, `UPDATE distress_referrals SET outcome = 'outro' WHERE id = '${ss}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('o banco trava a triagem e o encaminhamento fechado', trava[0].includes('não pode ser alterada') && trava[1].includes('não pode ser alterado'), trava);
+      const dtAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'distress_screening'`)).map((e: any) => e.action);
+      const dtRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM distress_screenings) + (SELECT count(*) FROM distress_referrals) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (triagem, revisão, encaminhamento, atendimento, recusa) e isolamento (RLS)',
+            ['triagem', 'revisao', 'encaminhamento', 'atendimento', 'recusa'].every((x) => dtAud.includes(x)) && dtRls === 0, { dtAud, dtRls });
+    })();
+
+    await (async () => {
+      section('98zzk. Navegação do paciente: marcos, prazos de 30 e 60 dias, contatos, barreiras e encerramento');
+      await ptPac('Nara Navega Souza', null, 'NA-E2E-A', '1961-01-21');
+      await ptPac('Nilo Navega Ramos', null, 'NA-E2E-B', '1949-02-12');
+      const ENF = '30000000-0000-4000-8000-000000000006', hj = today();
+      const abre = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/navigation', { prontuario: 'NA-E2E-A', navegador_id: ENF, localizacao: 'Mama esquerda', ...b });
+      check('abertura: faturamento 403; sem marco 422; data futura 422; diagnóstico antes da suspeita 422', (await abre({ suspeita_em: hj }, 'faturamento')).status === 403
+            && (await abre({})).body?.erro?.codigo === 'SEM_MARCO' && (await abre({ suspeita_em: addD(hj, 1) })).body?.erro?.codigo === 'DATA_FUTURA'
+            && (await abre({ suspeita_em: addD(hj, -5), diagnostico_em: addD(hj, -10) })).body?.erro?.codigo === 'FORA_DE_ORDEM');
+      const a = await abre({ suspeita_em: addD(hj, -25), observacao: 'Mamografia BI-RADS 5' });
+      const b = await abre({ prontuario: 'NA-E2E-B', localizacao: 'Próstata', diagnostico_em: addD(hj, -65) });
+      check('suspeita há 25 dias: etapa suspeita, prazo do diagnóstico em 5 dias com alerta; diagnóstico há 65 dias: tratamento fora do prazo; segundo caso 409',
+            a.status === 201 && /^NAV-\d{4}-\d{6}$/.test(a.body.codigo) && a.body.etapa === 'suspeita' && a.body.prazo?.marco === 'diagnostico' && a.body.prazo.dias_restantes === 5
+            && a.body.alertas[0] === 'Diagnóstico: prazo vence em 5 dia(s)' && b.body.prazo?.marco === 'tratamento'
+            && b.body.alertas[0] === 'Início do tratamento fora do prazo (Lei 12.732/2012 (60 dias)): venceu há 5 dia(s)'
+            && (await abre({ suspeita_em: hj })).body?.erro?.codigo === 'CASO_ABERTO', { a: a.body.alertas, b: b.body.alertas });
+      const id = a.body.id;
+      const marco = (m: string, data: string, cid = id) => call('recepcao', 'POST', `/api/v1/navigation/${cid}/milestones`, { marco: m, data });
+      const pSemD = await marco('plano', addD(hj, -2));
+      const dAntes = await marco('diagnostico', addD(hj, -30));
+      const d = await marco('diagnostico', addD(hj, -5));
+      const dDup = await marco('diagnostico', addD(hj, -4));
+      const tSemP = await marco('tratamento', hj);
+      const pl = await marco('plano', addD(hj, -2));
+      check('marcos: plano antes do diagnóstico 422; data anterior à suspeita 422; diagnóstico em 20 dias; repetido 409; tratamento sem plano 422; plano',
+            pSemD.body?.erro?.codigo === 'FORA_DE_ORDEM' && dAntes.body?.erro?.codigo === 'FORA_DE_ORDEM' && d.body.dias_diagnostico === 20 && d.body.etapa === 'diagnostico'
+            && d.body.prazo?.marco === 'tratamento' && d.body.prazo.dias_restantes === 55 && dDup.body?.erro?.codigo === 'MARCO_REGISTRADO'
+            && tSemP.body?.erro?.codigo === 'FORA_DE_ORDEM' && pl.body.etapa === 'plano', d.body.prazo);
+      const post = (rota: string, body: any, cid = id) => call('recepcao', 'POST', `/api/v1/navigation/${cid}/${rota}`, body);
+      const cPass = await post('contacts', { canal: 'telefone', resumo: 'Ligação', proximo_em: addD(hj, -1) });
+      const c1 = await post('contacts', { canal: 'whatsapp', resumo: 'Confirmou a consulta com o mastologista', proximo_em: addD(hj, 3) });
+      const br = await post('barriers', { tipo: 'transporte', descricao: 'Mora em outro município, sem TFD' });
+      const bid = br.body.barreiras_abertas[0]?.id;
+      const res = await call('recepcao', 'POST', `/api/v1/navigation-barriers/${bid}/resolve`, { resolucao: 'TFD autorizado pela secretaria' });
+      const res2 = await call('recepcao', 'POST', `/api/v1/navigation-barriers/${bid}/resolve`, { resolucao: 'De novo' });
+      check('contato com próximo no passado 422; contato; barreira aberta vira alerta; resolvida; resolver de novo 409', cPass.body?.erro?.codigo === 'DATA_PASSADA'
+            && c1.body.proximo_contato === addD(hj, 3) && br.body.alertas.includes('1 barreira(s) aberta(s): Transporte') && res.body.barreiras_abertas.length === 0
+            && res2.body?.erro?.codigo === 'BARREIRA_RESOLVIDA', br.body.alertas);
+      const fila = (await call('faturamento', 'GET', '/api/v1/navigation')).body;
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=NA-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=NA-E2E-A&tipo=navegacao')).body?.eventos ?? [];
+      check('fila com o fora do prazo primeiro; prontuário com a etapa; linha do tempo (abertura, 2 marcos, contato, barreira e resolução)',
+            fila.casos[0]?.codigo === b.body.codigo && fila.contagem.fora_do_prazo >= 1 && rec.navegacao?.etapa === 'plano'
+            && tl.length === 6, { f: fila.casos.slice(0, 2).map((c: any) => c.codigo), n: rec.navegacao, tl: tl.length });
+      const t = await marco('tratamento', hj);
+      const depois = await post('contacts', { canal: 'telefone', resumo: 'Pós-início' });
+      const bOutro = await post('close', { motivo: 'outro' }, b.body.id);
+      const bFim = await post('close', { motivo: 'transferencia', nota: 'Seguirá no hospital da cidade' }, b.body.id);
+      const ind = (await call('recepcao', 'GET', '/api/v1/navigation?situacao=todos')).body.indicadores;
+      check('início do tratamento conclui (5 dias do diagnóstico); fechado 409; encerrar "outro" sem nota 422; transferência; indicadores', t.body.situacao === 'concluido'
+            && t.body.dias_tratamento === 5 && t.body.alertas.length === 0 && depois.body?.erro?.codigo === 'CASO_FECHADO' && bOutro.body?.erro?.codigo === 'SEM_NOTA'
+            && bFim.body.situacao === 'encerrado' && ind.casos_12m >= 2 && ind.diagnostico_no_prazo_pct === 100 && ind.tratamento_no_prazo_pct === 100
+            && ind.mediana_dias_tratamento === 5 && ind.barreiras[0]?.tipo === 'transporte', ind);
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE navigation_cases SET site = 'Mama direita' WHERE id = '${id}'`, `UPDATE navigation_events SET summary = 'x' WHERE case_id = '${id}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('o banco trava o caso concluído e o registro', trava[0].includes('fechado não pode ser alterado') && /não pode ser alterado|permission denied/.test(trava[1]), trava);
+      const naAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'navigation_case'`)).map((e: any) => e.action);
+      const naRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT (SELECT count(*) FROM navigation_cases) + (SELECT count(*) FROM navigation_events) AS n`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (abertura, marco, contato, barreira, resolução, encerramento) e isolamento (RLS)',
+            ['abertura', 'marco', 'contato', 'barreira', 'resolucao', 'encerramento'].every((x) => naAud.includes(x)) && naRls === 0, { naAud, naRls });
+    })();
+
+    await (async () => {
+      section('98zzl. Oncofertilidade: faixa etária, aconselhamento antes do tratamento, encaminhamento e preservação');
+      const hj = today(), ano = Number(hj.slice(0, 4));
+      await ptPac('Flávia Fértil Dias', null, 'FE-E2E-A', `${ano - 36}-01-01`);
+      await ptPac('Fábio Fértil Costa', null, 'FE-E2E-B', `${ano - 41}-02-20`);
+      await ptPac('Fátima Fértil Paz', null, 'FE-E2E-C', `${ano - 66}-03-30`);
+      await ptPac('Fernanda Fértil Rios', null, 'FE-E2E-D', `${ano - 29}-04-14`);
+      const MED = '30000000-0000-4000-8000-000000000001', FARM = '30000000-0000-4000-8000-000000000007';
+      const abre = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/fertility', { prontuario: 'FE-E2E-A', sexo: 'feminino', plano: 'AC-T (doxorrubicina e ciclofosfamida, depois paclitaxel)', risco: 'intermediario', ...b });
+      check('abertura: faturamento 403; mulher de 66 anos fora da faixa 422', (await abre({}, 'faturamento')).status === 403
+            && (await abre({ prontuario: 'FE-E2E-C' })).body?.erro?.codigo === 'FORA_DA_FAIXA');
+      const a = await abre({ risco: 'alto', inicio_tratamento: addD(hj, 10) });
+      check('aberto: 36 anos, pendente com alerta (tratamento em 10 dias); segundo em andamento 409', a.status === 201 && /^FER-\d{4}-\d{6}$/.test(a.body.codigo)
+            && a.body.idade === 36 && a.body.situacao === 'pendente' && a.body.alertas[0] === 'Aconselhar sobre fertilidade antes do tratamento (começa em 10 dia(s))'
+            && (await abre({})).body?.erro?.codigo === 'EM_ANDAMENTO', a.body);
+      const post = (rota: string, body: any, id = a.body.id) => call('recepcao', 'POST', `/api/v1/fertility/${id}/${rota}`, body);
+      const encAntes = await post('refer', { servico: 'Reprodução humana', data: hj });
+      const acFarm = await post('counseling', { data: hj, profissional_id: FARM, decisao: 'deseja_preservar' });
+      const acFut = await post('counseling', { data: addD(hj, 1), profissional_id: MED, decisao: 'deseja_preservar' });
+      const ac = await post('counseling', { data: hj, profissional_id: MED, decisao: 'deseja_preservar', observacao: 'Deseja engravidar no futuro' });
+      const enc = await post('refer', { servico: 'Clínica de reprodução humana', data: hj });
+      check('fluxo: encaminhar antes 409; farmacêutico não aconselha; data futura 422; aconselhada (alerta de encaminhar); encaminhada',
+            encAntes.body?.erro?.codigo === 'FORA_DE_ORDEM' && acFarm.body?.erro?.codigo === 'PROFISSIONAL_INVALIDO' && acFut.body?.erro?.codigo === 'DATA_INVALIDA'
+            && ac.body.situacao === 'aconselhado' && ac.body.alertas[0] === 'Deseja preservar: encaminhar ao serviço de reprodução' && enc.body.situacao === 'encaminhado'
+            && enc.body.alertas.length === 0, enc.body);
+      const semen = await post('preservation', { metodo: 'criopreservacao_semen', data: hj });
+      const pres = await post('preservation', { metodo: 'criopreservacao_oocitos', data: hj });
+      const depois = await post('not-done', { motivo: 'teste' });
+      check('preservação: método de outro sexo 422; óvulos congelados; encerrado 409', semen.body?.erro?.codigo === 'METODO_INVALIDO' && pres.body.situacao === 'preservado'
+            && pres.body.preservacao?.nome === 'Congelamento de óvulos' && pres.body.avisos.length === 0 && depois.body?.erro?.codigo === 'ENCERRADO');
+      const b = await abre({ prontuario: 'FE-E2E-B', sexo: 'masculino', plano: 'BEP (bleomicina, etoposídeo e cisplatina)', inicio_tratamento: addD(hj, -3) });
+      const bAc = await post('counseling', { data: hj, profissional_id: MED, decisao: 'nao_deseja', observacao: 'Já tem dois filhos' }, b.body.id);
+      const d = await abre({ prontuario: 'FE-E2E-D', plano: 'Radioterapia pélvica', risco: 'alto' });
+      await post('counseling', { data: hj, profissional_id: MED, decisao: 'deseja_preservar' }, d.body.id);
+      const dNaoAntes = await post('not-done', { motivo: 'Sem vaga' }, d.body.id);
+      await post('refer', { servico: 'Reprodução humana', data: hj }, d.body.id);
+      const dNao = await post('not-done', { motivo: 'Sem tempo antes da radioterapia' }, d.body.id);
+      check('tratamento já iniciado: alerta; não deseja encerra com o aviso de aconselhamento tardio; "não realizada" só depois do encaminhamento',
+            b.body.alertas[0] === 'Aconselhamento de fertilidade pendente: o tratamento já começou' && bAc.body.situacao === 'nao_deseja'
+            && bAc.body.avisos.includes('Aconselhamento depois do início do tratamento') && dNaoAntes.body?.erro?.codigo === 'FORA_DE_ORDEM'
+            && dNao.body.situacao === 'nao_realizado', { b: b.body.alertas, bAc: bAc.body.avisos });
+      const ab = (await call('faturamento', 'GET', '/api/v1/fertility')).body;
+      const tudo = (await call('faturamento', 'GET', '/api/v1/fertility?situacao=todos')).body;
+      check('fila só com os em andamento; indicadores (2 de 3 antes do tratamento, 2 de 3 desejam, 1 de 2 preservou)', !ab.casos.some((x: any) => x.paciente.prontuario.startsWith('FE-E2E'))
+            && tudo.indicadores.aconselhado_antes_pct === 67 && tudo.indicadores.deseja_preservar_pct === 67 && tudo.indicadores.preservado_pct === 50, tudo.indicadores);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=FE-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=FE-E2E-A&tipo=oncofertilidade')).body?.eventos ?? [];
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE fertility_counselings SET method = 'tecido_ovariano' WHERE id = $1`, [a.body.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('prontuário com a preservação; linha do tempo; o banco trava o encerrado', rec.oncofertilidade?.texto === 'Fertilidade: Congelamento de óvulos'
+            && tl.length === 1 && trava.includes('encerrado não pode ser alterado'), { o: rec.oncofertilidade, trava });
+      const feAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'fertility_counseling'`)).map((e: any) => e.action);
+      const feRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT count(*) AS n FROM fertility_counselings`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (abertura, aconselhamento, encaminhamento, preservação, não realizada) e isolamento (RLS)',
+            ['abertura', 'aconselhamento', 'encaminhamento', 'preservacao', 'nao_realizada'].every((x) => feAud.includes(x)) && feRls === 0, { feAud, feRls });
+    })();
+
+    await (async () => {
+      section('98zzm. Plano de sobrevivência: efeitos tardios pelos agentes, seguimento, substituição e portal');
+      await ptPac('Sara Sobrevive Gomes', null, 'SV-E2E-A', '1970-10-10');
+      await ptPac('Sílvio Sobrevive Lima', null, 'SV-E2E-B', '1966-11-11');
+      const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006', hj = today();
+      const base = { prontuario: 'SV-E2E-A', medico_id: MED, diagnostico: 'Carcinoma ductal invasivo da mama esquerda', diagnosticado_em: addD(hj, -300), estadiamento: 'IIA',
+        tratamentos: [{ tipo: 'cirurgia', descricao: 'Quadrantectomia com biópsia do linfonodo sentinela', inicio: addD(hj, -280) },
+                      { tipo: 'quimioterapia', descricao: 'AC-T', inicio: addD(hj, -250), fim: addD(hj, -120) },
+                      { tipo: 'radioterapia', descricao: 'Mama esquerda, 15 frações', inicio: addD(hj, -100), fim: addD(hj, -60) }],
+        agentes: ['antraciclina', 'alquilante', 'taxano', 'rt_toracica'], fim_tratamento: addD(hj, -30),
+        seguimento: [{ item: 'Consulta com o oncologista', intervalo_meses: 3, ate_anos: 2 }, { item: 'Mamografia', intervalo_meses: 12, ate_anos: 5 }],
+        efeitos_extras: [{ nome: 'Linfedema do braço esquerdo', acompanhamento: 'Fisioterapia se houver inchaço' }], recomendacoes: 'Atividade física 150 minutos por semana' };
+      const emite = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/survivorship', { ...base, ...b });
+      check('emissão: faturamento 403; enfermeiro não emite; tratamento em curso 422; tratamento antes do diagnóstico 422', (await emite({}, 'faturamento')).status === 403
+            && (await emite({ medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await emite({ fim_tratamento: addD(hj, 5) })).body?.erro?.codigo === 'TRATAMENTO_EM_CURSO'
+            && (await emite({ tratamentos: [{ tipo: 'cirurgia', descricao: 'Antes', inicio: addD(hj, -400) }] })).body?.erro?.codigo === 'DATAS_INVALIDAS');
+      const ef = (await call('faturamento', 'GET', '/api/v1/survivorship/late-effects?agentes=antraciclina,rt_toracica,inibidor_aromatase')).body?.efeitos ?? [];
+      const efBad = await call('faturamento', 'GET', '/api/v1/survivorship/late-effects?agentes=cafeina');
+      check('efeitos sugeridos: cardiotoxicidade (2 causas), pulmão, osso e os 3 gerais; agente desconhecido 400', ef.length === 6
+            && ef.find((e: any) => e.codigo === 'cardiotoxicidade')?.causas.length === 2 && ef.some((e: any) => e.codigo === 'osso') && efBad.status === 400, ef.map((e: any) => e.codigo));
+      const p1 = await emite({});
+      check('plano emitido: 9 efeitos (com o extra), próximos itens do seguimento, sem substituir', p1.status === 201 && /^SOB-\d{4}-\d{6}$/.test(p1.body.codigo)
+            && p1.body.efeitos_tardios.length === 9 && p1.body.efeitos_tardios.some((e: any) => e.nome.startsWith('Linfedema')) && p1.body.substituiu === null
+            && p1.body.proximos.length === 2 && p1.body.proximos[0].item === 'Consulta com o oncologista' && p1.body.proximos[0].data >= hj, p1.body.proximos);
+      const p2 = await emite({ estadiamento: 'IIA (pT2 pN0)' });
+      const pac = (await call('recepcao', 'GET', '/api/v1/survivorship/patient?prontuario=SV-E2E-A')).body;
+      check('novo plano substitui o vigente', p2.body.substituiu === p1.body.codigo && pac.planos.length === 2
+            && pac.planos.find((x: any) => x.id === p1.body.id)?.situacao === 'substituido' && pac.planos.find((x: any) => x.id === p1.body.id).proximos.length === 0);
+      const entrar = async (pront: string, nasc: string) => {
+        const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: pront, enviar_link: false })).body.link as string;
+        const r = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: `nascimento=${nasc}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+        return `lsportal=${(r.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
+      };
+      const ckA = await entrar('SV-E2E-A', '1970-10-10'), ckB = await entrar('SV-E2E-B', '1966-11-11');
+      const homeA = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ckA } })).text();
+      const pg = await fetch(`${BASE}/portal/sobrevivencia`, { headers: { cookie: ckA } }), pgHtml = await pg.text();
+      const pgB = await fetch(`${BASE}/portal/sobrevivencia`, { headers: { cookie: ckB } });
+      check('portal: cartão "Seu plano de cuidados"; página com diagnóstico, tratamentos, efeitos e seguimento; sem plano 404', homeA.includes('Seu plano de cuidados')
+            && homeA.includes('/portal/sobrevivencia') && pg.status === 200 && pgHtml.includes('IIA (pT2 pN0)') && pgHtml.includes('Quadrantectomia') && pgHtml.includes('Cardiotoxicidade')
+            && pgHtml.includes('Linfedema') && pgHtml.includes('Mamografia') && !pgHtml.includes('<script') && pgB.status === 404);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=SV-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=SV-E2E-A&tipo=sobrevivencia')).body?.eventos ?? [];
+      const lista = (await call('faturamento', 'GET', '/api/v1/survivorship')).body;
+      check('prontuário com o vigente e o próximo item; linha do tempo; lista e indicadores', rec.sobrevivencia?.codigo === p2.body.codigo && !!rec.sobrevivencia.proximo
+            && tl.length === 2 && lista.planos.some((x: any) => x.codigo === p2.body.codigo) && !lista.planos.some((x: any) => x.codigo === p1.body.codigo)
+            && lista.indicadores.emitidos_12m >= 2 && lista.indicadores.ate_90_dias_pct === 100 && lista.indicadores.mediana_dias === 30, lista.indicadores);
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+        for (const sql of [`UPDATE survivorship_plans SET diagnosis = 'Outro' WHERE id = '${p2.body.id}'`, `UPDATE survivorship_plans SET status = 'vigente', replaced_by = NULL WHERE id = '${p1.body.id}'`]) {
+          await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+        return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('o banco trava o plano emitido e o substituído', trava.every((x) => x.includes('não pode ser alterado')), trava);
+      const svAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'survivorship_plan'`)).map((e: any) => e.action);
+      const svRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT count(*) AS n FROM survivorship_plans`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (emissão) e isolamento (RLS)', svAud.includes('emissao') && svRls === 0, { svAud, svRls });
+    })();
+    await secaoToxicidade(q1);
+    await secaoConsentimentoQt(q1);
+    await secaoRastreamento(q1);
+    await secaoBiomarcadores(q1);
   }
 
 
@@ -7460,6 +8220,323 @@ async function main() {
   console.log(`\n${failed ? '❌' : '✅'} ${passed} verificações OK, ${failed} falha(s)`);
   worker.kill(); receiver.close(); server.close(); await pool.end();
   process.exit(failed ? 1 : 0);
+}
+
+/** Seção fora de main(): o corpo de main passou do limite da análise de fluxo do TypeScript. */
+async function secaoToxicidade(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  section('98zzn. Toxicidade por ciclo: CTCAE com hemograma, conduta, trava da prescrição a partir do 2º ciclo e substituição');
+  const MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+  const book = async (n: number, ciclo: number, d: number) => {
+    const dia = weekday(d);
+    const r = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: dia, data_fim: weekday(d + 6), limite: 3 })).body?.resultados?.[0];
+    return call('recepcao', 'POST', '/api/v1/appointments', { slot_token: r?.slots?.[0]?.slot_token, paciente: newPatient(n), ciclo, aceita_particular: true });
+  };
+  const aA = await book(5101, 2, 3), aB = await book(5102, 1, 4), aC = await book(5103, 3, 20);
+  check('infusões de AC agendadas (C2, C1 e C3)', aA.status === 201 && aB.status === 201 && aC.status === 201, [aA.body?.erro, aB.body?.erro, aC.body?.erro]);
+  const ac = ((await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? []).find((p: any) => p.codigo === 'AC');
+  const cic = ac?.drogas?.find((d: any) => d.droga === 'Ciclofosfamida')?.id;
+  const pres = (a: any, extra: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/chemo/prescriptions',
+    { atendimento: a.body?.protocolo, profissional_id: MED, peso: 65, altura: 165, sexo: 'F', idade: 50, ...extra });
+  for (const a of [aA, aB]) await consentirQt(a.body?.paciente?.id, 'AC');
+  check('2º ciclo sem avaliação de toxicidade → 422', (await pres(aA)).body?.erro?.codigo === 'TOXICIDADE_NAO_AVALIADA');
+  const pB = await pres(aB);
+  check('1º ciclo prescreve sem avaliação', pB.status === 201, pB.body?.erro);
+  const av = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/toxicity', { medico_id: MED, ecog: 1, ...b });
+  check('faturamento não avalia → 403; enfermeiro não é médico → 422; adiar com prescrição ativa → 409',
+    (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar' }, 'faturamento')).status === 403
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO'
+    && (await av({ atendimento: aB.body?.protocolo, conduta: 'adiar', adiar_dias: 7 })).body?.erro?.codigo === 'PRESCRICAO_ATIVA');
+  check('liberar com neutrófilos < 1.500 sem justificativa → 422; reduzir sem % → 422; "outro" sem descrição → 400; neutropenia febril grau 2 → 400',
+    (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', neutrofilos: 1200 })).body?.erro?.codigo === 'LIBERACAO_SEM_JUSTIFICATIVA'
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'reduzir' })).body?.erro?.codigo === 'REDUCAO_INVALIDA'
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', eventos: [{ evento: 'outro', grau: 1 }] })).status === 400
+    && (await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', eventos: [{ evento: 'neutropenia_febril', grau: 2 }] })).status === 400);
+  const t1 = await av({ atendimento: aA.body?.protocolo, conduta: 'reduzir', reducao_pct: 20, eventos: [{ evento: 'neuropatia_periferica', grau: 2 }, { evento: 'neutropenia', grau: 0 }],
+    neutrofilos: 1800, plaquetas: 90000, hemoglobina: 11.5 });
+  const ev = (t: any, e: string) => t?.eventos?.find((x: any) => x.evento === e);
+  check('avaliação: hemograma graduado pela CTCAE (neutrófilos G1 vence o clínico 0, plaquetas G1, anemia G1); grau máximo 2; ciclo 2', t1.status === 201 && /^TOX-\d{4}-\d{6}$/.test(t1.body.codigo)
+    && ev(t1.body, 'neutropenia')?.grau === 1 && ev(t1.body, 'neutropenia').origem === 'exame' && ev(t1.body, 'plaquetopenia')?.grau === 1 && ev(t1.body, 'anemia')?.grau === 1
+    && ev(t1.body, 'neuropatia_periferica')?.grau === 2 && t1.body.grau_maximo === 2 && t1.body.ciclo === 2 && t1.body.exames.plaquetas.origem === 'informado', t1.body);
+  check('redução de 20% não aplicada (10%) → 422', (await pres(aA, { reducoes: { [cic]: 10 } })).body?.erro?.codigo === 'REDUCAO_NAO_APLICADA');
+  const pA = await pres(aA, { reducoes: { [cic]: 20 } });
+  check('prescrição com a redução aplicada traz o alerta da avaliação', pA.status === 201 && pA.body.alertas.some((a: string) => a.includes(t1.body.codigo) && a.includes('20%')), pA.body?.erro ?? pA.body?.alertas);
+  await call('recepcao', 'POST', `/api/v1/chemo/prescriptions/${pA.body?.id}/suspend`, { motivo: 'Reavaliar toxicidade hematológica' });
+  const t2 = await av({ atendimento: aA.body?.protocolo, conduta: 'adiar', adiar_dias: 7, neutrofilos: 800, observacao: 'Repetir hemograma em 7 dias' });
+  check('nova avaliação adia e substitui a anterior; neutrófilos 800 = G3', t2.status === 201 && t2.body.substituiu === t1.body.codigo && t2.body.grau_maximo === 3
+    && t2.body.adiar_dias === 7, t2.body?.erro ?? t2.body);
+  check('prescrição com ciclo adiado → 422', (await pres(aA, { reducoes: { [cic]: 20 } })).body?.erro?.codigo === 'TOXICIDADE_IMPEDE');
+  const t3 = await av({ atendimento: aA.body?.protocolo, conduta: 'liberar', neutrofilos: 1300, justificativa: 'Neutrófilos em recuperação; G-CSF profilático prescrito' });
+  check('liberar com justificativa; prescreve de novo', t3.status === 201 && t3.body.substituiu === t2.body.codigo && (await pres(aA)).status === 201, t3.body?.erro);
+  const pn = (await call('faturamento', 'GET', '/api/v1/toxicity?dias=30')).body;
+  check('painel: C3 sem avaliação pendente (C1 e avaliado não); indicadores e eventos grau ≥ 3', pn?.pendentes?.some((a: any) => a.id === aC.body?.id && a.ciclo === 3)
+    && !pn.pendentes.some((a: any) => [aA.body?.id, aB.body?.id].includes(a.id)) && pn.avaliacoes.some((t: any) => t.codigo === t3.body.codigo)
+    && !pn.avaliacoes.some((t: any) => t.codigo === t1.body.codigo) && pn.indicadores.por_conduta.liberar >= 1, pn?.indicadores);
+  const [pr] = await q1(`SELECT medical_record FROM patients WHERE id = $1`, [aA.body?.paciente?.id]);
+  const hist = (await call('recepcao', 'GET', `/api/v1/toxicity/patient?prontuario=${pr?.medical_record}`)).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${pr?.medical_record}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${pr?.medical_record}&tipo=toxicidade`)).body?.eventos ?? [];
+  check('histórico do paciente (2 substituídas), prontuário com a vigente e linha do tempo', hist?.avaliacoes?.length === 3
+    && hist.avaliacoes.filter((t: any) => t.situacao === 'substituida').length === 2 && rec?.toxicidade?.codigo === t3.body.codigo && rec.toxicidade.conduta === 'liberar' && tl.length === 3,
+    [hist?.avaliacoes?.length, rec?.toxicidade, tl.length]);
+  const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE chemo_toxicity_assessments SET decision = 'liberar', postpone_days = NULL WHERE id = '${t2.body.id}'`, `UPDATE chemo_toxicity_assessments SET ecog = 0 WHERE id = '${t3.body.id}'`]) {
+      await cn.query('SAVEPOINT s'); try { await cn.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await cn.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+  check('o banco trava a avaliação registrada e a substituída', trava.every((x) => x.includes('não pode ser alterada')), trava);
+  const txAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'chemo_toxicity'`)).map((e: any) => e.action);
+  const txRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await cn.query(`SELECT count(*) AS n FROM chemo_toxicity_assessments`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+  check('auditoria (avaliação) e isolamento (RLS)', txAud.includes('avaliacao') && txRls === 0, { txAud, txRls });
+}
+
+/** Seção do consentimento de QT (ADR-122), fora de main() pelo mesmo motivo. */
+async function secaoConsentimentoQt(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+  section('98zzo. Consentimento para quimioterapia: termo pelo protocolo, assinatura eletrônica ou em papel, revogação e trava da prescrição');
+  const dia = weekday(5);
+  const sl = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: dia, data_fim: weekday(11), limite: 3 })).body?.resultados?.[0];
+  const ag = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl?.slots?.[0]?.slot_token, paciente: newPatient(5201), ciclo: 1, aceita_particular: true });
+  const [pr] = await q1(`SELECT medical_record FROM patients WHERE id = $1`, [ag.body?.paciente?.id]);
+  const PR = pr?.medical_record;
+  const pres = () => call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 168, sexo: 'F', idade: 56 });
+  check('1º ciclo sem consentimento → 422', ag.status === 201 && (await pres()).body?.erro?.codigo === 'CONSENTIMENTO_PENDENTE', ag.body?.erro);
+  const base = { prontuario: PR, protocolo: 'AC', medico_id: MED, intencao: 'adjuvante', ciclos_previstos: 4,
+    alternativas: 'Hormonioterapia isolada ou acompanhamento, com maior risco de recidiva', canal: 'eletronico', enviar_link: false };
+  const em = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/chemo-consents', { ...base, ...b });
+  check('faturamento não emite → 403; enfermeiro → 422; protocolo inexistente → 404', (await em({}, 'faturamento')).status === 403
+    && (await em({ medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await em({ protocolo: 'NAO-EXISTE' })).status === 404);
+  const c1 = await em({ riscos_extras: ['Piora da neuropatia diabética que já existe'] });
+  const cls = (c1.body?.riscos ?? []).map((r: any) => r.classe);
+  check('termo pelo protocolo: drogas, intenção, riscos gerais, de antraciclina e de alquilante, risco do médico; link de assinatura', c1.status === 201
+    && /^TCQ-\d{4}-\d{6}$/.test(c1.body.codigo) && c1.body.situacao === 'aguardando_assinatura' && !!c1.body.link && c1.body.drogas.includes('Doxorrubicina')
+    && ['geral', 'antraciclina', 'alquilante', 'medico'].every((x) => cls.includes(x)) && c1.body.texto.includes('Lesão do coração') && c1.body.texto.includes('Cistite')
+    && c1.body.texto.includes('previsto em 4 ciclo(s)') && c1.body.texto.includes('CRM-SP 100001') && c1.body.medico.conselho === 'CRM-SP 100001', c1.body?.erro ?? cls);
+  check('segundo ativo para o mesmo protocolo → 409; papel no eletrônico → 422', (await em({ canal: 'papel' })).body?.erro?.codigo === 'CONSENTIMENTO_EXISTENTE'
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c1.body?.id}/paper-signature`, { nome: 'Fulana', vinculo: 'titular', testemunha: 'Beltrana' })).body?.erro?.codigo === 'CANAL_ELETRONICO');
+  check('prescrição com o consentimento ainda sem assinatura → 422', /precisa estar assinado/.test((await pres()).body?.erro?.mensagem ?? ''));
+  const tok = String(c1.body?.link).split('/assinar/')[1];
+  const pg = (campos: Record<string, string>) => fetch(`${BASE}/assinar/${tok}`, { method: 'POST', redirect: 'manual', body: new URLSearchParams(campos).toString(),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'E2E-TCQ/1.0' } });
+  const conf = await (await pg({ etapa: 'conferir', nascimento: '1970-01-01' })).text();
+  const tk = conf.match(/name="ticket" value="([^"]+)"/)?.[1] ?? '';
+  const asn = await pg({ etapa: 'assinar', ticket: tk, nome: 'Paciente Teste 5201', vinculo: 'titular', aceito: 'sim' });
+  const c1v = (await call('recepcao', 'GET', `/api/v1/chemo-consents/${c1.body?.id}`)).body;
+  check('o paciente lê o termo no link e assina: consentimento assinado (canal link)', conf.includes('Lesão do coração') && asn.status === 200 && c1v?.situacao === 'assinado'
+    && c1v.assinatura?.canal === 'link' && c1v.assinatura.nome === 'Paciente Teste 5201', c1v?.situacao);
+  const p1 = await pres();
+  check('assinado: prescreve o 1º ciclo; cancelar o assinado → 409', p1.status === 201
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c1.body?.id}/cancel`, { motivo: 'Emitido por engano' })).body?.erro?.codigo === 'CONSENTIMENTO_ASSINADO', p1.body?.erro);
+  await call('farmacia', 'POST', `/api/v1/chemo/prescriptions/${p1.body?.id}/validate`, {});
+  const rv = await call('recepcao', 'POST', `/api/v1/chemo-consents/${c1.body?.id}/revoke`, { motivo: 'Paciente desistiu do tratamento após conversar com a família' });
+  check('revogado: situação e motivo', rv.body?.situacao === 'revogado' && rv.body.revogacao?.motivo?.includes('desistiu'), rv.body?.erro);
+  // 2º ciclo, outro atendimento: revogado impede mesmo com o tratamento iniciado
+  const sl2 = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', telefone: newPatient(5201).telefone, data_inicio: weekday(26), data_fim: weekday(32), limite: 3 })).body?.resultados?.[0];
+  const ag2 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl2?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(5201).cpf }, ciclo: 2, aceita_particular: true });
+  await call('recepcao', 'POST', '/api/v1/toxicity', { atendimento: ag2.body?.protocolo, medico_id: MED, ecog: 0, conduta: 'liberar' });
+  const p2 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { atendimento: ag2.body?.protocolo, profissional_id: MED, peso: 70, altura: 168, sexo: 'F', idade: 56 });
+  check('consentimento revogado impede o 2º ciclo → 422', ag2.status === 201 && p2.body?.erro?.codigo === 'CONSENTIMENTO_REVOGADO', [ag2.body?.erro, p2.body?.erro]);
+  // novo consentimento em papel depois da revogação
+  const c2 = await em({ canal: 'papel', intencao: 'paliativa' });
+  const imp = await fetch(`${BASE}/api/v1/chemo-consents/${c2.body?.id}/print`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }); const impH = await imp.text();
+  check('novo termo em papel; impressão com linhas de assinatura e testemunha, sem script', c2.status === 201 && c2.body.canal === 'papel' && !c2.body.link
+    && imp.status === 200 && impH.includes('Testemunha') && impH.includes(c2.body.codigo) && impH.includes('sem expectativa de cura') && !impH.includes('<script'), c2.body?.erro);
+  const ps = await call('recepcao', 'POST', `/api/v1/chemo-consents/${c2.body?.id}/paper-signature`, { nome: 'Paciente Teste 5201', vinculo: 'titular', testemunha: 'Enf. Joana Teste' });
+  check('assinatura em papel registrada com testemunha; papel de novo → 409', ps.body?.situacao === 'assinado' && ps.body.assinatura?.testemunha === 'Enf. Joana Teste'
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c2.body?.id}/paper-signature`, { nome: 'Outra', vinculo: 'titular', testemunha: 'Outra Teste' })).status === 409, ps.body?.erro);
+  check('com o novo assinado, o 2º ciclo prescreve', (await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { atendimento: ag2.body?.protocolo, profissional_id: MED, peso: 70, altura: 168, sexo: 'F', idade: 56 })).status === 201);
+  // pendente cancelado cancela o link de assinatura
+  const c3 = await em({ protocolo: 'PACLI_SEM' });
+  const cn = await call('recepcao', 'POST', `/api/v1/chemo-consents/${c3.body?.id}/cancel`, { motivo: 'Protocolo trocado pelo médico' });
+  const [sr] = await q1(`SELECT status FROM signature_requests WHERE id = $1`, [c3.body?.documento_assinatura?.id]);
+  check('pendente cancelado: o pedido de assinatura também; revogar o cancelado → 409', cn.body?.situacao === 'cancelado' && sr?.status === 'cancelado'
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c3.body?.id}/revoke`, { motivo: 'Teste de recusa' })).status === 409, [cn.body?.erro, sr]);
+  const ls = (await call('faturamento', 'GET', '/api/v1/chemo-consents')).body;
+  const hist = (await call('recepcao', 'GET', `/api/v1/chemo-consents/patient?prontuario=${PR}`)).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PR}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PR}&tipo=consentimento_qt`)).body?.eventos ?? [];
+  check('lista com resumo; histórico do paciente; prontuário e linha do tempo', ls?.resumo?.assinados >= 1 && ls.resumo.revogados_12m >= 1 && Array.isArray(ls.infusoes_sem_consentimento)
+    && hist?.consentimentos?.length === 3 && rec?.consentimentos_qt?.some((c: any) => c.codigo === c2.body.codigo && c.situacao === 'assinado')
+    && rec.consentimentos_qt.some((c: any) => c.situacao === 'revogado') && tl.length === 3, [ls?.resumo, hist?.consentimentos?.length, rec?.consentimentos_qt, tl.length]);
+  const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE chemo_consents SET content = content || ' alterado' WHERE id = '${c2.body.id}'`, `UPDATE chemo_consents SET revoked_at = NULL, revoked_by = NULL, revoke_reason = NULL WHERE id = '${c1.body.id}'`,
+                       `UPDATE chemo_consents SET paper_signer_name = 'Outro nome' WHERE id = '${c2.body.id}'`]) {
+      await c.query('SAVEPOINT s'); try { await c.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await c.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await c.query('ROLLBACK'); c.release(); } })();
+  check('o banco trava o texto, a revogação e a assinatura em papel', trava.every((x) => x.includes('não pode ser alterado')), trava);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'chemo_consent'`)).map((e: any) => e.action);
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await c.query(`SELECT count(*) AS n FROM chemo_consents`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (emissão, papel, revogação, cancelamento) e isolamento (RLS)', ['emissao', 'assinatura_papel', 'revogacao', 'cancelamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+/** Seção do rastreamento oncológico (ADR-123), fora de main() pelo mesmo motivo. */
+async function secaoRastreamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  const mes = (d: string, m: number) => { const [a, mm, dd] = d.split('-').map(Number); const x = new Date(Date.UTC(a, mm - 1 + m, 1));
+    return new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), Math.min(dd, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()))).toISOString().slice(0, 10); };
+  section('98zzp. Rastreamento oncológico: faixa e público, classificação e próxima data, alterado com encaminhamento, convocação e cobertura');
+  const pac = async (n: number, nasc: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(n), nome: `Paciente Rastreio ${n}`, data_nascimento: nasc });
+    return (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [r.body?.id]))[0]?.medical_record as string;
+  };
+  const PA = await pac(5301, '1970-03-10'), PB = await pac(5302, '1995-06-01'), PC = await pac(5303, '1940-01-01'), PD = await pac(5304, '1968-08-08');
+  const ins = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/screening/participants', b);
+  check('faturamento não inscreve → 403; mama aos 31 → 422; mama sem confirmar mulher → 422; colorretal aos 86 → 422',
+    (await ins({ prontuario: PA, programa: 'mama', sexo: 'F' }, 'faturamento')).status === 403
+    && (await ins({ prontuario: PB, programa: 'mama', sexo: 'F' })).body?.erro?.codigo === 'FORA_DA_FAIXA'
+    && (await ins({ prontuario: PA, programa: 'mama', sexo: 'M' })).body?.erro?.codigo === 'FORA_DO_PUBLICO'
+    && (await ins({ prontuario: PC, programa: 'colorretal' })).body?.erro?.codigo === 'FORA_DA_FAIXA');
+  const cand = (await call('faturamento', 'GET', '/api/v1/screening/candidates?programa=mama')).body;
+  const mA = await ins({ prontuario: PA, programa: 'mama', sexo: 'F' }), cB = await ins({ prontuario: PB, programa: 'colo', sexo: 'F' });
+  const rA = await ins({ prontuario: PA, programa: 'colorretal' }), mD = await ins({ prontuario: PD, programa: 'mama', sexo: 'F' });
+  check('candidatos pela idade; inscrições nunca rastreadas; inscrever de novo → 409', cand?.candidatos?.some((p: any) => p.prontuario === PA) && !cand.candidatos.some((p: any) => p.prontuario === PB)
+    && [mA, cB, rA, mD].every((x) => x.status === 201 && x.body.situacao === 'nunca_rastreado') && (await ins({ prontuario: PA, programa: 'mama', sexo: 'F' })).body?.erro?.codigo === 'JA_INSCRITO',
+    [mA.body?.erro, cB.body?.erro, rA.body?.erro, mD.body?.erro]);
+  const ex = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/screening/participants/${id}/exams`, b);
+  check('classificação de outro programa → 422; data futura → 422', (await ex(mA.body?.id, { data: hj, classificacao: 'hsil' })).body?.erro?.codigo === 'CLASSIFICACAO_INVALIDA'
+    && (await ex(mA.body?.id, { data: addD(hj, 1), classificacao: 'birads_1' })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const e1 = await ex(mA.body?.id, { data: addD(hj, -800), classificacao: 'birads_2' });
+  check('mamografia BI-RADS 2 há 800 dias: próxima em 24 meses, atrasada', e1.status === 201 && e1.body.proxima === mes(addD(hj, -800), 24) && e1.body.situacao === 'atrasado' && e1.body.dias_atraso > 0, e1.body);
+  const e2 = await ex(mA.body?.id, { data: addD(hj, -10), classificacao: 'birads_3' });
+  check('BI-RADS 3: controle em 6 meses, em dia', e2.body?.exames?.[0]?.desfecho === 'controle' && e2.body.proxima === mes(addD(hj, -10), 6) && e2.body.situacao === 'em_dia', e2.body?.exames?.[0]);
+  const c1 = await ex(cB.body?.id, { data: addD(hj, -400), classificacao: 'negativo' });
+  const c2 = await ex(cB.body?.id, { data: addD(hj, -30), classificacao: 'negativo' });
+  check('colo: 1º negativo → 12 meses; 2º negativo seguido → 3 anos', c1.body?.exames?.[0]?.proxima === mes(addD(hj, -400), 12) && c2.body?.proxima === mes(addD(hj, -30), 36) && c2.body.situacao === 'em_dia',
+    [c1.body?.exames?.[0]?.proxima, c2.body?.proxima]);
+  const p1 = await ex(rA.body?.id, { data: addD(hj, -20), classificacao: 'positivo' });
+  const exP = p1.body?.exames?.[0]?.id;
+  check('sangue oculto positivo: alterado sem encaminhamento, sem próxima data', p1.body?.situacao === 'alterado_sem_encaminhamento' && p1.body.proxima === null && p1.body.exames[0].desfecho === 'alterado', p1.body);
+  check('resultado sem encaminhamento → 422; encaminhar exame normal → 422', (await call('recepcao', 'POST', `/api/v1/screening/exams/${exP}/resolve`, { desfecho: 'benigno' })).body?.erro?.codigo === 'SEM_ENCAMINHAMENTO'
+    && (await call('recepcao', 'POST', `/api/v1/screening/exams/${c2.body?.exames?.[0]?.id}/refer`, { encaminhado_para: 'Ginecologia' })).body?.erro?.codigo === 'EXAME_NAO_ALTERADO');
+  const en = await call('recepcao', 'POST', `/api/v1/screening/exams/${exP}/refer`, { encaminhado_para: 'Colonoscopia - Gastroenterologia' });
+  check('encaminhado: em investigação; encaminhar de novo → 409', en.body?.situacao === 'em_investigacao'
+    && (await call('recepcao', 'POST', `/api/v1/screening/exams/${exP}/refer`, { encaminhado_para: 'Outro serviço' })).status === 409, en.body?.erro);
+  const rs = await call('recepcao', 'POST', `/api/v1/screening/exams/${exP}/resolve`, { desfecho: 'cancer_confirmado', observacao: 'Adenocarcinoma de sigmoide na colonoscopia' });
+  check('câncer confirmado encerra a inscrição; exame em inscrição encerrada → 409', rs.body?.situacao === 'encerrado' && rs.body.encerramento?.motivo === 'diagnostico_cancer'
+    && (await ex(rA.body?.id, { data: hj, classificacao: 'negativo' })).status === 409, rs.body?.erro ?? rs.body?.encerramento);
+  // convocação: D nunca rastreada; A (mama) em dia; oposição de B não importa (em dia)
+  await call('recepcao', 'POST', `/api/v1/privacy/patients/${PD}/consents`, { finalidade: 'whatsapp_nao_essencial', concedido: true, canal: 'telefone' });
+  const cv = await call('recepcao', 'POST', '/api/v1/screening/invitations', { programa: 'mama' });
+  const [ev] = await q1(`SELECT payload FROM webhook_outbox WHERE event_type = 'screening.invitation' ORDER BY id DESC LIMIT 1`);
+  const cv2 = await call('recepcao', 'POST', '/api/v1/screening/invitations', { programa: 'mama' });
+  check('convocação: só a nunca rastreada, com a mensagem sem resultado; de novo em 30 dias fica de fora; farmácia não convoca → 403', cv.body?.convidados === 1
+    && ev?.payload?.paciente?.prontuario === PD && ev.payload.rastreamento.etapa === 'primeiro' && /Mamografia/.test(ev.payload.mensagem_whatsapp) && !/BI-RADS/.test(ev.payload.mensagem_whatsapp)
+    && cv2.body?.convidados === 0 && cv2.body.convidados_recentemente === 1 && (await call('farmacia', 'POST', '/api/v1/screening/invitations', {})).status === 403, [cv.body, ev?.payload?.rastreamento]);
+  await call('recepcao', 'POST', `/api/v1/privacy/patients/${PB}/consents`, { finalidade: 'whatsapp_nao_essencial', concedido: false, canal: 'telefone', observacao: 'Não quer mensagens' });
+  const cB2 = await ins({ prontuario: PB, programa: 'colo', sexo: 'F' });
+  const ls = (await call('faturamento', 'GET', '/api/v1/screening')).body;
+  const pm = ls?.programas?.find((p: any) => p.programa === 'mama'), pc = ls?.programas?.find((p: any) => p.programa === 'colorretal');
+  check('painel por programa: cobertura, nunca rastreados e câncer em 12 meses', pm?.ativos === 2 && pm.em_dia === 1 && pm.nunca_rastreados === 1 && pm.cobertura_pct === 50
+    && pc?.ativos === 0 && pc.canceres_12m === 1 && pc.alterados_12m === 1 && cB2.body?.erro?.codigo === 'JA_INSCRITO', ls?.programas);
+  const enc = await call('recepcao', 'POST', `/api/v1/screening/participants/${mD.body?.id}/close`, { motivo: 'transferencia', observacao: 'Acompanha no posto de saúde' });
+  const hist = (await call('recepcao', 'GET', `/api/v1/screening/patient?prontuario=${PA}`)).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=rastreamento`)).body?.eventos ?? [];
+  check('encerramento manual; histórico do paciente; prontuário com a inscrição ativa; linha do tempo', enc.body?.situacao === 'encerrado' && hist?.inscricoes?.length === 2
+    && rec?.rastreamento?.length === 1 && rec.rastreamento[0].programa === 'mama' && rec.rastreamento[0].situacao === 'em_dia' && tl.length === 3, [enc.body?.erro, hist?.inscricoes?.length, rec?.rastreamento, tl.length]);
+  const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE screening_exams SET classification = 'birads_1' WHERE id = '${e2.body.exames[0].id}'`, `UPDATE screening_exams SET resolution = 'benigno' WHERE id = '${exP}'`,
+                       `UPDATE screening_participants SET status = 'ativo', closed_at = NULL, closed_by = NULL, close_reason = NULL WHERE id = '${mD.body.id}'`]) {
+      await c.query('SAVEPOINT s'); try { await c.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await c.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await c.query('ROLLBACK'); c.release(); } })();
+  check('o banco trava o exame, o resultado da investigação e a inscrição encerrada', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity LIKE 'screening%'`)).map((e: any) => e.action);
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await c.query(`SELECT (SELECT count(*) FROM screening_participants) + (SELECT count(*) FROM screening_exams) + (SELECT count(*) FROM screening_invitations) AS n`);
+    await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (inscrição, exame, encaminhamento, investigação, encerramento, convocação) e isolamento (RLS)',
+    ['inscricao', 'exame', 'encaminhamento', 'investigacao', 'encerramento', 'convocacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+/** Seção dos biomarcadores tumorais (ADR-124), fora de main() pelo mesmo motivo. */
+async function secaoBiomarcadores(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzq. Biomarcadores tumorais: interpretação (RE, HER2, PD-L1, MSI, mutações), origem, terapias-alvo, alerta na prescrição e invalidação');
+  const pA = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5401), nome: 'Paciente Biomarcador A' });
+  const pB = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(5402), nome: 'Paciente Biomarcador B' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pA.body?.id), PB = await pr(pB.body?.id);
+  const ago = new Date(Date.now() - 120 * 60_000).toISOString();
+  const ap = await call('recepcao', 'POST', '/api/v1/pathology', { material: 'biopsia', topografia: 'Mama direita', lateralidade: 'direita', laboratorio: 'Lab. Patologia Central',
+    paciente_cpf: newPatient(5401).cpf, coletado_em: ago, fixacao_em: ago });
+  await call('recepcao', 'POST', `/api/v1/pathology/${ap.body?.id}/send`, {});
+  const apB = await call('recepcao', 'POST', '/api/v1/pathology', { material: 'biopsia', topografia: 'Pulmão', lateralidade: 'direita', laboratorio: 'Lab. Patologia Central',
+    paciente_cpf: newPatient(5402).cpf, coletado_em: ago, fixacao_em: ago });
+  const reg = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/biomarkers',
+    { prontuario: PA, metodo: 'ihq', data_amostra: addD(hj, -5), sitio: 'Mama direita', amostra: 'primario', laudo_ap: ap.body?.codigo, ...b });
+  check('laudo AP ainda não laudado → 422', ap.status === 201 && (await reg({ biomarcador: 're', resultado: { percentual: 90 } })).body?.erro?.codigo === 'LAUDO_PENDENTE', ap.body?.erro);
+  await call('recepcao', 'POST', `/api/v1/pathology/${ap.body?.id}/result`, { data_laudo: hj, numero_laudo: 'LP-26-9001', diagnostico: 'Carcinoma invasivo de mama', maligno: true, cid10: 'C50.9' });
+  check('faturamento não registra → 403; sem origem → 422; laudo de outro paciente → 422; biomarcador desconhecido → 422; percentual faltando → 422',
+    (await reg({ biomarcador: 're', resultado: { percentual: 90 } }, 'faturamento')).status === 403
+    && (await reg({ biomarcador: 're', resultado: { percentual: 90 }, laudo_ap: undefined })).body?.erro?.codigo === 'ORIGEM_INVALIDA'
+    && (await reg({ biomarcador: 're', resultado: { percentual: 90 }, prontuario: PB })).body?.erro?.codigo === 'LAUDO_DE_OUTRO_PACIENTE'
+    && (await reg({ biomarcador: 'xyz', resultado: {} })).body?.erro?.codigo === 'BIOMARCADOR_INVALIDO'
+    && (await reg({ biomarcador: 're', resultado: { escore: 3 } })).body?.erro?.codigo === 'RESULTADO_INVALIDO');
+  const re = await reg({ biomarcador: 're', resultado: { percentual: 5 } });
+  const h2a = await reg({ biomarcador: 'her2', resultado: { ihq: '2+' } });
+  const h2b = await reg({ biomarcador: 'her2', metodo: 'ish', resultado: { ihq: '2+', ish: 'nao_amplificado' } });
+  const ki = await reg({ biomarcador: 'ki67', resultado: { percentual: 30 } });
+  check('RE 5% positivo baixo; HER2 2+ sem ISH inconclusivo; com ISH não amplificado = HER2-low; Ki-67 alto; origem no laudo', re.body?.status === 'positivo' && re.body.interpretacao === 'Positivo (5%), baixo'
+    && h2a.body?.status === 'inconclusivo' && h2b.body?.interpretacao?.startsWith('HER2-low') && ki.body?.interpretacao === 'Ki-67 30% (alto)' && re.body.origem === `Laudo ${ap.body?.codigo}`,
+    [re.body, h2a.body?.interpretacao, h2b.body?.interpretacao, ki.body?.interpretacao]);
+  const regB = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/biomarkers',
+    { prontuario: PB, metodo: 'ngs', data_amostra: addD(hj, -3), sitio: 'Pulmão', amostra: 'metastase', laboratorio: 'Genômica Externa', ...b });
+  const eg = await regB({ biomarcador: 'egfr', resultado: { achado: 'detectada', variante: 'L858R' } });
+  const kr = await regB({ biomarcador: 'kras', resultado: { achado: 'detectada', variante: 'G12C' } });
+  const pd = await regB({ biomarcador: 'pdl1_tps', metodo: 'ihq', resultado: { percentual: 60 } });
+  const ms = await regB({ biomarcador: 'msi', metodo: 'pcr', resultado: { categoria: 'msi_h' } });
+  check('laboratório externo; EGFR L858R, KRAS G12C, PD-L1 TPS 60% alto, MSI-H; categoria inválida → 422', eg.body?.interpretacao === 'Detectada (L858R)' && eg.body.origem === 'Genômica Externa'
+    && kr.body?.status === 'positivo' && pd.body?.interpretacao === 'Alto (TPS 60%)' && ms.body?.status === 'positivo' && apB.status === 201
+    && (await regB({ biomarcador: 'mmr', resultado: { categoria: 'msi_h' } })).body?.erro?.codigo === 'RESULTADO_INVALIDO', [eg.body, kr.body?.erro, pd.body?.interpretacao, ms.body?.erro]);
+  const vA = (await call('recepcao', 'GET', `/api/v1/biomarkers/patient?prontuario=${PA}`)).body;
+  const vB = (await call('recepcao', 'GET', `/api/v1/biomarkers/patient?prontuario=${PB}`)).body;
+  const tem = (xs: any[], re2: RegExp) => (xs ?? []).some((x: any) => re2.test(x.terapia));
+  check('vigente é o último HER2; alvos: hormonioterapia e T-DXd (A); EGFR, KRAS G12C, imunoterapia e anti-EGFR contraindicado (B)', vA?.vigentes?.length === 3
+    && vA.vigentes.find((v: any) => v.biomarcador === 'her2')?.id === h2b.body?.id && tem(vA.alvos.elegiveis, /Hormonioterapia/) && tem(vA.alvos.elegiveis, /deruxtecana/)
+    && !tem(vA.alvos.elegiveis, /^Anti-HER2/) && tem(vB?.alvos?.elegiveis, /EGFR/) && tem(vB.alvos.elegiveis, /G12C/) && tem(vB.alvos.elegiveis, /pembrolizumabe/)
+    && tem(vB.alvos.contraindicadas, /cetuximabe/), [vA?.alvos, vB?.alvos]);
+  // alerta na prescrição: protocolo com trastuzumabe para paciente sem HER2 positivo
+  const prots = (await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? [];
+  const pac = prots.find((p: any) => p.codigo === 'PACLI_SEM');
+  const tz = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Trastuzumabe', dose: 6, unidade: 'mg/kg', infusao: 'SF 0,9% 250 mL em 90 min' });
+  const sl = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'PACLI_SEM', cpf: newPatient(5402).cpf, data_inicio: weekday(6), data_fim: weekday(12), limite: 3 })).body?.resultados?.[0];
+  const agB = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(5402).cpf }, ciclo: 1, aceita_particular: true });
+  const calc = await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: agB.body?.protocolo, peso: 70, altura: 170, sexo: 'M', idade: 60, creatinina: 1 });
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${tz.body?.id}`, { ativo: false });
+  check('prescrição de QT avisa trastuzumabe sem HER2 registrado', tz.status === 201 && agB.status === 201 && (calc.body?.alertas ?? []).some((a: string) => /Trastuzumabe: sem HER2 registrado/.test(a)),
+    [tz.body?.erro, agB.body?.erro, calc.body?.alertas ?? calc.body?.erro]);
+  const inv = await call('recepcao', 'POST', `/api/v1/biomarkers/${h2b.body?.id}/invalidate`, { motivo: 'ISH digitada no exame errado' });
+  const vA2 = (await call('recepcao', 'GET', `/api/v1/biomarkers/patient?prontuario=${PA}`)).body;
+  check('invalidado: volta o HER2 anterior (inconclusivo), sem T-DXd; invalidar de novo → 409', inv.body?.invalidacao?.motivo?.includes('ISH')
+    && vA2?.vigentes?.find((v: any) => v.biomarcador === 'her2')?.id === h2a.body?.id && !tem(vA2.alvos.elegiveis, /deruxtecana/)
+    && (await call('recepcao', 'POST', `/api/v1/biomarkers/${h2b.body?.id}/invalidate`, { motivo: 'Outra vez' })).status === 409, vA2?.vigentes);
+  const ls = (await call('faturamento', 'GET', '/api/v1/biomarkers')).body;
+  const cat = (await call('faturamento', 'GET', '/api/v1/biomarkers/catalog')).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PB}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=biomarcador`)).body?.eventos ?? [];
+  check('lista e positividade (sem os invalidados); catálogo; prontuário com vigentes e alvos; linha do tempo', ls?.recentes?.length >= 8 && ls.por_biomarcador_12m.find((i: any) => i.biomarcador === 'her2')?.testes === 1
+    && cat?.biomarcadores?.length === 18 && rec?.biomarcadores?.vigentes?.length === 4 && rec.biomarcadores.contraindicadas.length === 1 && tl.length === 4,
+    [ls?.por_biomarcador_12m, cat?.biomarcadores?.length, rec?.biomarcadores, tl.length]);
+  const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE tumor_biomarkers SET status = 'negativo' WHERE id = '${re.body.id}'`, `UPDATE tumor_biomarkers SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${h2b.body.id}'`]) {
+      await c.query('SAVEPOINT s'); try { await c.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await c.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await c.query('ROLLBACK'); c.release(); } })();
+  check('o banco trava o registro e a invalidação', trava.every((x) => x.includes('não pode ser alterado')), trava);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'tumor_biomarker'`)).map((e: any) => e.action);
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await c.query(`SELECT count(*) AS n FROM tumor_biomarkers`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (registro, invalidação) e isolamento (RLS)', aud.includes('registro') && aud.includes('invalidacao') && rls === 0, { aud, rls });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
