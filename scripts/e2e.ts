@@ -45,7 +45,9 @@ const section = (t: string) => console.log(`\n▶ ${t}`);
 
 /** Próximo dia útil a partir de hoje + n dias (YYYY-MM-DD). */
 function weekday(n: number, wanted?: number[]): string {
-  const d = new Date(Date.now() + n * 86_400_000);
+  // a data de hoje no fuso do hospital (como today()), para não virar o dia entre 21h e 0h
+  const d = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
   while ([0, 6].includes(d.getUTCDay()) || (wanted && !wanted.includes(d.getUTCDay()))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
