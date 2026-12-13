@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7746,6 +7746,70 @@ $('#naNovo').onclick = run(async () => {
   toast(`Navegação ${c.codigo} aberta`); loadNavigation(); naDetalhe(c.id);
 });
 
+// ------------------------------------------------------------------ oncofertilidade (ADR-119)
+const FE_RISCO = [['alto', 'Alto'], ['intermediario', 'Intermediário'], ['baixo', 'Baixo'], ['desconhecido', 'Desconhecido']];
+const FE_MET = { feminino: [['criopreservacao_oocitos', 'Congelamento de óvulos'], ['criopreservacao_embrioes', 'Congelamento de embriões'], ['tecido_ovariano', 'Congelamento de tecido ovariano'],
+  ['supressao_gnrh', 'Supressão ovariana com análogo de GnRH'], ['transposicao_ovariana', 'Transposição ovariana']],
+  masculino: [['criopreservacao_semen', 'Congelamento de sêmen'], ['tecido_testicular', 'Congelamento de tecido testicular']] };
+const fePode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const feAcoes = (f) => !fePode() ? '' : f.situacao === 'pendente' ? `<button class="sm" data-fe-ac="${f.id}">Aconselhar</button>`
+  : f.situacao === 'aconselhado' ? `<button class="sm" data-fe-enc="${f.id}">Encaminhar</button>`
+  : f.situacao === 'encaminhado' ? `<button class="sm" data-fe-pre="${f.id}" data-sexo="${f.sexo}">Preservação feita</button> <button class="sm" data-fe-nao="${f.id}">Não realizada</button>` : '';
+const feTabela = (lista) => table([
+  ['Paciente', (f) => `${esc(f.paciente.nome)}<div class="sub">${esc(f.paciente.prontuario)} · ${esc(f.codigo)} · ${esc(f.sexo)}, ${f.idade} anos</div>`],
+  ['Tratamento', (f) => `${esc(f.plano)}<div class="sub">risco ${esc(mrNome(FE_RISCO, f.risco))}${f.inicio_tratamento ? ` · início ${diaBR(f.inicio_tratamento)}` : ''}</div>`],
+  ['Situação', (f) => `${esc(f.situacao_nome)}${f.preservacao ? `<div class="sub">${esc(f.preservacao.nome)} em ${diaBR(f.preservacao.data)}</div>` : ''}${f.encaminhamento && !f.preservacao ? `<div class="sub">${esc(f.encaminhamento.servico)}</div>` : ''}`
+    + f.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('') + f.avisos.map((a) => `<div class="sub" style="color:#b45309">${esc(a)}</div>`).join('')],
+  ['', feAcoes],
+], lista);
+function feLigar(sel) {
+  const depois = () => { loadFertility(); if ($('#feBusca').value.trim()) fePaciente(); };
+  document.querySelectorAll(`${sel} [data-fe-ac]`).forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Aconselhamento de fertilidade', '', [{ name: 'data', label: 'Data', type: 'date', value: today() },
+      { name: 'profissional_id', label: 'Profissional', options: (state.catalog?.profissionais ?? []).filter((p) => ['medico', 'enfermeiro', 'psicologo'].includes(p.categoria)).map((p) => [p.id, p.nome]) },
+      { name: 'decisao', label: 'Decisão', options: [['deseja_preservar', 'Deseja preservar'], ['nao_deseja', 'Não deseja']] }, { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (f) { await api('POST', `/fertility/${b.dataset.feAc}/counseling`, { ...f, observacao: f.observacao || undefined }); toast('Aconselhamento registrado'); depois(); }
+  }));
+  document.querySelectorAll(`${sel} [data-fe-enc]`).forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Encaminhar ao serviço de reprodução', '', [{ name: 'servico', label: 'Serviço', required: true }, { name: 'data', label: 'Data', type: 'date', value: today() }]);
+    if (f) { await api('POST', `/fertility/${b.dataset.feEnc}/refer`, f); toast('Encaminhado'); depois(); }
+  }));
+  document.querySelectorAll(`${sel} [data-fe-pre]`).forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Preservação feita', '', [{ name: 'metodo', label: 'Método', options: FE_MET[b.dataset.sexo] }, { name: 'data', label: 'Data', type: 'date', value: today() }]);
+    if (f) { await api('POST', `/fertility/${b.dataset.fePre}/preservation`, f); toast('Preservação registrada'); depois(); }
+  }));
+  document.querySelectorAll(`${sel} [data-fe-nao]`).forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Preservação não realizada', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (f) { await api('POST', `/fertility/${b.dataset.feNao}/not-done`, f); toast('Registrado'); depois(); }
+  }));
+}
+const loadFertility = run(async () => {
+  const r = await api('GET', `/fertility?situacao=${$('#feSit').value}`), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
+  $('#feNovo').hidden = !fePode();
+  $('#feResumo').innerHTML = `<div><b>${r.contagem.abertos}</b><span>em andamento · ${r.contagem.com_alerta} com alerta</span></div>`
+    + `<div><b>${pc(k.aconselhado_antes_pct)}</b><span>aconselhados antes do tratamento (12 meses)</span></div><div><b>${pc(k.deseja_preservar_pct)}</b><span>desejam preservar · ${pc(k.preservado_pct)} preservaram</span></div>`;
+  $('#feList').innerHTML = r.casos.length ? feTabela(r.casos) : '<p class="muted">Nenhum aconselhamento em andamento.</p>';
+  feLigar('#feList');
+});
+const fePaciente = run(async () => {
+  const pr = $('#feBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/fertility/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#fePaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} · ${esc(r.paciente.prontuario)}</h3>${r.aconselhamentos.length ? feTabela(r.aconselhamentos) : '<p class="muted small">Sem aconselhamento de fertilidade.</p>'}</div>`;
+  feLigar('#fePaciente');
+});
+$('#feRefresh').onclick = () => loadFertility();
+$('#feSit').onchange = () => loadFertility();
+$('#feVer').onclick = () => fePaciente();
+$('#feNovo').onclick = run(async () => {
+  const f = await ask('Novo aconselhamento de fertilidade', '<p class="small">Risco alto: alquilantes em dose alta (ciclofosfamida, bussulfano), radioterapia pélvica ou testicular, transplante. Intermediário: platina, antraciclina com ciclofosfamida em dose usual.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#feBusca').value.trim() }, { name: 'sexo', label: 'Sexo', options: [['feminino', 'Feminino'], ['masculino', 'Masculino']] },
+    { name: 'plano', label: 'Tratamento previsto', required: true }, { name: 'risco', label: 'Risco gonadotóxico', options: FE_RISCO },
+    { name: 'inicio_tratamento', label: 'Início previsto do tratamento', type: 'date' }]);
+  if (!f) return;
+  const r = await api('POST', '/fertility', { ...f, inicio_tratamento: f.inicio_tratamento || undefined });
+  toast(`Aconselhamento ${r.codigo} aberto`); $('#feBusca').value = f.prontuario; loadFertility(); fePaciente();
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8533,7 +8597,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -8546,7 +8610,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc(r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc(r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}${r.oncofertilidade?.alertas.length ? ` <span class="pp-alerg pp-moderada">${esc(r.oncofertilidade.alertas[0])}</span>` : r.oncofertilidade?.situacao === 'preservado' ? ` <span class="pp-alerg pp-leve">${esc(r.oncofertilidade.texto)}</span>` : ''}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([

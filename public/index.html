@@ -102,6 +102,7 @@
         <button data-tab="dor">Controle da dor</button>
         <button data-tab="distress">Distress psicossocial</button>
         <button data-tab="navegacao">Navegação</button>
+        <button data-tab="fertilidade">Oncofertilidade</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1727,6 +1728,20 @@
         <div id="naResumo" class="ld-resumo"></div>
         <div id="naList"></div>
         <div id="naDetalhe"></div>
+      </section>
+
+      <section id="tab-fertilidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="feBusca" placeholder="Prontuário">
+          <button id="feVer">Ver paciente</button>
+          <select id="feSit"><option value="abertos">Em andamento</option><option value="todos">Todos</option></select>
+          <button id="feRefresh">Atualizar</button>
+          <button id="feNovo" class="primary">Novo aconselhamento</button>
+        </div>
+        <p class="muted small">Antes de tratamento com risco à fertilidade (quimioterapia com alquilantes, radioterapia pélvica, cirurgia), em idade reprodutiva: aconselhar, encaminhar quem deseja preservar e registrar a preservação. Alerta com o tratamento a 14 dias sem aconselhamento.</p>
+        <div id="feResumo" class="ld-resumo"></div>
+        <div id="feList"></div>
+        <div id="fePaciente"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

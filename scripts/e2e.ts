@@ -8016,6 +8016,67 @@ async function main() {
       check('auditoria (abertura, marco, contato, barreira, resolução, encerramento) e isolamento (RLS)',
             ['abertura', 'marco', 'contato', 'barreira', 'resolucao', 'encerramento'].every((x) => naAud.includes(x)) && naRls === 0, { naAud, naRls });
     })();
+
+    await (async () => {
+      section('98zzl. Oncofertilidade: faixa etária, aconselhamento antes do tratamento, encaminhamento e preservação');
+      const hj = today(), ano = Number(hj.slice(0, 4));
+      await ptPac('Flávia Fértil Dias', null, 'FE-E2E-A', `${ano - 36}-01-01`);
+      await ptPac('Fábio Fértil Costa', null, 'FE-E2E-B', `${ano - 41}-02-20`);
+      await ptPac('Fátima Fértil Paz', null, 'FE-E2E-C', `${ano - 66}-03-30`);
+      await ptPac('Fernanda Fértil Rios', null, 'FE-E2E-D', `${ano - 29}-04-14`);
+      const MED = '30000000-0000-4000-8000-000000000001', FARM = '30000000-0000-4000-8000-000000000007';
+      const abre = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/fertility', { prontuario: 'FE-E2E-A', sexo: 'feminino', plano: 'AC-T (doxorrubicina e ciclofosfamida, depois paclitaxel)', risco: 'intermediario', ...b });
+      check('abertura: faturamento 403; mulher de 66 anos fora da faixa 422', (await abre({}, 'faturamento')).status === 403
+            && (await abre({ prontuario: 'FE-E2E-C' })).body?.erro?.codigo === 'FORA_DA_FAIXA');
+      const a = await abre({ risco: 'alto', inicio_tratamento: addD(hj, 10) });
+      check('aberto: 36 anos, pendente com alerta (tratamento em 10 dias); segundo em andamento 409', a.status === 201 && /^FER-\d{4}-\d{6}$/.test(a.body.codigo)
+            && a.body.idade === 36 && a.body.situacao === 'pendente' && a.body.alertas[0] === 'Aconselhar sobre fertilidade antes do tratamento (começa em 10 dia(s))'
+            && (await abre({})).body?.erro?.codigo === 'EM_ANDAMENTO', a.body);
+      const post = (rota: string, body: any, id = a.body.id) => call('recepcao', 'POST', `/api/v1/fertility/${id}/${rota}`, body);
+      const encAntes = await post('refer', { servico: 'Reprodução humana', data: hj });
+      const acFarm = await post('counseling', { data: hj, profissional_id: FARM, decisao: 'deseja_preservar' });
+      const acFut = await post('counseling', { data: addD(hj, 1), profissional_id: MED, decisao: 'deseja_preservar' });
+      const ac = await post('counseling', { data: hj, profissional_id: MED, decisao: 'deseja_preservar', observacao: 'Deseja engravidar no futuro' });
+      const enc = await post('refer', { servico: 'Clínica de reprodução humana', data: hj });
+      check('fluxo: encaminhar antes 409; farmacêutico não aconselha; data futura 422; aconselhada (alerta de encaminhar); encaminhada',
+            encAntes.body?.erro?.codigo === 'FORA_DE_ORDEM' && acFarm.body?.erro?.codigo === 'PROFISSIONAL_INVALIDO' && acFut.body?.erro?.codigo === 'DATA_INVALIDA'
+            && ac.body.situacao === 'aconselhado' && ac.body.alertas[0] === 'Deseja preservar: encaminhar ao serviço de reprodução' && enc.body.situacao === 'encaminhado'
+            && enc.body.alertas.length === 0, enc.body);
+      const semen = await post('preservation', { metodo: 'criopreservacao_semen', data: hj });
+      const pres = await post('preservation', { metodo: 'criopreservacao_oocitos', data: hj });
+      const depois = await post('not-done', { motivo: 'teste' });
+      check('preservação: método de outro sexo 422; óvulos congelados; encerrado 409', semen.body?.erro?.codigo === 'METODO_INVALIDO' && pres.body.situacao === 'preservado'
+            && pres.body.preservacao?.nome === 'Congelamento de óvulos' && pres.body.avisos.length === 0 && depois.body?.erro?.codigo === 'ENCERRADO');
+      const b = await abre({ prontuario: 'FE-E2E-B', sexo: 'masculino', plano: 'BEP (bleomicina, etoposídeo e cisplatina)', inicio_tratamento: addD(hj, -3) });
+      const bAc = await post('counseling', { data: hj, profissional_id: MED, decisao: 'nao_deseja', observacao: 'Já tem dois filhos' }, b.body.id);
+      const d = await abre({ prontuario: 'FE-E2E-D', plano: 'Radioterapia pélvica', risco: 'alto' });
+      await post('counseling', { data: hj, profissional_id: MED, decisao: 'deseja_preservar' }, d.body.id);
+      const dNaoAntes = await post('not-done', { motivo: 'Sem vaga' }, d.body.id);
+      await post('refer', { servico: 'Reprodução humana', data: hj }, d.body.id);
+      const dNao = await post('not-done', { motivo: 'Sem tempo antes da radioterapia' }, d.body.id);
+      check('tratamento já iniciado: alerta; não deseja encerra com o aviso de aconselhamento tardio; "não realizada" só depois do encaminhamento',
+            b.body.alertas[0] === 'Aconselhamento de fertilidade pendente: o tratamento já começou' && bAc.body.situacao === 'nao_deseja'
+            && bAc.body.avisos.includes('Aconselhamento depois do início do tratamento') && dNaoAntes.body?.erro?.codigo === 'FORA_DE_ORDEM'
+            && dNao.body.situacao === 'nao_realizado', { b: b.body.alertas, bAc: bAc.body.avisos });
+      const ab = (await call('faturamento', 'GET', '/api/v1/fertility')).body;
+      const tudo = (await call('faturamento', 'GET', '/api/v1/fertility?situacao=todos')).body;
+      check('fila só com os em andamento; indicadores (2 de 3 antes do tratamento, 2 de 3 desejam, 1 de 2 preservou)', !ab.casos.some((x: any) => x.paciente.prontuario.startsWith('FE-E2E'))
+            && tudo.indicadores.aconselhado_antes_pct === 67 && tudo.indicadores.deseja_preservar_pct === 67 && tudo.indicadores.preservado_pct === 50, tudo.indicadores);
+      const rec = (await call('recepcao', 'GET', '/api/v1/records?prontuario=FE-E2E-A')).body;
+      const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=FE-E2E-A&tipo=oncofertilidade')).body?.eventos ?? [];
+      const trava = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+        try { await cn.query(`UPDATE fertility_counselings SET method = 'tecido_ovariano' WHERE id = $1`, [a.body.id]); return 'alterou'; } catch (e: any) { return e.message as string; }
+      } finally { await cn.query('ROLLBACK'); cn.release(); } })();
+      check('prontuário com a preservação; linha do tempo; o banco trava o encerrado', rec.oncofertilidade?.texto === 'Fertilidade: Congelamento de óvulos'
+            && tl.length === 1 && trava.includes('encerrado não pode ser alterado'), { o: rec.oncofertilidade, trava });
+      const feAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'fertility_counseling'`)).map((e: any) => e.action);
+      const feRls = await (async () => { const cn = await pool.connect(); try { await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+        await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+        const r = await cn.query(`SELECT count(*) AS n FROM fertility_counselings`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
+      check('auditoria (abertura, aconselhamento, encaminhamento, preservação, não realizada) e isolamento (RLS)',
+            ['abertura', 'aconselhamento', 'encaminhamento', 'preservacao', 'nao_realizada'].every((x) => feAud.includes(x)) && feRls === 0, { feAud, feRls });
+    })();
   }
 
 

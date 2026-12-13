@@ -239,6 +239,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Risco de autolesão pede encaminhamento urgente e aparece no prontuário; indicadores de 30 dias. Ver ADR-117.
 - **Navegação do paciente:** caso por paciente da suspeita ao início do tratamento, com navegador(a), marcos em ordem, prazos de 30 dias (Lei 13.896/2019) e 60 dias (Lei 12.732/2012), contatos e barreiras até a resolução.
   - Alertas de prazo, barreira e contato atrasado; etapa no prontuário; indicadores de 12 meses. Ver ADR-118.
+- **Oncofertilidade:** aconselhamento sobre fertilidade antes de tratamento gonadotóxico em idade reprodutiva, com o risco, a decisão, o encaminhamento ao serviço de reprodução e a preservação (método conforme o sexo).
+  - Alerta com o tratamento a 14 dias sem aconselhamento; indicadores de 12 meses. Ver ADR-119.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

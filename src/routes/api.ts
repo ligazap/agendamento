@@ -76,6 +76,7 @@ import * as ogn from '../services/oncogenetica.js';
 import * as dor from '../services/dorOncologica.js';
 import * as dt from '../services/distress.js';
 import * as nav from '../services/navegacao.js';
+import * as fer from '../services/oncofertilidade.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2041,7 +2042,7 @@ api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
 // ---------------------------------------------------------------- distress psicossocial (ADR-117)
 const DT = ['recepcao', 'farmacia', 'admin'] as const;
 api.get('/distress', allow(...STAFF), h(async (req, res) => {
-  res.json(await tx(req, (db) => dt.fila(db)));
+  res.json(await tx(req, (db) => dt.fila(db, req.ctx)));
 }));
 api.get('/distress/patient', allow(...STAFF), h(async (req, res) => {
   const q = dt.pacienteSchema.parse(req.query);
@@ -2109,6 +2110,41 @@ api.post('/navigation/:id/close', allow(...NAV), h(async (req, res) => {
   const id = uuidParam(req);
   const b = nav.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => nav.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- oncofertilidade (ADR-119)
+const FER = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/fertility', allow(...STAFF), h(async (req, res) => {
+  const q = fer.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fer.listar(db, req.ctx, q)));
+}));
+api.get('/fertility/patient', allow(...STAFF), h(async (req, res) => {
+  const q = fer.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => fer.doPaciente(db, req.ctx, q)));
+}));
+api.post('/fertility', allow(...FER), h(async (req, res) => {
+  const b = fer.aberturaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fer.abrir(db, req.ctx, b)));
+}));
+api.post('/fertility/:id/counseling', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.aconselhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.aconselhar(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/refer', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.encaminhamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.encaminhar(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/preservation', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.preservacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.registrarPreservacao(db, req.ctx, id, b)));
+}));
+api.post('/fertility/:id/not-done', allow(...FER), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fer.naoRealizadaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fer.naoRealizada(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
