@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -363,6 +363,7 @@ $('#searchForm').onsubmit = run(async (ev) => {
       ${r.preparo ? `<details><summary>Preparo: ${esc(r.preparo.titulo)}</summary><pre class="wa">${esc(r.preparo.texto_whatsapp)}</pre></details>` : ''}
       ${r.sugestao ? `<div class="notice warn">${esc(r.sugestao)}</div>` : ''}
       ${r.politica_faltas?.bloqueado ? `<div class="notice warn">Paciente com ${r.politica_faltas.faltas} falta(s) em ${r.politica_faltas.dias} dias: bloqueado para o bot e o portal (a recepção marca normalmente).</div>` : ''}
+      ${(r.intervalos ?? []).map((j) => `<div class="notice ${j.modo === 'bloquear' ? 'err' : 'warn'}">Intervalo mínimo: ${esc(j.outro.procedimento)} (${esc(j.outro.protocolo)}) em ${cyQuando(j.outro.inicio)}: evite de ${cyQuando(j.evitar_de)} a ${cyQuando(j.evitar_ate)} · ${esc(j.motivo)}</div>`).join('')}
       ${(r.pre_requisitos ?? []).map((x) => `<div class="notice ${x.atendido ? 'ok' : x.regra.modo === 'bloquear' ? 'err' : 'warn'}">Pré-requisito: ${esc(x.exige.nome)} nos ${x.regra.dias} dia(s) anteriores · ${x.atendido ? `${esc(x.por.protocolo)} (${esc(x.por.status)})` : x.regra.modo === 'bloquear' ? 'pendente: só com dispensa justificada' : 'pendente'}</div>`).join('')}
       ${r.janela ? `<div class="notice info">Janela de agendamento: ${r.janela.antecedencia_min_horas ? `pelo menos ${r.janela.antecedencia_min_horas} h de antecedência` : ''}${r.janela.antecedencia_min_horas && r.janela.ate ? ' · ' : ''}${r.janela.ate ? `até ${diaBR(r.janela.ate)}` : ''}</div>` : ''}
       ${r.acessibilidade ? `<div class="notice info"><b>Acessibilidade:</b> ${r.acessibilidade.necessidades.map((n) => esc(n.nome)).join(', ')}${r.acessibilidade.observacoes ? ` · ${esc(r.acessibilidade.observacoes)}` : ''}</div>` : ''}
@@ -385,6 +386,9 @@ const book = run(async (res, slot) => {
   if (res.cobertura.exige_autorizacao) fields.push({ name: 'guia', label: 'Nº da guia (opcional)' }, { name: 'senha', label: 'Senha de autorização (se já liberada)' });
   if ((res.pre_requisitos ?? []).some((x) => !x.atendido && x.regra.modo === 'bloquear'))
     fields.push({ name: 'prerequisito_dispensa', label: 'Dispensa do pré-requisito (justificativa)', type: 'textarea', rows: 2, required: true });
+  const ini = new Date(slot.inicio);
+  if ((res.intervalos ?? []).some((j) => j.modo === 'bloquear' && ini > new Date(j.evitar_de) && ini < new Date(j.evitar_ate)))
+    fields.push({ name: 'intervalo_dispensa', label: 'Dispensa do intervalo mínimo (justificativa)', type: 'textarea', rows: 2, required: true });
   fields.push({ name: 'observacoes', label: 'Observações' });
   const r = await ask(`Agendar ${res.procedimento.nome}`, `<p><b>${esc(slot.inicio_local)}</b> · ${esc(slot.local.sala)}${slot.profissional ? ' · ' + esc(slot.profissional.nome) : ''}</p>`, fields);
   if (!r) return;
@@ -392,7 +396,8 @@ const book = run(async (res, slot) => {
   const body = { slot_token: slot.slot_token, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
                  convenio_id: f.get('convenio_id') || undefined, plano_id: f.get('plano_id') || undefined,
                  subtipo: r.subtipo || undefined, ciclo: r.ciclo ? Number(r.ciclo) : undefined, observacoes: r.observacoes || undefined,
-                 guia: r.guia ? { numero: r.guia, senha: r.senha || undefined } : undefined, prerequisito_dispensa: r.prerequisito_dispensa || undefined };
+                 guia: r.guia ? { numero: r.guia, senha: r.senha || undefined } : undefined, prerequisito_dispensa: r.prerequisito_dispensa || undefined,
+                 intervalo_dispensa: r.intervalo_dispensa || undefined };
   const out = await api('POST', '/appointments', body, { 'idempotency-key': crypto.randomUUID() });
   toast(`Agendado: ${out.protocolo}`); showAppointment(out);
 });
@@ -10343,6 +10348,132 @@ $('#kqRegra').onclick = run(async () => {
     { name: 'dias', label: 'Prazo após o laudo (dias)', type: 'number', required: true, value: '15' }]);
   if (!f) return;
   await api('POST', '/result-consults/rules', { exame_id: f.exame_id || null, consulta_id: f.consulta_id, dias: Number(f.dias) }); toast('Regra criada'); loadResultConsults();
+});
+
+// ------------------------------------------------------------------ pré-check-in (ADR-168)
+const KP_SIT = { ok: 'ok', pendente: 'com pendência', revisado: 'revisado', nao_feito: 'não feito' };
+const KP_BADGE = { ok: 'confirmado', pendente: 'pendente', revisado: 'realizado', nao_feito: 'agendado' };
+const loadPrechecks = run(async () => {
+  if (!$('#kpData').value) $('#kpData').value = new Date().toLocaleDateString('sv-SE');
+  const r = await api('GET', `/prechecks?data=${$('#kpData').value}`);
+  const c = r.contagem;
+  $('#kpResumo').innerHTML = `<div><b>${c.total}</b><span>atendimentos</span></div><div><b>${c.feitos}</b><span>com pré-check-in</span></div><div><b>${c.pendentes}</b><span>pendências a revisar</span></div><div><b>${c.nao_feitos}</b><span>sem pré-check-in</span></div>`;
+  const ok = (v) => (v ? '✔' : '✘');
+  $('#kpList').innerHTML = r.agendamentos.length ? table([['Horário', (x) => `${cyQuando(x.agendamento.inicio)}<div class="sub">${esc(x.agendamento.protocolo)}</div>`],
+    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`], ['Procedimento', (x) => esc(x.agendamento.procedimento)],
+    ['Pré-check-in', (x) => `${badge(KP_BADGE[x.situacao])} ${KP_SIT[x.situacao]}${x.pre_checkin ? `<div class="sub">${esc(x.pre_checkin.canal)} · dados ${ok(x.pre_checkin.dados_ok)} · convênio ${ok(x.pre_checkin.convenio_ok)} · documentos ${ok(x.pre_checkin.documentos_ok)}</div>` : ''}`],
+    ['Observação', (x) => esc(x.pre_checkin?.observacao ?? '') + (x.pre_checkin?.revisao ? `<div class="sub">Revisão: ${esc(x.pre_checkin.revisao.observacao)}</div>` : '')],
+    ['', (x) => (x.situacao === 'pendente' ? `<button class="sm" data-kp-rev="${x.pre_checkin.id}">Revisar</button>`
+      : x.situacao === 'nao_feito' && ['agendado', 'confirmado'].includes(x.agendamento.status) && new Date(x.agendamento.inicio) > new Date() ? `<button class="sm" data-kp-fazer="${x.agendamento.id}">Fazer por telefone</button>` : '')]], r.agendamentos)
+    : '<p class="muted">Nenhum atendimento na data.</p>';
+  document.querySelectorAll('#kpList [data-kp-rev]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Revisar a pendência do pré-check-in', '', [{ name: 'observacao', label: 'O que foi feito', required: true }]);
+    if (!f) return;
+    await api('POST', `/prechecks/${b.dataset.kpRev}/review`, f); toast('Pendência revisada'); loadPrechecks();
+  }));
+  document.querySelectorAll('#kpList [data-kp-fazer]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Pré-check-in por telefone', '', [{ name: 'ok', label: 'O paciente confirmou', type: 'checks', options: [['dados', 'Dados cadastrais'], ['convenio', 'Convênio e carteirinha'], ['documentos', 'Documentos']] },
+      { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/appointments/${b.dataset.kpFazer}/precheck`, { dados_ok: f.ok.includes('dados'), convenio_ok: f.ok.includes('convenio'), documentos_ok: f.ok.includes('documentos'),
+      observacao: f.observacao || undefined }, { 'idempotency-key': crypto.randomUUID() });
+    toast('Pré-check-in registrado'); loadPrechecks();
+  }));
+});
+$('#kpRefresh').onclick = () => loadPrechecks();
+$('#kpData').onchange = () => loadPrechecks();
+
+// ------------------------------------------------------------------ intervalo mínimo entre exames (ADR-169)
+const loadIntervals = run(async () => {
+  const r = await api('GET', '/procedure-intervals');
+  $('#kiResumo').innerHTML = `<div><b>${r.contagem.ativas}</b><span>regras ativas</span></div><div><b>${r.contagem.dispensas_30_dias}</b><span>dispensas em 30 dias</span></div>`;
+  $('#kiList').innerHTML = r.regras.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Outro', (x) => (x.repeticao ? '<i>o mesmo (repetição)</i>' : esc(x.outro.nome))],
+    ['Intervalo', (x) => `${x.horas} h`], ['Modo', (x) => badge(x.modo === 'bloquear' ? 'pendente' : 'agendado') + ' ' + x.modo], ['Motivo', (x) => esc(x.motivo)],
+    ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')], ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-ki-off="${x.id}">Desativar</button>` : '')]], r.regras)
+    : '<p class="muted">Nenhuma regra de intervalo.</p>';
+  document.querySelectorAll('#kiList [data-ki-off]').forEach((b) => b.onclick = run(async () => {
+    if (!confirm('Desativar a regra?')) return;
+    await api('POST', `/procedure-intervals/${b.dataset.kiOff}/deactivate`); toast('Regra desativada'); loadIntervals();
+  }));
+});
+$('#kiRefresh').onclick = () => loadIntervals();
+$('#kiNovo').onclick = run(async () => {
+  const cat = await fqCat();
+  const procs = cat.procedimentos.map((p) => [p.id, p.nome]);
+  const f = await ask('Nova regra de intervalo mínimo', '', [{ name: 'procedimento_id', label: 'Procedimento', options: procs },
+    { name: 'outro_procedimento_id', label: 'Outro procedimento (o mesmo = repetição)', options: procs }, { name: 'horas', label: 'Intervalo mínimo (horas)', type: 'number', required: true, value: '48' },
+    { name: 'modo', label: 'Modo', options: [['bloquear', 'Bloquear'], ['avisar', 'Só avisar']] }, { name: 'motivo', label: 'Motivo clínico', required: true }]);
+  if (!f) return;
+  await api('POST', '/procedure-intervals', { ...f, horas: Number(f.horas) }); toast('Regra criada'); loadIntervals();
+});
+
+// ------------------------------------------------------------------ saldo de sessões autorizadas (ADR-170)
+const KS_SIT = { ativa: 'agendado', esgotando: 'pendente', vencendo: 'pendente', esgotada: 'faltou', vencida: 'faltou', encerrada: 'cancelado' };
+const loadSessionAuths = run(async () => {
+  const b = $('#ksBusca').value.trim();
+  const r = await api('GET', `/session-authorizations?situacao=${$('#ksSituacao').value}${b ? `&busca=${encodeURIComponent(b)}` : ''}`);
+  const c = r.contagem;
+  $('#ksResumo').innerHTML = `<div><b>${c.ativas}</b><span>guias ativas</span></div><div><b>${c.esgotando}</b><span>esgotando (até 2)</span></div><div><b>${c.esgotadas}</b><span>esgotadas</span></div><div><b>${c.vencendo}</b><span>vencendo em 7 dias</span></div><div><b>${c.vencidas}</b><span>vencidas</span></div>`;
+  $('#ksList').innerHTML = r.guias.length ? table([['Guia', (x) => `${esc(x.guia)}<div class="sub">${esc(x.convenio.nome)}</div>`], ['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`],
+    ['Procedimento', (x) => esc(x.procedimento.nome)], ['Sessões', (x) => `${x.usadas}/${x.sessoes}<div class="sub">${x.realizadas} realizada(s) · restam ${x.restantes}</div>`],
+    ['Validade', (x) => `${diaBR(x.valida_de)} a ${diaBR(x.valida_ate)}`], ['Situação', (x) => `${badge(KS_SIT[x.situacao])} ${esc(x.situacao)}`],
+    ['', (x) => (x.ativa ? `<button class="sm" data-ks-close="${x.id}">Encerrar</button>` : '')]], r.guias)
+    : '<p class="muted">Nenhuma guia nesta situação.</p>';
+  document.querySelectorAll('#ksList [data-ks-close]').forEach((bt) => bt.onclick = run(async () => {
+    const f = await ask('Encerrar a guia', '<p class="small">Os agendamentos já marcados continuam; novos não usam mais esta guia.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/session-authorizations/${bt.dataset.ksClose}/close`, f); toast('Guia encerrada'); loadSessionAuths();
+  }));
+});
+$('#ksRefresh').onclick = () => loadSessionAuths();
+$('#ksSituacao').onchange = () => loadSessionAuths();
+$('#ksNovo').onclick = run(async () => {
+  const cat = await fqCat();
+  const f = await ask('Nova guia de sessões', '<p class="small">O convênio é o do cadastro do paciente.</p>', [{ name: 'prontuario', label: 'Prontuário do paciente', required: true },
+    { name: 'procedimento_id', label: 'Procedimento', options: cat.procedimentos.map((p) => [p.id, p.nome]) }, { name: 'guia', label: 'Número da guia', required: true },
+    { name: 'sessoes', label: 'Sessões autorizadas', type: 'number', required: true, value: '10' },
+    { name: 'valida_de', label: 'Válida de', type: 'date', value: new Date().toLocaleDateString('sv-SE') }, { name: 'valida_ate', label: 'Válida até', type: 'date', required: true }]);
+  if (!f) return;
+  await api('POST', '/session-authorizations', { ...f, sessoes: Number(f.sessoes), valida_de: f.valida_de || undefined }); toast('Guia cadastrada'); loadSessionAuths();
+});
+
+// ------------------------------------------------------------------ documentos exigidos (ADR-171)
+const KD_SIT = { completo: ['confirmado', 'completo'], faltando: ['faltou', 'faltando'], nao_conferido: ['agendado', 'não conferido'] };
+const loadDocChecks = run(async () => {
+  if (!$('#kdData').value) $('#kdData').value = new Date().toLocaleDateString('sv-SE');
+  const [r, d] = await Promise.all([api('GET', `/document-checks?data=${$('#kdData').value}`), api('GET', '/procedure-documents')]);
+  const c = r.contagem;
+  $('#kdResumo').innerHTML = `<div><b>${c.total}</b><span>atendimentos com documentos</span></div><div><b>${c.completos}</b><span>completos</span></div><div><b>${c.faltando}</b><span>com falta</span></div><div><b>${c.nao_conferidos}</b><span>não conferidos</span></div>`;
+  $('#kdList').innerHTML = r.agendamentos.length ? table([['Horário', (x) => `${cyQuando(x.agendamento.inicio)}<div class="sub">${esc(x.agendamento.protocolo)}</div>`],
+    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`], ['Procedimento', (x) => esc(x.agendamento.procedimento)],
+    ['Documentos', (x) => `${badge(KD_SIT[x.situacao][0])} ${KD_SIT[x.situacao][1]}${x.conferencia?.faltando.length ? `<div class="sub">Falta: ${x.conferencia.faltando.map((f) => esc(f.nome) + (f.obrigatorio ? '' : ' (recomendado)')).join(', ')}</div>` : ''}`],
+    ['', (x) => `<button class="sm" data-kd-conf="${x.agendamento.id}">Conferir</button>`]], r.agendamentos)
+    : '<p class="muted">Nenhum atendimento com documentos exigidos na data.</p>';
+  const ags = Object.fromEntries(r.agendamentos.map((x) => [x.agendamento.id, x]));
+  document.querySelectorAll('#kdList [data-kd-conf]').forEach((b) => b.onclick = run(async () => {
+    const x = ags[b.dataset.kdConf];
+    const f = await ask(`Documentos: ${x.paciente.nome}`, '', [{ name: 'entregues', label: 'Entregues', type: 'checks',
+      options: x.documentos.map((dd) => [dd.id, dd.nome + (dd.obrigatorio ? '' : ' (recomendado)')]), value: x.conferencia ? x.documentos.filter((dd) => x.conferencia.entregues.includes(dd.nome)).map((dd) => dd.id) : [] },
+      { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/appointments/${x.agendamento.id}/documents`, { entregues: f.entregues, observacao: f.observacao || undefined }); toast('Conferência registrada'); loadDocChecks();
+  }));
+  $('#kdDocs').innerHTML = d.documentos.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Documento', (x) => esc(x.nome)], ['Tipo', (x) => (x.obrigatorio ? 'obrigatório' : 'recomendado')],
+    ['Situação', (x) => badge(x.ativo ? 'ativo' : 'inativo')], ['', (x) => (x.ativo && xfAdmin() ? `<button class="sm" data-kd-off="${x.id}">Desativar</button>` : '')]], d.documentos)
+    : '<p class="muted">Nenhum documento exigido.</p>';
+  document.querySelectorAll('#kdDocs [data-kd-off]').forEach((b) => b.onclick = run(async () => {
+    if (!confirm('Desativar o documento?')) return;
+    await api('POST', `/procedure-documents/${b.dataset.kdOff}/deactivate`); toast('Documento desativado'); loadDocChecks();
+  }));
+});
+$('#kdRefresh').onclick = () => loadDocChecks();
+$('#kdData').onchange = () => loadDocChecks();
+$('#kdNovo').onclick = run(async () => {
+  const cat = await fqCat();
+  const f = await ask('Novo documento exigido', '', [{ name: 'procedimento_id', label: 'Procedimento', options: cat.procedimentos.map((p) => [p.id, p.nome]) },
+    { name: 'nome', label: 'Documento (ex.: Pedido médico)', required: true }, { name: 'tipo', label: 'Tipo', options: [['sim', 'Obrigatório'], ['nao', 'Recomendado']] }]);
+  if (!f) return;
+  await api('POST', '/procedure-documents', { procedimento_id: f.procedimento_id, nome: f.nome, obrigatorio: f.tipo === 'sim' }); toast('Documento criado'); loadDocChecks();
 });
 
 // ------------------------------------------------------------------ retorno programado (ADR-098)

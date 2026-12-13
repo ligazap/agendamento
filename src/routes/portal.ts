@@ -157,6 +157,9 @@ const csrfDe = (sessao: string) => createHash('sha256').update(`${sessao}:csrf`)
 
 const MSG: Record<string, [string, boolean]> = {
   confirmado: ['Presença confirmada. Obrigado!', false],
+  precheck: ['Pré-check-in feito. Até breve! Na chegada, apresente um documento com foto.', false],
+  PRECHECK_EXISTENTE: ['O pré-check-in deste agendamento já foi feito.', true],
+  PRECHECK_FORA_DO_PRAZO: ['O pré-check-in abre 72 horas antes do atendimento.', true],
   cancelado: ['Agendamento cancelado. Se quiser remarcar, fale com a recepção ou pelo WhatsApp.', false],
   consentimento: ['Preferência de privacidade registrada.', false],
   pedido: ['Pedido registrado. O hospital responde em até 15 dias.', false],
@@ -336,6 +339,11 @@ ${a.preparo ? `<details><summary>Preparo${a.preparo.jejum_horas ? ` · jejum de 
 <div class="pre">${esc(a.preparo.titulo ?? '')}${a.preparo.instrucoes ? `\n${esc(a.preparo.instrucoes)}` : ''}</div></details>` : ''}
 ${a.questionario === 'revisado' ? '<p class="muted">Questionário pré-consulta: conferido pela equipe.</p>'
   : a.pode_responder_questionario ? `<p><a href="/portal/questionario/${a.id}">${a.questionario === 'respondido' ? 'Questionário pré-consulta respondido: ver ou corrigir' : 'Responder o questionário pré-consulta (5 minutos)'}</a></p>` : ''}
+${a.pre_checkin_feito ? '<p class="muted">Pré-check-in feito.</p>' : a.pode_pre_checkin ? `<details><summary>Fazer o pré-check-in</summary>${f(`precheck/${a.id}`,
+  '<label><input type="checkbox" name="dados" value="sim"> Meus dados (nome, telefone, endereço) estão corretos</label>'
+  + '<label><input type="checkbox" name="convenio" value="sim"> Meu convênio e a carteirinha estão em dia</label>'
+  + '<label><input type="checkbox" name="documentos" value="sim"> Tenho os documentos pedidos</label>'
+  + '<label>Algo mudou? (opcional)</label><input type="text" name="observacao" maxlength="300"><button type="submit">Enviar o pré-check-in</button>')}</details>` : ''}
 <div class="linha">${a.pode_confirmar ? f(`confirmar/${a.id}`, '<button type="submit">Confirmar presença</button>') : ''}
 ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`, '<label>Motivo</label><input type="text" name="motivo" required minlength="3" maxlength="200"><button type="submit" class="perigo">Cancelar este agendamento</button>')}</details>` : ''}</div></div>`).join('')
     : '<div class="card muted">Nenhum agendamento futuro.</div>';
@@ -381,6 +389,7 @@ function acao(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => 
   }));
 }
 acao('/confirmar/:id', async (db, s, req) => { await portal.confirmar(db, s, String(req.params.id)); return 'confirmado'; });
+acao('/precheck/:id', async (db, s, req) => { await portal.preCheckin(db, s, String(req.params.id), portal.preCheckinSchema.parse(req.body)); return 'precheck'; });
 acao('/cancelar/:id', async (db, s, req) => { await portal.cancelar(db, s, String(req.params.id), portal.cancelarSchema.parse(req.body)); return 'cancelado'; });
 acao('/consentimento', async (db, s, req) => { await portal.consentir(db, s, portal.consentSchema.parse(req.body)); return 'consentimento'; });
 acao('/pedido', async (db, s, req) => { await portal.pedir(db, s, portal.pedidoSchema.parse(req.body)); return 'pedido'; });

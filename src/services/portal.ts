@@ -33,6 +33,7 @@ import { PORTAL_SQL as DISTRESS_SQL, portalDe as distressDe } from './distress.j
 import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './sobrevivencia.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
+import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
 
 export const LINK_DIAS = 7;
 export const SESSAO_MIN = 30;
@@ -50,6 +51,9 @@ export const listaLinksSchema = z.object({ prontuario: z.string().trim().min(1).
 export const revogarSchema = z.object({ motivo: z.string().trim().min(5).max(200) });
 export const nascimentoSchema = z.object({ nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 export const cancelarSchema = z.object({ motivo: z.string().trim().min(3).max(300) });
+const marcado = z.literal('sim').optional();
+export const preCheckinSchema = z.object({ dados: marcado, convenio: marcado, documentos: marcado,
+  observacao: z.string().trim().max(300).optional().transform((v) => v || undefined) });
 export const consentSchema = z.object({ finalidade: z.enum(Object.keys(lgpd.FINALIDADES) as [keyof typeof lgpd.FINALIDADES]), concedido: z.enum(['sim', 'nao']) });
 export const pedidoSchema = z.object({
   tipo: z.enum(Object.keys(lgpd.TIPOS) as [keyof typeof lgpd.TIPOS]),
@@ -229,7 +233,8 @@ export async function painel(db: Db, s: Sessao) {
     db.query(
       `SELECT a.id, a.protocol, a.type, a.status, a.start_at, a.end_at, pr.name AS procedimento, pf.name AS profissional, r.name AS sala,
               pp.title AS preparo_titulo, pp.instructions AS preparo, pp.fasting_hours, pp.requires_companion,
-              EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele
+              EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele,
+              EXISTS (SELECT 1 FROM prechecks pc WHERE pc.appointment_id = a.id) AS precheck_feito
          FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN preparos pp ON pp.id = pr.preparo_id
         WHERE a.patient_id = $1 AND a.status IN ('agendado','confirmado','em_atendimento') AND a.end_at > now()
@@ -308,6 +313,9 @@ export async function painel(db: Db, s: Sessao) {
       preparo: a.preparo || a.preparo_titulo ? { titulo: a.preparo_titulo, instrucoes: a.preparo, jejum_horas: a.fasting_hours, acompanhante: a.requires_companion } : null,
       questionario: (qst.get(a.id) ?? 'pendente') as 'pendente' | 'respondido' | 'revisado', pode_responder_questionario: podeResponderPeloPortal(a),
       pode_confirmar: a.status === 'agendado' && new Date(a.start_at).getTime() > agora,
+      pre_checkin_feito: !!a.precheck_feito,
+      pode_pre_checkin: !a.precheck_feito && ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() > agora
+        && new Date(a.start_at).getTime() - agora <= PRECHECK_HORAS * 3_600_000,
       pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= cancelMin * 3_600_000,
     })),
     cancelamento_ate_horas: cancelMin,
@@ -338,6 +346,12 @@ const titular = (s: Sessao) => (s.paciente.telefone ? { telefone: s.paciente.tel
 export async function confirmar(db: Db, s: Sessao, id: string) {
   await doPaciente(db, s, id);
   return confirmAppointment(db, s.ctx, id, titular(s));
+}
+
+export async function preCheckin(db: Db, s: Sessao, id: string, b: z.infer<typeof preCheckinSchema>) {
+  await doPaciente(db, s, id);
+  return registrarPreCheckin(db, s.ctx, id, { ...titular(s), dados_ok: b.dados === 'sim', convenio_ok: b.convenio === 'sim',
+    documentos_ok: b.documentos === 'sim', observacao: b.observacao });
 }
 
 export async function cancelar(db: Db, s: Sessao, id: string, b: z.infer<typeof cancelarSchema>) {

@@ -200,6 +200,9 @@ curl -s -X PATCH "$API/appointments/<id>/pharma-validation" -H "Authorization: B
 | Telefone de um responsável, sem o CPF | `POST` só com `telefone` | `409` `PACIENTE_AMBIGUO` → pedir o CPF do paciente e reenviar com `cpf` e `telefone` |
 | Limite de remarcações atingido | `PATCH .../reschedule` | `422` `LIMITE_REMARCACOES` → atendimento humano |
 | Motivo padronizado inativo | `PATCH .../cancel` com `motivo_id` | `422` `MOTIVO_INVALIDO` |
+| Exame a menos do intervalo mínimo de outro | `POST /appointments` | `422` `INTERVALO_MINIMO` → oferecer outro horário (a busca do bot já não oferece estes) |
+| Guia de sessões sem saldo ou vencida | `POST /appointments` | `422` `SESSOES_ESGOTADAS` ou `GUIA_VENCIDA` → atendimento humano |
+| Pré-check-in fora das 72 h ou repetido | `POST .../precheck` | `422` `PRECHECK_FORA_DO_PRAZO` ou `409` `PRECHECK_EXISTENTE` |
 
 Exemplo:
 ```json
