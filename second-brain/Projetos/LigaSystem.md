@@ -291,6 +291,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Em produção, validar faixa e riscos com a oncologia; abrir a partir da prescrição de quimioterapia ou do plano de radioterapia
 - [x] Plano de sobrevivência: tratamentos, efeitos tardios pelos agentes, seguimento, substituição e portal → [[ADR-120 Plano de sobrevivência]]
 - [x] Toxicidade por ciclo: CTCAE com hemograma, conduta e trava da prescrição de QT a partir do 2º ciclo → [[ADR-121 Toxicidade por ciclo]]
+- [x] Consentimento para quimioterapia: termo pelo protocolo, assinatura eletrônica ou em papel, revogação e trava do 1º ciclo → [[ADR-122 Consentimento para quimioterapia]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

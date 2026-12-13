@@ -27,6 +27,7 @@ import { navegacaoDoPaciente } from './navegacao.js';
 import { fertilidadeDoPaciente } from './oncofertilidade.js';
 import { vigenteDoPaciente as sobrevivenciaDoPaciente } from './sobrevivencia.js';
 import { ultimaDoPaciente as toxicidadeDoPaciente } from './toxicidade.js';
+import { doProntuario as consentimentosQt } from './consentimentoQuimio.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -258,6 +259,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const oncofertilidade = await fertilidadeDoPaciente(db, ctx, patientId);
   const sobrevivencia = await sobrevivenciaDoPaciente(db, ctx, patientId);
   const toxicidade = await toxicidadeDoPaciente(db, patientId);
+  const consentimentos_qt = await consentimentosQt(db, patientId);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -284,6 +286,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     oncofertilidade,
     sobrevivencia,
     toxicidade,
+    consentimentos_qt,
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -394,6 +397,11 @@ const TIMELINE_SQL = `
       FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
     SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
            CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT cc.issued_at, 'consentimento_qt', 'Consentimento para quimioterapia · ' || cc.drugs[1] || CASE WHEN cardinality(cc.drugs) > 1 THEN ' e outras' ELSE '' END
+             || ' · ' || CASE WHEN cc.channel = 'papel' THEN 'papel' ELSE 'eletrônico' END, cc.code,
+           CASE WHEN cc.cancelled_at IS NOT NULL THEN 'cancelado' WHEN cc.revoked_at IS NOT NULL THEN 'revogado' WHEN cc.paper_signed_at IS NOT NULL THEN 'assinado'
+                ELSE coalesce((SELECT s.status FROM signature_requests s WHERE s.id = cc.signature_request_id), 'pendente') END, coalesce(cc.revoke_reason, cc.cancel_reason)
+      FROM chemo_consents cc WHERE cc.patient_id = $1    UNION ALL
     SELECT ct.assessed_at, 'toxicidade', 'Toxicidade · ciclo ' || ct.cycle || ' · grau máximo ' || ct.max_grade || ' · ECOG ' || ct.ecog || ' · '
              || CASE ct.decision WHEN 'liberar' THEN 'ciclo liberado' WHEN 'reduzir' THEN 'reduzir ' || ct.reduction_pct || '%'
                                  WHEN 'adiar' THEN 'adiar ' || ct.postpone_days || ' dia(s)' ELSE 'suspender o tratamento' END, ct.code, ct.status, ct.justification

@@ -52,6 +52,17 @@ function weekday(n: number, wanted?: number[]): string {
   return d.toISOString().slice(0, 10);
 }
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+/** Consentimento de QT assinado em papel (ADR-122), exigido antes do 1º ciclo de cada protocolo. */
+async function consentirQt(pacienteOuTelefone: string, protocolo: string) {
+  const c = await pool.connect();
+  let pr: string;
+  try { await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true)`);
+        pr = (await c.query(`SELECT medical_record FROM patients WHERE id::text = $1 OR phone_whatsapp = $1`, [pacienteOuTelefone])).rows[0]?.medical_record; await c.query('COMMIT'); } finally { c.release(); }
+  const t = await call('recepcao', 'POST', '/api/v1/chemo-consents', { prontuario: pr, protocolo, medico_id: '30000000-0000-4000-8000-000000000001', intencao: 'adjuvante',
+    alternativas: 'Acompanhamento sem quimioterapia, com maior risco de a doença voltar', canal: 'papel' });
+  return call('recepcao', 'POST', `/api/v1/chemo-consents/${t.body?.id}/paper-signature`, { nome: 'Paciente Teste', vinculo: 'titular', testemunha: 'Enfermeira Teste' });
+}
 function cpf(seed: number): string {
   const base = String(100000000 + seed * 7919).slice(0, 9).split('').map(Number);
   const dv = (arr: number[]) => { const s = arr.reduce((a, n, i) => a + n * (arr.length + 1 - i), 0); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
@@ -1189,6 +1200,7 @@ async function main() {
   const presAC = { atendimento: acA.body?.protocolo, profissional_id: DRA_ANA, peso: 70, altura: 170, sexo: 'F', idade: 52 };
   check('prescritor que não é médico ativo → 422', (await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { ...presAC, profissional_id: '30000000-0000-4000-8000-0000000000ff' })).body?.erro?.codigo === 'PRESCRITOR_INVALIDO');
   check('atendimento que não é infusão → 422', (await call('recepcao', 'POST', '/api/v1/chemo/calculate', { ...presAC, atendimento: cA.body?.protocolo })).body?.erro?.codigo === 'ATENDIMENTO_SEM_PROTOCOLO');
+  for (const pc of ['AC', 'PACLI_SEM']) await consentirQt(MARIA, pc);
   const q1 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', presAC);
   const q1d = q1.body?.itens?.find((i: any) => i.droga === 'Doxorrubicina'), q1c = q1.body?.itens?.find((i: any) => i.droga === 'Ciclofosfamida');
   check('AC: SC de Mosteller 1,82 m²; doxorrubicina 109,2 mg; ciclofosfamida 1092 mg; cumulativa 60 mg/m²', q1.status === 201 && /^PQ-\d{4}-\d{6}$/.test(q1.body.codigo)
@@ -8139,6 +8151,7 @@ async function main() {
       check('auditoria (emissão) e isolamento (RLS)', svAud.includes('emissao') && svRls === 0, { svAud, svRls });
     })();
     await secaoToxicidade(q1);
+    await secaoConsentimentoQt(q1);
   }
 
 
@@ -8167,6 +8180,7 @@ async function secaoToxicidade(q1: (sql: string, params?: unknown[]) => Promise<
   const cic = ac?.drogas?.find((d: any) => d.droga === 'Ciclofosfamida')?.id;
   const pres = (a: any, extra: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/chemo/prescriptions',
     { atendimento: a.body?.protocolo, profissional_id: MED, peso: 65, altura: 165, sexo: 'F', idade: 50, ...extra });
+  for (const a of [aA, aB]) await consentirQt(a.body?.paciente?.id, 'AC');
   check('2º ciclo sem avaliação de toxicidade → 422', (await pres(aA)).body?.erro?.codigo === 'TOXICIDADE_NAO_AVALIADA');
   const pB = await pres(aB);
   check('1º ciclo prescreve sem avaliação', pB.status === 201, pB.body?.erro);
@@ -8218,6 +8232,88 @@ async function secaoToxicidade(q1: (sql: string, params?: unknown[]) => Promise<
     await cn.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
     const r = await cn.query(`SELECT count(*) AS n FROM chemo_toxicity_assessments`); await cn.query('ROLLBACK'); return Number(r.rows[0].n); } finally { cn.release(); } })();
   check('auditoria (avaliação) e isolamento (RLS)', txAud.includes('avaliacao') && txRls === 0, { txAud, txRls });
+}
+
+/** Seção do consentimento de QT (ADR-122), fora de main() pelo mesmo motivo. */
+async function secaoConsentimentoQt(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', MED = '30000000-0000-4000-8000-000000000001', ENF = '30000000-0000-4000-8000-000000000006';
+  section('98zzo. Consentimento para quimioterapia: termo pelo protocolo, assinatura eletrônica ou em papel, revogação e trava da prescrição');
+  const dia = weekday(5);
+  const sl = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: dia, data_fim: weekday(11), limite: 3 })).body?.resultados?.[0];
+  const ag = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl?.slots?.[0]?.slot_token, paciente: newPatient(5201), ciclo: 1, aceita_particular: true });
+  const [pr] = await q1(`SELECT medical_record FROM patients WHERE id = $1`, [ag.body?.paciente?.id]);
+  const PR = pr?.medical_record;
+  const pres = () => call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 168, sexo: 'F', idade: 56 });
+  check('1º ciclo sem consentimento → 422', ag.status === 201 && (await pres()).body?.erro?.codigo === 'CONSENTIMENTO_PENDENTE', ag.body?.erro);
+  const base = { prontuario: PR, protocolo: 'AC', medico_id: MED, intencao: 'adjuvante', ciclos_previstos: 4,
+    alternativas: 'Hormonioterapia isolada ou acompanhamento, com maior risco de recidiva', canal: 'eletronico', enviar_link: false };
+  const em = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/chemo-consents', { ...base, ...b });
+  check('faturamento não emite → 403; enfermeiro → 422; protocolo inexistente → 404', (await em({}, 'faturamento')).status === 403
+    && (await em({ medico_id: ENF })).body?.erro?.codigo === 'MEDICO_INVALIDO' && (await em({ protocolo: 'NAO-EXISTE' })).status === 404);
+  const c1 = await em({ riscos_extras: ['Piora da neuropatia diabética que já existe'] });
+  const cls = (c1.body?.riscos ?? []).map((r: any) => r.classe);
+  check('termo pelo protocolo: drogas, intenção, riscos gerais, de antraciclina e de alquilante, risco do médico; link de assinatura', c1.status === 201
+    && /^TCQ-\d{4}-\d{6}$/.test(c1.body.codigo) && c1.body.situacao === 'aguardando_assinatura' && !!c1.body.link && c1.body.drogas.includes('Doxorrubicina')
+    && ['geral', 'antraciclina', 'alquilante', 'medico'].every((x) => cls.includes(x)) && c1.body.texto.includes('Lesão do coração') && c1.body.texto.includes('Cistite')
+    && c1.body.texto.includes('previsto em 4 ciclo(s)') && c1.body.texto.includes('CRM-SP 100001') && c1.body.medico.conselho === 'CRM-SP 100001', c1.body?.erro ?? cls);
+  check('segundo ativo para o mesmo protocolo → 409; papel no eletrônico → 422', (await em({ canal: 'papel' })).body?.erro?.codigo === 'CONSENTIMENTO_EXISTENTE'
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c1.body?.id}/paper-signature`, { nome: 'Fulana', vinculo: 'titular', testemunha: 'Beltrana' })).body?.erro?.codigo === 'CANAL_ELETRONICO');
+  check('prescrição com o consentimento ainda sem assinatura → 422', /precisa estar assinado/.test((await pres()).body?.erro?.mensagem ?? ''));
+  const tok = String(c1.body?.link).split('/assinar/')[1];
+  const pg = (campos: Record<string, string>) => fetch(`${BASE}/assinar/${tok}`, { method: 'POST', redirect: 'manual', body: new URLSearchParams(campos).toString(),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'E2E-TCQ/1.0' } });
+  const conf = await (await pg({ etapa: 'conferir', nascimento: '1970-01-01' })).text();
+  const tk = conf.match(/name="ticket" value="([^"]+)"/)?.[1] ?? '';
+  const asn = await pg({ etapa: 'assinar', ticket: tk, nome: 'Paciente Teste 5201', vinculo: 'titular', aceito: 'sim' });
+  const c1v = (await call('recepcao', 'GET', `/api/v1/chemo-consents/${c1.body?.id}`)).body;
+  check('o paciente lê o termo no link e assina: consentimento assinado (canal link)', conf.includes('Lesão do coração') && asn.status === 200 && c1v?.situacao === 'assinado'
+    && c1v.assinatura?.canal === 'link' && c1v.assinatura.nome === 'Paciente Teste 5201', c1v?.situacao);
+  const p1 = await pres();
+  check('assinado: prescreve o 1º ciclo; cancelar o assinado → 409', p1.status === 201
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c1.body?.id}/cancel`, { motivo: 'Emitido por engano' })).body?.erro?.codigo === 'CONSENTIMENTO_ASSINADO', p1.body?.erro);
+  await call('farmacia', 'POST', `/api/v1/chemo/prescriptions/${p1.body?.id}/validate`, {});
+  const rv = await call('recepcao', 'POST', `/api/v1/chemo-consents/${c1.body?.id}/revoke`, { motivo: 'Paciente desistiu do tratamento após conversar com a família' });
+  check('revogado: situação e motivo', rv.body?.situacao === 'revogado' && rv.body.revogacao?.motivo?.includes('desistiu'), rv.body?.erro);
+  // 2º ciclo, outro atendimento: revogado impede mesmo com o tratamento iniciado
+  const sl2 = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', telefone: newPatient(5201).telefone, data_inicio: weekday(26), data_fim: weekday(32), limite: 3 })).body?.resultados?.[0];
+  const ag2 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl2?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(5201).cpf }, ciclo: 2, aceita_particular: true });
+  await call('recepcao', 'POST', '/api/v1/toxicity', { atendimento: ag2.body?.protocolo, medico_id: MED, ecog: 0, conduta: 'liberar' });
+  const p2 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { atendimento: ag2.body?.protocolo, profissional_id: MED, peso: 70, altura: 168, sexo: 'F', idade: 56 });
+  check('consentimento revogado impede o 2º ciclo → 422', ag2.status === 201 && p2.body?.erro?.codigo === 'CONSENTIMENTO_REVOGADO', [ag2.body?.erro, p2.body?.erro]);
+  // novo consentimento em papel depois da revogação
+  const c2 = await em({ canal: 'papel', intencao: 'paliativa' });
+  const imp = await fetch(`${BASE}/api/v1/chemo-consents/${c2.body?.id}/print`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }); const impH = await imp.text();
+  check('novo termo em papel; impressão com linhas de assinatura e testemunha, sem script', c2.status === 201 && c2.body.canal === 'papel' && !c2.body.link
+    && imp.status === 200 && impH.includes('Testemunha') && impH.includes(c2.body.codigo) && impH.includes('sem expectativa de cura') && !impH.includes('<script'), c2.body?.erro);
+  const ps = await call('recepcao', 'POST', `/api/v1/chemo-consents/${c2.body?.id}/paper-signature`, { nome: 'Paciente Teste 5201', vinculo: 'titular', testemunha: 'Enf. Joana Teste' });
+  check('assinatura em papel registrada com testemunha; papel de novo → 409', ps.body?.situacao === 'assinado' && ps.body.assinatura?.testemunha === 'Enf. Joana Teste'
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c2.body?.id}/paper-signature`, { nome: 'Outra', vinculo: 'titular', testemunha: 'Outra Teste' })).status === 409, ps.body?.erro);
+  check('com o novo assinado, o 2º ciclo prescreve', (await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', { atendimento: ag2.body?.protocolo, profissional_id: MED, peso: 70, altura: 168, sexo: 'F', idade: 56 })).status === 201);
+  // pendente cancelado cancela o link de assinatura
+  const c3 = await em({ protocolo: 'PACLI_SEM' });
+  const cn = await call('recepcao', 'POST', `/api/v1/chemo-consents/${c3.body?.id}/cancel`, { motivo: 'Protocolo trocado pelo médico' });
+  const [sr] = await q1(`SELECT status FROM signature_requests WHERE id = $1`, [c3.body?.documento_assinatura?.id]);
+  check('pendente cancelado: o pedido de assinatura também; revogar o cancelado → 409', cn.body?.situacao === 'cancelado' && sr?.status === 'cancelado'
+    && (await call('recepcao', 'POST', `/api/v1/chemo-consents/${c3.body?.id}/revoke`, { motivo: 'Teste de recusa' })).status === 409, [cn.body?.erro, sr]);
+  const ls = (await call('faturamento', 'GET', '/api/v1/chemo-consents')).body;
+  const hist = (await call('recepcao', 'GET', `/api/v1/chemo-consents/patient?prontuario=${PR}`)).body;
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PR}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PR}&tipo=consentimento_qt`)).body?.eventos ?? [];
+  check('lista com resumo; histórico do paciente; prontuário e linha do tempo', ls?.resumo?.assinados >= 1 && ls.resumo.revogados_12m >= 1 && Array.isArray(ls.infusoes_sem_consentimento)
+    && hist?.consentimentos?.length === 3 && rec?.consentimentos_qt?.some((c: any) => c.codigo === c2.body.codigo && c.situacao === 'assinado')
+    && rec.consentimentos_qt.some((c: any) => c.situacao === 'revogado') && tl.length === 3, [ls?.resumo, hist?.consentimentos?.length, rec?.consentimentos_qt, tl.length]);
+  const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]); const out: string[] = [];
+    for (const sql of [`UPDATE chemo_consents SET content = content || ' alterado' WHERE id = '${c2.body.id}'`, `UPDATE chemo_consents SET revoked_at = NULL, revoked_by = NULL, revoke_reason = NULL WHERE id = '${c1.body.id}'`,
+                       `UPDATE chemo_consents SET paper_signer_name = 'Outro nome' WHERE id = '${c2.body.id}'`]) {
+      await c.query('SAVEPOINT s'); try { await c.query(sql); out.push('alterou'); } catch (e: any) { out.push(e.message); await c.query('ROLLBACK TO SAVEPOINT s'); } }
+    return out; } finally { await c.query('ROLLBACK'); c.release(); } })();
+  check('o banco trava o texto, a revogação e a assinatura em papel', trava.every((x) => x.includes('não pode ser alterado')), trava);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'chemo_consent'`)).map((e: any) => e.action);
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const r = await c.query(`SELECT count(*) AS n FROM chemo_consents`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (emissão, papel, revogação, cancelamento) e isolamento (RLS)', ['emissao', 'assinatura_papel', 'revogacao', 'cancelamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

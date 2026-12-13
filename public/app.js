@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -7929,6 +7929,86 @@ $('#txVer').onclick = run(async () => {
   $('#txList').innerHTML = `<p class="small"><b>${esc(r.paciente.nome)}</b> (${esc(r.paciente.prontuario)})</p>` + (r.avaliacoes.length ? txTabela(r.avaliacoes) : '<p class="muted">Sem avaliações.</p>');
 });
 
+// ------------------------------------------------------------------ consentimento para quimioterapia (ADR-122)
+const CQ_SIT = { aguardando_assinatura: 'aguardando assinatura', assinado: 'assinado', recusado: 'recusado', revogado: 'revogado', cancelado: 'cancelado' };
+const CQ_INT = [['adjuvante', 'Adjuvante'], ['neoadjuvante', 'Neoadjuvante'], ['curativa', 'Curativa'], ['paliativa', 'Paliativa']];
+const cqPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
+const cqTabela = (lista) => table([
+  ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)} · ${esc(c.codigo)}</div>`],
+  ['Protocolo', (c) => `${esc(c.protocolo.codigo)}<div class="sub">${esc(c.drogas.join(', '))} · ${esc(c.intencao)}</div>`],
+  ['Situação', (c) => `${badge(CQ_SIT[c.situacao])}<div class="sub">${c.canal === 'papel' ? 'papel' : 'eletrônico'}${c.documento_assinatura?.vencido ? ' · link vencido (reenvie na aba Assinaturas)' : ''}</div>`
+    + `${c.assinatura ? `<div class="sub">${esc(c.assinatura.nome)} (${esc(c.assinatura.vinculo.replace('_', ' '))}) em ${new Date(c.assinatura.em).toLocaleDateString('pt-BR', { timeZone: state.tz })}</div>` : ''}`
+    + `${c.revogacao ? `<div class="sub">${esc(c.revogacao.motivo)}</div>` : ''}${c.recusa ? `<div class="sub">recusa: ${esc(c.recusa.motivo)}</div>` : ''}`],
+  ['', (c) => `<div class="actions"><button class="sm" data-cq-pr="${c.id}">Imprimir</button>${cqPode() && c.situacao === 'aguardando_assinatura' && c.canal === 'papel' ? `<button class="sm" data-cq-ps="${c.id}">Registrar assinatura</button>` : ''}`
+    + `${cqPode() && c.situacao === 'assinado' ? `<button class="sm" data-cq-rv="${c.id}">Revogar</button>` : ''}${cqPode() && ['aguardando_assinatura', 'recusado'].includes(c.situacao) ? `<button class="sm" data-cq-cn="${c.id}">Cancelar</button>` : ''}</div>`],
+], lista);
+function cqAcoes(sel) {
+  const acao = (attr, fn) => document.querySelectorAll(`${sel} [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
+  acao('data-cq-pr', async (id) => {
+    const r = await fetch(`/api/v1/chemo-consents/${id}/print`, { headers: { authorization: `Bearer ${state.key}` } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.erro?.mensagem ?? `HTTP ${r.status}`);
+    const href = URL.createObjectURL(new Blob([await r.text()], { type: 'text/html' }));
+    if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: 'consentimento-qt.html' }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  });
+  acao('data-cq-ps', async (id) => {
+    const f = await ask('Registrar assinatura em papel', '<p class="small">Depois de o paciente (ou o responsável legal) ler e assinar o termo impresso, na frente da testemunha. Guarde o papel no prontuário.</p>', [
+      { name: 'nome', label: 'Nome de quem assinou', required: true }, { name: 'vinculo', label: 'Vínculo', options: [['titular', 'Paciente'], ['responsavel_legal', 'Responsável legal']] },
+      { name: 'testemunha', label: 'Testemunha', required: true }]);
+    if (!f) return;
+    await api('POST', `/chemo-consents/${id}/paper-signature`, f); toast('Assinatura registrada'); loadConsents();
+  });
+  acao('data-cq-rv', async (id) => {
+    const f = await ask('Revogar consentimento', '<p class="small">O paciente retira o consentimento: nenhum ciclo do protocolo pode ser prescrito até um novo termo assinado.</p>', [{ name: 'motivo', label: 'Motivo', type: 'textarea', rows: 2, required: true }]);
+    if (!f) return;
+    await api('POST', `/chemo-consents/${id}/revoke`, f); toast('Consentimento revogado'); loadConsents();
+  });
+  acao('data-cq-cn', async (id) => {
+    const f = await ask('Cancelar consentimento', '<p class="small">Para o termo emitido por engano ou com dados errados; o link de assinatura também é cancelado.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/chemo-consents/${id}/cancel`, f); toast('Consentimento cancelado'); loadConsents();
+  });
+}
+const loadConsents = run(async () => {
+  const r = await api('GET', `/chemo-consents?situacao=${$('#cqSituacao').value}`), k = r.resumo;
+  $('#cqNovo').hidden = !cqPode();
+  $('#cqResumo').innerHTML = `<div><b>${k.infusoes_sem_consentimento}</b><span>infusões de 1º ciclo sem consentimento</span></div><div><b>${k.aguardando_assinatura}</b><span>aguardando assinatura</span></div>`
+    + `<div><b>${k.assinados}</b><span>assinados</span></div><div><b>${k.revogados_12m}</b><span>revogados em 12 meses${k.recusados_12m ? ` · ${k.recusados_12m} recusado(s)` : ''}</span></div>`;
+  $('#cqSem').innerHTML = r.infusoes_sem_consentimento.length ? table([
+    ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}</div>`],
+    ['Infusão', (a) => `${esc(a.protocolo)}<div class="sub">${esc(a.atendimento)} · ${new Date(a.inicio).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' })}</div>`],
+    ['', (a) => cqPode() ? `<button class="sm" data-cq-em="${esc(a.paciente.prontuario)}|${esc(a.protocolo)}">Emitir</button>` : ''],
+  ], r.infusoes_sem_consentimento) : '<p class="muted">Nenhuma.</p>';
+  document.querySelectorAll('#cqSem [data-cq-em]').forEach((b) => b.onclick = () => { const [pr, pc] = b.dataset.cqEm.split('|'); cqEmitir(pr, pc); });
+  $('#cqList').innerHTML = r.consentimentos.length ? cqTabela(r.consentimentos) : '<p class="muted">Nenhum consentimento.</p>';
+  cqAcoes('#cqList');
+});
+const cqEmitir = run(async (prontuario = '', protocolo = '') => {
+  const f = await ask('Emitir consentimento para quimioterapia', '<p class="small">O termo traz as drogas ativas do protocolo e os riscos de cada classe. O médico explica ao paciente; a assinatura é pelo link (WhatsApp ou portal) ou no papel impresso, com testemunha.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: prontuario || $('#cqBusca').value.trim() },
+    { name: 'protocolo', label: 'Protocolo terapêutico (código)', required: true, value: protocolo },
+    { name: 'medico_id', label: 'Médico', options: (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico').map((p) => [p.id, p.nome]) },
+    { name: 'intencao', label: 'Intenção do tratamento', options: CQ_INT }, { name: 'ciclos_previstos', label: 'Ciclos previstos (opcional)', type: 'number' },
+    { name: 'alternativas', label: 'Alternativas apresentadas', type: 'textarea', rows: 2, required: true },
+    { name: 'riscos_extras', label: 'Outros riscos para este paciente (opcional, um por linha)', type: 'textarea', rows: 2 },
+    { name: 'canal', label: 'Assinatura', options: [['eletronico', 'Eletrônica (link pelo WhatsApp ou portal)'], ['papel', 'Em papel, com testemunha']] }]);
+  if (!f) return;
+  const r = await api('POST', '/chemo-consents', { prontuario: f.prontuario, protocolo: f.protocolo, medico_id: f.medico_id, intencao: f.intencao,
+    ciclos_previstos: f.ciclos_previstos ? Number(f.ciclos_previstos) : undefined, alternativas: f.alternativas, canal: f.canal,
+    riscos_extras: f.riscos_extras.split('\n').map((x) => x.trim()).filter(Boolean) });
+  toast(`Consentimento ${r.codigo} emitido${r.canal === 'eletronico' ? (r.avisos?.length ? `: ${r.avisos[0]}` : ': link enviado ao paciente') : ': imprima e colha a assinatura'}`);
+  $('#cqBusca').value = f.prontuario; loadConsents();
+});
+$('#cqRefresh').onclick = () => loadConsents();
+$('#cqSituacao').onchange = () => loadConsents();
+$('#cqNovo').onclick = () => cqEmitir();
+$('#cqVer').onclick = run(async () => {
+  const pr = $('#cqBusca').value.trim(); if (!pr) return;
+  const r = await api('GET', `/chemo-consents/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#cqList').innerHTML = `<p class="small"><b>${esc(r.paciente.nome)}</b> (${esc(r.paciente.prontuario)})</p>` + (r.consentimentos.length ? cqTabela(r.consentimentos) : '<p class="muted">Sem consentimentos.</p>');
+  cqAcoes('#cqList');
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -8716,7 +8796,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência', toxicidade: 'Toxicidade' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência', toxicidade: 'Toxicidade', consentimento_qt: 'Consentimento de QT' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;

@@ -105,6 +105,7 @@
         <button data-tab="fertilidade">Oncofertilidade</button>
         <button data-tab="sobrevivencia">Sobrevivência</button>
         <button data-tab="toxicidade">Toxicidade</button>
+        <button data-tab="consentimento">Consentimento de QT</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1773,6 +1774,22 @@
         <div id="txPend"></div>
         <h3>Avaliações dos últimos 30 dias</h3>
         <div id="txList"></div>
+      </section>
+
+      <section id="tab-consentimento" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cqBusca" placeholder="Prontuário">
+          <button id="cqVer">Ver paciente</button>
+          <select id="cqSituacao"><option value="todos">Todos</option><option value="pendentes">Aguardando assinatura</option><option value="assinados">Assinados</option></select>
+          <button id="cqRefresh">Atualizar</button>
+          <button id="cqNovo" class="primary">Emitir consentimento</button>
+        </div>
+        <p class="muted small">Termo gerado do protocolo (drogas, intenção, riscos de cada classe de droga, alternativas e o direito de revogar), assinado pelo link eletrônico (WhatsApp ou portal) ou em papel com testemunha. Antes do 1º ciclo, a prescrição de QT exige o consentimento assinado; revogado, impede qualquer ciclo.</p>
+        <div id="cqResumo" class="ld-resumo"></div>
+        <h3>Infusões de 1º ciclo sem consentimento assinado (14 dias)</h3>
+        <div id="cqSem"></div>
+        <h3>Consentimentos</h3>
+        <div id="cqList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>
