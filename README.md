@@ -251,6 +251,13 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Convocação de atrasados pelo WhatsApp, sem resultado de exame e respeitando a oposição a mensagens. Ver ADR-123.
 - **Biomarcadores tumorais:** resultado estruturado de RE, RP, HER2, Ki-67, PD-L1, TMB, mutações e fusões, MSI e MMR, com a origem (laudo AP ou laboratório externo) e a interpretação automática.
   - Mostra as terapias-alvo elegíveis e as contraindicações; a prescrição de QT avisa anti-HER2 sem HER2 positivo e anti-EGFR com RAS mutado. Ver ADR-124.
+- **Resposta RECIST 1.1:** lesões-alvo no exame de base e medidas a cada reavaliação; soma, variação desde a base e o nadir, resposta (RC, RP, DE, DP, NA), melhor resposta e data da progressão, com a curva. Ver ADR-125.
+- **Manipulação de QT:** ordem de manipulação por droga da prescrição validada (lote e validade, diluente, volumes, estabilidade), dupla checagem por outro farmacêutico, etiqueta e descarte.
+  - A enfermagem só administra a bolsa liberada e dentro da validade. Ver ADR-126.
+- **Marcadores séricos:** curva de CEA, CA 125, CA 15-3, CA 19-9, PSA e AFP com o laboratório do hospital e o externo.
+  - Alertas de elevação, duas altas seguidas e PSA dobrando em menos de 10 meses; ciência do médico com a conduta. Ver ADR-127.
+- **Linfedema:** perimetria dos dois braços depois da cirurgia da mama, com volume, diferença e RVC, classificação (subclínico, linfedema) e estágio ISL.
+  - Alertas de linfedema sem fisioterapia e de perimetria atrasada. Ver ADR-128.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
