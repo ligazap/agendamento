@@ -86,6 +86,7 @@ BEGIN
   FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('REVOKE ALL ON message_send_windows FROM %I', r);
+      EXECUTE format('REVOKE ALL ON FUNCTION outbox_janela_envio() FROM %I', r);
     END IF;
   END LOOP;
 END $$;
