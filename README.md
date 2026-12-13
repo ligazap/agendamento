@@ -266,6 +266,14 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - A prescrição de QT avisa. Ver ADR-131.
 - **Triagem geriátrica G8:** para 70 anos ou mais antes da QT; G8 ≤ 14 indica a avaliação geriátrica ampla, com o encaminhamento e a conclusão.
   - A prescrição de QT avisa. Ver ADR-132.
+- **Hepatite B antes da QT:** HBsAg, anti-HBc e anti-HBs com o risco da terapia indicam a profilaxia antiviral, o monitoramento ou a vacinação.
+  - Anti-CD20 sem triagem bloqueia a prescrição de QT. Ver ADR-133.
+- **Síndrome de lise tumoral:** risco pela doença e pela carga tumoral, critérios de Cairo-Bishop e profilaxia recomendada (alopurinol, rasburicase), com o plano registrado.
+  - A prescrição de QT avisa. Ver ADR-134.
+- **Antiemético:** risco emetogênico de cada protocolo e esquema do paciente comparado com a MASCC/ESMO, com justificativa fora da diretriz.
+  - A prescrição de QT avisa. Ver ADR-135.
+- **Proteção óssea:** ácido zoledrônico, pamidronato e denosumabe com avaliação odontológica, dose pelo clearance e bloqueio na hipocalcemia.
+  - Suspensão por suspeita de osteonecrose. Ver ADR-136.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

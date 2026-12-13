@@ -8171,6 +8171,10 @@ async function main() {
     await secaoKhorana(q1);
     await secaoGcsf(q1);
     await secaoG8(q1);
+    await secaoHepatiteB(q1);
+    await secaoLiseTumoral(q1);
+    await secaoAntiemese(q1);
+    await secaoProtecaoOssea(q1);
   }
 
 
@@ -9010,6 +9014,212 @@ async function secaoG8(q1: (sql: string, params?: unknown[]) => Promise<any[]>) 
   const rls = await linhasOutroTenant(['g8_assessments']);
   check('auditoria (triagem, encaminhamento, AGA, invalidação) e isolamento (RLS)', ['g8_assessment:triagem', 'g8_assessment:encaminhamento_aga', 'g8_assessment:resultado_aga',
     'g8_assessment:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoHepatiteB(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzz. Hepatite B antes da QT: categoria, conduta pelo risco da terapia, decisão e bloqueio do anti-CD20 sem triagem');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6001), nome: 'Paciente Hepatite B' });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6002), nome: 'Paciente Hepatite B Suscetível' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
+  // anti-CD20 sem triagem: bloqueia
+  const prots = (await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? [];
+  const pac = prots.find((p: any) => p.codigo === 'PACLI_SEM');
+  const rtx = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Rituximabe', dose: 375, unidade: 'mg/m2', infusao: 'SF 0,9% 500 mL escalonado' });
+  const ag = await agendarInfusao(newPatient(6001).cpf, 'PACLI_SEM', 13);
+  const pres = { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 170, sexo: 'M', idade: 56, creatinina: 1 };
+  const calc0 = await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres);
+  const bloq = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', pres);
+  check('rituximabe sem triagem: alerta em primeiro e prescrever → 409 TRIAGEM_HBV_PENDENTE', rtx.status === 201 && ag.status === 201
+    && calc0.body?.alertas?.[0]?.startsWith('HEPATITE B: Rituximabe sem triagem') && bloq.body?.erro?.codigo === 'TRIAGEM_HBV_PENDENTE', [calc0.body?.alertas ?? calc0.body?.erro, bloq.body?.erro]);
+  const tri = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/hbv-screenings',
+    { prontuario: PA, data_coleta: hj, hbsag: false, anti_hbc: true, anti_hbs: true, risco_terapia: 'alto', ...b });
+  check('faturamento → 403; coleta futura → 422', (await tri({}, 'faturamento')).status === 403 && (await tri({ data_coleta: addD(hj, 1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const t1 = await tri();
+  check('anti-HBc + com anti-CD20: infecção resolvida, profilaxia indicada, alerta', t1.status === 201 && /^HBV-\d{4}-\d{6}$/.test(t1.body?.codigo)
+    && t1.body.categoria === 'infeccao_resolvida' && t1.body.indicacao === 'profilaxia' && t1.body.alertas.length === 1, t1.body);
+  const dec = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/hbv-screenings/${id}/decision`, b);
+  check('monitorar sem motivo → 422; profilaxia sem antiviral → 422', (await dec(t1.body?.id, { decisao: 'monitoramento' })).body?.erro?.codigo === 'MOTIVO_OBRIGATORIO'
+    && (await dec(t1.body?.id, { decisao: 'profilaxia' })).body?.erro?.codigo === 'ANTIVIRAL_OBRIGATORIO');
+  const d1 = await dec(t1.body?.id, { decisao: 'profilaxia', antiviral: 'entecavir' });
+  const calc1 = await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres);
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${rtx.body?.id}`, { ativo: false });
+  check('entecavir: sem bloqueio, a prescrição mostra a profilaxia; decidir de novo → 409', d1.body?.decisao?.antiviral === 'entecavir' && d1.body.alertas.length === 0
+    && !calc1.body?.bloqueio_hepatite_b && (calc1.body?.alertas ?? []).some((a: string) => a.startsWith(`Profilaxia antiviral para hepatite B (${t1.body?.codigo}): Entecavir`))
+    && (await dec(t1.body?.id, { decisao: 'recusada', motivo: 'Mudou de ideia' })).body?.erro?.codigo === 'JA_DECIDIDA', [d1.body?.decisao, calc1.body?.alertas]);
+  const t2 = await tri({ prontuario: PB, anti_hbc: false, anti_hbs: false, risco_terapia: 'moderado' });
+  const t3 = await tri({ prontuario: PB, anti_hbc: false, anti_hbs: true, risco_terapia: 'moderado' });
+  const t4 = await tri({ prontuario: PB, hbsag: true, anti_hbs: false, risco_terapia: 'baixo', hbv_dna: 1500 });
+  check('suscetível → vacinação; imune por vacina → nenhuma (decidir → 422); HBsAg + com risco baixo → profilaxia', t2.body?.categoria === 'suscetivel' && t2.body.indicacao === 'vacinacao'
+    && t3.body?.categoria === 'imune_vacinal' && t3.body.indicacao === 'nenhuma' && (await dec(t3.body?.id, { decisao: 'vacinacao' })).body?.erro?.codigo === 'SEM_INDICACAO'
+    && t4.body?.categoria === 'infeccao_cronica' && t4.body.indicacao === 'profilaxia' && t4.body.hbv_dna === 1500, [t2.body, t3.body?.indicacao, t4.body?.indicacao]);
+  const inv = await call('recepcao', 'POST', `/api/v1/hbv-screenings/${t3.body?.id}/invalidate`, { motivo: 'Resultado de outro paciente' });
+  check('invalidada; de novo → 409', !!inv.body?.invalidacao && (await call('recepcao', 'POST', `/api/v1/hbv-screenings/${t3.body?.id}/invalidate`, { motivo: 'De novo agora' })).status === 409);
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/hbv-screenings')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/hbv-screenings/patient?prontuario=${PB}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PB}&tipo=hepatite_b`)).body?.eventos ?? [];
+  check('prontuário com a profilaxia; painel com a crônica sem decisão; paciente com 3; linha do tempo', rec?.hepatite_b?.decisao === 'profilaxia' && rec.hepatite_b.antiviral === 'entecavir'
+    && pn?.triagens?.some((x: any) => x.id === t4.body?.id && x.alertas.length === 1) && doP?.triagens?.length === 3 && tl.length === 3, [rec?.hepatite_b, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE hbv_screenings SET hbsag = true WHERE id = '${t1.body?.id}'`,
+    `UPDATE hbv_screenings SET decision = 'recusada', antiviral = NULL, decision_reason = 'Mudou de ideia' WHERE id = '${t1.body?.id}'`,
+    `UPDATE hbv_screenings SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${t3.body?.id}'`]);
+  check('o banco trava a sorologia, a decisão e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'hbv_screening'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['hbv_screenings']);
+  check('auditoria (triagem, decisão, invalidação) e isolamento (RLS)', ['hbv_screening:triagem', 'hbv_screening:decisao', 'hbv_screening:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLiseTumoral(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today();
+  section('98zzza. Síndrome de lise tumoral: risco pela doença e carga tumoral, Cairo-Bishop, profilaxia recomendada e alerta na prescrição');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6003), nome: 'Paciente Lise Tumoral' });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6004), nome: 'Paciente Lise Tumoral G6PD' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
+  const base = { prontuario: PA, data: hj, doenca: 'linfoma_agressivo', massa_volumosa: true, ldh_vezes_lsn: 1.5, leucocitos: 9000, creatinina: 0.9, acido_urico: 6,
+    potassio: 4.5, fosforo: 3.5, calcio: 9, disfuncao_renal: false };
+  const av = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/tumor-lysis', { ...base, ...b });
+  check('faturamento → 403; potássio fora da faixa → 400', (await av({}, 'faturamento')).status === 403 && (await av({ potassio: 20 })).status === 400);
+  const a1 = await av();
+  check('linfoma agressivo volumoso com LDH > LSN: alto, rasburicase, alerta sem plano', a1.status === 201 && /^SLT-\d{4}-\d{6}$/.test(a1.body?.codigo) && a1.body.risco === 'alto'
+    && a1.body.recomendada === 'rasburicase' && !a1.body.slt_laboratorial && a1.body.alertas.length === 1, a1.body);
+  const plano = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/tumor-lysis/${id}/plan`, b);
+  const p0 = await plano(a1.body?.id, { medidas: ['hidratacao', 'alopurinol'] });
+  const p1 = await plano(a1.body?.id, { medidas: ['hidratacao', 'rasburicase', 'monitoramento'] });
+  check('sem a rasburicase recomendada → 422; com ela → plano; de novo → 409', p0.body?.erro?.codigo === 'MOTIVO_OBRIGATORIO' && p1.body?.plano?.medidas?.length === 3 && p1.body.alertas.length === 0
+    && (await plano(a1.body?.id, { medidas: ['hidratacao'] })).body?.erro?.codigo === 'JA_PLANEJADA', [p0.body?.erro, p1.body?.plano]);
+  const a2 = await av({ prontuario: PB, doenca: 'lla', massa_volumosa: false, ldh_vezes_lsn: 1.2, leucocitos: 20000, disfuncao_renal: true, deficiencia_g6pd: true });
+  check('LLA intermediária com disfunção renal sobe para alto; G6PD: alopurinol recomendado', a2.body?.risco === 'alto' && a2.body.recomendada === 'alopurinol', a2.body);
+  check('G6PD: rasburicase → 422; febuxostate cobre o alopurinol', (await plano(a2.body?.id, { medidas: ['rasburicase'] })).body?.erro?.codigo === 'RASBURICASE_CONTRAINDICADA'
+    && !!(await plano(a2.body?.id, { medidas: ['hidratacao', 'febuxostate'] })).body?.plano);
+  const a3 = await av({ doenca: 'tumor_solido', massa_volumosa: false, ldh_vezes_lsn: 0.8, acido_urico: 9, potassio: 6.5, creatinina: 2 });
+  check('ácido úrico e potássio altos: SLT laboratorial e clínica (creatinina ≥ 1,5 × LSN), risco alto', a3.body?.slt_laboratorial && a3.body.slt_clinica && a3.body.risco === 'alto'
+    && a3.body.criterios.length === 2 && a3.body.alertas[0].startsWith('SLT clínica'), a3.body);
+  const a4 = await av({ prontuario: PB, doenca: 'mieloma', massa_volumosa: false, ldh_vezes_lsn: 0.9 });
+  check('mieloma sem carga: baixo, hidratação, sem alerta', a4.body?.risco === 'baixo' && a4.body.recomendada === 'hidratacao' && a4.body.alertas.length === 0, a4.body);
+  const ag = await agendarInfusao(newPatient(6003).cpf, 'PACLI_SEM', 13);
+  const calc = (await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: ag.body?.protocolo, peso: 70, altura: 170, sexo: 'M', idade: 56, creatinina: 1 })).body?.alertas ?? [];
+  check('a prescrição de QT avisa a SLT laboratorial e o risco alto sem plano', calc.includes(`SLT LABORATORIAL (${a3.body?.codigo}): tratar antes da quimioterapia`)
+    && calc.some((a: string) => a.startsWith(`Risco alto de lise tumoral (${a3.body?.codigo})`)), calc);
+  const inv = await call('recepcao', 'POST', `/api/v1/tumor-lysis/${a4.body?.id}/invalidate`, { motivo: 'Exames de outro dia' });
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/tumor-lysis')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/tumor-lysis/patient?prontuario=${PB}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=lise_tumoral`)).body?.eventos ?? [];
+  check('invalidada; prontuário com a SLT; painel; paciente; linha do tempo', !!inv.body?.invalidacao && rec?.lise_tumoral?.slt_laboratorial === true
+    && pn?.contagem?.slt_laboratorial >= 1 && doP?.avaliacoes?.length === 2 && tl.length === 2, [rec?.lise_tumoral, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE tls_assessments SET risk = 'baixo' WHERE id = '${a1.body?.id}'`, `UPDATE tls_assessments SET plan = ARRAY['hidratacao'] WHERE id = '${a1.body?.id}'`,
+    `UPDATE tls_assessments SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${a4.body?.id}'`]);
+  check('o banco trava o risco, o plano e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'tls_assessment'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['tls_assessments']);
+  check('auditoria (avaliação, plano, invalidação) e isolamento (RLS)', ['tls_assessment:avaliacao', 'tls_assessment:plano', 'tls_assessment:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoAntiemese(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const hj = today();
+  section('98zzzb. Risco emetogênico e antiemético: risco do protocolo, esquema contra a MASCC/ESMO, justificativa e alerta na prescrição');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6005), nome: 'Paciente Antiemético' });
+  const PA = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  const prots = (await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? [];
+  const PAC = prots.find((p: any) => p.codigo === 'PACLI_SEM')?.id, PEM = prots.find((p: any) => p.codigo === 'PEMBRO')?.id;
+  check('recepção não define o risco → 403', (await call('recepcao', 'PUT', `/api/v1/antiemetics/protocols/${PAC}/risk`, { risco: 'alto' })).status === 403);
+  const rk = await call('farmacia', 'PUT', `/api/v1/antiemetics/protocols/${PAC}/risk`, { risco: 'moderado' });
+  const ag = await agendarInfusao(newPatient(6005).cpf, 'PACLI_SEM', 13);
+  const calc = async () => (await call('recepcao', 'POST', '/api/v1/chemo/calculate', { atendimento: ag.body?.protocolo, peso: 70, altura: 170, sexo: 'F', idade: 56, creatinina: 1 })).body?.alertas ?? [];
+  const c0 = await calc();
+  check('risco moderado definido: a prescrição pede o esquema', rk.body?.risco_emetogenico === 'moderado' && c0.includes('Protocolo PACLI_SEM de risco emetogênico moderado: registrar o esquema antiemético'), c0);
+  const esq = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/antiemetics', { prontuario: PA, protocolo_id: PAC, data: hj, ht3: 'ondansetrona', dexametasona_dias: 3, ...b });
+  const semNk1 = await esq();
+  check('protocolo sem risco → 422; moderado com carboplatina sem NK1 → 422 com o desvio', (await esq({ protocolo_id: PEM })).body?.erro?.codigo === 'PROTOCOLO_SEM_RISCO'
+    && semNk1.body?.erro?.codigo === 'JUSTIFICATIVA_OBRIGATORIA' && semNk1.body.erro.mensagem.includes('sem nk1 com carboplatina'), semNk1.body?.erro);
+  const e1 = await esq({ justificativa: 'Sem aprepitanto na farmácia nesta semana' });
+  check('com justificativa: fora da diretriz', e1.status === 201 && /^AEM-\d{4}-\d{6}$/.test(e1.body?.codigo) && e1.body.aderente === false && e1.body.desvios[0] === 'Sem NK1 com carboplatina', e1.body);
+  const e2 = await esq({ nk1: 'aprepitanto' });
+  const c1 = await calc();
+  check('com aprepitanto: na diretriz; a prescrição mostra o esquema', e2.body?.aderente === true && e2.body.esquema === 'Aprepitanto + Ondansetrona + dexametasona D1–D3'
+    && c1.includes(`Antiemético (${e2.body?.codigo}): Aprepitanto + Ondansetrona + dexametasona D1–D3`), [e2.body?.esquema, c1]);
+  await call('farmacia', 'PUT', `/api/v1/antiemetics/protocols/${PEM}/risk`, { risco: 'minimo' });
+  const m1 = await esq({ protocolo_id: PEM }), m2 = await esq({ protocolo_id: PEM, ht3: undefined, dexametasona_dias: 0 });
+  await call('farmacia', 'PUT', `/api/v1/antiemetics/protocols/${PEM}/risk`, { risco: 'alto' });
+  const a1 = await esq({ protocolo_id: PEM, nk1: 'fosaprepitanto' });
+  check('mínimo: profilaxia de rotina pede justificativa, sem nada é aderente; alto sem olanzapina → 422', m1.body?.erro?.codigo === 'JUSTIFICATIVA_OBRIGATORIA' && m2.body?.aderente === true
+    && a1.body?.erro?.mensagem?.includes('sem olanzapina'), [m1.body?.erro, m2.body, a1.body?.erro]);
+  const inv = await call('recepcao', 'POST', `/api/v1/antiemetics/${e1.body?.id}/invalidate`, { motivo: 'Substituído pelo esquema completo' });
+  const pn = (await call('faturamento', 'GET', '/api/v1/antiemetics')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/antiemetics/patient?prontuario=${PA}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=antiemetico`)).body?.eventos ?? [];
+  check('invalidado; de novo → 409; painel com o risco do protocolo; paciente com 3; linha do tempo', !!inv.body?.invalidacao
+    && (await call('recepcao', 'POST', `/api/v1/antiemetics/${e1.body?.id}/invalidate`, { motivo: 'De novo agora' })).status === 409
+    && pn?.protocolos?.find((t: any) => t.id === PAC)?.risco_emetogenico === 'moderado' && doP?.esquemas?.length === 3 && tl.length === 3, [pn?.contagem, doP?.esquemas?.length, tl.length]);
+  await call('farmacia', 'PUT', `/api/v1/antiemetics/protocols/${PAC}/risk`, { risco: null });
+  await call('farmacia', 'PUT', `/api/v1/antiemetics/protocols/${PEM}/risk`, { risco: null });
+  const trava = await tentarAlterar([`UPDATE antiemetic_plans SET olanzapine = true WHERE id = '${e2.body?.id}'`,
+    `UPDATE antiemetic_plans SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${e1.body?.id}'`]);
+  check('o banco trava o esquema e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('antiemetic_plan', 'therapy_protocol')`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['antiemetic_plans']);
+  check('auditoria (risco do protocolo, esquema, invalidação) e isolamento (RLS)', ['therapy_protocol:risco_emetogenico', 'antiemetic_plan:esquema', 'antiemetic_plan:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoProtecaoOssea(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzzc. Proteção óssea: avaliação odontológica, dose pelo clearance, hipocalcemia, intervalo, suspensão por osteonecrose e denosumabe');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6006), nome: 'Paciente Ácido Zoledrônico' });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6007), nome: 'Paciente Denosumabe' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
+  const novo = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/bone-agents',
+    { prontuario: PA, agente: 'acido_zoledronico', indicacao: 'metastase_ossea', intervalo_semanas: 4, avaliacao_odontologica: addD(hj, -70), ...b });
+  check('faturamento → 403; sem avaliação odontológica nem dispensa → 422', (await novo({}, 'faturamento')).status === 403
+    && (await novo({ avaliacao_odontologica: undefined })).body?.erro?.codigo === 'AVALIACAO_ODONTOLOGICA_OBRIGATORIA');
+  const c = await novo();
+  const CID = c.body?.id;
+  check('curso aberto (OSS); outro aberto → 409', c.status === 201 && /^OSS-\d{4}-\d{6}$/.test(c.body?.codigo) && (await novo()).body?.erro?.codigo === 'CURSO_ATIVO', c.body);
+  const dose = (data: string, b: Record<string, unknown> = {}, id = CID) => call('recepcao', 'POST', `/api/v1/bone-agents/${id}/doses`,
+    { profissional_id: ENF, data, calcio_corrigido: 9.2, creatinina: 1.2, peso: 60, sexo: 'F', calcio_vitamina_d: true, sintomas_mandibula: false, ...b });
+  check('farmacêutico → 422; cálcio 8,2 → 422; sintoma na mandíbula → 422; clearance < 30 → 422', (await dose(addD(hj, -60), { profissional_id: FARM })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO'
+    && (await dose(addD(hj, -60), { calcio_corrigido: 8.2 })).body?.erro?.codigo === 'HIPOCALCEMIA' && (await dose(addD(hj, -60), { sintomas_mandibula: true })).body?.erro?.codigo === 'SINTOMA_MANDIBULA'
+    && (await dose(addD(hj, -60), { creatinina: 3 })).body?.erro?.codigo === 'CLEARANCE_BAIXO');
+  const d1 = await dose(addD(hj, -60));
+  check('clearance 49,6 mL/min → ácido zoledrônico 3,3 mg', d1.status === 201 && d1.body.ultima_dose?.dose === '3,3 mg IV em 15 min' && d1.body.ultima_dose.clearance === 49.6, d1.body?.ultima_dose ?? d1.body);
+  check('dose antes do intervalo → 422', (await dose(addD(hj, -50))).body?.erro?.codigo === 'INTERVALO_CURTO');
+  const d2 = await dose(addD(hj, -30), { creatinina: 0.8 });
+  check('clearance 74,4 → 4 mg; próxima dose vencida vira alerta', d2.body?.ultima_dose?.dose === '4 mg IV em 15 min' && d2.body.doses_aplicadas === 2
+    && d2.body.alertas.some((x: string) => x.startsWith('Dose atrasada desde')), d2.body?.alertas);
+  const sus = await call('recepcao', 'POST', `/api/v1/bone-agents/${CID}/suspend`, { motivo: 'Exposição óssea na mandíbula', suspeita_osteonecrose: true });
+  check('suspenso com suspeita de osteonecrose; dose → 409', sus.body?.status === 'suspenso' && sus.body.suspeita_osteonecrose && sus.body.alertas[0].startsWith('Suspeita de osteonecrose')
+    && (await dose(hj)).body?.erro?.codigo === 'CURSO_SUSPENSO', sus.body?.alertas);
+  const ret = await call('recepcao', 'POST', `/api/v1/bone-agents/${CID}/resume`, { motivo: 'Bucomaxilo descartou osteonecrose' });
+  check('retomado; retomar de novo → 409', ret.body?.status === 'ativo' && ret.body.suspensao === null
+    && (await call('recepcao', 'POST', `/api/v1/bone-agents/${CID}/resume`, { motivo: 'Outra vez agora' })).body?.erro?.codigo === 'CURSO_NAO_SUSPENSO', ret.body);
+  const cb = await novo({ prontuario: PB, agente: 'denosumabe', intervalo_semanas: 4, avaliacao_odontologica: undefined, dispensa_odontologica: 'Edêntula, sem prótese' });
+  const db0 = await dose(hj, { calcio_vitamina_d: false }, cb.body?.id);
+  const db1 = await dose(hj, { creatinina: 3 }, cb.body?.id);
+  check('denosumabe sem cálcio e vitamina D → 422; com clearance baixo aplica 120 mg e avisa hipocalcemia', db0.body?.erro?.codigo === 'CALCIO_VITD_OBRIGATORIO'
+    && db1.body?.ultima_dose?.dose === '120 mg SC' && db1.body.alertas.some((x: string) => x.startsWith('Denosumabe com clearance'))
+    && db1.body.alertas.includes('Sem avaliação odontológica (dispensada)'), [db0.body?.erro, db1.body?.alertas]);
+  const inv = await call('recepcao', 'POST', `/api/v1/bone-agents/doses/${d2.body?.doses?.[1]?.id}/invalidate`, { motivo: 'Lançada no paciente errado' });
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/bone-agents')).body;
+  const doP = (await call('recepcao', 'GET', `/api/v1/bone-agents/patient?prontuario=${PA}`)).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=protecao_ossea`)).body?.eventos ?? [];
+  check('dose invalidada; prontuário com a suspeita; painel; paciente; linha do tempo', inv.body?.doses_aplicadas === 1 && rec?.protecao_ossea?.suspeita_osteonecrose === true
+    && pn?.contagem?.suspeita_osteonecrose >= 1 && doP?.cursos?.length === 1 && tl.length === 2, [inv.body?.doses_aplicadas, rec?.protecao_ossea, tl.length]);
+  const fim = await call('recepcao', 'POST', `/api/v1/bone-agents/${CID}/close`, { motivo: 'osteonecrose' });
+  check('encerrado; dose ou encerrar de novo → 409', fim.body?.status === 'encerrado' && (await dose(hj)).status === 409
+    && (await call('recepcao', 'POST', `/api/v1/bone-agents/${CID}/close`, { motivo: 'obito' })).status === 409);
+  const trava = await tentarAlterar([`UPDATE bone_agent_courses SET status = 'ativo', closed_at = NULL, closed_by = NULL, close_reason = NULL WHERE id = '${CID}'`,
+    `UPDATE bone_agent_doses SET dose = '4 mg' WHERE id = '${d1.body?.doses?.[0]?.id}'`, `UPDATE bone_agent_doses SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${d2.body?.doses?.[1]?.id}'`]);
+  check('o banco trava o curso encerrado, a dose e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity LIKE 'bone_agent%'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['bone_agent_courses', 'bone_agent_doses']);
+  check('auditoria (abertura, dose, suspensão, retomada, invalidação, encerramento) e isolamento (RLS)', ['bone_agent_course:abertura', 'bone_agent_dose:dose', 'bone_agent_course:suspensao',
+    'bone_agent_course:retomada', 'bone_agent_dose:invalidacao', 'bone_agent_course:encerramento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

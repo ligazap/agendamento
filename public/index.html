@@ -116,6 +116,10 @@
         <button data-tab="khorana">Risco de trombose</button>
         <button data-tab="gcsf">G-CSF</button>
         <button data-tab="g8">Triagem G8</button>
+        <button data-tab="hepatiteb">Hepatite B</button>
+        <button data-tab="lise">Lise tumoral</button>
+        <button data-tab="antiemese">Antiemético</button>
+        <button data-tab="ossea">Proteção óssea</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1944,6 +1948,64 @@
         <div id="geDetalhe"></div>
         <h3>Triagens recentes</h3>
         <div id="geList"></div>
+      </section>
+
+      <section id="tab-hepatiteb" class="tab" hidden>
+        <div class="toolbar">
+          <input id="hbBusca" placeholder="Prontuário">
+          <button id="hbVer">Ver paciente</button>
+          <button id="hbRefresh">Atualizar</button>
+          <button id="hbNovo" class="primary">Nova triagem</button>
+        </div>
+        <p class="muted small">Triagem de hepatite B antes da quimioterapia e da imunossupressão: HBsAg, anti-HBc e anti-HBs com o risco de reativação da terapia. HBsAg reagente, ou anti-HBc reagente com anti-CD20, indica profilaxia antiviral; anti-HBc reagente nas outras terapias, monitoramento; suscetível, vacinação. Anti-CD20 sem triagem bloqueia a prescrição de QT.</p>
+        <div id="hbResumo" class="ld-resumo"></div>
+        <div id="hbDetalhe"></div>
+        <h3>Triagens recentes</h3>
+        <div id="hbList"></div>
+      </section>
+
+      <section id="tab-lise" class="tab" hidden>
+        <div class="toolbar">
+          <input id="slBusca" placeholder="Prontuário">
+          <button id="slVer">Ver paciente</button>
+          <button id="slRefresh">Atualizar</button>
+          <button id="slNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Risco de síndrome de lise tumoral pela doença, LDH, leucócitos, massa volumosa e rim, com os critérios laboratoriais de Cairo-Bishop. Risco intermediário recomenda alopurinol; alto, rasburicase (alopurinol na deficiência de G6PD). O plano fica registrado e aparece na prescrição de QT.</p>
+        <div id="slResumo" class="ld-resumo"></div>
+        <div id="slDetalhe"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="slList"></div>
+      </section>
+
+      <section id="tab-antiemese" class="tab" hidden>
+        <div class="toolbar">
+          <input id="aeBusca" placeholder="Prontuário">
+          <button id="aeVer">Ver paciente</button>
+          <button id="aeRefresh">Atualizar</button>
+          <button id="aeNovo" class="primary">Novo esquema</button>
+        </div>
+        <p class="muted small">Risco emetogênico de cada protocolo (farmácia) e o esquema antiemético do paciente comparado com a MASCC/ESMO. Fora da diretriz, com justificativa. A prescrição de QT avisa o protocolo de risco alto ou moderado sem esquema.</p>
+        <div id="aeResumo" class="ld-resumo"></div>
+        <div id="aeDetalhe"></div>
+        <h3>Protocolos</h3>
+        <div id="aeProtList"></div>
+        <h3>Esquemas recentes</h3>
+        <div id="aeList"></div>
+      </section>
+
+      <section id="tab-ossea" class="tab" hidden>
+        <div class="toolbar">
+          <input id="osBusca" placeholder="Prontuário">
+          <button id="osVer">Ver paciente</button>
+          <button id="osRefresh">Atualizar</button>
+          <button id="osNovo" class="primary">Novo curso</button>
+        </div>
+        <p class="muted small">Ácido zoledrônico, pamidronato e denosumabe: avaliação odontológica antes de começar, dose pelo clearance, cálcio corrigido e vitamina D. Hipocalcemia ou sintoma na mandíbula bloqueiam a dose; suspeita de osteonecrose suspende o curso.</p>
+        <div id="osResumo" class="ld-resumo"></div>
+        <div id="osDetalhe"></div>
+        <h3>Cursos abertos</h3>
+        <div id="osList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

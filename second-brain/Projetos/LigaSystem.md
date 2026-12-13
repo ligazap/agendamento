@@ -302,6 +302,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Risco de trombose: escore de Khorana, decisão sobre a profilaxia e alerta na prescrição → [[ADR-130 Risco de trombose (Khorana)]]
 - [x] Profilaxia com G-CSF: risco do protocolo, fatores do paciente, decisão e alerta na prescrição → [[ADR-131 Profilaxia com G-CSF]]
 - [x] Triagem geriátrica G8: escore, AGA e alerta na prescrição → [[ADR-132 Avaliação geriátrica (G8)]]
+- [x] Hepatite B antes da QT: categoria, conduta, decisão e bloqueio do anti-CD20 → [[ADR-133 Hepatite B antes da quimioterapia]]
+- [x] Síndrome de lise tumoral: risco, Cairo-Bishop, profilaxia e alerta na prescrição → [[ADR-134 Síndrome de lise tumoral]]
+- [x] Antiemético: risco emetogênico do protocolo, esquema contra a MASCC/ESMO → [[ADR-135 Risco emetogênico e antiemético]]
+- [x] Proteção óssea: avaliação odontológica, dose pelo clearance, hipocalcemia e osteonecrose → [[ADR-136 Proteção óssea]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

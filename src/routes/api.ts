@@ -90,6 +90,10 @@ import * as cdo from '../services/cardioOncologia.js';
 import * as kho from '../services/khorana.js';
 import * as gcs from '../services/gcsf.js';
 import * as g8 from '../services/g8.js';
+import * as hbv from '../services/hepatiteB.js';
+import * as slt from '../services/liseTumoral.js';
+import * as aem from '../services/antiemese.js';
+import * as oss from '../services/protecaoOssea.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2559,6 +2563,129 @@ api.post('/g8/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) =>
   const id = uuidParam(req);
   const b = g8.motivoSchema.parse(req.body);
   res.json(await tx(req, (db) => g8.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- hepatite B antes da QT (ADR-133)
+api.get('/hbv-screenings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => hbv.painel(db)));
+}));
+api.get('/hbv-screenings/patient', allow(...STAFF), h(async (req, res) => {
+  const q = hbv.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => hbv.doPaciente(db, q)));
+}));
+api.get('/hbv-screenings/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => hbv.ver(db, id)));
+}));
+api.post('/hbv-screenings', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = hbv.triagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => hbv.triar(db, req.ctx, b)));
+}));
+api.post('/hbv-screenings/:id/decision', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = hbv.decisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => hbv.decidir(db, req.ctx, id, b)));
+}));
+api.post('/hbv-screenings/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = hbv.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => hbv.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- síndrome de lise tumoral (ADR-134)
+api.get('/tumor-lysis', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => slt.painel(db)));
+}));
+api.get('/tumor-lysis/patient', allow(...STAFF), h(async (req, res) => {
+  const q = slt.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => slt.doPaciente(db, q)));
+}));
+api.get('/tumor-lysis/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => slt.ver(db, id)));
+}));
+api.post('/tumor-lysis', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = slt.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => slt.avaliar(db, req.ctx, b)));
+}));
+api.post('/tumor-lysis/:id/plan', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = slt.planoSchema.parse(req.body);
+  res.json(await tx(req, (db) => slt.planejar(db, req.ctx, id, b)));
+}));
+api.post('/tumor-lysis/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = slt.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => slt.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- risco emetogênico e antiemético (ADR-135)
+api.get('/antiemetics', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => aem.painel(db)));
+}));
+api.get('/antiemetics/patient', allow(...STAFF), h(async (req, res) => {
+  const q = aem.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => aem.doPaciente(db, q)));
+}));
+api.get('/antiemetics/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => aem.ver(db, id)));
+}));
+api.put('/antiemetics/protocols/:id/risk', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aem.riscoProtocoloSchema.parse(req.body);
+  res.json(await tx(req, (db) => aem.definirRiscoProtocolo(db, req.ctx, id, b)));
+}));
+api.post('/antiemetics', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = aem.esquemaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => aem.registrar(db, req.ctx, b)));
+}));
+api.post('/antiemetics/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aem.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => aem.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- proteção óssea (ADR-136)
+api.get('/bone-agents', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => oss.painel(db, req.ctx)));
+}));
+api.get('/bone-agents/patient', allow(...STAFF), h(async (req, res) => {
+  const q = oss.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => oss.doPaciente(db, req.ctx, q)));
+}));
+api.get('/bone-agents/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oss.ver(db, req.ctx, id)));
+}));
+api.post('/bone-agents', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = oss.cursoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => oss.abrir(db, req.ctx, b)));
+}));
+api.post('/bone-agents/:id/doses', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = oss.doseSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => oss.aplicar(db, req.ctx, id, b)));
+}));
+api.post('/bone-agents/doses/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = oss.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => oss.invalidar(db, req.ctx, id, b)));
+}));
+api.post('/bone-agents/:id/suspend', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = oss.suspenderSchema.parse(req.body);
+  res.json(await tx(req, (db) => oss.suspender(db, req.ctx, id, b)));
+}));
+api.post('/bone-agents/:id/resume', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = oss.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => oss.retomar(db, req.ctx, id, b)));
+}));
+api.post('/bone-agents/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = oss.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => oss.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
