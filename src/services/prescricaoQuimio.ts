@@ -27,6 +27,10 @@ import { alertasPrescricao as alertasG8 } from './g8.js';
 import { alertasPrescricao as alertasHbv } from './hepatiteB.js';
 import { alertasPrescricao as alertasLise } from './liseTumoral.js';
 import { alertasPrescricao as alertasAntiemese } from './antiemese.js';
+import { alertasPrescricao as alertasIrae } from './imunoterapia.js';
+import { alertasPrescricao as alertasQtc } from './qtc.js';
+import { alertasPrescricao as alertasProfilaxia } from './profilaxiaInfecciosa.js';
+import { alertasPrescricao as alertasDessens } from './dessensibilizacao.js';
 
 const UNIDADES = ['mg/m2', 'mg/kg', 'mg', 'AUC', 'UI/m2'] as const;
 export const drogaSchema = z.object({
@@ -170,6 +174,16 @@ export async function calcular(db: Db, ctx: Ctx, b: z.infer<typeof calculoSchema
   if (hbv.bloqueio) alertas.unshift(hbv.alertas[0]); else alertas.push(...hbv.alertas);
   alertas.push(...(await alertasLise(db, a.patient_id, drogas.map((d: any) => d.drug as string), a.cycle_number)));
   alertas.push(...(await alertasAntiemese(db, a.patient_id, a.therapy_protocol_id)));
+  const nomes = drogas.map((d: any) => d.drug as string);
+  const irae = await alertasIrae(db, a.patient_id, nomes);
+  if (irae.bloqueio) alertas.unshift(irae.alertas[0]);
+  alertas.push(...irae.alertas.slice(irae.bloqueio ? 1 : 0));
+  const qtc = await alertasQtc(db, a.patient_id, nomes);
+  if (qtc.bloqueio) alertas.unshift(qtc.alertas[0]);
+  alertas.push(...qtc.alertas.slice(qtc.bloqueio ? 1 : 0));
+  alertas.push(...(await alertasProfilaxia(db, a.patient_id, nomes)));
+  const dss = await alertasDessens(db, a.patient_id, nomes);
+  for (const x of dss.alertas) if (x.startsWith('DESSENSIBILIZAÇÃO:')) alertas.unshift(x); else alertas.push(x);
   if (crcl !== null && crcl < 30) alertas.push(`Clearance de creatinina ${String(crcl).replace('.', ',')} mL/min: revisar ajuste renal das drogas`);
   const { rows: [ant] } = await db.query(
     `SELECT weight_kg, code FROM chemo_prescriptions WHERE patient_id = $1 AND status = 'validada' ORDER BY prescribed_at DESC LIMIT 1`, [a.patient_id]);
@@ -211,6 +225,7 @@ export async function calcular(db: Db, ctx: Ctx, b: z.infer<typeof calculoSchema
     protocolo: { id: a.therapy_protocol_id, codigo: a.protocolo, nome: a.protocolo_nome },
     peso: b.peso, altura: b.altura, sexo: b.sexo, idade, creatinina: creatinina ?? null, creatinina_do_laboratorio: !b.creatinina && !!lab.CREAT, laboratorio: lab, sc, sc_real: scReal, sc_limitada: sc !== scReal, clcr: crcl,
     itens, alertas, passou_cumulativa: passouCumulativa, bloqueio_anti_her2: cardio.bloqueio, bloqueio_hepatite_b: hbv.bloqueio,
+    bloqueio_imunoterapia: irae.bloqueio, bloqueio_qtc: qtc.bloqueio, bloqueio_dessensibilizacao: dss.bloqueio,
   };
 }
 
@@ -298,6 +313,9 @@ export async function prescrever(db: Db, ctx: Ctx, b: z.infer<typeof prescricaoS
   const { rows: [ativa] } = await db.query(`SELECT code FROM chemo_prescriptions WHERE appointment_id = $1 AND status IN ('prescrita','validada')`, [c.atendimento.id]);
   if (ativa) throw new AppError(409, 'PRESCRICAO_JA_EXISTE', `O atendimento já tem a prescrição ${ativa.code}: suspenda-a para prescrever de novo`);
   if (c.bloqueio_hepatite_b) throw new AppError(409, 'TRIAGEM_HBV_PENDENTE', `${c.bloqueio_hepatite_b}: registre a triagem antes de prescrever (risco de reativação)`);
+  if (c.bloqueio_dessensibilizacao) throw new AppError(409, 'REEXPOSICAO_CONTRAINDICADA', `${c.bloqueio_dessensibilizacao}: retire a droga do protocolo`);
+  if (c.bloqueio_imunoterapia) throw new AppError(409, 'IMUNOTERAPIA_SUSPENSA', `${c.bloqueio_imunoterapia}: registre a resolução antes de prescrever`);
+  if (c.bloqueio_qtc) throw new AppError(409, 'QTC_CRITICO', `${c.bloqueio_qtc}: corrija e repita o ECG, ou registre a liberação médica`);
   if (c.bloqueio_anti_her2) throw new AppError(409, 'ANTI_HER2_SUSPENSO', `${c.bloqueio_anti_her2}: a prescrição só depois da liberação médica`);
   if (c.passou_cumulativa && !b.ciencia_cumulativa)
     throw new AppError(422, 'DOSE_CUMULATIVA_EXCEDIDA', 'A dose cumulativa passa do limite: o médico precisa registrar a ciência e a justificativa', c.alertas);

@@ -274,6 +274,14 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - A prescrição de QT avisa. Ver ADR-135.
 - **Proteção óssea:** ácido zoledrônico, pamidronato e denosumabe com avaliação odontológica, dose pelo clearance e bloqueio na hipocalcemia.
   - Suspensão por suspeita de osteonecrose. Ver ADR-136.
+- **Imunoterapia (irAE):** eventos imunomediados de inibidores de checkpoint por órgão e grau, com a conduta da ASCO (manter, suspender com corticoide, descontinuar, reposição hormonal) e a resolução.
+  - Evento suspenso sem resolução ou imunoterapia descontinuada bloqueia a prescrição de QT. Ver ADR-137.
+- **QTc:** ECG com QTc de Fridericia, variação sobre a base, potássio e magnésio, antes de ribociclibe, trióxido de arsênio e outras drogas que prolongam o QT.
+  - QTc crítico bloqueia a droga na prescrição de QT até a liberação médica. Ver ADR-138.
+- **Profilaxia anti-infecciosa:** pneumocistose (SMX-TMP) e herpes (aciclovir) indicadas pelos fatores de risco, com justificativa sem o agente indicado.
+  - A prescrição de QT avisa. Ver ADR-139.
+- **Dessensibilização:** após reação de hipersensibilidade, protocolo de 12 passos em 3 bolsas com a dose de cada passo e o registro das sessões.
+  - Reação cutânea grave contraindica a reexposição e bloqueia a prescrição de QT. Ver ADR-140.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

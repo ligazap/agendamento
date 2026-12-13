@@ -306,6 +306,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Síndrome de lise tumoral: risco, Cairo-Bishop, profilaxia e alerta na prescrição → [[ADR-134 Síndrome de lise tumoral]]
 - [x] Antiemético: risco emetogênico do protocolo, esquema contra a MASCC/ESMO → [[ADR-135 Risco emetogênico e antiemético]]
 - [x] Proteção óssea: avaliação odontológica, dose pelo clearance, hipocalcemia e osteonecrose → [[ADR-136 Proteção óssea]]
+- [x] Imunoterapia: irAE por órgão e grau, conduta da ASCO e bloqueio do checkpoint → [[ADR-137 Imunoterapia e eventos imunomediados]]
+- [x] QTc: Fridericia, variação sobre a base e bloqueio acima de 500 ms → [[ADR-138 QTc e drogas que prolongam o QT]]
+- [x] Profilaxia anti-infecciosa: pneumocistose e herpes pelos fatores de risco → [[ADR-139 Profilaxia anti-infecciosa]]
+- [x] Dessensibilização: 12 passos em 3 bolsas, sessões e contraindicação → [[ADR-140 Dessensibilização]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
