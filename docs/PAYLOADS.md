@@ -197,6 +197,9 @@ curl -s -X PATCH "$API/appointments/<id>/pharma-validation" -H "Authorization: B
 | Token de outro tenant ou adulterado | `POST` com token alterado | `400` `SLOT_TOKEN_INVALIDO` |
 | Token com mais de 15 min | `POST` | `410` `SLOT_TOKEN_EXPIRADO` |
 | Mesma Idempotency-Key, outro corpo | `POST` | `422` `IDEMPOTENCIA_CHAVE_REUTILIZADA` |
+| Telefone de um responsável, sem o CPF | `POST` só com `telefone` | `409` `PACIENTE_AMBIGUO` → pedir o CPF do paciente e reenviar com `cpf` e `telefone` |
+| Limite de remarcações atingido | `PATCH .../reschedule` | `422` `LIMITE_REMARCACOES` → atendimento humano |
+| Motivo padronizado inativo | `PATCH .../cancel` com `motivo_id` | `422` `MOTIVO_INVALIDO` |
 
 Exemplo:
 ```json
@@ -257,6 +260,9 @@ Corpo:
   }
 }
 ```
+
+Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `data` traz também
+`"responsavel": { "nome": "...", "parentesco": "mae", "telefone": "+55..." }`: a plataforma pode enviar as mensagens também para esse telefone.
 
 | Evento | Quando |
 |---|---|

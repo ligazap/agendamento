@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -245,10 +245,12 @@ const doAction = run(async (act, id) => {
   if (act === 'done') await api('PATCH', `/appointments/${id}/status`, { status: 'realizado' });
   if (act === 'noshow') await api('PATCH', `/appointments/${id}/status`, { status: 'faltou', motivo: 'Não compareceu' });
   if (act === 'cancel') {
+    const motivos = await kcAtivos();
     const r = await ask('Cancelar agendamento', '<p class="muted">Libera o horário, estorna o estoque e avisa a fila de espera.</p>',
-                        [{ name: 'motivo', label: 'Motivo', required: true }]);
-    if (!r?.motivo) return;
-    const out = await api('PATCH', `/appointments/${id}/cancel`, r, { 'idempotency-key': crypto.randomUUID() });
+                        [...(motivos.length ? [{ name: 'motivo_id', label: 'Motivo', options: [['', '(escolha)'], ...motivos.map((m) => [m.id, `${m.nome} · ${m.categoria_nome}`])] }] : []),
+                         { name: 'motivo', label: motivos.length ? 'Detalhe (opcional)' : 'Motivo', required: !motivos.length }]);
+    if (!r || (!r.motivo && !r.motivo_id)) return;
+    const out = await api('PATCH', `/appointments/${id}/cancel`, { motivo_id: r.motivo_id || undefined, motivo: r.motivo || undefined }, { 'idempotency-key': crypto.randomUUID() });
     toast(`Cancelado. Itens estornados: ${out.estoque_estornado_itens}; fila notificada: ${out.fila_espera_notificados}`);
   }
   if (act === 'pharma') {
@@ -10202,6 +10204,145 @@ $('#jwNovo').onclick = run(async () => {
   await api('POST', '/booking-windows', { tipo: f.tipo, procedimento_id: f.procedimento_id || null, antecedencia_min_horas: Number(f.min || 0),
     antecedencia_max_dias: f.max ? Number(f.max) : null, canais: f.canais });
   toast('Janela criada'); loadBookingWindows();
+});
+
+// ------------------------------------------------------------------ motivos de cancelamento (ADR-164)
+const loadCancelReasons = run(async () => {
+  if (!$('#kcAte').value) { $('#kcAte').value = new Date().toLocaleDateString('sv-SE'); $('#kcDe').value = new Date(Date.now() - 29 * 864e5).toLocaleDateString('sv-SE'); }
+  const [l, r] = await Promise.all([api('GET', '/cancellation-reasons'), api('GET', `/cancellation-reasons/report?de=${$('#kcDe').value}&ate=${$('#kcAte').value}`)]);
+  $('#kcResumo').innerHTML = `<div><b>${r.total}</b><span>cancelamentos</span></div><div><b>${cdNum(r.sem_motivo.pct)}%</b><span>sem motivo padronizado</span></div>`
+    + r.por_categoria.filter((x) => x.categoria !== 'sem_motivo').map((x) => `<div><b>${x.quantidade}</b><span>${esc(x.nome.toLowerCase())}</span></div>`).join('');
+  const bloco = (titulo, linhas, nome) => `<div style="flex:1;min-width:260px"><h4>${titulo}</h4>${linhas.length ? table([['', nome], ['Qtde', (x) => x.quantidade], ['%', (x) => `${cdNum(x.pct)}%`]], linhas) : '<p class="muted small">-</p>'}</div>`;
+  const CANAL = { recepcao: 'Recepção', whatsapp: 'WhatsApp', portal: 'Portal', sistema: 'Sistema' };
+  $('#kcRel').innerHTML = `<div style="display:flex;gap:16px;flex-wrap:wrap">${bloco('Por motivo', r.por_motivo, (x) => esc(x.nome))}${bloco('Por canal', r.por_canal, (x) => CANAL[x.canal] ?? esc(x.canal))}${bloco('Antecedência', r.por_antecedencia, (x) => esc(x.nome))}</div>`;
+  $('#kcList').innerHTML = l.motivos.length ? table([['Código', (x) => esc(x.codigo)], ['Motivo', (x) => esc(x.nome)], ['Categoria', (x) => esc(x.categoria_nome)],
+    ['Situação', (x) => badge(x.ativo ? 'ativo' : 'inativo')], ['', (x) => (x.ativo && xfAdmin() ? `<button class="sm" data-kc-off="${x.id}">Desativar</button>` : '')]], l.motivos)
+    : '<p class="muted">Nenhum motivo cadastrado: carregue a lista padrão.</p>';
+  state.kcCategorias = l.categorias;
+  document.querySelectorAll('#kcList [data-kc-off]').forEach((b) => b.onclick = run(async () => {
+    if (!confirm('Desativar o motivo?')) return;
+    await api('POST', `/cancellation-reasons/${b.dataset.kcOff}/deactivate`); toast('Motivo desativado'); loadCancelReasons();
+  }));
+});
+$('#kcRefresh').onclick = () => loadCancelReasons();
+['#kcDe', '#kcAte'].forEach((s) => { $(s).onchange = () => loadCancelReasons(); });
+$('#kcNovo').onclick = run(async () => {
+  const f = await ask('Novo motivo de cancelamento', '', [{ name: 'codigo', label: 'Código (ex.: sem_acompanhante)', required: true }, { name: 'nome', label: 'Motivo', required: true },
+    { name: 'categoria', label: 'Categoria', options: (state.kcCategorias ?? []).map((c) => [c.codigo, c.nome]) }]);
+  if (!f) return;
+  await api('POST', '/cancellation-reasons', f); toast('Motivo criado'); loadCancelReasons();
+});
+$('#kcPadrao').onclick = run(async () => {
+  const r = await api('POST', '/cancellation-reasons/defaults'); toast(`${r.criados} motivo(s) criado(s)`); loadCancelReasons();
+});
+/** Motivos ativos para o diálogo de cancelamento (lidos uma vez por sessão). */
+const kcAtivos = async () => state.kcAtivos ?? (state.kcAtivos = (await api('GET', '/cancellation-reasons')).motivos.filter((m) => m.ativo));
+
+// ------------------------------------------------------------------ limite de remarcações (ADR-165)
+const loadReschedLimit = run(async () => {
+  const r = await api('GET', '/reschedule-policy');
+  $('#krDesativar').hidden = !xfAdmin() || !r.politica;
+  $('#krResumo').innerHTML = `<div><b>${r.politica ? r.politica.remarcacoes : '—'}</b><span>remarcações pelo bot e portal</span></div><div><b>${r.contagem.no_limite}</b><span>agendamentos no limite</span></div>`;
+  $('#krList').innerHTML = r.no_limite.length ? table([['Agendamento', (x) => `${esc(x.protocolo)} · ${cyQuando(x.inicio)}`], ['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`],
+    ['Procedimento', (x) => esc(x.procedimento)], ['Remarcações', (x) => x.remarcacoes]], r.no_limite)
+    : `<p class="muted">${r.politica ? 'Nenhum agendamento no limite.' : 'Sem limite: o bot remarca quantas vezes o paciente pedir.'}</p>`;
+});
+$('#krRefresh').onclick = () => loadReschedLimit();
+$('#krDefinir').onclick = run(async () => {
+  const f = await ask('Limite de remarcações', '<p class="small">O novo limite substitui o atual.</p>', [{ name: 'n', label: 'Remarcações pelo bot e pelo portal', type: 'number', required: true, value: '2' }]);
+  if (!f) return;
+  await api('POST', '/reschedule-policy', { remarcacoes: Number(f.n) }); toast('Limite definido'); loadReschedLimit();
+});
+$('#krDesativar').onclick = run(async () => {
+  if (!confirm('Desativar o limite?')) return;
+  await api('POST', '/reschedule-policy/deactivate'); toast('Limite desativado'); loadReschedLimit();
+});
+
+// ------------------------------------------------------------------ responsável pelo paciente (ADR-166)
+const KG_PAR = [['mae', 'Mãe'], ['pai', 'Pai'], ['tutor', 'Tutor(a)'], ['curador', 'Curador(a)'], ['conjuge', 'Cônjuge'], ['filho', 'Filho(a)'], ['irmao', 'Irmão(ã)'], ['outro', 'Outro']];
+const kgTabela = (linhas, comPaciente) => table([...(comPaciente ? [['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`]] : []),
+  ['Responsável', (x) => `${esc(x.nome)}<div class="sub">${esc(x.parentesco_nome)}${x.responsavel_legal ? ' · responsável legal' : ''}</div>`], ['Telefone', (x) => esc(x.telefone)],
+  ['Mensagens', (x) => (x.recebe_mensagens ? 'recebe' : 'não recebe')], ['Situação', (x) => (x.ativo ? badge('ativo') : `${badge('revogado')}<div class="sub">${esc(x.revogado.motivo)}</div>`)],
+  ['', (x) => (x.ativo ? `<button class="sm" data-kg-rev="${x.id}">Revogar</button>` : '')]], linhas);
+const kgBind = (sel) => document.querySelectorAll(`${sel} [data-kg-rev]`).forEach((b) => b.onclick = run(async () => {
+  const f = await ask('Revogar responsável', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+  if (!f) return;
+  await api('POST', `/guardians/${b.dataset.kgRev}/revoke`, f); toast('Responsável revogado'); loadGuardians();
+}));
+const loadGuardians = run(async () => {
+  const r = await api('GET', '/guardians');
+  $('#kgResumo').innerHTML = `<div><b>${r.contagem.ativos}</b><span>responsáveis ativos</span></div><div><b>${r.contagem.pacientes}</b><span>pacientes com responsável</span></div><div><b>${r.contagem.responsaveis_legais}</b><span>responsáveis legais</span></div>`;
+  $('#kgList').innerHTML = r.responsaveis.length ? kgTabela(r.responsaveis, true) : '<p class="muted">Nenhum responsável cadastrado.</p>';
+  kgBind('#kgList');
+  if ($('#kgBusca').value.trim()) await kgPaciente();
+});
+const kgPaciente = async () => {
+  const r = await api('GET', `/guardians/patient?prontuario=${encodeURIComponent($('#kgBusca').value.trim())}`);
+  $('#kgPaciente').innerHTML = `<h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="small">Telefone do paciente: ${esc(r.paciente.telefone ?? 'não informado')}</p>`
+    + (r.responsaveis.length ? kgTabela(r.responsaveis, false) : '<p class="muted">Sem responsável cadastrado.</p>');
+  kgBind('#kgPaciente');
+};
+$('#kgRefresh').onclick = () => loadGuardians();
+$('#kgVer').onclick = run(kgPaciente);
+$('#kgNovo').onclick = run(async () => {
+  const f = await ask('Cadastrar responsável', '', [{ name: 'prontuario', label: 'Prontuário do paciente', required: true, value: $('#kgBusca').value.trim() },
+    { name: 'nome', label: 'Nome do responsável', required: true }, { name: 'parentesco', label: 'Parentesco', options: KG_PAR },
+    { name: 'telefone', label: 'Telefone (WhatsApp)', required: true }, { name: 'legal', label: 'Responsável legal?', options: [['nao', 'Não'], ['sim', 'Sim']] },
+    { name: 'msg', label: 'Recebe as mensagens?', options: [['sim', 'Sim'], ['nao', 'Não']] }]);
+  if (!f) return;
+  await api('POST', '/guardians', { prontuario: f.prontuario, nome: f.nome, parentesco: f.parentesco, telefone: f.telefone, responsavel_legal: f.legal === 'sim', recebe_mensagens: f.msg === 'sim' });
+  $('#kgBusca').value = f.prontuario; toast('Responsável cadastrado'); loadGuardians();
+});
+
+// ------------------------------------------------------------------ consulta de resultado (ADR-167)
+const loadResultConsults = run(async () => {
+  const b = $('#kqBusca').value.trim();
+  const [r, g] = await Promise.all([api('GET', `/result-consults?situacao=${$('#kqSituacao').value}${b ? `&busca=${encodeURIComponent(b)}` : ''}`), api('GET', '/result-consults/rules')]);
+  const c = r.contagem;
+  $('#kqResumo').innerHTML = `<div><b>${c.atrasadas}</b><span>atrasadas</span></div><div><b>${c.pendentes}</b><span>pendentes</span></div><div><b>${c.criticas_abertas}</b><span>com achado crítico</span></div><div><b>${c.agendadas}</b><span>agendadas</span></div><div><b>${c.consulta_no_prazo_pct === null ? '-' : `${cdNum(c.consulta_no_prazo_pct)}%`}</b><span>marcadas no prazo (30 dias)</span></div>`;
+  $('#kqList').innerHTML = r.pendencias.length ? table([['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`],
+    ['Exame', (x) => `${esc(x.exame.nome)}${x.achado_critico ? ' <span class="badge err">achado crítico</span>' : ''}<div class="sub">${esc(x.exame.protocolo)} · laudo ${cyQuando(x.liberado_em)}</div>`],
+    ['Consulta', (x) => `${esc(x.consulta_procedimento.nome)}${x.consulta ? `<div class="sub">${esc(x.consulta.protocolo)} · ${cyQuando(x.consulta.inicio)}${x.consulta.profissional ? ` · ${esc(x.consulta.profissional)}` : ''}</div>` : ''}`],
+    ['Prazo', (x) => diaBR(x.prazo)], ['Situação', (x) => `${badge(x.situacao)}${x.dispensa ? `<div class="sub">${esc(x.dispensa.motivo)}</div>` : ''}`],
+    ['', (x) => (['pendente', 'atrasada'].includes(x.situacao) ? `<button class="sm" data-kq-ag="${x.id}">Agendar</button> <button class="sm" data-kq-dis="${x.id}">Dispensar</button>` : '')]], r.pendencias)
+    : '<p class="muted">Nenhuma consulta de resultado nesta situação.</p>';
+  $('#kqRegras').innerHTML = g.regras.length ? table([['Exame', (x) => (x.exame ? esc(x.exame.nome) : 'Todos os exames')], ['Consulta', (x) => esc(x.consulta.nome)], ['Prazo', (x) => `${x.dias} dia(s)`],
+    ['Situação', (x) => badge(x.ativa ? 'ativa' : 'inativa')], ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kq-off="${x.id}">Desativar</button>` : '')]], g.regras)
+    : '<p class="muted">Nenhuma regra: o laudo liberado não abre pendência.</p>';
+  const pend = Object.fromEntries(r.pendencias.map((x) => [x.id, x]));
+  document.querySelectorAll('#kqList [data-kq-ag]').forEach((bt) => bt.onclick = run(async () => {
+    const x = pend[bt.dataset.kqAg];
+    const f = await ask(`Agendar: ${x.consulta_procedimento.nome}`, `<p class="small">${esc(x.paciente.nome)} · prazo ${diaBR(x.prazo)}</p>`, [{ name: 'de', label: 'A partir de', type: 'date', value: new Date().toLocaleDateString('sv-SE') }]);
+    if (!f) return;
+    const fim = new Date(Date.parse(`${f.de}T12:00:00Z`) + 14 * 864e5).toISOString().slice(0, 10);
+    const av = await api('GET', `/availability?tipo=consulta&procedimento_id=${x.consulta_procedimento.id}&paciente_id=${x.paciente.id}&data_inicio=${f.de}&data_fim=${fim}&limite=12&max_por_dia=3`);
+    const slots = av.resultados?.[0]?.slots ?? [];
+    if (!slots.length) throw new Error('Sem horários nas duas semanas seguintes');
+    const s = await ask('Escolha o horário', '', [{ name: 'i', label: 'Horário', options: slots.map((sl, i) => [String(i), `${sl.inicio_local} · ${sl.profissional?.nome ?? sl.local.sala}`]) },
+      { name: 'particular', label: 'Particular, se o convênio não cobrir?', options: [['nao', 'Não'], ['sim', 'Sim']] }]);
+    if (!s) return;
+    await api('POST', `/result-consults/${x.id}/schedule`, { slot_token: slots[Number(s.i)].slot_token, aceita_particular: s.particular === 'sim' }); toast('Consulta agendada'); loadResultConsults();
+  }));
+  document.querySelectorAll('#kqList [data-kq-dis]').forEach((bt) => bt.onclick = run(async () => {
+    const f = await ask('Dispensar consulta de resultado', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/result-consults/${bt.dataset.kqDis}/dismiss`, f); toast('Dispensada'); loadResultConsults();
+  }));
+  document.querySelectorAll('#kqRegras [data-kq-off]').forEach((bt) => bt.onclick = run(async () => {
+    if (!confirm('Desativar a regra?')) return;
+    await api('POST', `/result-consults/rules/${bt.dataset.kqOff}/deactivate`); toast('Regra desativada'); loadResultConsults();
+  }));
+});
+$('#kqRefresh').onclick = () => loadResultConsults();
+$('#kqSituacao').onchange = () => loadResultConsults();
+$('#kqRegra').onclick = run(async () => {
+  const cat = await fqCat();
+  const f = await ask('Nova regra de consulta de resultado', '', [
+    { name: 'exame_id', label: 'Exame', options: [['', 'Todos os exames'], ...cat.procedimentos.filter((p) => p.tipo === 'exame').map((p) => [p.id, p.nome])] },
+    { name: 'consulta_id', label: 'Consulta do resultado', options: cat.procedimentos.filter((p) => p.tipo === 'consulta').map((p) => [p.id, p.nome]) },
+    { name: 'dias', label: 'Prazo após o laudo (dias)', type: 'number', required: true, value: '15' }]);
+  if (!f) return;
+  await api('POST', '/result-consults/rules', { exame_id: f.exame_id || null, consulta_id: f.consulta_id, dias: Number(f.dias) }); toast('Regra criada'); loadResultConsults();
 });
 
 // ------------------------------------------------------------------ retorno programado (ADR-098)

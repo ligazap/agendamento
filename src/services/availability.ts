@@ -128,7 +128,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
   let patient: any = opts.paciente ?? null;
   if (!patient && (q.paciente_id || q.cpf || q.telefone)) {
     const found = await findPatients(db, q.cpf ? { cpf: q.cpf } : q.paciente_id && !ctx.isBot ? { id: q.paciente_id } : { telefone: q.telefone });
-    patient = found.length === 1 ? found[0] : null;
+    patient = found.length === 1 && !found[0].via_responsavel ? found[0] : null;
   }
 
   // ---- procedimentos candidatos
