@@ -210,6 +210,7 @@ curl -s -X PATCH "$API/appointments/<id>/pharma-validation" -H "Authorization: B
 | Turno do profissional cheio (limite diário) | `POST /appointments` | `422` `LIMITE_DIARIO_PROFISSIONAL` → oferecer outro dia (a busca do bot já não oferece o turno cheio) |
 | Já tem consulta futura na mesma especialidade | `POST /appointments` | `409` `AGENDAMENTO_DUPLICADO` (`detalhes.existente`: protocolo e data) → oferecer remarcar a existente |
 | Fora da idade ou do sexo da agenda, ou sem o dado | `POST /appointments` | `422` `RESTRICAO_PACIENTE`; com `detalhes.faltando` (`sexo`, `data_nascimento`), perguntar ao paciente, gravar o sexo em `POST /patients/sex` e tentar de novo |
+| Aviso público da agenda (ADR-187) | `GET /availability` | `avisos_agenda[]` (`texto`, `de`, `ate`, `profissional`): repassar ao paciente antes de oferecer os horários |
 
 Exemplo:
 ```json
@@ -299,6 +300,9 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `appointment.aftercare` | orientações pós-procedimento na baixa do atendimento ou no reenvio (ADR-176): `agendamento` (`id`, `protocolo`, `procedimento`), `paciente` (nome, telefone, prontuário), `orientacao` (`titulo`) e `mensagem_whatsapp` |
 | `patient.reactivation` | convite a paciente sem retorno há N meses (ADR-178): `paciente` (nome, telefone, prontuário), `ultimo_atendimento`, `especialidade` e `mensagem_whatsapp`; a resposta SAIR deve virar oposição a mensagens não essenciais |
 | `task_force.invitation` | convite de mutirão à lista de espera (ADR-182): `mutirao_id`, `waitlist_id`, `paciente` (nome, telefone, prontuário), `mutirao` (procedimento, data, início e fim), `mensagem_whatsapp` e `acao_sugerida` (buscar os horários do dia e agendar) |
+| `appointment.authorization_requested` | pedido de autorização enviado à operadora (ADR-186): `id` e `protocolo` do agendamento, `pedido_id`, `convenio`, `prazo_resposta`, `paciente` (nome, telefone) e `mensagem_whatsapp` |
+
+Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
 
 Nos eventos `appointment.cancelled` e `appointment.no_show`, o campo `taxa` (`valor`, `mensagem`) aparece quando o particular gera taxa de cancelamento tardio ou de falta (ADR-175).
 

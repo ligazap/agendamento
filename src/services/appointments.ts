@@ -33,6 +33,7 @@ import * as responsaveis from './responsaveis.js';
 import { canalDe } from '../lib/canal.js';
 import * as intervalos from './intervaloExames.js';
 import * as sessoes from './saldoSessoes.js';
+import * as avisosAgenda from './avisosAgenda.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 
 // =====================================================================================
@@ -307,6 +308,10 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // Restrição de idade e sexo (ADR-181)
   cov.avisos.push(...await umaVez(memo, `restricao:${patient.id}:${p.id}:${slot.professionalId}`, () => restricao.verificar(db, ctx,
     { patientId: patient.id, procedureId: p.id, professionalId: slot.professionalId, start: slot.start, dispensa: b.restricao_dispensa })));
+  // Avisos da agenda (ADR-187)
+  { const dia = fmtLocal(slot.start, ctx.timezone).slice(0, 10).split('/').reverse().join('-');
+    for (const a of await umaVez(memo, `avisos:${slot.professionalId}:${slot.roomId}:${dia}`, () => avisosAgenda.paraBusca(db, ctx,
+      { profissionais: [slot.professionalId], salas: [slot.roomId], de: dia, ate: dia }))) cov.avisos.push(`Aviso da agenda: ${a.texto}`); }
   // Saldo de sessões autorizadas (ADR-170): só pelo convênio; com a guia, o agendamento já sai autorizado.
   let sessao: { id: string; guia: string } | null = null;
   if (cov.tipo_pagamento === 'convenio' && cov.convenio) {

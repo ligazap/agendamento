@@ -132,6 +132,10 @@
         <button data-tab="duplicidade">Duplicidade</button>
         <button data-tab="restricoes">Restrição de idade e sexo</button>
         <button data-tab="mutirao">Mutirão</button>
+          <button data-tab="checkout">Check-out</button>
+          <button data-tab="janelaenvio">Janela de envio</button>
+          <button data-tab="autprevia">Autorização prévia</button>
+          <button data-tab="avisosagenda">Avisos da agenda</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2592,6 +2596,43 @@
         </div>
         <p class="muted small">Mutirão de atendimento: abre uma grade de um dia só para o procedimento (entra na busca do bot, do portal e da equipe) e convoca em lote, pelo WhatsApp, quem espera esse procedimento na lista de espera, por prioridade, até as vagas livres. A adesão mostra quantos convidados marcaram.</p>
         <div id="kmList"></div>
+      </section>
+      <section id="tab-checkout" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kxData" type="date" />
+          <button id="kxRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Check-out da consulta: antes de o paciente sair, a recepção confere o retorno pedido, os exames solicitados e os encaminhamentos internos ainda sem horário, e os documentos emitidos. Sai concluído (tudo marcado) ou com pendência (com a observação do combinado).</p>
+        <div id="kxResumo" class="ld-resumo"></div>
+        <div id="kxList"></div>
+      </section>
+      <section id="tab-janelaenvio" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kuRefresh">Atualizar</button>
+          <button id="kuNova" class="primary" data-admin>Definir janela</button>
+          <button id="kuLiberar" data-admin>Liberar retidas agora</button>
+          <button id="kuOff" data-admin>Desativar</button>
+        </div>
+        <p class="muted small">Janela de envio do WhatsApp: lembretes, convites, cobranças e orçamentos gerados fora dos dias e horas definidos esperam a abertura da janela. Cancelamento, remarcação e atrasos saem na hora (e liberam as mensagens retidas do mesmo agendamento).</p>
+        <div id="kuInfo"></div>
+      </section>
+      <section id="tab-autprevia" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kbRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Autorização prévia: agendamentos futuros que aguardam a senha do convênio, com o pedido à operadora (canal, protocolo e prazo de resposta: consulta 14, exame 10, cirurgia 21 e medicação 10 dias, ou informado) e o risco: sem pedido, prazo vencido, prazo depois do atendimento ou atendimento em até 48 h.</p>
+        <div id="kbResumo" class="ld-resumo"></div>
+        <div id="kbList"></div>
+      </section>
+      <section id="tab-avisosagenda" class="tab" hidden>
+        <div class="toolbar">
+          <input id="keData" type="date" />
+          <label class="small"><input id="keTodos" type="checkbox" /> todos</label>
+          <button id="keRefresh">Atualizar</button>
+          <button id="keNovo" class="primary">Novo aviso</button>
+        </div>
+        <p class="muted small">Avisos da agenda: recado num período, de um profissional, de uma sala ou geral. Aparece na busca de horários e no agendamento. O aviso público também vai para o bot e o portal; o interno só a equipe vê.</p>
+        <div id="keList"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">
