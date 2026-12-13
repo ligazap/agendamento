@@ -11,6 +11,7 @@ import { findPatients } from './patients.js';
 import * as cotas from './cotas.js';
 import * as preferencias from './preferencias.js';
 import * as reservas from './reservas.js';
+import * as retorno from './retorno.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -178,6 +179,9 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     // Preferências do paciente (ADR-152): os horários preferidos primeiro, marcados.
     const pref = patient && q.preferencias !== 'ignorar' ? await preferencias.dePaciente(db, patient.id) : null;
     const slots = preferencias.ordenar(pref, cota.slots, ctx.timezone);
+    // Regra de retorno (ADR-159): até quando o retorno sai sem cobrança.
+    const rt = patient && p.appointment_type === 'consulta' && !ctx.isBot ? await retorno.avaliar(db, ctx, { patientId: patient.id,
+      insurerId: cobertura.tipo_pagamento === 'convenio' ? cobertura.convenio?.id ?? null : null, specialtyId: p.specialty_id, start: new Date() }) : null;
 
     resultados.push({
       procedimento: { id: p.id, codigo: p.code, nome: p.name, tipo: p.appointment_type },
@@ -189,6 +193,8 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       estoque: { status: estoque.status, alertas: estoque.alertas },
       cotas: cota.avisos.length ? cota.avisos : undefined,
       preferencias: pref ? { dias_semana: pref.dias, turno: pref.turno, profissional_id: pref.profissional_id } : undefined,
+      retorno: rt?.origem ? { sem_cobranca_ate: rt.ate, consulta_de_origem: rt.origem.protocolo, prazo_dias: rt.regra.dias,
+        profissional_id: rt.regra.mesmo_profissional ? rt.origem.profissional_id : null } : undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',
       preparo: await getPreparo(db, p.preparo_id),
       sugestao: slots.length === 0 && !bloqueios.some((b) => b.codigo === 'REQUER_ATENDIMENTO_HUMANO')

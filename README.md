@@ -307,6 +307,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Substituição de profissional:** os agendamentos do período passam, no mesmo horário, para outro profissional da especialidade com grade livre. Ver ADR-154.
 - **Reserva temporária de vaga:** o horário fica guardado por até 15 minutos enquanto o paciente confirma. Ver ADR-155.
 - **Calendário do profissional:** link iCal privado, sem nome de paciente, para o Google Agenda ou o celular. Ver ADR-156.
+- **Interconsulta:** pedido de parecer a outra especialidade, com prazo pela prioridade, consulta de parecer na agenda e resposta registrada. Ver ADR-157.
+- **Mapa de ocupação:** mapa de calor da agenda por dia da semana e hora, com as horas mais cheias e ociosas. Ver ADR-158.
+- **Regra de retorno:** retorno sem cobrança dentro do prazo do convênio ou da tabela particular, ligado à consulta de origem. Ver ADR-159.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

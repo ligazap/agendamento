@@ -15,6 +15,7 @@ import { notifyWaitlist } from './waitlist.js';
 import { findSlots } from './availability.js';
 import * as cotas from './cotas.js';
 import * as reservas from './reservas.js';
+import * as retorno from './retorno.js';
 
 // =====================================================================================
 // Schemas
@@ -241,19 +242,29 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   }
   let finStatus = cov.status_financeiro_inicial as FinancialStatus;
   if (finStatus === 'pendente_autorizacao' && b.guia?.senha && !ctx.isBot) finStatus = 'autorizado';
+  // Regra de retorno (ADR-159): o retorno dentro do prazo de uma consulta realizada não é cobrado.
+  let returnOf: string | null = null;
+  if (p.appointment_type === 'consulta' && subtype === 'retorno') {
+    const rt = await retorno.avaliar(db, ctx, { patientId: patient.id, insurerId: cov.tipo_pagamento === 'convenio' ? cov.convenio?.id ?? null : null,
+      specialtyId: p.specialty_id, professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId });
+    if (rt?.origem) {
+      returnOf = rt.origem.id; finStatus = 'isento_coberto'; cov.valor_previsto = 0; cov.coparticipacao = 0;
+      cov.avisos.push(`Retorno sem cobrança: consulta ${rt.origem.protocolo} de ${new Date(rt.origem.inicio).toLocaleDateString('pt-BR', { timeZone: ctx.timezone })} (prazo de ${rt.regra.dias} dias).`);
+    } else if (rt) cov.avisos.push(`Retorno fora do prazo de ${rt.regra.dias} dias, ou a consulta de origem já teve o seu retorno: cobrado normalmente.`);
+  }
 
   // 6. Agendamento (EXCLUDE gist é a última linha de defesa contra overbooking)
   const { rows: [ap] } = await db.query(
     `INSERT INTO appointments (tenant_id, protocol, type, subtype, patient_id, procedure_id, therapy_protocol_id, specialty_id,
         professional_id, room_id, equipment_id, chair_id, start_at, end_at, pharma_validation_status, encaixe_reason,
-        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id)
-     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id, return_of)
+     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
      RETURNING *`,
     [ctx.tenantId, p.appointment_type, subtype, patient.id, p.id, slot.protocol?.id ?? null, p.specialty_id,
      slot.professionalId, slot.roomId, slot.equipmentId, slot.chairId, slot.start, slot.end,
      p.requires_pharma_validation ? 'pendente' : 'nao_aplicavel', b.encaixe_motivo ?? null,
      ctx.origin, `${ctx.actorName} (${ctx.role})`, b.ciclo ?? null, b.observacoes ?? null, b.waitlist_id ?? null,
-     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null]);
+     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf]);
   if (b.reserva_id) await reservas.consumir(db, b.reserva_id, ap.id);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
