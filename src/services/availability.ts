@@ -16,6 +16,7 @@ import * as faltas from './politicaFaltas.js';
 import * as preReq from './preRequisitos.js';
 import * as janela from './janelaAgendamento.js';
 import * as acessibilidade from './acessibilidade.js';
+import * as intervalos from './intervaloExames.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -195,7 +196,10 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       livres: async (pf, dia) => cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId: pf, from: dia, to: dia, limit: 500, perDay: 500 })) });
     // Preferências do paciente (ADR-152): os horários preferidos primeiro, marcados.
     const pref = patient && q.preferencias !== 'ignorar' ? await preferencias.dePaciente(db, patient.id) : null;
-    const slots = preferencias.ordenar(pref, cota.slots, ctx.timezone);
+    const ordenados = preferencias.ordenar(pref, cota.slots, ctx.timezone);
+    // Intervalo mínimo entre exames (ADR-169): o canal automático não recebe os horários dentro de um intervalo de bloqueio.
+    const itv = patient ? await intervalos.janelas(db, { patientId: patient.id, procedureId: p.id }) : [];
+    const slots = ctx.isBot ? ordenados.filter((s) => !itv.some((j) => j.regra.modo === 'bloquear' && intervalos.dentro(j, s.start_at))) : ordenados;
     // Regra de retorno (ADR-159): até quando o retorno sai sem cobrança.
     const rt = patient && p.appointment_type === 'consulta' && !ctx.isBot ? await retorno.avaliar(db, ctx, { patientId: patient.id,
       insurerId: cobertura.tipo_pagamento === 'convenio' ? cobertura.convenio?.id ?? null : null, specialtyId: p.specialty_id, start: new Date() }) : null;
@@ -214,6 +218,8 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
         profissional_id: rt.regra.mesmo_profissional ? rt.origem.profissional_id : null } : undefined,
       politica_faltas: sitFaltas && !ctx.isBot ? sitFaltas : undefined,
       pre_requisitos: pre.length && !ctx.isBot ? pre : undefined,
+      intervalos: itv.length && !ctx.isBot ? itv.map((j) => ({ outro: j.outro, horas: j.regra.horas, modo: j.regra.modo, motivo: j.regra.motivo,
+        evitar_de: j.de, evitar_ate: j.ate })) : undefined,
       janela: jan ? janela.descrever(jan) : undefined,
       acessibilidade: acess ?? undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',

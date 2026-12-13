@@ -24,6 +24,9 @@ import * as motivosCancel from './motivosCancelamento.js';
 import * as limiteRemarc from './limiteRemarcacoes.js';
 import * as responsaveis from './responsaveis.js';
 import { canalDe } from '../lib/canal.js';
+import * as intervalos from './intervaloExames.js';
+import * as sessoes from './saldoSessoes.js';
+import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 
 // =====================================================================================
 // Schemas
@@ -63,6 +66,7 @@ export const createAppointmentSchema = z.object({
   waitlist_id: z.string().uuid().optional(),
   reserva_id: z.string().uuid().optional(),   // reserva temporária da vaga (ADR-155)
   prerequisito_dispensa: z.string().trim().min(10).max(300).optional(),   // dispensa justificada do pré-requisito (ADR-161)
+  intervalo_dispensa: z.string().trim().min(10).max(300).optional(),      // dispensa justificada do intervalo mínimo (ADR-169)
   observacoes: z.string().max(500).optional(),
   cirurgia: z.object({
     anestesia: z.string().optional(),
@@ -273,19 +277,38 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   const pre = await preReq.aplicar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start, ignoreId: opts.ignoreId,
     dispensa: b.prerequisito_dispensa, serie });
   cov.avisos.push(...pre.avisos);
+  // Intervalo mínimo entre exames (ADR-169)
+  const itv = await intervalos.aplicar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start, ignoreId: opts.ignoreId,
+    dispensa: b.intervalo_dispensa, serie });
+  cov.avisos.push(...itv.avisos);
+  // Saldo de sessões autorizadas (ADR-170): só pelo convênio; com a guia, o agendamento já sai autorizado.
+  let sessao: { id: string; guia: string } | null = null;
+  if (cov.tipo_pagamento === 'convenio' && cov.convenio) {
+    const v = await sessoes.vincular(db, { patientId: patient.id, procedureId: p.id, insurerId: cov.convenio.id,
+      dia: diaLocal(slot.start, ctx.timezone), ignoreId: opts.ignoreId });
+    if (v && 'id' in v) {
+      sessao = v;
+      if (finStatus === 'pendente_autorizacao') finStatus = 'autorizado';
+      cov.avisos.push(`Guia ${v.guia}: sessão ${v.sessao} de ${v.sessoes}${v.restantes <= 2 ? ` (restam ${v.restantes}: solicite a renovação)` : ''}.`);
+    } else if (v) {
+      const msg = v.falta === 'esgotada' ? `As sessões autorizadas da guia ${v.guias.join(', ')} acabaram` : `A guia ${v.guias.join(', ')} está fora da validade nesta data`;
+      if (ctx.isBot) throw new AppError(422, v.falta === 'esgotada' ? 'SESSOES_ESGOTADAS' : 'GUIA_VENCIDA', `${msg}. Fale com a central de agendamento para a nova autorização.`);
+      cov.avisos.push(`${msg}: solicite nova autorização ao convênio.`);
+    }
+  }
 
   // 6. Agendamento (EXCLUDE gist é a última linha de defesa contra overbooking)
   const { rows: [ap] } = await db.query(
     `INSERT INTO appointments (tenant_id, protocol, type, subtype, patient_id, procedure_id, therapy_protocol_id, specialty_id,
         professional_id, room_id, equipment_id, chair_id, start_at, end_at, pharma_validation_status, encaixe_reason,
-        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id, return_of, reschedule_channel)
-     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id, return_of, reschedule_channel, session_authorization_id)
+     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
      RETURNING *`,
     [ctx.tenantId, p.appointment_type, subtype, patient.id, p.id, slot.protocol?.id ?? null, p.specialty_id,
      slot.professionalId, slot.roomId, slot.equipmentId, slot.chairId, slot.start, slot.end,
      p.requires_pharma_validation ? 'pendente' : 'nao_aplicavel', b.encaixe_motivo ?? null,
      ctx.origin, `${ctx.actorName} (${ctx.role})`, b.ciclo ?? null, b.observacoes ?? null, b.waitlist_id ?? null,
-     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf, opts.rescheduledFrom ? canalDe(ctx) : null]);
+     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf, opts.rescheduledFrom ? canalDe(ctx) : null, sessao?.id ?? null]);
   if (b.reserva_id) await reservas.consumir(db, b.reserva_id, ap.id);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
@@ -300,7 +323,7 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
         authorization_number, authorization_valid_until, amount_expected, copay_amount, warnings)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [ctx.tenantId, ap.id, patient.id, cov.convenio?.id ?? null, cov.plano?.id ?? null, finStatus,
-     b.guia?.numero ?? null, ctx.isBot ? null : b.guia?.senha ?? null, b.guia?.validade ?? null,
+     b.guia?.numero ?? sessao?.guia ?? null, ctx.isBot ? null : b.guia?.senha ?? null, b.guia?.validade ?? null,
      cov.valor_previsto, cov.coparticipacao, JSON.stringify(cov.avisos)]);
 
   // 9. Mapa cirúrgico: sala + RPA + equipe + leito/UTI pós-operatório
@@ -315,7 +338,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   await audit(db, ctx, { entity: 'appointment', entityId: ap.id, action: opts.rescheduledFrom ? 'reagendamento' : 'criacao',
     newStatus: 'agendado', reason: b.encaixe_motivo ?? b.observacoes,
     diff: { protocolo: ap.protocol, procedimento: p.code, inicio: slot.start, financeiro: finStatus, estoque: stock.status,
-            ...(pre.dispensados.length ? { pre_requisito_dispensado: { exige: pre.dispensados, justificativa: b.prerequisito_dispensa } } : {}) } });
+            ...(pre.dispensados.length ? { pre_requisito_dispensado: { exige: pre.dispensados, justificativa: b.prerequisito_dispensa } } : {}),
+            ...(itv.dispensados.length ? { intervalo_dispensado: { com: itv.dispensados, justificativa: b.intervalo_dispensa } } : {}),
+            ...(sessao ? { guia_sessoes: sessao.guia } : {}) } });
   // ex.: frações 2..N da radioterapia: sem uma mensagem de WhatsApp por sessão (e sem remontar o agendamento)
   if (opts.silent) return { id: ap.id as string, protocolo: ap.protocol as string, inicio: new Date(ap.start_at).toISOString(), dto: null };
   const dto = await getAppointment(db, ctx, ap.id);
@@ -378,7 +403,10 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
             pr.code AS proc_code, pr.name AS proc_name, pr.preparo_id,
             tp.code AS tp_code, tp.name AS tp_name,
             prof.name AS prof_name, r.name AS room_name, r.floor AS room_floor,
-            e.name AS eq_name, ch.code AS chair_code, sp.name AS specialty_name
+            e.name AS eq_name, ch.code AS chair_code, sp.name AS specialty_name, ${DOCS_SQL} AS documentos,
+            (SELECT json_build_object('situacao', CASE WHEN NOT pc.has_issues THEN 'ok' WHEN pc.reviewed_at IS NOT NULL THEN 'revisado' ELSE 'pendente' END,
+                                      'em', pc.created_at, 'canal', pc.channel) FROM prechecks pc WHERE pc.appointment_id = a.id) AS pre_checkin,
+            (SELECT s.guide_number FROM session_authorizations s WHERE s.id = a.session_authorization_id) AS guia_sessoes
        FROM appointments a
        JOIN patients p ON p.id = a.patient_id
        JOIN procedures pr ON pr.id = a.procedure_id
@@ -445,6 +473,9 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
       opme: surgery.opme_required, equipe: surgery.equipe, leito_pos_operatorio: surgery.leito,
     },
     preparo,
+    documentos: (a.documentos ?? []) as { id: string; nome: string; obrigatorio: boolean }[],
+    pre_checkin: (a.pre_checkin ?? null) as { situacao: string; em: string; canal: string } | null,
+    guia_sessoes: (a.guia_sessoes ?? null) as string | null,
     acessibilidade: ctx.isBot ? undefined : await acessibilidade.dePaciente(db, a.patient_id),
     mensagem_whatsapp: buildMessage(a, preparo, fin, tz),
     criado_em: a.created_at,
@@ -463,6 +494,8 @@ function buildMessage(a: any, preparo: any, fin: any, tz: string): string {
   ];
   if (a.prof_name) lines.push(`👩‍⚕️ ${a.prof_name}`);
   lines.push(`🔖 Protocolo: *${a.protocol}*`);
+  const docs = linhaMensagem(a.documentos);
+  if (docs) lines.push(docs);
   if (fin?.status === 'pendente_autorizacao') lines.push('📝 Aguardando autorização do convênio. Avisaremos quando a guia for liberada.');
   if (fin?.status === 'particular_pendente') lines.push('💳 Atendimento particular: pagamento na recepção.');
   if (a.pharma_validation_status === 'pendente') lines.push('💊 Sua prescrição passará pela validação da farmácia antes da sessão.');
@@ -509,7 +542,7 @@ export async function listByPatient(db: Db, ctx: Ctx, q: { telefone?: string; cp
 // =====================================================================================
 // Transições de status
 // =====================================================================================
-async function assertOwnership(db: Db, ctx: Ctx, dto: AppointmentDTO, o: { telefone?: string; cpf?: string }) {
+export async function assertOwnership(db: Db, ctx: Ctx, dto: AppointmentDTO, o: { telefone?: string; cpf?: string }) {
   if (!ctx.isBot) return;
   const okPhone = o.telefone && dto._internal.phone === normalizePhone(o.telefone);
   const okCpf = o.cpf && dto._internal.cpf === o.cpf.replace(/\D/g, '');

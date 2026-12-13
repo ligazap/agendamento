@@ -125,6 +125,10 @@ import * as mcn from '../services/motivosCancelamento.js';
 import * as lrm from '../services/limiteRemarcacoes.js';
 import * as rsp from '../services/responsaveis.js';
 import * as crs from '../services/consultaResultado.js';
+import * as pck from '../services/preCheckin.js';
+import * as itv from '../services/intervaloExames.js';
+import * as ssn from '../services/saldoSessoes.js';
+import * as dex from '../services/documentosExigidos.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3350,6 +3354,76 @@ api.post('/result-consults/:id/schedule', allow('recepcao', 'admin'), h(async (r
 api.post('/result-consults/:id/dismiss', allow('recepcao', 'admin'), h(async (req, res) => {
   const id = uuidParam(req); const b = crs.dispensarSchema.parse(req.body);
   res.json(await tx(req, (db) => crs.dispensar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pré-check-in (ADR-168)
+api.post('/appointments/:id/precheck', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pck.registrarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pck.registrar(db, req.ctx, id, b)));
+}));
+api.get('/prechecks', allow(...STAFF), h(async (req, res) => {
+  const q = pck.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pck.doDia(db, req.ctx, q)));
+}));
+api.post('/prechecks/:id/review', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pck.revisarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => pck.revisar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- intervalo mínimo entre exames (ADR-169)
+api.get('/procedure-intervals', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => itv.lista(db)));
+}));
+api.post('/procedure-intervals', allow('admin'), h(async (req, res) => {
+  const b = itv.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => itv.criar(db, req.ctx, b)));
+}));
+api.post('/procedure-intervals/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => itv.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- saldo de sessões autorizadas (ADR-170)
+api.get('/session-authorizations', allow(...STAFF), h(async (req, res) => {
+  const q = ssn.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ssn.lista(db, req.ctx, q)));
+}));
+api.get('/session-authorizations/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ssn.ver(db, req.ctx, id)));
+}));
+api.post('/session-authorizations', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const b = ssn.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ssn.criar(db, req.ctx, b)));
+}));
+api.post('/session-authorizations/:id/close', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ssn.encerrarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ssn.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- documentos exigidos (ADR-171)
+api.get('/procedure-documents', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dex.lista(db)));
+}));
+api.post('/procedure-documents', allow('admin'), h(async (req, res) => {
+  const b = dex.docSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dex.criar(db, req.ctx, b)));
+}));
+api.post('/procedure-documents/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dex.desativar(db, req.ctx, id)));
+}));
+api.get('/document-checks', allow(...STAFF), h(async (req, res) => {
+  const q = dex.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => dex.doDia(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/documents', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dex.conferirSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dex.conferir(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

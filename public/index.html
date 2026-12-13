@@ -117,6 +117,10 @@
         <button data-tab="remarcacoes">Limite de remarcações</button>
         <button data-tab="responsaveis">Responsáveis</button>
         <button data-tab="consultaresultado">Consulta de resultado</button>
+        <button data-tab="precheckin">Pré-check-in</button>
+        <button data-tab="intervalos">Intervalo entre exames</button>
+        <button data-tab="sessoes">Sessões autorizadas</button>
+        <button data-tab="documentos">Documentos exigidos</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2426,6 +2430,47 @@
         <div id="kqRegras"></div>
       </section>
 
+      <section id="tab-precheckin" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kpData" type="date">
+          <button id="kpRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Pré-check-in: nas 72 h antes do atendimento, o paciente (WhatsApp ou portal) confirma os dados, o convênio e os documentos; a recepção também pode fazer por telefone. O que não confere vira pendência para revisar antes da chegada. O pré-check-in também confirma a presença.</p>
+        <div id="kpResumo" class="ld-resumo"></div>
+        <div id="kpList"></div>
+      </section>
+      <section id="tab-intervalos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kiRefresh">Atualizar</button>
+          <button id="kiNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Intervalo mínimo entre exames: o paciente não faz um procedimento a menos de N horas do outro (ex.: TC com contraste e RM com gadolínio, 48 h), nos dois sentidos; com o mesmo procedimento nos dois lados, vale para a repetição. No modo bloquear, o bot e o portal não oferecem nem marcam o horário, e a equipe só marca com a dispensa justificada.</p>
+        <div id="kiResumo" class="ld-resumo"></div>
+        <div id="kiList"></div>
+      </section>
+      <section id="tab-sessoes" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ksSituacao"><option value="ativas">Ativas</option><option value="atencao">Esgotando ou vencendo</option><option value="todas">Todas</option></select>
+          <input id="ksBusca" placeholder="Paciente, prontuário ou guia">
+          <button id="ksRefresh">Atualizar</button>
+          <button id="ksNovo" class="primary">Nova guia</button>
+        </div>
+        <p class="muted small">Saldo de sessões autorizadas: a guia do convênio libera N sessões de um procedimento num período. Cada agendamento pelo convênio consome uma (cancelado, falta e remarcado devolvem) e já sai autorizado. Sem saldo ou fora da validade, o bot não marca e a equipe é avisada.</p>
+        <div id="ksResumo" class="ld-resumo"></div>
+        <div id="ksList"></div>
+      </section>
+      <section id="tab-documentos" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kdData" type="date">
+          <button id="kdRefresh">Atualizar</button>
+          <button id="kdNovo" data-admin>Novo documento</button>
+        </div>
+        <p class="muted small">Documentos exigidos: a lista por procedimento (obrigatórios e recomendados) vai na mensagem do agendamento. Na chegada, a recepção confere o que foi entregue; vale a última conferência.</p>
+        <div id="kdResumo" class="ld-resumo"></div>
+        <div id="kdList"></div>
+        <h3>Documentos por procedimento</h3>
+        <div id="kdDocs"></div>
+      </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">
           <select id="qcSala"><option value="">Todas as salas</option></select>
