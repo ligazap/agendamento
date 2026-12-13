@@ -98,6 +98,10 @@
         <button data-tab="series">Sessões recorrentes</button>
         <button data-tab="cotas">Cotas de vagas</button>
         <button data-tab="overbooking">Overbooking</button>
+        <button data-tab="grupos">Grupos</button>
+        <button data-tab="atrasos">Atrasos</button>
+        <button data-tab="acesso">Acesso à agenda</button>
+        <button data-tab="preferencias">Preferências</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2178,6 +2182,50 @@
         <div id="obList"></div>
         <h3>Últimos 30 dias</h3>
         <div id="obHist"></div>
+      </section>
+
+      <section id="tab-grupos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="gsRefresh">Atualizar</button>
+          <button id="gsNovo" class="primary">Nova sessão</button>
+        </div>
+        <p class="muted small">Atendimento em grupo: educação pré-quimioterapia, grupo de apoio, reabilitação. A sessão reserva o profissional e a sala na agenda; com a turma completa, a inscrição vai para a lista de espera, promovida quando alguém sai. Avisos pelo WhatsApp.</p>
+        <div id="gsResumo" class="ld-resumo"></div>
+        <div id="gsDetalhe"></div>
+        <div id="gsList"></div>
+      </section>
+
+      <section id="tab-atrasos" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Dia <input id="dlDia" type="date"></label>
+          <button id="dlRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Atraso do profissional: os pacientes ainda não atendidos do dia recebem o aviso pelo WhatsApp com a nova previsão. A coluna Recepção mostra a espera desde a chegada (senha do painel de chamada).</p>
+        <div id="dlResumo" class="ld-resumo"></div>
+        <div id="dlList"></div>
+      </section>
+
+      <section id="tab-acesso" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Semanas <select id="axSemanas"><option>4</option><option>8</option><option>12</option></select></label>
+          <button id="axRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Acesso à agenda de consultas: dias até a terceira vaga livre de cada profissional (a primeira e a segunda costumam ser sobras de cancelamento), ocupação da grade, faltas, cancelamentos com menos de 24 h, antecedência e espera na recepção.</p>
+        <div id="axResumo" class="ld-resumo"></div>
+        <h3>Por semana</h3>
+        <div id="axSem"></div>
+        <h3>Por profissional</h3>
+        <div id="axList"></div>
+      </section>
+
+      <section id="tab-preferencias" class="tab" hidden>
+        <div class="toolbar">
+          <input id="pfBusca" placeholder="Prontuário">
+          <button id="pfVer">Ver paciente</button>
+          <button id="pfEditar" class="primary" hidden>Editar preferências</button>
+        </div>
+        <p class="muted small">Dias, turno e profissional preferidos do paciente. A busca de horários e a remarcação em lote põem primeiro os horários preferidos; o bot usa o turno preferido na lista de espera.</p>
+        <div id="pfDetalhe"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

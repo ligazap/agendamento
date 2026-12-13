@@ -14,6 +14,7 @@ import { encodeSlot } from '../lib/slotToken.js';
 import { audit } from './audit.js';
 import { getProcedure, getProtocol } from './catalog.js';
 import { findSlots } from './availability.js';
+import * as preferencias from './preferencias.js';
 import { rescheduleAppointment } from './appointments.js';
 import { afetados } from './bloqueios.js';
 
@@ -93,8 +94,8 @@ export async function propor(db: Db, ctx: Ctx, b: z.infer<typeof loteSchema>) {
     else {
       const proc = await getProcedure(db, a.procedure_id);
       const prot = a.therapy_protocol_id ? await getProtocol(db, a.therapy_protocol_id, proc) : null;
-      const slots = await findSlots(db, ctx, { procedure: proc, protocol: prot, professionalId: b.mesmo_profissional ? a.professional_id : null,
-        from: de, to: addD(de, 30), patientId: a.patient_id, limit: 80, perDay: 20 });
+      const slots = preferencias.ordenar(await preferencias.dePaciente(db, a.patient_id), await findSlots(db, ctx, { procedure: proc, protocol: prot, professionalId: b.mesmo_profissional ? a.professional_id : null,
+        from: de, to: addD(de, 30), patientId: a.patient_id, limit: 80, perDay: 20 }), ctx.timezone);
       escolhido = slots.find((s) => {
         const x = { s: new Date(s.start_at), e: new Date(s.end_at) };
         // no lote de ausência, não devolve o horário do próprio período ausente

@@ -106,6 +106,10 @@ import * as fcr from '../services/filaCirurgica.js';
 import * as cta from '../services/cotas.js';
 import * as ser from '../services/recorrente.js';
 import * as ovb from '../services/overbooking.js';
+import * as grp from '../services/grupos.js';
+import * as atr from '../services/atrasos.js';
+import * as acs from '../services/acesso.js';
+import * as prf from '../services/preferencias.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3008,6 +3012,66 @@ api.post('/overbooking/rules/:id/deactivate', allow('admin'), h(async (req, res)
 api.post('/overbooking', allow('recepcao', 'admin'), h(async (req, res) => {
   const b = ovb.encaixeSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => ovb.encaixar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- atendimento em grupo (ADR-149)
+api.get('/group-sessions', allow(...STAFF), h(async (req, res) => {
+  const q = grp.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => grp.painel(db, req.ctx, q)));
+}));
+api.get('/group-sessions/patient', allow(...STAFF), h(async (req, res) => {
+  const q = grp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => grp.doPaciente(db, req.ctx, q)));
+}));
+api.get('/group-sessions/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => grp.ver(db, req.ctx, id)));
+}));
+api.post('/group-sessions', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = grp.sessaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => grp.criar(db, req.ctx, b)));
+}));
+api.post('/group-sessions/:id/enroll', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = grp.inscricaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => grp.inscrever(db, req.ctx, id, b)));
+}));
+api.post('/group-sessions/enrollments/:id/leave', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = grp.saidaSchema.parse(req.body);
+  res.json(await tx(req, (db) => grp.sair(db, req.ctx, id, b)));
+}));
+api.post('/group-sessions/:id/attendance', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = grp.presencaSchema.parse(req.body);
+  res.json(await tx(req, (db) => grp.presenca(db, req.ctx, id, b)));
+}));
+api.post('/group-sessions/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = grp.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => grp.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- atraso do profissional (ADR-150)
+api.get('/schedule-delays', allow(...STAFF), h(async (req, res) => {
+  const q = atr.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => atr.painel(db, req.ctx, q)));
+}));
+api.post('/schedule-delays', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = atr.atrasoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => atr.registrar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- indicadores de acesso (ADR-151)
+api.get('/access-indicators', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const q = acs.acessoSchema.parse(req.query);
+  res.json(await tx(req, (db) => acs.indicadores(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- preferências do paciente (ADR-152)
+api.get('/patient-preferences', allow(...STAFF), h(async (req, res) => {
+  const q = prf.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => prf.ver(db, req.ctx, q)));
+}));
+api.put('/patient-preferences', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = prf.prefSchema.parse(req.body);
+  res.json(await tx(req, (db) => prf.salvar(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
