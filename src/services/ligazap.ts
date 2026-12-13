@@ -19,6 +19,7 @@
  *    do LigaZap (o paciente já foi avisado lá): aqui o cancelamento sempre é aceito e fica na auditoria.
  */
 import { z } from 'zod';
+import * as preferencias from './preferencias.js';
 import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
@@ -388,7 +389,8 @@ export async function ligazapRequest(db: Db, ctx: Ctx, b: z.infer<typeof ligazap
     especialidade: b.especialidade_id,
     profissional_id: b.profissional_id,
     convenio_id: b.convenio_id,
-    periodo_preferido: b.preferencia_periodo === 'manha' || b.preferencia_periodo === 'tarde' ? b.preferencia_periodo : 'qualquer',
+    periodo_preferido: b.preferencia_periodo === 'manha' || b.preferencia_periodo === 'tarde' ? b.preferencia_periodo
+      : ((await preferencias.dePaciente(db, patient.id))?.turno ?? 'qualquer'),   // turno preferido do cadastro (ADR-152)
     data_desejada_inicio: b.preferencia_dia,
     data_desejada_fim: b.preferencia_dia,
     prioridade: 'normal',

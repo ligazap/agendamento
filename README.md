@@ -297,6 +297,12 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Sessões recorrentes:** séries de consultas ou exames em dias fixos da semana, com alteração de dias e horário e encerramento. Ver ADR-147.
 - **Overbooking pelo risco de falta:** encaixe extra controlado sobre consultas não confirmadas de alto risco, só para profissionais com muitas faltas e até o limite por turno.
   - O histórico mostra se a vaga foi aproveitada ou se houve sobrecarga. Ver ADR-148.
+- **Atendimento em grupo:** sessões coletivas (educação pré-quimioterapia, grupo de apoio, reabilitação) que reservam o profissional e a sala na agenda.
+  - Inscrições até a capacidade, lista de espera promovida, presença e avisos pelo WhatsApp. Ver ADR-149.
+- **Atraso do profissional:** a recepção registra o atraso do dia, e os pacientes ainda não atendidos recebem a nova previsão pelo WhatsApp.
+  - O painel mostra a espera de cada um na recepção. Ver ADR-150.
+- **Indicadores de acesso:** dias até a terceira vaga livre por profissional, ocupação da grade, faltas, cancelamentos tardios, antecedência e espera na recepção, por semana. Ver ADR-151.
+- **Preferências do paciente:** dias, turno e profissional preferidos, postos primeiro na busca de horários e na remarcação em lote. Ver ADR-152.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

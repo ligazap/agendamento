@@ -318,6 +318,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Cotas de vagas por convênio: reserva por categoria na busca e no agendamento → [[ADR-146 Cotas de vagas por convênio]]
 - [x] Agendamento recorrente: séries em dias fixos, alteração e encerramento → [[ADR-147 Agendamento recorrente]]
 - [x] Overbooking pelo risco de falta: regra por profissional, limite por turno e resultado → [[ADR-148 Overbooking pelo risco de falta]]
+- [x] Atendimento em grupo: sessão que reserva a agenda, inscrição, espera e presença → [[ADR-149 Atendimento em grupo]]
+- [x] Atraso do profissional: aviso pelo WhatsApp com a nova previsão e espera na recepção → [[ADR-150 Atraso do profissional]]
+- [x] Indicadores de acesso: terceira vaga livre, ocupação, faltas, antecedência e espera → [[ADR-151 Indicadores de acesso]]
+- [x] Preferências do paciente: dias, turno e profissional na busca e na remarcação → [[ADR-152 Preferências do paciente]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

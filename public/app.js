@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -359,8 +359,9 @@ $('#searchForm').onsubmit = run(async (ev) => {
       ${r.validacao_farmaceutica !== 'nao_aplicavel' ? '<div class="notice info">Exige validação farmacêutica antes da infusão</div>' : ''}
       ${r.preparo ? `<details><summary>Preparo: ${esc(r.preparo.titulo)}</summary><pre class="wa">${esc(r.preparo.texto_whatsapp)}</pre></details>` : ''}
       ${r.sugestao ? `<div class="notice warn">${esc(r.sugestao)}</div>` : ''}
+      ${r.preferencias ? `<div class="notice info">Preferências do paciente primeiro (★): ${r.preferencias.dias_semana.length ? r.preferencias.dias_semana.map((d) => ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d]).join(', ') : 'qualquer dia'} · ${r.preferencias.turno === 'qualquer' ? 'qualquer turno' : r.preferencias.turno === 'manha' ? 'manhã' : 'tarde'}${r.preferencias.profissional_id ? ' · profissional preferido' : ''}</div>` : ''}
       <div class="slots">${r.slots.map((s, j) => `<button class="slot" data-r="${i}" data-s="${j}">
-        <b>${esc(s.inicio_local)}</b><small>${esc(s.dia_semana)}</small><br>
+        <b>${s.preferido ? '★ ' : ''}${esc(s.inicio_local)}</b><small>${esc(s.dia_semana)}</small><br>
         <small>${esc(s.profissional?.nome ?? s.local.equipamento ?? s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}</small>
         ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}</button>`).join('')}</div>`;
   }).join('<hr>');
@@ -9625,6 +9626,147 @@ $('#obRegra').onclick = run(async () => {
   if (!f) return;
   await api('POST', '/overbooking/rules', { profissional_id: f.profissional_id, max_por_turno: Number(f.max_por_turno), escore_minimo: Number(f.escore_minimo || 4), taxa_falta_minima: Number(f.taxa_falta_minima || 15) });
   toast('Regra criada'); loadOverbooking();
+});
+
+// ------------------------------------------------------------------ atendimento em grupo (ADR-149)
+const GS_TIPOS = [['educacao', 'Educação em saúde'], ['apoio', 'Grupo de apoio'], ['reabilitacao', 'Reabilitação'], ['outro', 'Outro']];
+const gsHora = (x) => new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const gsCard = (s) => `<div class="card"><h3>${esc(s.titulo)} ${badge(s.status)} <span class="small muted">${esc(s.codigo)} · ${esc(s.tipo_nome)}</span></h3>
+  <p class="small">${cyQuando(s.inicio)} às ${gsHora(s.fim)} · ${esc(s.profissional.nome)}${s.sala ? ` · ${esc(s.sala.nome)}` : ''} · ${s.inscritos}/${s.capacidade} inscritos${s.espera ? ` · ${s.espera} na espera` : ''}${s.status === 'realizada' ? ` · ${s.presentes} presente(s), ${s.faltas} falta(s)` : ''}${s.encerrada?.motivo ? ` · ${esc(s.encerrada.motivo)}` : ''}</p>
+  ${s.observacoes ? `<p class="small muted">${esc(s.observacoes)}</p>` : ''}
+  ${s.participantes ? table([['Paciente', (p) => `${esc(p.paciente.nome)} (${esc(p.paciente.prontuario)})`], ['Situação', (p) => `${badge(p.status)}${p.posicao_espera ? ` ${p.posicao_espera}º` : ''}`],
+    ['', (p) => (cdPode() && s.status === 'agendada' && ['inscrito', 'espera'].includes(p.status) ? `<button class="sm" data-gs-sai="${p.id}">Retirar</button>` : '')]], s.participantes) : ''}
+  ${cdPode() && s.status === 'agendada' ? `<p>${s.participantes ? `<button class="sm primary" data-gs-ins="${s.id}">Inscrever paciente</button> ` : `<button class="sm" data-gs-ver="${s.id}">Participantes</button> `}
+    ${new Date(s.inicio) <= new Date() && s.participantes ? `<button class="sm primary" data-gs-pres="${s.id}">Registrar presença</button> ` : ''}<button class="sm" data-gs-can="${s.id}">Cancelar sessão</button></p>` : (!s.participantes ? `<p><button class="sm" data-gs-ver="${s.id}">Participantes</button></p>` : '')}</div>`;
+const gsAcoes = (root, sessao) => {
+  const depois = (s) => { if (s) gsDetalhe(s); loadGroups(); };
+  document.querySelectorAll(`${root} [data-gs-ver]`).forEach((x) => x.onclick = run(async () => gsDetalhe(await api('GET', `/group-sessions/${x.dataset.gsVer}`))));
+  document.querySelectorAll(`${root} [data-gs-ins]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Inscrever paciente', '<p class="small">Com a turma completa, o paciente entra na lista de espera.</p>', [{ name: 'prontuario', label: 'Prontuário', required: true }]);
+    if (!f) return;
+    const r = await api('POST', `/group-sessions/${x.dataset.gsIns}/enroll`, { prontuario: f.prontuario });
+    toast(r.inscricao.status === 'inscrito' ? 'Inscrito' : 'Turma completa: entrou na lista de espera'); depois(r.sessao);
+  }));
+  document.querySelectorAll(`${root} [data-gs-sai]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Retirar da sessão', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    const r = await api('POST', `/group-sessions/enrollments/${x.dataset.gsSai}/leave`, { motivo: f.motivo });
+    toast(r.promovido_da_espera ? 'Retirado; o primeiro da espera foi inscrito' : 'Retirado'); depois(r.sessao);
+  }));
+  document.querySelectorAll(`${root} [data-gs-pres]`).forEach((x) => x.onclick = run(async () => {
+    const s = sessao?.id === x.dataset.gsPres ? sessao : await api('GET', `/group-sessions/${x.dataset.gsPres}`);
+    const ins = s.participantes.filter((p) => p.status === 'inscrito');
+    const f = await ask('Registrar presença', '<p class="small">Quem não for marcado fica com falta. A sessão passa a realizada.</p>',
+      [{ name: 'presentes', label: 'Presentes', type: 'checks', options: ins.map((p) => [p.id, p.paciente.nome]) }]);
+    if (!f) return;
+    depois(await api('POST', `/group-sessions/${s.id}/attendance`, { presentes: f.presentes })); toast('Presença registrada');
+  }));
+  document.querySelectorAll(`${root} [data-gs-can]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Cancelar sessão', '<p class="small">Os inscritos e a espera recebem o aviso, e a agenda é liberada.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    const r = await api('POST', `/group-sessions/${x.dataset.gsCan}/cancel`, { motivo: f.motivo });
+    toast(`Sessão cancelada; ${r.avisados} aviso(s)`); depois(r);
+  }));
+};
+const gsDetalhe = (s) => { $('#gsDetalhe').innerHTML = gsCard(s); gsAcoes('#gsDetalhe', s); };
+const loadGroups = run(async () => {
+  const r = await api('GET', '/group-sessions');
+  $('#gsNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#gsResumo').innerHTML = `<div><b>${c.sessoes}</b><span>sessões</span></div><div><b>${c.vagas_ofertadas}</b><span>vagas</span></div><div><b>${c.inscritos}</b><span>inscritos</span></div><div><b>${c.na_espera}</b><span>na espera</span></div><div><b>${c.ocupacao_pct === null ? '-' : `${c.ocupacao_pct}%`}</b><span>ocupação</span></div><div><b>${c.presenca_pct === null ? '-' : `${c.presenca_pct}%`}</b><span>presença</span></div>`;
+  $('#gsList').innerHTML = r.sessoes.length ? r.sessoes.map(gsCard).join('') : '<p class="muted">Nenhuma sessão de grupo do período.</p>';
+  gsAcoes('#gsList');
+});
+$('#gsRefresh').onclick = () => loadGroups();
+$('#gsNovo').onclick = run(async () => {
+  const cat = await fqCat(), salas = (await api('GET', `/blocks?de=${today()}&ate=${today()}`)).salas ?? [];
+  const f = await ask('Nova sessão de grupo', '<p class="small">A sessão reserva o profissional e a sala na agenda.</p>', [
+    { name: 'titulo', label: 'Título', required: true }, { name: 'tipo', label: 'Tipo', options: GS_TIPOS },
+    { name: 'profissional_id', label: 'Profissional', options: cat.profissionais.map((p) => [p.id, p.nome]) },
+    { name: 'sala_id', label: 'Sala', options: [['', 'Sem sala'], ...salas.map((s) => [s.id, s.nome])] },
+    { name: 'data', label: 'Data', type: 'date', required: true, value: today() }, { name: 'hora_inicio', label: 'Início', type: 'time', required: true, value: '14:00' },
+    { name: 'hora_fim', label: 'Fim', type: 'time', required: true, value: '15:30' }, { name: 'capacidade', label: 'Vagas', type: 'number', required: true, value: '10' },
+    { name: 'observacoes', label: 'Observações', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const s = await api('POST', '/group-sessions', { titulo: f.titulo, tipo: f.tipo, profissional_id: f.profissional_id, sala_id: f.sala_id || undefined, data: f.data,
+    hora_inicio: f.hora_inicio, hora_fim: f.hora_fim, capacidade: Number(f.capacidade), observacoes: f.observacoes || undefined });
+  toast(`Sessão ${s.codigo} criada`); gsDetalhe(s); loadGroups();
+});
+
+// ------------------------------------------------------------------ atraso do profissional (ADR-150)
+const loadDelays = run(async () => {
+  if (!$('#dlDia').value) $('#dlDia').value = today();
+  const r = await api('GET', `/schedule-delays?data=${$('#dlDia').value}`);
+  const hoje = r.dia === today();
+  const c = r.contagem;
+  $('#dlResumo').innerHTML = `<div><b>${c.profissionais}</b><span>profissionais no dia</span></div><div><b>${c.com_atraso}</b><span>com atraso</span></div><div><b>${c.atraso_medio} min</b><span>atraso médio</span></div><div><b>${c.aguardando_na_recepcao}</b><span>aguardando na recepção</span></div><div><b>${c.espera_media_minutos === null ? '-' : `${c.espera_media_minutos} min`}</b><span>espera média</span></div>`;
+  $('#dlList').innerHTML = r.profissionais.length ? r.profissionais.map((p) => `<div class="card"><h3>${esc(p.profissional.nome)} ${p.atraso_minutos ? badge(`${p.atraso_minutos} min de atraso`) : badge('no horário')}</h3>
+    ${p.registros.length ? `<p class="small muted">${p.registros.map((x) => `${gsHora(x.em)}: ${x.minutos ? `${x.minutos} min (${esc(x.motivo)})` : 'normalizado'} · ${x.avisados} aviso(s)`).join(' · ')}</p>` : ''}
+    ${hoje && cdPode() ? `<p><button class="sm primary" data-dl-at="${p.profissional.id}" data-dl-min="${p.atraso_minutos}">Registrar atraso</button>${p.atraso_minutos ? ` <button class="sm" data-dl-ok="${p.profissional.id}">Normalizado</button>` : ''}</p>` : ''}
+    ${table([['Horário', (a) => gsHora(a.horario)], ['Previsão', (a) => (a.previsao ? `<b>${gsHora(a.previsao)}</b>` : '-')], ['Paciente', (a) => `${esc(a.paciente.nome)} (${esc(a.paciente.prontuario)})`],
+      ['Situação', (a) => badge(a.status)], ['Recepção', (a) => (a.senha ? `${esc(a.senha.codigo)} · chegou ${gsHora(a.senha.chegada)} · ${a.senha.aguardando ? `<b>esperando ${a.senha.espera_minutos} min</b>` : `esperou ${a.senha.espera_minutos} min`}` : '-')]], p.pacientes)}</div>`).join('')
+    : '<p class="muted">Nenhum profissional com agenda no dia.</p>';
+  const reg = (id, b) => api('POST', '/schedule-delays', { profissional_id: id, ...b });
+  document.querySelectorAll('#dlList [data-dl-at]').forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Atraso do profissional', '<p class="small">Os pacientes ainda não atendidos hoje recebem o aviso pelo WhatsApp com a nova previsão.</p>', [
+      { name: 'minutos', label: 'Atraso (minutos)', type: 'number', required: true, value: x.dataset.dlMin !== '0' ? x.dataset.dlMin : '30' }, { name: 'motivo', label: 'Motivo', required: true },
+      { name: 'avisar', label: 'Avisar os pacientes?', options: [['sim', 'Sim'], ['nao', 'Não']] }]);
+    if (!f) return;
+    const r = await reg(x.dataset.dlAt, { atraso_minutos: Number(f.minutos), motivo: f.motivo, avisar: f.avisar === 'sim' });
+    toast(`Atraso registrado; ${r.avisados} paciente(s) avisado(s)`); loadDelays();
+  }));
+  document.querySelectorAll('#dlList [data-dl-ok]').forEach((x) => x.onclick = run(async () => {
+    const r = await reg(x.dataset.dlOk, { atraso_minutos: 0, avisar: true });
+    toast(`Atendimento normalizado; ${r.avisados} aviso(s)`); loadDelays();
+  }));
+});
+$('#dlRefresh').onclick = () => loadDelays();
+$('#dlDia').onchange = () => loadDelays();
+
+// ------------------------------------------------------------------ indicadores de acesso (ADR-151)
+const axPct = (v) => (v === null || v === undefined ? '-' : `${cdNum(v)}%`);
+const loadAccess = run(async () => {
+  const r = await api('GET', `/access-indicators?semanas=${$('#axSemanas').value}`);
+  const c = r.resumo;
+  $('#axResumo').innerHTML = `<div><b>${cdNum(c.terceira_vaga_media_dias)}</b><span>dias até a 3ª vaga (média)</span></div><div><b>${axPct(c.ocupacao_pct)}</b><span>ocupação da grade</span></div><div><b>${axPct(c.faltas_pct)}</b><span>faltas</span></div><div><b>${c.vagas_perdidas}</b><span>vagas perdidas</span></div><div><b>${cdNum(c.antecedencia_mediana_dias)}</b><span>dias de antecedência (mediana)</span></div><div><b>${c.espera_recepcao_minutos === null ? '-' : `${cdNum(c.espera_recepcao_minutos)} min`}</b><span>espera na recepção</span></div>`;
+  $('#axSem').innerHTML = table([['Semana', (s) => diaBR(s.semana)], ['Consultas', (s) => s.consultas], ['Ocupação', (s) => axPct(s.ocupacao_pct)], ['Faltas', (s) => `${s.faltas} (${axPct(s.faltas_pct)})`],
+    ['Cancel. < 24 h', (s) => s.cancelamentos_tardios], ['Antecedência', (s) => (s.antecedencia_mediana_dias === null ? '-' : `${cdNum(s.antecedencia_mediana_dias)} d`)],
+    ['Espera recepção', (s) => (s.espera_recepcao_minutos === null ? '-' : `${cdNum(s.espera_recepcao_minutos)} min`)]], r.semanas);
+  $('#axList').innerHTML = r.profissionais.length ? table([['Profissional', (p) => esc(p.profissional.nome)],
+    ['3ª vaga livre', (p) => (!p.terceira_vaga ? '-' : p.terceira_vaga.dias === null ? badge(`> ${r.horizonte_dias} dias`) : `<b>${p.terceira_vaga.dias} dia(s)</b> <span class="small muted">${esc(p.terceira_vaga.procedimento)}</span>`)],
+    ['Ocupação', (p) => axPct(p.periodo.ocupacao_pct)], ['Faltas', (p) => `${p.periodo.faltas} (${axPct(p.periodo.faltas_pct)})`], ['Vagas perdidas', (p) => p.periodo.vagas_perdidas],
+    ['Antecedência', (p) => (p.periodo.antecedencia_mediana_dias === null ? '-' : `${cdNum(p.periodo.antecedencia_mediana_dias)} d`)]], r.profissionais) : '<p class="muted">Nenhum profissional com grade de consultas.</p>';
+});
+$('#axRefresh').onclick = () => loadAccess();
+$('#axSemanas').onchange = () => loadAccess();
+
+// ------------------------------------------------------------------ preferências do paciente (ADR-152)
+const PF_DIAS = [['1', 'Segunda'], ['2', 'Terça'], ['3', 'Quarta'], ['4', 'Quinta'], ['5', 'Sexta'], ['6', 'Sábado']];
+const loadPrefs = run(async () => {
+  const pro = $('#pfBusca').value.trim();
+  $('#pfEditar').hidden = true;
+  if (!pro) { $('#pfDetalhe').innerHTML = '<p class="muted">Informe o prontuário.</p>'; return; }
+  const r = await api('GET', `/patient-preferences?prontuario=${encodeURIComponent(pro)}`);
+  const p = r.preferencias;
+  $('#pfEditar').hidden = !cdPode();
+  $('#pfEditar').dataset.atual = JSON.stringify(p ?? {});
+  $('#pfDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} <span class="small muted">${esc(r.paciente.prontuario)}</span></h3>
+    ${p ? `<p>Dias: <b>${p.dias_nomes.length ? esc(p.dias_nomes.join(', ')) : 'qualquer dia'}</b> · Turno: <b>${esc(p.turno_nome)}</b> · Profissional: <b>${p.profissional ? esc(p.profissional.nome) : 'qualquer um'}</b></p>
+      ${p.observacoes ? `<p class="small">${esc(p.observacoes)}</p>` : ''}<p class="small muted">Atualizado em ${cyQuando(p.atualizado.em)} por ${esc(p.atualizado.por)}</p>`
+      : '<p class="muted">Sem preferências registradas.</p>'}</div>`;
+});
+$('#pfVer').onclick = () => loadPrefs();
+$('#pfEditar').onclick = run(async () => {
+  const cat = await fqCat(), p = JSON.parse($('#pfEditar').dataset.atual || '{}');
+  const f = await ask('Preferências de agendamento', '<p class="small">A busca de horários mostra primeiro os horários que atendem às preferências, sem esconder os demais.</p>', [
+    { name: 'dias', label: 'Dias preferidos', type: 'checks', options: PF_DIAS, value: (p.dias_semana ?? []).map(String) },
+    { name: 'turno', label: 'Turno', options: [['qualquer', 'Qualquer turno'], ['manha', 'Manhã'], ['tarde', 'Tarde']], value: p.turno ?? 'qualquer' },
+    { name: 'profissional_id', label: 'Profissional', options: [['', 'Qualquer um'], ...cat.profissionais.map((x) => [x.id, x.nome])], value: p.profissional?.id ?? '' },
+    { name: 'observacoes', label: 'Observações', value: p.observacoes ?? '' }]);
+  if (!f) return;
+  await api('PUT', '/patient-preferences', { prontuario: $('#pfBusca').value.trim(), dias_semana: f.dias.map(Number), turno: f.turno,
+    profissional_id: f.profissional_id || null, observacoes: f.observacoes || undefined });
+  toast('Preferências salvas'); loadPrefs();
 });
 
 // ------------------------------------------------------------------ retorno programado (ADR-098)

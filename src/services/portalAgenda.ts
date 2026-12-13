@@ -90,7 +90,7 @@ export async function horarios(db: Db, s: Sessao, q: z.infer<typeof buscaSchema>
   const ate = somaDias(de, JANELA_DIAS - 1);
   const { rows: [paciente] } = await db.query(`SELECT * FROM patients WHERE id = $1`, [s.paciente.id]);
   const r = await getAvailability(db, s.ctx, {
-    tipo: p.appointment_type, procedimento_id: p.id, data_inicio: de, data_fim: ate, periodo: q.periodo, limite: 60, max_por_dia: 8,
+    tipo: p.appointment_type, procedimento_id: p.id, data_inicio: de, data_fim: ate, periodo: q.periodo, limite: 60, max_por_dia: 8, preferencias: 'ignorar',
   }, { paciente });
   const res = r.resultados[0];
   // a pendência financeira barra a marcação no fim (createAppointment); aqui ela aparece antes de o paciente escolher
