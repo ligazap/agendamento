@@ -19,6 +19,7 @@ import { TIPOS } from '../services/lgpd.js';
 import * as ass from '../services/assinatura.js';
 import * as agenda from '../services/portalAgenda.js';
 import * as atd from '../services/atestados.js';
+import * as cmp from '../services/comprovante.js';
 import * as rec from '../services/receituario.js';
 import * as pre from '../services/preConsulta.js';
 import * as encm from '../services/encaminhamentos.js';
@@ -334,6 +335,7 @@ function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof port
   const prox = p.proximos.length ? p.proximos.map((a) => `<div class="card"><div class="topo"><div><b>${esc(a.procedimento)}</b>${a.teleconsulta ? '<span class="tag">teleconsulta</span>' : ''}
 <div>${esc(quando(a.inicio, tz))}</div><div class="muted">${esc(a.profissional ?? '')}${a.sala && !a.teleconsulta ? ` · ${esc(a.sala)}` : ''} · protocolo ${esc(a.protocolo)}</div></div>
 <span class="tag">${a.situacao === 'confirmado' ? 'confirmado' : a.situacao === 'em_atendimento' ? 'em atendimento' : 'agendado'}</span></div>
+${['agendado', 'confirmado'].includes(a.situacao) ? `<p><a href="/portal/comprovante/${esc(a.id)}">Comprovante do agendamento</a></p>` : ''}
 ${a.teleconsulta ? '<p class="muted">Para entrar na sala de vídeo, use o link da teleconsulta que você recebeu pelo WhatsApp.</p>' : ''}
 ${a.preparo ? `<details><summary>Preparo${a.preparo.jejum_horas ? ` · jejum de ${esc(a.preparo.jejum_horas)} h` : ''}${a.preparo.acompanhante ? ' · venha acompanhado(a)' : ''}</summary>
 <div class="pre">${esc(a.preparo.titulo ?? '')}${a.preparo.instrucoes ? `\n${esc(a.preparo.instrucoes)}` : ''}</div></details>` : ''}
@@ -580,6 +582,22 @@ portalRouter.post('/documento/:id', (req, res) => comSessao(req, res, async (db,
     if (e instanceof AppError && e.code === 'DOCUMENTO_FECHADO') return void res.redirect(303, '/portal/?m=DOCUMENTO_FECHADO');
     throw e;
   }
+}));
+
+// Comprovante de agendamento (ADR-183): o paciente abre e imprime o do próprio agendamento ativo
+portalRouter.get('/comprovante/:id', (req, res) => comSessao(req, res, async (db, s) => {
+  const id = String(req.params.id);
+  const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
+  let c: Awaited<ReturnType<typeof cmp.doPaciente>> = null;
+  try {
+    c = /^[0-9a-f-]{36}$/.test(id) ? await cmp.doPaciente(db, s.ctx, s.paciente.id, id, (v) => `${base}/verificar/${v}`) : null;
+  } catch (e) {
+    if (e instanceof AppError && e.status === 422) return void simples(res, 422, 'Comprovante', e.message);
+    throw e;
+  }
+  if (!c) return void simples(res, 404, 'Comprovante', 'Agendamento não encontrado.');
+  res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
+  res.send(cmp.paginaImpressa(c, s.ctx.tenantName, s.ctx.timezone, c.url, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
 }));
 
 // Atestado e declaração (ADR-096): o paciente abre e imprime os seus, válidos

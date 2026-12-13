@@ -330,6 +330,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Limite diário por profissional:** teto por dia ou turno além da grade; o bot não oferece o turno cheio, a equipe marca com justificativa. Ver ADR-177.
 - **Reativação de pacientes sem retorno:** convite pelo WhatsApp a quem não vem há N meses, com as exclusões de LGPD e óbito, e o resultado. Ver ADR-178.
 - **Pontualidade e duração real:** atraso no início por profissional e duração real x prevista por procedimento, com a sugestão de ajuste. Ver ADR-179.
+- **Duplicidade por especialidade:** o paciente com consulta futura na mesma especialidade não ganha outra pelo bot; a equipe marca com justificativa. Ver ADR-180.
+- **Restrição de idade e sexo:** faixa etária e sexo aceitos por procedimento ou profissional; o bot pede o dado que falta. Ver ADR-181.
+- **Mutirão de atendimento:** grade de um dia e convocação em lote da lista de espera pelo WhatsApp, com a adesão. Ver ADR-182.
+- **Comprovante de agendamento:** código de verificação, conferência pública sem dado clínico, impressão e portal. Ver ADR-183.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

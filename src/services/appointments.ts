@@ -26,6 +26,8 @@ import * as vagasProt from './vagasProtegidas.js';
 import * as taxas from './taxaFalta.js';
 import * as posProc from './orientacoesPos.js';
 import * as limites from './limiteDiario.js';
+import * as duplicidade from './duplicidade.js';
+import * as restricao from './restricaoPaciente.js';
 import * as limiteRemarc from './limiteRemarcacoes.js';
 import * as responsaveis from './responsaveis.js';
 import { canalDe } from '../lib/canal.js';
@@ -73,6 +75,8 @@ export const createAppointmentSchema = z.object({
   prerequisito_dispensa: z.string().trim().min(10).max(300).optional(),   // dispensa justificada do pré-requisito (ADR-161)
   intervalo_dispensa: z.string().trim().min(10).max(300).optional(),      // dispensa justificada do intervalo mínimo (ADR-169)
   limite_dispensa: z.string().trim().min(10).max(300).optional(),         // justificativa acima do limite diário do profissional (ADR-177)
+  duplicidade_dispensa: z.string().trim().min(10).max(300).optional(),    // consulta a mais na mesma especialidade (ADR-180)
+  restricao_dispensa: z.string().trim().min(10).max(300).optional(),      // fora da faixa de idade ou do sexo da agenda (ADR-181)
   observacoes: z.string().max(500).optional(),
   cirurgia: z.object({
     anestesia: z.string().optional(),
@@ -296,6 +300,13 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // Limite diário por profissional (ADR-177): o encaixe e as séries não seguem o limite.
   if (!isEncaixe && !serie)
     cov.avisos.push(...await limites.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId, dispensa: b.limite_dispensa }));
+  // Duplicidade por especialidade (ADR-180): o encaixe, as séries e a remarcação não contam.
+  if (!isEncaixe && !serie)
+    cov.avisos.push(...await duplicidade.verificar(db, ctx, { patientId: patient.id, specialtyId: p.specialty_id, tipo: p.appointment_type,
+      start: slot.start, ignoreId: opts.ignoreId, dispensa: b.duplicidade_dispensa }));
+  // Restrição de idade e sexo (ADR-181)
+  cov.avisos.push(...await umaVez(memo, `restricao:${patient.id}:${p.id}:${slot.professionalId}`, () => restricao.verificar(db, ctx,
+    { patientId: patient.id, procedureId: p.id, professionalId: slot.professionalId, start: slot.start, dispensa: b.restricao_dispensa })));
   // Saldo de sessões autorizadas (ADR-170): só pelo convênio; com a guia, o agendamento já sai autorizado.
   let sessao: { id: string; guia: string } | null = null;
   if (cov.tipo_pagamento === 'convenio' && cov.convenio) {

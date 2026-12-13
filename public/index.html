@@ -129,6 +129,9 @@
         <button data-tab="limitediario">Limite diário</button>
         <button data-tab="reativacao">Reativação de pacientes</button>
         <button data-tab="pontualidade">Pontualidade</button>
+        <button data-tab="duplicidade">Duplicidade</button>
+        <button data-tab="restricoes">Restrição de idade e sexo</button>
+        <button data-tab="mutirao">Mutirão</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2564,6 +2567,31 @@
         <div id="kjProf"></div>
         <h3>Procedimentos</h3>
         <div id="kjProc"></div>
+      </section>
+      <section id="tab-duplicidade" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kyRefresh">Atualizar</button>
+          <button id="kyNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Duplicidade por especialidade: o paciente que já tem consulta futura na mesma especialidade não ganha outra. O bot recusa e oferece remarcar a existente; a equipe só marca com justificativa. Com janela, só conta a consulta a até N dias da nova. O encaixe e as séries não contam.</p>
+        <div id="kyList"></div>
+      </section>
+      <section id="tab-restricoes" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kzRefresh">Atualizar</button>
+          <button id="kzNovo" class="primary" data-admin>Nova restrição</button>
+          <button id="kzSexo">Informar sexo do paciente</button>
+        </div>
+        <p class="muted small">Restrição de idade e sexo: faixa etária (anos completos na data do atendimento) e sexo aceitos por procedimento ou profissional. O bot não marca fora da regra e pede o dado que faltar; a equipe só marca com justificativa.</p>
+        <div id="kzList"></div>
+      </section>
+      <section id="tab-mutirao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kmRefresh">Atualizar</button>
+          <button id="kmNovo" class="primary" data-admin>Novo mutirão</button>
+        </div>
+        <p class="muted small">Mutirão de atendimento: abre uma grade de um dia só para o procedimento (entra na busca do bot, do portal e da equipe) e convoca em lote, pelo WhatsApp, quem espera esse procedimento na lista de espera, por prioridade, até as vagas livres. A adesão mostra quantos convidados marcaram.</p>
+        <div id="kmList"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">
