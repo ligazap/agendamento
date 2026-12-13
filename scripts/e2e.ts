@@ -8175,6 +8175,10 @@ async function main() {
     await secaoLiseTumoral(q1);
     await secaoAntiemese(q1);
     await secaoProtecaoOssea(q1);
+    await secaoImunoterapia(q1);
+    await secaoQtc(q1);
+    await secaoProfilaxiaInfecciosa(q1);
+    await secaoDessensibilizacao(q1);
   }
 
 
@@ -9223,3 +9227,225 @@ async function secaoProtecaoOssea(q1: (sql: string, params?: unknown[]) => Promi
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
+
+async function secaoImunoterapia(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzzd. Imunoterapia: irAE por órgão e grau, conduta da ASCO, suspensão e descontinuação na prescrição, resolução');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6008), nome: 'Paciente Imunoterapia' });
+  const PA = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  const pac = ((await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? []).find((p: any) => p.codigo === 'PACLI_SEM');
+  const pembro = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Pembrolizumabe', dose: 200, unidade: 'mg', infusao: 'SF 0,9% 100 mL em 30 min' });
+  const ag = await agendarInfusao(newPatient(6008).cpf, 'PACLI_SEM', 14);
+  const pres = { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 170, sexo: 'M', idade: 60, creatinina: 1 };
+  const calc = async () => (await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres)).body;
+  const c0 = await calc();
+  check('pembrolizumabe sem evento: sem bloqueio, avisa os exames de monitoramento', pembro.status === 201 && ag.status === 201 && !c0?.bloqueio_imunoterapia
+    && (c0?.alertas ?? []).some((a: string) => a.startsWith('Imunoterapia sem TSH, TGP, creatinina, glicemia')), c0?.alertas ?? c0);
+  const ev = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/irae', { prontuario: PA, inicio: hj, ...b });
+  check('faturamento → 403; início futuro → 422', (await ev({ orgao: 'colite', grau: 2 }, 'faturamento')).status === 403
+    && (await ev({ orgao: 'colite', grau: 2, inicio: addD(hj, 1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const col = await ev({ orgao: 'colite', grau: 2, descricao: '5 evacuações/dia acima da base' });
+  const c1 = await calc();
+  const b1 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', pres);
+  check('colite grau 2: suspender com prednisona; a prescrição bloqueia (409 IMUNOTERAPIA_SUSPENSA)', col.status === 201 && /^IRA-\d{4}-\d{6}$/.test(col.body?.codigo)
+    && col.body.conduta === 'suspender_corticoide' && col.body.corticoide === 'Prednisona 0,5 a 1 mg/kg/dia' && col.body.situacao === 'suspensa'
+    && c1?.alertas?.[0]?.startsWith('IMUNOTERAPIA: Pembrolizumabe: diarreia ou colite grau 2') && b1.body?.erro?.codigo === 'IMUNOTERAPIA_SUSPENSA', [col.body, c1?.alertas?.[0], b1.body?.erro]);
+  const semMotivo = await ev({ orgao: 'hepatite', grau: 3, conduta: 'manter' });
+  const tir = await ev({ orgao: 'tireoide', grau: 2 });
+  const mio = await ev({ orgao: 'miocardite', grau: 1 });
+  check('hepatite 3 mantendo sem motivo → 422; tireoide 2 → reposição hormonal; miocardite 1 → suspender', semMotivo.body?.erro?.codigo === 'MOTIVO_OBRIGATORIO'
+    && tir.body?.conduta === 'reposicao_hormonal' && mio.body?.conduta === 'suspender', [semMotivo.body?.erro, tir.body?.conduta, mio.body?.conduta]);
+  const res = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/irae/${id}/resolve`, b);
+  check('resolução antes do início → 422', (await res(col.body?.id, { data: addD(hj, -1), grau: 1 })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const r1 = await res(col.body?.id, { data: hj, grau: 1 });
+  await res(mio.body?.id, { data: hj, grau: 0 });
+  const c2 = await calc();
+  check('colite e miocardite resolvidas: sem bloqueio, a tireoide aparece; resolver de novo → 409', r1.body?.situacao === 'resolvido' && !c2?.bloqueio_imunoterapia
+    && (c2?.alertas ?? []).some((a: string) => a.startsWith('Tireoide grau 2') && a.includes('reposição hormonal'))
+    && (await res(col.body?.id, { data: hj, grau: 0 })).body?.erro?.codigo === 'JA_RESOLVIDO', c2?.alertas);
+  const pne = await ev({ orgao: 'pneumonite', grau: 3 });
+  await res(pne.body?.id, { data: hj, grau: 1 });
+  const c3 = await calc();
+  check('pneumonite grau 3: descontinuar com metilprednisolona; resolvida, continua bloqueando', pne.body?.conduta === 'descontinuar' && pne.body.corticoide === 'Metilprednisolona 1 a 2 mg/kg/dia'
+    && c3?.bloqueio_imunoterapia?.includes('imunoterapia descontinuada por pneumonite grau 3'), [pne.body?.conduta, c3?.bloqueio_imunoterapia]);
+  const inv = await call('recepcao', 'POST', `/api/v1/irae/${pne.body?.id}/invalidate`, { motivo: 'Registrado no paciente errado' });
+  const c4 = await calc();
+  check('invalidada: libera; de novo → 409', !!inv.body?.invalidacao && !c4?.bloqueio_imunoterapia
+    && (await call('recepcao', 'POST', `/api/v1/irae/${pne.body?.id}/invalidate`, { motivo: 'De novo agora' })).status === 409);
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${pembro.body?.id}`, { ativo: false });
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/irae')).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=imunoterapia`)).body?.eventos ?? [];
+  check('prontuário com a tireoide aberta; painel; linha do tempo com 4', rec?.imunoterapia?.abertos === 1 && rec.imunoterapia.maior_grau === 2 && rec.imunoterapia.descontinuada === false
+    && pn?.eventos?.some((x: any) => x.id === tir.body?.id) && tl.length === 4, [rec?.imunoterapia, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE irae_events SET grade = 1 WHERE id = '${tir.body?.id}'`,
+    `UPDATE irae_events SET resolved_grade = 0 WHERE id = '${col.body?.id}'`,
+    `UPDATE irae_events SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${pne.body?.id}'`]);
+  check('o banco trava o grau, a resolução e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'irae_event'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['irae_events']);
+  check('auditoria (registro, resolução, invalidação) e isolamento (RLS)', ['irae_event:registro', 'irae_event:resolucao', 'irae_event:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoQtc(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzze. QTc: Fridericia, variação sobre a base, classificação por sexo, bloqueio do ribociclibe e liberação médica');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6009), nome: 'Paciente QTc' });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6010), nome: 'Paciente QTc Feminino' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
+  const pac = ((await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? []).find((p: any) => p.codigo === 'PACLI_SEM');
+  const ribo = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Ribociclibe', dose: 600, unidade: 'mg', via: 'VO' });
+  const ag = await agendarInfusao(newPatient(6009).cpf, 'PACLI_SEM', 15);
+  const pres = { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 170, sexo: 'M', idade: 58, creatinina: 1 };
+  const calc = async () => (await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres)).body;
+  const c0 = await calc();
+  check('ribociclibe sem ECG: avisa', ribo.status === 201 && ag.status === 201 && (c0?.alertas ?? []).includes('Ribociclibe prolonga o QT: sem ECG nos últimos 30 dias'), [ribo.body, c0?.alertas ?? c0]);
+  const ecg = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/qtc', { prontuario: PA, data: hj, sexo: 'M', ...b });
+  check('faturamento → 403; data futura → 422', (await ecg({ fc: 60, qt: 400 }, 'faturamento')).status === 403
+    && (await ecg({ fc: 60, qt: 400, data: addD(hj, 1) })).body?.erro?.codigo === 'DATA_INVALIDA');
+  const e1 = await ecg({ fc: 60, qt: 400, data: addD(hj, -10) });
+  const c1 = await calc();
+  check('ECG de base: QTc 400 normal; a prescrição não avisa nem bloqueia', e1.status === 201 && /^QTC-\d{4}-\d{6}$/.test(e1.body?.codigo) && e1.body.qtc === 400
+    && e1.body.base === null && e1.body.classificacao === 'normal' && !c1?.bloqueio_qtc && !(c1?.alertas ?? []).some((a: string) => a.includes('QT')), [e1.body, c1?.alertas]);
+  const e2 = await ecg({ fc: 75, qt: 440, potassio: 3.2, outras_drogas: ['ondansetrona'] });
+  const c2 = await calc();
+  const b2 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', pres);
+  check('FC 75 e QT 440 → QTc 474 (+74): crítico pela variação; bloqueia (409 QTC_CRITICO) e avisa o potássio', e2.body?.qtc === 474 && e2.body.variacao === 74 && e2.body.classificacao === 'critico'
+    && c2?.alertas?.[0] === `QTc: Ribociclibe com QTc 474 ms (+74 ms sobre a base) (${e2.body.codigo}, ${hj.split('-').reverse().join('/')})`
+    && (c2?.alertas ?? []).includes('Potássio 3,2: corrigir') && b2.body?.erro?.codigo === 'QTC_CRITICO', [e2.body, c2?.alertas, b2.body?.erro]);
+  const lib = (id: string) => call('recepcao', 'POST', `/api/v1/qtc/${id}/release`, { motivo: 'Potássio corrigido, cardiologia de acordo' });
+  check('liberar o normal → 422', (await lib(e1.body?.id)).body?.erro?.codigo === 'NAO_CRITICO');
+  const l2 = await lib(e2.body?.id);
+  const c3 = await calc();
+  check('liberado: sem bloqueio, avisa a liberação; liberar de novo → 409', !!l2.body?.liberacao && !c3?.bloqueio_qtc
+    && (c3?.alertas ?? []).some((a: string) => a.startsWith(`QTc 474 ms (${e2.body?.codigo}) liberado`)) && (await lib(e2.body?.id)).status === 409, c3?.alertas);
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${ribo.body?.id}`, { ativo: false });
+  const f1 = await ecg({ prontuario: PB, sexo: 'F', fc: 60, qt: 470 });
+  const f2 = await ecg({ prontuario: PB, sexo: 'F', fc: 60, qt: 485 });
+  check('mulher: 470 limítrofe; 485 prolongado (+15)', f1.body?.classificacao === 'limitrofe' && f2.body?.classificacao === 'prolongado' && f2.body.variacao === 15, [f1.body?.classificacao, f2.body]);
+  const inv = await call('recepcao', 'POST', `/api/v1/qtc/${f1.body?.id}/invalidate`, { motivo: 'Eletrodo trocado' });
+  check('invalidado; de novo → 409', !!inv.body?.invalidacao && (await call('recepcao', 'POST', `/api/v1/qtc/${f1.body?.id}/invalidate`, { motivo: 'De novo agora' })).status === 409);
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/qtc')).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PB}&tipo=qtc`)).body?.eventos ?? [];
+  check('prontuário com o crítico liberado; painel; linha do tempo', rec?.qtc?.qtc === 474 && rec.qtc.liberado === true && pn?.ecgs?.some((x: any) => x.id === f2.body?.id) && tl.length === 2,
+    [rec?.qtc, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE qtc_ecgs SET qtc_ms = 450 WHERE id = '${e2.body?.id}'`,
+    `UPDATE qtc_ecgs SET release_reason = 'Outro motivo qualquer' WHERE id = '${e2.body?.id}'`,
+    `UPDATE qtc_ecgs SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${f1.body?.id}'`]);
+  check('o banco trava a medida, a liberação e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'qtc_ecg'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['qtc_ecgs']);
+  check('auditoria (registro, liberação, invalidação) e isolamento (RLS)', ['qtc_ecg:registro', 'qtc_ecg:liberacao', 'qtc_ecg:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoProfilaxiaInfecciosa(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzzf. Profilaxia anti-infecciosa: indicação de PJP e herpes pelos fatores, justificativa e alertas na prescrição');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6011), nome: 'Paciente Profilaxia' });
+  const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6012), nome: 'Paciente Profilaxia Fludarabina' });
+  const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
+  const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
+  const pac = ((await call('recepcao', 'GET', '/api/v1/chemo/protocols')).body?.protocolos ?? []).find((p: any) => p.codigo === 'PACLI_SEM');
+  const bort = await call('farmacia', 'POST', `/api/v1/chemo/protocols/${pac?.id}/drugs`, { posicao: 9, droga: 'Bortezomibe', dose: 1.3, unidade: 'mg/m2', via: 'SC' });
+  const ag = await agendarInfusao(newPatient(6011).cpf, 'PACLI_SEM', 16);
+  const pres = { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 70, altura: 170, sexo: 'F', idade: 64, creatinina: 1 };
+  const calc = async () => (await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres)).body?.alertas ?? [];
+  const a0 = await calc();
+  check('bortezomibe sem avaliação: avisa a profilaxia de herpes', bort.status === 201 && ag.status === 201 && a0.includes('Bortezomibe: profilaxia de herpes não avaliada nos últimos 180 dias'), a0);
+  const pl = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/infection-prophylaxis', { prontuario: PA, data: hj, ...b });
+  const sj = await pl({ fatores: ['inibidor_proteassoma', 'corticoide_prolongado'] });
+  check('faturamento → 403; fim antes da avaliação → 422; sem as indicadas nem justificativa → 422', (await pl({ fatores: ['lla'] }, 'faturamento')).status === 403
+    && (await pl({ fatores: ['lla'], pjp: 'smx_tmp', ate: addD(hj, -1) })).body?.erro?.codigo === 'DATA_INVALIDA'
+    && sj.body?.erro?.codigo === 'JUSTIFICATIVA_OBRIGATORIA' && sj.body.erro.mensagem.includes('pneumocistose e herpes'), sj.body?.erro);
+  const p1 = await pl({ fatores: ['inibidor_proteassoma', 'corticoide_prolongado'], pjp: 'smx_tmp', hsv: 'aciclovir', ate: addD(hj, 120) });
+  const a1 = await calc();
+  check('PJP e herpes indicados e prescritos: aderente; a prescrição mostra', p1.status === 201 && /^PAI-\d{4}-\d{6}$/.test(p1.body?.codigo) && p1.body.indicada.pjp && p1.body.indicada.hsv
+    && p1.body.aderente && a1.includes(`Profilaxia anti-infecciosa (${p1.body.codigo}): SMX-TMP 800/160 mg 3×/semana e Aciclovir 400 mg 2×/dia`), [p1.body, a1]);
+  const p2 = await pl({ fatores: ['inibidor_proteassoma'], justificativa: 'Paciente recusou o aciclovir' });
+  const a2 = await calc();
+  check('nova avaliação sem aciclovir, justificada: a prescrição avisa', p2.body?.aderente === false && p2.body.faltam.join() === 'herpes'
+    && a2.includes(`Bortezomibe: profilaxia de herpes não prescrita (${p2.body.codigo}: Paciente recusou o aciclovir)`), [p2.body, a2]);
+  const inv = await call('recepcao', 'POST', `/api/v1/infection-prophylaxis/${p2.body?.id}/invalidate`, { motivo: 'Paciente aceitou depois' });
+  const a3 = await calc();
+  check('invalidada: volta a anterior; de novo → 409', !!inv.body?.invalidacao && a3.some((a: string) => a.startsWith(`Profilaxia anti-infecciosa (${p1.body?.codigo})`))
+    && (await call('recepcao', 'POST', `/api/v1/infection-prophylaxis/${p2.body?.id}/invalidate`, { motivo: 'De novo agora' })).status === 409, a3);
+  await call('farmacia', 'PATCH', `/api/v1/chemo/protocol-drugs/${bort.body?.id}`, { ativo: false });
+  const p3 = await pl({ prontuario: PB, fatores: ['analogo_purina'], pjp: 'dapsona', justificativa: 'Aciclovir em falta na farmácia' });
+  check('análogo de purina: PJP e herpes indicados; só dapsona, justificada', p3.body?.indicada?.pjp && p3.body.indicada.hsv && p3.body.pjp?.agente === 'dapsona' && p3.body.aderente === false, p3.body);
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/infection-prophylaxis')).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=profilaxia_infecciosa`)).body?.eventos ?? [];
+  check('prontuário com a profilaxia; painel com a não aderente primeiro; linha do tempo com 2', rec?.profilaxia_infecciosa?.codigo === p1.body?.codigo && rec.profilaxia_infecciosa.pjp === 'smx_tmp'
+    && pn?.avaliacoes?.[0]?.aderente === false && tl.length === 2, [rec?.profilaxia_infecciosa, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE infection_prophylaxis_plans SET hsv_agent = NULL WHERE id = '${p1.body?.id}'`,
+    `UPDATE infection_prophylaxis_plans SET invalidated_at = NULL, invalidated_by = NULL, invalidate_reason = NULL WHERE id = '${p2.body?.id}'`]);
+  check('o banco trava a avaliação e a invalidação', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'infection_prophylaxis'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['infection_prophylaxis_plans']);
+  check('auditoria (registro, invalidação) e isolamento (RLS)', ['infection_prophylaxis:registro', 'infection_prophylaxis:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoDessensibilizacao(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const MED = '30000000-0000-4000-8000-000000000001', hj = today();
+  const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+  section('98zzzg. Dessensibilização: 12 passos em 3 bolsas, sessões com reação, contraindicação por reação cutânea grave e bloqueio');
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6013), nome: 'Paciente Dessensibilização' });
+  const PA = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pa.body?.id]))[0]?.medical_record as string;
+  // as seções anteriores consumiram o paclitaxel do estoque: entrada para a infusão
+  const pacli = ((await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens ?? []).find((i: any) => /paclitaxel/i.test(i.nome));
+  await call('farmacia', 'POST', `/api/v1/inventory/${pacli?.id}/entries`, { quantidade: 5, lote: 'PCX-E2E', validade: addD(hj, 365) });
+  const ag = await agendarInfusao(newPatient(6013).cpf, 'PACLI_SEM', 13);
+  const pres = { atendimento: ag.body?.protocolo, profissional_id: MED, peso: 65, altura: 162, sexo: 'F', idade: 57, creatinina: 1 };
+  const calc = async () => (await call('recepcao', 'POST', '/api/v1/chemo/calculate', pres)).body;
+  const pl = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/desensitization',
+    { prontuario: PA, droga: 'Carboplatina', data_reacao: addD(hj, -20), grau: 2, tipo: 'imediata', teste_cutaneo: 'positivo', triptase: 14.2, ...b });
+  check('faturamento → 403; sem dose-alvo → 422; reação cutânea grave com dose → 422', ag.status === 201 && (await pl({ dose_alvo_mg: 450 }, 'faturamento')).status === 403
+    && (await pl({})).body?.erro?.codigo === 'DOSE_ALVO_OBRIGATORIA' && (await pl({ cutanea_grave: true, dose_alvo_mg: 450 })).body?.erro?.codigo === 'REEXPOSICAO_CONTRAINDICADA', ag.body?.erro);
+  const p1 = await pl({ dose_alvo_mg: 450, pre_medicacao: 'Cetirizina 10 mg e montelucaste 10 mg' });
+  const ps = p1.body?.passos ?? [];
+  check('carboplatina 450 mg: 12 passos, 1º com 0,009 mg (1:100 a 2 mL/h), o 12º completa a dose', p1.status === 201 && /^DSS-\d{4}-\d{6}$/.test(p1.body?.codigo) && ps.length === 12
+    && ps[0].dose_mg === 0.009 && ps[0].diluicao === '1:100' && ps[8].diluicao === '1:1' && ps[11].acumulada_mg === 450 && ps[11].minutos > 15, ps.slice(0, 2).concat(ps.slice(10)));
+  check('outro plano ativo para a mesma droga → 409', (await pl({ dose_alvo_mg: 400 })).body?.erro?.codigo === 'PLANO_ATIVO');
+  const c1 = await calc();
+  check('a prescrição avisa a dessensibilização', (c1?.alertas ?? []).includes(`Carboplatina: infundir em dessensibilização de 12 passos (${p1.body?.codigo}, alvo 450 mg)`) && !c1?.bloqueio_dessensibilizacao, c1?.alertas);
+  const ses = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/desensitization/${p1.body?.id}/sessions`, { data: hj, ...b });
+  check('reação sem grau → 422; reação num passo que não começou → 422', (await ses({ passos: 7, reacao_passo: 8 })).body?.erro?.codigo === 'REACAO_INCOMPLETA'
+    && (await ses({ passos: 7, reacao_passo: 9, reacao_grau: 2 })).body?.erro?.codigo === 'REACAO_INVALIDA');
+  const s1 = await ses({ passos: 12, data: addD(hj, -7) });
+  const s2 = await ses({ passos: 7, reacao_passo: 8, reacao_grau: 2, observacao: 'Prurido e rubor no passo 8' });
+  const c2 = await calc();
+  check('sessões: concluída e interrompida; a prescrição avisa a interrupção', s1.body?.sessoes?.[0]?.desfecho === 'concluida' && s2.body?.sessoes?.[0]?.desfecho === 'interrompida'
+    && (c2?.alertas ?? []).some((a: string) => a.startsWith('Carboplatina: infundir em dessensibilização') && a.endsWith('a última sessão foi interrompida')), [s2.body?.sessoes, c2?.alertas]);
+  const p2 = await pl({ droga: 'Paclitaxel', cutanea_grave: true, grau: 3, tipo: 'tardia', teste_cutaneo: 'nao_feito', triptase: undefined });
+  const c3 = await calc();
+  const b3 = await call('recepcao', 'POST', '/api/v1/chemo/prescriptions', pres);
+  check('paclitaxel com reação cutânea grave: contraindicada, sessão → 422, a prescrição bloqueia (409)', p2.body?.decisao === 'contraindicada' && p2.body.passos.length === 0
+    && (await call('recepcao', 'POST', `/api/v1/desensitization/${p2.body?.id}/sessions`, { data: hj, passos: 12 })).body?.erro?.codigo === 'REEXPOSICAO_CONTRAINDICADA'
+    && c3?.alertas?.[0]?.startsWith('DESSENSIBILIZAÇÃO: Paclitaxel: reexposição contraindicada') && b3.body?.erro?.codigo === 'REEXPOSICAO_CONTRAINDICADA', [p2.body?.decisao, c3?.alertas?.[0], b3.body?.erro]);
+  const enc = await call('recepcao', 'POST', `/api/v1/desensitization/${p2.body?.id}/close`, { motivo: 'Protocolo trocado para sem taxano' });
+  const c4 = await calc();
+  check('encerrado: libera; encerrar de novo → 409', enc.body?.status === 'encerrado' && !c4?.bloqueio_dessensibilizacao
+    && (await call('recepcao', 'POST', `/api/v1/desensitization/${p2.body?.id}/close`, { motivo: 'De novo agora' })).status === 409);
+  const si = s2.body?.sessoes?.[0]?.id;
+  const inv = await call('recepcao', 'POST', `/api/v1/desensitization/sessions/${si}/invalidate`, { motivo: 'Sessão de outro plano' });
+  check('sessão invalidada; de novo → 409', !!inv.body?.sessoes?.find((s: any) => s.id === si)?.invalidacao
+    && (await call('recepcao', 'POST', `/api/v1/desensitization/sessions/${si}/invalidate`, { motivo: 'De novo agora' })).status === 409);
+  const rec = (await call('recepcao', 'GET', `/api/v1/records?prontuario=${PA}`)).body;
+  const pn = (await call('faturamento', 'GET', '/api/v1/desensitization')).body;
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${PA}&tipo=dessensibilizacao`)).body?.eventos ?? [];
+  check('prontuário com a carboplatina; painel com o plano; linha do tempo com 2 sessões', rec?.dessensibilizacao?.length === 1 && rec.dessensibilizacao[0].droga === 'Carboplatina'
+    && pn?.planos?.some((x: any) => x.id === p1.body?.id) && tl.length === 2, [rec?.dessensibilizacao, pn?.contagem, tl.length]);
+  const trava = await tentarAlterar([`UPDATE desensitization_plans SET target_dose_mg = 300 WHERE id = '${p1.body?.id}'`,
+    `UPDATE desensitization_plans SET status = 'ativo', closed_at = NULL, closed_by = NULL, close_reason = NULL WHERE id = '${p2.body?.id}'`,
+    `UPDATE desensitization_sessions SET steps_completed = 12, outcome = 'concluida', reaction_step = NULL, reaction_grade = NULL WHERE id = '${si}'`]);
+  check('o banco trava a dose-alvo, o encerramento e a sessão', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity LIKE 'desensitization%'`)).map((e: any) => e.a);
+  const rls = await linhasOutroTenant(['desensitization_plans', 'desensitization_sessions']);
+  check('auditoria (plano, sessão, encerramento, invalidação) e isolamento (RLS)', ['desensitization_plan:plano', 'desensitization_session:sessao', 'desensitization_plan:encerramento',
+    'desensitization_session:invalidacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}

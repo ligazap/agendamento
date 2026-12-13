@@ -192,7 +192,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -9006,6 +9006,220 @@ $('#osNovo').onclick = run(async () => {
   toast(`Curso ${c.codigo} aberto`); osCurso(c.id); loadBone();
 });
 
+// ------------------------------------------------------------------ imunoterapia: eventos imunomediados (ADR-137)
+const IA_ORG = { pele: 'Pele', colite: 'Diarreia ou colite', hepatite: 'Hepatite', pneumonite: 'Pneumonite', tireoide: 'Tireoide', hipofise: 'Hipofisite', adrenal: 'Insuficiência adrenal',
+  diabetes: 'Diabetes autoimune', nefrite: 'Nefrite', miocardite: 'Miocardite', neurologico: 'Neurológico', artrite: 'Artrite', outro: 'Outro' };
+const IA_COND = { manter: 'Manter com monitoramento', suspender: 'Suspender até grau ≤ 1', suspender_corticoide: 'Suspender e iniciar corticoide', descontinuar: 'Descontinuar de vez', reposicao_hormonal: 'Reposição hormonal' };
+const IA_SIT = { suspensa: 'suspensa', descontinuada: 'descontinuada', resolvido: 'resolvido', em_acompanhamento: 'em acompanhamento', invalidado: 'invalidado' };
+const iaTabela = (lista) => table([
+  ['Paciente', (a) => `<b>${esc(a.paciente.nome)}</b><div class="sub">${esc(a.paciente.prontuario)}</div>`],
+  ['Evento', (a) => `${esc(a.orgao_nome)} · grau ${a.grau}<div class="sub">${esc(a.codigo)} · início ${diaBR(a.inicio)}${a.descricao ? ` · ${esc(a.descricao)}` : ''}</div>`],
+  ['Conduta', (a) => `${esc(a.conduta_nome)}${a.corticoide ? `<div class="sub">${esc(a.corticoide)}</div>` : ''}${a.motivo ? `<div class="sub">Recomendada: ${esc(a.recomendada_nome.toLowerCase())} · ${esc(a.motivo)}</div>` : ''}`],
+  ['Situação', (a) => `${badge(IA_SIT[a.situacao])}${a.resolucao ? `<div class="sub">grau ${a.resolucao.grau} em ${diaBR(a.resolucao.data)}</div>` : ''}`],
+  ['', (a) => (!a.invalidacao && cdPode() ? `${a.resolucao ? '' : `<button class="sm" data-ia-res="${a.id}">Resolução</button> `}<button class="sm" data-ia-inv="${a.id}">Invalidar</button>` : '')],
+], lista);
+const iaAcoes = (root, depois) => {
+  document.querySelectorAll(`${root} [data-ia-res]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Resolução do evento', '<p class="small">Grau 0 ou 1: a imunoterapia pode ser retomada (exceto se descontinuada).</p>', [
+      { name: 'data', label: 'Data', type: 'date', required: true, value: today() }, { name: 'grau', label: 'Grau atual', options: [['1', 'Grau 1'], ['0', 'Grau 0 (resolvido)']] }]);
+    if (!f) return;
+    await api('POST', `/irae/${x.dataset.iaRes}/resolve`, { data: f.data, grau: Number(f.grau) }); toast('Resolução registrada'); depois();
+  }));
+  document.querySelectorAll(`${root} [data-ia-inv]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Invalidar evento', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/irae/${x.dataset.iaInv}/invalidate`, f); toast('Evento invalidado'); depois();
+  }));
+};
+const loadIrae = run(async () => {
+  const r = await api('GET', '/irae');
+  $('#iaNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#iaResumo').innerHTML = `<div><b>${c.abertos}</b><span>sem resolução</span></div><div><b>${c.graves}</b><span>grau ≥ 3 abertos</span></div><div><b>${c.suspensas}</b><span>imunoterapia suspensa</span></div><div><b>${c.descontinuadas}</b><span>pacientes descontinuados</span></div>`;
+  $('#iaList').innerHTML = r.eventos.length ? iaTabela(r.eventos) : '<p class="muted">Nenhum evento imunomediado aberto ou recente.</p>';
+  iaAcoes('#iaList', loadIrae);
+});
+const iaPaciente = run(async (pr) => {
+  const r = await api('GET', `/irae/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#iaDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.eventos.length ? iaTabela(r.eventos) : '<p class="muted">Sem eventos.</p>'}</div>`;
+  iaAcoes('#iaDetalhe', () => { iaPaciente(pr); loadIrae(); });
+});
+$('#iaRefresh').onclick = () => loadIrae();
+$('#iaVer').onclick = () => { const pr = $('#iaBusca').value.trim(); if (pr) iaPaciente(pr); };
+$('#iaNovo').onclick = run(async () => {
+  const f = await ask('Evento imunomediado', '<p class="small">Deixe a conduta em "Recomendada" para seguir a ASCO; diferente, com motivo.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#iaBusca').value.trim() }, { name: 'inicio', label: 'Início', type: 'date', required: true, value: today() },
+    { name: 'orgao', label: 'Órgão', options: Object.entries(IA_ORG) }, { name: 'grau', label: 'Grau CTCAE', options: [['1', 'Grau 1'], ['2', 'Grau 2'], ['3', 'Grau 3'], ['4', 'Grau 4']] },
+    { name: 'descricao', label: 'Descrição', type: 'textarea', rows: 2 }, { name: 'conduta', label: 'Conduta', options: [['', 'Recomendada'], ...Object.entries(IA_COND)] },
+    { name: 'corticoide', label: 'Corticoide e dose (se diferente do recomendado)' }, { name: 'motivo', label: 'Motivo (conduta diferente)', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const a = await api('POST', '/irae', { prontuario: f.prontuario, inicio: f.inicio, orgao: f.orgao, grau: Number(f.grau), descricao: f.descricao || undefined,
+    conduta: f.conduta || undefined, corticoide: f.corticoide || undefined, motivo: f.motivo || undefined });
+  toast(`${a.conduta_nome}${a.corticoide ? `: ${a.corticoide}` : ''}`); $('#iaBusca').value = f.prontuario; iaPaciente(f.prontuario); loadIrae();
+});
+
+// ------------------------------------------------------------------ ECG com QTc (ADR-138)
+const EK_OUTRAS = [['ondansetrona', 'Ondansetrona'], ['haloperidol', 'Haloperidol'], ['metadona', 'Metadona'], ['azitromicina', 'Azitromicina'], ['levofloxacino', 'Levofloxacino'],
+  ['fluconazol', 'Fluconazol'], ['amiodarona', 'Amiodarona'], ['domperidona', 'Domperidona'], ['citalopram', 'Citalopram'], ['quetiapina', 'Quetiapina']];
+const ekTabela = (lista) => table([
+  ['Paciente', (a) => `<b>${esc(a.paciente.nome)}</b><div class="sub">${esc(a.paciente.prontuario)}</div>`],
+  ['ECG', (a) => `${esc(a.codigo)} · ${diaBR(a.data)}<div class="sub">FC ${a.fc} · QT ${a.qt} ms · ${a.sexo === 'F' ? 'mulher' : 'homem'}</div>`],
+  ['QTc (Fridericia)', (a) => `<b>${a.qtc} ms</b>${a.variacao !== null ? `<div class="sub">${a.variacao >= 0 ? '+' : ''}${a.variacao} ms sobre a base (${a.base})</div>` : '<div class="sub">base</div>'}`],
+  ['Classificação', (a) => `${badge(a.invalidacao ? 'invalidado' : a.liberacao ? 'liberado' : a.classificacao_nome.toLowerCase())}${a.potassio !== null || a.magnesio !== null ? `<div class="sub">K ${cdNum(a.potassio)} · Mg ${cdNum(a.magnesio)}</div>` : ''}${a.alertas.map((x) => `<div class="sub">${esc(x)}</div>`).join('')}${a.liberacao ? `<div class="sub">Liberado: ${esc(a.liberacao.motivo)}</div>` : ''}`],
+  ['', (a) => (!a.invalidacao && cdPode() ? `${a.classificacao === 'critico' && !a.liberacao ? `<button class="sm" data-ek-lib="${a.id}">Liberar</button> ` : ''}<button class="sm" data-ek-inv="${a.id}">Invalidar</button>` : '')],
+], lista);
+const ekAcoes = (root, depois) => {
+  document.querySelectorAll(`${root} [data-ek-lib]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Liberação médica do QTc crítico', '<p class="small">Libera a droga que prolonga o QT na prescrição de QT.</p>', [{ name: 'motivo', label: 'Motivo e conduta', type: 'textarea', rows: 3, required: true }]);
+    if (!f) return;
+    await api('POST', `/qtc/${x.dataset.ekLib}/release`, f); toast('Liberação registrada'); depois();
+  }));
+  document.querySelectorAll(`${root} [data-ek-inv]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Invalidar ECG', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/qtc/${x.dataset.ekInv}/invalidate`, f); toast('ECG invalidado'); depois();
+  }));
+};
+const loadQtc = run(async () => {
+  const r = await api('GET', '/qtc');
+  $('#ekNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#ekResumo').innerHTML = `<div><b>${c.pacientes}</b><span>pacientes (90 dias)</span></div><div><b>${c.criticos}</b><span>críticos sem liberação</span></div><div><b>${c.prolongados}</b><span>prolongados</span></div><div><b>${c.eletrolitos}</b><span>K ou Mg baixo</span></div>`;
+  $('#ekList').innerHTML = r.ecgs.length ? ekTabela(r.ecgs) : '<p class="muted">Nenhum ECG nos últimos 90 dias.</p>';
+  ekAcoes('#ekList', loadQtc);
+});
+const ekPaciente = run(async (pr) => {
+  const r = await api('GET', `/qtc/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#ekDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.ecgs.length ? ekTabela(r.ecgs) : '<p class="muted">Sem ECG.</p>'}</div>`;
+  ekAcoes('#ekDetalhe', () => { ekPaciente(pr); loadQtc(); });
+});
+$('#ekRefresh').onclick = () => loadQtc();
+$('#ekVer').onclick = () => { const pr = $('#ekBusca').value.trim(); if (pr) ekPaciente(pr); };
+$('#ekNovo').onclick = run(async () => {
+  const f = await ask('ECG com QTc', '<p class="small">O QTc é calculado por Fridericia. Potássio e magnésio em branco vêm do laboratório (7 dias).</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#ekBusca').value.trim() }, { name: 'data', label: 'Data do ECG', type: 'date', required: true, value: today() },
+    { name: 'sexo', label: 'Sexo', options: [['F', 'Feminino'], ['M', 'Masculino']] }, { name: 'fc', label: 'Frequência cardíaca (bpm)', type: 'number', required: true },
+    { name: 'qt', label: 'QT medido (ms)', type: 'number', required: true }, { name: 'potassio', label: 'Potássio (mmol/L)', type: 'number', step: '0.1' },
+    { name: 'magnesio', label: 'Magnésio (mg/dL)', type: 'number', step: '0.1' }, { name: 'outras_drogas', label: 'Outras drogas que prolongam o QT', type: 'checks', options: EK_OUTRAS },
+    { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const a = await api('POST', '/qtc', { prontuario: f.prontuario, data: f.data, sexo: f.sexo, fc: Number(f.fc), qt: Number(f.qt),
+    potassio: f.potassio === '' ? undefined : Number(f.potassio), magnesio: f.magnesio === '' ? undefined : Number(f.magnesio), outras_drogas: f.outras_drogas, observacao: f.observacao || undefined });
+  toast(`QTc ${a.qtc} ms: ${a.classificacao_nome.toLowerCase()}`); $('#ekBusca').value = f.prontuario; ekPaciente(f.prontuario); loadQtc();
+});
+
+// ------------------------------------------------------------------ profilaxia anti-infecciosa (ADR-139)
+const PI_FATORES = [['corticoide_prolongado', 'Corticoide ≥ 20 mg/dia de prednisona por ≥ 4 semanas'], ['analogo_purina', 'Análogo de purina (fludarabina, cladribina)'], ['bendamustina', 'Bendamustina'],
+  ['inibidor_proteassoma', 'Inibidor de proteassoma'], ['alemtuzumabe', 'Alemtuzumabe'], ['temozolomida_rt', 'Temozolomida com radioterapia'], ['idelalisibe', 'Idelalisibe'],
+  ['lla', 'LLA em tratamento'], ['tmo_car_t', 'TMO ou CAR-T']];
+const piTabela = (lista) => table([
+  ['Paciente', (a) => `<b>${esc(a.paciente.nome)}</b><div class="sub">${esc(a.paciente.prontuario)}</div>`],
+  ['Avaliação', (a) => `${esc(a.codigo)} · ${diaBR(a.data)}<div class="sub">${a.fatores.map((x) => esc(x.nome)).join('; ')}</div>`],
+  ['Pneumocistose', (a) => (a.pjp ? esc(a.pjp.nome) : a.indicada.pjp ? badge('não prescrita') : '<span class="muted">não indicada</span>')],
+  ['Herpes', (a) => (a.hsv ? esc(a.hsv.nome) : a.indicada.hsv ? badge('não prescrita') : '<span class="muted">não indicada</span>')],
+  ['Situação', (a) => `${badge(a.invalidacao ? 'invalidada' : a.aderente ? 'aderente' : 'justificada')}${a.justificativa ? `<div class="sub">${esc(a.justificativa)}</div>` : ''}${a.ate ? `<div class="sub">até ${diaBR(a.ate)}</div>` : ''}`],
+  ['', (a) => (!a.invalidacao && cdPode() ? `<button class="sm" data-pi-inv="${a.id}">Invalidar</button>` : '')],
+], lista);
+const piAcoes = (root, depois) => {
+  document.querySelectorAll(`${root} [data-pi-inv]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Invalidar avaliação', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/infection-prophylaxis/${x.dataset.piInv}/invalidate`, f); toast('Avaliação invalidada'); depois();
+  }));
+};
+const loadProphylaxis = run(async () => {
+  const r = await api('GET', '/infection-prophylaxis');
+  $('#piNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#piResumo').innerHTML = `<div><b>${c.pacientes}</b><span>avaliados (180 dias)</span></div><div><b>${c.pjp}</b><span>com profilaxia de PJP</span></div><div><b>${c.hsv}</b><span>com antiviral</span></div><div><b>${c.sem_indicada}</b><span>indicada e não prescrita</span></div>`;
+  $('#piList').innerHTML = r.avaliacoes.length ? piTabela(r.avaliacoes) : '<p class="muted">Nenhuma avaliação nos últimos 180 dias.</p>';
+  piAcoes('#piList', loadProphylaxis);
+});
+const piPaciente = run(async (pr) => {
+  const r = await api('GET', `/infection-prophylaxis/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#piDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? piTabela(r.avaliacoes) : '<p class="muted">Sem avaliação.</p>'}</div>`;
+  piAcoes('#piDetalhe', () => { piPaciente(pr); loadProphylaxis(); });
+});
+$('#piRefresh').onclick = () => loadProphylaxis();
+$('#piVer').onclick = () => { const pr = $('#piBusca').value.trim(); if (pr) piPaciente(pr); };
+$('#piNovo').onclick = run(async () => {
+  const f = await ask('Profilaxia anti-infecciosa', '<p class="small">O sistema indica a profilaxia pelos fatores; sem o agente indicado, justifique.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#piBusca').value.trim() }, { name: 'data', label: 'Data', type: 'date', required: true, value: today() },
+    { name: 'fatores', label: 'Fatores de risco', type: 'checks', options: PI_FATORES },
+    { name: 'pjp', label: 'Pneumocistose', options: [['', 'Nenhuma'], ['smx_tmp', 'SMX-TMP'], ['dapsona', 'Dapsona'], ['atovaquona', 'Atovaquona'], ['pentamidina', 'Pentamidina inalatória']] },
+    { name: 'hsv', label: 'Herpes', options: [['', 'Nenhum'], ['aciclovir', 'Aciclovir'], ['valaciclovir', 'Valaciclovir']] },
+    { name: 'ate', label: 'Até (opcional)', type: 'date' }, { name: 'justificativa', label: 'Justificativa (se faltar a indicada)', type: 'textarea', rows: 2 },
+    { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  if (!f.fatores.length) return toast('Marque ao menos um fator de risco');
+  const a = await api('POST', '/infection-prophylaxis', { prontuario: f.prontuario, data: f.data, fatores: f.fatores, pjp: f.pjp || undefined, hsv: f.hsv || undefined,
+    ate: f.ate || undefined, justificativa: f.justificativa || undefined, observacao: f.observacao || undefined });
+  toast(a.aderente ? 'Profilaxia registrada' : `Registrada sem ${a.faltam.join(' e ')}`); $('#piBusca').value = f.prontuario; piPaciente(f.prontuario); loadProphylaxis();
+});
+
+// ------------------------------------------------------------------ dessensibilização (ADR-140)
+const DZ_DESF = { concluida: 'concluída', concluida_com_reacao: 'concluída com reação', interrompida: 'interrompida' };
+const dzMg = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+const dzCard = (a) => `<div class="card"><h3>${esc(a.droga)} · ${esc(a.paciente.nome)} (${esc(a.paciente.prontuario)}) ${badge(a.status === 'encerrado' ? 'encerrado' : a.decisao === 'contraindicada' ? 'contraindicada' : 'ativo')}</h3>
+  <p class="small">${esc(a.codigo)} · reação ${esc(a.reacao.tipo)} grau ${a.reacao.grau} em ${diaBR(a.reacao.data)}${a.reacao.cutanea_grave ? ' · <b>cutânea grave</b>' : ''} · teste cutâneo ${esc(a.teste_cutaneo_nome.toLowerCase())}${a.triptase !== null ? ` · triptase ${cdNum(a.triptase)}` : ''}${a.pre_medicacao ? ` · pré-medicação: ${esc(a.pre_medicacao)}` : ''}</p>
+  ${a.decisao === 'contraindicada' ? '<p class="small"><b>Reexposição contraindicada.</b></p>' : `<details><summary class="small">12 passos para ${dzMg(a.dose_alvo_mg)} mg</summary>${table([
+    ['Passo', (p) => p.passo], ['Bolsa', (p) => `${p.bolsa} (${p.diluicao})`], ['mg/mL', (p) => dzMg(p.concentracao_mg_ml)], ['mL/h', (p) => p.taxa_ml_h], ['Min', (p) => p.minutos],
+    ['Dose (mg)', (p) => dzMg(p.dose_mg)], ['Acumulada (mg)', (p) => dzMg(p.acumulada_mg)]], a.passos)}</details>`}
+  ${a.sessoes.length ? table([['Sessão', (s) => diaBR(s.data)], ['Passos', (s) => `${s.passos} de 12`], ['Reação', (s) => (s.reacao ? `grau ${s.reacao.grau} no passo ${s.reacao.passo}` : '-')],
+    ['Desfecho', (s) => badge(s.invalidacao ? 'invalidada' : DZ_DESF[s.desfecho])], ['', (s) => (!s.invalidacao && cdPode() ? `<button class="sm" data-dz-sinv="${s.id}">Invalidar</button>` : '')]], a.sessoes) : '<p class="muted small">Sem sessões.</p>'}
+  ${a.status === 'ativo' && cdPode() ? `<p>${a.decisao === 'dessensibilizar' ? `<button class="sm" data-dz-ses="${a.id}">Registrar sessão</button> ` : ''}<button class="sm" data-dz-enc="${a.id}">Encerrar plano</button></p>` : ''}</div>`;
+const dzAcoes = (root, depois) => {
+  document.querySelectorAll(`${root} [data-dz-ses]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Sessão de dessensibilização', '<p class="small">Reação: informe o passo e o grau.</p>', [
+      { name: 'data', label: 'Data', type: 'date', required: true, value: today() }, { name: 'passos', label: 'Passos concluídos (0 a 12)', type: 'number', value: '12', required: true },
+      { name: 'reacao_passo', label: 'Reação no passo', type: 'number' }, { name: 'reacao_grau', label: 'Grau da reação', options: [['', 'Sem reação'], ['1', 'Grau 1'], ['2', 'Grau 2'], ['3', 'Grau 3'], ['4', 'Grau 4']] },
+      { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    const a = await api('POST', `/desensitization/${x.dataset.dzSes}/sessions`, { data: f.data, passos: Number(f.passos), reacao_passo: f.reacao_passo === '' ? undefined : Number(f.reacao_passo),
+      reacao_grau: f.reacao_grau === '' ? undefined : Number(f.reacao_grau), observacao: f.observacao || undefined });
+    toast(`Sessão ${DZ_DESF[a.sessoes[0].desfecho]}`); depois();
+  }));
+  document.querySelectorAll(`${root} [data-dz-sinv]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Invalidar sessão', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/desensitization/sessions/${x.dataset.dzSinv}/invalidate`, f); toast('Sessão invalidada'); depois();
+  }));
+  document.querySelectorAll(`${root} [data-dz-enc]`).forEach((x) => x.onclick = run(async () => {
+    const f = await ask('Encerrar plano', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/desensitization/${x.dataset.dzEnc}/close`, f); toast('Plano encerrado'); depois();
+  }));
+};
+const loadDesens = run(async () => {
+  const r = await api('GET', '/desensitization');
+  $('#dzNovo').hidden = !cdPode();
+  const c = r.contagem;
+  $('#dzResumo').innerHTML = `<div><b>${c.planos}</b><span>planos ativos</span></div><div><b>${c.contraindicadas}</b><span>reexposição contraindicada</span></div><div><b>${c.sessoes}</b><span>sessões</span></div><div><b>${c.com_reacao}</b><span>com reação</span></div><div><b>${c.interrompidas}</b><span>interrompidas</span></div>`;
+  $('#dzList').innerHTML = r.planos.length ? r.planos.map(dzCard).join('') : '<p class="muted">Nenhum plano ativo.</p>';
+  dzAcoes('#dzList', loadDesens);
+});
+const dzPaciente = run(async (pr) => {
+  const r = await api('GET', `/desensitization/patient?prontuario=${encodeURIComponent(pr)}`);
+  $('#dzDetalhe').innerHTML = r.planos.length ? r.planos.map(dzCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted">Sem plano.</p></div>`;
+  dzAcoes('#dzDetalhe', () => { dzPaciente(pr); loadDesens(); });
+});
+$('#dzRefresh').onclick = () => loadDesens();
+$('#dzVer').onclick = () => { const pr = $('#dzBusca').value.trim(); if (pr) dzPaciente(pr); };
+$('#dzNovo').onclick = run(async () => {
+  const f = await ask('Plano de dessensibilização', '<p class="small">Reação cutânea grave (Stevens-Johnson, NET, DRESS) contraindica a reexposição. Nos demais, informe a dose-alvo para os 12 passos.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true, value: $('#dzBusca').value.trim() }, { name: 'droga', label: 'Droga (como no protocolo)', required: true },
+    { name: 'data_reacao', label: 'Data da reação', type: 'date', required: true, value: today() }, { name: 'grau', label: 'Grau da reação', options: [['1', 'Grau 1'], ['2', 'Grau 2'], ['3', 'Grau 3'], ['4', 'Grau 4']] },
+    { name: 'tipo', label: 'Tipo', options: [['imediata', 'Imediata'], ['tardia', 'Tardia']] }, { name: 'cutanea_grave', label: 'Reação cutânea grave?', options: [['nao', 'Não'], ['sim', 'Sim']] },
+    { name: 'teste_cutaneo', label: 'Teste cutâneo', options: [['nao_feito', 'Não feito'], ['positivo', 'Positivo'], ['negativo', 'Negativo']] },
+    { name: 'triptase', label: 'Triptase (ng/mL)', type: 'number', step: '0.1' }, { name: 'dose_alvo_mg', label: 'Dose-alvo (mg)', type: 'number', step: '0.01' },
+    { name: 'pre_medicacao', label: 'Pré-medicação' }, { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const a = await api('POST', '/desensitization', { prontuario: f.prontuario, droga: f.droga, data_reacao: f.data_reacao, grau: Number(f.grau), tipo: f.tipo, cutanea_grave: f.cutanea_grave === 'sim',
+    teste_cutaneo: f.teste_cutaneo, triptase: f.triptase === '' ? undefined : Number(f.triptase), dose_alvo_mg: f.dose_alvo_mg === '' ? undefined : Number(f.dose_alvo_mg),
+    pre_medicacao: f.pre_medicacao || undefined, observacao: f.observacao || undefined });
+  toast(a.decisao === 'contraindicada' ? 'Reexposição contraindicada' : `Plano ${a.codigo}: 12 passos`); $('#dzBusca').value = f.prontuario; dzPaciente(f.prontuario); loadDesens();
+});
+
 // ------------------------------------------------------------------ retorno programado (ADR-098)
 const RP_SIT = { pendente: 'pendente', atrasado: 'atrasado', agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado' };
 const loadFollowUps = run(async () => {
@@ -9793,7 +10007,7 @@ const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Láte
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
 const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
-  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência', toxicidade: 'Toxicidade', consentimento_qt: 'Consentimento de QT', rastreamento: 'Rastreamento', biomarcador: 'Biomarcador', recist: 'RECIST', marcador: 'Marcador sérico', linfedema: 'Linfedema', cardio: 'Cardio-oncologia', khorana: 'Khorana', gcsf: 'G-CSF', g8: 'G8', hepatite_b: 'Hepatite B', lise_tumoral: 'Lise tumoral', antiemetico: 'Antiemético', protecao_ossea: 'Proteção óssea' };
+  reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência', toxicidade: 'Toxicidade', consentimento_qt: 'Consentimento de QT', rastreamento: 'Rastreamento', biomarcador: 'Biomarcador', recist: 'RECIST', marcador: 'Marcador sérico', linfedema: 'Linfedema', cardio: 'Cardio-oncologia', khorana: 'Khorana', gcsf: 'G-CSF', g8: 'G8', hepatite_b: 'Hepatite B', lise_tumoral: 'Lise tumoral', antiemetico: 'Antiemético', protecao_ossea: 'Proteção óssea', imunoterapia: 'Imunoterapia', qtc: 'QTc', profilaxia_infecciosa: 'Profilaxia infecciosa', dessensibilizacao: 'Dessensibilização' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
 const ppData = (d) => d.split('-').reverse().join('/');
 let ppAtual = null;
@@ -9806,7 +10020,7 @@ const ppAbrir = async (pr) => {
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
   $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
     <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc(r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}${r.oncofertilidade?.alertas.length ? ` <span class="pp-alerg pp-moderada">${esc(r.oncofertilidade.alertas[0])}</span>` : r.oncofertilidade?.situacao === 'preservado' ? ` <span class="pp-alerg pp-leve">${esc(r.oncofertilidade.texto)}</span>` : ''}${r.toxicidade && (r.toxicidade.grau_maximo >= 3 || ['adiar', 'suspender'].includes(r.toxicidade.conduta)) ? ` <span class="pp-alerg pp-moderada">Toxicidade grau ${r.toxicidade.grau_maximo} no ciclo ${r.toxicidade.ciclo} (${esc(r.toxicidade.conduta_nome)})</span>` : ''}${(r.resposta_recist ?? []).filter((x) => x.ultima_resposta?.resposta === 'DP').map((x) => ` <span class="pp-alerg pp-moderada">Progressão (RECIST ${esc(x.codigo)}) em ${diaBR(x.ultima_resposta.data)}</span>`).join('')}${(r.marcadores_sericos ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x.nome)}: ${esc(x.alertas[0])}</span>`).join('')}${(r.linfedema ?? []).map((x) => ` <span class="pp-alerg ${x.encaminhado ? 'pp-leve' : 'pp-moderada'}">${esc(x.classificacao)} no braço ${esc(x.lado)} (${String(x.diferenca_pct).replace('.', ',')}%)${x.encaminhado ? '' : ' · sem fisioterapia'}</span>`).join('')}${r.cardio_oncologia?.anti_her2_suspenso ? ` <span class="pp-alerg pp-grave">Anti-HER2 suspenso (${esc(r.cardio_oncologia.codigo)})</span>` : r.cardio_oncologia && ['alerta', 'disfuncao'].includes(r.cardio_oncologia.classificacao) ? ` <span class="pp-alerg pp-moderada">FEVE ${String(r.cardio_oncologia.feve).replace('.', ',')}% (${esc(r.cardio_oncologia.classificacao)})</span>` : ''}${r.khorana && r.khorana.pontos >= 2 ? ` <span class="pp-alerg ${r.khorana.decisao ? 'pp-leve' : 'pp-moderada'}">Khorana ${r.khorana.pontos}${r.khorana.decisao ? ` · ${esc(r.khorana.decisao.replace('_', ' '))}` : ' · sem decisão'}</span>` : ''}${r.gcsf?.indicada ? ` <span class="pp-alerg ${r.gcsf.decisao ? 'pp-leve' : 'pp-moderada'}">G-CSF ${r.gcsf.decisao === 'prescrita' ? `(${esc(r.gcsf.agente)})` : r.gcsf.decisao ? 'não prescrito' : 'indicado, sem decisão'}</span>` : ''}${r.hepatite_b && r.hepatite_b.indicacao !== 'nenhuma' ? ` <span class="pp-alerg ${r.hepatite_b.decisao ? 'pp-leve' : 'pp-moderada'}">Hepatite B: ${esc(HB_CAT[r.hepatite_b.categoria] ?? r.hepatite_b.categoria)}${r.hepatite_b.decisao ? ` · ${esc(r.hepatite_b.decisao)}${r.hepatite_b.antiviral ? ` (${esc(r.hepatite_b.antiviral.replace('_', ' '))})` : ''}` : ' · sem decisão'}</span>` : ''}${r.lise_tumoral && (r.lise_tumoral.slt_laboratorial || r.lise_tumoral.risco !== 'baixo') ? ` <span class="pp-alerg ${r.lise_tumoral.slt_laboratorial ? 'pp-grave' : r.lise_tumoral.plano ? 'pp-leve' : 'pp-moderada'}">${r.lise_tumoral.slt_laboratorial ? 'SLT laboratorial' : `Lise tumoral: risco ${esc(r.lise_tumoral.risco)}`}${r.lise_tumoral.plano ? '' : ' · sem plano'}</span>` : ''}${r.protecao_ossea ? ` <span class="pp-alerg ${r.protecao_ossea.suspeita_osteonecrose ? 'pp-grave' : 'pp-leve'}">${esc({ acido_zoledronico: 'Ácido zoledrônico', pamidronato: 'Pamidronato', denosumabe: 'Denosumabe' }[r.protecao_ossea.agente])}${r.protecao_ossea.status === 'suspenso' ? ' suspenso' : ''}${r.protecao_ossea.suspeita_osteonecrose ? ' · suspeita de osteonecrose' : ''}</span>` : ''}${r.g8?.alterado ? ` <span class="pp-alerg ${r.g8.aga ? 'pp-leve' : 'pp-moderada'}">G8 ${String(r.g8.total).replace('.', ',')}${r.g8.aga ? ` · AGA: ${esc(r.g8.aga.replace(/_/g, ' '))}` : ' · AGA pendente'}</span>` : ''}${(r.biomarcadores?.contraindicadas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">Contraindicado: ${esc(x.terapia)} (${esc(x.motivo)})</span>`).join('')}${(r.biomarcadores?.elegiveis ?? []).map((x) => ` <span class="pp-alerg pp-leve">Alvo: ${esc(x.terapia)}</span>`).join('')}</p>
+      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc(r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}${r.oncofertilidade?.alertas.length ? ` <span class="pp-alerg pp-moderada">${esc(r.oncofertilidade.alertas[0])}</span>` : r.oncofertilidade?.situacao === 'preservado' ? ` <span class="pp-alerg pp-leve">${esc(r.oncofertilidade.texto)}</span>` : ''}${r.toxicidade && (r.toxicidade.grau_maximo >= 3 || ['adiar', 'suspender'].includes(r.toxicidade.conduta)) ? ` <span class="pp-alerg pp-moderada">Toxicidade grau ${r.toxicidade.grau_maximo} no ciclo ${r.toxicidade.ciclo} (${esc(r.toxicidade.conduta_nome)})</span>` : ''}${(r.resposta_recist ?? []).filter((x) => x.ultima_resposta?.resposta === 'DP').map((x) => ` <span class="pp-alerg pp-moderada">Progressão (RECIST ${esc(x.codigo)}) em ${diaBR(x.ultima_resposta.data)}</span>`).join('')}${(r.marcadores_sericos ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x.nome)}: ${esc(x.alertas[0])}</span>`).join('')}${(r.linfedema ?? []).map((x) => ` <span class="pp-alerg ${x.encaminhado ? 'pp-leve' : 'pp-moderada'}">${esc(x.classificacao)} no braço ${esc(x.lado)} (${String(x.diferenca_pct).replace('.', ',')}%)${x.encaminhado ? '' : ' · sem fisioterapia'}</span>`).join('')}${r.cardio_oncologia?.anti_her2_suspenso ? ` <span class="pp-alerg pp-grave">Anti-HER2 suspenso (${esc(r.cardio_oncologia.codigo)})</span>` : r.cardio_oncologia && ['alerta', 'disfuncao'].includes(r.cardio_oncologia.classificacao) ? ` <span class="pp-alerg pp-moderada">FEVE ${String(r.cardio_oncologia.feve).replace('.', ',')}% (${esc(r.cardio_oncologia.classificacao)})</span>` : ''}${r.khorana && r.khorana.pontos >= 2 ? ` <span class="pp-alerg ${r.khorana.decisao ? 'pp-leve' : 'pp-moderada'}">Khorana ${r.khorana.pontos}${r.khorana.decisao ? ` · ${esc(r.khorana.decisao.replace('_', ' '))}` : ' · sem decisão'}</span>` : ''}${r.gcsf?.indicada ? ` <span class="pp-alerg ${r.gcsf.decisao ? 'pp-leve' : 'pp-moderada'}">G-CSF ${r.gcsf.decisao === 'prescrita' ? `(${esc(r.gcsf.agente)})` : r.gcsf.decisao ? 'não prescrito' : 'indicado, sem decisão'}</span>` : ''}${r.hepatite_b && r.hepatite_b.indicacao !== 'nenhuma' ? ` <span class="pp-alerg ${r.hepatite_b.decisao ? 'pp-leve' : 'pp-moderada'}">Hepatite B: ${esc(HB_CAT[r.hepatite_b.categoria] ?? r.hepatite_b.categoria)}${r.hepatite_b.decisao ? ` · ${esc(r.hepatite_b.decisao)}${r.hepatite_b.antiviral ? ` (${esc(r.hepatite_b.antiviral.replace('_', ' '))})` : ''}` : ' · sem decisão'}</span>` : ''}${r.lise_tumoral && (r.lise_tumoral.slt_laboratorial || r.lise_tumoral.risco !== 'baixo') ? ` <span class="pp-alerg ${r.lise_tumoral.slt_laboratorial ? 'pp-grave' : r.lise_tumoral.plano ? 'pp-leve' : 'pp-moderada'}">${r.lise_tumoral.slt_laboratorial ? 'SLT laboratorial' : `Lise tumoral: risco ${esc(r.lise_tumoral.risco)}`}${r.lise_tumoral.plano ? '' : ' · sem plano'}</span>` : ''}${r.protecao_ossea ? ` <span class="pp-alerg ${r.protecao_ossea.suspeita_osteonecrose ? 'pp-grave' : 'pp-leve'}">${esc({ acido_zoledronico: 'Ácido zoledrônico', pamidronato: 'Pamidronato', denosumabe: 'Denosumabe' }[r.protecao_ossea.agente])}${r.protecao_ossea.status === 'suspenso' ? ' suspenso' : ''}${r.protecao_ossea.suspeita_osteonecrose ? ' · suspeita de osteonecrose' : ''}</span>` : ''}${r.imunoterapia ? ` <span class="pp-alerg ${r.imunoterapia.descontinuada || r.imunoterapia.maior_grau >= 2 ? 'pp-grave' : 'pp-moderada'}">${r.imunoterapia.descontinuada ? 'Imunoterapia descontinuada' : `irAE grau ${r.imunoterapia.maior_grau} (${esc((r.imunoterapia.orgaos ?? []).join(', '))})`}</span>` : ''}${r.qtc && r.qtc.classificacao !== 'normal' ? ` <span class="pp-alerg ${r.qtc.classificacao === 'critico' && !r.qtc.liberado ? 'pp-grave' : 'pp-moderada'}">QTc ${r.qtc.qtc} ms${r.qtc.liberado ? ' (liberado)' : ''}</span>` : ''}${r.profilaxia_infecciosa ? ` <span class="pp-alerg ${r.profilaxia_infecciosa.aderente ? 'pp-leve' : 'pp-moderada'}">Profilaxia: ${esc([r.profilaxia_infecciosa.pjp, r.profilaxia_infecciosa.hsv].filter(Boolean).join(' + ').replace('_', '-') || 'não prescrita')}</span>` : ''}${(r.dessensibilizacao ?? []).map((x) => ` <span class="pp-alerg ${x.decisao === 'contraindicada' ? 'pp-grave' : 'pp-moderada'}">${esc(x.droga)}: ${x.decisao === 'contraindicada' ? 'reexposição contraindicada' : 'dessensibilização'}</span>`).join('')}${r.g8?.alterado ? ` <span class="pp-alerg ${r.g8.aga ? 'pp-leve' : 'pp-moderada'}">G8 ${String(r.g8.total).replace('.', ',')}${r.g8.aga ? ` · AGA: ${esc(r.g8.aga.replace(/_/g, ' '))}` : ' · AGA pendente'}</span>` : ''}${(r.biomarcadores?.contraindicadas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">Contraindicado: ${esc(x.terapia)} (${esc(x.motivo)})</span>`).join('')}${(r.biomarcadores?.elegiveis ?? []).map((x) => ` <span class="pp-alerg pp-leve">Alvo: ${esc(x.terapia)}</span>`).join('')}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>`;
   $('#ppAlergias').innerHTML = table([

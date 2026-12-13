@@ -120,6 +120,10 @@
         <button data-tab="lise">Lise tumoral</button>
         <button data-tab="antiemese">Antiemético</button>
         <button data-tab="ossea">Proteção óssea</button>
+        <button data-tab="irae">Imunoterapia (irAE)</button>
+        <button data-tab="qtc">QTc</button>
+        <button data-tab="profilaxia">Profilaxia infecciosa</button>
+        <button data-tab="dessens">Dessensibilização</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -2006,6 +2010,62 @@
         <div id="osDetalhe"></div>
         <h3>Cursos abertos</h3>
         <div id="osList"></div>
+      </section>
+
+      <section id="tab-irae" class="tab" hidden>
+        <div class="toolbar">
+          <input id="iaBusca" placeholder="Prontuário">
+          <button id="iaVer">Ver paciente</button>
+          <button id="iaRefresh">Atualizar</button>
+          <button id="iaNovo" class="primary">Novo evento</button>
+        </div>
+        <p class="muted small">Eventos adversos imunomediados de anti-PD-1, anti-PD-L1 e anti-CTLA-4 por órgão e grau CTCAE, com a conduta recomendada pela ASCO: manter, suspender com corticoide, descontinuar de vez ou reposição hormonal. Evento suspenso sem resolução para grau ≤ 1, ou imunoterapia descontinuada, bloqueia o inibidor de checkpoint na prescrição de QT.</p>
+        <div id="iaResumo" class="ld-resumo"></div>
+        <div id="iaDetalhe"></div>
+        <h3>Eventos abertos e recentes</h3>
+        <div id="iaList"></div>
+      </section>
+
+      <section id="tab-qtc" class="tab" hidden>
+        <div class="toolbar">
+          <input id="ekBusca" placeholder="Prontuário">
+          <button id="ekVer">Ver paciente</button>
+          <button id="ekRefresh">Atualizar</button>
+          <button id="ekNovo" class="primary">Novo ECG</button>
+        </div>
+        <p class="muted small">ECG com QTc de Fridericia e a variação sobre o primeiro ECG do paciente. Crítico: acima de 500 ms ou aumento acima de 60 ms. Ribociclibe, trióxido de arsênio, vandetanibe e as outras drogas que prolongam o QT ficam bloqueadas na prescrição de QT com QTc crítico até a liberação médica; sem ECG nos últimos 30 dias, a prescrição avisa.</p>
+        <div id="ekResumo" class="ld-resumo"></div>
+        <div id="ekDetalhe"></div>
+        <h3>Último ECG de cada paciente</h3>
+        <div id="ekList"></div>
+      </section>
+
+      <section id="tab-profilaxia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="piBusca" placeholder="Prontuário">
+          <button id="piVer">Ver paciente</button>
+          <button id="piRefresh">Atualizar</button>
+          <button id="piNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Profilaxia de pneumocistose (SMX-TMP) e de herpes (aciclovir) pelos fatores de risco: corticoide prolongado, análogo de purina, bendamustina, inibidor de proteassoma, alemtuzumabe, temozolomida com radioterapia, idelalisibe, LLA, TMO ou CAR-T. Sem a profilaxia indicada, com justificativa. A prescrição de QT avisa a droga de risco sem avaliação.</p>
+        <div id="piResumo" class="ld-resumo"></div>
+        <div id="piDetalhe"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="piList"></div>
+      </section>
+
+      <section id="tab-dessens" class="tab" hidden>
+        <div class="toolbar">
+          <input id="dzBusca" placeholder="Prontuário">
+          <button id="dzVer">Ver paciente</button>
+          <button id="dzRefresh">Atualizar</button>
+          <button id="dzNovo" class="primary">Novo plano</button>
+        </div>
+        <p class="muted small">Dessensibilização após reação de hipersensibilidade a platina, taxano e outras drogas: protocolo de 12 passos em 3 bolsas (1:100, 1:10 e 1:1) com a dose de cada passo, e o registro de cada sessão. Reação cutânea grave contraindica a reexposição e bloqueia a droga na prescrição de QT.</p>
+        <div id="dzResumo" class="ld-resumo"></div>
+        <div id="dzDetalhe"></div>
+        <h3>Planos ativos</h3>
+        <div id="dzList"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

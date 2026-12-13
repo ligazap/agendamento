@@ -94,6 +94,10 @@ import * as hbv from '../services/hepatiteB.js';
 import * as slt from '../services/liseTumoral.js';
 import * as aem from '../services/antiemese.js';
 import * as oss from '../services/protecaoOssea.js';
+import * as ira from '../services/imunoterapia.js';
+import * as qtc from '../services/qtc.js';
+import * as pai from '../services/profilaxiaInfecciosa.js';
+import * as dss from '../services/dessensibilizacao.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -2686,6 +2690,114 @@ api.post('/bone-agents/:id/close', allow('recepcao', 'admin'), h(async (req, res
   const id = uuidParam(req);
   const b = oss.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => oss.encerrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- imunoterapia: eventos imunomediados (ADR-137)
+api.get('/irae', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ira.painel(db)));
+}));
+api.get('/irae/patient', allow(...STAFF), h(async (req, res) => {
+  const q = ira.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => ira.doPaciente(db, q)));
+}));
+api.get('/irae/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ira.ver(db, id)));
+}));
+api.post('/irae', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = ira.eventoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ira.registrar(db, req.ctx, b)));
+}));
+api.post('/irae/:id/resolve', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ira.resolucaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ira.resolver(db, req.ctx, id, b)));
+}));
+api.post('/irae/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ira.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ira.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- ECG com QTc (ADR-138)
+api.get('/qtc', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => qtc.painel(db)));
+}));
+api.get('/qtc/patient', allow(...STAFF), h(async (req, res) => {
+  const q = qtc.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => qtc.doPaciente(db, q)));
+}));
+api.get('/qtc/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => qtc.ver(db, id)));
+}));
+api.post('/qtc', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = qtc.ecgSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => qtc.registrar(db, req.ctx, b)));
+}));
+api.post('/qtc/:id/release', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qtc.liberacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => qtc.liberar(db, req.ctx, id, b)));
+}));
+api.post('/qtc/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qtc.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => qtc.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- profilaxia anti-infecciosa (ADR-139)
+api.get('/infection-prophylaxis', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pai.painel(db)));
+}));
+api.get('/infection-prophylaxis/patient', allow(...STAFF), h(async (req, res) => {
+  const q = pai.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => pai.doPaciente(db, q)));
+}));
+api.get('/infection-prophylaxis/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pai.ver(db, id)));
+}));
+api.post('/infection-prophylaxis', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = pai.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pai.registrar(db, req.ctx, b)));
+}));
+api.post('/infection-prophylaxis/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pai.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pai.invalidar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- dessensibilização (ADR-140)
+api.get('/desensitization', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dss.painel(db)));
+}));
+api.get('/desensitization/patient', allow(...STAFF), h(async (req, res) => {
+  const q = dss.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => dss.doPaciente(db, q)));
+}));
+api.get('/desensitization/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dss.ver(db, id)));
+}));
+api.post('/desensitization', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = dss.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dss.planejar(db, req.ctx, b)));
+}));
+api.post('/desensitization/:id/sessions', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dss.sessaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dss.registrarSessao(db, req.ctx, id, b)));
+}));
+api.post('/desensitization/sessions/:id/invalidate', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dss.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dss.invalidarSessao(db, req.ctx, id, b)));
+}));
+api.post('/desensitization/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dss.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => dss.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
