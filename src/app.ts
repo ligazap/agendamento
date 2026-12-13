@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { api } from './routes/api.js';
 import { fhir } from './routes/fhir.js';
 import { teleRouter } from './routes/tele.js';
+import { calRouter } from './routes/cal.js';
 import { portalRouter } from './routes/portal.js';
 import { assinarRouter } from './routes/assinar.js';
 import { orcamentoRouter } from './routes/orcamento.js';
@@ -75,6 +76,7 @@ export function buildApp() {
   app.use('/api/v1', api);
   app.use('/fhir/R4', fhir);
   app.use('/tele', teleRouter);
+  app.use('/cal', calRouter); // link iCal da agenda do profissional (ADR-156)
   app.use('/assinar', assinarRouter); // link de assinatura do paciente (ADR-091)
   app.use('/orcamento', orcamentoRouter); // link do orçamento particular do paciente (ADR-094)
   app.use('/painel', painelRouter); // TV do painel de chamada (ADR-099): link com token, sem login

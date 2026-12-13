@@ -110,6 +110,10 @@ import * as grp from '../services/grupos.js';
 import * as atr from '../services/atrasos.js';
 import * as acs from '../services/acesso.js';
 import * as prf from '../services/preferencias.js';
+import * as pec from '../services/pedidosEncaixe.js';
+import * as rsv from '../services/reservas.js';
+import * as sbs from '../services/substituicao.js';
+import * as cld from '../services/calendario.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3072,6 +3076,79 @@ api.get('/patient-preferences', allow(...STAFF), h(async (req, res) => {
 api.put('/patient-preferences', allow('recepcao', 'admin'), h(async (req, res) => {
   const b = prf.prefSchema.parse(req.body);
   res.json(await tx(req, (db) => prf.salvar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- pedido de encaixe (ADR-153)
+api.get('/fit-in-requests', allow(...STAFF), h(async (req, res) => {
+  const q = pec.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pec.lista(db, req.ctx, q)));
+}));
+api.get('/fit-in-requests/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pec.ver(db, req.ctx, id)));
+}));
+api.post('/fit-in-requests', allow('api_bot_whatsapp', 'recepcao', 'admin'), h(async (req, res) => {
+  const b = pec.pedidoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pec.criar(db, req.ctx, b)));
+}));
+api.post('/fit-in-requests/:id/approve', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = pec.aprovarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pec.aprovar(db, req.ctx, id, b)));
+}));
+api.post('/fit-in-requests/:id/decline', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = pec.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pec.recusar(db, req.ctx, id, b)));
+}));
+api.post('/fit-in-requests/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = pec.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pec.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- substituição de profissional (ADR-154)
+api.get('/professional-substitutions', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sbs.painel(db)));
+}));
+api.get('/professional-substitutions/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sbs.ver(db, req.ctx, id)));
+}));
+api.post('/professional-substitutions', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = sbs.propostaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sbs.propor(db, req.ctx, b)));
+}));
+api.post('/professional-substitutions/:id/apply', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = sbs.aplicarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sbs.aplicar(db, req.ctx, id, b)));
+}));
+api.post('/professional-substitutions/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sbs.cancelar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- reserva temporária de vaga (ADR-155)
+api.get('/slot-holds', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rsv.painel(db)));
+}));
+api.post('/slot-holds', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const b = rsv.reservaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rsv.reservar(db, req.ctx, b)));
+}));
+api.post('/slot-holds/:id/release', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rsv.liberar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- calendário do profissional (ADR-156)
+api.get('/calendar-feeds', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => cld.lista(db)));
+}));
+api.post('/calendar-feeds', allow('admin'), h(async (req, res) => {
+  const b = cld.feedSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cld.criar(db, req.ctx, b, baseLink(req))));
+}));
+api.post('/calendar-feeds/:id/revoke', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cld.revogar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

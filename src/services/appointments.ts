@@ -14,6 +14,7 @@ import { resolvePatient, findPatients } from './patients.js';
 import { notifyWaitlist } from './waitlist.js';
 import { findSlots } from './availability.js';
 import * as cotas from './cotas.js';
+import * as reservas from './reservas.js';
 
 // =====================================================================================
 // Schemas
@@ -51,6 +52,7 @@ export const createAppointmentSchema = z.object({
   guia: z.object({ numero: z.string(), senha: z.string().optional(), validade: z.string().optional() }).optional(),
   ciclo: z.number().int().min(1).max(99).optional(),
   waitlist_id: z.string().uuid().optional(),
+  reserva_id: z.string().uuid().optional(),   // reserva temporária da vaga (ADR-155)
   observacoes: z.string().max(500).optional(),
   cirurgia: z.object({
     anestesia: z.string().optional(),
@@ -210,6 +212,15 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     throw new AppError(409, 'PACIENTE_COM_CONFLITO', 'O paciente já possui outro agendamento neste horário.');
   if (conflicts.length)
     throw new AppError(409, 'SLOT_INDISPONIVEL', 'Este horário acabou de ser ocupado. Consulte a disponibilidade novamente.', { conflitos: conflicts });
+  // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
+  if (!isEncaixe) {
+    const rec = { tipo: p.appointment_type, professionalId: slot.professionalId, roomId: slot.roomId, equipmentId: slot.equipmentId,
+                  chairId: slot.chairId, start: slot.start, end: slot.end };
+    if (b.reserva_id) await reservas.validarUso(db, b.reserva_id, rec, patient.id);
+    const outras = await reservas.conflitantes(db, rec, b.reserva_id ?? null);
+    if (outras.length) throw new AppError(409, 'HORARIO_RESERVADO', 'Este horário está reservado por alguns minutos para outro atendimento. Escolha outro horário.',
+      { expira_em: outras[0].expires_at });
+  } else if (b.reserva_id) throw new AppError(422, 'RESERVA_INVALIDA', 'Encaixe não usa reserva de vaga');
 
   // 5. Financeiro: cobertura, carteirinha, pendência
   const cov = await evaluateCoverage(db, { procedure: p, insurerId: b.convenio_id, planId: b.plano_id, patient,
@@ -243,6 +254,7 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
      p.requires_pharma_validation ? 'pendente' : 'nao_aplicavel', b.encaixe_motivo ?? null,
      ctx.origin, `${ctx.actorName} (${ctx.role})`, b.ciclo ?? null, b.observacoes ?? null, b.waitlist_id ?? null,
      opts.rescheduledFrom ?? null, opts.grupo?.id ?? null]);
+  if (b.reserva_id) await reservas.consumir(db, b.reserva_id, ap.id);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
