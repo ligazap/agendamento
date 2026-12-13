@@ -3,6 +3,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { isValidCpf, normalizePhone } from '../lib/format.js';
 import { audit } from './audit.js';
+import * as responsaveis from './responsaveis.js';
 
 export interface PatientInput {
   id?: string; cpf?: string; telefone?: string; prontuario?: string;
@@ -16,7 +17,12 @@ export async function findPatients(db: Db, q: PatientLookup) {
   if (q.id) return (await db.query(`SELECT * FROM patients WHERE id = $1`, [q.id])).rows;
   if (q.cpf) return (await db.query(`SELECT * FROM patients WHERE cpf_hash = private.pii_hash($1)`, [q.cpf.replace(/\D/g, '')])).rows;
   if (q.prontuario) return (await db.query(`SELECT * FROM patients WHERE medical_record = $1`, [q.prontuario])).rows;
-  if (q.telefone) return (await db.query(`SELECT * FROM patients WHERE phone_hash = private.pii_hash($1) ORDER BY name`, [normalizePhone(q.telefone)])).rows;
+  // Telefone: o do próprio paciente e o de um responsável ativo (ADR-166), marcado em via_responsavel.
+  if (q.telefone) return (await db.query(
+    `WITH h AS (SELECT private.pii_hash($1) AS v)
+     SELECT p.*, (p.phone_hash IS DISTINCT FROM h.v) AS via_responsavel FROM patients p, h
+      WHERE p.phone_hash = h.v OR p.id IN (SELECT g.patient_id FROM patient_guardians g WHERE g.active AND g.phone_hash = h.v)
+      ORDER BY p.name`, [normalizePhone(q.telefone)])).rows;
   throw new AppError(400, 'IDENTIFICACAO_OBRIGATORIA', 'Informe telefone, cpf ou prontuario');
 }
 
@@ -33,13 +39,18 @@ export async function resolvePatient(db: Db, ctx: Ctx, input: PatientInput) {
   if (input.telefone && !input.cpf) keys.push({ telefone: input.telefone });
   for (const k of keys) {
     const found = await findPatients(db, k);
+    // Achado pelo telefone de um responsável: o paciente precisa ser confirmado pelo CPF (ADR-166).
+    if (k.telefone && found.some((p: any) => p.via_responsavel))
+      throw new AppError(409, 'PACIENTE_AMBIGUO', 'Este telefone é de um responsável. Peça o CPF do paciente.',
+        found.map((p: any) => ({ nome: p.name.split(' ')[0] })));
     if (found.length > 1)
       throw new AppError(409, 'PACIENTE_AMBIGUO', 'Mais de um paciente com este telefone. Peça o CPF ao paciente.',
         found.map((p: any) => ({ nome: p.name.split(' ')[0] })));
     if (found.length === 1) {
       const p = found[0];
       // Para o bot: o telefone da conversa precisa bater com o cadastro quando identificado por CPF
-      if (ctx.isBot && input.telefone && p.phone_whatsapp && p.phone_whatsapp !== normalizePhone(input.telefone) && !k.telefone)
+      if (ctx.isBot && input.telefone && p.phone_whatsapp && p.phone_whatsapp !== normalizePhone(input.telefone) && !k.telefone
+          && !(await responsaveis.telefoneAutorizado(db, p.id, input.telefone)))
         throw new AppError(403, 'TELEFONE_DIVERGENTE', 'O WhatsApp desta conversa não corresponde ao cadastro do paciente. Encaminhe para atendimento humano.');
       return (await db.query(`SELECT * FROM patients WHERE id = $1 FOR UPDATE`, [p.id])).rows[0];
     }

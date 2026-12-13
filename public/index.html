@@ -113,6 +113,10 @@
         <button data-tab="prerequisitos">Pré-requisitos</button>
         <button data-tab="acessibilidade">Acessibilidade</button>
         <button data-tab="janelaagenda">Janela de agendamento</button>
+        <button data-tab="motivoscancel">Motivos de cancelamento</button>
+        <button data-tab="remarcacoes">Limite de remarcações</button>
+        <button data-tab="responsaveis">Responsáveis</button>
+        <button data-tab="consultaresultado">Consulta de resultado</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2369,6 +2373,57 @@
         <p class="muted small">Janela de agendamento: antecedência mínima (horas) e máxima (dias) por procedimento ou por tipo de atendimento, para todos os canais ou só para o bot e o portal. A regra do procedimento vale antes da regra do tipo; no canal automático fica a mais restritiva. O encaixe e as séries não seguem a janela.</p>
         <div id="jwResumo" class="ld-resumo"></div>
         <div id="jwList"></div>
+      </section>
+
+      <section id="tab-motivoscancel" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kcDe" type="date"> <input id="kcAte" type="date">
+          <button id="kcRefresh">Atualizar</button>
+          <button id="kcNovo" class="primary" data-admin>Novo motivo</button>
+          <button id="kcPadrao" data-admin>Carregar lista padrão</button>
+        </div>
+        <p class="muted small">Motivos de cancelamento: a lista padronizada escolhida no cancelamento (o texto livre continua). O relatório mostra os cancelamentos do período por motivo, categoria, canal e antecedência.</p>
+        <div id="kcResumo" class="ld-resumo"></div>
+        <div id="kcRel"></div>
+        <h3>Motivos</h3>
+        <div id="kcList"></div>
+      </section>
+      <section id="tab-remarcacoes" class="tab" hidden>
+        <div class="toolbar">
+          <button id="krRefresh">Atualizar</button>
+          <button id="krDefinir" class="primary" data-admin>Definir limite</button>
+          <button id="krDesativar" data-admin>Desativar limite</button>
+        </div>
+        <p class="muted small">Limite de remarcações: o bot e o portal remarcam um agendamento até N vezes (contam as remarcações feitas por esses canais na cadeia do agendamento). Depois, só a recepção remarca.</p>
+        <div id="krResumo" class="ld-resumo"></div>
+        <h3>Agendamentos futuros no limite</h3>
+        <div id="krList"></div>
+      </section>
+      <section id="tab-responsaveis" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kgBusca" placeholder="Prontuário do paciente">
+          <button id="kgVer">Ver paciente</button>
+          <button id="kgRefresh">Atualizar</button>
+          <button id="kgNovo" class="primary">Cadastrar responsável</button>
+        </div>
+        <p class="muted small">Responsável pelo paciente (menor, curatelado ou dependente): nome, parentesco e telefone. O bot reconhece o telefone do responsável, pede o CPF do paciente e aceita esse telefone para confirmar, cancelar ou remarcar. Os avisos do agendamento levam o responsável que recebe mensagens.</p>
+        <div id="kgResumo" class="ld-resumo"></div>
+        <div id="kgPaciente"></div>
+        <h3>Responsáveis ativos</h3>
+        <div id="kgList"></div>
+      </section>
+      <section id="tab-consultaresultado" class="tab" hidden>
+        <div class="toolbar">
+          <select id="kqSituacao"><option value="abertas">Abertas</option><option value="atrasadas">Atrasadas</option><option value="agendadas">Agendadas</option><option value="realizadas">Realizadas</option><option value="dispensadas">Dispensadas</option><option value="todas">Todas</option></select>
+          <input id="kqBusca" placeholder="Paciente ou prontuário">
+          <button id="kqRefresh">Atualizar</button>
+          <button id="kqRegra" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Consulta de resultado: a liberação do laudo abre a pendência da consulta para o resultado, com prazo pela regra do exame. Uma consulta marcada depois da liberação cumpre a pendência; cancelada ou com falta, ela volta. Achado crítico aparece primeiro.</p>
+        <div id="kqResumo" class="ld-resumo"></div>
+        <div id="kqList"></div>
+        <h3>Regras</h3>
+        <div id="kqRegras"></div>
       </section>
 
       <section id="tab-chamada" class="tab" hidden>

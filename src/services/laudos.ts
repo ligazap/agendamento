@@ -12,6 +12,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
 import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
+import { abrir as abrirConsultaResultado } from './consultaResultado.js';
 
 /** Prazo padrão em dias úteis após o exame; o hospital ajusta em tenants.settings.report_sla_days. */
 export const PRAZO_PADRAO: Record<string, number> = {
@@ -173,6 +174,8 @@ export async function liberarLaudo(db: Db, ctx: Ctx, appointmentId: string, b: z
   }
   await audit(db, ctx, { entity: 'exam_report', entityId: appointmentId, action: 'liberacao', oldStatus: x.situacao, newStatus: 'liberado',
                          diff: { achado_critico: b.achado_critico, comunicado_a: b.comunicado_a ?? null } });
+  // Consulta de resultado (ADR-167): abre a pendência pela regra do exame.
+  await abrirConsultaResultado(db, ctx, appointmentId, b.achado_critico);
   const v = await obterLaudo(db, ctx, appointmentId);
   if (!b.achado_critico) {
     const nome = String(x.paciente).split(' ')[0];

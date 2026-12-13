@@ -333,6 +333,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Pré-requisitos de agendamento → [[ADR-161 Pré-requisitos de agendamento]]
 - [x] Necessidades de acessibilidade → [[ADR-162 Necessidades de acessibilidade]]
 - [x] Janela de agendamento → [[ADR-163 Janela de agendamento]]
+- [x] Motivos de cancelamento → [[ADR-164 Motivos de cancelamento]]
+- [x] Limite de remarcações → [[ADR-165 Limite de remarcações]]
+- [x] Responsável pelo paciente → [[ADR-166 Responsável pelo paciente]]
+- [x] Consulta de resultado → [[ADR-167 Consulta de resultado]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

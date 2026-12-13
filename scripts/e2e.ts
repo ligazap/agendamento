@@ -8202,6 +8202,10 @@ async function main() {
     await secaoPreRequisitos(q1);
     await secaoAcessibilidade(q1);
     await secaoJanelaAgendamento(q1);
+    await secaoMotivosCancelamento(q1);
+    await secaoLimiteRemarcacoes(q1);
+    await secaoResponsavel(q1);
+    await secaoConsultaResultado(q1);
   }
 
 
@@ -10481,4 +10485,187 @@ async function secaoJanelaAgendamento(q1: (sql: string, params?: unknown[]) => P
   const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'booking_window'`)).map((x: any) => x.a);
   const rls = await linhasOutroTenant(['booking_windows']);
   check('auditoria (criação, desativação) e isolamento (RLS)', ['booking_window:criacao', 'booking_window:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoMotivosCancelamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  section('98zzzze. Motivos de cancelamento: lista padronizada e relatório por motivo, canal e antecedência');
+  const mc = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/cancellation-reasons', b);
+  check('recepção → 403; código inválido → 400', (await mc({ codigo: 'sem_acompanhante', nome: 'Sem acompanhante', categoria: 'paciente' }, 'recepcao')).status === 403
+    && (await mc({ codigo: 'Sem Acompanhante!', nome: 'Sem acompanhante', categoria: 'paciente' })).status === 400);
+  const P = await call('admin', 'POST', '/api/v1/cancellation-reasons/defaults');
+  const P2 = await call('admin', 'POST', '/api/v1/cancellation-reasons/defaults');
+  check('lista padrão carregada uma vez (12 motivos)', P.status === 201 && P.body?.criados === 12 && P2.body?.criados === 0, [P.body?.criados, P2.body?.criados]);
+  const M = await mc({ codigo: 'sem_acompanhante', nome: 'Sem acompanhante', categoria: 'paciente' });
+  check('motivo criado; o mesmo código → 409', M.status === 201 && M.body?.categoria_nome === 'Do paciente'
+    && (await mc({ codigo: 'sem_acompanhante', nome: 'Outro nome', categoria: 'outro' })).body?.erro?.codigo === 'CODIGO_EXISTENTE', M.body);
+  const np = newPatient(6071);
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: 'Paciente Motivo 6071' })).body?.id;
+  const DIA = weekday(17, [1]);
+  const sl = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA, paciente_id: pid, data_inicio: DIA, data_fim: weekday(30), limite: 40 })).body?.resultados?.[0]?.slots ?? [];
+  const ag = async (s: any) => (await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: s?.slot_token, paciente: { id: pid } })).body;
+  const A = await ag(sl[0]), B = await ag(sl[4]), C = await ag(sl[8]);
+  const cancel = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') =>
+    call(k, 'PATCH', `/api/v1/appointments/${id}/cancel`, b, { 'idempotency-key': crypto.randomUUID() });
+  check('sem motivo nenhum → 400; motivo inexistente → 422', (await cancel(A?.id, {})).status === 400
+    && (await cancel(A?.id, { motivo_id: crypto.randomUUID() })).body?.erro?.codigo === 'MOTIVO_INVALIDO');
+  const CA = await cancel(A?.id, { motivo_id: M.body?.id });
+  const da = (await q1(`SELECT cancel_reason, cancel_reason_id, cancel_channel, canceled_at FROM appointments WHERE id = $1`, [A?.id]))[0];
+  check('cancelado com o motivo padronizado: o nome vira o texto; canal recepção e hora gravados', CA.status === 200 && da?.cancel_reason === 'Sem acompanhante'
+    && da.cancel_reason_id === M.body?.id && da.cancel_channel === 'recepcao' && !!da.canceled_at, [CA.body?.erro, da]);
+  const CB = await cancel(B?.id, { motivo: 'Vou viajar', telefone: np.telefone }, 'bot');
+  const db_ = (await q1(`SELECT cancel_reason_id, cancel_channel FROM appointments WHERE id = $1`, [B?.id]))[0];
+  check('cancelado pelo bot com texto livre: canal WhatsApp, sem motivo padronizado', CB.status === 200 && db_?.cancel_channel === 'whatsapp' && db_.cancel_reason_id === null, [CB.body?.erro, db_]);
+  const R = (await call('faturamento', 'GET', '/api/v1/cancellation-reasons/report')).body;
+  check('relatório: por motivo, canal e antecedência', R?.total >= 2 && R.por_motivo.some((x: any) => x.codigo === 'sem_acompanhante' && x.quantidade >= 1)
+    && R.por_canal.some((x: any) => x.canal === 'whatsapp') && R.sem_motivo.quantidade >= 1
+    && R.por_antecedencia.find((x: any) => x.faixa === 'mais_7_dias')?.quantidade >= 2 && R.por_categoria.some((x: any) => x.categoria === 'paciente'), R);
+  const D = await call('admin', 'POST', `/api/v1/cancellation-reasons/${M.body?.id}/deactivate`);
+  check('desativado: não serve mais no cancelamento; desativar de novo → 409', D.body?.ativo === false
+    && (await cancel(C?.id, { motivo_id: M.body?.id })).body?.erro?.codigo === 'MOTIVO_INVALIDO'
+    && (await call('admin', 'POST', `/api/v1/cancellation-reasons/${M.body?.id}/deactivate`)).body?.erro?.codigo === 'MOTIVO_INATIVO', D.body);
+  await cancel(C?.id, { motivo: 'Limpeza do teste' });
+  const trava = await tentarAlterar([`UPDATE cancellation_reasons SET name = 'Outro nome' WHERE id = '${M.body?.id}'`]);
+  check('o banco trava o motivo', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'cancellation_reason'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['cancellation_reasons']);
+  check('auditoria (lista padrão, criação, desativação) e isolamento (RLS)', ['cancellation_reason:carga_padrao', 'cancellation_reason:criacao', 'cancellation_reason:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLimiteRemarcacoes(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  section('98zzzzf. Limite de remarcações: o bot e o portal remarcam até N vezes; depois, só a recepção');
+  const pol = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/reschedule-policy', b);
+  check('recepção → 403; 0 → 400', (await pol({ remarcacoes: 2 }, 'recepcao')).status === 403 && (await pol({ remarcacoes: 0 })).status === 400);
+  const P = await pol({ remarcacoes: 2 });
+  check('limite definido (2)', P.status === 201 && P.body?.remarcacoes === 2, P.body);
+  const np = newPatient(6072);
+  await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: 'Paciente Remarcacao 6072' });
+  const DIA = weekday(18, [2]);
+  const sl = (await avail('bot', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA, telefone: np.telefone, data_inicio: DIA, data_fim: weekday(31), limite: 40 })).body?.resultados?.[0]?.slots ?? [];
+  const A = (await call('bot', 'POST', '/api/v1/appointments', { slot_token: sl[0]?.slot_token, paciente: { telefone: np.telefone } }, { 'idempotency-key': 'wamid.REMARC-6072-0' })).body;
+  const rem = (id: string, s: any, k: Parameters<typeof call>[0] = 'bot') =>
+    call(k, 'PATCH', `/api/v1/appointments/${id}/reschedule`, { slot_token: s?.slot_token, telefone: np.telefone, motivo: 'Paciente pediu outro horário' }, { 'idempotency-key': crypto.randomUUID() });
+  const B = await rem(A?.id, sl[2]);
+  const C = await rem(B.body?.novo_agendamento?.id, sl[4]);
+  const X = await rem(C.body?.novo_agendamento?.id, sl[6]);
+  check('o bot remarca 2 vezes; a terceira → 422 LIMITE_REMARCACOES', A?.id && B.status === 200 && C.status === 200 && X.status === 422
+    && X.body?.erro?.codigo === 'LIMITE_REMARCACOES', [B.body?.erro, C.body?.erro, X.body]);
+  const Dr = await rem(C.body?.novo_agendamento?.id, sl[6], 'recepcao');
+  const did = Dr.body?.novo_agendamento?.id;
+  const ch = (await q1(`SELECT reschedule_channel FROM appointments WHERE id = ANY($1::uuid[]) ORDER BY created_at`, [[B.body?.novo_agendamento?.id, C.body?.novo_agendamento?.id, did]])).map((x: any) => x.reschedule_channel);
+  const X2 = await rem(did, sl[8]);
+  check('a recepção remarca; o canal fica gravado; a remarcação da recepção não zera a conta do bot', Dr.status === 200 && ch.join() === 'whatsapp,whatsapp,recepcao'
+    && X2.body?.erro?.codigo === 'LIMITE_REMARCACOES', [Dr.body?.erro, ch, X2.body?.erro]);
+  const pn = (await call('recepcao', 'GET', '/api/v1/reschedule-policy')).body;
+  check('painel: o agendamento no limite', pn?.no_limite?.some((x: any) => x.id === did && x.remarcacoes === 2) && pn.contagem.no_limite >= 1, pn?.contagem);
+  const D = await call('admin', 'POST', '/api/v1/reschedule-policy/deactivate');
+  const X3 = await rem(did, sl[8]);
+  check('desativado: o bot volta a remarcar; desativar de novo → 409', D.body?.ativa === false && X3.status === 200
+    && (await call('admin', 'POST', '/api/v1/reschedule-policy/deactivate')).body?.erro?.codigo === 'SEM_POLITICA', [D.body, X3.body?.erro]);
+  const trava = await tentarAlterar([`UPDATE reschedule_policies SET max_reschedules = 5 WHERE id = '${P.body?.id}'`]);
+  check('o banco trava a política', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'reschedule_policy'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['reschedule_policies']);
+  check('auditoria (criação, desativação) e isolamento (RLS)', ['reschedule_policy:criacao', 'reschedule_policy:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoResponsavel(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  section('98zzzzg. Responsável pelo paciente: o bot reconhece o telefone do responsável, com o CPF do paciente');
+  const np = newPatient(6073);
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: 'Paciente Menor 6073' })).body?.id;
+  const pr = (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [pid]))[0]?.medical_record;
+  const TEL = '+5511977776073';
+  const gd = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') =>
+    call(k, 'POST', '/api/v1/guardians', { prontuario: pr, nome: 'Maria Responsável', parentesco: 'mae', telefone: TEL, responsavel_legal: true, ...b });
+  check('faturamento → 403; telefone inválido → 400; o telefone do próprio paciente → 422', (await gd({}, 'faturamento')).status === 403
+    && (await gd({ telefone: '123' })).status === 400 && (await gd({ telefone: np.telefone })).body?.erro?.codigo === 'TELEFONE_DO_PACIENTE');
+  const G = await gd({});
+  check('responsável cadastrado; o mesmo telefone de novo → 409', G.status === 201 && G.body?.telefone === TEL && G.body.parentesco_nome === 'Mãe'
+    && (await gd({})).body?.erro?.codigo === 'RESPONSAVEL_EXISTENTE', G.body);
+  const tel = (await q1(`SELECT phone_enc IS NOT NULL AS cifrado, phone_hash <> $2 AS hash FROM patient_guardians WHERE id = $1`, [G.body?.id, TEL]))[0];
+  check('telefone gravado cifrado, com hash de busca', tel?.cifrado === true && tel.hash === true, tel);
+  const DIA = weekday(19, [3]);
+  const av = (await avail('bot', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA, telefone: TEL, data_inicio: DIA, data_fim: DIA, limite: 6 })).body;
+  const ag = (paciente: Record<string, unknown>, idem: string) => call('bot', 'POST', '/api/v1/appointments', { slot_token: av?.resultados?.[0]?.slots?.[0]?.slot_token, paciente }, { 'idempotency-key': idem });
+  const A0 = await ag({ telefone: TEL }, 'wamid.RESP-6073-0');
+  check('bot só com o telefone do responsável: não identifica e pede o CPF (409)', av?.paciente_identificado === false && A0.status === 409 && A0.body?.erro?.codigo === 'PACIENTE_AMBIGUO', A0.body);
+  const A = await ag({ telefone: TEL, cpf: np.cpf }, 'wamid.RESP-6073-1');
+  check('com o CPF do paciente e o telefone do responsável: agendado', A.status === 201 && A.body?.paciente?.nome === 'Paciente Menor 6073', A.body?.erro);
+  const ev = (await q1(`SELECT payload FROM webhook_outbox WHERE event_type = 'appointment.created' AND payload->>'id' = $1`, [A.body?.id]))[0]?.payload;
+  check('o evento do agendamento leva o responsável que recebe mensagens', ev?.responsavel?.telefone === TEL && ev.responsavel.nome === 'Maria Responsável', ev?.responsavel);
+  const conf = (t: string) => call('bot', 'PATCH', `/api/v1/appointments/${A.body?.id}/confirm`, { telefone: t }, { 'idempotency-key': crypto.randomUUID() });
+  check('o bot confirma pelo telefone do responsável; outro telefone → 403', (await conf('+5511900006073')).status === 403 && (await conf(TEL)).status === 200);
+  const ver = (await call('recepcao', 'GET', `/api/v1/guardians/patient?prontuario=${pr}`)).body;
+  const CA = await call('bot', 'PATCH', `/api/v1/appointments/${A.body?.id}/cancel`, { telefone: TEL, motivo: 'Criança doente' }, { 'idempotency-key': crypto.randomUUID() });
+  check('o telefone do responsável segue legível na ficha e vale para cancelar', ver?.responsaveis?.[0]?.telefone === TEL && CA.status === 200, [ver?.responsaveis?.[0]?.telefone, CA.body?.erro]);
+  const fat = (await call('faturamento', 'GET', '/api/v1/guardians')).status;
+  const L = (await call('recepcao', 'GET', '/api/v1/guardians')).body;
+  check('lista dos responsáveis (só recepção e administrador)', fat === 403 && L?.responsaveis?.some((x: any) => x.id === G.body?.id) && L.contagem.responsaveis_legais >= 1, L?.contagem);
+  const rv = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/guardians/${G.body?.id}/revoke`, b);
+  check('revogar sem motivo → 400', (await rv({})).status === 400);
+  const RV = await rv({ motivo: 'Guarda transferida ao pai' });
+  const A2 = await ag({ telefone: TEL, cpf: np.cpf }, 'wamid.RESP-6073-2');
+  check('revogado: o telefone deixa de valer (403); revogar de novo → 409', RV.body?.ativo === false && A2.status === 403 && A2.body?.erro?.codigo === 'TELEFONE_DIVERGENTE'
+    && (await rv({ motivo: 'Guarda transferida ao pai' })).body?.erro?.codigo === 'RESPONSAVEL_REVOGADO', [RV.body, A2.body?.erro]);
+  const trava = await tentarAlterar([`UPDATE patient_guardians SET name = 'Outro Nome' WHERE id = '${G.body?.id}'`, `UPDATE patient_guardians SET phone_hash = 'x' WHERE id = '${G.body?.id}'`]);
+  check('o banco trava o responsável', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'patient_guardian'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['patient_guardians']);
+  check('auditoria (criação, revogação) e isolamento (RLS)', ['patient_guardian:criacao', 'patient_guardian:revogacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoConsultaResultado(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const US = '70000000-0000-4000-8000-000000000013', ONCR = '70000000-0000-4000-8000-000000000002', ONC1 = '70000000-0000-4000-8000-000000000001';
+  section('98zzzzh. Consulta de resultado: o laudo liberado abre a pendência da consulta, com prazo');
+  const rg = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/result-consults/rules', { exame_id: US, consulta_id: ONCR, dias: 10, ...b });
+  check('recepção → 403; exame que não é exame → 422; consulta que não é consulta → 422', (await rg({}, 'recepcao')).status === 403
+    && (await rg({ exame_id: ONC1 })).body?.erro?.codigo === 'TIPO_INCOMPATIVEL' && (await rg({ consulta_id: US })).body?.erro?.codigo === 'TIPO_INCOMPATIVEL');
+  const R = await rg({});
+  check('regra criada (ultrassom → retorno em 10 dias); a mesma de novo → 409', R.status === 201 && R.body?.exame?.id === US && R.body.dias === 10
+    && (await rg({})).body?.erro?.codigo === 'REGRA_EXISTENTE', R.body);
+  const exame = async (n: number, proc: string) => {
+    const np = newPatient(n);
+    const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Resultado ${n}` })).body?.id;
+    const s = (await avail('recepcao', { tipo: 'exame', procedimento_codigo: proc, paciente_id: pid, data_inicio: weekday(20), data_fim: weekday(20), limite: 3 })).body?.resultados?.[0]?.slots?.[0];
+    const e = (await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: s?.slot_token, paciente: { id: pid }, aceita_particular: true })).body;
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${e?.id}/status`, { status: 'em_atendimento' });
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${e?.id}/status`, { status: 'realizado' });
+    const fin = (await q1(`SELECT id FROM financial_records WHERE appointment_id = $1 AND status = 'particular_pendente'`, [e?.id]))[0];
+    if (fin) await call('faturamento', 'PATCH', `/api/v1/financial/${fin.id}/payment`, { forma: 'dinheiro' });
+    return { pid, e };
+  };
+  const u = await exame(6074, '40901122-US'), t = await exame(6075, '41001095-TC');
+  const L1 = await call('recepcao', 'POST', `/api/v1/reports/${u.e?.id}/release`, { achado_critico: true, comunicado_a: 'Dra. Ana Souza, por telefone' });
+  const L2 = await call('recepcao', 'POST', `/api/v1/reports/${t.e?.id}/release`, {});
+  const lista = async (s = 'abertas') => (await call('recepcao', 'GET', `/api/v1/result-consults?situacao=${s}`)).body;
+  const ab = await lista();
+  const p = ab?.pendencias?.find((x: any) => x.paciente.id === u.pid);
+  const hoje = today(), prazo = new Date(Date.parse(`${hoje}T12:00:00Z`) + 10 * 86_400_000).toISOString().slice(0, 10);
+  check('laudo liberado: pendência aberta com prazo de 10 dias e o achado crítico; exame sem regra não abre', L1.status === 200 && L2.status === 200
+    && p?.situacao === 'pendente' && p.prazo === prazo && p.achado_critico === true && !ab.pendencias.some((x: any) => x.paciente.id === t.pid)
+    && ab.contagem.criticas_abertas >= 1, [L1.body?.erro, p]);
+  const sl = async (proc: string) => (await avail('recepcao', { tipo: 'consulta', procedimento_id: proc, paciente_id: u.pid, data_inicio: weekday(3), data_fim: weekday(9), limite: 3 })).body?.resultados?.[0]?.slots?.[0];
+  const ag = (s: any) => call('recepcao', 'POST', `/api/v1/result-consults/${p?.id}/schedule`, { slot_token: s?.slot_token, aceita_particular: true });
+  const E = await ag(await sl(ONC1));
+  const A = await ag(await sl(ONCR));
+  check('agendar com horário de outro procedimento → 422; com o da regra: agendada; de novo → 409', E.body?.erro?.codigo === 'PROCEDIMENTO_DIFERENTE'
+    && A.status === 200 && A.body?.situacao === 'agendada' && !!A.body.consulta?.protocolo && (await ag(await sl(ONCR))).body?.erro?.codigo === 'PENDENCIA_FECHADA', [E.body?.erro, A.body]);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${A.body?.consulta?.id}/cancel`, { motivo: 'Paciente pediu' }, { 'idempotency-key': crypto.randomUUID() });
+  const V = (await call('farmacia', 'GET', `/api/v1/result-consults/${p?.id}`)).body;
+  check('consulta cancelada: a pendência volta', V?.situacao === 'pendente' && V.consulta === null, V);
+  const ds = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/result-consults/${p?.id}/dismiss`, b);
+  const DS = await ds({ motivo: 'Resultado discutido na reunião multidisciplinar' });
+  check('dispensada com motivo; dispensar de novo → 409', DS.body?.situacao === 'dispensada' && DS.body.dispensa?.motivo?.includes('reunião')
+    && (await ds({ motivo: 'Outro motivo qualquer' })).body?.erro?.codigo === 'PENDENCIA_FECHADA'
+    && (await lista('dispensadas'))?.pendencias?.some((x: any) => x.id === p?.id), DS.body);
+  const off = await call('admin', 'POST', `/api/v1/result-consults/rules/${R.body?.id}/deactivate`);
+  check('regra desativada; de novo → 409', off.body?.ativa === false && (await call('admin', 'POST', `/api/v1/result-consults/rules/${R.body?.id}/deactivate`)).body?.erro?.codigo === 'REGRA_INATIVA', off.body);
+  const trava = await tentarAlterar([`UPDATE result_consult_rules SET days = 5 WHERE id = '${R.body?.id}'`, `UPDATE result_consults SET status = 'aberta', dismissed_at = NULL, dismissed_by = NULL, dismiss_reason = NULL WHERE id = '${p?.id}'`]);
+  check('o banco trava a regra e a pendência dispensada', trava.every((x) => /não pode ser alterad/.test(x)), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('result_consult_rule','result_consult')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['result_consult_rules', 'result_consults']);
+  check('auditoria (regra, abertura, agendamento, dispensa) e isolamento (RLS)', ['result_consult_rule:criacao', 'result_consult_rule:desativacao', 'result_consult:abertura',
+    'result_consult:agendamento', 'result_consult:dispensa'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

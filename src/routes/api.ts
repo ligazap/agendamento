@@ -121,6 +121,10 @@ import * as nsp from '../services/politicaFaltas.js';
 import * as prq from '../services/preRequisitos.js';
 import * as acb from '../services/acessibilidade.js';
 import * as jng from '../services/janelaAgendamento.js';
+import * as mcn from '../services/motivosCancelamento.js';
+import * as lrm from '../services/limiteRemarcacoes.js';
+import * as rsp from '../services/responsaveis.js';
+import * as crs from '../services/consultaResultado.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
 import * as vad from '../services/vendasAdquirente.js';
@@ -3268,6 +3272,84 @@ api.post('/booking-windows', allow('admin'), h(async (req, res) => {
 api.post('/booking-windows/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => jng.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- motivos de cancelamento (ADR-164)
+api.get('/cancellation-reasons', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => mcn.lista(db)));
+}));
+api.get('/cancellation-reasons/report', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const q = mcn.relatorioSchema.parse(req.query);
+  res.json(await tx(req, (db) => mcn.relatorio(db, req.ctx, q)));
+}));
+api.post('/cancellation-reasons', allow('admin'), h(async (req, res) => {
+  const b = mcn.motivoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => mcn.criar(db, req.ctx, b)));
+}));
+api.post('/cancellation-reasons/defaults', allow('admin'), h(async (req, res) => {
+  res.status(201).json(await tx(req, (db) => mcn.carregarPadrao(db, req.ctx)));
+}));
+api.post('/cancellation-reasons/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => mcn.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- limite de remarcações (ADR-165)
+api.get('/reschedule-policy', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lrm.painel(db)));
+}));
+api.post('/reschedule-policy', allow('admin'), h(async (req, res) => {
+  const b = lrm.politicaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => lrm.definir(db, req.ctx, b)));
+}));
+api.post('/reschedule-policy/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => lrm.desativar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- responsável pelo paciente (ADR-166)
+api.get('/guardians', allow('recepcao', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => rsp.lista(db)));
+}));
+api.get('/guardians/patient', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = rsp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => rsp.doPaciente(db, q)));
+}));
+api.post('/guardians', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = rsp.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rsp.criar(db, req.ctx, b)));
+}));
+api.post('/guardians/:id/revoke', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rsp.revogarSchema.parse(req.body);
+  res.json(await tx(req, (db) => rsp.revogar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- consulta de resultado (ADR-167)
+api.get('/result-consults', allow(...STAFF), h(async (req, res) => {
+  const q = crs.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => crs.lista(db, req.ctx, q)));
+}));
+api.get('/result-consults/rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => crs.regras(db)));
+}));
+api.get('/result-consults/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => crs.ver(db, req.ctx, id)));
+}));
+api.post('/result-consults/rules', allow('admin'), h(async (req, res) => {
+  const b = crs.regraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => crs.criarRegra(db, req.ctx, b)));
+}));
+api.post('/result-consults/rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => crs.desativarRegra(db, req.ctx, id)));
+}));
+api.post('/result-consults/:id/schedule', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = crs.agendarSchema.parse(req.body);
+  res.json(await tx(req, (db) => crs.agendar(db, req.ctx, id, b)));
+}));
+api.post('/result-consults/:id/dismiss', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = crs.dispensarSchema.parse(req.body);
+  res.json(await tx(req, (db) => crs.dispensar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

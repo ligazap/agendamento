@@ -20,6 +20,10 @@ import * as faltas from './politicaFaltas.js';
 import * as preReq from './preRequisitos.js';
 import * as janela from './janelaAgendamento.js';
 import * as acessibilidade from './acessibilidade.js';
+import * as motivosCancel from './motivosCancelamento.js';
+import * as limiteRemarc from './limiteRemarcacoes.js';
+import * as responsaveis from './responsaveis.js';
+import { canalDe } from '../lib/canal.js';
 
 // =====================================================================================
 // Schemas
@@ -71,7 +75,10 @@ export type CreateAppointmentInput = z.infer<typeof createAppointmentSchema>;
 
 /** Para o bot, toda ação sobre um agendamento exige o telefone (ou CPF) do titular. */
 export const ownershipSchema = z.object({ telefone: z.string().optional(), cpf: z.string().optional() });
-export const cancelSchema = ownershipSchema.extend({ motivo: z.string().min(3).max(300) });
+export const cancelSchema = ownershipSchema.extend({
+  motivo: z.string().min(3).max(300).optional(),
+  motivo_id: z.string().uuid().optional(),   // motivo padronizado (ADR-164)
+}).refine((b) => b.motivo || b.motivo_id, { message: 'Informe o motivo', path: ['motivo'] });
 export const rescheduleSchema = ownershipSchema.extend({ slot_token: z.string(), motivo: z.string().min(3).max(300) });
 export const statusSchema = z.object({ status: z.enum(['em_atendimento', 'realizado', 'faltou']), motivo: z.string().max(300).optional() });
 export const pharmaSchema = z.object({ status: z.enum(['validado', 'reprovado']), motivo: z.string().max(500).optional() });
@@ -271,14 +278,14 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   const { rows: [ap] } = await db.query(
     `INSERT INTO appointments (tenant_id, protocol, type, subtype, patient_id, procedure_id, therapy_protocol_id, specialty_id,
         professional_id, room_id, equipment_id, chair_id, start_at, end_at, pharma_validation_status, encaixe_reason,
-        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id, return_of)
-     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id, return_of, reschedule_channel)
+     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
      RETURNING *`,
     [ctx.tenantId, p.appointment_type, subtype, patient.id, p.id, slot.protocol?.id ?? null, p.specialty_id,
      slot.professionalId, slot.roomId, slot.equipmentId, slot.chairId, slot.start, slot.end,
      p.requires_pharma_validation ? 'pendente' : 'nao_aplicavel', b.encaixe_motivo ?? null,
      ctx.origin, `${ctx.actorName} (${ctx.role})`, b.ciclo ?? null, b.observacoes ?? null, b.waitlist_id ?? null,
-     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf]);
+     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf, opts.rescheduledFrom ? canalDe(ctx) : null]);
   if (b.reserva_id) await reservas.consumir(db, b.reserva_id, ap.id);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
@@ -442,6 +449,7 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
     mensagem_whatsapp: buildMessage(a, preparo, fin, tz),
     criado_em: a.created_at,
     _internal: { patient_id: a.patient_id, phone: a.phone_whatsapp, cpf: a.cpf, procedure_id: a.procedure_id,
+                 responsavel: await responsaveis.paraMensagens(db, a.patient_id),
                  specialty_id: a.specialty_id, professional_id: a.professional_id, start_at: a.start_at, version: a.version },
   };
 }
@@ -466,7 +474,8 @@ function buildMessage(a: any, preparo: any, fin: any, tz: string): string {
 export function webhookData(dto: AppointmentDTO, extra: Record<string, unknown> = {}) {
   // as necessidades de acessibilidade (ADR-162) ficam no hospital: não vão no evento para o LigaZap
   const { _internal, acessibilidade: _a, ...pub } = dto;
-  return { ...pub, paciente: { ...pub.paciente, telefone: _internal.phone }, ...extra };
+  // o responsável que recebe as mensagens (ADR-166), quando houver
+  return { ...pub, paciente: { ...pub.paciente, telefone: _internal.phone }, ...(_internal.responsavel ? { responsavel: _internal.responsavel } : {}), ...extra };
 }
 
 export function publicView(dto: AppointmentDTO) {
@@ -500,11 +509,12 @@ export async function listByPatient(db: Db, ctx: Ctx, q: { telefone?: string; cp
 // =====================================================================================
 // Transições de status
 // =====================================================================================
-function assertOwnership(ctx: Ctx, dto: AppointmentDTO, o: { telefone?: string; cpf?: string }) {
+async function assertOwnership(db: Db, ctx: Ctx, dto: AppointmentDTO, o: { telefone?: string; cpf?: string }) {
   if (!ctx.isBot) return;
   const okPhone = o.telefone && dto._internal.phone === normalizePhone(o.telefone);
   const okCpf = o.cpf && dto._internal.cpf === o.cpf.replace(/\D/g, '');
-  if (!okPhone && !okCpf)
+  // o telefone de um responsável ativo do paciente também vale (ADR-166)
+  if (!okPhone && !okCpf && !(o.telefone && await responsaveis.telefoneAutorizado(db, dto._internal.patient_id, o.telefone)))
     throw forbidden('Agendamento não pertence ao paciente desta conversa (informe telefone ou cpf do titular).');
 }
 
@@ -527,7 +537,7 @@ async function setStatus(db: Db, id: string, status: string, extra: Record<strin
 
 export async function confirmAppointment(db: Db, ctx: Ctx, id: string, o: z.infer<typeof ownershipSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
-  assertOwnership(ctx, dto, o);
+  await assertOwnership(db, ctx, dto, o);
   if (dto.status === 'confirmado') return { ...publicView(dto), ja_confirmado: true };
   assertTransition(dto.status, 'confirmado');
   if (new Date(dto.inicio) < new Date()) throw new AppError(422, 'HORARIO_PASSADO', 'Agendamento já passou');
@@ -598,22 +608,28 @@ async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado
 
 export async function cancelAppointment(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cancelSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
-  assertOwnership(ctx, dto, b);
+  await assertOwnership(db, ctx, dto, b);
   if (dto.status === 'cancelado') return { ...publicView(dto), ja_cancelado: true };
   assertTransition(dto.status, 'cancelado');
   if (ctx.isBot && new Date(dto.inicio).getTime() - Date.now() < ctx.settings.bot_cancel_min_hours * 3_600_000)
     throw new AppError(422, 'CANCELAMENTO_FORA_DO_PRAZO',
       `Cancelamento pelo WhatsApp só até ${ctx.settings.bot_cancel_min_hours}h antes. Encaminhe para a recepção.`);
-  const r = await releaseAppointment(db, ctx, dto, 'cancelado', b.motivo);
+  // Motivo padronizado (ADR-164): o texto livre continua; sem ele, vale o nome do motivo.
+  const padrao = b.motivo_id ? await motivosCancel.validar(db, b.motivo_id) : null;
+  const motivo = b.motivo ?? padrao!.name;
+  const r = await releaseAppointment(db, ctx, dto, 'cancelado', motivo);
+  await motivosCancel.registrar(db, ctx, id, padrao?.id ?? null);
   const out = await getAppointment(db, ctx, id);
-  await enqueue(db, ctx.tenantId, 'appointment.cancelled', webhookData(out, { motivo: b.motivo }));
+  await enqueue(db, ctx.tenantId, 'appointment.cancelled', webhookData(out, { motivo }));
   return { ...publicView(out), estoque_estornado_itens: r.estornos, fila_espera_notificados: r.notified };
 }
 
 export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.infer<typeof rescheduleSchema>) {
   const old = await getAppointment(db, ctx, id, true);
-  assertOwnership(ctx, old, b);
+  await assertOwnership(db, ctx, old, b);
   assertTransition(old.status, 'reagendado');
+  // Limite de remarcações pelo bot e pelo portal (ADR-165)
+  await limiteRemarc.verificar(db, ctx, id);
   if (ctx.isBot && new Date(old.inicio).getTime() - Date.now() < ctx.settings.bot_cancel_min_hours * 3_600_000)
     throw new AppError(422, 'REAGENDAMENTO_FORA_DO_PRAZO',
       `Reagendamento pelo WhatsApp só até ${ctx.settings.bot_cancel_min_hours}h antes. Encaminhe para a recepção.`);
