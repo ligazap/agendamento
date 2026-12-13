@@ -24,6 +24,8 @@ import * as motivosCancel from './motivosCancelamento.js';
 import * as obito from './registroObito.js';
 import * as vagasProt from './vagasProtegidas.js';
 import * as taxas from './taxaFalta.js';
+import * as posProc from './orientacoesPos.js';
+import * as limites from './limiteDiario.js';
 import * as limiteRemarc from './limiteRemarcacoes.js';
 import * as responsaveis from './responsaveis.js';
 import { canalDe } from '../lib/canal.js';
@@ -70,6 +72,7 @@ export const createAppointmentSchema = z.object({
   reserva_id: z.string().uuid().optional(),   // reserva temporária da vaga (ADR-155)
   prerequisito_dispensa: z.string().trim().min(10).max(300).optional(),   // dispensa justificada do pré-requisito (ADR-161)
   intervalo_dispensa: z.string().trim().min(10).max(300).optional(),      // dispensa justificada do intervalo mínimo (ADR-169)
+  limite_dispensa: z.string().trim().min(10).max(300).optional(),         // justificativa acima do limite diário do profissional (ADR-177)
   observacoes: z.string().max(500).optional(),
   cirurgia: z.object({
     anestesia: z.string().optional(),
@@ -290,6 +293,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   const itv = await intervalos.aplicar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start, ignoreId: opts.ignoreId,
     dispensa: b.intervalo_dispensa, serie });
   cov.avisos.push(...itv.avisos);
+  // Limite diário por profissional (ADR-177): o encaixe e as séries não seguem o limite.
+  if (!isEncaixe && !serie)
+    cov.avisos.push(...await limites.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId, dispensa: b.limite_dispensa }));
   // Saldo de sessões autorizadas (ADR-170): só pelo convênio; com a guia, o agendamento já sai autorizado.
   let sessao: { id: string; guia: string } | null = null;
   if (cov.tipo_pagamento === 'convenio' && cov.convenio) {
@@ -734,7 +740,12 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
   if (b.status === 'em_atendimento') await db.query(`UPDATE surgeries SET map_status = 'em_sala' WHERE appointment_id = $1`, [id]);
   await audit(db, ctx, { entity: 'appointment', entityId: id, action: b.status, oldStatus: dto.status, newStatus: b.status, reason: b.motivo });
   const out = await getAppointment(db, ctx, id);
-  if (b.status === 'realizado') await enqueue(db, ctx.tenantId, 'appointment.completed', webhookData(out));
+  if (b.status === 'realizado') {
+    await enqueue(db, ctx.tenantId, 'appointment.completed', webhookData(out));
+    // Orientações pós-procedimento (ADR-176)
+    const pos = await posProc.enviar(db, ctx, id, 'automatico');
+    if (pos) return { ...publicView(out), orientacoes_pos: pos };
+  }
   return publicView(out);
 }
 
