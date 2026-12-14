@@ -148,6 +148,10 @@ import * as avg from '../services/avisosAgenda.js';
 import * as dsq from '../services/distribuicao.js';
 import * as lmf from '../services/limiteFuturo.js';
 import * as lmd from '../services/lembreteDia.js';
+import * as pzc from '../services/prazoCancelamento.js';
+import * as lba from '../services/liberacaoAutomatica.js';
+import * as fvt from '../services/filaVirtual.js';
+import * as pvd from '../services/previsaoDemanda.js';
 import * as whd from '../services/webhooksConfig.js';
 import { resolvePatient } from '../services/patients.js';
 import * as ret from '../services/retencoes.js';
@@ -362,6 +366,7 @@ api.get('/catalog', allow(...BOT_AND_STAFF, 'farmacia', 'faturamento'), h(async 
 api.get('/availability', allow(...BOT_AND_STAFF), h(async (req, res) => {
   const q = availabilityQuerySchema.parse(req.query);
   res.json(await tx(req, (db) => getAvailability(db, req.ctx, q)));
+  lba.processarEmSegundoPlano(req.ctx);   // vagas vencidas da liberação automática (ADR-194)
 }));
 
 api.post('/appointments', allow(...BOT_AND_STAFF), idempotency({ requiredForBot: true }), h(async (req, res) => {
@@ -3793,6 +3798,53 @@ api.post('/same-day-reminders/:id/release', allow('recepcao', 'admin'), h(async 
   const id = uuidParam(req);
   const b = lmd.liberarSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => lmd.liberar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- prazo de cancelamento (ADR-193)
+api.get('/cancellation-deadlines', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => pzc.lista(db, req.ctx))); }));
+api.post('/cancellation-deadlines', allow('admin'), h(async (req, res) => {
+  const b = pzc.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pzc.criar(db, req.ctx, b)));
+}));
+api.post('/cancellation-deadlines/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pzc.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- liberação automática (ADR-194)
+api.get('/auto-release', allow(...STAFF), h(async (req, res) => {
+  const q = lba.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => lba.painel(db, req.ctx, q)));
+}));
+api.post('/auto-release/settings', allow('admin'), h(async (req, res) => {
+  const b = lba.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lba.definir(db, req.ctx, b)));
+}));
+api.post('/auto-release/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => lba.desativar(db, req.ctx)));
+}));
+api.post('/auto-release/process', allow('recepcao', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => lba.processar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- fila virtual (ADR-195)
+api.get('/virtual-queue', allow(...STAFF), h(async (req, res) => {
+  const q = fvt.previaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fvt.previa(db, req.ctx, q)));
+}));
+api.get('/virtual-queue/settings', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => fvt.config(db))); }));
+api.post('/virtual-queue/settings', allow('admin'), h(async (req, res) => {
+  const b = fvt.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => fvt.definir(db, req.ctx, b)));
+}));
+api.post('/virtual-queue/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => fvt.desativar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- previsão de demanda (ADR-196)
+api.get('/demand-forecast', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const q = pvd.previsaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => pvd.previsao(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

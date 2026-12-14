@@ -342,6 +342,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Distribuição equilibrada:** sem profissional escolhido, a busca mostra primeiro quem tem menos agendamentos na especialidade. Ver ADR-189.
 - **Limite de marcações futuras:** máximo de agendamentos futuros por paciente (total, tipo ou especialidade); o bot e o portal param no limite. Ver ADR-191.
 - **Lembrete do dia:** aviso horas antes só para quem não confirmou; a recepção libera a vaga de quem não respondeu. Ver ADR-192.
+- **Prazo para cancelar:** antecedência mínima para o paciente cancelar ou remarcar pelo WhatsApp e pelo portal, por especialidade, tipo ou geral. Ver ADR-193.
+- **Liberação automática:** a vaga não confirmada até N horas antes é cancelada sozinha (com aviso antes) e volta para a agenda e a lista de espera. Ver ADR-194.
+- **Fila virtual do dia:** o paciente com senha vê no portal a posição na fila da sala e a previsão de espera. Ver ADR-195.
+- **Previsão de demanda:** procura semanal por especialidade projetada pela tendência, comparada às vagas livres da grade. Ver ADR-196.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

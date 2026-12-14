@@ -61,7 +61,13 @@ function senhasHoje(ss: Awaited<ReturnType<typeof portal.painel>>['senhas']) {
   const SIT: Record<string, string> = { aguardando: 'Aguarde ser chamado pela TV da recepção.', chamado: 'Você foi chamado: dirija-se à sala.',
     ausente: 'Você foi chamado e não apareceu. Fale com a recepção.' };
   return ativas.map((q) => `<div class="card ${q.situacao === 'chamado' ? 'ok' : q.situacao === 'ausente' ? 'aviso' : ''}"><div class="muted">Sua senha de hoje · ${esc(q.procedimento)}</div>
-<div style="font-size:2.4rem;font-weight:800;letter-spacing:.04em">${esc(q.senha)}</div><div><b>${esc(q.sala)}</b></div><div class="muted">${esc(SIT[q.situacao])}</div></div>`).join('');
+<div style="font-size:2.4rem;font-weight:800;letter-spacing:.04em">${esc(q.senha)}</div><div><b>${esc(q.sala)}</b></div><div class="muted">${esc(SIT[q.situacao])}</div>${filaDoPortal(q.fila)}</div>`).join('');
+}
+/** Fila virtual (ADR-195): posição na fila da sala e a previsão de espera. A página não atualiza sozinha (sem script). */
+function filaDoPortal(f: { posicao: number; a_frente: number; previsao_min: number | null } | null) {
+  if (!f) return '';
+  const frente = f.a_frente === 0 ? 'Você é o próximo da fila.' : `Você é o ${f.posicao}º da fila (${f.a_frente} ${f.a_frente === 1 ? 'pessoa' : 'pessoas'} antes).`;
+  return `<div style="margin-top:8px"><b>${frente}</b>${f.previsao_min ? `<div class="muted">Previsão de espera: cerca de ${f.previsao_min} min (estimativa; quem tem prioridade legal passa na frente). Atualize a página para ver a posição.</div>` : '<div class="muted">Atualize a página para ver a posição.</div>'}</div>`;
 }
 /** Diário de sintomas (ADR-105): o atalho e os últimos relatos, com o que a equipe fez. */
 function sintomasDoPortal(sd: Awaited<ReturnType<typeof portal.painel>>['sintomas'], tz: string) {
@@ -349,7 +355,10 @@ ${a.pre_checkin_feito ? '<p class="muted">Pré-check-in feito.</p>' : a.pode_pre
 <div class="linha">${a.pode_confirmar ? f(`confirmar/${a.id}`, '<button type="submit">Confirmar presença</button>') : ''}
 ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`, '<label>Motivo</label><input type="text" name="motivo" required minlength="3" maxlength="200"><button type="submit" class="perigo">Cancelar este agendamento</button>')}</details>` : ''}</div></div>`).join('')
     : '<div class="card muted">Nenhum agendamento futuro.</div>';
-  const cancelNota = p.cancelamento_ate_horas ? `<p class="muted">Cancelamento pelo portal até ${p.cancelamento_ate_horas} h antes; depois disso, fale com a recepção.</p>` : '';
+  // prazo por especialidade ou tipo (ADR-193): a nota geral só quando todos os próximos seguem o mesmo prazo
+  const prazosDif = [...new Set(p.proximos.map((a) => a.cancelar_ate_horas))];
+  const cancelNota = prazosDif.length > 1 ? '<p class="muted">O prazo para cancelar pelo portal varia por especialidade; depois dele, fale com a recepção.</p>'
+    : (prazosDif[0] ?? p.cancelamento_ate_horas) ? `<p class="muted">Cancelamento pelo portal até ${prazosDif[0] ?? p.cancelamento_ate_horas} h antes; depois disso, fale com a recepção.</p>` : '';
   const LAUDO: Record<string, string> = { aguardando: 'laudo: aguardando', em_andamento: 'laudo em elaboração', pronto: 'laudo pronto: retire na recepção com documento com foto',
     contato: 'laudo pronto: o hospital vai entrar em contato', entregue: 'laudo entregue' };
   const hist = p.historico.length ? `<div class="card"><table>${p.historico.map((h) => `<tr><td><b>${esc(h.procedimento)}</b><div class="muted">${esc(dia(h.inicio, tz))}${h.profissional ? ` · ${esc(h.profissional)}` : ''}</div></td>
