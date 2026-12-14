@@ -35,6 +35,46 @@ async function api(method, path, body, extraHeaders = {}) {
 }
 const run = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(`${e.code ? e.code + ': ' : ''}${e.message}`, true); } };
 
+// ------------------------------------------------------------------ rascunhos (sobrevivem ao recarregar a página; somem ao fechar a aba)
+const SENSIVEL = /senha|segredo|token|chave|password|secret/i;
+const draftStore = {
+  get: (k) => { try { return JSON.parse(sessionStorage.getItem(k) ?? 'null'); } catch { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* cota cheia: segue sem rascunho */ } },
+  del: (k) => sessionStorage.removeItem(k),
+};
+/** Rascunho do modal aberto por ask(): chave = título + campos + valores iniciais (não confunde dois registros diferentes). */
+function modalDraft(title, fields) {
+  const body = $('#modalBody');
+  const campos = fields.filter((f) => f.type !== 'password' && !SENSIVEL.test(f.name));
+  const key = 'lsDraft:' + title + '|' + JSON.stringify(campos.map((f) => [f.name, f.value ?? null]));
+  const ler = () => Object.fromEntries(campos.map((f) => [f.name, f.type === 'checks'
+    ? [...body.querySelectorAll(`[data-checks="${f.name}"] input:checked`)].map((c) => c.value)
+    : body.querySelector(`[name="${f.name}"]`)?.value ?? '']));
+  const inicial = JSON.stringify(ler());
+  const salvo = draftStore.get(key);
+  if (salvo && JSON.stringify(salvo) !== inicial) {
+    for (const f of campos) {
+      if (!(f.name in salvo)) continue;
+      if (f.type === 'checks') body.querySelectorAll(`[data-checks="${f.name}"] input`).forEach((c) => { c.checked = salvo[f.name].includes(c.value); });
+      else { const el = body.querySelector(`[name="${f.name}"]`); if (el && (el.tagName !== 'SELECT' || [...el.options].some((o) => o.value === salvo[f.name]))) el.value = salvo[f.name]; }
+    }
+    const aviso = document.createElement('p'); aviso.className = 'small muted'; aviso.dataset.draftNote = '';
+    aviso.innerHTML = 'Rascunho restaurado. <a href="#" data-draft-discard>Descartar rascunho</a>';
+    body.querySelector('h2')?.after(aviso);
+    aviso.querySelector('a').onclick = (ev) => {
+      ev.preventDefault(); draftStore.del(key);
+      for (const f of campos) {
+        if (f.type === 'checks') body.querySelectorAll(`[data-checks="${f.name}"] input`).forEach((c) => { c.checked = (f.value ?? []).includes(c.value); });
+        else { const el = body.querySelector(`[name="${f.name}"]`); if (el) el.value = f.value ?? (el.tagName === 'SELECT' ? el.options[0]?.value ?? '' : ''); }
+      }
+      aviso.remove();
+    };
+  }
+  const gravar = () => { const v = ler(); if (JSON.stringify(v) === inicial) draftStore.del(key); else draftStore.set(key, v); };
+  body.oninput = gravar; body.onchange = gravar;
+  return { clear: () => draftStore.del(key) };
+}
+
 /** Modal genérico: fields = [{name,label,type,options,required}] → objeto com valores ou null. */
 function ask(title, html, fields = []) {
   $('#modalBody').innerHTML = `<h2>${esc(title)}</h2>${html ?? ''}` + fields.map((f) => `<label>${esc(f.label)}${
@@ -43,10 +83,13 @@ function ask(title, html, fields = []) {
               : f.type === 'textarea' ? `<textarea name="${f.name}" rows="${f.rows ?? 5}" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder ?? '')}">${esc(f.value ?? '')}</textarea>`
               : `<input name="${f.name}" type="${f.type ?? 'text'}" ${f.step ? `step="${f.step}" min="0"` : ''} ${f.required ? 'required' : ''} value="${esc(f.value ?? '')}">`}</label>`).join('');
   $('#modalOk').hidden = false;
+  const draft = modalDraft(title, fields);
   return new Promise((resolve) => {
     const dlg = $('#modal');
     dlg.onclose = () => {
+      $('#modalBody').oninput = null; $('#modalBody').onchange = null;
       if (dlg.returnValue !== 'ok') return resolve(null);
+      draft.clear();
       const out = {}; fields.forEach((f) => { out[f.name] = f.type === 'checks' ? [...$('#modalBody').querySelectorAll(`[data-checks="${f.name}"] input:checked`)].map((c) => c.value)
                                                                         : $('#modalBody').querySelector(`[name="${f.name}"]`).value.trim(); });
       resolve(out);
@@ -109,8 +152,11 @@ $('#loginSso').onclick = async () => {
   }
 }
 
+/** Saída ou sessão encerrada: rascunhos e aba não passam para o próximo usuário desta aba do navegador. */
+function limparRascunhos() { Object.keys(sessionStorage).filter((k) => k.startsWith('lsDraft:') || k === 'lsCampos' || k === 'lsTab').forEach((k) => sessionStorage.removeItem(k)); }
 function endSession(msg) {
   sessionStorage.removeItem('ligasystemKey');
+  limparRascunhos();
   state.key = null; state.me = null;
   $('#app').hidden = true; $('#pwScreen').hidden = true; $('#login').hidden = false;
   $('#loginError').textContent = msg ?? '';
@@ -118,7 +164,7 @@ function endSession(msg) {
 
 $('#logout').onclick = async () => {
   if (state.me?.tipo_acesso === 'usuario') await api('POST', '/auth/logout').catch(() => {});
-  sessionStorage.removeItem('ligasystemKey'); location.reload();
+  limparRascunhos(); sessionStorage.removeItem('ligasystemKey'); location.reload();
 };
 
 // ------------------------------------------------------------------ troca de senha
@@ -167,9 +213,39 @@ async function boot() {
   $('#blDe').value = today(); $('#blAte').value = addDays(today(), 90);
   $('#kpiDe').value = addDays(today(), -30); $('#kpiAte').value = addDays(today(), 30);
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
-  fillNewForm(); loadAgenda();
+  fillNewForm(); restaurarCampos();
+  const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? ''}"]`);
+  if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
+  setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); hubPronto = true; }
 }
+
+// Campos das telas (filtros e formulários com id): guardados ao digitar, devolvidos ao recarregar a página.
+const CAMPOS_KEY = 'lsCampos';
+const campoGuardavel = (el) => el.id && el.closest('#app .tab') && !el.closest('dialog') && !['password', 'file', 'hidden', 'button', 'submit'].includes(el.type)
+  && !SENSIVEL.test(el.id + ' ' + (el.name ?? ''));
+function restaurarCampos() {
+  const salvos = draftStore.get(CAMPOS_KEY) ?? {};
+  for (const [id, v] of Object.entries(salvos)) {
+    const el = document.getElementById(id);
+    if (!el || !campoGuardavel(el) || el.dataset.restaurado) continue;
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!v;
+    else if (el.tagName === 'SELECT') { if (![...el.options].some((o) => o.value === v)) continue; el.value = v; }
+    else el.value = v;
+    el.dataset.restaurado = '1';
+  }
+}
+const guardarCampo = (ev) => {
+  const el = ev.target; if (!campoGuardavel(el)) return;
+  const salvos = draftStore.get(CAMPOS_KEY) ?? {};
+  salvos[el.id] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value;
+  draftStore.set(CAMPOS_KEY, salvos);
+};
+document.addEventListener('input', guardarCampo); document.addEventListener('change', guardarCampo);
+document.addEventListener('reset', (ev) => {   // formulário limpo depois de salvar: o rascunho dele some
+  const salvos = draftStore.get(CAMPOS_KEY); if (!salvos || !(ev.target instanceof HTMLFormElement)) return;
+  ev.target.querySelectorAll('[id]').forEach((el) => delete salvos[el.id]); draftStore.set(CAMPOS_KEY, salvos);
+}, true);
 
 // ------------------------------------------------------------------ menu Liga System (tela inicial)
 let hubPronto = false;
@@ -189,6 +265,7 @@ $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="i
 
 // ------------------------------------------------------------------ abas
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
+  sessionStorage.setItem('lsTab', b.dataset.tab);
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
