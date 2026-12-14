@@ -303,6 +303,7 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `appointment.authorization_requested` | pedido de autorização enviado à operadora (ADR-186): `id` e `protocolo` do agendamento, `pedido_id`, `convenio`, `prazo_resposta`, `paciente` (nome, telefone) e `mensagem_whatsapp` |
 | `webhook.test` | teste pedido na aba Webhooks (ADR-188), só para aquele destino: `id` do destino, `teste: true` e `hospital`. **Sem** mensagem: basta responder 2xx |
 | `appointment.same_day_reminder` | lembrete do dia, horas antes, só para quem não confirmou (ADR-192): `id`, `protocolo`, `tipo`, `antecedencia_horas`, `paciente` (nome, telefone, prontuário), `procedimento`, `profissional`, `inicio`, `inicio_local`, `local`, `mensagem_whatsapp` e `acao_sugerida` (1 confirma, 2 cancela) |
+| `appointment.release_warning` | pedido de confirmação antes da liberação automática da vaga (ADR-194): `id`, `protocolo`, `tipo`, `liberacao_em`, `liberacao_local`, `paciente` (nome, telefone, prontuário), `procedimento`, `profissional`, `inicio`, `inicio_local`, `mensagem_whatsapp` e `acao_sugerida` (1: confirmar). Sem confirmação até `liberacao_em`, chega `appointment.cancelled` com `liberacao_automatica: true` |
 
 Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
 

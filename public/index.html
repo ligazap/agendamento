@@ -143,6 +143,10 @@
           <button data-tab="distribuicao">Distribuição equilibrada</button>
           <button data-tab="limitefuturo">Limite de marcações</button>
           <button data-tab="lembretedia">Lembrete do dia</button>
+          <button data-tab="prazocancel">Prazo para cancelar</button>
+          <button data-tab="liberacaoauto">Liberação automática</button>
+          <button data-tab="filavirtual">Fila virtual</button>
+          <button data-tab="demanda">Previsão de demanda</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2670,6 +2674,51 @@
         <p class="muted small">Lembrete do dia: algumas horas antes, novo aviso pelo WhatsApp só para quem ainda não confirmou. Quem não respondeu aparece aqui; "Liberar vaga" cancela o agendamento e devolve o horário para encaixe e para a fila de espera.</p>
         <div id="qrInfo"></div>
         <div id="qrList"></div>
+      </section>
+      <section id="tab-prazocancel" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qpRefresh">Atualizar</button>
+          <button id="qpNovo" class="primary" data-admin>Novo prazo</button>
+        </div>
+        <p class="muted small">Prazo para cancelar: antecedência mínima para o paciente cancelar ou remarcar pelo WhatsApp e pelo portal, por especialidade ou tipo. Vale a regra mais específica (especialidade, depois tipo, depois geral); sem regra, o padrão do hospital. A equipe cancela a qualquer momento.</p>
+        <div id="qpInfo"></div>
+        <div id="qpList"></div>
+      </section>
+      <section id="tab-liberacaoauto" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qaRefresh">Atualizar</button>
+          <button id="qaProcessar">Processar agora</button>
+          <button id="qaConfig" class="primary" data-admin>Configurar</button>
+          <button id="qaOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Liberação automática: o agendamento ainda não confirmado até N horas antes é cancelado sozinho, e o horário volta para a agenda e para a fila de espera, sem taxa. Com aviso, o paciente recebe antes um pedido de confirmação pelo WhatsApp e só quem foi avisado é liberado.</p>
+        <div id="qaInfo"></div>
+        <h3>Próximas 24 horas</h3>
+        <div id="qaRisco"></div>
+        <h3>Liberações (7 dias)</h3>
+        <div id="qaList"></div>
+      </section>
+      <section id="tab-filavirtual" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qvSala"></select>
+          <button id="qvRefresh">Atualizar</button>
+          <button id="qvConfig" class="primary" data-admin>Configurar</button>
+          <button id="qvOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Fila virtual: depois da chegada (senha), o paciente vê no portal a posição na fila da sala e a previsão de espera, calculada pelo ritmo das chamadas do dia. Abaixo, a fila como o paciente vê.</p>
+        <div id="qvInfo"></div>
+        <div id="qvList"></div>
+      </section>
+      <section id="tab-demanda" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qnTipo"><option value="consulta">Consultas</option><option value="exame">Exames</option></select>
+          <label class="small">Histórico <select id="qnSemanas"><option>4</option><option selected>8</option><option>12</option><option>26</option></select> semanas</label>
+          <label class="small">Projeção <select id="qnHorizonte"><option>2</option><option selected>4</option><option>8</option></select> semanas</label>
+          <button id="qnRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Previsão de demanda: a procura semanal (agendamentos criados e entradas na lista de espera) projetada pela tendência, comparada às vagas livres da grade. Falta: a procura prevista mais a lista de espera passa das vagas livres.</p>
+        <div id="qnInfo"></div>
+        <div id="qnList"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

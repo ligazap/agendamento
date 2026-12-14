@@ -31,6 +31,8 @@ import { listaDoPaciente as remediosDoPaciente } from './conciliacao.js';
 import { ativosDoPaciente as cateteresDoPaciente } from './cateteres.js';
 import { PORTAL_SQL as DISTRESS_SQL, portalDe as distressDe } from './distress.js';
 import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './sobrevivencia.js';
+import * as prazoCancel from './prazoCancelamento.js';
+import * as filaVirtual from './filaVirtual.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
@@ -236,7 +238,8 @@ export async function painel(db: Db, s: Sessao) {
       `SELECT a.id, a.protocol, a.type, a.status, a.start_at, a.end_at, pr.name AS procedimento, pf.name AS profissional, r.name AS sala,
               pp.title AS preparo_titulo, pp.instructions AS preparo, pp.fasting_hours, pp.requires_companion,
               EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele,
-              EXISTS (SELECT 1 FROM prechecks pc WHERE pc.appointment_id = a.id) AS precheck_feito
+              EXISTS (SELECT 1 FROM prechecks pc WHERE pc.appointment_id = a.id) AS precheck_feito,
+              (${prazoCancel.SQL_HORAS}) AS prazo_horas
          FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN preparos pp ON pp.id = pr.preparo_id
         WHERE a.patient_id = $1 AND a.status IN ('agendado','confirmado','em_atendimento') AND a.end_at > now()
@@ -260,6 +263,7 @@ export async function painel(db: Db, s: Sessao) {
   const documentos = await pendentesDoPaciente(db, pid);
   const atestados = (await documentosMedicos(db, pid)).map((d) => ({ id: d.id, codigo: d.codigo, tipo: d.tipo, emitido_em: d.emitido_em, acompanhante: d.acompanhante }));
   const cancelMin = s.ctx.settings.bot_cancel_min_hours ?? 0, agora = Date.now();
+  const prazos = new Map<string, number>(prox.rows.filter((a: any) => a.prazo_horas !== null).map((a: any) => [a.id, a.prazo_horas])); // ADR-193
   const receitas = (await receitasDoPaciente(db, pid)).map((r) => ({ id: r.id, codigo: r.codigo, tipo: r.tipo, situacao: r.situacao, emitida_em: r.emitida_em, validade: r.validade, itens: r.itens.length }));
   const hojeP = new Date().toLocaleDateString('en-CA', { timeZone: s.ctx.timezone });
   const retornos = (await retornosDoPaciente(db, s.ctx, pid)).map((r) => {
@@ -268,8 +272,10 @@ export async function painel(db: Db, s: Sessao) {
              procedimento: { id: r.procedimento.id, nome: r.procedimento.nome }, agendado_para: r.agendamento?.inicio ?? null,
              marcar_pelo_portal: r.procedimento.portal && r.situacao !== 'agendado', marcar_a_partir_de: de > hojeP ? de : hojeP };
   });
-  const senhas = (await senhasDeHoje(db, s.ctx, pid)).map((q) => ({ senha: q.senha, situacao: q.situacao, sala: q.chamada?.sala ?? q.sala.nome,
-    procedimento: q.agendamento.procedimento, chamada_em: q.chamada?.em ?? null }));
+  const senhasPac = await senhasDeHoje(db, s.ctx, pid);
+  const posFila = await filaVirtual.doPaciente(db, s.ctx, senhasPac.filter((q) => q.situacao === 'aguardando').map((q) => q.id)); // ADR-195
+  const senhas = senhasPac.map((q) => ({ senha: q.senha, situacao: q.situacao, sala: q.chamada?.sala ?? q.sala.nome,
+    procedimento: q.agendamento.procedimento, chamada_em: q.chamada?.em ?? null, fila: posFila.get(q.id) ?? null }));
   const qst = await questionarios(db, prox.rows.map((a: any) => a.id));
   const encaminhamentos = (await encaminhamentosDoPaciente(db, s.ctx, pid)).map((e) => ({ id: e.id, codigo: e.codigo, destino: e.destino,
     especialidade: e.especialidade.nome, servico: e.servico, prioridade: e.prioridade, situacao: e.situacao, emitido_em: e.emitido_em,
@@ -318,7 +324,8 @@ export async function painel(db: Db, s: Sessao) {
       pre_checkin_feito: !!a.precheck_feito,
       pode_pre_checkin: !a.precheck_feito && ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() > agora
         && new Date(a.start_at).getTime() - agora <= PRECHECK_HORAS * 3_600_000,
-      pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= cancelMin * 3_600_000,
+      cancelar_ate_horas: prazos.get(a.id) ?? cancelMin,
+      pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= (prazos.get(a.id) ?? cancelMin) * 3_600_000,
     })),
     cancelamento_ate_horas: cancelMin,
     historico: hist.rows.map((a: any) => ({

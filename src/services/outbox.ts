@@ -2,7 +2,7 @@ import type { Db } from '../db.js';
 
 export type EventType =
   | 'appointment.created' | 'appointment.preparo' | 'appointment.confirmed' | 'appointment.cancelled'
-  | 'appointment.rescheduled' | 'appointment.no_show' | 'appointment.completed' | 'appointment.reminder' | 'appointment.same_day_reminder'
+  | 'appointment.rescheduled' | 'appointment.no_show' | 'appointment.completed' | 'appointment.reminder' | 'appointment.same_day_reminder' | 'appointment.release_warning'
   | 'appointment.pharma_validated' | 'appointment.authorization_updated' | 'waitlist.slot_available'
   | 'waitlist.added' | 'inventory.low_stock' | 'report.ready' | 'billing.reminder'
   | 'appointment.telehealth' | 'patient.portal' | 'document.signature_requested'

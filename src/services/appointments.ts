@@ -35,6 +35,7 @@ import * as intervalos from './intervaloExames.js';
 import * as sessoes from './saldoSessoes.js';
 import * as avisosAgenda from './avisosAgenda.js';
 import * as limiteFuturo from './limiteFuturo.js';
+import * as prazoCancel from './prazoCancelamento.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 
 // =====================================================================================
@@ -679,9 +680,7 @@ export async function cancelAppointment(db: Db, ctx: Ctx, id: string, b: z.infer
   await assertOwnership(db, ctx, dto, b);
   if (dto.status === 'cancelado') return { ...publicView(dto), ja_cancelado: true };
   assertTransition(dto.status, 'cancelado');
-  if (ctx.isBot && new Date(dto.inicio).getTime() - Date.now() < ctx.settings.bot_cancel_min_hours * 3_600_000)
-    throw new AppError(422, 'CANCELAMENTO_FORA_DO_PRAZO',
-      `Cancelamento pelo WhatsApp só até ${ctx.settings.bot_cancel_min_hours}h antes. Encaminhe para a recepção.`);
+  await prazoCancel.verificar(db, ctx, dto, 'cancelamento');   // prazo por especialidade ou tipo (ADR-193)
   // Motivo padronizado (ADR-164): o texto livre continua; sem ele, vale o nome do motivo.
   const padrao = b.motivo_id ? await motivosCancel.validar(db, b.motivo_id) : null;
   const motivo = b.motivo ?? padrao!.name;
@@ -702,9 +701,7 @@ export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.i
   assertTransition(old.status, 'reagendado');
   // Limite de remarcações pelo bot e pelo portal (ADR-165)
   await limiteRemarc.verificar(db, ctx, id);
-  if (ctx.isBot && new Date(old.inicio).getTime() - Date.now() < ctx.settings.bot_cancel_min_hours * 3_600_000)
-    throw new AppError(422, 'REAGENDAMENTO_FORA_DO_PRAZO',
-      `Reagendamento pelo WhatsApp só até ${ctx.settings.bot_cancel_min_hours}h antes. Encaminhe para a recepção.`);
+  await prazoCancel.verificar(db, ctx, old, 'reagendamento');
   const fin = (await db.query(`SELECT * FROM financial_records WHERE appointment_id = $1`, [id])).rows[0];
   const { rows: [ap] } = await db.query(`SELECT * FROM appointments WHERE id = $1`, [id]);
   // Libera o horário antigo ANTES (mesma transação): se o novo falhar, tudo volta.
