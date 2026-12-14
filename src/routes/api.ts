@@ -145,6 +145,9 @@ import * as cko from '../services/checkout.js';
 import * as jen from '../services/janelaEnvio.js';
 import * as apv from '../services/autorizacaoPrevia.js';
 import * as avg from '../services/avisosAgenda.js';
+import * as dsq from '../services/distribuicao.js';
+import * as lmf from '../services/limiteFuturo.js';
+import * as lmd from '../services/lembreteDia.js';
 import * as whd from '../services/webhooksConfig.js';
 import { resolvePatient } from '../services/patients.js';
 import * as ret from '../services/retencoes.js';
@@ -375,8 +378,11 @@ api.post('/pathways', allow('admin'), h(async (req, res) => {
 }));
 api.patch('/pathways/:id', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
-  const b = z.object({ ativo: z.boolean() }).strict().parse(req.body);
-  res.json(await tx(req, (db) => jornadas.ativarJornada(db, req.ctx, id, b.ativo)));
+  const b = jornadas.alterarJornadaSchema.parse(req.body);
+  res.json(await tx(req, async (db) => {
+    if (b.esperas_min) await jornadas.definirEsperas(db, req.ctx, id, b.esperas_min);
+    return b.ativo === undefined ? jornadas.obterJornada(db, id) : jornadas.ativarJornada(db, req.ctx, id, b.ativo);
+  }));
 }));
 api.get('/pathways/:codigo/availability', allow('recepcao'), h(async (req, res) => {
   const q = jornadas.jornadaDispSchema.parse(req.query);
@@ -3742,6 +3748,51 @@ api.post('/schedule-notices', allow('recepcao', 'admin'), h(async (req, res) => 
 api.post('/schedule-notices/:id/deactivate', allow('recepcao', 'admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => avg.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- distribuição equilibrada (ADR-189)
+api.get('/balanced-distribution', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => dsq.lista(db))); }));
+api.get('/balanced-distribution/load', allow(...STAFF), h(async (req, res) => {
+  const q = dsq.cargaSchema.parse(req.query);
+  res.json(await tx(req, (db) => dsq.painel(db, q)));
+}));
+api.post('/balanced-distribution', allow('admin'), h(async (req, res) => {
+  const b = dsq.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsq.criar(db, req.ctx, b)));
+}));
+api.post('/balanced-distribution/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dsq.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- limite de marcações futuras (ADR-191)
+api.get('/future-booking-limits', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => lmf.lista(db))); }));
+api.post('/future-booking-limits', allow('admin'), h(async (req, res) => {
+  const b = lmf.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lmf.criar(db, req.ctx, b)));
+}));
+api.post('/future-booking-limits/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lmf.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- lembrete do dia (ADR-192)
+api.get('/same-day-reminders', allow(...STAFF), h(async (req, res) => {
+  const q = lmd.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => lmd.painel(db, req.ctx, q)));
+}));
+api.get('/same-day-reminders/settings', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => lmd.config(db))); }));
+api.post('/same-day-reminders/settings', allow('admin'), h(async (req, res) => {
+  const b = lmd.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lmd.definir(db, req.ctx, b)));
+}));
+api.post('/same-day-reminders/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => lmd.desativar(db, req.ctx)));
+}));
+api.post('/same-day-reminders/:id/release', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lmd.liberarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lmd.liberar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

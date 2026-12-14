@@ -136,6 +136,9 @@
           <button data-tab="janelaenvio">Janela de envio</button>
           <button data-tab="autprevia">Autorização prévia</button>
           <button data-tab="avisosagenda">Avisos da agenda</button>
+          <button data-tab="distribuicao">Distribuição equilibrada</button>
+          <button data-tab="limitefuturo">Limite de marcações</button>
+          <button data-tab="lembretedia">Lembrete do dia</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2633,6 +2636,36 @@
         </div>
         <p class="muted small">Avisos da agenda: recado num período, de um profissional, de uma sala ou geral. Aparece na busca de horários e no agendamento. O aviso público também vai para o bot e o portal; o interno só a equipe vê.</p>
         <div id="keList"></div>
+      </section>
+      <section id="tab-distribuicao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qdRefresh">Atualizar</button>
+          <button id="qdNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Distribuição equilibrada: quando o paciente não escolhe o profissional, a busca de horários mostra primeiro os horários de quem tem menos agendamentos nos próximos dias da regra. Os horários preferidos do paciente continuam na frente.</p>
+        <div id="qdList"></div>
+        <h3>Carga por profissional</h3>
+        <div class="toolbar"><select id="qdEsp"></select></div>
+        <div id="qdCarga"></div>
+      </section>
+      <section id="tab-limitefuturo" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qlRefresh">Atualizar</button>
+          <button id="qlNovo" class="primary" data-admin>Novo limite</button>
+        </div>
+        <p class="muted small">Limite de marcações futuras: máximo de agendamentos futuros (agendados ou confirmados) por paciente, no total, por tipo ou por especialidade. O bot e o portal não marcam acima do limite; a equipe marca com o aviso. Remarcação, séries e jornadas não contam.</p>
+        <div id="qlList"></div>
+      </section>
+      <section id="tab-lembretedia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="qrData" type="date" />
+          <button id="qrRefresh">Atualizar</button>
+          <button id="qrConfig" class="primary" data-admin>Configurar</button>
+          <button id="qrOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Lembrete do dia: algumas horas antes, novo aviso pelo WhatsApp só para quem ainda não confirmou. Quem não respondeu aparece aqui; "Liberar vaga" cancela o agendamento e devolve o horário para encaixe e para a fila de espera.</p>
+        <div id="qrInfo"></div>
+        <div id="qrList"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">
