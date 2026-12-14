@@ -23,6 +23,7 @@ import * as limites from './limiteDiario.js';
 import * as avisosAgenda from './avisosAgenda.js';
 import * as distribuicao from './distribuicao.js';
 import * as limiteFuturo from './limiteFuturo.js';
+import * as debito from './bloqueioDebito.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -129,7 +130,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
   return reservas.filtrar(db, p.appointment_type, rows);
 }
 
-export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any } = {}) {
+export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any; debito?: debito.Avaliacao } = {}) {
   // ---- paciente (opcional) para checar cobertura/carteirinha/conflitos do próprio paciente
   // (o portal já sabe quem é o paciente pela sessão e o passa direto)
   let patient: any = opts.paciente ?? null;
@@ -156,6 +157,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
 
   // Política de faltas (ADR-160) e acessibilidade (ADR-162): do paciente, uma vez por busca.
   const sitFaltas = patient ? await faltas.situacao(db, patient.id) : null;
+  const debitoBloq = ctx.isBot && patient ? debito.bloqueioDe(opts.debito ?? await debito.avaliar(db, ctx, patient.id)) : null;
   const falecido = patient ? await obito.ativo(db, patient.id) : null;
   const acess = patient && !ctx.isBot ? await acessibilidade.dePaciente(db, patient.id) : null;
   const resultados = [];
@@ -179,6 +181,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const estoque = evaluate(reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone);
     bloqueios.push(...estoque.bloqueios);
     if (ctx.isBot && sitFaltas?.bloqueado) bloqueios.push({ codigo: 'BLOQUEIO_POR_FALTAS', mensagem: faltas.mensagem(sitFaltas) });
+    if (ctx.isBot && patient && debitoBloq) bloqueios.push(debitoBloq);   // bloqueio por débito (ADR-200)
     // Limite de marcações futuras (ADR-191): o canal automático já vê o bloqueio na busca.
     if (ctx.isBot && patient) { const lf = await limiteFuturo.bloqueio(db, { patientId: patient.id, tipo: p.appointment_type, specialtyId: p.specialty_id ?? null }); if (lf) bloqueios.push(lf); }
     if (falecido) bloqueios.push({ codigo: 'PACIENTE_FALECIDO', mensagem: `Há registro de óbito do paciente em ${falecido.data_obito.split('-').reverse().join('/')}.` });
@@ -191,7 +194,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const jan = await janela.resolver(db, ctx, p);
     const ateJanela = jan?.ate && jan.ate < q.data_fim ? jan.ate : q.data_fim;
 
-    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE', 'PACIENTE_FALECIDO', 'LIMITE_MARCACOES_FUTURAS'].includes(b.codigo))
+    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE', 'PACIENTE_FALECIDO', 'LIMITE_MARCACOES_FUTURAS', 'DEBITO_EM_ABERTO'].includes(b.codigo))
       || ateJanela < q.data_inicio;
     // Estoque por dia: pula os dias em que um item crítico estaria vencido ou com a cota diária esgotada.
     const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, ateJanela);

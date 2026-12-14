@@ -64,6 +64,8 @@ async function enqueueReminders() {
   if (d.n) console.log(`[lembrete do dia] ${d.n} lembrete(s) enfileirado(s)`);
   const { rows: [l] } = await db.query('SELECT enqueue_auto_release() AS n');
   if (l.n) console.log(`[liberação automática] ${l.n} aviso(s) ou marca(s)`);
+  const { rows: [o] } = await db.query('SELECT advance_waitlist_offers() AS n');
+  if (o.n) console.log(`[oferta em cascata] ${o.n} oferta(s) vencida(s) e passada(s) adiante`);
 }
 
 async function housekeeping() {

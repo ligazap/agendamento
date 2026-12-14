@@ -33,6 +33,7 @@ import { PORTAL_SQL as DISTRESS_SQL, portalDe as distressDe } from './distress.j
 import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './sobrevivencia.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as filaVirtual from './filaVirtual.js';
+import * as convites from './convites.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
@@ -256,8 +257,11 @@ export async function painel(db: Db, s: Sessao) {
          FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN procedures pr ON pr.id = a.procedure_id
         WHERE f.patient_id = $1 AND f.status = 'particular_pendente' AND a.status = 'realizado' AND f.amount_expected > 0
         ORDER BY a.start_at`, [pid]),
+    // pedidos LGPD e convites de agendamento (ADR-199) numa ida só
     db.query(
-      `SELECT protocol, kind, status, received_on, due_on, answered_at FROM privacy_requests WHERE patient_id = $1 ORDER BY created_at DESC LIMIT 10`, [pid]),
+      `SELECT coalesce((SELECT json_agg(x) FROM (SELECT protocol, kind, status, received_on, due_on, answered_at FROM privacy_requests
+                                                  WHERE patient_id = $1 ORDER BY created_at DESC LIMIT 10) x), '[]'::json) AS pedidos,
+              (${convites.SQL_PORTAL}) AS convites`, [pid, s.ctx.timezone]),
   ]);
   const cons = await lgpd.consentimentos(db, s.paciente.prontuario);
   const documentos = await pendentesDoPaciente(db, pid);
@@ -315,6 +319,7 @@ export async function painel(db: Db, s: Sessao) {
     encaminhamentos,
     pedidosExames,
     senhas,
+    convites: ped.rows[0].convites as { id: string; procedimento_id: string; procedimento: string; valido_ate: string; observacao: string | null }[],
     proximos: prox.rows.map((a: any) => ({
       id: a.id, protocolo: a.protocol, tipo: a.type, situacao: a.status, inicio: a.start_at, procedimento: a.procedimento, profissional: a.profissional,
       sala: a.sala, teleconsulta: a.tele,
@@ -339,7 +344,7 @@ export async function painel(db: Db, s: Sessao) {
                   itens: fin.rows.map((f: any) => ({ data: f.start_at, procedimento: f.procedimento, valor: f.valor })) },
     privacidade: {
       consentimentos: Object.entries(lgpd.FINALIDADES).map(([k, rotulo]) => ({ finalidade: k, rotulo, concedido: cons.atual[k]?.concedido ?? null })),
-      pedidos: ped.rows.map((r: any) => ({ protocolo: r.protocol, tipo: lgpd.TIPOS[r.kind as keyof typeof lgpd.TIPOS] ?? r.kind, situacao: r.status,
+      pedidos: (ped.rows[0].pedidos as any[]).map((r: any) => ({ protocolo: r.protocol, tipo: lgpd.TIPOS[r.kind as keyof typeof lgpd.TIPOS] ?? r.kind, situacao: r.status,
                                           recebido_em: r.received_on, prazo: r.due_on, respondido_em: r.answered_at })),
     },
   };

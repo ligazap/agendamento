@@ -151,6 +151,10 @@ import * as lmd from '../services/lembreteDia.js';
 import * as pzc from '../services/prazoCancelamento.js';
 import * as lba from '../services/liberacaoAutomatica.js';
 import * as fvt from '../services/filaVirtual.js';
+import * as ocs from '../services/ofertaCascata.js';
+import * as fam from '../services/familia.js';
+import * as cvt from '../services/convites.js';
+import * as bdb from '../services/bloqueioDebito.js';
 import * as pvd from '../services/previsaoDemanda.js';
 import * as whd from '../services/webhooksConfig.js';
 import { resolvePatient } from '../services/patients.js';
@@ -3845,6 +3849,69 @@ api.post('/virtual-queue/settings/deactivate', allow('admin'), h(async (req, res
 api.get('/demand-forecast', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
   const q = pvd.previsaoSchema.parse(req.query);
   res.json(await tx(req, (db) => pvd.previsao(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- oferta em cascata (ADR-197)
+api.get('/waitlist-offers', allow(...STAFF), h(async (req, res) => {
+  const q = ocs.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => ocs.painel(db, req.ctx, q)));
+}));
+api.get('/waitlist-offers/settings', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => ocs.config(db))); }));
+api.post('/waitlist-offers/settings', allow('admin'), h(async (req, res) => {
+  const b = ocs.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ocs.definir(db, req.ctx, b)));
+}));
+api.post('/waitlist-offers/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => ocs.desativar(db, req.ctx)));
+}));
+api.post('/waitlist-offers/:id/accept', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ocs.respostaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ocs.aceitar(db, req.ctx, id, b)));
+}));
+api.post('/waitlist-offers/:id/decline', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ocs.respostaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ocs.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- agendamento em família (ADR-198)
+api.get('/family-slots', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const q = fam.buscaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fam.buscar(db, req.ctx, q)));
+}));
+api.post('/appointments/family', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const b = fam.marcarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fam.marcar(db, req.ctx, b)));
+}));
+api.get('/family-bookings', allow(...STAFF), h(async (req, res) => {
+  const q = fam.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fam.lista(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- convite de agendamento (ADR-199)
+api.get('/booking-invites', allow(...STAFF), h(async (req, res) => {
+  const q = cvt.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cvt.lista(db, req.ctx, q)));
+}));
+api.post('/booking-invites', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = cvt.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvt.criar(db, req.ctx, b, baseLink(req))));
+}));
+api.post('/booking-invites/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvt.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cvt.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- bloqueio por débito (ADR-200)
+api.get('/debt-blocks', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => bdb.config(db))); }));
+api.post('/debt-blocks/settings', allow('admin'), h(async (req, res) => {
+  const b = bdb.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => bdb.definir(db, req.ctx, b)));
+}));
+api.post('/debt-blocks/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => bdb.desativar(db, req.ctx)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

@@ -346,6 +346,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Liberação automática:** a vaga não confirmada até N horas antes é cancelada sozinha (com aviso antes) e volta para a agenda e a lista de espera. Ver ADR-194.
 - **Fila virtual do dia:** o paciente com senha vê no portal a posição na fila da sala e a previsão de espera. Ver ADR-195.
 - **Previsão de demanda:** procura semanal por especialidade projetada pela tendência, comparada às vagas livres da grade. Ver ADR-196.
+- **Oferta em cascata:** a vaga liberada fica reservada para um paciente da lista de espera por vez, com prazo para responder 1 ou 2, e passa ao próximo sozinha. Ver ADR-197.
+- **Agendamento em família:** horários seguidos com o mesmo profissional para 2 a 6 pessoas, marcados juntos e com um só aviso ao responsável. Ver ADR-198.
+- **Convite para marcar:** a equipe libera um procedimento e o paciente escolhe o horário pelo portal até a validade. Ver ADR-199.
+- **Bloqueio por débito:** débito particular acima de um valor e de um prazo barra a marcação pelo bot e pelo portal; a equipe marca com aviso; a promessa de pagamento suspende. Ver ADR-200.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

@@ -7,7 +7,7 @@ import { decodeSlot } from '../lib/slotToken.js';
 import { audit, auditMany } from './audit.js';
 import { abrirTerminalDoLeito } from './higienizacao.js';
 import { getPreparo, getProcedure, getProtocol, occupancyMinutes, type Procedure, type TherapyProtocol } from './catalog.js';
-import { evaluateCoverage, financialPendency, type FinancialStatus } from './financial.js';
+import { evaluateCoverage, type FinancialStatus } from './financial.js';
 import { diaLocal, requirements, reserve, settle, settlePorAgendamento } from './inventory.js';
 import { enqueue } from './outbox.js';
 import { resolvePatient, findPatients } from './patients.js';
@@ -36,6 +36,7 @@ import * as sessoes from './saldoSessoes.js';
 import * as avisosAgenda from './avisosAgenda.js';
 import * as limiteFuturo from './limiteFuturo.js';
 import * as prazoCancel from './prazoCancelamento.js';
+import * as debito from './bloqueioDebito.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 
 // =====================================================================================
@@ -272,12 +273,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (!isEncaixe && p.appointment_type === 'consulta' && slot.professionalId)
     await cotas.verificar(db, ctx, { procedure: p, professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId,
       perfil: await cotas.perfil(db, cov, subtype), livres: livresDe(db, ctx, p) });
-  if (ctx.settings.block_on_financial_pendency) {
-    const pend = await umaVez(memo, `pendencia:${patient.id}`, () => financialPendency(db, patient.id));
-    if (pend.quantidade > 0)
-      throw new AppError(422, 'PENDENCIA_FINANCEIRA',
-        `Paciente possui ${pend.quantidade} pendência(s) financeira(s) (R$ ${pend.total.toFixed(2)}). Encaminhe ao setor financeiro.`, pend);
-  }
+  // Pendência financeira: a regra do bloqueio por débito (ADR-200) ou, sem ela, a configuração geral
+  cov.avisos.push(...debito.verificar(ctx, await umaVez(memo, `debito:${patient.id}`, () => debito.avaliar(db, ctx, patient.id))));
   let finStatus = cov.status_financeiro_inicial as FinancialStatus;
   if (finStatus === 'pendente_autorizacao' && b.guia?.senha && !ctx.isBot) finStatus = 'autorizado';
   // Taxa de falta e cancelamento tardio (ADR-175): o particular é avisado da política.
@@ -307,6 +304,7 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (!isEncaixe && !serie)
     cov.avisos.push(...await duplicidade.verificar(db, ctx, { patientId: patient.id, specialtyId: p.specialty_id, tipo: p.appointment_type,
       start: slot.start, ignoreId: opts.ignoreId, dispensa: b.duplicidade_dispensa }));
+  // Bloqueio por débito (ADR-200): as séries e a remarcação não contam.
   // Limite de marcações futuras (ADR-191): as séries, as jornadas e a remarcação (o próprio agendamento) não contam.
   if (!serie)
     cov.avisos.push(...await limiteFuturo.verificar(db, ctx, { patientId: patient.id, tipo: p.appointment_type, specialtyId: p.specialty_id ?? null, ignoreId: opts.ignoreId }));
