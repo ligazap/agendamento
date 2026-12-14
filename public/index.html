@@ -2678,12 +2678,21 @@
         </div>
         <div id="keyList"></div>
       </section>
-      <section id="tab-webhooks" class="tab" hidden><div id="hookList"></div></section>
+      <section id="tab-webhooks" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wdNovo" class="primary">Novo destino</button>
+          <button id="wdRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Destinos dos webhooks: para onde vão os eventos (agendamento, cancelamento, autorização pedida…) com a assinatura HMAC. Para o LigaZap, copie o endereço e gere o segredo em Configurações → Integração da agenda → Eventos do sistema do hospital, e cole aqui. O segredo não aparece de novo. "Testar" manda um evento sem dado de paciente.</p>
+        <div id="wdList"></div>
+        <h3>Últimas entregas</h3>
+        <div id="hookList"></div>
+      </section>
     </main>
   </div>
 
   <dialog id="modal"><form method="dialog" id="modalForm"><div id="modalBody"></div>
-    <menu><button value="cancel">Fechar</button><button id="modalOk" value="ok" class="primary">Confirmar</button></menu></form></dialog>
+    <menu><button value="cancel" formnovalidate>Fechar</button><button id="modalOk" value="ok" class="primary">Confirmar</button></menu></form></dialog>
   <div id="toast"></div>
   <script src="app.js" type="module"></script>
 </body>

@@ -8226,6 +8226,7 @@ async function main() {
     await secaoJanelaEnvio(q1);
     await secaoAutorizacaoPrevia(q1);
     await secaoAvisosAgenda(q1);
+    await secaoDestinosWebhook(q1);
   }
 
 
@@ -10834,7 +10835,7 @@ async function secaoSaldoSessoes(q1: (sql: string, params?: unknown[]) => Promis
   const ARM = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: rm?.slot_token, paciente: { id: pid } });
   check('RM que exige guia: com a guia de sessões, já sai autorizada', GR.status === 201 && ARM.status === 201 && ARM.body?.financeiro?.status === 'autorizado', ARM.body?.financeiro ?? ARM.body);
   // guia vencida
-  const venc = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), ini = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const venc = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), ini = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
   const GV = await gu({ procedimento_id: US, guia: 'G-6081-US', sessoes: 5, valida_de: ini, valida_ate: venc });
   const us = (await avail('recepcao', { tipo: 'exame', procedimento_codigo: '40901122-US', paciente_id: pid, data_inicio: weekday(30), data_fim: weekday(34), limite: 2 })).body?.resultados?.[0]?.slots?.[0];
   const AUS = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: us?.slot_token, paciente: { id: pid } });
@@ -11640,4 +11641,30 @@ async function secaoAvisosAgenda(q1: (sql: string, params?: unknown[]) => Promis
   const aud = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'schedule_notice'`))[0].n;
   const rls = await linhasOutroTenant(['schedule_notices']);
   check('auditoria dos avisos e isolamento (RLS)', aud >= 4 && rls === 0, { aud, rls });
+}
+
+async function secaoDestinosWebhook(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzc. Destinos dos webhooks: o administrador cadastra pela tela; o segredo nunca volta; teste sem dado de paciente');
+  const cr = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/webhooks/subscriptions', b);
+  const SEG = 'segredo-de-teste-123456';
+  check('recepção → 403; http, IP, localhost e segredo curto → 400', (await cr({ url: 'https://lz.exemplo.com/api/webhook', segredo: SEG }, 'recepcao')).status === 403
+    && (await cr({ url: 'http://lz.exemplo.com/x', segredo: SEG })).status === 400 && (await cr({ url: 'https://10.0.0.1/x', segredo: SEG })).status === 400
+    && (await cr({ url: 'https://localhost/x', segredo: SEG })).status === 400 && (await cr({ url: 'https://lz.exemplo.com/x', segredo: 'curto' })).status === 400);
+  const D = await cr({ url: 'https://lz.exemplo.com/api/webhook?empresa=11111111-2222-4333-8444-555555555555', segredo: SEG, ativo: false });
+  check('destino criado, sem o segredo na resposta', D.status === 201 && D.body?.host === 'lz.exemplo.com' && D.body.eventos[0] === '*' && D.body.ativo === false
+    && !JSON.stringify(D.body).includes(SEG), D.body);
+  const L = await call('admin', 'GET', '/api/v1/webhooks/subscriptions');
+  check('lista sem segredo', L.status === 200 && L.body?.destinos?.some((x: any) => x.id === D.body?.id) && !JSON.stringify(L.body).includes(SEG));
+  check('testar destino desativado → 422', (await call('admin', 'POST', `/api/v1/webhooks/subscriptions/${D.body?.id}/test`, {})).body?.erro?.codigo === 'DESTINO_INATIVO');
+  const A = await call('admin', 'PATCH', `/api/v1/webhooks/subscriptions/${D.body?.id}`, { ativo: true, segredo: 'outro-segredo-1234567' });
+  const sec = (await q1(`SELECT secret, active FROM webhook_subscriptions WHERE id = $1`, [D.body?.id]))[0];
+  check('ativado e segredo trocado', A.status === 200 && A.body?.ativo === true && sec?.secret === 'outro-segredo-1234567' && sec.active === true, A.body);
+  const T = await call('admin', 'POST', `/api/v1/webhooks/subscriptions/${D.body?.id}/test`, {});
+  const ev = (await q1(`SELECT event_type, payload FROM webhook_outbox WHERE id = $1`, [T.body?.outbox_id]))[0];
+  check('teste: um evento webhook.test só para esse destino, sem paciente', T.status === 202 && ev?.event_type === 'webhook.test' && ev.payload?.teste === true
+    && !('paciente' in (ev.payload ?? {})), ev);
+  await call('admin', 'PATCH', `/api/v1/webhooks/subscriptions/${D.body?.id}`, { ativo: false });
+  await q1(`UPDATE webhook_outbox SET status = 'enviado', sent_at = now() WHERE subscription_id = $1 AND status = 'pendente'`, [D.body?.id]);
+  const aud = await q1(`SELECT diff::text AS d FROM audit_logs WHERE entity = 'webhook_subscription' AND entity_id = $1`, [D.body?.id]);
+  check('auditoria sem o segredo', aud.length >= 3 && aud.every((x) => !x.d.includes(SEG) && !x.d.includes('outro-segredo')), aud.length);
 }

@@ -338,6 +338,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Janela de envio do WhatsApp:** lembretes e convites fora do horário esperam; o urgente sai na hora. Ver ADR-185.
 - **Autorização prévia com prazo:** pedido à operadora, aviso ao paciente, resposta no financeiro e painel de risco. Ver ADR-186.
 - **Avisos da agenda:** recado do profissional, da sala ou geral na busca e no agendamento (público ou interno). Ver ADR-187.
+- **Destinos dos webhooks:** o administrador cadastra na aba Webhooks a URL e o segredo de quem recebe os eventos (ex.: LigaZap), sem SQL, e testa a entrega. Ver ADR-188.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
