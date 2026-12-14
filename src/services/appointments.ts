@@ -7,11 +7,37 @@ import { decodeSlot } from '../lib/slotToken.js';
 import { audit, auditMany } from './audit.js';
 import { abrirTerminalDoLeito } from './higienizacao.js';
 import { getPreparo, getProcedure, getProtocol, occupancyMinutes, type Procedure, type TherapyProtocol } from './catalog.js';
-import { evaluateCoverage, financialPendency, type FinancialStatus } from './financial.js';
+import { evaluateCoverage, type FinancialStatus } from './financial.js';
 import { diaLocal, requirements, reserve, settle, settlePorAgendamento } from './inventory.js';
 import { enqueue } from './outbox.js';
 import { resolvePatient, findPatients } from './patients.js';
 import { notifyWaitlist } from './waitlist.js';
+import { findSlots } from './availability.js';
+import * as cotas from './cotas.js';
+import * as reservas from './reservas.js';
+import * as retorno from './retorno.js';
+import * as faltas from './politicaFaltas.js';
+import * as preReq from './preRequisitos.js';
+import * as janela from './janelaAgendamento.js';
+import * as acessibilidade from './acessibilidade.js';
+import * as motivosCancel from './motivosCancelamento.js';
+import * as obito from './registroObito.js';
+import * as vagasProt from './vagasProtegidas.js';
+import * as taxas from './taxaFalta.js';
+import * as posProc from './orientacoesPos.js';
+import * as limites from './limiteDiario.js';
+import * as duplicidade from './duplicidade.js';
+import * as restricao from './restricaoPaciente.js';
+import * as limiteRemarc from './limiteRemarcacoes.js';
+import * as responsaveis from './responsaveis.js';
+import { canalDe } from '../lib/canal.js';
+import * as intervalos from './intervaloExames.js';
+import * as sessoes from './saldoSessoes.js';
+import * as avisosAgenda from './avisosAgenda.js';
+import * as limiteFuturo from './limiteFuturo.js';
+import * as prazoCancel from './prazoCancelamento.js';
+import * as debito from './bloqueioDebito.js';
+import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 
 // =====================================================================================
 // Schemas
@@ -49,6 +75,12 @@ export const createAppointmentSchema = z.object({
   guia: z.object({ numero: z.string(), senha: z.string().optional(), validade: z.string().optional() }).optional(),
   ciclo: z.number().int().min(1).max(99).optional(),
   waitlist_id: z.string().uuid().optional(),
+  reserva_id: z.string().uuid().optional(),   // reserva temporária da vaga (ADR-155)
+  prerequisito_dispensa: z.string().trim().min(10).max(300).optional(),   // dispensa justificada do pré-requisito (ADR-161)
+  intervalo_dispensa: z.string().trim().min(10).max(300).optional(),      // dispensa justificada do intervalo mínimo (ADR-169)
+  limite_dispensa: z.string().trim().min(10).max(300).optional(),         // justificativa acima do limite diário do profissional (ADR-177)
+  duplicidade_dispensa: z.string().trim().min(10).max(300).optional(),    // consulta a mais na mesma especialidade (ADR-180)
+  restricao_dispensa: z.string().trim().min(10).max(300).optional(),      // fora da faixa de idade ou do sexo da agenda (ADR-181)
   observacoes: z.string().max(500).optional(),
   cirurgia: z.object({
     anestesia: z.string().optional(),
@@ -61,7 +93,10 @@ export type CreateAppointmentInput = z.infer<typeof createAppointmentSchema>;
 
 /** Para o bot, toda ação sobre um agendamento exige o telefone (ou CPF) do titular. */
 export const ownershipSchema = z.object({ telefone: z.string().optional(), cpf: z.string().optional() });
-export const cancelSchema = ownershipSchema.extend({ motivo: z.string().min(3).max(300) });
+export const cancelSchema = ownershipSchema.extend({
+  motivo: z.string().min(3).max(300).optional(),
+  motivo_id: z.string().uuid().optional(),   // motivo padronizado (ADR-164)
+}).refine((b) => b.motivo || b.motivo_id, { message: 'Informe o motivo', path: ['motivo'] });
 export const rescheduleSchema = ownershipSchema.extend({ slot_token: z.string(), motivo: z.string().min(3).max(300) });
 export const statusSchema = z.object({ status: z.enum(['em_atendimento', 'realizado', 'faltou']), motivo: z.string().max(300).optional() });
 export const pharmaSchema = z.object({ status: z.enum(['validado', 'reprovado']), motivo: z.string().max(500).optional() });
@@ -135,6 +170,10 @@ async function resolveSlot(db: Db, ctx: Ctx, b: CreateAppointmentInput, memo?: M
            equipmentId, chairId, bedId: null, viaToken: false };
 }
 
+/** Vagas livres do procedimento com o profissional no dia (para as cotas). */
+export const livresDe = (db: Db, ctx: Ctx, p: Procedure) => async (professionalId: string, dia: string) =>
+  cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId, from: dia, to: dia, limit: 500, perDay: 500 }));
+
 /** Lock pessimista nos recursos, sempre na mesma ordem (evita deadlock entre transações concorrentes). */
 async function lockResources(db: Db, s: { professionalId: string | null; roomId: string; equipmentId: string | null; chairId: string | null }) {
   if (s.professionalId) await db.query(`SELECT id FROM professionals WHERE id = $1 FOR UPDATE`, [s.professionalId]);
@@ -182,9 +221,18 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (['primeira_consulta', 'retorno', 'parecer'].includes(subtype) && p.appointment_type !== 'consulta')
     throw new AppError(422, 'SUBTIPO_INVALIDO', `Subtipo ${subtype} só se aplica a consultas.`);
   if (slot.start.getTime() < Date.now() - 5 * 60_000) throw new AppError(422, 'HORARIO_PASSADO', 'Horário no passado');
+  // Janela de agendamento (ADR-163): o encaixe e as séries não seguem a janela.
+  const serie = !!(memo || opts.grupo);
+  if (!isEncaixe && !serie) await janela.verificar(db, ctx, p, slot.start);
+  // Vagas protegidas (ADR-173): o canal automático não marca o horário reservado pela equipe.
+  if (!isEncaixe) await vagasProt.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start });
 
   // 3. Paciente (travado FOR UPDATE: serializa agendamentos simultâneos do mesmo paciente)
   const patient = await umaVez(memo, `paciente:${JSON.stringify(b.paciente)}`, () => resolvePatient(db, ctx, b.paciente));
+  // Registro de óbito (ADR-172)
+  await umaVez(memo, `obito:${patient.id}`, () => obito.verificar(db, patient.id));
+  // Política de faltas (ADR-160): o canal automático não marca o paciente acima do limite; a remarcação segue.
+  if (!opts.rescheduledFrom) await faltas.verificar(db, ctx, patient.id);
 
   // 4. Locks de agenda (valem até o fim da transação) + revalidação de conflitos (fonte única: slot_conflicts)
   await umaVez(memo, `locks:${slot.professionalId}:${slot.roomId}:${slot.equipmentId}:${slot.chairId}`, () => lockResources(db, slot));
@@ -204,6 +252,15 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     throw new AppError(409, 'PACIENTE_COM_CONFLITO', 'O paciente já possui outro agendamento neste horário.');
   if (conflicts.length)
     throw new AppError(409, 'SLOT_INDISPONIVEL', 'Este horário acabou de ser ocupado. Consulte a disponibilidade novamente.', { conflitos: conflicts });
+  // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
+  if (!isEncaixe) {
+    const rec = { tipo: p.appointment_type, professionalId: slot.professionalId, roomId: slot.roomId, equipmentId: slot.equipmentId,
+                  chairId: slot.chairId, start: slot.start, end: slot.end };
+    if (b.reserva_id) await reservas.validarUso(db, b.reserva_id, rec, patient.id);
+    const outras = await reservas.conflitantes(db, rec, b.reserva_id ?? null);
+    if (outras.length) throw new AppError(409, 'HORARIO_RESERVADO', 'Este horário está reservado por alguns minutos para outro atendimento. Escolha outro horário.',
+      { expira_em: outras[0].expires_at });
+  } else if (b.reserva_id) throw new AppError(422, 'RESERVA_INVALIDA', 'Encaixe não usa reserva de vaga');
 
   // 5. Financeiro: cobertura, carteirinha, pendência
   const cov = await evaluateCoverage(db, { procedure: p, insurerId: b.convenio_id, planId: b.plano_id, patient,
@@ -212,27 +269,81 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     const first = cov.bloqueios[0];
     throw new AppError(422, first.codigo, first.mensagem, { cobertura: cov });
   }
-  if (ctx.settings.block_on_financial_pendency) {
-    const pend = await umaVez(memo, `pendencia:${patient.id}`, () => financialPendency(db, patient.id));
-    if (pend.quantidade > 0)
-      throw new AppError(422, 'PENDENCIA_FINANCEIRA',
-        `Paciente possui ${pend.quantidade} pendência(s) financeira(s) (R$ ${pend.total.toFixed(2)}). Encaminhe ao setor financeiro.`, pend);
-  }
+  // Cotas de vagas por convênio (ADR-146): o encaixe não ocupa vaga da grade.
+  if (!isEncaixe && p.appointment_type === 'consulta' && slot.professionalId)
+    await cotas.verificar(db, ctx, { procedure: p, professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId,
+      perfil: await cotas.perfil(db, cov, subtype), livres: livresDe(db, ctx, p) });
+  // Pendência financeira: a regra do bloqueio por débito (ADR-200) ou, sem ela, a configuração geral
+  cov.avisos.push(...debito.verificar(ctx, await umaVez(memo, `debito:${patient.id}`, () => debito.avaliar(db, ctx, patient.id))));
   let finStatus = cov.status_financeiro_inicial as FinancialStatus;
   if (finStatus === 'pendente_autorizacao' && b.guia?.senha && !ctx.isBot) finStatus = 'autorizado';
+  // Taxa de falta e cancelamento tardio (ADR-175): o particular é avisado da política.
+  if (finStatus.startsWith('particular')) { const av = await taxas.aviso(db, p.id); if (av) cov.avisos.push(av); }
+  // Regra de retorno (ADR-159): o retorno dentro do prazo de uma consulta realizada não é cobrado.
+  let returnOf: string | null = null;
+  if (p.appointment_type === 'consulta' && subtype === 'retorno') {
+    const rt = await retorno.avaliar(db, ctx, { patientId: patient.id, insurerId: cov.tipo_pagamento === 'convenio' ? cov.convenio?.id ?? null : null,
+      specialtyId: p.specialty_id, professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId });
+    if (rt?.origem) {
+      returnOf = rt.origem.id; finStatus = 'isento_coberto'; cov.valor_previsto = 0; cov.coparticipacao = 0;
+      cov.avisos.push(`Retorno sem cobrança: consulta ${rt.origem.protocolo} de ${new Date(rt.origem.inicio).toLocaleDateString('pt-BR', { timeZone: ctx.timezone })} (prazo de ${rt.regra.dias} dias).`);
+    } else if (rt) cov.avisos.push(`Retorno fora do prazo de ${rt.regra.dias} dias, ou a consulta de origem já teve o seu retorno: cobrado normalmente.`);
+  }
+  // Pré-requisitos de agendamento (ADR-161)
+  const pre = await preReq.aplicar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start, ignoreId: opts.ignoreId,
+    dispensa: b.prerequisito_dispensa, serie });
+  cov.avisos.push(...pre.avisos);
+  // Intervalo mínimo entre exames (ADR-169)
+  const itv = await intervalos.aplicar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start, ignoreId: opts.ignoreId,
+    dispensa: b.intervalo_dispensa, serie });
+  cov.avisos.push(...itv.avisos);
+  // Limite diário por profissional (ADR-177): o encaixe e as séries não seguem o limite.
+  if (!isEncaixe && !serie)
+    cov.avisos.push(...await limites.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start, ignoreId: opts.ignoreId, dispensa: b.limite_dispensa }));
+  // Duplicidade por especialidade (ADR-180): o encaixe, as séries e a remarcação não contam.
+  if (!isEncaixe && !serie)
+    cov.avisos.push(...await duplicidade.verificar(db, ctx, { patientId: patient.id, specialtyId: p.specialty_id, tipo: p.appointment_type,
+      start: slot.start, ignoreId: opts.ignoreId, dispensa: b.duplicidade_dispensa }));
+  // Bloqueio por débito (ADR-200): as séries e a remarcação não contam.
+  // Limite de marcações futuras (ADR-191): as séries, as jornadas e a remarcação (o próprio agendamento) não contam.
+  if (!serie)
+    cov.avisos.push(...await limiteFuturo.verificar(db, ctx, { patientId: patient.id, tipo: p.appointment_type, specialtyId: p.specialty_id ?? null, ignoreId: opts.ignoreId }));
+  // Restrição de idade e sexo (ADR-181)
+  cov.avisos.push(...await umaVez(memo, `restricao:${patient.id}:${p.id}:${slot.professionalId}`, () => restricao.verificar(db, ctx,
+    { patientId: patient.id, procedureId: p.id, professionalId: slot.professionalId, start: slot.start, dispensa: b.restricao_dispensa })));
+  // Avisos da agenda (ADR-187)
+  { const dia = fmtLocal(slot.start, ctx.timezone).slice(0, 10).split('/').reverse().join('-');
+    for (const a of await umaVez(memo, `avisos:${slot.professionalId}:${slot.roomId}:${dia}`, () => avisosAgenda.paraBusca(db, ctx,
+      { profissionais: [slot.professionalId], salas: [slot.roomId], de: dia, ate: dia }))) cov.avisos.push(`Aviso da agenda: ${a.texto}`); }
+  // Saldo de sessões autorizadas (ADR-170): só pelo convênio; com a guia, o agendamento já sai autorizado.
+  let sessao: { id: string; guia: string } | null = null;
+  if (cov.tipo_pagamento === 'convenio' && cov.convenio) {
+    const v = await sessoes.vincular(db, { patientId: patient.id, procedureId: p.id, insurerId: cov.convenio.id,
+      dia: diaLocal(slot.start, ctx.timezone), ignoreId: opts.ignoreId });
+    if (v && 'id' in v) {
+      sessao = v;
+      if (finStatus === 'pendente_autorizacao') finStatus = 'autorizado';
+      cov.avisos.push(`Guia ${v.guia}: sessão ${v.sessao} de ${v.sessoes}${v.restantes <= 2 ? ` (restam ${v.restantes}: solicite a renovação)` : ''}.`);
+    } else if (v) {
+      const msg = v.falta === 'esgotada' ? `As sessões autorizadas da guia ${v.guias.join(', ')} acabaram` : `A guia ${v.guias.join(', ')} está fora da validade nesta data`;
+      if (ctx.isBot) throw new AppError(422, v.falta === 'esgotada' ? 'SESSOES_ESGOTADAS' : 'GUIA_VENCIDA', `${msg}. Fale com a central de agendamento para a nova autorização.`);
+      cov.avisos.push(`${msg}: solicite nova autorização ao convênio.`);
+    }
+  }
 
   // 6. Agendamento (EXCLUDE gist é a última linha de defesa contra overbooking)
   const { rows: [ap] } = await db.query(
     `INSERT INTO appointments (tenant_id, protocol, type, subtype, patient_id, procedure_id, therapy_protocol_id, specialty_id,
         professional_id, room_id, equipment_id, chair_id, start_at, end_at, pharma_validation_status, encaixe_reason,
-        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id)
-     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+        source, created_by, cycle_number, notes, waitlist_id, rescheduled_from, group_id, return_of, reschedule_channel, session_authorization_id)
+     VALUES ($1, next_protocol(), $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
      RETURNING *`,
     [ctx.tenantId, p.appointment_type, subtype, patient.id, p.id, slot.protocol?.id ?? null, p.specialty_id,
      slot.professionalId, slot.roomId, slot.equipmentId, slot.chairId, slot.start, slot.end,
      p.requires_pharma_validation ? 'pendente' : 'nao_aplicavel', b.encaixe_motivo ?? null,
      ctx.origin, `${ctx.actorName} (${ctx.role})`, b.ciclo ?? null, b.observacoes ?? null, b.waitlist_id ?? null,
-     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null]);
+     opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf, opts.rescheduledFrom ? canalDe(ctx) : null, sessao?.id ?? null]);
+  if (b.reserva_id) await reservas.consumir(db, b.reserva_id, ap.id);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -246,7 +357,7 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
         authorization_number, authorization_valid_until, amount_expected, copay_amount, warnings)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [ctx.tenantId, ap.id, patient.id, cov.convenio?.id ?? null, cov.plano?.id ?? null, finStatus,
-     b.guia?.numero ?? null, ctx.isBot ? null : b.guia?.senha ?? null, b.guia?.validade ?? null,
+     b.guia?.numero ?? sessao?.guia ?? null, ctx.isBot ? null : b.guia?.senha ?? null, b.guia?.validade ?? null,
      cov.valor_previsto, cov.coparticipacao, JSON.stringify(cov.avisos)]);
 
   // 9. Mapa cirúrgico: sala + RPA + equipe + leito/UTI pós-operatório
@@ -260,7 +371,10 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // 11. Auditoria + eventos (outbox, mesma transação)
   await audit(db, ctx, { entity: 'appointment', entityId: ap.id, action: opts.rescheduledFrom ? 'reagendamento' : 'criacao',
     newStatus: 'agendado', reason: b.encaixe_motivo ?? b.observacoes,
-    diff: { protocolo: ap.protocol, procedimento: p.code, inicio: slot.start, financeiro: finStatus, estoque: stock.status } });
+    diff: { protocolo: ap.protocol, procedimento: p.code, inicio: slot.start, financeiro: finStatus, estoque: stock.status,
+            ...(pre.dispensados.length ? { pre_requisito_dispensado: { exige: pre.dispensados, justificativa: b.prerequisito_dispensa } } : {}),
+            ...(itv.dispensados.length ? { intervalo_dispensado: { com: itv.dispensados, justificativa: b.intervalo_dispensa } } : {}),
+            ...(sessao ? { guia_sessoes: sessao.guia } : {}) } });
   // ex.: frações 2..N da radioterapia: sem uma mensagem de WhatsApp por sessão (e sem remontar o agendamento)
   if (opts.silent) return { id: ap.id as string, protocolo: ap.protocol as string, inicio: new Date(ap.start_at).toISOString(), dto: null };
   const dto = await getAppointment(db, ctx, ap.id);
@@ -323,7 +437,10 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
             pr.code AS proc_code, pr.name AS proc_name, pr.preparo_id,
             tp.code AS tp_code, tp.name AS tp_name,
             prof.name AS prof_name, r.name AS room_name, r.floor AS room_floor,
-            e.name AS eq_name, ch.code AS chair_code, sp.name AS specialty_name
+            e.name AS eq_name, ch.code AS chair_code, sp.name AS specialty_name, ${DOCS_SQL} AS documentos,
+            (SELECT json_build_object('situacao', CASE WHEN NOT pc.has_issues THEN 'ok' WHEN pc.reviewed_at IS NOT NULL THEN 'revisado' ELSE 'pendente' END,
+                                      'em', pc.created_at, 'canal', pc.channel) FROM prechecks pc WHERE pc.appointment_id = a.id) AS pre_checkin,
+            (SELECT s.guide_number FROM session_authorizations s WHERE s.id = a.session_authorization_id) AS guia_sessoes
        FROM appointments a
        JOIN patients p ON p.id = a.patient_id
        JOIN procedures pr ON pr.id = a.procedure_id
@@ -390,9 +507,14 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
       opme: surgery.opme_required, equipe: surgery.equipe, leito_pos_operatorio: surgery.leito,
     },
     preparo,
+    documentos: (a.documentos ?? []) as { id: string; nome: string; obrigatorio: boolean }[],
+    pre_checkin: (a.pre_checkin ?? null) as { situacao: string; em: string; canal: string } | null,
+    guia_sessoes: (a.guia_sessoes ?? null) as string | null,
+    acessibilidade: ctx.isBot ? undefined : await acessibilidade.dePaciente(db, a.patient_id),
     mensagem_whatsapp: buildMessage(a, preparo, fin, tz),
     criado_em: a.created_at,
     _internal: { patient_id: a.patient_id, phone: a.phone_whatsapp, cpf: a.cpf, procedure_id: a.procedure_id,
+                 responsavel: await responsaveis.paraMensagens(db, a.patient_id),
                  specialty_id: a.specialty_id, professional_id: a.professional_id, start_at: a.start_at, version: a.version },
   };
 }
@@ -406,6 +528,8 @@ function buildMessage(a: any, preparo: any, fin: any, tz: string): string {
   ];
   if (a.prof_name) lines.push(`👩‍⚕️ ${a.prof_name}`);
   lines.push(`🔖 Protocolo: *${a.protocol}*`);
+  const docs = linhaMensagem(a.documentos);
+  if (docs) lines.push(docs);
   if (fin?.status === 'pendente_autorizacao') lines.push('📝 Aguardando autorização do convênio. Avisaremos quando a guia for liberada.');
   if (fin?.status === 'particular_pendente') lines.push('💳 Atendimento particular: pagamento na recepção.');
   if (a.pharma_validation_status === 'pendente') lines.push('💊 Sua prescrição passará pela validação da farmácia antes da sessão.');
@@ -415,8 +539,10 @@ function buildMessage(a: any, preparo: any, fin: any, tz: string): string {
 
 /** Payload enviado à plataforma de WhatsApp (contém o telefone para disparo). */
 export function webhookData(dto: AppointmentDTO, extra: Record<string, unknown> = {}) {
-  const { _internal, ...pub } = dto;
-  return { ...pub, paciente: { ...pub.paciente, telefone: _internal.phone }, ...extra };
+  // as necessidades de acessibilidade (ADR-162) ficam no hospital: não vão no evento para o LigaZap
+  const { _internal, acessibilidade: _a, ...pub } = dto;
+  // o responsável que recebe as mensagens (ADR-166), quando houver
+  return { ...pub, paciente: { ...pub.paciente, telefone: _internal.phone }, ...(_internal.responsavel ? { responsavel: _internal.responsavel } : {}), ...extra };
 }
 
 export function publicView(dto: AppointmentDTO) {
@@ -450,11 +576,12 @@ export async function listByPatient(db: Db, ctx: Ctx, q: { telefone?: string; cp
 // =====================================================================================
 // Transições de status
 // =====================================================================================
-function assertOwnership(ctx: Ctx, dto: AppointmentDTO, o: { telefone?: string; cpf?: string }) {
+export async function assertOwnership(db: Db, ctx: Ctx, dto: AppointmentDTO, o: { telefone?: string; cpf?: string }) {
   if (!ctx.isBot) return;
   const okPhone = o.telefone && dto._internal.phone === normalizePhone(o.telefone);
   const okCpf = o.cpf && dto._internal.cpf === o.cpf.replace(/\D/g, '');
-  if (!okPhone && !okCpf)
+  // o telefone de um responsável ativo do paciente também vale (ADR-166)
+  if (!okPhone && !okCpf && !(o.telefone && await responsaveis.telefoneAutorizado(db, dto._internal.patient_id, o.telefone)))
     throw forbidden('Agendamento não pertence ao paciente desta conversa (informe telefone ou cpf do titular).');
 }
 
@@ -477,7 +604,7 @@ async function setStatus(db: Db, id: string, status: string, extra: Record<strin
 
 export async function confirmAppointment(db: Db, ctx: Ctx, id: string, o: z.infer<typeof ownershipSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
-  assertOwnership(ctx, dto, o);
+  await assertOwnership(db, ctx, dto, o);
   if (dto.status === 'confirmado') return { ...publicView(dto), ja_confirmado: true };
   assertTransition(dto.status, 'confirmado');
   if (new Date(dto.inicio) < new Date()) throw new AppError(422, 'HORARIO_PASSADO', 'Agendamento já passou');
@@ -495,10 +622,11 @@ interface Liberar {
 }
 
 /** Libera agenda, estorna estoque, cancela financeiro, libera leito e avisa a fila de espera. */
-export async function releaseAppointment(db: Db, ctx: Ctx, dto: AppointmentDTO, newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string) {
+export async function releaseAppointment(db: Db, ctx: Ctx, dto: AppointmentDTO, newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string,
+                                         opts: { semFila?: boolean } = {}) {
   return liberar(db, ctx, [{ id: dto.id, status: dto.status, type: dto.tipo, procedure_id: dto._internal.procedure_id,
     specialty_id: dto._internal.specialty_id, professional_id: dto._internal.professional_id,
-    start_at: dto._internal.start_at, procedure_name: dto.procedimento.nome }], newStatus, reason);
+    start_at: dto._internal.start_at, procedure_name: dto.procedimento.nome }], newStatus, reason, opts);
 }
 
 /** Mesma liberação para vários agendamentos (ex.: suspensão de plano), com um número fixo de idas ao banco. */
@@ -511,7 +639,8 @@ export async function releaseAppointments(db: Db, ctx: Ctx, ids: string[], newSt
   return liberar(db, ctx, rows, newStatus, reason);
 }
 
-async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string) {
+async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string,
+                       opts: { semFila?: boolean } = {}) {
   const ids = alvos.map((a) => a.id);
   // status, financeiro, leitos e mapa cirúrgico numa ida; devolve os leitos que estavam ocupados
   const { rows: ocupados } = await db.query(
@@ -532,7 +661,8 @@ async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado
   await auditMany(db, ctx, alvos.map((a) => ({ entity: 'appointment', entityId: a.id, action: newStatus, oldStatus: a.status, newStatus, reason,
                                                 diff: { estoque_estornado_itens: porAgendamento.get(a.id) ?? 0 } })));
   let notified = 0;
-  let futuros = alvos.filter((a) => new Date(a.start_at) > new Date());
+  // a vaga cedida (ADR-202) passa direto para o novo paciente: não vai para a fila
+  let futuros = opts.semFila ? [] : alvos.filter((a) => new Date(a.start_at) > new Date());
   if (futuros.length > 1) {
     // em lote, só percorre a fila se houver alguém aguardando um desses tipos
     const { rows: [f] } = await db.query(
@@ -548,25 +678,31 @@ async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado
 
 export async function cancelAppointment(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cancelSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
-  assertOwnership(ctx, dto, b);
+  await assertOwnership(db, ctx, dto, b);
   if (dto.status === 'cancelado') return { ...publicView(dto), ja_cancelado: true };
   assertTransition(dto.status, 'cancelado');
-  if (ctx.isBot && new Date(dto.inicio).getTime() - Date.now() < ctx.settings.bot_cancel_min_hours * 3_600_000)
-    throw new AppError(422, 'CANCELAMENTO_FORA_DO_PRAZO',
-      `Cancelamento pelo WhatsApp só até ${ctx.settings.bot_cancel_min_hours}h antes. Encaminhe para a recepção.`);
-  const r = await releaseAppointment(db, ctx, dto, 'cancelado', b.motivo);
+  await prazoCancel.verificar(db, ctx, dto, 'cancelamento');   // prazo por especialidade ou tipo (ADR-193)
+  // Motivo padronizado (ADR-164): o texto livre continua; sem ele, vale o nome do motivo.
+  const padrao = b.motivo_id ? await motivosCancel.validar(db, b.motivo_id) : null;
+  const motivo = b.motivo ?? padrao!.name;
+  const finAntes = dto.financeiro?.status;
+  const r = await releaseAppointment(db, ctx, dto, 'cancelado', motivo);
+  await motivosCancel.registrar(db, ctx, id, padrao?.id ?? null);
+  // Taxa de cancelamento tardio (ADR-175)
+  const taxa = await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
+    start: new Date(dto.inicio), financeiro: finAntes, tipo: 'cancelamento_tardio', categoriaMotivo: padrao?.category ?? null });
   const out = await getAppointment(db, ctx, id);
-  await enqueue(db, ctx.tenantId, 'appointment.cancelled', webhookData(out, { motivo: b.motivo }));
-  return { ...publicView(out), estoque_estornado_itens: r.estornos, fila_espera_notificados: r.notified };
+  await enqueue(db, ctx.tenantId, 'appointment.cancelled', webhookData(out, { motivo, ...(taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}) }));
+  return { ...publicView(out), estoque_estornado_itens: r.estornos, fila_espera_notificados: r.notified, taxa };
 }
 
 export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.infer<typeof rescheduleSchema>) {
   const old = await getAppointment(db, ctx, id, true);
-  assertOwnership(ctx, old, b);
+  await assertOwnership(db, ctx, old, b);
   assertTransition(old.status, 'reagendado');
-  if (ctx.isBot && new Date(old.inicio).getTime() - Date.now() < ctx.settings.bot_cancel_min_hours * 3_600_000)
-    throw new AppError(422, 'REAGENDAMENTO_FORA_DO_PRAZO',
-      `Reagendamento pelo WhatsApp só até ${ctx.settings.bot_cancel_min_hours}h antes. Encaminhe para a recepção.`);
+  // Limite de remarcações pelo bot e pelo portal (ADR-165)
+  await limiteRemarc.verificar(db, ctx, id);
+  await prazoCancel.verificar(db, ctx, old, 'reagendamento');
   const fin = (await db.query(`SELECT * FROM financial_records WHERE appointment_id = $1`, [id])).rows[0];
   const { rows: [ap] } = await db.query(`SELECT * FROM appointments WHERE id = $1`, [id]);
   // Libera o horário antigo ANTES (mesma transação): se o novo falhar, tudo volta.
@@ -600,10 +736,14 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     if (em) throw new AppError(422, 'ADMINISTRACAO_EM_ANDAMENTO', `${em.drug} ainda está em infusão: conclua ou interrompa na aba Enfermagem antes de dar alta`);
   }
   if (b.status === 'faltou') {
+    const finAntes = dto.financeiro?.status;
     const r = await releaseAppointment(db, ctx, dto, 'faltou', b.motivo ?? 'Paciente não compareceu');
+    // Taxa de falta (ADR-175)
+    const taxa = await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
+      start: new Date(dto.inicio), financeiro: finAntes, tipo: 'falta' });
     const out = await getAppointment(db, ctx, id);
-    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out));
-    return { ...publicView(out), fila_espera_notificados: r.notified };
+    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}));
+    return { ...publicView(out), fila_espera_notificados: r.notified, taxa };
   }
   await setStatus(db, id, b.status);
   if (b.status === 'realizado') {
@@ -618,7 +758,12 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
   if (b.status === 'em_atendimento') await db.query(`UPDATE surgeries SET map_status = 'em_sala' WHERE appointment_id = $1`, [id]);
   await audit(db, ctx, { entity: 'appointment', entityId: id, action: b.status, oldStatus: dto.status, newStatus: b.status, reason: b.motivo });
   const out = await getAppointment(db, ctx, id);
-  if (b.status === 'realizado') await enqueue(db, ctx.tenantId, 'appointment.completed', webhookData(out));
+  if (b.status === 'realizado') {
+    await enqueue(db, ctx.tenantId, 'appointment.completed', webhookData(out));
+    // Orientações pós-procedimento (ADR-176)
+    const pos = await posProc.enviar(db, ctx, id, 'automatico');
+    if (pos) return { ...publicView(out), orientacoes_pos: pos };
+  }
   return publicView(out);
 }
 

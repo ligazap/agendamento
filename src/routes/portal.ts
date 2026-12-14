@@ -19,6 +19,7 @@ import { TIPOS } from '../services/lgpd.js';
 import * as ass from '../services/assinatura.js';
 import * as agenda from '../services/portalAgenda.js';
 import * as atd from '../services/atestados.js';
+import * as cmp from '../services/comprovante.js';
 import * as rec from '../services/receituario.js';
 import * as pre from '../services/preConsulta.js';
 import * as encm from '../services/encaminhamentos.js';
@@ -60,7 +61,13 @@ function senhasHoje(ss: Awaited<ReturnType<typeof portal.painel>>['senhas']) {
   const SIT: Record<string, string> = { aguardando: 'Aguarde ser chamado pela TV da recepção.', chamado: 'Você foi chamado: dirija-se à sala.',
     ausente: 'Você foi chamado e não apareceu. Fale com a recepção.' };
   return ativas.map((q) => `<div class="card ${q.situacao === 'chamado' ? 'ok' : q.situacao === 'ausente' ? 'aviso' : ''}"><div class="muted">Sua senha de hoje · ${esc(q.procedimento)}</div>
-<div style="font-size:2.4rem;font-weight:800;letter-spacing:.04em">${esc(q.senha)}</div><div><b>${esc(q.sala)}</b></div><div class="muted">${esc(SIT[q.situacao])}</div></div>`).join('');
+<div style="font-size:2.4rem;font-weight:800;letter-spacing:.04em">${esc(q.senha)}</div><div><b>${esc(q.sala)}</b></div><div class="muted">${esc(SIT[q.situacao])}</div>${filaDoPortal(q.fila)}</div>`).join('');
+}
+/** Fila virtual (ADR-195): posição na fila da sala e a previsão de espera. A página não atualiza sozinha (sem script). */
+function filaDoPortal(f: { posicao: number; a_frente: number; previsao_min: number | null } | null) {
+  if (!f) return '';
+  const frente = f.a_frente === 0 ? 'Você é o próximo da fila.' : `Você é o ${f.posicao}º da fila (${f.a_frente} ${f.a_frente === 1 ? 'pessoa' : 'pessoas'} antes).`;
+  return `<div style="margin-top:8px"><b>${frente}</b>${f.previsao_min ? `<div class="muted">Previsão de espera: cerca de ${f.previsao_min} min (estimativa; quem tem prioridade legal passa na frente). Atualize a página para ver a posição.</div>` : '<div class="muted">Atualize a página para ver a posição.</div>'}</div>`;
 }
 /** Diário de sintomas (ADR-105): o atalho e os últimos relatos, com o que a equipe fez. */
 function sintomasDoPortal(sd: Awaited<ReturnType<typeof portal.painel>>['sintomas'], tz: string) {
@@ -113,6 +120,13 @@ function distressDoPortal(d: Awaited<ReturnType<typeof portal.painel>>['distress
 ${d.pode ? '<p><a href="/portal/distress">Responder o termômetro (2 minutos)</a></p>' : `<p class="muted">Você respondeu em ${esc(dia(d.ultima!))}. Pode responder de novo a partir de ${esc(dia(d.libera!))}.</p>`}
 ${d.encaminhamentos.length ? `<p class="muted">Encaminhado para: ${esc(d.encaminhamentos.join(', '))}. A equipe entra em contato.</p>` : ''}</div>`;
 }
+/** Convites de agendamento (ADR-199): o atalho para os horários do procedimento liberado pela equipe. */
+function convitesDoPortal(cs: Awaited<ReturnType<typeof portal.painel>>['convites']) {
+  if (!cs.length) return '';
+  return `<h2>Convites para marcar</h2>${cs.map((c) => `<div class="card"><b>${esc(c.procedimento)}</b>
+<div class="muted">A equipe liberou para você marcar pelo portal até ${esc(String(c.valido_ate).split('-').reverse().join('/'))}.</div>${c.observacao ? `<div>${esc(c.observacao)}</div>` : ''}
+<p><a href="/portal/marcar?proc=${esc(c.procedimento_id)}">Escolher o horário</a></p></div>`).join('')}`;
+}
 /** Retornos programados ainda sem agendamento (ADR-098): marcar pelo portal quando o procedimento permite. */
 function retornosAbertos(rs: Awaited<ReturnType<typeof portal.painel>>['retornos']) {
   const abertos = rs.filter((r) => r.situacao === 'pendente' || r.situacao === 'atrasado');
@@ -157,6 +171,9 @@ const csrfDe = (sessao: string) => createHash('sha256').update(`${sessao}:csrf`)
 
 const MSG: Record<string, [string, boolean]> = {
   confirmado: ['Presença confirmada. Obrigado!', false],
+  precheck: ['Pré-check-in feito. Até breve! Na chegada, apresente um documento com foto.', false],
+  PRECHECK_EXISTENTE: ['O pré-check-in deste agendamento já foi feito.', true],
+  PRECHECK_FORA_DO_PRAZO: ['O pré-check-in abre 72 horas antes do atendimento.', true],
   cancelado: ['Agendamento cancelado. Se quiser remarcar, fale com a recepção ou pelo WhatsApp.', false],
   consentimento: ['Preferência de privacidade registrada.', false],
   pedido: ['Pedido registrado. O hospital responde em até 15 dias.', false],
@@ -190,6 +207,7 @@ const MSG: Record<string, [string, boolean]> = {
   REQUER_ATENDIMENTO_HUMANO: ['Esse procedimento é marcado somente pela equipe. Fale com a recepção.', true],
   PROCEDIMENTO_INDISPONIVEL: ['Esse procedimento não está disponível para marcar pelo portal.', true],
   PENDENCIA_FINANCEIRA: ['Há uma pendência financeira no seu cadastro. Fale com a recepção para marcar.', true],
+  DEBITO_EM_ABERTO: ['Há uma pendência financeira no seu cadastro. Para marcar, fale com o financeiro do hospital.', true],
   NAO_COBERTO: ['Seu convênio não cobre esse procedimento. Fale com a recepção para ver as opções.', true],
   CARTEIRINHA_VENCIDA: ['A carteirinha do convênio estará vencida na data. Atualize na recepção.', true],
   CONVENIO_INVALIDO: ['Há um problema no convênio do seu cadastro. Fale com a recepção.', true],
@@ -331,15 +349,24 @@ function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof port
   const prox = p.proximos.length ? p.proximos.map((a) => `<div class="card"><div class="topo"><div><b>${esc(a.procedimento)}</b>${a.teleconsulta ? '<span class="tag">teleconsulta</span>' : ''}
 <div>${esc(quando(a.inicio, tz))}</div><div class="muted">${esc(a.profissional ?? '')}${a.sala && !a.teleconsulta ? ` · ${esc(a.sala)}` : ''} · protocolo ${esc(a.protocolo)}</div></div>
 <span class="tag">${a.situacao === 'confirmado' ? 'confirmado' : a.situacao === 'em_atendimento' ? 'em atendimento' : 'agendado'}</span></div>
+${['agendado', 'confirmado'].includes(a.situacao) ? `<p><a href="/portal/comprovante/${esc(a.id)}">Comprovante do agendamento</a></p>` : ''}
 ${a.teleconsulta ? '<p class="muted">Para entrar na sala de vídeo, use o link da teleconsulta que você recebeu pelo WhatsApp.</p>' : ''}
 ${a.preparo ? `<details><summary>Preparo${a.preparo.jejum_horas ? ` · jejum de ${esc(a.preparo.jejum_horas)} h` : ''}${a.preparo.acompanhante ? ' · venha acompanhado(a)' : ''}</summary>
 <div class="pre">${esc(a.preparo.titulo ?? '')}${a.preparo.instrucoes ? `\n${esc(a.preparo.instrucoes)}` : ''}</div></details>` : ''}
 ${a.questionario === 'revisado' ? '<p class="muted">Questionário pré-consulta: conferido pela equipe.</p>'
   : a.pode_responder_questionario ? `<p><a href="/portal/questionario/${a.id}">${a.questionario === 'respondido' ? 'Questionário pré-consulta respondido: ver ou corrigir' : 'Responder o questionário pré-consulta (5 minutos)'}</a></p>` : ''}
+${a.pre_checkin_feito ? '<p class="muted">Pré-check-in feito.</p>' : a.pode_pre_checkin ? `<details><summary>Fazer o pré-check-in</summary>${f(`precheck/${a.id}`,
+  '<label><input type="checkbox" name="dados" value="sim"> Meus dados (nome, telefone, endereço) estão corretos</label>'
+  + '<label><input type="checkbox" name="convenio" value="sim"> Meu convênio e a carteirinha estão em dia</label>'
+  + '<label><input type="checkbox" name="documentos" value="sim"> Tenho os documentos pedidos</label>'
+  + '<label>Algo mudou? (opcional)</label><input type="text" name="observacao" maxlength="300"><button type="submit">Enviar o pré-check-in</button>')}</details>` : ''}
 <div class="linha">${a.pode_confirmar ? f(`confirmar/${a.id}`, '<button type="submit">Confirmar presença</button>') : ''}
 ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`, '<label>Motivo</label><input type="text" name="motivo" required minlength="3" maxlength="200"><button type="submit" class="perigo">Cancelar este agendamento</button>')}</details>` : ''}</div></div>`).join('')
     : '<div class="card muted">Nenhum agendamento futuro.</div>';
-  const cancelNota = p.cancelamento_ate_horas ? `<p class="muted">Cancelamento pelo portal até ${p.cancelamento_ate_horas} h antes; depois disso, fale com a recepção.</p>` : '';
+  // prazo por especialidade ou tipo (ADR-193): a nota geral só quando todos os próximos seguem o mesmo prazo
+  const prazosDif = [...new Set(p.proximos.map((a) => a.cancelar_ate_horas))];
+  const cancelNota = prazosDif.length > 1 ? '<p class="muted">O prazo para cancelar pelo portal varia por especialidade; depois dele, fale com a recepção.</p>'
+    : (prazosDif[0] ?? p.cancelamento_ate_horas) ? `<p class="muted">Cancelamento pelo portal até ${prazosDif[0] ?? p.cancelamento_ate_horas} h antes; depois disso, fale com a recepção.</p>` : '';
   const LAUDO: Record<string, string> = { aguardando: 'laudo: aguardando', em_andamento: 'laudo em elaboração', pronto: 'laudo pronto: retire na recepção com documento com foto',
     contato: 'laudo pronto: o hospital vai entrar em contato', entregue: 'laudo entregue' };
   const hist = p.historico.length ? `<div class="card"><table>${p.historico.map((h) => `<tr><td><b>${esc(h.procedimento)}</b><div class="muted">${esc(dia(h.inicio, tz))}${h.profissional ? ` · ${esc(h.profissional)}` : ''}</div></td>
@@ -356,7 +383,7 @@ ${f('consentimento', `<input type="hidden" name="finalidade" value="${esc(c.fina
   pagina(res, 200, 'Portal do paciente', `<div class="topo"><div><p class="muted">${esc(s.ctx.tenantName)}</p><h1>Olá, ${esc(s.paciente.nome.split(' ')[0])}</h1>
 <p class="muted">Prontuário ${esc(s.paciente.prontuario)} · link válido até ${esc(dia(s.vence_em, tz))}</p></div>${f('sair', '<button type="submit" class="sec">Sair</button>')}</div>
 ${msg}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
-<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Financeiro</h2>${fin}
+<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Financeiro</h2>${fin}
 <h2>Privacidade (LGPD)</h2><p class="muted">Avisos essenciais (confirmação, preparo, laudo) chegam sempre. Aqui você escolhe o resto.</p>${cons}${peds}
 <details class="card"><summary>Fazer um pedido sobre os meus dados</summary>${f('pedido', `<label>Pedido</label><select name="tipo">${tipos}</select>
 <label>Detalhes</label><textarea name="detalhes" rows="4" required minlength="5" maxlength="2000"></textarea><button type="submit">Enviar pedido</button>`)}</details>`);
@@ -381,6 +408,7 @@ function acao(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => 
   }));
 }
 acao('/confirmar/:id', async (db, s, req) => { await portal.confirmar(db, s, String(req.params.id)); return 'confirmado'; });
+acao('/precheck/:id', async (db, s, req) => { await portal.preCheckin(db, s, String(req.params.id), portal.preCheckinSchema.parse(req.body)); return 'precheck'; });
 acao('/cancelar/:id', async (db, s, req) => { await portal.cancelar(db, s, String(req.params.id), portal.cancelarSchema.parse(req.body)); return 'cancelado'; });
 acao('/consentimento', async (db, s, req) => { await portal.consentir(db, s, portal.consentSchema.parse(req.body)); return 'consentimento'; });
 acao('/pedido', async (db, s, req) => { await portal.pedir(db, s, portal.pedidoSchema.parse(req.body)); return 'pedido'; });
@@ -571,6 +599,22 @@ portalRouter.post('/documento/:id', (req, res) => comSessao(req, res, async (db,
     if (e instanceof AppError && e.code === 'DOCUMENTO_FECHADO') return void res.redirect(303, '/portal/?m=DOCUMENTO_FECHADO');
     throw e;
   }
+}));
+
+// Comprovante de agendamento (ADR-183): o paciente abre e imprime o do próprio agendamento ativo
+portalRouter.get('/comprovante/:id', (req, res) => comSessao(req, res, async (db, s) => {
+  const id = String(req.params.id);
+  const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
+  let c: Awaited<ReturnType<typeof cmp.doPaciente>> = null;
+  try {
+    c = /^[0-9a-f-]{36}$/.test(id) ? await cmp.doPaciente(db, s.ctx, s.paciente.id, id, (v) => `${base}/verificar/${v}`) : null;
+  } catch (e) {
+    if (e instanceof AppError && e.status === 422) return void simples(res, 422, 'Comprovante', e.message);
+    throw e;
+  }
+  if (!c) return void simples(res, 404, 'Comprovante', 'Agendamento não encontrado.');
+  res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
+  res.send(cmp.paginaImpressa(c, s.ctx.tenantName, s.ctx.timezone, c.url, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
 }));
 
 // Atestado e declaração (ADR-096): o paciente abre e imprime os seus, válidos

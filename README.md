@@ -108,7 +108,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
 - **Novo agendamento:** escolhe o paciente, busca horários já checando cobertura, carteirinha, estoque e preparo, e agenda. Encaixe usa o fuso do hospital.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta
-  conjunta, agendadas, reagendadas e canceladas juntas, tudo ou nada. Ver ADR-060.
+  conjunta, agendadas, reagendadas e canceladas juntas, tudo ou nada. Ver ADR-060. Espera mínima entre as etapas (ex.: exame → consulta 2 h depois): ADR-190.
 - **Agenda do dia**, estoque, financeiro, fila de espera, auditoria e webhooks (admin).
 - **Centro cirúrgico:** mapa do dia por sala, com equipe (cirurgião primeiro), anestesia, lateralidade, OPME, RPA e leito
   pós-operatório. A recepção faz check-in (paciente em sala), envia à RPA e marca como realizado.
@@ -258,6 +258,102 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Alertas de elevação, duas altas seguidas e PSA dobrando em menos de 10 meses; ciência do médico com a conduta. Ver ADR-127.
 - **Linfedema:** perimetria dos dois braços depois da cirurgia da mama, com volume, diferença e RVC, classificação (subclínico, linfedema) e estágio ISL.
   - Alertas de linfedema sem fisioterapia e de perimetria atrasada. Ver ADR-128.
+- **Cardio-oncologia:** FEVE de base e ecocardiogramas seriados com antraciclina e anti-HER2, com a queda em pontos e a classificação (alerta, disfunção).
+  - Com anti-HER2, a queda suspende o anti-HER2 e bloqueia a prescrição de QT até a liberação médica. Ver ADR-129.
+- **Risco de trombose (Khorana):** escore antes da QT com os exames do laboratório ou informados; escore ≥ 2 pede a decisão sobre a profilaxia.
+  - A prescrição de QT avisa. Ver ADR-130.
+- **Profilaxia com G-CSF:** risco de neutropenia febril de cada protocolo e fatores do paciente indicam filgrastim ou pegfilgrastim, com a decisão registrada.
+  - A prescrição de QT avisa. Ver ADR-131.
+- **Triagem geriátrica G8:** para 70 anos ou mais antes da QT; G8 ≤ 14 indica a avaliação geriátrica ampla, com o encaminhamento e a conclusão.
+  - A prescrição de QT avisa. Ver ADR-132.
+- **Hepatite B antes da QT:** HBsAg, anti-HBc e anti-HBs com o risco da terapia indicam a profilaxia antiviral, o monitoramento ou a vacinação.
+  - Anti-CD20 sem triagem bloqueia a prescrição de QT. Ver ADR-133.
+- **Síndrome de lise tumoral:** risco pela doença e pela carga tumoral, critérios de Cairo-Bishop e profilaxia recomendada (alopurinol, rasburicase), com o plano registrado.
+  - A prescrição de QT avisa. Ver ADR-134.
+- **Antiemético:** risco emetogênico de cada protocolo e esquema do paciente comparado com a MASCC/ESMO, com justificativa fora da diretriz.
+  - A prescrição de QT avisa. Ver ADR-135.
+- **Proteção óssea:** ácido zoledrônico, pamidronato e denosumabe com avaliação odontológica, dose pelo clearance e bloqueio na hipocalcemia.
+  - Suspensão por suspeita de osteonecrose. Ver ADR-136.
+- **Imunoterapia (irAE):** eventos imunomediados de inibidores de checkpoint por órgão e grau, com a conduta da ASCO (manter, suspender com corticoide, descontinuar, reposição hormonal) e a resolução.
+  - Evento suspenso sem resolução ou imunoterapia descontinuada bloqueia a prescrição de QT. Ver ADR-137.
+- **QTc:** ECG com QTc de Fridericia, variação sobre a base, potássio e magnésio, antes de ribociclibe, trióxido de arsênio e outras drogas que prolongam o QT.
+  - QTc crítico bloqueia a droga na prescrição de QT até a liberação médica. Ver ADR-138.
+- **Profilaxia anti-infecciosa:** pneumocistose (SMX-TMP) e herpes (aciclovir) indicadas pelos fatores de risco, com justificativa sem o agente indicado.
+  - A prescrição de QT avisa. Ver ADR-139.
+- **Dessensibilização:** após reação de hipersensibilidade, protocolo de 12 passos em 3 bolsas com a dose de cada passo e o registro das sessões.
+  - Reação cutânea grave contraindica a reexposição e bloqueia a prescrição de QT. Ver ADR-140.
+- **Plano de ciclos de QT:** a farmácia define o intervalo e os dias de aplicação do protocolo; a recepção agenda todos os ciclos de uma vez, no horário preferido.
+  - Adiar um ciclo leva os seguintes junto; encerrar cancela as aplicações futuras. Ver ADR-141.
+- **Remarcação em lote:** a partir de bloqueios, da ausência de um profissional ou de uma lista, o sistema propõe novos horários sem conflito entre eles.
+  - A recepção revisa, ignora o que não quiser e confirma; cada paciente é avisado. Ver ADR-142.
+- **Risco de falta e confirmação ativa:** os agendamentos dos próximos dias em ordem de risco (faltas anteriores, primeira consulta, antecedência, não confirmado), com o registro das ligações.
+  - A ligação confirma ou cancela o agendamento; consulta de risco alto sugere encaixe. Ver ADR-143.
+- **Transporte do paciente:** TFD, ambulância ou van ligados ao agendamento, com embarque, volta, acompanhante e mobilidade.
+  - Agendamento cancelado, remarcado ou com falta põe o transporte em revisão. Ver ADR-144.
+- **Fila cirúrgica:** indicação com prioridade clínica e prazo-alvo, pendências pré-operatórias (exames, risco cirúrgico, autorização, consentimento) e agendamento no mapa cirúrgico pela fila.
+  - Cancelamento ou falta devolve o item para "a reagendar". Ver ADR-145.
+- **Cotas de vagas por convênio:** parte da agenda de consultas reservada para um convênio, o SUS, o particular ou a primeira consulta.
+  - A busca de horários e o agendamento respeitam a reserva; a sobra é liberada dias antes. Ver ADR-146.
+- **Sessões recorrentes:** séries de consultas ou exames em dias fixos da semana, com alteração de dias e horário e encerramento. Ver ADR-147.
+- **Overbooking pelo risco de falta:** encaixe extra controlado sobre consultas não confirmadas de alto risco, só para profissionais com muitas faltas e até o limite por turno.
+  - O histórico mostra se a vaga foi aproveitada ou se houve sobrecarga. Ver ADR-148.
+- **Atendimento em grupo:** sessões coletivas (educação pré-quimioterapia, grupo de apoio, reabilitação) que reservam o profissional e a sala na agenda.
+  - Inscrições até a capacidade, lista de espera promovida, presença e avisos pelo WhatsApp. Ver ADR-149.
+- **Atraso do profissional:** a recepção registra o atraso do dia, e os pacientes ainda não atendidos recebem a nova previsão pelo WhatsApp.
+  - O painel mostra a espera de cada um na recepção. Ver ADR-150.
+- **Indicadores de acesso:** dias até a terceira vaga livre por profissional, ocupação da grade, faltas, cancelamentos tardios, antecedência e espera na recepção, por semana. Ver ADR-151.
+- **Preferências do paciente:** dias, turno e profissional preferidos, postos primeiro na busca de horários e na remarcação em lote. Ver ADR-152.
+- **Pedido de encaixe:** a recepção ou o bot pede, o médico responsável aprova com o horário ou recusa, e o paciente é avisado pelo WhatsApp. Ver ADR-153.
+- **Substituição de profissional:** os agendamentos do período passam, no mesmo horário, para outro profissional da especialidade com grade livre. Ver ADR-154.
+- **Reserva temporária de vaga:** o horário fica guardado por até 15 minutos enquanto o paciente confirma. Ver ADR-155.
+- **Calendário do profissional:** link iCal privado, sem nome de paciente, para o Google Agenda ou o celular. Ver ADR-156.
+- **Interconsulta:** pedido de parecer a outra especialidade, com prazo pela prioridade, consulta de parecer na agenda e resposta registrada. Ver ADR-157.
+- **Mapa de ocupação:** mapa de calor da agenda por dia da semana e hora, com as horas mais cheias e ociosas. Ver ADR-158.
+- **Regra de retorno:** retorno sem cobrança dentro do prazo do convênio ou da tabela particular, ligado à consulta de origem. Ver ADR-159.
+- **Política de faltas:** com N faltas em X dias, o bot e o portal não marcam sozinhos; a recepção marca e pode liberar com um motivo. Ver ADR-160.
+- **Pré-requisitos de agendamento:** o procedimento exige outro nos N dias anteriores, com aviso ou bloqueio e dispensa justificada. Ver ADR-161.
+- **Necessidades de acessibilidade:** Libras, cadeira de rodas, maca e outras no cadastro, na busca, no agendamento e na lista do dia. Ver ADR-162.
+- **Janela de agendamento:** antecedência mínima e máxima por procedimento ou tipo, para todos os canais ou só para o bot e o portal. Ver ADR-163.
+- **Motivos de cancelamento:** lista padronizada por categoria e relatório por motivo, canal e antecedência. Ver ADR-164.
+- **Limite de remarcações:** quantas vezes o bot e o portal remarcam o mesmo atendimento; depois, só a recepção. Ver ADR-165.
+- **Responsável pelo paciente:** o bot reconhece o telefone do responsável, com o CPF do paciente, e as mensagens vão para ele. Ver ADR-166.
+- **Consulta de resultado:** o laudo liberado abre a pendência da consulta, com prazo, até ela ser agendada. Ver ADR-167.
+- **Pré-check-in:** nas 72 h antes, o paciente confirma dados, convênio e documentos pelo WhatsApp ou pelo portal; a recepção revisa as pendências. Ver ADR-168.
+- **Intervalo mínimo entre exames:** regra entre procedimentos (ex.: contrastes a 48 h), que avisa ou bloqueia na busca e na marcação. Ver ADR-169.
+- **Saldo de sessões autorizadas:** a guia do convênio libera N sessões; cada agendamento consome uma, e sem saldo o bot não marca. Ver ADR-170.
+- **Documentos exigidos:** lista por procedimento na mensagem do agendamento e conferência na chegada. Ver ADR-171.
+- **Registro de óbito:** cancela a agenda, a fila, os retornos e o portal, para as mensagens do LigaZap e bloqueia novos agendamentos. Ver ADR-172.
+- **Vagas protegidas:** horários do profissional que o bot e o portal não oferecem, liberados N horas antes. Ver ADR-173.
+- **Atendimento sem hora marcada:** reserva do dia com limite de vagas, senha na chegada e falta no fechamento. Ver ADR-174.
+- **Taxa de falta e cancelamento tardio:** só no particular, entra na pendência financeira; recebida ou isenta pela recepção. Ver ADR-175.
+- **Orientações pós-procedimento:** cuidados, sinais de alerta e contato pelo WhatsApp na baixa do atendimento; reenvio pela recepção. Ver ADR-176.
+- **Limite diário por profissional:** teto por dia ou turno além da grade; o bot não oferece o turno cheio, a equipe marca com justificativa. Ver ADR-177.
+- **Reativação de pacientes sem retorno:** convite pelo WhatsApp a quem não vem há N meses, com as exclusões de LGPD e óbito, e o resultado. Ver ADR-178.
+- **Pontualidade e duração real:** atraso no início por profissional e duração real x prevista por procedimento, com a sugestão de ajuste. Ver ADR-179.
+- **Duplicidade por especialidade:** o paciente com consulta futura na mesma especialidade não ganha outra pelo bot; a equipe marca com justificativa. Ver ADR-180.
+- **Restrição de idade e sexo:** faixa etária e sexo aceitos por procedimento ou profissional; o bot pede o dado que falta. Ver ADR-181.
+- **Mutirão de atendimento:** grade de um dia e convocação em lote da lista de espera pelo WhatsApp, com a adesão. Ver ADR-182.
+- **Comprovante de agendamento:** código de verificação, conferência pública sem dado clínico, impressão e portal. Ver ADR-183.
+- **Check-out da consulta:** retorno, exames e encaminhamentos ainda sem horário antes de o paciente sair, com o indicador. Ver ADR-184.
+- **Janela de envio do WhatsApp:** lembretes e convites fora do horário esperam; o urgente sai na hora. Ver ADR-185.
+- **Autorização prévia com prazo:** pedido à operadora, aviso ao paciente, resposta no financeiro e painel de risco. Ver ADR-186.
+- **Avisos da agenda:** recado do profissional, da sala ou geral na busca e no agendamento (público ou interno). Ver ADR-187.
+- **Destinos dos webhooks:** o administrador cadastra na aba Webhooks a URL e o segredo de quem recebe os eventos (ex.: LigaZap), sem SQL, e testa a entrega. Ver ADR-188.
+- **Distribuição equilibrada:** sem profissional escolhido, a busca mostra primeiro quem tem menos agendamentos na especialidade. Ver ADR-189.
+- **Limite de marcações futuras:** máximo de agendamentos futuros por paciente (total, tipo ou especialidade); o bot e o portal param no limite. Ver ADR-191.
+- **Lembrete do dia:** aviso horas antes só para quem não confirmou; a recepção libera a vaga de quem não respondeu. Ver ADR-192.
+- **Prazo para cancelar:** antecedência mínima para o paciente cancelar ou remarcar pelo WhatsApp e pelo portal, por especialidade, tipo ou geral. Ver ADR-193.
+- **Liberação automática:** a vaga não confirmada até N horas antes é cancelada sozinha (com aviso antes) e volta para a agenda e a lista de espera. Ver ADR-194.
+- **Fila virtual do dia:** o paciente com senha vê no portal a posição na fila da sala e a previsão de espera. Ver ADR-195.
+- **Previsão de demanda:** procura semanal por especialidade projetada pela tendência, comparada às vagas livres da grade. Ver ADR-196.
+- **Oferta em cascata:** a vaga liberada fica reservada para um paciente da lista de espera por vez, com prazo para responder 1 ou 2, e passa ao próximo sozinha. Ver ADR-197.
+- **Agendamento em família:** horários seguidos com o mesmo profissional para 2 a 6 pessoas, marcados juntos e com um só aviso ao responsável. Ver ADR-198.
+- **Convite para marcar:** a equipe libera um procedimento e o paciente escolhe o horário pelo portal até a validade. Ver ADR-199.
+- **Bloqueio por débito:** débito particular acima de um valor e de um prazo barra a marcação pelo bot e pelo portal; a equipe marca com aviso; a promessa de pagamento suspende. Ver ADR-200.
+- **Antecipação de consulta:** quem já está marcado pede para ser avisado de vaga mais cedo; a vaga liberada fica reservada para o pedido mais antigo e o paciente responde 1 (remarca) ou 2 (mantém). Ver ADR-201.
+- **Ceder a vaga:** o paciente passa o horário para um familiar ou dependente, numa transação, sem a vaga ir para a fila. Ver ADR-202.
+- **Sobreaviso do dia:** quem aceita vir com pouco aviso recebe na hora a vaga que abre no próprio dia; o primeiro a responder leva. Ver ADR-203.
+- **Agenda do dia do profissional:** na véspera, o profissional recebe pelo WhatsApp a lista do dia seguinte. Ver ADR-204.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

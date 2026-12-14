@@ -104,5 +104,7 @@ export async function financialPendency(db: Db, patientId: string) {
     `SELECT count(*)::int AS n, coalesce(sum(f.amount_expected),0) AS total
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id
       WHERE f.patient_id = $1 AND f.status = 'particular_pendente' AND a.status = 'realizado'`, [patientId]);
-  return { quantidade: rows[0].n as number, total: Number(rows[0].total) };
+  // Taxas de falta e de cancelamento tardio pendentes (ADR-175)
+  const { rows: [t] } = await db.query(`SELECT count(*)::int AS n, coalesce(sum(amount),0) AS total FROM appointment_fees WHERE patient_id = $1 AND status = 'pendente'`, [patientId]);
+  return { quantidade: (rows[0].n as number) + (t.n as number), total: Number(rows[0].total) + Number(t.total), ...(t.n ? { taxas: t.n as number } : {}) };
 }

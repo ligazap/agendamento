@@ -20,7 +20,7 @@ import { alertaDiretiva, diretivaVigente } from './paliativos.js';
 import { ultimas as riscosAtuais } from './escalasRisco.js';
 import { ativosDoPaciente as cateteresAtivos } from './cateteres.js';
 import { estudoDoPaciente } from './pesquisaClinica.js';
-import { alertaGenetico } from './oncogenetica.js';
+import { alertaGeneticoDe } from './oncogenetica.js';
 import { dorDoPaciente } from './dorOncologica.js';
 import { distressDoPaciente } from './distress.js';
 import { navegacaoDoPaciente } from './navegacao.js';
@@ -264,7 +264,6 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const riscos = await riscosAtuais(db, patientId);
   const cateteres = await cateteresAtivos(db, patientId);
   const pesquisa = await estudoDoPaciente(db, patientId);
-  const genetica = await alertaGenetico(db, patientId);
   const dorAtual = await dorDoPaciente(db, patientId);
   const distressAtual = await distressDoPaciente(db, patientId);
   const navegacao = await navegacaoDoPaciente(db, ctx, patientId);
@@ -277,6 +276,36 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const resposta_recist = await recistDoPaciente(db, patientId);
   const marcadores_sericos = await marcadoresDoPaciente(db, ctx, patientId);
   const linfedema = await linfedemaDoPaciente(db, ctx, patientId);
+  // cardio-oncologia, Khorana, G-CSF e G8 (ADR-129 a ADR-132) numa consulta só
+  const { rows: [pq] } = await db.query(
+    `SELECT (SELECT jsonb_build_object('codigo', c.code, 'anti_her2_suspenso', c.her2_hold, 'motivo', c.hold_reason, 'feve', e.lvef, 'classificacao', e.classification, 'data', e.exam_date)
+               FROM cardio_onc_cases c LEFT JOIN LATERAL (SELECT lvef, classification, exam_date FROM cardio_onc_echos WHERE case_id = c.id AND invalidated_at IS NULL
+                 ORDER BY exam_date DESC, recorded_at DESC LIMIT 1) e ON true WHERE c.patient_id = $1 AND c.status = 'ativo') AS cardio,
+            (SELECT jsonb_build_object('codigo', code, 'pontos', score, 'risco', risk, 'data', assessed_on, 'decisao', decision, 'anticoagulante', anticoagulant)
+               FROM khorana_assessments WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS khorana,
+            (SELECT jsonb_build_object('codigo', g.code, 'protocolo', t.code, 'indicada', g.indicated, 'decisao', g.decision, 'agente', g.agent, 'data', g.assessed_on)
+               FROM gcsf_assessments g JOIN therapy_protocols t ON t.id = g.protocol_id WHERE g.patient_id = $1 AND g.invalidated_at IS NULL
+              ORDER BY g.assessed_on DESC, g.recorded_at DESC LIMIT 1) AS gcsf,
+            (SELECT jsonb_build_object('codigo', code, 'total', score, 'alterado', abnormal, 'data', assessed_on, 'encaminhada', cga_referred_at IS NOT NULL, 'aga', cga_conclusion)
+               FROM g8_assessments WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS g8,
+            (SELECT jsonb_build_object('gene', gene, 'variant', variant, 'result', result) FROM genetic_assessments
+              WHERE patient_id = $1 AND result IN ('patogenica','provavelmente_patogenica') ORDER BY result_on DESC LIMIT 1) AS genetica,
+            (SELECT jsonb_build_object('codigo', code, 'categoria', category, 'indicacao', indication, 'decisao', decision, 'antiviral', antiviral, 'data', collected_on)
+               FROM hbv_screenings WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY collected_on DESC, recorded_at DESC LIMIT 1) AS hepatite_b,
+            (SELECT jsonb_build_object('codigo', code, 'risco', risk, 'slt_laboratorial', lab_tls, 'plano', plan, 'data', assessed_on)
+               FROM tls_assessments WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS lise_tumoral,
+            (SELECT jsonb_build_object('codigo', c.code, 'agente', c.agent, 'status', c.status, 'suspeita_osteonecrose', c.onj_suspected,
+                    'ultima_dose', (SELECT max(given_on) FROM bone_agent_doses d WHERE d.course_id = c.id AND d.invalidated_at IS NULL), 'intervalo_semanas', c.interval_weeks)
+               FROM bone_agent_courses c WHERE c.patient_id = $1 AND c.status <> 'encerrado') AS protecao_ossea,
+            (SELECT jsonb_build_object('abertos', count(*) FILTER (WHERE resolved_at IS NULL), 'maior_grau', max(grade) FILTER (WHERE resolved_at IS NULL),
+                    'descontinuada', coalesce(bool_or(conduct = 'descontinuar'), false), 'orgaos', array_agg(DISTINCT organ) FILTER (WHERE resolved_at IS NULL))
+               FROM irae_events WHERE patient_id = $1 AND invalidated_at IS NULL HAVING count(*) FILTER (WHERE resolved_at IS NULL OR conduct = 'descontinuar') > 0) AS imunoterapia,
+            (SELECT jsonb_build_object('codigo', code, 'qtc', qtc_ms, 'classificacao', classification, 'liberado', released_at IS NOT NULL, 'data', ecg_on)
+               FROM qtc_ecgs WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY ecg_on DESC, recorded_at DESC LIMIT 1) AS qtc,
+            (SELECT jsonb_build_object('codigo', code, 'pjp', pjp_agent, 'hsv', hsv_agent, 'aderente', adherent, 'data', assessed_on)
+               FROM infection_prophylaxis_plans WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS profilaxia,
+            (SELECT jsonb_agg(jsonb_build_object('codigo', code, 'droga', drug, 'decisao', decision)) FROM desensitization_plans WHERE patient_id = $1 AND status = 'ativo') AS dessensibilizacao`, [patientId]);
+  const genetica = alertaGeneticoDe(pq.genetica);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
   if (p.birth_date) {
@@ -309,6 +338,8 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
     resposta_recist,
     marcadores_sericos,
     linfedema,
+    cardio_oncologia: pq.cardio, khorana: pq.khorana, gcsf: pq.gcsf, g8: pq.g8, hepatite_b: pq.hepatite_b, lise_tumoral: pq.lise_tumoral, protecao_ossea: pq.protecao_ossea,
+    imunoterapia: pq.imunoterapia, qtc: pq.qtc, profilaxia_infecciosa: pq.profilaxia, dessensibilizacao: pq.dessensibilizacao ?? [],
     riscos: { morse: riscos.morse ? { pontos: riscos.morse.pontos, risco: riscos.morse.risco, em: riscos.morse.em } : null,
               braden: riscos.braden ? { pontos: riscos.braden.pontos, risco: riscos.braden.risco, em: riscos.braden.em } : null, alertas: riscos.alertas },
     laboratorio: lab,
@@ -419,6 +450,46 @@ const TIMELINE_SQL = `
       FROM fertility_counselings fc WHERE fc.patient_id = $1    UNION ALL
     SELECT sp.issued_at, 'sobrevivencia', 'Plano de sobrevivência · ' || sp.diagnosis || ' · fim do tratamento em ' || to_char(sp.treatment_end_on, 'DD/MM/YYYY'), sp.code, sp.status,
            CASE WHEN sp.replaced_by IS NOT NULL THEN 'Substituído por ' || sp.replaced_by END FROM survivorship_plans sp WHERE sp.patient_id = $1    UNION ALL
+    SELECT ce.recorded_at, 'cardio', 'FEVE ' || replace(ce.lvef::text, '.', ',') || '% em ' || to_char(ce.exam_date, 'DD/MM/YYYY')
+             || coalesce(' (queda de ' || replace(ce.drop_points::text, '.', ',') || ' pontos)', ' (base)'), cc.code,
+           CASE WHEN ce.invalidated_at IS NOT NULL THEN 'invalidado' ELSE ce.classification END, ce.invalidate_reason
+      FROM cardio_onc_echos ce JOIN cardio_onc_cases cc ON cc.id = ce.case_id WHERE ce.patient_id = $1    UNION ALL
+    SELECT ka.recorded_at, 'khorana', 'Khorana ' || ka.score || ' (' || ka.risk || ')' || coalesce(' · ' || replace(ka.decision, '_', ' '), '') || coalesce(' · ' || ka.anticoagulant, ''),
+           ka.code, CASE WHEN ka.invalidated_at IS NOT NULL THEN 'invalidada' ELSE ka.risk END, ka.invalidate_reason FROM khorana_assessments ka WHERE ka.patient_id = $1    UNION ALL
+    SELECT ga.recorded_at, 'gcsf', 'G-CSF · ' || gt.code || ' (risco ' || ga.fn_risk || '): ' || CASE WHEN ga.indicated THEN 'indicado' ELSE 'não indicado' END
+             || coalesce(' · ' || replace(ga.decision, '_', ' '), '') || coalesce(' · ' || ga.agent, ''), ga.code,
+           CASE WHEN ga.invalidated_at IS NOT NULL THEN 'invalidada' ELSE coalesce(ga.decision, 'avaliada') END, ga.invalidate_reason
+      FROM gcsf_assessments ga JOIN therapy_protocols gt ON gt.id = ga.protocol_id WHERE ga.patient_id = $1    UNION ALL
+    SELECT hb.recorded_at, 'hepatite_b', 'Hepatite B: ' || replace(hb.category, '_', ' ') || ' · indicação ' || hb.indication || coalesce(' · ' || hb.decision, '')
+             || coalesce(' (' || hb.antiviral || ')', ''), hb.code, CASE WHEN hb.invalidated_at IS NOT NULL THEN 'invalidada' ELSE hb.category END, hb.invalidate_reason
+      FROM hbv_screenings hb WHERE hb.patient_id = $1    UNION ALL
+    SELECT ta.recorded_at, 'lise_tumoral', 'Lise tumoral: risco ' || ta.risk || CASE WHEN ta.lab_tls THEN ' · SLT laboratorial' ELSE '' END
+             || coalesce(' · ' || array_to_string(ta.plan, ', '), ''), ta.code, CASE WHEN ta.invalidated_at IS NOT NULL THEN 'invalidada' ELSE ta.risk END, ta.invalidate_reason
+      FROM tls_assessments ta WHERE ta.patient_id = $1    UNION ALL
+    SELECT ap.recorded_at, 'antiemetico', 'Antiemético · ' || apt.code || ' (risco ' || ap.emetogenic_risk || ')' || CASE WHEN ap.adherent THEN '' ELSE ' · fora da diretriz' END,
+           ap.code, CASE WHEN ap.invalidated_at IS NOT NULL THEN 'invalidado' WHEN ap.adherent THEN 'aderente' ELSE 'justificado' END, coalesce(ap.invalidate_reason, ap.justification)
+      FROM antiemetic_plans ap JOIN therapy_protocols apt ON apt.id = ap.protocol_id WHERE ap.patient_id = $1    UNION ALL
+    SELECT bd.recorded_at, 'protecao_ossea', replace(bc.agent, '_', ' ') || ' ' || bd.dose || ' em ' || to_char(bd.given_on, 'DD/MM/YYYY') || ' · Ca ' || replace(bd.corrected_calcium::text, '.', ','),
+           bc.code, CASE WHEN bd.invalidated_at IS NOT NULL THEN 'invalidada' ELSE 'aplicada' END, bd.invalidate_reason
+      FROM bone_agent_doses bd JOIN bone_agent_courses bc ON bc.id = bd.course_id WHERE bd.patient_id = $1    UNION ALL
+    SELECT ie.recorded_at, 'imunoterapia', 'irAE: ' || ie.organ || ' grau ' || ie.grade || ' · ' || replace(ie.conduct, '_', ' ')
+             || coalesce(' · resolvido em ' || to_char(ie.resolved_on, 'DD/MM/YYYY'), ''), ie.code,
+           CASE WHEN ie.invalidated_at IS NOT NULL THEN 'invalidado' WHEN ie.resolved_at IS NOT NULL THEN 'resolvido' ELSE ie.conduct END, coalesce(ie.invalidate_reason, ie.conduct_reason)
+      FROM irae_events ie WHERE ie.patient_id = $1    UNION ALL
+    SELECT qe.recorded_at, 'qtc', 'ECG: QTc ' || qe.qtc_ms || ' ms (FC ' || qe.heart_rate || ')' || coalesce(' · variação ' || qe.delta_ms || ' ms', ' · base'), qe.code,
+           CASE WHEN qe.invalidated_at IS NOT NULL THEN 'invalidado' ELSE qe.classification END, coalesce(qe.invalidate_reason, qe.release_reason)
+      FROM qtc_ecgs qe WHERE qe.patient_id = $1    UNION ALL
+    SELECT pf.recorded_at, 'profilaxia_infecciosa', 'Profilaxia: ' || coalesce(pf.pjp_agent, 'sem PJP') || ' · ' || coalesce(pf.hsv_agent, 'sem antiviral'), pf.code,
+           CASE WHEN pf.invalidated_at IS NOT NULL THEN 'invalidada' WHEN pf.adherent THEN 'aderente' ELSE 'justificada' END, coalesce(pf.invalidate_reason, pf.justification)
+      FROM infection_prophylaxis_plans pf WHERE pf.patient_id = $1    UNION ALL
+    SELECT ds.recorded_at, 'dessensibilizacao', 'Dessensibilização de ' || dp.drug || ': ' || ds.steps_completed || ' de 12 passos'
+             || coalesce(' · reação grau ' || ds.reaction_grade || ' no passo ' || ds.reaction_step, ''), dp.code,
+           CASE WHEN ds.invalidated_at IS NOT NULL THEN 'invalidada' ELSE ds.outcome END, ds.invalidate_reason
+      FROM desensitization_sessions ds JOIN desensitization_plans dp ON dp.id = ds.plan_id WHERE ds.patient_id = $1    UNION ALL
+    SELECT g8.recorded_at, 'g8', 'G8 = ' || replace(trim(trailing '.' FROM trim(trailing '0' FROM g8.score::text)), '.', ',') || ' (' || g8.age || ' anos)'
+             || coalesce(' · AGA: ' || replace(g8.cga_conclusion, '_', ' '), ''), g8.code,
+           CASE WHEN g8.invalidated_at IS NOT NULL THEN 'invalidada' WHEN g8.abnormal THEN 'alterado' ELSE 'normal' END, g8.invalidate_reason
+      FROM g8_assessments g8 WHERE g8.patient_id = $1    UNION ALL
     SELECT lm.recorded_at, 'linfedema', 'Perimetria (' || lc.side || ') em ' || to_char(lm.measured_on, 'DD/MM/YYYY') || ': diferença de ' || replace(lm.diff_pct::text, '.', ',') || '%'
              || coalesce(', RVC ' || replace(lm.rvc_pct::text, '.', ',') || '%', '') || coalesce(' · ISL ' || lm.isl_stage, ''), lc.code,
            CASE WHEN lm.invalidated_at IS NOT NULL THEN 'invalidada' ELSE lm.classification END, lm.invalidate_reason

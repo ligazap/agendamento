@@ -2,11 +2,14 @@ import type { Db } from '../db.js';
 
 export type EventType =
   | 'appointment.created' | 'appointment.preparo' | 'appointment.confirmed' | 'appointment.cancelled'
-  | 'appointment.rescheduled' | 'appointment.no_show' | 'appointment.completed' | 'appointment.reminder'
+  | 'appointment.rescheduled' | 'appointment.no_show' | 'appointment.completed' | 'appointment.reminder' | 'appointment.same_day_reminder' | 'appointment.release_warning' | 'waitlist.slot_offered' | 'appointment.family_booked' | 'booking.invitation' | 'appointment.earlier_slot_offered' | 'appointment.transferred' | 'standby.slot_available' | 'professional.daily_agenda'
   | 'appointment.pharma_validated' | 'appointment.authorization_updated' | 'waitlist.slot_available'
   | 'waitlist.added' | 'inventory.low_stock' | 'report.ready' | 'billing.reminder'
   | 'appointment.telehealth' | 'patient.portal' | 'document.signature_requested'
-  | 'quote.sent' | 'follow_up.due' | 'screening.invitation';
+  | 'quote.sent' | 'follow_up.due' | 'screening.invitation' | 'appointment.delayed' | 'group_session.notice'
+  | 'fit_in_request.declined' | 'patient.deceased' | 'walk_in.booked'
+  | 'appointment.aftercare' | 'patient.reactivation' | 'task_force.invitation'
+  | 'appointment.authorization_requested';
 
 /**
  * Transactional outbox: o evento é gravado na MESMA transação da mudança de estado.

@@ -9,7 +9,11 @@
 </head>
 <body>
   <!-- Login por API Key (papéis: recepcao, farmacia, faturamento, admin) -->
-  <section id="login" class="login">
+  <!-- Ao recarregar com a sessão desta aba: confere a sessão sem piscar a tela de login -->
+  <section id="booting" class="login">
+    <div class="card login-card"><h1>LigaSystem</h1><p class="muted" id="bootMsg">Carregando…</p></div>
+  </section>
+  <section id="login" class="login" hidden>
     <form id="loginForm" class="card login-card">
       <h1>LigaSystem</h1>
       <p class="muted">Central de Agendamento Oncológico Integrado</p>
@@ -90,6 +94,67 @@
         <button data-tab="chamada">Chamada</button>
         <button data-tab="sintomas">Sintomas</button>
         <button data-tab="faltosos">Faltosos</button>
+        <button data-tab="confirmacao">Confirmação ativa</button>
+        <button data-tab="remarcacao">Remarcação em lote</button>
+        <button data-tab="transporte">Transporte</button>
+        <button data-tab="ciclos">Ciclos de QT</button>
+        <button data-tab="filacirurgica">Fila cirúrgica</button>
+        <button data-tab="series">Sessões recorrentes</button>
+        <button data-tab="cotas">Cotas de vagas</button>
+        <button data-tab="overbooking">Overbooking</button>
+        <button data-tab="grupos">Grupos</button>
+        <button data-tab="atrasos">Atrasos</button>
+        <button data-tab="acesso">Acesso à agenda</button>
+        <button data-tab="preferencias">Preferências</button>
+        <button data-tab="pedidosencaixe">Pedidos de encaixe</button>
+        <button data-tab="substituicao">Substituição</button>
+        <button data-tab="reservas">Reservas de vaga</button>
+        <button data-tab="calendario">Calendário do profissional</button>
+        <button data-tab="interconsulta">Interconsulta</button>
+        <button data-tab="mapaocupacao">Mapa de ocupação</button>
+        <button data-tab="regrasretorno">Regras de retorno</button>
+        <button data-tab="politicafaltas">Política de faltas</button>
+        <button data-tab="prerequisitos">Pré-requisitos</button>
+        <button data-tab="acessibilidade">Acessibilidade</button>
+        <button data-tab="janelaagenda">Janela de agendamento</button>
+        <button data-tab="motivoscancel">Motivos de cancelamento</button>
+        <button data-tab="remarcacoes">Limite de remarcações</button>
+        <button data-tab="responsaveis">Responsáveis</button>
+        <button data-tab="consultaresultado">Consulta de resultado</button>
+        <button data-tab="precheckin">Pré-check-in</button>
+        <button data-tab="intervalos">Intervalo entre exames</button>
+        <button data-tab="sessoes">Sessões autorizadas</button>
+        <button data-tab="documentos">Documentos exigidos</button>
+        <button data-tab="obitos">Registro de óbito</button>
+        <button data-tab="vagasprotegidas">Vagas protegidas</button>
+        <button data-tab="semhora">Sem hora marcada</button>
+        <button data-tab="taxas">Taxa de falta</button>
+        <button data-tab="posprocedimento">Orientações pós-procedimento</button>
+        <button data-tab="limitediario">Limite diário</button>
+        <button data-tab="reativacao">Reativação de pacientes</button>
+        <button data-tab="pontualidade">Pontualidade</button>
+        <button data-tab="duplicidade">Duplicidade</button>
+        <button data-tab="restricoes">Restrição de idade e sexo</button>
+        <button data-tab="mutirao">Mutirão</button>
+          <button data-tab="checkout">Check-out</button>
+          <button data-tab="janelaenvio">Janela de envio</button>
+          <button data-tab="autprevia">Autorização prévia</button>
+          <button data-tab="avisosagenda">Avisos da agenda</button>
+          <button data-tab="distribuicao">Distribuição equilibrada</button>
+          <button data-tab="limitefuturo">Limite de marcações</button>
+          <button data-tab="lembretedia">Lembrete do dia</button>
+          <button data-tab="prazocancel">Prazo para cancelar</button>
+          <button data-tab="liberacaoauto">Liberação automática</button>
+          <button data-tab="filavirtual">Fila virtual</button>
+          <button data-tab="demanda">Previsão de demanda</button>
+          <button data-tab="ofertacascata">Oferta em cascata</button>
+          <button data-tab="familia">Agendamento em família</button>
+          <button data-tab="convites">Convites para marcar</button>
+          <button data-tab="bloqueiodebito">Bloqueio por débito</button>
+          <button data-tab="antecipacao">Antecipação de consulta</button>
+          <button data-tab="cedervaga">Ceder a vaga</button>
+          <button data-tab="sobreaviso">Sobreaviso do dia</button>
+          <button data-tab="agendaprof">Agenda do profissional</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -112,6 +177,18 @@
         <button data-tab="manipulacao">Manipulação de QT</button>
         <button data-tab="marcadores">Marcadores séricos</button>
         <button data-tab="linfedema">Linfedema</button>
+        <button data-tab="cardio">Cardio-oncologia</button>
+        <button data-tab="khorana">Risco de trombose</button>
+        <button data-tab="gcsf">G-CSF</button>
+        <button data-tab="g8">Triagem G8</button>
+        <button data-tab="hepatiteb">Hepatite B</button>
+        <button data-tab="lise">Lise tumoral</button>
+        <button data-tab="antiemese">Antiemético</button>
+        <button data-tab="ossea">Proteção óssea</button>
+        <button data-tab="irae">Imunoterapia (irAE)</button>
+        <button data-tab="qtc">QTc</button>
+        <button data-tab="profilaxia">Profilaxia infecciosa</button>
+        <button data-tab="dessens">Dessensibilização</button>
         <button data-tab="preconsulta">Pré-consulta</button>
         <button data-tab="bloqueios">Bloqueios</button>
         <button data-tab="pa">Pronto-atendimento</button>
@@ -1884,6 +1961,850 @@
         <div id="lfList"></div>
       </section>
 
+      <section id="tab-cardio" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cdBusca" placeholder="Prontuário">
+          <button id="cdVer">Ver paciente</button>
+          <button id="cdRefresh">Atualizar</button>
+          <button id="cdNovo" class="primary">Novo caso</button>
+        </div>
+        <p class="muted small">Vigilância da FEVE com antraciclina e anti-HER2: o primeiro ecocardiograma é a base; queda ≥ 10 pontos ou FEVE &lt; 50% é alerta, e as duas juntas (ou FEVE &lt; 40% ou sintomas) é disfunção. Com anti-HER2, alerta ou disfunção suspende o anti-HER2 e bloqueia a prescrição até a liberação médica. Eco atrasado vira alerta.</p>
+        <div id="cdResumo" class="ld-resumo"></div>
+        <div id="cdDetalhe"></div>
+        <h3>Casos ativos</h3>
+        <div id="cdList"></div>
+      </section>
+
+      <section id="tab-khorana" class="tab" hidden>
+        <div class="toolbar">
+          <input id="khBusca" placeholder="Prontuário">
+          <button id="khVer">Ver paciente</button>
+          <button id="khRefresh">Atualizar</button>
+          <button id="khNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Escore de Khorana antes da quimioterapia: sítio do tumor, plaquetas, hemoglobina (ou eritropoetina), leucócitos e IMC; os exames vêm do laboratório quando não informados. Escore ≥ 2 sugere profilaxia de trombose e pede o registro da decisão, que aparece na prescrição de QT.</p>
+        <div id="khResumo" class="ld-resumo"></div>
+        <div id="khDetalhe"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="khList"></div>
+      </section>
+
+      <section id="tab-gcsf" class="tab" hidden>
+        <div class="toolbar">
+          <input id="gfBusca" placeholder="Prontuário">
+          <button id="gfVer">Ver paciente</button>
+          <button id="gfRefresh">Atualizar</button>
+          <button id="gfNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Profilaxia primária com G-CSF: a farmácia define o risco de neutropenia febril de cada protocolo; o risco alto, ou intermediário com um fator do paciente, indica filgrastim ou pegfilgrastim. A prescrição de QT avisa o protocolo sem avaliação e a indicação sem decisão.</p>
+        <div id="gfResumo" class="ld-resumo"></div>
+        <div id="gfDetalhe"></div>
+        <h3>Protocolos</h3>
+        <div id="gfProtList"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="gfList"></div>
+      </section>
+
+      <section id="tab-g8" class="tab" hidden>
+        <div class="toolbar">
+          <input id="geBusca" placeholder="Prontuário">
+          <button id="geVer">Ver paciente</button>
+          <button id="geRefresh">Atualizar</button>
+          <button id="geNovo" class="primary">Nova triagem</button>
+        </div>
+        <p class="muted small">Triagem geriátrica G8 para pacientes com 70 anos ou mais antes da quimioterapia (0 a 17 pontos). G8 ≤ 14 indica a avaliação geriátrica ampla (AGA); o encaminhamento e a conclusão ficam registrados e aparecem na prescrição de QT.</p>
+        <div id="geResumo" class="ld-resumo"></div>
+        <div id="geDetalhe"></div>
+        <h3>Triagens recentes</h3>
+        <div id="geList"></div>
+      </section>
+
+      <section id="tab-hepatiteb" class="tab" hidden>
+        <div class="toolbar">
+          <input id="hbBusca" placeholder="Prontuário">
+          <button id="hbVer">Ver paciente</button>
+          <button id="hbRefresh">Atualizar</button>
+          <button id="hbNovo" class="primary">Nova triagem</button>
+        </div>
+        <p class="muted small">Triagem de hepatite B antes da quimioterapia e da imunossupressão: HBsAg, anti-HBc e anti-HBs com o risco de reativação da terapia. HBsAg reagente, ou anti-HBc reagente com anti-CD20, indica profilaxia antiviral; anti-HBc reagente nas outras terapias, monitoramento; suscetível, vacinação. Anti-CD20 sem triagem bloqueia a prescrição de QT.</p>
+        <div id="hbResumo" class="ld-resumo"></div>
+        <div id="hbDetalhe"></div>
+        <h3>Triagens recentes</h3>
+        <div id="hbList"></div>
+      </section>
+
+      <section id="tab-lise" class="tab" hidden>
+        <div class="toolbar">
+          <input id="slBusca" placeholder="Prontuário">
+          <button id="slVer">Ver paciente</button>
+          <button id="slRefresh">Atualizar</button>
+          <button id="slNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Risco de síndrome de lise tumoral pela doença, LDH, leucócitos, massa volumosa e rim, com os critérios laboratoriais de Cairo-Bishop. Risco intermediário recomenda alopurinol; alto, rasburicase (alopurinol na deficiência de G6PD). O plano fica registrado e aparece na prescrição de QT.</p>
+        <div id="slResumo" class="ld-resumo"></div>
+        <div id="slDetalhe"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="slList"></div>
+      </section>
+
+      <section id="tab-antiemese" class="tab" hidden>
+        <div class="toolbar">
+          <input id="aeBusca" placeholder="Prontuário">
+          <button id="aeVer">Ver paciente</button>
+          <button id="aeRefresh">Atualizar</button>
+          <button id="aeNovo" class="primary">Novo esquema</button>
+        </div>
+        <p class="muted small">Risco emetogênico de cada protocolo (farmácia) e o esquema antiemético do paciente comparado com a MASCC/ESMO. Fora da diretriz, com justificativa. A prescrição de QT avisa o protocolo de risco alto ou moderado sem esquema.</p>
+        <div id="aeResumo" class="ld-resumo"></div>
+        <div id="aeDetalhe"></div>
+        <h3>Protocolos</h3>
+        <div id="aeProtList"></div>
+        <h3>Esquemas recentes</h3>
+        <div id="aeList"></div>
+      </section>
+
+      <section id="tab-ossea" class="tab" hidden>
+        <div class="toolbar">
+          <input id="osBusca" placeholder="Prontuário">
+          <button id="osVer">Ver paciente</button>
+          <button id="osRefresh">Atualizar</button>
+          <button id="osNovo" class="primary">Novo curso</button>
+        </div>
+        <p class="muted small">Ácido zoledrônico, pamidronato e denosumabe: avaliação odontológica antes de começar, dose pelo clearance, cálcio corrigido e vitamina D. Hipocalcemia ou sintoma na mandíbula bloqueiam a dose; suspeita de osteonecrose suspende o curso.</p>
+        <div id="osResumo" class="ld-resumo"></div>
+        <div id="osDetalhe"></div>
+        <h3>Cursos abertos</h3>
+        <div id="osList"></div>
+      </section>
+
+      <section id="tab-irae" class="tab" hidden>
+        <div class="toolbar">
+          <input id="iaBusca" placeholder="Prontuário">
+          <button id="iaVer">Ver paciente</button>
+          <button id="iaRefresh">Atualizar</button>
+          <button id="iaNovo" class="primary">Novo evento</button>
+        </div>
+        <p class="muted small">Eventos adversos imunomediados de anti-PD-1, anti-PD-L1 e anti-CTLA-4 por órgão e grau CTCAE, com a conduta recomendada pela ASCO: manter, suspender com corticoide, descontinuar de vez ou reposição hormonal. Evento suspenso sem resolução para grau ≤ 1, ou imunoterapia descontinuada, bloqueia o inibidor de checkpoint na prescrição de QT.</p>
+        <div id="iaResumo" class="ld-resumo"></div>
+        <div id="iaDetalhe"></div>
+        <h3>Eventos abertos e recentes</h3>
+        <div id="iaList"></div>
+      </section>
+
+      <section id="tab-qtc" class="tab" hidden>
+        <div class="toolbar">
+          <input id="ekBusca" placeholder="Prontuário">
+          <button id="ekVer">Ver paciente</button>
+          <button id="ekRefresh">Atualizar</button>
+          <button id="ekNovo" class="primary">Novo ECG</button>
+        </div>
+        <p class="muted small">ECG com QTc de Fridericia e a variação sobre o primeiro ECG do paciente. Crítico: acima de 500 ms ou aumento acima de 60 ms. Ribociclibe, trióxido de arsênio, vandetanibe e as outras drogas que prolongam o QT ficam bloqueadas na prescrição de QT com QTc crítico até a liberação médica; sem ECG nos últimos 30 dias, a prescrição avisa.</p>
+        <div id="ekResumo" class="ld-resumo"></div>
+        <div id="ekDetalhe"></div>
+        <h3>Último ECG de cada paciente</h3>
+        <div id="ekList"></div>
+      </section>
+
+      <section id="tab-profilaxia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="piBusca" placeholder="Prontuário">
+          <button id="piVer">Ver paciente</button>
+          <button id="piRefresh">Atualizar</button>
+          <button id="piNovo" class="primary">Nova avaliação</button>
+        </div>
+        <p class="muted small">Profilaxia de pneumocistose (SMX-TMP) e de herpes (aciclovir) pelos fatores de risco: corticoide prolongado, análogo de purina, bendamustina, inibidor de proteassoma, alemtuzumabe, temozolomida com radioterapia, idelalisibe, LLA, TMO ou CAR-T. Sem a profilaxia indicada, com justificativa. A prescrição de QT avisa a droga de risco sem avaliação.</p>
+        <div id="piResumo" class="ld-resumo"></div>
+        <div id="piDetalhe"></div>
+        <h3>Avaliações recentes</h3>
+        <div id="piList"></div>
+      </section>
+
+      <section id="tab-dessens" class="tab" hidden>
+        <div class="toolbar">
+          <input id="dzBusca" placeholder="Prontuário">
+          <button id="dzVer">Ver paciente</button>
+          <button id="dzRefresh">Atualizar</button>
+          <button id="dzNovo" class="primary">Novo plano</button>
+        </div>
+        <p class="muted small">Dessensibilização após reação de hipersensibilidade a platina, taxano e outras drogas: protocolo de 12 passos em 3 bolsas (1:100, 1:10 e 1:1) com a dose de cada passo, e o registro de cada sessão. Reação cutânea grave contraindica a reexposição e bloqueia a droga na prescrição de QT.</p>
+        <div id="dzResumo" class="ld-resumo"></div>
+        <div id="dzDetalhe"></div>
+        <h3>Planos ativos</h3>
+        <div id="dzList"></div>
+      </section>
+
+      <section id="tab-ciclos" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cyBusca" placeholder="Prontuário">
+          <button id="cyVer">Ver paciente</button>
+          <button id="cyRefresh">Atualizar</button>
+          <button id="cyNovo" class="primary">Novo plano</button>
+        </div>
+        <p class="muted small">Plano de ciclos de quimioterapia: a farmácia define o intervalo do ciclo e os dias de aplicação de cada protocolo (D1, D8...); a recepção agenda todos os ciclos de uma vez, na poltrona e no horário mais próximos do preferido. Adiar um ciclo leva os seguintes junto; encerrar cancela as aplicações futuras.</p>
+        <div id="cyResumo" class="ld-resumo"></div>
+        <div id="cyDetalhe"></div>
+        <h3>Planos ativos</h3>
+        <div id="cyList"></div>
+        <h3>Ciclo dos protocolos</h3>
+        <div id="cyProt"></div>
+      </section>
+
+      <section id="tab-remarcacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="rlRefresh">Atualizar</button>
+          <button id="rlNovo" class="primary">Novo lote</button>
+        </div>
+        <p class="muted small">Remarcação em lote: a partir de bloqueios de agenda, da ausência de um profissional ou de uma lista de agendamentos, o sistema propõe um novo horário para cada um, sem conflito entre eles. A recepção revisa, ignora o que não quiser e confirma; cada paciente recebe o aviso de remarcação.</p>
+        <div id="rlResumo" class="ld-resumo"></div>
+        <div id="rlDetalhe"></div>
+        <h3>Lotes</h3>
+        <div id="rlList"></div>
+      </section>
+
+      <section id="tab-confirmacao" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Próximos <select id="cnDias"><option value="1">1 dia</option><option value="2" selected>2 dias</option><option value="3">3 dias</option><option value="7">7 dias</option></select></label>
+          <button id="cnRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Confirmação ativa por telefone: os agendamentos dos próximos dias em ordem de risco de falta (faltas nos últimos 12 meses, primeira consulta, marcado com muita antecedência, não confirmado, ligação sem contato). Consulta de risco alto não confirmada sugere um encaixe no horário.</p>
+        <div id="cnResumo" class="ld-resumo"></div>
+        <div id="cnList"></div>
+      </section>
+
+      <section id="tab-transporte" class="tab" hidden>
+        <div class="toolbar">
+          <input id="tvBusca" placeholder="Prontuário">
+          <button id="tvVer">Ver paciente</button>
+          <input id="tvDe" type="date"> <input id="tvAte" type="date">
+          <button id="tvRefresh">Atualizar</button>
+          <button id="tvNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Transporte do paciente (TFD, ambulância, van da prefeitura, carro do hospital) ligado ao agendamento: embarque, volta, acompanhante e mobilidade. Se o agendamento for cancelado, remarcado ou tiver falta, o pedido entra em revisão para ser transferido ou cancelado.</p>
+        <div id="tvResumo" class="ld-resumo"></div>
+        <div id="tvDetalhe"></div>
+        <h3>Pedidos</h3>
+        <div id="tvList"></div>
+      </section>
+
+      <section id="tab-filacirurgica" class="tab" hidden>
+        <div class="toolbar">
+          <input id="fqBusca" placeholder="Prontuário">
+          <button id="fqVer">Ver paciente</button>
+          <button id="fqRefresh">Atualizar</button>
+          <button id="fqNovo" class="primary">Incluir na fila</button>
+        </div>
+        <p class="muted small">Fila cirúrgica: a indicação com prioridade clínica e prazo-alvo, as pendências pré-operatórias (exames, risco cirúrgico, autorização, consentimento) e o agendamento no mapa cirúrgico pela fila. Só agenda com as pendências resolvidas; cancelamento ou falta devolve para "a reagendar".</p>
+        <div id="fqResumo" class="ld-resumo"></div>
+        <div id="fqDetalhe"></div>
+        <h3>Fila</h3>
+        <div id="fqList"></div>
+      </section>
+
+      <section id="tab-series" class="tab" hidden>
+        <div class="toolbar">
+          <input id="srBusca" placeholder="Prontuário">
+          <button id="srVer">Ver paciente</button>
+          <button id="srRefresh">Atualizar</button>
+          <button id="srNovo" class="primary">Nova série</button>
+        </div>
+        <p class="muted small">Sessões recorrentes (psico-oncologia, nutrição, fisioterapia, curativo): N sessões nos dias da semana escolhidos, no horário mais perto do preferido. Alterar os dias ou o horário remarca as sessões futuras; encerrar cancela as futuras.</p>
+        <div id="srResumo" class="ld-resumo"></div>
+        <div id="srDetalhe"></div>
+        <h3>Séries ativas</h3>
+        <div id="srList"></div>
+      </section>
+
+      <section id="tab-cotas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="sqRefresh">Atualizar</button>
+          <button id="sqNovo" class="primary">Nova cota</button>
+        </div>
+        <p class="muted small">Cotas de vagas: parte da agenda de consultas de um profissional reservada para um convênio, o SUS, o particular ou a primeira consulta. A busca de horários e o agendamento respeitam a reserva; a sobra é liberada alguns dias antes da data. O encaixe não ocupa vaga.</p>
+        <div id="sqResumo" class="ld-resumo"></div>
+        <div id="sqList"></div>
+      </section>
+
+      <section id="tab-overbooking" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Dia <input id="obDia" type="date"></label>
+          <button id="obRefresh">Atualizar</button>
+          <button id="obRegra" class="primary">Nova regra</button>
+        </div>
+        <p class="muted small">Overbooking controlado: um encaixe extra no horário de uma consulta não confirmada com alto risco de falta, só para profissionais com muitas faltas e até o limite por turno. O histórico mostra se a vaga foi aproveitada ou se houve sobrecarga.</p>
+        <div id="obResumo" class="ld-resumo"></div>
+        <div id="obList"></div>
+        <h3>Últimos 30 dias</h3>
+        <div id="obHist"></div>
+      </section>
+
+      <section id="tab-grupos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="gsRefresh">Atualizar</button>
+          <button id="gsNovo" class="primary">Nova sessão</button>
+        </div>
+        <p class="muted small">Atendimento em grupo: educação pré-quimioterapia, grupo de apoio, reabilitação. A sessão reserva o profissional e a sala na agenda; com a turma completa, a inscrição vai para a lista de espera, promovida quando alguém sai. Avisos pelo WhatsApp.</p>
+        <div id="gsResumo" class="ld-resumo"></div>
+        <div id="gsDetalhe"></div>
+        <div id="gsList"></div>
+      </section>
+
+      <section id="tab-atrasos" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Dia <input id="dlDia" type="date"></label>
+          <button id="dlRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Atraso do profissional: os pacientes ainda não atendidos do dia recebem o aviso pelo WhatsApp com a nova previsão. A coluna Recepção mostra a espera desde a chegada (senha do painel de chamada).</p>
+        <div id="dlResumo" class="ld-resumo"></div>
+        <div id="dlList"></div>
+      </section>
+
+      <section id="tab-acesso" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Semanas <select id="axSemanas"><option>4</option><option>8</option><option>12</option></select></label>
+          <button id="axRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Acesso à agenda de consultas: dias até a terceira vaga livre de cada profissional (a primeira e a segunda costumam ser sobras de cancelamento), ocupação da grade, faltas, cancelamentos com menos de 24 h, antecedência e espera na recepção.</p>
+        <div id="axResumo" class="ld-resumo"></div>
+        <h3>Por semana</h3>
+        <div id="axSem"></div>
+        <h3>Por profissional</h3>
+        <div id="axList"></div>
+      </section>
+
+      <section id="tab-preferencias" class="tab" hidden>
+        <div class="toolbar">
+          <input id="pfBusca" placeholder="Prontuário">
+          <button id="pfVer">Ver paciente</button>
+          <button id="pfEditar" class="primary" hidden>Editar preferências</button>
+        </div>
+        <p class="muted small">Dias, turno e profissional preferidos do paciente. A busca de horários e a remarcação em lote põem primeiro os horários preferidos; o bot usa o turno preferido na lista de espera.</p>
+        <div id="pfDetalhe"></div>
+      </section>
+
+      <section id="tab-pedidosencaixe" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Situação <select id="peStatus"><option value="pendente">Pendentes</option><option value="aprovado">Aprovados</option><option value="recusado">Recusados</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select></label>
+          <button id="peRefresh">Atualizar</button>
+          <button id="peNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Pedido de encaixe: a recepção ou o bot do WhatsApp pede, o médico responsável (perfil administrador) aprova com o horário ou recusa. Na aprovação o encaixe entra na agenda; na recusa o paciente recebe o aviso pelo WhatsApp.</p>
+        <div id="peResumo" class="ld-resumo"></div>
+        <div id="peList"></div>
+      </section>
+
+      <section id="tab-substituicao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="sbRefresh">Atualizar</button>
+          <button id="sbNovo" class="primary">Nova substituição</button>
+        </div>
+        <p class="muted small">Substituição de profissional: os agendamentos do período passam, no mesmo horário, para outro profissional da especialidade com grade livre naquele horário (ou o substituto indicado). Revise a proposta e aplique: cada paciente recebe o aviso da troca. O que ficar sem substituto pode seguir para a remarcação em lote.</p>
+        <div id="sbResumo" class="ld-resumo"></div>
+        <div id="sbDetalhe"></div>
+        <div id="sbList"></div>
+      </section>
+
+      <section id="tab-reservas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="rvRefresh">Atualizar</button>
+          <button id="rvNovo" class="primary">Reservar vaga</button>
+        </div>
+        <p class="muted small">Reserva temporária: o horário fica guardado por até 15 minutos enquanto o paciente confirma (convênio, transporte, acompanhante). Nesse tempo ele some da busca de horários e só o agendamento com a reserva o ocupa. Vencido o prazo, a vaga volta sozinha.</p>
+        <div id="rvResumo" class="ld-resumo"></div>
+        <h3>Ativas</h3>
+        <div id="rvAtivas"></div>
+        <h3>Últimas 24 horas</h3>
+        <div id="rvList"></div>
+      </section>
+
+      <section id="tab-calendario" class="tab" hidden>
+        <div class="toolbar">
+          <button id="clRefresh">Atualizar</button>
+          <button id="clNovo" class="primary">Novo link</button>
+        </div>
+        <p class="muted small">Calendário do profissional: link privado (iCal) para assinar a agenda no Google Agenda, no Outlook ou no celular. Mostra consultas, exames, sessões em grupo e bloqueios dos próximos 90 dias, sem nome de paciente. O link aparece uma única vez; revogue se vazar.</p>
+        <div id="clNovoLink"></div>
+        <div id="clList"></div>
+      </section>
+
+      <section id="tab-interconsulta" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Situação <select id="icStatus"><option value="abertas">Abertas</option><option value="respondida">Respondidas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select></label>
+          <button id="icRefresh">Atualizar</button>
+          <button id="icNovo" class="primary">Nova interconsulta</button>
+        </div>
+        <p class="muted small">Interconsulta: o médico assistente pede o parecer de outra especialidade (ambulatorial ou internado). Prazo pela prioridade: urgente 24 h, prioritária 72 h, rotina 7 dias. Pode virar uma consulta de parecer na agenda; a resposta do especialista é registrada uma vez. Diferente do encaminhamento, o paciente continua com o médico assistente.</p>
+        <div id="icResumo" class="ld-resumo"></div>
+        <div id="icList"></div>
+      </section>
+
+      <section id="tab-mapaocupacao" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Tipo <select id="moTipo"><option value="consulta">Consultas</option><option value="exame">Exames</option><option value="medicacao">Infusão</option></select></label>
+          <label class="small">Período <select id="moPeriodo"><option value="passado">Últimas semanas</option><option value="futuro">Próximas semanas</option></select></label>
+          <label class="small">Semanas <select id="moSemanas"><option>4</option><option>8</option><option>12</option></select></label>
+          <label class="small">Profissional <select id="moProf"><option value="">Todos</option></select></label>
+          <button id="moRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Mapa de ocupação: minutos agendados sobre os minutos de grade em cada dia da semana e hora. Nas últimas semanas conta o realizado (e as faltas à parte); nas próximas, o agendado, para ver onde ainda há vaga.</p>
+        <div id="moResumo" class="ld-resumo"></div>
+        <div id="moMapa"></div>
+        <div id="moDestaques"></div>
+        <h3>Por profissional</h3>
+        <div id="moList"></div>
+      </section>
+
+      <section id="tab-regrasretorno" class="tab" hidden>
+        <div class="toolbar">
+          <button id="rrRefresh">Atualizar</button>
+          <button id="rrNovo" class="primary">Nova regra</button>
+        </div>
+        <p class="muted small">Regras de retorno: por convênio (ou particular) e especialidade, o prazo em que a consulta de retorno não é cobrada. Agendada como Retorno dentro do prazo de uma consulta realizada, sai com valor zero e ligada à consulta de origem (um retorno sem cobrança por consulta). A regra da especialidade vale antes da geral do convênio.</p>
+        <div id="rrResumo" class="ld-resumo"></div>
+        <div id="rrList"></div>
+        <h3>Retornos sem cobrança (30 dias)</h3>
+        <div id="rrRetornos"></div>
+      </section>
+
+      <section id="tab-politicafaltas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xfRefresh">Atualizar</button>
+          <button id="xfDefinir" class="primary" data-admin>Definir política</button>
+          <button id="xfDesativar" data-admin>Desativar política</button>
+          <button id="xfConsultar">Consultar paciente</button>
+        </div>
+        <p class="muted small">Política de faltas: com N faltas em X dias, o bot do WhatsApp e o portal do paciente não marcam sozinhos; a recepção marca normalmente e pode liberar o paciente com um motivo (as faltas anteriores à liberação deixam de contar). A remarcação pelo bot continua livre.</p>
+        <div id="xfResumo" class="ld-resumo"></div>
+        <div id="xfPolitica"></div>
+        <h3>Pacientes bloqueados para o autoagendamento</h3>
+        <div id="xfList"></div>
+        <h3>Liberações (90 dias)</h3>
+        <div id="xfLib"></div>
+      </section>
+      <section id="tab-prerequisitos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xqRefresh">Atualizar</button>
+          <button id="xqNovo" class="primary" data-admin>Novo pré-requisito</button>
+          <button id="xqChecar">Checar paciente</button>
+        </div>
+        <p class="muted small">Pré-requisitos de agendamento: o procedimento exige outro, realizado ou marcado antes do horário, nos N dias anteriores. Avisar: a marcação segue com o aviso. Bloquear: o bot e o portal não marcam, e a equipe só marca com a dispensa justificada (fica na auditoria). Nas séries, o bloqueio vira aviso.</p>
+        <div id="xqResumo" class="ld-resumo"></div>
+        <div id="xqList"></div>
+      </section>
+      <section id="tab-acessibilidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="abData" type="date">
+          <button id="abRefresh">Atualizar</button>
+          <button id="abEditar" class="primary">Registrar necessidades</button>
+        </div>
+        <p class="muted small">Necessidades de acessibilidade do paciente (intérprete de Libras, cadeira de rodas, maca, acompanhante etc.). Aparecem na busca de horários e no agendamento; a lista do dia junta quem vem e precisa de preparo.</p>
+        <div id="abResumo" class="ld-resumo"></div>
+        <h3>Atendimentos do dia</h3>
+        <div id="abDia"></div>
+        <h3>Pacientes com necessidades registradas</h3>
+        <div id="abList"></div>
+      </section>
+      <section id="tab-janelaagenda" class="tab" hidden>
+        <div class="toolbar">
+          <button id="jwRefresh">Atualizar</button>
+          <button id="jwNovo" class="primary" data-admin>Nova janela</button>
+        </div>
+        <p class="muted small">Janela de agendamento: antecedência mínima (horas) e máxima (dias) por procedimento ou por tipo de atendimento, para todos os canais ou só para o bot e o portal. A regra do procedimento vale antes da regra do tipo; no canal automático fica a mais restritiva. O encaixe e as séries não seguem a janela.</p>
+        <div id="jwResumo" class="ld-resumo"></div>
+        <div id="jwList"></div>
+      </section>
+
+      <section id="tab-motivoscancel" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kcDe" type="date"> <input id="kcAte" type="date">
+          <button id="kcRefresh">Atualizar</button>
+          <button id="kcNovo" class="primary" data-admin>Novo motivo</button>
+          <button id="kcPadrao" data-admin>Carregar lista padrão</button>
+        </div>
+        <p class="muted small">Motivos de cancelamento: a lista padronizada escolhida no cancelamento (o texto livre continua). O relatório mostra os cancelamentos do período por motivo, categoria, canal e antecedência.</p>
+        <div id="kcResumo" class="ld-resumo"></div>
+        <div id="kcRel"></div>
+        <h3>Motivos</h3>
+        <div id="kcList"></div>
+      </section>
+      <section id="tab-remarcacoes" class="tab" hidden>
+        <div class="toolbar">
+          <button id="krRefresh">Atualizar</button>
+          <button id="krDefinir" class="primary" data-admin>Definir limite</button>
+          <button id="krDesativar" data-admin>Desativar limite</button>
+        </div>
+        <p class="muted small">Limite de remarcações: o bot e o portal remarcam um agendamento até N vezes (contam as remarcações feitas por esses canais na cadeia do agendamento). Depois, só a recepção remarca.</p>
+        <div id="krResumo" class="ld-resumo"></div>
+        <h3>Agendamentos futuros no limite</h3>
+        <div id="krList"></div>
+      </section>
+      <section id="tab-responsaveis" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kgBusca" placeholder="Prontuário do paciente">
+          <button id="kgVer">Ver paciente</button>
+          <button id="kgRefresh">Atualizar</button>
+          <button id="kgNovo" class="primary">Cadastrar responsável</button>
+        </div>
+        <p class="muted small">Responsável pelo paciente (menor, curatelado ou dependente): nome, parentesco e telefone. O bot reconhece o telefone do responsável, pede o CPF do paciente e aceita esse telefone para confirmar, cancelar ou remarcar. Os avisos do agendamento levam o responsável que recebe mensagens.</p>
+        <div id="kgResumo" class="ld-resumo"></div>
+        <div id="kgPaciente"></div>
+        <h3>Responsáveis ativos</h3>
+        <div id="kgList"></div>
+      </section>
+      <section id="tab-consultaresultado" class="tab" hidden>
+        <div class="toolbar">
+          <select id="kqSituacao"><option value="abertas">Abertas</option><option value="atrasadas">Atrasadas</option><option value="agendadas">Agendadas</option><option value="realizadas">Realizadas</option><option value="dispensadas">Dispensadas</option><option value="todas">Todas</option></select>
+          <input id="kqBusca" placeholder="Paciente ou prontuário">
+          <button id="kqRefresh">Atualizar</button>
+          <button id="kqRegra" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Consulta de resultado: a liberação do laudo abre a pendência da consulta para o resultado, com prazo pela regra do exame. Uma consulta marcada depois da liberação cumpre a pendência; cancelada ou com falta, ela volta. Achado crítico aparece primeiro.</p>
+        <div id="kqResumo" class="ld-resumo"></div>
+        <div id="kqList"></div>
+        <h3>Regras</h3>
+        <div id="kqRegras"></div>
+      </section>
+
+      <section id="tab-precheckin" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kpData" type="date">
+          <button id="kpRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Pré-check-in: nas 72 h antes do atendimento, o paciente (WhatsApp ou portal) confirma os dados, o convênio e os documentos; a recepção também pode fazer por telefone. O que não confere vira pendência para revisar antes da chegada. O pré-check-in também confirma a presença.</p>
+        <div id="kpResumo" class="ld-resumo"></div>
+        <div id="kpList"></div>
+      </section>
+      <section id="tab-intervalos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kiRefresh">Atualizar</button>
+          <button id="kiNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Intervalo mínimo entre exames: o paciente não faz um procedimento a menos de N horas do outro (ex.: TC com contraste e RM com gadolínio, 48 h), nos dois sentidos; com o mesmo procedimento nos dois lados, vale para a repetição. No modo bloquear, o bot e o portal não oferecem nem marcam o horário, e a equipe só marca com a dispensa justificada.</p>
+        <div id="kiResumo" class="ld-resumo"></div>
+        <div id="kiList"></div>
+      </section>
+      <section id="tab-sessoes" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ksSituacao"><option value="ativas">Ativas</option><option value="atencao">Esgotando ou vencendo</option><option value="todas">Todas</option></select>
+          <input id="ksBusca" placeholder="Paciente, prontuário ou guia">
+          <button id="ksRefresh">Atualizar</button>
+          <button id="ksNovo" class="primary">Nova guia</button>
+        </div>
+        <p class="muted small">Saldo de sessões autorizadas: a guia do convênio libera N sessões de um procedimento num período. Cada agendamento pelo convênio consome uma (cancelado, falta e remarcado devolvem) e já sai autorizado. Sem saldo ou fora da validade, o bot não marca e a equipe é avisada.</p>
+        <div id="ksResumo" class="ld-resumo"></div>
+        <div id="ksList"></div>
+      </section>
+      <section id="tab-documentos" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kdData" type="date">
+          <button id="kdRefresh">Atualizar</button>
+          <button id="kdNovo" data-admin>Novo documento</button>
+        </div>
+        <p class="muted small">Documentos exigidos: a lista por procedimento (obrigatórios e recomendados) vai na mensagem do agendamento. Na chegada, a recepção confere o que foi entregue; vale a última conferência.</p>
+        <div id="kdResumo" class="ld-resumo"></div>
+        <div id="kdList"></div>
+        <h3>Documentos por procedimento</h3>
+        <div id="kdDocs"></div>
+      </section>
+      <section id="tab-obitos" class="tab" hidden>
+        <div class="toolbar">
+          <select id="koSituacao"><option value="ativos">Ativos</option><option value="todos">Todos</option></select>
+          <input id="koBusca" placeholder="Paciente ou prontuário">
+          <button id="koRefresh">Atualizar</button>
+          <button id="koNovo" class="primary">Registrar óbito</button>
+        </div>
+        <p class="muted small">Registro de óbito: cancela a agenda futura (sem aviso ao paciente), a fila de espera, os retornos, as consultas de resultado e as reservas sem hora marcada; revoga o link do portal e avisa o LigaZap para parar as mensagens. O paciente sai da régua de cobrança e dos convites de rastreamento e não pode ser agendado. Só o administrador anula um registro feito por engano.</p>
+        <div id="koList"></div>
+      </section>
+      <section id="tab-vagasprotegidas" class="tab" hidden>
+        <div class="toolbar">
+          <select id="kvSituacao"><option value="ativas">Ativas</option><option value="todas">Todas</option></select>
+          <button id="kvRefresh">Atualizar</button>
+          <button id="kvNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Vagas protegidas: horários do profissional que o bot e o portal não oferecem (urgências, pacientes novos, retornos do próprio médico). A vaga volta para o canal automático N horas antes (0 = só a equipe marca). Na agenda, a equipe vê a vaga marcada com 🔒 e agenda normalmente.</p>
+        <div id="kvList"></div>
+      </section>
+      <section id="tab-semhora" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kwData" type="date">
+          <button id="kwRefresh">Atualizar</button>
+          <button id="kwNovo" class="primary">Nova reserva</button>
+          <button id="kwFechar">Fechar o dia</button>
+          <button id="kwServico" data-admin>Novo serviço</button>
+        </div>
+        <p class="muted small">Atendimento sem hora marcada: coleta, vacina, curativo e outros serviços por ordem de chegada. O paciente reserva o dia (WhatsApp, portal ou recepção) dentro do limite diário; na chegada recebe a senha. Ao fechar o dia, quem não veio vira falta.</p>
+        <div id="kwResumo"></div>
+        <div id="kwList"></div>
+      </section>
+      <section id="tab-taxas" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ktSituacao"><option value="pendentes">Pendentes</option><option value="todas">Todas</option></select>
+          <input id="ktBusca" placeholder="Paciente, prontuário ou protocolo">
+          <button id="ktRefresh">Atualizar</button>
+          <button id="ktNova" data-admin>Nova política</button>
+        </div>
+        <p class="muted small">Taxa de falta e cancelamento tardio: só no particular. A falta e o cancelamento a menos de N horas geram a taxa (motivos do hospital, clínicos e do convênio não geram); remarcar não gera. A taxa pendente conta como pendência financeira do paciente.</p>
+        <div id="ktResumo" class="ld-resumo"></div>
+        <div id="ktList"></div>
+        <h3>Políticas</h3>
+        <div id="ktPol"></div>
+      </section>
+      <section id="tab-posprocedimento" class="tab" hidden>
+        <div class="toolbar">
+          <button id="knRefresh">Atualizar</button>
+          <button id="knNovo" class="primary" data-admin>Nova orientação</button>
+          <button id="knReenviar">Reenviar por protocolo</button>
+        </div>
+        <p class="muted small">Orientações pós-procedimento: na baixa do atendimento (realizado), o paciente recebe pelo WhatsApp os cuidados do procedimento, os sinais de alerta e o contato, uma vez por atendimento. A recepção pode reenviar. Sem WhatsApp, entregue impresso.</p>
+        <div id="knList"></div>
+      </section>
+      <section id="tab-limitediario" class="tab" hidden>
+        <div class="toolbar">
+          <button id="klRefresh">Atualizar</button>
+          <button id="klNovo" class="primary" data-admin>Novo limite</button>
+        </div>
+        <p class="muted small">Limite diário por profissional: teto de atendimentos no dia, na manhã ou na tarde, além da grade. O bot e o portal não oferecem o turno cheio; a equipe vê o horário marcado e só agenda com justificativa. O encaixe não conta.</p>
+        <div id="klList"></div>
+      </section>
+      <section id="tab-reativacao" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Sem atendimento há <input id="kaMeses" type="number" min="3" max="60" value="12" style="width:4em"> meses</label>
+          <select id="kaEsp"><option value="">Todas as especialidades</option></select>
+          <button id="kaRefresh">Atualizar</button>
+          <button id="kaEnviar" class="primary">Enviar convites</button>
+        </div>
+        <p class="muted small">Reativação de pacientes sem retorno: quem não tem atendimento realizado há N meses e nada marcado recebe um convite pelo WhatsApp para agendar. Ficam de fora: óbito, sem WhatsApp, oposição LGPD a mensagens não essenciais e convite nos últimos 90 dias.</p>
+        <div id="kaResumo" class="ld-resumo"></div>
+        <div id="kaList"></div>
+        <h3>Convites dos últimos 90 dias</h3>
+        <div id="kaRes"></div>
+      </section>
+      <section id="tab-pontualidade" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kjDe" type="date"> <input id="kjAte" type="date">
+          <button id="kjRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Pontualidade e duração real: o início (em atendimento) e o fim (realizado) são gravados na baixa. Atraso no início por profissional (pontual = até 10 min) e duração real x prevista por procedimento, com a sugestão de ajuste da grade.</p>
+        <div id="kjResumo" class="ld-resumo"></div>
+        <h3>Profissionais</h3>
+        <div id="kjProf"></div>
+        <h3>Procedimentos</h3>
+        <div id="kjProc"></div>
+      </section>
+      <section id="tab-duplicidade" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kyRefresh">Atualizar</button>
+          <button id="kyNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Duplicidade por especialidade: o paciente que já tem consulta futura na mesma especialidade não ganha outra. O bot recusa e oferece remarcar a existente; a equipe só marca com justificativa. Com janela, só conta a consulta a até N dias da nova. O encaixe e as séries não contam.</p>
+        <div id="kyList"></div>
+      </section>
+      <section id="tab-restricoes" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kzRefresh">Atualizar</button>
+          <button id="kzNovo" class="primary" data-admin>Nova restrição</button>
+          <button id="kzSexo">Informar sexo do paciente</button>
+        </div>
+        <p class="muted small">Restrição de idade e sexo: faixa etária (anos completos na data do atendimento) e sexo aceitos por procedimento ou profissional. O bot não marca fora da regra e pede o dado que faltar; a equipe só marca com justificativa.</p>
+        <div id="kzList"></div>
+      </section>
+      <section id="tab-mutirao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kmRefresh">Atualizar</button>
+          <button id="kmNovo" class="primary" data-admin>Novo mutirão</button>
+        </div>
+        <p class="muted small">Mutirão de atendimento: abre uma grade de um dia só para o procedimento (entra na busca do bot, do portal e da equipe) e convoca em lote, pelo WhatsApp, quem espera esse procedimento na lista de espera, por prioridade, até as vagas livres. A adesão mostra quantos convidados marcaram.</p>
+        <div id="kmList"></div>
+      </section>
+      <section id="tab-checkout" class="tab" hidden>
+        <div class="toolbar">
+          <input id="kxData" type="date" />
+          <button id="kxRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Check-out da consulta: antes de o paciente sair, a recepção confere o retorno pedido, os exames solicitados e os encaminhamentos internos ainda sem horário, e os documentos emitidos. Sai concluído (tudo marcado) ou com pendência (com a observação do combinado).</p>
+        <div id="kxResumo" class="ld-resumo"></div>
+        <div id="kxList"></div>
+      </section>
+      <section id="tab-janelaenvio" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kuRefresh">Atualizar</button>
+          <button id="kuNova" class="primary" data-admin>Definir janela</button>
+          <button id="kuLiberar" data-admin>Liberar retidas agora</button>
+          <button id="kuOff" data-admin>Desativar</button>
+        </div>
+        <p class="muted small">Janela de envio do WhatsApp: lembretes, convites, cobranças e orçamentos gerados fora dos dias e horas definidos esperam a abertura da janela. Cancelamento, remarcação e atrasos saem na hora (e liberam as mensagens retidas do mesmo agendamento).</p>
+        <div id="kuInfo"></div>
+      </section>
+      <section id="tab-autprevia" class="tab" hidden>
+        <div class="toolbar">
+          <button id="kbRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Autorização prévia: agendamentos futuros que aguardam a senha do convênio, com o pedido à operadora (canal, protocolo e prazo de resposta: consulta 14, exame 10, cirurgia 21 e medicação 10 dias, ou informado) e o risco: sem pedido, prazo vencido, prazo depois do atendimento ou atendimento em até 48 h.</p>
+        <div id="kbResumo" class="ld-resumo"></div>
+        <div id="kbList"></div>
+      </section>
+      <section id="tab-avisosagenda" class="tab" hidden>
+        <div class="toolbar">
+          <input id="keData" type="date" />
+          <label class="small"><input id="keTodos" type="checkbox" /> todos</label>
+          <button id="keRefresh">Atualizar</button>
+          <button id="keNovo" class="primary">Novo aviso</button>
+        </div>
+        <p class="muted small">Avisos da agenda: recado num período, de um profissional, de uma sala ou geral. Aparece na busca de horários e no agendamento. O aviso público também vai para o bot e o portal; o interno só a equipe vê.</p>
+        <div id="keList"></div>
+      </section>
+      <section id="tab-distribuicao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qdRefresh">Atualizar</button>
+          <button id="qdNovo" class="primary" data-admin>Nova regra</button>
+        </div>
+        <p class="muted small">Distribuição equilibrada: quando o paciente não escolhe o profissional, a busca de horários mostra primeiro os horários de quem tem menos agendamentos nos próximos dias da regra. Os horários preferidos do paciente continuam na frente.</p>
+        <div id="qdList"></div>
+        <h3>Carga por profissional</h3>
+        <div class="toolbar"><select id="qdEsp"></select></div>
+        <div id="qdCarga"></div>
+      </section>
+      <section id="tab-limitefuturo" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qlRefresh">Atualizar</button>
+          <button id="qlNovo" class="primary" data-admin>Novo limite</button>
+        </div>
+        <p class="muted small">Limite de marcações futuras: máximo de agendamentos futuros (agendados ou confirmados) por paciente, no total, por tipo ou por especialidade. O bot e o portal não marcam acima do limite; a equipe marca com o aviso. Remarcação, séries e jornadas não contam.</p>
+        <div id="qlList"></div>
+      </section>
+      <section id="tab-lembretedia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="qrData" type="date" />
+          <button id="qrRefresh">Atualizar</button>
+          <button id="qrConfig" class="primary" data-admin>Configurar</button>
+          <button id="qrOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Lembrete do dia: algumas horas antes, novo aviso pelo WhatsApp só para quem ainda não confirmou. Quem não respondeu aparece aqui; "Liberar vaga" cancela o agendamento e devolve o horário para encaixe e para a fila de espera.</p>
+        <div id="qrInfo"></div>
+        <div id="qrList"></div>
+      </section>
+      <section id="tab-prazocancel" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qpRefresh">Atualizar</button>
+          <button id="qpNovo" class="primary" data-admin>Novo prazo</button>
+        </div>
+        <p class="muted small">Prazo para cancelar: antecedência mínima para o paciente cancelar ou remarcar pelo WhatsApp e pelo portal, por especialidade ou tipo. Vale a regra mais específica (especialidade, depois tipo, depois geral); sem regra, o padrão do hospital. A equipe cancela a qualquer momento.</p>
+        <div id="qpInfo"></div>
+        <div id="qpList"></div>
+      </section>
+      <section id="tab-liberacaoauto" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qaRefresh">Atualizar</button>
+          <button id="qaProcessar">Processar agora</button>
+          <button id="qaConfig" class="primary" data-admin>Configurar</button>
+          <button id="qaOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Liberação automática: o agendamento ainda não confirmado até N horas antes é cancelado sozinho, e o horário volta para a agenda e para a fila de espera, sem taxa. Com aviso, o paciente recebe antes um pedido de confirmação pelo WhatsApp e só quem foi avisado é liberado.</p>
+        <div id="qaInfo"></div>
+        <h3>Próximas 24 horas</h3>
+        <div id="qaRisco"></div>
+        <h3>Liberações (7 dias)</h3>
+        <div id="qaList"></div>
+      </section>
+      <section id="tab-filavirtual" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qvSala"></select>
+          <button id="qvRefresh">Atualizar</button>
+          <button id="qvConfig" class="primary" data-admin>Configurar</button>
+          <button id="qvOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Fila virtual: depois da chegada (senha), o paciente vê no portal a posição na fila da sala e a previsão de espera, calculada pelo ritmo das chamadas do dia. Abaixo, a fila como o paciente vê.</p>
+        <div id="qvInfo"></div>
+        <div id="qvList"></div>
+      </section>
+      <section id="tab-demanda" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qnTipo"><option value="consulta">Consultas</option><option value="exame">Exames</option></select>
+          <label class="small">Histórico <select id="qnSemanas"><option>4</option><option selected>8</option><option>12</option><option>26</option></select> semanas</label>
+          <label class="small">Projeção <select id="qnHorizonte"><option>2</option><option selected>4</option><option>8</option></select> semanas</label>
+          <button id="qnRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Previsão de demanda: a procura semanal (agendamentos criados e entradas na lista de espera) projetada pela tendência, comparada às vagas livres da grade. Falta: a procura prevista mais a lista de espera passa das vagas livres.</p>
+        <div id="qnInfo"></div>
+        <div id="qnList"></div>
+      </section>
+      <section id="tab-ofertacascata" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Últimos <select id="qoDias"><option>1</option><option selected>7</option><option>30</option></select> dias</label>
+          <button id="qoRefresh">Atualizar</button>
+          <button id="qoConfig" class="primary" data-admin>Configurar</button>
+          <button id="qoOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Oferta em cascata: a vaga liberada (cancelamento ou remarcação) fica reservada para o primeiro compatível da lista de espera, que recebe a oferta pelo WhatsApp e responde 1 (aceito) ou 2 (não posso). Sem resposta no prazo, ou com a recusa, a vaga passa ao próximo da fila.</p>
+        <div id="qoInfo"></div>
+        <div id="qoList"></div>
+      </section>
+      <section id="tab-familia" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qfProc"></select>
+          <label class="small">Pessoas <select id="qfQtd"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <input id="qfDe" type="date"> <input id="qfAte" type="date">
+          <button id="qfBuscar" class="primary">Buscar horários seguidos</button>
+        </div>
+        <p class="muted small">Agendamento em família: horários seguidos com o mesmo profissional, no mesmo dia, para 2 a 6 pessoas (irmãos, mãe e filhos). Marca todos de uma vez e manda um só aviso ao responsável.</p>
+        <div id="qfBlocos"></div>
+        <h3>Agendamentos em família (30 dias)</h3>
+        <div id="qfList"></div>
+      </section>
+      <section id="tab-convites" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qiSit"><option value="todas">Todos</option><option value="pendente">Pendentes</option><option value="agendado">Agendados</option><option value="vencido">Vencidos</option><option value="cancelado">Cancelados</option></select>
+          <button id="qiRefresh">Atualizar</button>
+          <button id="qiNovo" class="primary">Novo convite</button>
+        </div>
+        <p class="muted small">Convite para marcar: a equipe libera um procedimento (consulta ou exame marcável pelo WhatsApp) e o paciente recebe o link do portal para escolher o horário até a validade. O convite fecha sozinho quando ele marca.</p>
+        <div id="qiInfo"></div>
+        <div id="qiList"></div>
+      </section>
+      <section id="tab-bloqueiodebito" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qbRefresh">Atualizar</button>
+          <button id="qbConfig" class="primary" data-admin>Configurar</button>
+          <button id="qbOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Bloqueio por débito: o paciente com atendimento particular realizado e não pago acima do valor e do prazo não marca pelo WhatsApp nem pelo portal (recebe a orientação de procurar o financeiro). A equipe marca com o aviso do débito. A promessa de pagamento registrada na cobrança, em dia, suspende o bloqueio.</p>
+        <div id="qbInfo"></div>
+        <div id="qbHist"></div>
+      </section>
+      <section id="tab-antecipacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="yaRefresh">Atualizar</button>
+          <button id="yaNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Antecipação: o paciente já marcado pede para ser avisado se abrir vaga mais cedo. A vaga liberada fica reservada para o pedido mais antigo (antes da lista de espera) e ele responde 1 (passa para a vaga) ou 2 (mantém o horário). O horário que ele deixa volta à agenda.</p>
+        <div id="yaInfo"></div>
+        <div id="yaList"></div>
+      </section>
+      <section id="tab-cedervaga" class="tab" hidden>
+        <div class="toolbar">
+          <button id="yvRefresh">Atualizar</button>
+          <button id="yvNova" class="primary">Ceder uma vaga</button>
+        </div>
+        <p class="muted small">Ceder a vaga: o paciente passa o horário para outra pessoa (familiar, dependente). O agendamento original é cancelado sem ir para a lista de espera e o novo fica no mesmo horário, com as regras de cobertura e conflito de sempre.</p>
+        <div id="yvList"></div>
+      </section>
+      <section id="tab-sobreaviso" class="tab" hidden>
+        <div class="toolbar">
+          <input id="ysDia" type="date">
+          <button id="ysRefresh">Atualizar</button>
+          <button id="ysNovo" class="primary">Colocar de sobreaviso</button>
+        </div>
+        <p class="muted small">Sobreaviso do dia: pacientes que aceitam vir com pouco aviso. A vaga liberada no próprio dia, perto demais para a antecipação e a oferta em cascata, vai na hora para até 5 deles pelo WhatsApp; quem responder primeiro fica com ela.</p>
+        <div id="ysInfo"></div>
+        <div id="ysList"></div>
+      </section>
+      <section id="tab-agendaprof" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ypRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Agenda do dia do profissional: na véspera, no horário escolhido, o profissional recebe pelo WhatsApp a lista do dia seguinte (horário, paciente, 1ª consulta ou retorno, convênio e se confirmou).</p>
+        <div id="ypList"></div>
+      </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">
           <select id="qcSala"><option value="">Todas as salas</option></select>
@@ -1928,12 +2849,21 @@
         </div>
         <div id="keyList"></div>
       </section>
-      <section id="tab-webhooks" class="tab" hidden><div id="hookList"></div></section>
+      <section id="tab-webhooks" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wdNovo" class="primary">Novo destino</button>
+          <button id="wdRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Destinos dos webhooks: para onde vão os eventos (agendamento, cancelamento, autorização pedida…) com a assinatura HMAC. Para o LigaZap, copie o endereço e gere o segredo em Configurações → Integração da agenda → Eventos do sistema do hospital, e cole aqui. O segredo não aparece de novo. "Testar" manda um evento sem dado de paciente.</p>
+        <div id="wdList"></div>
+        <h3>Últimas entregas</h3>
+        <div id="hookList"></div>
+      </section>
     </main>
   </div>
 
   <dialog id="modal"><form method="dialog" id="modalForm"><div id="modalBody"></div>
-    <menu><button value="cancel">Fechar</button><button id="modalOk" value="ok" class="primary">Confirmar</button></menu></form></dialog>
+    <menu><button value="cancel" formnovalidate>Fechar</button><button id="modalOk" value="ok" class="primary">Confirmar</button></menu></form></dialog>
   <div id="toast"></div>
   <script src="app.js" type="module"></script>
 </body>

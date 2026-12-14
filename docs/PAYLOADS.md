@@ -197,6 +197,20 @@ curl -s -X PATCH "$API/appointments/<id>/pharma-validation" -H "Authorization: B
 | Token de outro tenant ou adulterado | `POST` com token alterado | `400` `SLOT_TOKEN_INVALIDO` |
 | Token com mais de 15 min | `POST` | `410` `SLOT_TOKEN_EXPIRADO` |
 | Mesma Idempotency-Key, outro corpo | `POST` | `422` `IDEMPOTENCIA_CHAVE_REUTILIZADA` |
+| Telefone de um responsável, sem o CPF | `POST` só com `telefone` | `409` `PACIENTE_AMBIGUO` → pedir o CPF do paciente e reenviar com `cpf` e `telefone` |
+| Limite de remarcações atingido | `PATCH .../reschedule` | `422` `LIMITE_REMARCACOES` → atendimento humano |
+| Motivo padronizado inativo | `PATCH .../cancel` com `motivo_id` | `422` `MOTIVO_INVALIDO` |
+| Exame a menos do intervalo mínimo de outro | `POST /appointments` | `422` `INTERVALO_MINIMO` → oferecer outro horário (a busca do bot já não oferece estes) |
+| Guia de sessões sem saldo ou vencida | `POST /appointments` | `422` `SESSOES_ESGOTADAS` ou `GUIA_VENCIDA` → atendimento humano |
+| Pré-check-in fora das 72 h ou repetido | `POST .../precheck` | `422` `PRECHECK_FORA_DO_PRAZO` ou `409` `PRECHECK_EXISTENTE` |
+| Paciente com óbito registrado | `POST /appointments`, `/walk-in/bookings`, `/portal/links` | `422` `PACIENTE_FALECIDO` → atendimento humano, sem insistir |
+| Horário protegido pela equipe | `POST /appointments` | `422` `VAGA_PROTEGIDA` → oferecer outro horário (a busca do bot já não oferece estes) |
+| Sem hora marcada: vagas do dia acabaram | `POST /walk-in/bookings` | `409` `SEM_VAGAS_NO_DIA` → oferecer outro dia (`GET /walk-in/availability`) |
+| Sem hora marcada: dia sem atendimento ou já encerrado | `POST /walk-in/bookings` | `422` `DIA_SEM_ATENDIMENTO`, `DIA_INVALIDO` ou `FORA_DO_HORARIO` |
+| Turno do profissional cheio (limite diário) | `POST /appointments` | `422` `LIMITE_DIARIO_PROFISSIONAL` → oferecer outro dia (a busca do bot já não oferece o turno cheio) |
+| Já tem consulta futura na mesma especialidade | `POST /appointments` | `409` `AGENDAMENTO_DUPLICADO` (`detalhes.existente`: protocolo e data) → oferecer remarcar a existente |
+| Fora da idade ou do sexo da agenda, ou sem o dado | `POST /appointments` | `422` `RESTRICAO_PACIENTE`; com `detalhes.faltando` (`sexo`, `data_nascimento`), perguntar ao paciente, gravar o sexo em `POST /patients/sex` e tentar de novo |
+| Aviso público da agenda (ADR-187) | `GET /availability` | `avisos_agenda[]` (`texto`, `de`, `ate`, `profissional`): repassar ao paciente antes de oferecer os horários |
 
 Exemplo:
 ```json
@@ -258,6 +272,9 @@ Corpo:
 }
 ```
 
+Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `data` traz também
+`"responsavel": { "nome": "...", "parentesco": "mae", "telefone": "+55..." }`: a plataforma pode enviar as mensagens também para esse telefone.
+
 | Evento | Quando |
 |---|---|
 | `appointment.created` / `appointment.preparo` | agendamento criado (o preparo vai em seguida, em ordem) |
@@ -275,6 +292,29 @@ Corpo:
 | `quote.sent` | orçamento particular para o paciente: `orcamento` (`codigo`, `total`, `validade`, `link`), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp`; o link pede a data de nascimento, mostra os itens e aceita ou recusa; um novo link invalida o anterior |
 | `follow_up.due` | retorno programado sem agendamento: `retorno` (`id`, `data_prevista`, `tolerancia_dias`, `etapa`: `aviso` antes da data ou `atraso` depois da tolerância), `paciente` (nome, telefone, prontuário), `profissional` e `mensagem_whatsapp`; uma vez por etapa, das 8h às 20h no fuso do hospital, sem procedimento nem diagnóstico. É aviso de cuidado, como o lembrete de consulta |
 | `screening.invitation` | convocação para o exame preventivo do rastreamento oncológico (mama, colo do útero, colorretal), disparada pela equipe: `paciente` (nome, telefone, prontuário), `rastreamento` (`programa`, `exame`, `etapa`: `primeiro` ou `atraso`, `vencido_em`) e `mensagem_whatsapp`; sem resultado de exame; não sai com oposição a mensagens não essenciais nem a quem foi convidado nos últimos 30 dias |
+| `appointment.delayed` | atraso do profissional no dia, registrado pela recepção (ADR-150): os dados do agendamento (como em `appointment.created`), `atraso` (`minutos`, `motivo`, `previsao`, `previsao_local`; `minutos` 0 = atendimento normalizado) e `mensagem_whatsapp` |
+| `group_session.notice` | atendimento em grupo (ADR-149): `tipo` (`inscricao`, `espera`, `vaga` liberada da espera ou `cancelamento` da sessão), `paciente` (nome, telefone, prontuário), `sessao` (`codigo`, `titulo`, `inicio`, `fim`, `sala`, `profissional`) e `mensagem_whatsapp` |
+| `fit_in_request.declined` | pedido de encaixe recusado (ADR-153): `pedido` (`codigo`, `data_desejada`, `profissional`, `procedimento`, `motivo` interno, que não vai na mensagem), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
+| `patient.deceased` | óbito registrado pela recepção (ADR-172): `paciente` (prontuário, telefone) e `data_obito`. **Sem** mensagem: o LigaZap deve parar lembretes, campanhas e cobranças desse telefone |
+| `walk_in.booked` | reserva de atendimento sem hora marcada (ADR-174): `reserva` (`id`, `servico`, `dia`, `horario`, `orientacoes`), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
+| `appointment.aftercare` | orientações pós-procedimento na baixa do atendimento ou no reenvio (ADR-176): `agendamento` (`id`, `protocolo`, `procedimento`), `paciente` (nome, telefone, prontuário), `orientacao` (`titulo`) e `mensagem_whatsapp` |
+| `patient.reactivation` | convite a paciente sem retorno há N meses (ADR-178): `paciente` (nome, telefone, prontuário), `ultimo_atendimento`, `especialidade` e `mensagem_whatsapp`; a resposta SAIR deve virar oposição a mensagens não essenciais |
+| `task_force.invitation` | convite de mutirão à lista de espera (ADR-182): `mutirao_id`, `waitlist_id`, `paciente` (nome, telefone, prontuário), `mutirao` (procedimento, data, início e fim), `mensagem_whatsapp` e `acao_sugerida` (buscar os horários do dia e agendar) |
+| `appointment.authorization_requested` | pedido de autorização enviado à operadora (ADR-186): `id` e `protocolo` do agendamento, `pedido_id`, `convenio`, `prazo_resposta`, `paciente` (nome, telefone) e `mensagem_whatsapp` |
+| `webhook.test` | teste pedido na aba Webhooks (ADR-188), só para aquele destino: `id` do destino, `teste: true` e `hospital`. **Sem** mensagem: basta responder 2xx |
+| `appointment.same_day_reminder` | lembrete do dia, horas antes, só para quem não confirmou (ADR-192): `id`, `protocolo`, `tipo`, `antecedencia_horas`, `paciente` (nome, telefone, prontuário), `procedimento`, `profissional`, `inicio`, `inicio_local`, `local`, `mensagem_whatsapp` e `acao_sugerida` (1 confirma, 2 cancela) |
+| `appointment.release_warning` | pedido de confirmação antes da liberação automática da vaga (ADR-194): `id`, `protocolo`, `tipo`, `liberacao_em`, `liberacao_local`, `paciente` (nome, telefone, prontuário), `procedimento`, `profissional`, `inicio`, `inicio_local`, `mensagem_whatsapp` e `acao_sugerida` (1: confirmar). Sem confirmação até `liberacao_em`, chega `appointment.cancelled` com `liberacao_automatica: true` |
+| `waitlist.slot_offered` | vaga reservada para o paciente da lista de espera, um por vez (ADR-197): `oferta_id`, `waitlist_id`, `posicao`, `responder_ate`, `responder_ate_local`, `paciente` (nome, telefone, prontuário), `vaga` (procedimento, profissional, inicio, inicio_local), `mensagem_whatsapp` e `acao_sugerida` (1: `POST /waitlist-offers/{oferta_id}/accept`; 2: `/decline`, com o telefone). Sem resposta no prazo, a vaga passa ao próximo |
+| `appointment.family_booked` | agendamentos em família marcados juntos (ADR-198): `grupo_id`, `contato` (nome, telefone), `agendamentos` (id, protocolo, paciente, inicio, procedimento, profissional, local, preparo) e `mensagem_whatsapp`. Substitui os avisos individuais de criação |
+| `booking.invitation` | convite para marcar pelo portal (ADR-199): `convite_id`, `paciente` (nome, telefone, prontuário), `procedimento`, `valido_ate`, `link` (pessoal, pede a data de nascimento) e `mensagem_whatsapp` |
+| `appointment.earlier_slot_offered` | vaga mais cedo reservada para quem pediu antecipação (ADR-201): `oferta_id`, `agendamento_id`, `protocolo`, `horario_atual`, `horario_atual_local`, `responder_ate`, `responder_ate_local`, `paciente` (nome, telefone, prontuário), `vaga` (procedimento, profissional, inicio, inicio_local), `mensagem_whatsapp` e `acao_sugerida` (1: `POST /early-offers/{oferta_id}/accept` remarca; 2: `/decline` mantém, com o telefone) |
+| `appointment.transferred` | vaga cedida a outro paciente (ADR-202): `cessao_id`, `de` (id, protocolo, paciente com nome e telefone), `para` (id, protocolo, paciente), `inicio` e `procedimento`. O novo paciente recebe também o `appointment.created` |
+| `standby.slot_available` | vaga do dia para quem está de sobreaviso (ADR-203): `sobreaviso_id`, `paciente` (nome, telefone, prontuário), `vaga` (procedimento, profissional, inicio, hora), `slot_token`, `mensagem_whatsapp` e `acao_sugerida` (1: `POST /standby/{sobreaviso_id}/accept` com o `slot_token` e o telefone). Vai para até 5 pessoas; quem responder primeiro leva, os demais recebem 409 |
+| `professional.daily_agenda` | agenda do dia seguinte para o profissional (ADR-204): `telefone` (do profissional), `envio_id`, `profissional` (id, nome), `dia`, `total`, `confirmados`, `itens` (hora, paciente, prontuário, procedimento, subtipo, pagamento, status, sala) e `mensagem_whatsapp` |
+
+Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
+
+Nos eventos `appointment.cancelled` e `appointment.no_show`, o campo `taxa` (`valor`, `mensagem`) aparece quando o particular gera taxa de cancelamento tardio ou de falta (ADR-175).
 
 A entrega é *at-least-once*, com retry exponencial (10 s → 1 h, até 8 tentativas). O receptor deve deduplicar por `event_id` (veja `scripts/mock-whatsapp.ts`).
 

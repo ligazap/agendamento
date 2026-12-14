@@ -31,8 +31,13 @@ import { listaDoPaciente as remediosDoPaciente } from './conciliacao.js';
 import { ativosDoPaciente as cateteresDoPaciente } from './cateteres.js';
 import { PORTAL_SQL as DISTRESS_SQL, portalDe as distressDe } from './distress.js';
 import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './sobrevivencia.js';
+import * as prazoCancel from './prazoCancelamento.js';
+import * as filaVirtual from './filaVirtual.js';
+import * as convites from './convites.js';
 import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } from './chamada.js';
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
+import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
+import * as obito from './registroObito.js';
 
 export const LINK_DIAS = 7;
 export const SESSAO_MIN = 30;
@@ -50,6 +55,9 @@ export const listaLinksSchema = z.object({ prontuario: z.string().trim().min(1).
 export const revogarSchema = z.object({ motivo: z.string().trim().min(5).max(200) });
 export const nascimentoSchema = z.object({ nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 export const cancelarSchema = z.object({ motivo: z.string().trim().min(3).max(300) });
+const marcado = z.literal('sim').optional();
+export const preCheckinSchema = z.object({ dados: marcado, convenio: marcado, documentos: marcado,
+  observacao: z.string().trim().max(300).optional().transform((v) => v || undefined) });
 export const consentSchema = z.object({ finalidade: z.enum(Object.keys(lgpd.FINALIDADES) as [keyof typeof lgpd.FINALIDADES]), concedido: z.enum(['sim', 'nao']) });
 export const pedidoSchema = z.object({
   tipo: z.enum(Object.keys(lgpd.TIPOS) as [keyof typeof lgpd.TIPOS]),
@@ -90,6 +98,7 @@ const LINK_SQL = `SELECT l.*, p.name AS paciente, p.medical_record FROM portal_l
 
 export async function gerarLink(db: Db, ctx: Ctx, b: z.infer<typeof linkSchema>, baseUrl: string) {
   const p = await acharPaciente(db, ctx, b);
+  if (await obito.ativo(db, p.id)) throw new AppError(422, 'PACIENTE_FALECIDO', 'Há registro de óbito do paciente: o portal não é liberado');
   if (!p.birth_date) throw new AppError(422, 'SEM_DATA_NASCIMENTO', 'O portal confere a data de nascimento: complete o cadastro do paciente antes');
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('portal:' || $1::text))`, [p.id]);
   const { rowCount: revogados } = await db.query(
@@ -229,7 +238,9 @@ export async function painel(db: Db, s: Sessao) {
     db.query(
       `SELECT a.id, a.protocol, a.type, a.status, a.start_at, a.end_at, pr.name AS procedimento, pf.name AS profissional, r.name AS sala,
               pp.title AS preparo_titulo, pp.instructions AS preparo, pp.fasting_hours, pp.requires_companion,
-              EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele
+              EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele,
+              EXISTS (SELECT 1 FROM prechecks pc WHERE pc.appointment_id = a.id) AS precheck_feito,
+              (${prazoCancel.SQL_HORAS}) AS prazo_horas
          FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN preparos pp ON pp.id = pr.preparo_id
         WHERE a.patient_id = $1 AND a.status IN ('agendado','confirmado','em_atendimento') AND a.end_at > now()
@@ -246,13 +257,17 @@ export async function painel(db: Db, s: Sessao) {
          FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN procedures pr ON pr.id = a.procedure_id
         WHERE f.patient_id = $1 AND f.status = 'particular_pendente' AND a.status = 'realizado' AND f.amount_expected > 0
         ORDER BY a.start_at`, [pid]),
+    // pedidos LGPD e convites de agendamento (ADR-199) numa ida só
     db.query(
-      `SELECT protocol, kind, status, received_on, due_on, answered_at FROM privacy_requests WHERE patient_id = $1 ORDER BY created_at DESC LIMIT 10`, [pid]),
+      `SELECT coalesce((SELECT json_agg(x) FROM (SELECT protocol, kind, status, received_on, due_on, answered_at FROM privacy_requests
+                                                  WHERE patient_id = $1 ORDER BY created_at DESC LIMIT 10) x), '[]'::json) AS pedidos,
+              (${convites.SQL_PORTAL}) AS convites`, [pid, s.ctx.timezone]),
   ]);
   const cons = await lgpd.consentimentos(db, s.paciente.prontuario);
   const documentos = await pendentesDoPaciente(db, pid);
   const atestados = (await documentosMedicos(db, pid)).map((d) => ({ id: d.id, codigo: d.codigo, tipo: d.tipo, emitido_em: d.emitido_em, acompanhante: d.acompanhante }));
   const cancelMin = s.ctx.settings.bot_cancel_min_hours ?? 0, agora = Date.now();
+  const prazos = new Map<string, number>(prox.rows.filter((a: any) => a.prazo_horas !== null).map((a: any) => [a.id, a.prazo_horas])); // ADR-193
   const receitas = (await receitasDoPaciente(db, pid)).map((r) => ({ id: r.id, codigo: r.codigo, tipo: r.tipo, situacao: r.situacao, emitida_em: r.emitida_em, validade: r.validade, itens: r.itens.length }));
   const hojeP = new Date().toLocaleDateString('en-CA', { timeZone: s.ctx.timezone });
   const retornos = (await retornosDoPaciente(db, s.ctx, pid)).map((r) => {
@@ -261,8 +276,10 @@ export async function painel(db: Db, s: Sessao) {
              procedimento: { id: r.procedimento.id, nome: r.procedimento.nome }, agendado_para: r.agendamento?.inicio ?? null,
              marcar_pelo_portal: r.procedimento.portal && r.situacao !== 'agendado', marcar_a_partir_de: de > hojeP ? de : hojeP };
   });
-  const senhas = (await senhasDeHoje(db, s.ctx, pid)).map((q) => ({ senha: q.senha, situacao: q.situacao, sala: q.chamada?.sala ?? q.sala.nome,
-    procedimento: q.agendamento.procedimento, chamada_em: q.chamada?.em ?? null }));
+  const senhasPac = await senhasDeHoje(db, s.ctx, pid);
+  const posFila = await filaVirtual.doPaciente(db, s.ctx, senhasPac.filter((q) => q.situacao === 'aguardando').map((q) => q.id)); // ADR-195
+  const senhas = senhasPac.map((q) => ({ senha: q.senha, situacao: q.situacao, sala: q.chamada?.sala ?? q.sala.nome,
+    procedimento: q.agendamento.procedimento, chamada_em: q.chamada?.em ?? null, fila: posFila.get(q.id) ?? null }));
   const qst = await questionarios(db, prox.rows.map((a: any) => a.id));
   const encaminhamentos = (await encaminhamentosDoPaciente(db, s.ctx, pid)).map((e) => ({ id: e.id, codigo: e.codigo, destino: e.destino,
     especialidade: e.especialidade.nome, servico: e.servico, prioridade: e.prioridade, situacao: e.situacao, emitido_em: e.emitido_em,
@@ -302,13 +319,18 @@ export async function painel(db: Db, s: Sessao) {
     encaminhamentos,
     pedidosExames,
     senhas,
+    convites: ped.rows[0].convites as { id: string; procedimento_id: string; procedimento: string; valido_ate: string; observacao: string | null }[],
     proximos: prox.rows.map((a: any) => ({
       id: a.id, protocolo: a.protocol, tipo: a.type, situacao: a.status, inicio: a.start_at, procedimento: a.procedimento, profissional: a.profissional,
       sala: a.sala, teleconsulta: a.tele,
       preparo: a.preparo || a.preparo_titulo ? { titulo: a.preparo_titulo, instrucoes: a.preparo, jejum_horas: a.fasting_hours, acompanhante: a.requires_companion } : null,
       questionario: (qst.get(a.id) ?? 'pendente') as 'pendente' | 'respondido' | 'revisado', pode_responder_questionario: podeResponderPeloPortal(a),
       pode_confirmar: a.status === 'agendado' && new Date(a.start_at).getTime() > agora,
-      pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= cancelMin * 3_600_000,
+      pre_checkin_feito: !!a.precheck_feito,
+      pode_pre_checkin: !a.precheck_feito && ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() > agora
+        && new Date(a.start_at).getTime() - agora <= PRECHECK_HORAS * 3_600_000,
+      cancelar_ate_horas: prazos.get(a.id) ?? cancelMin,
+      pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= (prazos.get(a.id) ?? cancelMin) * 3_600_000,
     })),
     cancelamento_ate_horas: cancelMin,
     historico: hist.rows.map((a: any) => ({
@@ -322,7 +344,7 @@ export async function painel(db: Db, s: Sessao) {
                   itens: fin.rows.map((f: any) => ({ data: f.start_at, procedimento: f.procedimento, valor: f.valor })) },
     privacidade: {
       consentimentos: Object.entries(lgpd.FINALIDADES).map(([k, rotulo]) => ({ finalidade: k, rotulo, concedido: cons.atual[k]?.concedido ?? null })),
-      pedidos: ped.rows.map((r: any) => ({ protocolo: r.protocol, tipo: lgpd.TIPOS[r.kind as keyof typeof lgpd.TIPOS] ?? r.kind, situacao: r.status,
+      pedidos: (ped.rows[0].pedidos as any[]).map((r: any) => ({ protocolo: r.protocol, tipo: lgpd.TIPOS[r.kind as keyof typeof lgpd.TIPOS] ?? r.kind, situacao: r.status,
                                           recebido_em: r.received_on, prazo: r.due_on, respondido_em: r.answered_at })),
     },
   };
@@ -338,6 +360,12 @@ const titular = (s: Sessao) => (s.paciente.telefone ? { telefone: s.paciente.tel
 export async function confirmar(db: Db, s: Sessao, id: string) {
   await doPaciente(db, s, id);
   return confirmAppointment(db, s.ctx, id, titular(s));
+}
+
+export async function preCheckin(db: Db, s: Sessao, id: string, b: z.infer<typeof preCheckinSchema>) {
+  await doPaciente(db, s, id);
+  return registrarPreCheckin(db, s.ctx, id, { ...titular(s), dados_ok: b.dados === 'sim', convenio_ok: b.convenio === 'sim',
+    documentos_ok: b.documentos === 'sim', observacao: b.observacao });
 }
 
 export async function cancelar(db: Db, s: Sessao, id: string, b: z.infer<typeof cancelarSchema>) {

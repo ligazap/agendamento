@@ -6,6 +6,7 @@
  *    E para o encaminhamento (ADR-101): destino, prioridade e médico, sem o motivo nem o CID.
  *    E para o pedido de exames (ADR-102): os exames pedidos, para notar acréscimo, sem a indicação nem o CID.
  *    E para o relatório médico (ADR-103): finalidade, destinatário e médico, sem o texto nem o CID.
+ *    E para o comprovante de agendamento (ADR-183): data, hora e situação atual, sem procedimento nem profissional.
  */
 import express from 'express';
 import { conectar, withTenantTx } from '../db.js';
@@ -14,6 +15,7 @@ import * as rec from '../services/receituario.js';
 import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
+import * as cmp from '../services/comprovante.js';
 import { esc, pagina } from './assinar.js';
 
 export const verificarRouter = express.Router();
@@ -22,7 +24,7 @@ const dia = (d: Date | string, tz: string) => new Date(d).toLocaleDateString('pt
 const hora = (d: Date | string, tz: string) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
 const isoBR = (d: string) => d.split('-').reverse().join('/');
 
-const formulario = (valor = '', erro?: string) => `<h1>Conferir atestado, declaração, receita, encaminhamento, pedido de exames ou relatório médico</h1>
+const formulario = (valor = '', erro?: string) => `<h1>Conferir atestado, declaração, receita, encaminhamento, pedido de exames, relatório médico ou comprovante de agendamento</h1>
 <p class="muted">Digite o código de verificação impresso no rodapé do documento (10 letras e números).</p>
 ${erro ? `<div class="card aviso">${esc(erro)}</div>` : ''}
 <form method="get" action="/verificar" class="card"><label for="c">Código de verificação</label>
@@ -34,17 +36,20 @@ async function conferir(res: express.Response, codigo: string) {
     const c = await conectar();
     let r: Awaited<ReturnType<typeof atd.localizar>>, rc: Awaited<ReturnType<typeof rec.localizar>> = null, en: Awaited<ReturnType<typeof encm.localizar>> = null;
     let px: Awaited<ReturnType<typeof pex.localizar>> = null, rl: Awaited<ReturnType<typeof rlm.localizar>> = null;
+    let cp: Awaited<ReturnType<typeof cmp.localizar>> = null;
     try {
       r = await atd.localizar(c, codigo);
       if (!r) rc = await rec.localizar(c, codigo);
       if (!r && !rc) en = await encm.localizar(c, codigo);
       if (!r && !rc && !en) px = await pex.localizar(c, codigo);
       if (!r && !rc && !en && !px) rl = await rlm.localizar(c, codigo);
+      if (!r && !rc && !en && !px && !rl) cp = await cmp.localizar(c, codigo);
     } finally { c.release(); }
     if (rc) return await receita(res, rc);
     if (en) return await encaminhamento(res, en);
     if (px) return await pedidoExames(res, px);
     if (rl) return await relatorio(res, rl);
+    if (cp) return await comprovante(res, cp);
     if (!r) return pagina(res, 404, 'Documento não encontrado', formulario(codigo, 'Nenhum documento com esse código. Confira se digitou igual ao impresso.'));
     const d = await withTenantTx(r.tenant_id, (db) => atd.conferencia(db, r!.document_id, r!.tenant_id), 'verificar');
     const linhas: [string, string][] = [
@@ -131,6 +136,25 @@ async function relatorio(res: express.Response, rl: NonNullable<Awaited<ReturnTy
   pagina(res, 200, `Conferência ${d.codigo}`, `<h1>Conferência de relatório médico</h1>${sit}
 <div class="card"><table style="width:100%;border-collapse:collapse">${linhas.map(([k, v]) => `<tr><td class="muted" style="padding:6px 8px 6px 0;vertical-align:top">${esc(k)}</td><td style="padding:6px 0">${esc(v)}</td></tr>`).join('')}</table></div>
 <p class="muted">Confira se os dados batem com o papel. O texto do relatório e o diagnóstico não aparecem aqui (sigilo médico): para conferir o conteúdo, compare o hash do rodapé impresso. Hash do conteúdo: <code style="word-break:break-all">${esc(d.hash)}</code></p>
+<p><a href="/verificar">Conferir outro código</a></p>`);
+}
+
+async function comprovante(res: express.Response, cp: NonNullable<Awaited<ReturnType<typeof cmp.localizar>>>) {
+  const d = await withTenantTx(cp.tenant_id, (db) => cmp.conferencia(db, cp.receipt_id, cp.tenant_id), 'verificar.comprovante');
+  const linhas: [string, string][] = [
+    ['Documento', `Comprovante de agendamento ${d.codigo}`], ['Hospital', d.hospital], ['Emitido em', dia(d.emitido_em, d.tz)],
+    ['Paciente', d.paciente], ['Agendado para', `${dia(d.inicio, d.tz)} às ${hora(d.inicio, d.tz)}`], ['Protocolo', d.protocolo],
+  ];
+  const SIT: Record<string, string> = {
+    valido: '<div class="card ok"><b>Agendamento confirmado no sistema.</b> O comprovante foi emitido por este hospital e o agendamento segue de pé.</div>',
+    realizado: '<div class="card ok"><b>Atendimento realizado.</b> O paciente compareceu ao agendamento deste comprovante.</div>',
+    nao_compareceu: '<div class="card erro"><b>O paciente não compareceu</b> a este agendamento.</div>',
+    cancelado: '<div class="card erro"><b>Agendamento cancelado.</b> O comprovante não tem mais validade.</div>',
+    remarcado: '<div class="card erro"><b>Agendamento remarcado.</b> Este comprovante não vale mais: peça o comprovante da nova data.</div>',
+  };
+  pagina(res, 200, `Conferência ${d.codigo}`, `<h1>Conferência de comprovante de agendamento</h1>${SIT[d.situacao]}
+<div class="card"><table style="width:100%;border-collapse:collapse">${linhas.map(([k, v]) => `<tr><td class="muted" style="padding:6px 8px 6px 0;vertical-align:top">${esc(k)}</td><td style="padding:6px 0">${esc(v)}</td></tr>`).join('')}</table></div>
+<p class="muted">O procedimento e o profissional não aparecem aqui (sigilo). Para conferir o papel, compare o hash do rodapé. Hash do conteúdo: <code style="word-break:break-all">${esc(d.hash)}</code></p>
 <p><a href="/verificar">Conferir outro código</a></p>`);
 }
 

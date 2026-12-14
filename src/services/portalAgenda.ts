@@ -17,8 +17,9 @@ import { decodeSlot } from '../lib/slotToken.js';
 import { getAvailability } from './availability.js';
 import { createAppointment, createAppointmentSchema } from './appointments.js';
 import { addToWaitlist, waitlistSchema } from './waitlist.js';
-import { financialPendency } from './financial.js';
 import type { Sessao } from './portal.js';
+import * as debito from './bloqueioDebito.js';
+import * as convitesSvc from './convites.js';
 
 export const MAX_PADRAO = 3;
 export const JANELA_DIAS = 14;
@@ -89,13 +90,14 @@ export async function horarios(db: Db, s: Sessao, q: z.infer<typeof buscaSchema>
   if (de > somaDias(hoje, 120)) throw new AppError(422, 'VALIDACAO', 'Escolha uma data nos próximos 120 dias');
   const ate = somaDias(de, JANELA_DIAS - 1);
   const { rows: [paciente] } = await db.query(`SELECT * FROM patients WHERE id = $1`, [s.paciente.id]);
+  const fin = await debito.avaliar(db, s.ctx, s.paciente.id);   // bloqueio por débito (ADR-200) e pendência geral, numa ida ao banco
   const r = await getAvailability(db, s.ctx, {
-    tipo: p.appointment_type, procedimento_id: p.id, data_inicio: de, data_fim: ate, periodo: q.periodo, limite: 60, max_por_dia: 8,
-  }, { paciente });
+    tipo: p.appointment_type, procedimento_id: p.id, data_inicio: de, data_fim: ate, periodo: q.periodo, limite: 60, max_por_dia: 8, preferencias: 'ignorar',
+  }, { paciente, debito: fin });
   const res = r.resultados[0];
   // a pendência financeira barra a marcação no fim (createAppointment); aqui ela aparece antes de o paciente escolher
   const bloqueios = [...res.bloqueios];
-  if (s.ctx.settings.block_on_financial_pendency && (await financialPendency(db, s.paciente.id)).quantidade > 0)
+  if (!fin.regra && s.ctx.settings.block_on_financial_pendency && fin.pendencia.quantidade > 0)
     bloqueios.push({ codigo: 'PENDENCIA_FINANCEIRA', mensagem: 'Pendência financeira no cadastro' });
   const max = limite(s), usados = await marcadosPeloPortal(db, s);
   return {
@@ -127,7 +129,9 @@ export async function marcar(db: Db, s: Sessao, b: z.infer<typeof marcarSchema>)
   const body = createAppointmentSchema.parse({
     slot_token: b.slot, paciente: { prontuario: s.paciente.prontuario }, observacoes: 'Marcado pelo portal do paciente',
   });
-  return createAppointment(db, s.ctx, body);
+  const ag = await createAppointment(db, s.ctx, body);
+  await convitesSvc.marcadoPeloPortal(db, s.paciente.id, p.id, ag.id);   // convite de agendamento (ADR-199)
+  return ag;
 }
 
 /** Sem horário no período: o paciente entra na fila de espera do procedimento (a recepção chama quando abrir vaga). */

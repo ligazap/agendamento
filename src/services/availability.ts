@@ -8,6 +8,22 @@ import { getPreparo, getProcedure, getProtocol, occupancyMinutes, resolveSpecial
 import { evaluateCoverage } from './financial.js';
 import { diaLocal, evaluate, requirements, usoDaCota, type Requirement } from './inventory.js';
 import { findPatients } from './patients.js';
+import * as cotas from './cotas.js';
+import * as preferencias from './preferencias.js';
+import * as reservas from './reservas.js';
+import * as retorno from './retorno.js';
+import * as faltas from './politicaFaltas.js';
+import * as preReq from './preRequisitos.js';
+import * as janela from './janelaAgendamento.js';
+import * as acessibilidade from './acessibilidade.js';
+import * as intervalos from './intervaloExames.js';
+import * as obito from './registroObito.js';
+import * as vagasProt from './vagasProtegidas.js';
+import * as limites from './limiteDiario.js';
+import * as avisosAgenda from './avisosAgenda.js';
+import * as distribuicao from './distribuicao.js';
+import * as limiteFuturo from './limiteFuturo.js';
+import * as debito from './bloqueioDebito.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -28,6 +44,7 @@ export const availabilityQuerySchema = z.object({
   periodo: z.enum(['manha', 'tarde', 'qualquer']).optional(),
   limite: z.coerce.number().int().min(1).max(100).default(20),
   max_por_dia: z.coerce.number().int().min(1).max(50).default(6),
+  preferencias: z.enum(['usar', 'ignorar']).default('usar'),   // preferências do paciente (ADR-152)
 }).refine((q) => q.data_fim >= q.data_inicio, { message: 'data_fim deve ser >= data_inicio', path: ['data_fim'] })
   .refine((q) => (Date.parse(q.data_fim) - Date.parse(q.data_inicio)) / 86_400_000 <= 62,
           { message: 'intervalo máximo de 62 dias', path: ['data_fim'] });
@@ -109,16 +126,17 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
     [p.appointment_type, p.id, p.specialty_id, a.professionalId ?? null, ctx.isBot, a.from, a.to, ctx.timezone,
      dur, leadHours, a.periodo ?? null, a.patientId ?? null, p.postop_bed_kind, p.postop_days, p.exam_modality,
      a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? []]);
-  return rows;
+  // Reserva temporária de vaga (ADR-155): o horário reservado não é oferecido.
+  return reservas.filtrar(db, p.appointment_type, rows);
 }
 
-export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any } = {}) {
+export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any; debito?: debito.Avaliacao } = {}) {
   // ---- paciente (opcional) para checar cobertura/carteirinha/conflitos do próprio paciente
   // (o portal já sabe quem é o paciente pela sessão e o passa direto)
   let patient: any = opts.paciente ?? null;
   if (!patient && (q.paciente_id || q.cpf || q.telefone)) {
     const found = await findPatients(db, q.cpf ? { cpf: q.cpf } : q.paciente_id && !ctx.isBot ? { id: q.paciente_id } : { telefone: q.telefone });
-    patient = found.length === 1 ? found[0] : null;
+    patient = found.length === 1 && !found[0].via_responsavel ? found[0] : null;
   }
 
   // ---- procedimentos candidatos
@@ -137,6 +155,11 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     if (!procedures.length) throw new AppError(404, 'NAO_ENCONTRADO', 'Nenhum procedimento para os filtros informados');
   }
 
+  // Política de faltas (ADR-160) e acessibilidade (ADR-162): do paciente, uma vez por busca.
+  const sitFaltas = patient ? await faltas.situacao(db, patient.id) : null;
+  const debitoBloq = ctx.isBot && patient ? debito.bloqueioDe(opts.debito ?? await debito.avaliar(db, ctx, patient.id)) : null;
+  const falecido = patient ? await obito.ativo(db, patient.id) : null;
+  const acess = patient && !ctx.isBot ? await acessibilidade.dePaciente(db, patient.id) : null;
   const resultados = [];
   for (const p of procedures) {
     if (p.appointment_type !== q.tipo)
@@ -157,17 +180,64 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const reqs = await requirements(db, p.id, proto?.id ?? null);
     const estoque = evaluate(reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone);
     bloqueios.push(...estoque.bloqueios);
+    if (ctx.isBot && sitFaltas?.bloqueado) bloqueios.push({ codigo: 'BLOQUEIO_POR_FALTAS', mensagem: faltas.mensagem(sitFaltas) });
+    if (ctx.isBot && patient && debitoBloq) bloqueios.push(debitoBloq);   // bloqueio por débito (ADR-200)
+    // Limite de marcações futuras (ADR-191): o canal automático já vê o bloqueio na busca.
+    if (ctx.isBot && patient) { const lf = await limiteFuturo.bloqueio(db, { patientId: patient.id, tipo: p.appointment_type, specialtyId: p.specialty_id ?? null }); if (lf) bloqueios.push(lf); }
+    if (falecido) bloqueios.push({ codigo: 'PACIENTE_FALECIDO', mensagem: `Há registro de óbito do paciente em ${falecido.data_obito.split('-').reverse().join('/')}.` });
+    // Pré-requisitos (ADR-161), avaliados no primeiro dia da busca; no canal automático, o de bloqueio pendente barra.
+    const pre = patient ? await preReq.avaliar(db, { patientId: patient.id, procedureId: p.id, start: new Date(`${q.data_inicio}T23:59:00Z`) }) : [];
+    const preBloq = pre.filter((x) => !x.atendido && x.regra.modo === 'bloquear');
+    if (ctx.isBot && preBloq.length)
+      bloqueios.push({ codigo: 'PRE_REQUISITO_PENDENTE', mensagem: `Falta o pré-requisito: ${preBloq.map(preReq.texto).join('; ')}. Fale com a central de agendamento.` });
+    // Janela de agendamento (ADR-163): só o que está dentro da antecedência mínima e máxima.
+    const jan = await janela.resolver(db, ctx, p);
+    const ateJanela = jan?.ate && jan.ate < q.data_fim ? jan.ate : q.data_fim;
 
-    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE'].includes(b.codigo));
+    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE', 'PACIENTE_FALECIDO', 'LIMITE_MARCACOES_FUTURAS', 'DEBITO_EM_ABERTO'].includes(b.codigo))
+      || ateJanela < q.data_inicio;
     // Estoque por dia: pula os dias em que um item crítico estaria vencido ou com a cota diária esgotada.
-    const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, q.data_fim);
+    const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, ateJanela);
     if (skipDays.length)
       estoque.alertas.push(`Sem estoque de item crítico (lote vencido ou cota diária esgotada) em ${skipDays.length} dia(s): ${skipDays.slice(0, 10).join(', ')}${skipDays.length > 10 ? '…' : ''}`);
-    const slots = hardBlock ? [] : await findSlots(db, ctx, {
-      procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: q.data_fim,
-      periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays,
+    const brutos = hardBlock ? [] : await findSlots(db, ctx, {
+      procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: ateJanela,
+      periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays, minStart: jan?.min_horas ? jan.desde : undefined,
     });
+    // Cotas de vagas por convênio (ADR-146): some o dia em que as vagas restantes são de outra categoria.
+    const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, p.default_subtype),
+      livres: async (pf, dia) => cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId: pf, from: dia, to: dia, limit: 500, perDay: 500 })) });
+    // Preferências do paciente (ADR-152): os horários preferidos primeiro, marcados.
+    const pref = patient && q.preferencias !== 'ignorar' ? await preferencias.dePaciente(db, patient.id) : null;
+    // Distribuição equilibrada (ADR-189): sem profissional escolhido, primeiro quem tem menos agendamentos (preferidos na frente).
+    const dist = await distribuicao.ordenar(db, { specialtyId: p.specialty_id ?? null, escolhido: q.profissional_id, preferido: pref?.profissional_id,
+      slots: preferencias.ordenar(pref, cota.slots, ctx.timezone), atende: pref ? (s) => preferencias.atende(pref, s, ctx.timezone) : undefined });
+    const ordenados = dist.slots;
+    // Intervalo mínimo entre exames (ADR-169): o canal automático não recebe os horários dentro de um intervalo de bloqueio.
+    const itv = patient ? await intervalos.janelas(db, { patientId: patient.id, procedureId: p.id }) : [];
+    // Vagas protegidas (ADR-173): o canal automático não recebe o horário reservado pela equipe; a equipe o vê marcado.
+    const prot = await vagasProt.regras(db, ordenados.map((s) => s.professional_id));
+    const protDe = (s: any) => vagasProt.protegida(prot, s.professional_id, s.start_at, ctx.timezone);
+    // Limite diário por profissional (ADR-177): o canal automático não recebe o turno cheio; a equipe vê o horário marcado.
+    const lim = await limites.regras(db, ordenados.map((s) => s.professional_id));
+    const usoLim = new Map<string, Awaited<ReturnType<typeof limites.uso>>>();
+    for (const s of ordenados) {
+      if (!s.professional_id || !lim.some((r) => r.professional_id === s.professional_id)) continue;
+      const k = `${s.professional_id}:${limites.local(s.start_at, ctx.timezone).dia}`;
+      if (!usoLim.has(k)) usoLim.set(k, await limites.uso(db, ctx, s.professional_id, limites.local(s.start_at, ctx.timezone).dia));
+    }
+    const limDe = (s: any) => {
+      const u = s.professional_id && usoLim.get(`${s.professional_id}:${limites.local(s.start_at, ctx.timezone).dia}`);
+      return u ? limites.cheio(lim, s.professional_id, s.start_at, ctx.timezone, u) : null;
+    };
+    const slots = ctx.isBot ? ordenados.filter((s) => !itv.some((j) => j.regra.modo === 'bloquear' && intervalos.dentro(j, s.start_at)) && !protDe(s) && !limDe(s)) : ordenados;
+    // Regra de retorno (ADR-159): até quando o retorno sai sem cobrança.
+    const rt = patient && p.appointment_type === 'consulta' && !ctx.isBot ? await retorno.avaliar(db, ctx, { patientId: patient.id,
+      insurerId: cobertura.tipo_pagamento === 'convenio' ? cobertura.convenio?.id ?? null : null, specialtyId: p.specialty_id, start: new Date() }) : null;
 
+    // Avisos da agenda (ADR-187): recados dos profissionais e salas da busca no período (o bot só os públicos).
+    const avAg = await avisosAgenda.paraBusca(db, ctx, { profissionais: slots.map((s) => s.professional_id).concat(q.profissional_id ?? null),
+      salas: slots.map((s) => s.room_id), de: q.data_inicio, ate: q.data_fim });
     resultados.push({
       procedimento: { id: p.id, codigo: p.code, nome: p.name, tipo: p.appointment_type },
       protocolo: proto && { id: proto.id, codigo: proto.code, nome: proto.name },
@@ -176,6 +246,18 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       bloqueios,
       cobertura: { ...cobertura, bloqueios: undefined },
       estoque: { status: estoque.status, alertas: estoque.alertas },
+      cotas: cota.avisos.length ? cota.avisos : undefined,
+      preferencias: pref ? { dias_semana: pref.dias, turno: pref.turno, profissional_id: pref.profissional_id } : undefined,
+      retorno: rt?.origem ? { sem_cobranca_ate: rt.ate, consulta_de_origem: rt.origem.protocolo, prazo_dias: rt.regra.dias,
+        profissional_id: rt.regra.mesmo_profissional ? rt.origem.profissional_id : null } : undefined,
+      politica_faltas: sitFaltas && !ctx.isBot ? sitFaltas : undefined,
+      pre_requisitos: pre.length && !ctx.isBot ? pre : undefined,
+      intervalos: itv.length && !ctx.isBot ? itv.map((j) => ({ outro: j.outro, horas: j.regra.horas, modo: j.regra.modo, motivo: j.regra.motivo,
+        evitar_de: j.de, evitar_ate: j.ate })) : undefined,
+      janela: jan ? janela.descrever(jan) : undefined,
+      avisos_agenda: avAg.length ? avAg : undefined,
+      distribuicao: dist.info && !ctx.isBot ? dist.info : undefined,
+      acessibilidade: acess ?? undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',
       preparo: await getPreparo(db, p.preparo_id),
       sugestao: slots.length === 0 && !bloqueios.some((b) => b.codigo === 'REQUER_ATENDIMENTO_HUMANO')
@@ -191,6 +273,9 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
         profissional: s.professional_id ? { id: s.professional_id, nome: s.professional_name } : null,
         local: { sala: s.room_name, andar: s.room_floor, equipamento: s.equipment_name, poltrona: s.chair_code },
         leito_pos_operatorio_reservavel: p.postop_bed_kind ? !!s.bed_id : undefined,
+        preferido: pref ? preferencias.atende(pref, s, ctx.timezone) : undefined,
+        vaga_protegida: ctx.isBot ? undefined : protDe(s) ?? undefined,
+        limite_diario: ctx.isBot ? undefined : limDe(s) ?? undefined,
       })),
     });
   }
