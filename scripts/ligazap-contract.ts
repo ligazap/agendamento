@@ -157,6 +157,14 @@ async function main() {
     check('reenvio do pedido não duplica', ped2.itens[0]?.externo_id === ped.itens[0]?.externo_id, ped2.json);
     const { rows: pac } = await adm.query(`SELECT count(*)::int AS n FROM patients WHERE phone_whatsapp = '+5584977776666'`);
     check('paciente sem CPF identificado pelo telefone + nome (um cadastro só)', pac[0].n === 1, pac);
+
+    console.log('\n▶ Resposta à oferta de vaga (ADR-208)');
+    const of1 = await chamar('responderOferta', { tipo: 'lista_espera', id: crypto.randomUUID(), resposta: 'aceitar', telefone: '+5584977776666', slot_token: null });
+    check('responderOferta: oferta desconhecida responde 200 com o resultado e a mensagem ao paciente', of1.status === 200
+      && of1.json?.resultado === 'nao_encontrada' && typeof of1.json?.mensagem_whatsapp === 'string', of1.json);
+    let ofErr: any;
+    try { await chamar('responderOferta', { tipo: 'sobreaviso', id: crypto.randomUUID(), resposta: 'aceitar', telefone: '+5584977776666' }); } catch (e: any) { ofErr = e; }
+    check('responderOferta: sobreaviso sem slot_token → 400 (o LigaZap não repete)', ofErr?.status === 400, ofErr?.message);
   } finally {
     server.close();
     await pool.end();

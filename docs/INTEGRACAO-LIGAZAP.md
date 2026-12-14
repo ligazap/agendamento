@@ -26,6 +26,7 @@ Paciente ─WhatsApp─▶ LigaZap (assistente)  ── conector (https, Bearer)
 | `cancelarAgendamento` | `POST /agendamentos/{{externo_id}}/cancelar` | `200` |
 | `atualizarStatus` | `POST /agendamentos/{{externo_id}}/status` | `200` (só "confirmada" é aplicada) |
 | `enviarPedido` | `POST /pedidos` | `201 { id }` (entra na fila de espera) |
+| `responderOferta` | `POST /ofertas/responder` | `200 { resultado, mensagem_whatsapp }`: resposta "1"/"2" às ofertas da fila, da antecipação e do sobreaviso (ADR-208) |
 | — | `GET /configuracao` | JSON pronto para colar no LigaZap |
 
 (*) `listarGrade` exige a versão do LigaZap com essa operação (a grade passa a ser cadastrada **só no LigaSystem** e fica

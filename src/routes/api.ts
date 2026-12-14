@@ -154,6 +154,9 @@ import * as fvt from '../services/filaVirtual.js';
 import * as ocs from '../services/ofertaCascata.js';
 import * as ant from '../services/antecipacao.js';
 import * as cvg from '../services/cederVaga.js';
+import * as trc from '../services/trocaHorario.js';
+import * as sop from '../services/segundaOpiniao.js';
+import * as pcl from '../services/prazoClinico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
 import * as fam from '../services/familia.js';
@@ -610,11 +613,13 @@ api.patch('/financial/:id/payment', allow('faturamento', 'recepcao'), h(async (r
 api.get('/waitlist', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, async (db) => ({ fila: (await db.query(
     `SELECT w.id, w.status, w.priority AS prioridade, w.type AS tipo, w.preferred_period AS periodo, w.source AS origem,
-            w.created_at, w.notified_at, p.name AS paciente, p.phone_whatsapp AS telefone, pr.name AS procedimento, s.name AS especialidade
+            w.created_at, w.notified_at, p.name AS paciente, p.phone_whatsapp AS telefone, pr.name AS procedimento, s.name AS especialidade,
+            w.clinical_deadline AS prazo_clinico, w.deadline_reason AS motivo_prazo
        FROM waitlist w JOIN patients p ON p.id = w.patient_id LEFT JOIN procedures pr ON pr.id = w.procedure_id
        LEFT JOIN specialties s ON s.id = w.specialty_id
       WHERE w.status IN ('aguardando','notificado')
-      ORDER BY CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.created_at`)).rows })));
+      ORDER BY CASE WHEN w.clinical_deadline IS NOT NULL AND w.clinical_deadline <= (now() AT TIME ZONE $1)::date + w.deadline_alert_days THEN 0 ELSE 1 END,
+               CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.clinical_deadline NULLS LAST, w.created_at`, [req.ctx.timezone])).rows })));
 }));
 
 api.get('/audit', allow('recepcao', 'faturamento', 'farmacia'), h(async (req, res) => {
@@ -4003,6 +4008,52 @@ api.post('/professional-agendas', allow('admin'), h(async (req, res) => {
 api.post('/professional-agendas/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => agp.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- troca de horário entre pacientes (ADR-205)
+api.get('/appointment-swaps', allow(...STAFF), h(async (req, res) => {
+  const q = trc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => trc.lista(db, req.ctx, q)));
+}));
+api.post('/appointment-swaps', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const b = trc.trocarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => trc.trocar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- segunda opinião (ADR-206)
+api.get('/second-opinions', allow(...STAFF), h(async (req, res) => {
+  const q = sop.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sop.lista(db, req.ctx, q)));
+}));
+api.post('/second-opinions', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const b = sop.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sop.criar(db, req.ctx, b)));
+}));
+api.post('/second-opinions/:id/triage', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sop.triagemSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sop.triar(db, req.ctx, id, b)));
+}));
+api.post('/second-opinions/:id/schedule', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sop.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sop.marcar(db, req.ctx, id, b)));
+}));
+api.post('/second-opinions/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sop.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sop.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- prazo clínico na lista de espera (ADR-207)
+api.get('/waitlist/deadlines', allow(...STAFF), h(async (req, res) => {
+  const q = pcl.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => pcl.painel(db, req.ctx, q)));
+}));
+api.post('/waitlist/:id/deadline', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pcl.definirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => pcl.definir(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)
