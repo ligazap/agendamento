@@ -51,12 +51,15 @@ export async function desativar(db: Db, ctx: Ctx) {
   return config(db);
 }
 
-/** Na liberação da vaga: com a cascata ligada, oferece ao primeiro da fila (numa ida ao banco). null = cascata desligada. */
-export async function aoLiberar(db: Db, origemId: string): Promise<number | null> {
+/**
+ * Na liberação da vaga, numa ida ao banco: primeiro a antecipação (ADR-201), depois a cascata da lista de espera.
+ * antecipacao: oferta criada; cascata: null = desligada, 1 = oferecida, 0 = ninguém (ou não dá tempo).
+ */
+export async function aoLiberar(db: Db, origemId: string): Promise<{ antecipacao: boolean; cascata: number | null }> {
   const { rows: [r] } = await db.query(
-    `SELECT EXISTS (SELECT 1 FROM waitlist_cascade_rules WHERE active) AS ligada,
-            CASE WHEN EXISTS (SELECT 1 FROM waitlist_cascade_rules WHERE active) THEN waitlist_offer_next($1) END AS oferta`, [origemId]);
-  return r.ligada ? (r.oferta ? 1 : 0) : null;
+    `SELECT x.ant IS NOT NULL AS ant, x.ligada, CASE WHEN x.ant IS NULL AND x.ligada THEN waitlist_offer_next($1) END AS oferta
+       FROM (SELECT early_offer_next($1) AS ant, EXISTS (SELECT 1 FROM waitlist_cascade_rules WHERE active) AS ligada OFFSET 0) x`, [origemId]);
+  return { antecipacao: r.ant, cascata: r.ligada ? (r.oferta ? 1 : 0) : null };
 }
 
 async function travar(db: Db, ctx: Ctx, id: string, telefone?: string) {
