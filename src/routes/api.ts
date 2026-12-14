@@ -152,6 +152,10 @@ import * as pzc from '../services/prazoCancelamento.js';
 import * as lba from '../services/liberacaoAutomatica.js';
 import * as fvt from '../services/filaVirtual.js';
 import * as ocs from '../services/ofertaCascata.js';
+import * as ant from '../services/antecipacao.js';
+import * as cvg from '../services/cederVaga.js';
+import * as sbv from '../services/sobreaviso.js';
+import * as agp from '../services/agendaProfissional.js';
 import * as fam from '../services/familia.js';
 import * as cvt from '../services/convites.js';
 import * as bdb from '../services/bloqueioDebito.js';
@@ -3912,6 +3916,93 @@ api.post('/debt-blocks/settings', allow('admin'), h(async (req, res) => {
 }));
 api.post('/debt-blocks/settings/deactivate', allow('admin'), h(async (req, res) => {
   res.json(await tx(req, (db) => bdb.desativar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- antecipação de consulta (ADR-201)
+api.post('/appointments/:id/early-request', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ant.pedidoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ant.pedir(db, req.ctx, id, b)));
+}));
+// a equipe informa o protocolo
+const idDoProtocolo = async (db: any, protocolo: string) => {
+  const { rows: [a] } = await db.query(`SELECT id FROM appointments WHERE protocol = upper($1)`, [protocolo]);
+  if (!a) throw new AppError(404, 'NAO_ENCONTRADO', 'Agendamento não encontrado');
+  return a.id as string;
+};
+const protocoloSchema = z.object({ protocolo: z.string().trim().min(3).max(40) });
+api.post('/early-requests', allow('recepcao', 'admin'), h(async (req, res) => {
+  const { protocolo, ...resto } = ant.pedidoSchema.extend(protocoloSchema.shape).parse(req.body ?? {});
+  res.status(201).json(await tx(req, async (db) => ant.pedir(db, req.ctx, await idDoProtocolo(db, protocolo), resto)));
+}));
+api.get('/early-requests', allow(...STAFF), h(async (req, res) => {
+  const q = ant.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => ant.painel(db, req.ctx, q)));
+}));
+api.post('/early-requests/:id/cancel', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ant.donoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ant.cancelar(db, req.ctx, id, b)));
+}));
+api.post('/early-offers/:id/accept', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ant.donoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ant.aceitar(db, req.ctx, id, b)));
+}));
+api.post('/early-offers/:id/decline', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ant.donoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ant.recusar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- ceder a vaga (ADR-202)
+api.post('/appointments/:id/transfer', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cvg.cederSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cvg.ceder(db, req.ctx, id, b)));
+}));
+api.post('/appointment-transfers', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const { protocolo, ...resto } = cvg.cederSchema.extend(protocoloSchema.shape).parse(req.body ?? {});
+  res.status(201).json(await tx(req, async (db) => cvg.ceder(db, req.ctx, await idDoProtocolo(db, protocolo), resto)));
+}));
+api.get('/appointment-transfers', allow(...STAFF), h(async (req, res) => {
+  const q = cvg.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cvg.lista(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- sobreaviso do dia (ADR-203)
+api.get('/standby', allow(...STAFF), h(async (req, res) => {
+  const q = sbv.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sbv.lista(db, req.ctx, q)));
+}));
+api.post('/standby', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const b = sbv.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sbv.criar(db, req.ctx, b)));
+}));
+api.post('/standby/:id/cancel', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sbv.donoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sbv.cancelar(db, req.ctx, id, b)));
+}));
+api.post('/standby/:id/accept', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sbv.aceitarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sbv.aceitar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- agenda do dia do profissional (ADR-204)
+api.get('/professional-agendas', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => agp.lista(db))); }));
+api.get('/professional-agendas/preview', allow(...STAFF), h(async (req, res) => {
+  const q = agp.previaSchema.parse(req.query);
+  res.json(await tx(req, (db) => agp.previa(db, req.ctx, q)));
+}));
+api.post('/professional-agendas', allow('admin'), h(async (req, res) => {
+  const b = agp.configSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => agp.definir(db, req.ctx, b)));
+}));
+api.post('/professional-agendas/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => agp.desativar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

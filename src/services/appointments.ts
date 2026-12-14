@@ -622,10 +622,11 @@ interface Liberar {
 }
 
 /** Libera agenda, estorna estoque, cancela financeiro, libera leito e avisa a fila de espera. */
-export async function releaseAppointment(db: Db, ctx: Ctx, dto: AppointmentDTO, newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string) {
+export async function releaseAppointment(db: Db, ctx: Ctx, dto: AppointmentDTO, newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string,
+                                         opts: { semFila?: boolean } = {}) {
   return liberar(db, ctx, [{ id: dto.id, status: dto.status, type: dto.tipo, procedure_id: dto._internal.procedure_id,
     specialty_id: dto._internal.specialty_id, professional_id: dto._internal.professional_id,
-    start_at: dto._internal.start_at, procedure_name: dto.procedimento.nome }], newStatus, reason);
+    start_at: dto._internal.start_at, procedure_name: dto.procedimento.nome }], newStatus, reason, opts);
 }
 
 /** Mesma liberação para vários agendamentos (ex.: suspensão de plano), com um número fixo de idas ao banco. */
@@ -638,7 +639,8 @@ export async function releaseAppointments(db: Db, ctx: Ctx, ids: string[], newSt
   return liberar(db, ctx, rows, newStatus, reason);
 }
 
-async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string) {
+async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado' | 'faltou' | 'reagendado', reason: string,
+                       opts: { semFila?: boolean } = {}) {
   const ids = alvos.map((a) => a.id);
   // status, financeiro, leitos e mapa cirúrgico numa ida; devolve os leitos que estavam ocupados
   const { rows: ocupados } = await db.query(
@@ -659,7 +661,8 @@ async function liberar(db: Db, ctx: Ctx, alvos: Liberar[], newStatus: 'cancelado
   await auditMany(db, ctx, alvos.map((a) => ({ entity: 'appointment', entityId: a.id, action: newStatus, oldStatus: a.status, newStatus, reason,
                                                 diff: { estoque_estornado_itens: porAgendamento.get(a.id) ?? 0 } })));
   let notified = 0;
-  let futuros = alvos.filter((a) => new Date(a.start_at) > new Date());
+  // a vaga cedida (ADR-202) passa direto para o novo paciente: não vai para a fila
+  let futuros = opts.semFila ? [] : alvos.filter((a) => new Date(a.start_at) > new Date());
   if (futuros.length > 1) {
     // em lote, só percorre a fila se houver alguém aguardando um desses tipos
     const { rows: [f] } = await db.query(

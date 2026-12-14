@@ -151,6 +151,10 @@
           <button data-tab="familia">Agendamento em família</button>
           <button data-tab="convites">Convites para marcar</button>
           <button data-tab="bloqueiodebito">Bloqueio por débito</button>
+          <button data-tab="antecipacao">Antecipação de consulta</button>
+          <button data-tab="cedervaga">Ceder a vaga</button>
+          <button data-tab="sobreaviso">Sobreaviso do dia</button>
+          <button data-tab="agendaprof">Agenda do profissional</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2766,6 +2770,40 @@
         <p class="muted small">Bloqueio por débito: o paciente com atendimento particular realizado e não pago acima do valor e do prazo não marca pelo WhatsApp nem pelo portal (recebe a orientação de procurar o financeiro). A equipe marca com o aviso do débito. A promessa de pagamento registrada na cobrança, em dia, suspende o bloqueio.</p>
         <div id="qbInfo"></div>
         <div id="qbHist"></div>
+      </section>
+      <section id="tab-antecipacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="yaRefresh">Atualizar</button>
+          <button id="yaNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Antecipação: o paciente já marcado pede para ser avisado se abrir vaga mais cedo. A vaga liberada fica reservada para o pedido mais antigo (antes da lista de espera) e ele responde 1 (passa para a vaga) ou 2 (mantém o horário). O horário que ele deixa volta à agenda.</p>
+        <div id="yaInfo"></div>
+        <div id="yaList"></div>
+      </section>
+      <section id="tab-cedervaga" class="tab" hidden>
+        <div class="toolbar">
+          <button id="yvRefresh">Atualizar</button>
+          <button id="yvNova" class="primary">Ceder uma vaga</button>
+        </div>
+        <p class="muted small">Ceder a vaga: o paciente passa o horário para outra pessoa (familiar, dependente). O agendamento original é cancelado sem ir para a lista de espera e o novo fica no mesmo horário, com as regras de cobertura e conflito de sempre.</p>
+        <div id="yvList"></div>
+      </section>
+      <section id="tab-sobreaviso" class="tab" hidden>
+        <div class="toolbar">
+          <input id="ysDia" type="date">
+          <button id="ysRefresh">Atualizar</button>
+          <button id="ysNovo" class="primary">Colocar de sobreaviso</button>
+        </div>
+        <p class="muted small">Sobreaviso do dia: pacientes que aceitam vir com pouco aviso. A vaga liberada no próprio dia, perto demais para a antecipação e a oferta em cascata, vai na hora para até 5 deles pelo WhatsApp; quem responder primeiro fica com ela.</p>
+        <div id="ysInfo"></div>
+        <div id="ysList"></div>
+      </section>
+      <section id="tab-agendaprof" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ypRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Agenda do dia do profissional: na véspera, no horário escolhido, o profissional recebe pelo WhatsApp a lista do dia seguinte (horário, paciente, 1ª consulta ou retorno, convênio e se confirmou).</p>
+        <div id="ypList"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

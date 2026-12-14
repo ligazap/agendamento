@@ -370,6 +370,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Agendamento em família → [[ADR-198 Agendamento em família]]
 - [x] Convite para marcar → [[ADR-199 Convite de agendamento]]
 - [x] Bloqueio por débito → [[ADR-200 Bloqueio por débito]]
+- [x] Antecipação de consulta → [[ADR-201 Antecipação de consulta]]
+- [x] Ceder a vaga → [[ADR-202 Ceder a vaga]]
+- [x] Sobreaviso do dia → [[ADR-203 Sobreaviso do dia]]
+- [x] Agenda do dia do profissional → [[ADR-204 Agenda do dia do profissional]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

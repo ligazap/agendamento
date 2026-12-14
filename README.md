@@ -350,6 +350,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Agendamento em família:** horários seguidos com o mesmo profissional para 2 a 6 pessoas, marcados juntos e com um só aviso ao responsável. Ver ADR-198.
 - **Convite para marcar:** a equipe libera um procedimento e o paciente escolhe o horário pelo portal até a validade. Ver ADR-199.
 - **Bloqueio por débito:** débito particular acima de um valor e de um prazo barra a marcação pelo bot e pelo portal; a equipe marca com aviso; a promessa de pagamento suspende. Ver ADR-200.
+- **Antecipação de consulta:** quem já está marcado pede para ser avisado de vaga mais cedo; a vaga liberada fica reservada para o pedido mais antigo e o paciente responde 1 (remarca) ou 2 (mantém). Ver ADR-201.
+- **Ceder a vaga:** o paciente passa o horário para um familiar ou dependente, numa transação, sem a vaga ir para a fila. Ver ADR-202.
+- **Sobreaviso do dia:** quem aceita vir com pouco aviso recebe na hora a vaga que abre no próprio dia; o primeiro a responder leva. Ver ADR-203.
+- **Agenda do dia do profissional:** na véspera, o profissional recebe pelo WhatsApp a lista do dia seguinte. Ver ADR-204.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
