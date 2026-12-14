@@ -8229,6 +8229,7 @@ async function main() {
     await secaoDestinosWebhook(q1);
     await secaoLote16(q1);
     await secaoLote17(q1);
+    await secaoLote18(q1);
   }
 
 
@@ -12027,4 +12028,213 @@ async function secaoLote17(q1: (sql: string, params?: unknown[]) => Promise<any[
   const rls = await linhasOutroTenant(['cancellation_deadline_rules', 'auto_release_rules', 'auto_release_marks', 'virtual_queue_settings']);
   check('auditoria (regras e liberação) e isolamento (RLS)', ['cancellation_deadline_rule:inclusao', 'cancellation_deadline_rule:desativacao', 'auto_release_rule:inclusao',
     'auto_release_rule:desativacao', 'appointment:liberacao_automatica', 'virtual_queue_setting:inclusao', 'virtual_queue_setting:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote18(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', ANA = '30000000-0000-4000-8000-000000000001', ONC = '20000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const ONCP = (await q1(`SELECT id FROM procedures WHERE code = '10101012-ONC1'`))[0].id as string;
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote18 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const slots = async (dia: string, n = 8) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA, data_inicio: dia, data_fim: dia, limite: n }))
+    .body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = (slot: any, pid: string) => call('recepcao', 'POST', '/api/v1/appointments', { slot_token: slot?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+  const sub = await call('admin', 'POST', '/api/v1/webhooks/subscriptions', { url: 'https://lz.exemplo.com/api/webhook?empresa=11111111-2222-4333-8444-555555555555',
+    segredo: 'segredo-lote18-1234', eventos: ['waitlist.slot_offered', 'appointment.family_booked', 'booking.invitation'] });
+  const evento = async (tipo: string, campo: string, valor: string) =>
+    (await q1(`SELECT payload FROM webhook_outbox WHERE subscription_id = $1 AND event_type = $2 AND payload->>$3 = $4`, [sub.body?.id, tipo, campo, valor]))[0]?.payload;
+
+  // ---------------------------------------------------------------- oferta em cascata (ADR-197)
+  section('98zzzzzl. Oferta em cascata: a vaga liberada reservada para um da fila por vez, com prazo de resposta');
+  const oc = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/waitlist-offers/settings', b);
+  check('recepção → 403; 5 min → 400', (await oc({ minutos_resposta: 60, antecedencia_minima_min: 60 }, 'recepcao')).status === 403
+    && (await oc({ minutos_resposta: 5, antecedencia_minima_min: 60 })).status === 400);
+  const OC = await oc({ minutos_resposta: 60, antecedencia_minima_min: 60 });
+  check('cascata ligada', OC.status === 201 && OC.body?.regra?.minutos_resposta === 60, OC.body);
+  // a fila do teste: só as três entradas abaixo concorrem pela vaga
+  await q1(`UPDATE waitlist SET status = 'expirado' WHERE tenant_id = $1 AND status = 'aguardando' AND type = 'consulta'
+             AND (procedure_id = $2 OR (procedure_id IS NULL AND specialty_id = $3))`, [T1, ONCP, ONC]);
+  const [X, W1, W2, W3] = await Promise.all([6150, 6151, 6152, 6153].map(pac));
+  const fila = async (p: { id: string }, prio: string, minutos: number) => (await q1(
+    `INSERT INTO waitlist (tenant_id, patient_id, type, procedure_id, specialty_id, priority, source, created_at)
+     VALUES ($1, $2, 'consulta', $3, $4, $5::waitlist_priority, 'recepcao', now() - make_interval(mins => $6)) RETURNING id`, [T1, p.id, ONCP, ONC, prio, minutos]))[0].id as string;
+  const WL1 = await fila(W1, 'normal', 30), WL2 = await fila(W2, 'alta', 10), WL3 = await fila(W3, 'normal', 5);
+  const DO = weekday(50);
+  const [s0] = await slots(DO, 1);
+  const O = await marca(s0, X.id);
+  const cx = await call('recepcao', 'PATCH', `/api/v1/appointments/${O.body?.id}/cancel`, { motivo: 'Paciente desmarcou' }, idem());
+  const ofertas = () => q1(`SELECT o.id, o.position, o.status, o.waitlist_id::text AS w, h.status AS hold, h.source, h.patient_id::text AS hp,
+                                   round(extract(epoch FROM o.expires_at - o.offered_at) / 60)::int AS min
+                              FROM waitlist_offers o JOIN slot_holds h ON h.id = o.hold_id WHERE o.origin_appointment_id = $1 ORDER BY o.position`, [O.body?.id]);
+  const o1 = await ofertas();
+  const ev1 = await evento('waitlist.slot_offered', 'oferta_id', o1[0]?.id);
+  check('cancelada a vaga: oferta ao de prioridade alta, com reserva da fila (60 min) e o evento', O.status === 201 && cx.body?.status === 'cancelado' && o1.length === 1
+    && o1[0].w === WL2 && o1[0].hold === 'ativa' && o1[0].source === 'lista_espera' && o1[0].hp === W2.id && o1[0].min === 60
+    && ev1?.mensagem_whatsapp?.includes('Responda *1*') && ev1.posicao === 1 && ev1.paciente?.telefone === W2.telefone, { o1, ev1, O: O.body?.erro });
+  const bv = await avail('bot', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', telefone: X.telefone, profissional_id: ANA, data_inicio: DO, data_fim: DO, limite: 50 });
+  check('a vaga reservada some da busca', !(bv.body?.resultados?.[0]?.slots ?? []).some((s: any) => s.inicio === s0.inicio), bv.body?.erro);
+  const resp = (id: string, acao: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'bot') => call(k, 'POST', `/api/v1/waitlist-offers/${id}/${acao}`, b, idem());
+  check('bot com o telefone de outro paciente → 403; sem telefone → 422', (await resp(o1[0].id, 'decline', { telefone: W1.telefone })).status === 403
+    && (await resp(o1[0].id, 'decline', {})).body?.erro?.codigo === 'TELEFONE_OBRIGATORIO');
+  const rc = await resp(o1[0].id, 'decline', { telefone: W2.telefone });
+  const o2 = await ofertas();
+  check('recusa (2): a reserva é liberada e a vaga vai ao próximo (o mais antigo)', rc.status === 200 && rc.body?.proxima_oferta_id === o2[1]?.id
+    && o2[0].status === 'recusada' && o2[0].hold === 'liberada' && o2[1].w === WL1 && o2[1].position === 2
+    && (await q1(`SELECT status::text AS s FROM waitlist WHERE id = $1`, [WL2]))[0].s === 'aguardando', o2);
+  const wk = new (await import('pg')).default.Client({ connectionString: process.env.WORKER_DATABASE_URL });   // papel do worker, como o pg_cron
+  await wk.connect();
+  let nAv = 0;
+  try { nAv = (await wk.query(`SELECT advance_waitlist_offers(now() + interval '2 hours') AS n`)).rows[0].n; } finally { await wk.end(); }
+  const o3 = await ofertas();
+  check('sem resposta no prazo (pg_cron): expira e passa ao terceiro; quem recusou não volta para esta vaga', nAv >= 1 && o3[1].status === 'expirada' && o3[1].hold === 'liberada'
+    && o3.length === 3 && o3[2].w === WL3 && o3[2].status === 'ofertada', { nAv, o3 });
+  check('responder a oferta vencida → 409', (await resp(o3[1].id, 'accept', { telefone: W1.telefone })).body?.erro?.codigo === 'OFERTA_RESPONDIDA');
+  const ac = await resp(o3[2].id, 'accept', { telefone: W3.telefone, aceita_particular: true });
+  const o4 = await ofertas();
+  check('aceite (1): agendado no mesmo horário, a reserva usada e a fila atendida', ac.status === 201 && ac.body?.agendamento?.inicio === s0.inicio
+    && ac.body.agendamento.paciente?.id === W3.id && o4[2].status === 'aceita' && o4[2].hold !== 'ativa'
+    && (await q1(`SELECT status::text AS s FROM waitlist WHERE id = $1`, [WL3]))[0].s === 'agendado', { ac: ac.body?.erro ?? ac.body?.agendamento?.inicio, o4 });
+  check('aceitar de novo → 409', (await resp(o3[2].id, 'accept', { telefone: W3.telefone })).body?.erro?.codigo === 'OFERTA_RESPONDIDA');
+  const PN = await call('recepcao', 'GET', '/api/v1/waitlist-offers?dias=1');
+  const vg = PN.body?.vagas?.find((v: any) => v.origem.id === O.body?.id);
+  check('painel: vaga preenchida com as 3 ofertas em ordem', PN.status === 200 && vg?.situacao === 'preenchida' && vg.ofertas.map((o: any) => o.status).join() === 'recusada,expirada,aceita'
+    && PN.body.resumo.recusas >= 1 && PN.body.resumo.sem_resposta >= 1, vg);
+  // vaga em cima da hora: sem oferta (não dá tempo de responder)
+  const [s1] = await slots(weekday(51), 1);
+  const P2 = await marca(s1, X.id);
+  await q1(`UPDATE appointments SET start_at = now() + interval '90 minutes', end_at = now() + interval '120 minutes' WHERE id = $1`, [P2.body?.id]);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${P2.body?.id}/cancel`, { motivo: 'Paciente desmarcou' }, idem());
+  check('vaga a menos de prazo + antecedência: sem oferta', (await q1(`SELECT count(*)::int AS n FROM waitlist_offers WHERE origin_appointment_id = $1`, [P2.body?.id]))[0].n === 0);
+  const OF = await call('admin', 'POST', '/api/v1/waitlist-offers/settings/deactivate', {});
+  check('desligada; de novo → 409', OF.body?.regra === null && (await call('admin', 'POST', '/api/v1/waitlist-offers/settings/deactivate', {})).body?.erro?.codigo === 'JA_DESATIVADO');
+  await q1(`UPDATE waitlist SET status = 'cancelado' WHERE id = ANY($1::uuid[]) AND status = 'aguardando'`, [[WL1, WL2]]);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${ac.body?.agendamento?.id}/cancel`, { motivo: 'Limpeza do teste' }, idem());
+  const travaO = await tentarAlterar([`UPDATE waitlist_cascade_rules SET offer_minutes = 30 WHERE id = '${OC.body?.regra?.id}'`,
+    `UPDATE waitlist_offers SET status = 'ofertada' WHERE id = '${o4[2].id}'`]);
+  check('o banco trava a regra e a oferta respondida', travaO.length === 2 && /não pode ser alterad/.test(travaO[0]) && /já respondida/.test(travaO[1]), travaO);
+
+  // ---------------------------------------------------------------- agendamento em família (ADR-198)
+  section('98zzzzzm. Agendamento em família: horários seguidos para 2 a 6 pessoas e um só aviso');
+  const DF = weekday(55), DF2 = weekday(62);
+  const fs = (qs: Record<string, string | number>, k: Parameters<typeof call>[0] = 'recepcao') =>
+    call(k, 'GET', '/api/v1/family-slots?' + new URLSearchParams(Object.entries(qs).map(([a, b]) => [a, String(b)])));
+  check('7 pessoas → 400; período de 40 dias → 400; farmácia → 403', (await fs({ procedimento_id: ONCP, quantidade: 7, data_inicio: DF, data_fim: DF })).status === 400
+    && (await fs({ procedimento_id: ONCP, quantidade: 2, data_inicio: DF, data_fim: weekday(96) })).status === 400
+    && (await fs({ procedimento_id: ONCP, quantidade: 2, data_inicio: DF, data_fim: DF }, 'farmacia')).status === 403);
+  const FB = await fs({ procedimento_id: ONCP, quantidade: 3, data_inicio: DF, data_fim: DF2, profissional_id: ANA });
+  const b0 = FB.body?.blocos?.[0];
+  const seguidos = (b: any) => b.horarios.length === 3 && b.horarios.every((h: any, i: number) => i === 0 || +new Date(h.inicio) - +new Date(b.horarios[i - 1].inicio) <= 70 * 60_000
+    && +new Date(h.inicio) > +new Date(b.horarios[i - 1].inicio));
+  check('blocos de 3 horários seguidos, mesmo profissional e dia', FB.status === 200 && FB.body.blocos.length > 0 && FB.body.blocos.every(seguidos)
+    && b0?.profissional?.id === ANA, FB.body);
+  const F = await Promise.all([6154, 6155, 6156].map(pac));
+  const fam = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/appointments/family', b, idem());
+  const tk = b0?.horarios?.map((h: any) => h.slot_token) ?? [];
+  check('bot sem o telefone do contato → 422; tokens e pacientes em número diferente → 400',
+    (await fam({ slot_tokens: tk, pacientes: F.map((p) => ({ cpf: newPatient(6154).cpf })) }, 'bot')).body?.erro?.codigo === 'TELEFONE_OBRIGATORIO'
+    && (await fam({ slot_tokens: tk, pacientes: [{ id: F[0].id }, { id: F[1].id }] })).status === 400);
+  const rep = await fam({ slot_tokens: tk, pacientes: [{ id: F[0].id }, { id: F[1].id }, { id: F[0].id }], aceita_particular: true });
+  check('paciente repetido → 422 e nada fica marcado', rep.body?.erro?.codigo === 'PACIENTE_REPETIDO'
+    && (await q1(`SELECT count(*)::int AS n FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status = 'agendado'`, [[F[0].id, F[1].id]]))[0].n === 0, rep.body?.erro);
+  const FM = await fam({ slot_tokens: tk, pacientes: F.map((p) => ({ prontuario: p.prontuario })), contato: { nome: 'Mãe Lote18', telefone: F[0].telefone }, aceita_particular: true });
+  const fe = await evento('appointment.family_booked', 'grupo_id', FM.body?.id);
+  check('marca os 3, grava o grupo e manda um aviso só ao responsável', FM.status === 201 && FM.body.agendamentos.length === 3
+    && FM.body.agendamentos.every((a: any, i: number) => a.inicio === b0.horarios[i].inicio) && fe?.contato?.telefone === F[0].telefone
+    && fe.agendamentos?.length === 3 && fe.mensagem_whatsapp?.includes('Agendamentos da família'), { e: FM.body?.erro, fe });
+  const LF = await call('recepcao', 'GET', '/api/v1/family-bookings');
+  check('lista dos agendamentos em família', LF.body?.grupos?.some((g: any) => g.id === FM.body?.id && g.agendamentos.length === 3 && g.contato.nome === 'Mãe Lote18'));
+  for (const a of FM.body?.agendamentos ?? []) await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Limpeza do teste' }, idem());
+  const travaF = await tentarAlterar([`UPDATE family_bookings SET contact_name = 'X' WHERE id = '${FM.body?.id}'`]);
+  check('o banco trava o grupo', travaF.every((x) => /não pode ser alterad/.test(x)), travaF);
+
+  // ---------------------------------------------------------------- convite de agendamento (ADR-199)
+  section('98zzzzzn. Convite para marcar: link do portal com o procedimento liberado, fechado ao marcar');
+  const NAO_BOT = '70000000-0000-4000-8000-000000000005';
+  const I = await pac(6157);
+  const cv = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/booking-invites', b);
+  check('farmácia → 403; procedimento só da equipe → 422; 90 dias → 400', (await cv({ prontuario: I.prontuario, procedimento_id: ONCP }, 'farmacia')).status === 403
+    && (await cv({ prontuario: I.prontuario, procedimento_id: NAO_BOT })).body?.erro?.codigo === 'PROCEDIMENTO_FORA_DO_PORTAL'
+    && (await cv({ prontuario: I.prontuario, procedimento_id: ONCP, validade_dias: 90 })).status === 400);
+  const CV = await cv({ prontuario: I.prontuario, procedimento_id: ONCP, validade_dias: 10, observacao: 'Retorno com os exames.' });
+  const ce = await evento('booking.invitation', 'convite_id', CV.body?.id);
+  check('convite criado, enviado pelo WhatsApp com o link', CV.status === 201 && CV.body.situacao === 'pendente' && CV.body.enviado_em && CV.body.link?.includes('/portal/l/')
+    && ce?.link === CV.body.link && ce.mensagem_whatsapp?.includes('Retorno com os exames.'), { b: CV.body, ce });
+  check('outro convite pendente igual → 409', (await cv({ prontuario: I.prontuario, procedimento_id: ONCP })).body?.erro?.codigo === 'CONVITE_EXISTENTE');
+  const ok = await fetch(`${BASE}/portal/l/${String(CV.body?.link).split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1970-01-01',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'E2E-Portal/1.0' } });
+  const ses = (ok.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? '';
+  const home = () => fetch(`${BASE}/portal/`, { headers: { cookie: `lsportal=${ses}` } }).then((r) => r.text());
+  const h1 = await home();
+  check('portal: card "Convites para marcar" com o link do procedimento', h1.includes('Convites para marcar') && h1.includes(`/portal/marcar?proc=${ONCP}`)
+    && h1.includes('Retorno com os exames.') && !h1.includes('<script'), h1.slice(0, 300));
+  const pm = await (await fetch(`${BASE}/portal/marcar?proc=${ONCP}&de=${weekday(70)}`, { headers: { cookie: `lsportal=${ses}` } })).text();
+  const slotP = [...pm.matchAll(/name="slot" value="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'))[0];
+  const csrf = createHash('sha256').update(`${ses}:csrf`).digest('hex').slice(0, 32);
+  const mk = await fetch(`${BASE}/portal/marcar`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: `lsportal=${ses}` },
+    body: new URLSearchParams({ csrf, slot: slotP ?? '', proc: ONCP }).toString() });
+  const LI = await call('recepcao', 'GET', '/api/v1/booking-invites?situacao=agendado');
+  const ci = LI.body?.convites?.find((c: any) => c.id === CV.body?.id);
+  check('marcou pelo portal: convite agendado, com o protocolo; o card some', mk.headers.get('location') === '/portal/?m=agendado' && ci?.situacao === 'agendado'
+    && ci.agendamento?.protocolo && !(await home()).includes('Convites para marcar'), { loc: mk.headers.get('location'), ci });
+  const CV2 = await cv({ prontuario: I.prontuario, procedimento_id: ONCP, enviar: false });
+  const cc = await call('recepcao', 'POST', `/api/v1/booking-invites/${CV2.body?.id}/cancel`, { motivo: 'Pedido em duplicidade' });
+  check('sem envio: link sem WhatsApp; cancelado; cancelar de novo → 409', CV2.status === 201 && !CV2.body.enviado_em && cc.body?.situacao === 'cancelado'
+    && (await call('recepcao', 'POST', `/api/v1/booking-invites/${CV2.body?.id}/cancel`, { motivo: 'De novo' })).body?.erro?.codigo === 'CONVITE_ENCERRADO', [CV2.body, cc.body]);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${(await q1(`SELECT appointment_id FROM booking_invites WHERE id = $1`, [CV.body?.id]))[0].appointment_id}/cancel`, { motivo: 'Limpeza do teste' }, idem());
+  const travaC = await tentarAlterar([`UPDATE booking_invites SET status = 'pendente' WHERE id = '${CV2.body?.id}'`]);
+  check('o banco trava o convite encerrado', travaC.every((x) => /não pode ser alterad/.test(x)), travaC);
+
+  // ---------------------------------------------------------------- bloqueio por débito (ADR-200)
+  section('98zzzzzo. Bloqueio por débito: o bot e o portal não marcam com débito antigo; a equipe marca com aviso');
+  const bd = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/debt-blocks/settings', b);
+  check('recepção → 403; 400 dias → 400', (await bd({ valor_minimo: 100, dias_minimos: 10 }, 'recepcao')).status === 403
+    && (await bd({ valor_minimo: 100, dias_minimos: 400 })).status === 400);
+  const BD = await bd({ valor_minimo: 100, dias_minimos: 10 });
+  check('regra ligada', BD.status === 201 && BD.body?.regra?.valor_minimo === 100, BD.body);
+  const SALA = (await q1(`SELECT room_id FROM schedule_templates WHERE professional_id = $1 AND active LIMIT 1`, [ANA]))[0].room_id as string;
+  const DV = await pac(6158);
+  const [ap] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, specialty_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', 'realizado', $2, $3, $4, $5, $6, now() - interval '20 days', now() - interval '20 days' + interval '30 minutes', 'recepcao', 'e2e') RETURNING id`,
+    [T1, DV.id, ONCP, ONC, ANA, SALA]);
+  await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', 250)
+             ON CONFLICT (tenant_id, appointment_id) DO UPDATE SET status = 'particular_pendente', amount_expected = 250`, [T1, ap.id, DV.id]);
+  const DD = weekday(75);
+  const botBusca = async () => (await avail('bot', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', telefone: DV.telefone, data_inicio: DD, data_fim: DD, limite: 4 })).body?.resultados?.[0];
+  const bb = await botBusca();
+  const [sd] = await slots(DD, 1);
+  const botAg = await call('bot', 'POST', '/api/v1/appointments', { slot_token: sd?.slot_token, paciente: { telefone: DV.telefone } }, idem());
+  check('bot: a busca mostra o bloqueio e a marcação → 422, sem o valor', bb?.bloqueios?.some((x: any) => x.codigo === 'DEBITO_EM_ABERTO') && bb.slots.length === 0
+    && botAg.status === 422 && botAg.body?.erro?.codigo === 'DEBITO_EM_ABERTO' && !botAg.body.erro.mensagem.includes('R$'), [bb?.bloqueios, botAg.body?.erro]);
+  const eq = await marca(sd, DV.id);
+  check('a equipe marca, com o aviso do débito', eq.status === 201 && eq.body?.financeiro?.avisos?.some((x: string) => x.startsWith('Débito em aberto') && x.includes('250,00')), eq.body?.financeiro?.avisos ?? eq.body?.erro);
+  await q1(`INSERT INTO collection_contacts (tenant_id, patient_id, channel, outcome, promised_on, debt_amount, created_by)
+             VALUES ($1, $2, 'telefone', 'promessa', (now() AT TIME ZONE 'America/Sao_Paulo')::date + 5, 250, 'e2e')`, [T1, DV.id]);
+  const bb2 = await botBusca();
+  check('promessa de pagamento em dia: o bot volta a marcar', !bb2?.bloqueios?.some((x: any) => x.codigo === 'DEBITO_EM_ABERTO') && bb2?.slots?.length > 0, bb2?.bloqueios);
+  const PQ = await pac(6159);
+  const [ap2] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, specialty_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', 'realizado', $2, $3, $4, $5, $6, now() - interval '3 days', now() - interval '3 days' + interval '30 minutes', 'recepcao', 'e2e') RETURNING id`,
+    [T1, PQ.id, ONCP, ONC, ANA, SALA]);
+  await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', 500)
+             ON CONFLICT (tenant_id, appointment_id) DO UPDATE SET status = 'particular_pendente', amount_expected = 500`, [T1, ap2.id, PQ.id]);
+  const pq = (await avail('bot', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', telefone: PQ.telefone, data_inicio: DD, data_fim: DD, limite: 4 })).body?.resultados?.[0];
+  check('débito recente (3 dias < 10): sem bloqueio', !pq?.bloqueios?.some((x: any) => x.codigo === 'DEBITO_EM_ABERTO'), pq?.bloqueios);
+  const BO = await call('admin', 'POST', '/api/v1/debt-blocks/settings/deactivate', {});
+  check('desligado; de novo → 409', BO.body?.regra === null && BO.body.historico?.some((h: any) => h.id === BD.body?.regra?.id)
+    && (await call('admin', 'POST', '/api/v1/debt-blocks/settings/deactivate', {})).body?.erro?.codigo === 'JA_DESATIVADO');
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${eq.body?.id}/cancel`, { motivo: 'Limpeza do teste' }, idem());
+  const travaB = await tentarAlterar([`UPDATE debt_block_rules SET min_amount = 1 WHERE id = '${BD.body?.regra?.id}'`]);
+  check('o banco trava a regra do bloqueio', travaB.every((x) => /não pode ser alterad/.test(x)), travaB);
+
+  await call('admin', 'PATCH', `/api/v1/webhooks/subscriptions/${sub.body?.id}`, { ativo: false });
+  await q1(`UPDATE webhook_outbox SET status = 'enviado', sent_at = now() WHERE subscription_id = $1 AND status = 'pendente'`, [sub.body?.id]);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs
+                          WHERE entity IN ('waitlist_cascade_rule','waitlist_offer','family_booking','booking_invite','debt_block_rule')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['waitlist_cascade_rules', 'waitlist_offers', 'family_bookings', 'booking_invites', 'debt_block_rules']);
+  check('auditoria (regras, ofertas, família, convites) e isolamento (RLS)', ['waitlist_cascade_rule:inclusao', 'waitlist_cascade_rule:desativacao', 'waitlist_offer:recusa',
+    'waitlist_offer:aceite', 'family_booking:inclusao', 'booking_invite:inclusao', 'booking_invite:cancelamento', 'debt_block_rule:inclusao', 'debt_block_rule:desativacao']
+    .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

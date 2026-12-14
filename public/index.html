@@ -147,6 +147,10 @@
           <button data-tab="liberacaoauto">Liberação automática</button>
           <button data-tab="filavirtual">Fila virtual</button>
           <button data-tab="demanda">Previsão de demanda</button>
+          <button data-tab="ofertacascata">Oferta em cascata</button>
+          <button data-tab="familia">Agendamento em família</button>
+          <button data-tab="convites">Convites para marcar</button>
+          <button data-tab="bloqueiodebito">Bloqueio por débito</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2719,6 +2723,49 @@
         <p class="muted small">Previsão de demanda: a procura semanal (agendamentos criados e entradas na lista de espera) projetada pela tendência, comparada às vagas livres da grade. Falta: a procura prevista mais a lista de espera passa das vagas livres.</p>
         <div id="qnInfo"></div>
         <div id="qnList"></div>
+      </section>
+      <section id="tab-ofertacascata" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Últimos <select id="qoDias"><option>1</option><option selected>7</option><option>30</option></select> dias</label>
+          <button id="qoRefresh">Atualizar</button>
+          <button id="qoConfig" class="primary" data-admin>Configurar</button>
+          <button id="qoOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Oferta em cascata: a vaga liberada (cancelamento ou remarcação) fica reservada para o primeiro compatível da lista de espera, que recebe a oferta pelo WhatsApp e responde 1 (aceito) ou 2 (não posso). Sem resposta no prazo, ou com a recusa, a vaga passa ao próximo da fila.</p>
+        <div id="qoInfo"></div>
+        <div id="qoList"></div>
+      </section>
+      <section id="tab-familia" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qfProc"></select>
+          <label class="small">Pessoas <select id="qfQtd"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <input id="qfDe" type="date"> <input id="qfAte" type="date">
+          <button id="qfBuscar" class="primary">Buscar horários seguidos</button>
+        </div>
+        <p class="muted small">Agendamento em família: horários seguidos com o mesmo profissional, no mesmo dia, para 2 a 6 pessoas (irmãos, mãe e filhos). Marca todos de uma vez e manda um só aviso ao responsável.</p>
+        <div id="qfBlocos"></div>
+        <h3>Agendamentos em família (30 dias)</h3>
+        <div id="qfList"></div>
+      </section>
+      <section id="tab-convites" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qiSit"><option value="todas">Todos</option><option value="pendente">Pendentes</option><option value="agendado">Agendados</option><option value="vencido">Vencidos</option><option value="cancelado">Cancelados</option></select>
+          <button id="qiRefresh">Atualizar</button>
+          <button id="qiNovo" class="primary">Novo convite</button>
+        </div>
+        <p class="muted small">Convite para marcar: a equipe libera um procedimento (consulta ou exame marcável pelo WhatsApp) e o paciente recebe o link do portal para escolher o horário até a validade. O convite fecha sozinho quando ele marca.</p>
+        <div id="qiInfo"></div>
+        <div id="qiList"></div>
+      </section>
+      <section id="tab-bloqueiodebito" class="tab" hidden>
+        <div class="toolbar">
+          <button id="qbRefresh">Atualizar</button>
+          <button id="qbConfig" class="primary" data-admin>Configurar</button>
+          <button id="qbOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Bloqueio por débito: o paciente com atendimento particular realizado e não pago acima do valor e do prazo não marca pelo WhatsApp nem pelo portal (recebe a orientação de procurar o financeiro). A equipe marca com o aviso do débito. A promessa de pagamento registrada na cobrança, em dia, suspende o bloqueio.</p>
+        <div id="qbInfo"></div>
+        <div id="qbHist"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

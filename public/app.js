@@ -269,7 +269,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -11324,6 +11324,156 @@ $('#qvConfig').onclick = run(async () => {
 $('#qvOff').onclick = run(async () => {
   if (!confirm('Desligar a fila virtual?')) return;
   await api('POST', '/virtual-queue/settings/deactivate'); toast('Fila virtual desligada'); loadVirtualQueue();
+});
+
+// ------------------------------------------------------------------ oferta em cascata (ADR-197)
+const QO_ST = { ofertada: ['pendente', 'aguardando resposta'], aceita: ['confirmado', 'aceitou'], recusada: ['cancelado', 'recusou'], expirada: ['cancelado', 'sem resposta'] };
+const QO_SIT = { preenchida: ['confirmado', 'preenchida'], em_oferta: ['pendente', 'em oferta'], encerrada: ['cancelado', 'sem interessado'] };
+const quando = (iso) => `${diaBR(new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz }))} ${hhmm(iso)}`;
+const loadCascade = run(async () => {
+  const r = await api('GET', `/waitlist-offers?dias=${$('#qoDias').value}`);
+  const g = r.regra, m = r.resumo;
+  $('#qoInfo').innerHTML = `<p>${g ? `Ligada: ${g.minutos_resposta} min para responder; só vagas a mais de ${g.antecedencia_minima_min} min do horário (além do prazo de resposta).`
+    : '<b>Desligada:</b> a vaga liberada só avisa a lista de espera, sem reserva. O administrador liga em Configurar.'}</p>
+    <p class="small">${m.vagas} vaga(s) · ${m.preenchidas} preenchida(s) · ${m.em_oferta} em oferta · ${m.ofertas} oferta(s) · ${m.recusas} recusa(s) · ${m.sem_resposta} sem resposta</p>`;
+  $('#qoOff').hidden = !g || !xfAdmin();
+  $('#qoList').innerHTML = r.vagas.length ? r.vagas.map((v) => `<h4>${quando(v.inicio)} · ${esc(v.procedimento)}${v.profissional ? ` · ${esc(v.profissional)}` : ''} ${bdg(...QO_SIT[v.situacao])}
+      <span class="sub">vaga de ${esc(v.origem.protocolo)}</span></h4>` + table([['#', (o) => `${o.posicao}º`],
+      ['Paciente', (o) => `${esc(o.paciente.nome)}<div class="sub">${esc(o.paciente.prontuario)} · prioridade ${o.prioridade}</div>`],
+      ['Ofertada', (o) => `${hhmm(o.ofertada_em)}<div class="sub">responde até ${quando(o.vence_em)}</div>`],
+      ['Situação', (o) => `${bdg(...QO_ST[o.status])}${o.agendamento ? `<div class="sub">${esc(o.agendamento)}</div>` : ''}${o.respondida ? `<div class="sub">${esc(o.respondida.por)}</div>` : ''}`],
+      ['', (o) => (o.status === 'ofertada' ? `<button class="small" data-qo-sim="${o.id}">Aceitou</button> <button class="small" data-qo-nao="${o.id}">Não pode</button>` : '')]], v.ofertas)).join('')
+    : '<p class="muted">Nenhuma vaga oferecida no período.</p>';
+});
+$('#qoList').onclick = run(async (ev) => {
+  const bt = ev.target.closest('button'); if (!bt) return;
+  if (bt.dataset.qoSim) {
+    if (!confirm('Marcar a vaga para este paciente (resposta por telefone ou no balcão)?')) return;
+    const a = await api('POST', `/waitlist-offers/${bt.dataset.qoSim}/accept`, { aceita_particular: true });
+    toast(`Agendado: ${a.agendamento.protocolo}`);
+  } else if (bt.dataset.qoNao) {
+    if (!confirm('Registrar a recusa e oferecer ao próximo da fila?')) return;
+    const r = await api('POST', `/waitlist-offers/${bt.dataset.qoNao}/decline`, {});
+    toast(r.proxima_oferta_id ? 'Oferecida ao próximo da fila' : 'Ninguém mais compatível na fila');
+  } else return;
+  loadCascade();
+});
+$('#qoRefresh').onclick = () => loadCascade();
+$('#qoDias').onchange = () => loadCascade();
+$('#qoConfig').onclick = run(async () => {
+  const atual = (await api('GET', '/waitlist-offers/settings')).regra;
+  const f = await ask('Oferta em cascata', '<p class="small">A vaga liberada fica reservada para o primeiro da lista de espera até o prazo de resposta. Uma regra nova substitui a atual.</p>', [
+    { name: 'minutos_resposta', label: 'Minutos para responder (15 a 1440)', type: 'number', value: atual?.minutos_resposta ?? 60, required: true },
+    { name: 'antecedencia_minima_min', label: 'Antecedência mínima da vaga, em minutos, além do prazo (0 a 1440)', type: 'number', value: atual?.antecedencia_minima_min ?? 60, required: true }]);
+  if (!f) return;
+  await api('POST', '/waitlist-offers/settings', { minutos_resposta: Number(f.minutos_resposta), antecedencia_minima_min: Number(f.antecedencia_minima_min) });
+  toast('Oferta em cascata ligada'); loadCascade();
+});
+$('#qoOff').onclick = run(async () => {
+  if (!confirm('Desligar a oferta em cascata? As ofertas abertas seguem até vencer.')) return;
+  await api('POST', '/waitlist-offers/settings/deactivate'); toast('Oferta em cascata desligada'); loadCascade();
+});
+
+// ------------------------------------------------------------------ agendamento em família (ADR-198)
+let qfBlocos = [];
+const loadFamily = run(async () => {
+  if (!$('#qfProc').options.length) {
+    $('#qfProc').innerHTML = state.catalog.procedimentos.filter((p) => ['consulta', 'exame'].includes(p.tipo))
+      .map((p) => `<option value="${p.id}" data-tipo="${p.tipo}">${esc(p.nome)}</option>`).join('');
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: state.tz });
+    $('#qfDe').value = hoje; $('#qfAte').value = new Date(Date.parse(`${hoje}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
+  }
+  const r = await api('GET', '/family-bookings');
+  $('#qfList').innerHTML = r.grupos.length ? table([['Criado', (g) => `${quando(g.criado.em)}<div class="sub">${esc(g.criado.por)}</div>`],
+    ['Responsável', (g) => `${esc(g.contato.nome ?? '—')}<div class="sub">${esc(g.contato.telefone ?? 'sem telefone')}</div>`],
+    ['Agendamentos', (g) => g.agendamentos.map((a) => `${hhmm(a.inicio)} ${esc(a.paciente)} <span class="sub">${esc(a.protocolo)} · ${esc(a.status)}</span>`).join('<br>')]], r.grupos)
+    : '<p class="muted">Nenhum agendamento em família no período.</p>';
+});
+$('#qfBuscar').onclick = run(async () => {
+  const op = $('#qfProc').selectedOptions[0]; if (!op) return;
+  const r = await api('GET', `/family-slots?tipo=${op.dataset.tipo}&procedimento_id=${op.value}&quantidade=${$('#qfQtd').value}&data_inicio=${$('#qfDe').value}&data_fim=${$('#qfAte').value}`);
+  qfBlocos = r.blocos;
+  $('#qfBlocos').innerHTML = r.blocos.length ? table([['Dia', (b) => diaBR(b.dia)], ['Horários', (b) => b.horarios.map((h) => hhmm(h.inicio)).join(' · ')],
+    ['Profissional', (b) => esc(b.profissional?.nome ?? '—')], ['', (b, i) => `<button class="small primary" data-qf-bloco="${qfBlocos.indexOf(b)}">Marcar</button>`]], r.blocos)
+    : `<p class="muted">Nenhum bloco de ${r.quantidade} horários seguidos no período.${r.bloqueios?.length ? ` ${esc(r.bloqueios.map((b) => b.mensagem).join(' '))}` : ''}</p>`;
+});
+$('#qfBlocos').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-qf-bloco]'); if (!bt) return;
+  const b = qfBlocos[Number(bt.dataset.qfBloco)];
+  const f = await ask('Agendamento em família', `<p class="small">${diaBR(b.dia)} · ${b.horarios.map((h) => hhmm(h.inicio)).join(' · ')} · ${esc(b.profissional?.nome ?? '')}. Um prontuário por horário, na ordem.</p>`, [
+    ...b.horarios.map((h, i) => ({ name: `p${i}`, label: `${hhmm(h.inicio)}: prontuário`, required: true })),
+    { name: 'contato_nome', label: 'Responsável (aviso único)' }, { name: 'contato_tel', label: 'WhatsApp do responsável (vazio = do primeiro paciente)' }]);
+  if (!f) return;
+  const r = await api('POST', '/appointments/family', { slot_tokens: b.horarios.map((h) => h.slot_token),
+    pacientes: b.horarios.map((h, i) => ({ prontuario: f[`p${i}`] })), aceita_particular: true,
+    ...(f.contato_tel ? { contato: { telefone: f.contato_tel, ...(f.contato_nome ? { nome: f.contato_nome } : {}) } } : {}) });
+  toast(`${r.agendamentos.length} agendamentos: ${r.agendamentos.map((a) => a.protocolo).join(', ')}`);
+  $('#qfBlocos').innerHTML = ''; loadFamily();
+});
+
+// ------------------------------------------------------------------ convite de agendamento (ADR-199)
+const QI_SIT = { pendente: ['pendente', 'pendente'], agendado: ['confirmado', 'agendado'], marcado_outro_canal: ['confirmado', 'marcado por outro canal'],
+  vencido: ['cancelado', 'vencido'], cancelado: ['cancelado', 'cancelado'] };
+const loadInvites = run(async () => {
+  const r = await api('GET', `/booking-invites?situacao=${$('#qiSit').value}`);
+  const m = r.resumo;
+  $('#qiInfo').innerHTML = `<p class="small">${m.pendentes} pendente(s) · ${m.agendados} agendado(s) · ${m.vencidos} vencido(s) · ${m.cancelados} cancelado(s)</p>`;
+  $('#qiList').innerHTML = r.convites.length ? table([['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)}</div>`],
+    ['Procedimento', (c) => `${esc(c.procedimento.nome)}${c.observacao ? `<div class="sub">${esc(c.observacao)}</div>` : ''}`],
+    ['Válido até', (c) => diaBR(c.valido_ate)], ['Envio', (c) => (c.enviado_em ? `WhatsApp ${quando(c.enviado_em)}` : 'não enviado')],
+    ['Situação', (c) => `${bdg(...(QI_SIT[c.situacao] ?? ['agendado', c.situacao]))}${c.agendamento ? `<div class="sub">${esc(c.agendamento.protocolo)} · ${quando(c.agendamento.inicio)}</div>` : ''}${c.cancelamento ? `<div class="sub">${esc(c.cancelamento.motivo)}</div>` : ''}`],
+    ['', (c) => (c.situacao === 'pendente' || c.situacao === 'vencido' ? `<button class="small" data-qi-cancel="${c.id}">Cancelar</button>` : '')]], r.convites)
+    : '<p class="muted">Nenhum convite.</p>';
+});
+$('#qiRefresh').onclick = () => loadInvites();
+$('#qiSit').onchange = () => loadInvites();
+$('#qiNovo').onclick = run(async () => {
+  const procs = state.catalog.procedimentos.filter((p) => ['consulta', 'exame'].includes(p.tipo));
+  const f = await ask('Convite para marcar', '<p class="small">O paciente recebe o link do portal (o link anterior dele deixa de valer) e escolhe o horário até a validade.</p>', [
+    { name: 'prontuario', label: 'Prontuário', required: true },
+    { name: 'procedimento_id', label: 'Procedimento', options: procs.map((p) => [p.id, p.nome]) },
+    { name: 'validade_dias', label: 'Validade em dias (1 a 60)', type: 'number', value: 14, required: true },
+    { name: 'observacao', label: 'Recado ao paciente (opcional)', type: 'textarea', rows: 2 },
+    { name: 'enviar', label: 'Enviar pelo WhatsApp', options: [['1', 'Sim'], ['0', 'Não, só gerar o link']], value: '1' }]);
+  if (!f) return;
+  const r = await api('POST', '/booking-invites', { prontuario: f.prontuario, procedimento_id: f.procedimento_id, validade_dias: Number(f.validade_dias),
+    ...(f.observacao ? { observacao: f.observacao } : {}), enviar: f.enviar === '1' });
+  if (r.avisos?.length) alert(r.avisos.join('\n'));
+  await ask('Convite criado', `<p>Link do portal de ${esc(r.paciente.nome)}:</p><p><code>${esc(r.link)}</code></p>`);
+  loadInvites();
+});
+$('#qiList').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-qi-cancel]'); if (!bt) return;
+  const f = await ask('Cancelar convite', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+  if (!f) return;
+  await api('POST', `/booking-invites/${bt.dataset.qiCancel}/cancel`, { motivo: f.motivo }); toast('Convite cancelado'); loadInvites();
+});
+
+// ------------------------------------------------------------------ bloqueio por débito (ADR-200)
+const brlQb = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const loadDebtBlock = run(async () => {
+  const r = await api('GET', '/debt-blocks');
+  const g = r.regra;
+  $('#qbInfo').innerHTML = `<p>${g ? `Ligado: débito a partir de ${brlQb(g.valor_minimo)} em aberto há ${g.dias_minimos} dia(s) ou mais.</p><p class="small">Mensagem ao paciente: ${esc(g.mensagem ?? 'padrão (procurar o financeiro)')}`
+    : '<b>Desligado.</b> O administrador liga em Configurar.'}</p>`;
+  $('#qbOff').hidden = !g || !xfAdmin();
+  $('#qbHist').innerHTML = r.historico.length ? `<h3>Regras anteriores</h3>${table([['Regra', (x) => `${brlQb(x.valor_minimo)} · ${x.dias_minimos} dia(s)`],
+    ['Criada', (x) => `${quando(x.criada.em)}<div class="sub">${esc(x.criada.por)}</div>`], ['Desativada', (x) => (x.desativada ? `${quando(x.desativada.em)}<div class="sub">${esc(x.desativada.por)}</div>` : '—')]], r.historico)}` : '';
+});
+$('#qbRefresh').onclick = () => loadDebtBlock();
+$('#qbConfig').onclick = run(async () => {
+  const atual = (await api('GET', '/debt-blocks')).regra;
+  const f = await ask('Bloqueio por débito', '<p class="small">Vale para o WhatsApp e o portal; a equipe marca com aviso. Uma regra nova substitui a atual.</p>', [
+    { name: 'valor_minimo', label: 'Valor mínimo em aberto (R$)', type: 'number', step: '0.01', value: atual?.valor_minimo ?? 100, required: true },
+    { name: 'dias_minimos', label: 'Dias desde o atendimento não pago (0 a 365)', type: 'number', value: atual?.dias_minimos ?? 30, required: true },
+    { name: 'mensagem', label: 'Mensagem ao paciente (opcional; sem valores)', type: 'textarea', rows: 2, value: atual?.mensagem ?? '' }]);
+  if (!f) return;
+  await api('POST', '/debt-blocks/settings', { valor_minimo: Number(f.valor_minimo), dias_minimos: Number(f.dias_minimos), ...(f.mensagem ? { mensagem: f.mensagem } : {}) });
+  toast('Bloqueio por débito ligado'); loadDebtBlock();
+});
+$('#qbOff').onclick = run(async () => {
+  if (!confirm('Desligar o bloqueio por débito?')) return;
+  await api('POST', '/debt-blocks/settings/deactivate'); toast('Bloqueio por débito desligado'); loadDebtBlock();
 });
 
 // ------------------------------------------------------------------ previsão de demanda (ADR-196)

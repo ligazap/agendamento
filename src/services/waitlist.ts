@@ -6,6 +6,7 @@ import { audit } from './audit.js';
 import { getProcedure, resolveSpecialty } from './catalog.js';
 import { enqueue } from './outbox.js';
 import { resolvePatient } from './patients.js';
+import { aoLiberar } from './ofertaCascata.js';
 
 export const waitlistSchema = z.object({
   paciente: z.object({
@@ -71,6 +72,9 @@ export async function notifyWaitlist(db: Db, ctx: Ctx, freed: {
   id: string; type: string; procedure_id: string; specialty_id: string | null; professional_id: string | null;
   start_at: Date; procedure_name: string;
 }) {
+  // Oferta em cascata (ADR-197): com a regra ligada, a vaga vai reservada para um paciente por vez
+  const cascata = await aoLiberar(db, freed.id);
+  if (cascata !== null) return cascata;
   const { rows } = await db.query(
     `SELECT w.id, p.name, p.phone_whatsapp FROM waitlist w JOIN patients p ON p.id = w.patient_id
       WHERE w.status = 'aguardando' AND w.type = $1
