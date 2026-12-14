@@ -158,7 +158,7 @@ function endSession(msg) {
   sessionStorage.removeItem('ligasystemKey');
   limparRascunhos();
   state.key = null; state.me = null;
-  $('#app').hidden = true; $('#pwScreen').hidden = true; $('#login').hidden = false;
+  $('#app').hidden = true; $('#pwScreen').hidden = true; $('#booting').hidden = true; $('#login').hidden = false;
   $('#loginError').textContent = msg ?? '';
 }
 
@@ -169,7 +169,7 @@ $('#logout').onclick = async () => {
 
 // ------------------------------------------------------------------ troca de senha
 function showPasswordScreen(forced) {
-  $('#login').hidden = true; $('#app').hidden = true; $('#pwScreen').hidden = false;
+  $('#login').hidden = true; $('#booting').hidden = true; $('#app').hidden = true; $('#pwScreen').hidden = false;
   $('#pwIntro').textContent = forced ? 'Por segurança, troque a senha provisória antes de continuar.' : 'Escolha uma nova senha.';
   $('#pwCancel').textContent = forced ? 'Sair' : 'Cancelar';
   $('#pwError').textContent = ''; $('#pwForm').reset(); $('#pwOld').focus();
@@ -194,7 +194,7 @@ async function boot() {
   if (state.me.troca_senha_obrigatoria) return showPasswordScreen(true);
   state.tz = state.me.fuso_horario;
   state.catalog = await api('GET', '/catalog');
-  $('#login').hidden = true; $('#pwScreen').hidden = true; $('#app').hidden = false;
+  $('#login').hidden = true; $('#booting').hidden = true; $('#pwScreen').hidden = true; $('#app').hidden = false;
   $('#tenantName').textContent = state.me.tenant;
   $('#userName').textContent = state.me.tipo_acesso === 'usuario' ? state.me.nome : `chave: ${state.me.nome}`;
   $('#changePw').hidden = state.me.tipo_acesso !== 'usuario';
@@ -2724,7 +2724,22 @@ $('#wdNovo').onclick = run(async () => {
   toast('Destino criado'); loadHooks();
 });
 
-if (state.key) boot().catch(() => { sessionStorage.removeItem('ligasystemKey'); });
+/** Ao abrir ou recarregar: com a sessão desta aba, entra direto. Falha passageira (servidor acordando, rede) tenta de novo;
+ *  só a sessão inválida (401) ou o perfil sem acesso volta para o login. */
+async function iniciar() {
+  if (!state.key) { $('#booting').hidden = true; $('#login').hidden = false; return; }
+  for (let tentativa = 1; ; tentativa++) {
+    try { await boot(); return; } catch (e) {
+      const definitivo = e.status === 401 || e.status === 403 || !e.status && /não acessa/.test(e.message);
+      if (definitivo || tentativa >= 4) {
+        return endSession(e.status === 401 ? 'Sua sessão terminou. Entre de novo.' : definitivo ? e.message : 'Não foi possível carregar o sistema. Entre de novo.');
+      }
+      $('#bootMsg').textContent = 'O servidor está iniciando… tentando de novo.';
+      await new Promise((ok) => setTimeout(ok, 2000 * tentativa));
+    }
+  }
+}
+iniciar();
 
 // ------------------------------------------------------------------ fluxo de caixa
 const fxValor = (v) => `<span class="${v < 0 ? 'fx-neg' : ''}">${brl(v)}</span>`;

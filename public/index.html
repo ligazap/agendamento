@@ -9,7 +9,11 @@
 </head>
 <body>
   <!-- Login por API Key (papéis: recepcao, farmacia, faturamento, admin) -->
-  <section id="login" class="login">
+  <!-- Ao recarregar com a sessão desta aba: confere a sessão sem piscar a tela de login -->
+  <section id="booting" class="login">
+    <div class="card login-card"><h1>LigaSystem</h1><p class="muted" id="bootMsg">Carregando…</p></div>
+  </section>
+  <section id="login" class="login" hidden>
     <form id="loginForm" class="card login-card">
       <h1>LigaSystem</h1>
       <p class="muted">Central de Agendamento Oncológico Integrado</p>
