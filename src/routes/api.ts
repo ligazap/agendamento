@@ -145,6 +145,7 @@ import * as cko from '../services/checkout.js';
 import * as jen from '../services/janelaEnvio.js';
 import * as apv from '../services/autorizacaoPrevia.js';
 import * as avg from '../services/avisosAgenda.js';
+import * as whd from '../services/webhooksConfig.js';
 import { resolvePatient } from '../services/patients.js';
 import * as ret from '../services/retencoes.js';
 import * as car from '../services/cartoes.js';
@@ -5401,6 +5402,24 @@ api.patch('/account-audits/:id/guide', allow('faturamento'), h(async (req, res) 
 api.get('/cash-flow', allow('faturamento'), h(async (req, res) => {
   const q = fluxoSchema.parse(req.query);
   res.json(await tx(req, (db) => fluxoDeCaixa(db, req.ctx, q)));
+}));
+
+// Destinos dos webhooks (ADR-188): o administrador cadastra pela tela (ex.: o LigaZap)
+api.get('/webhooks/subscriptions', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => whd.lista(db)));
+}));
+api.post('/webhooks/subscriptions', allow('admin'), h(async (req, res) => {
+  const b = whd.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => whd.criar(db, req.ctx, b)));
+}));
+api.patch('/webhooks/subscriptions/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = whd.alterarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => whd.alterar(db, req.ctx, id, b)));
+}));
+api.post('/webhooks/subscriptions/:id/test', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.status(202).json(await tx(req, (db) => whd.testar(db, req.ctx, id)));
 }));
 
 api.get('/webhooks/outbox', allow('admin'), h(async (req, res) => {

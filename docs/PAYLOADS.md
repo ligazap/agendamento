@@ -301,6 +301,7 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `patient.reactivation` | convite a paciente sem retorno há N meses (ADR-178): `paciente` (nome, telefone, prontuário), `ultimo_atendimento`, `especialidade` e `mensagem_whatsapp`; a resposta SAIR deve virar oposição a mensagens não essenciais |
 | `task_force.invitation` | convite de mutirão à lista de espera (ADR-182): `mutirao_id`, `waitlist_id`, `paciente` (nome, telefone, prontuário), `mutirao` (procedimento, data, início e fim), `mensagem_whatsapp` e `acao_sugerida` (buscar os horários do dia e agendar) |
 | `appointment.authorization_requested` | pedido de autorização enviado à operadora (ADR-186): `id` e `protocolo` do agendamento, `pedido_id`, `convenio`, `prazo_resposta`, `paciente` (nome, telefone) e `mensagem_whatsapp` |
+| `webhook.test` | teste pedido na aba Webhooks (ADR-188), só para aquele destino: `id` do destino, `teste: true` e `hospital`. **Sem** mensagem: basta responder 2xx |
 
 Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
 

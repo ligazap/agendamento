@@ -2597,12 +2597,40 @@ $('#userNew').onclick = run(async () => {
 });
 
 const loadHooks = run(async () => {
-  const { eventos } = await api('GET', '/webhooks/outbox');
+  const [{ eventos }, { destinos }] = await Promise.all([api('GET', '/webhooks/outbox'), api('GET', '/webhooks/subscriptions')]);
+  $('#wdList').innerHTML = destinos.length ? table([['Destino', (d) => `<b>${esc(d.host)}</b><div class="sub">${esc(d.url)}</div>`],
+    ['Eventos', (d) => (d.eventos.includes('*') ? 'todos' : d.eventos.map(esc).join(', '))], ['Situação', (d) => badge(d.ativo ? 'ativo' : 'inativo')],
+    ['Último envio', (d) => (d.ultimo_envio ? new Date(d.ultimo_envio).toLocaleString('pt-BR', { timeZone: state.tz }) : '—')
+      + (d.pendentes ? `<div class="sub">${d.pendentes} na fila</div>` : '') + (d.ultimo_erro ? `<div class="sub">último erro: ${esc(d.ultimo_erro)}</div>` : '')],
+    ['', (d) => `<button class="sm" data-wd-edit="${d.id}">Editar</button> ${d.ativo ? `<button class="sm" data-wd-test="${d.id}">Testar</button>` : ''}`]], destinos)
+    : '<p class="muted">Nenhum destino: nenhum evento sai do LigaSystem.</p>';
+  document.querySelectorAll('#wdList [data-wd-edit]').forEach((bt) => bt.onclick = run(async () => {
+    const d = destinos.find((x) => x.id === bt.dataset.wdEdit);
+    const f = await ask('Editar destino', '<p class="small">Deixe o segredo vazio para manter o atual.</p>', [
+      { name: 'url', label: 'Endereço (https)', required: true, value: d.url }, { name: 'segredo', label: 'Novo segredo (opcional, 16+ caracteres)' },
+      { name: 'ativo', label: 'Situação', options: [['1', 'Ativo'], ['0', 'Desativado']], value: d.ativo ? '1' : '0' }]);
+    if (!f) return;
+    await api('PATCH', `/webhooks/subscriptions/${d.id}`, { url: f.url.trim(), segredo: f.segredo.trim() || undefined, ativo: f.ativo === '1' });
+    toast('Destino salvo'); loadHooks();
+  }));
+  document.querySelectorAll('#wdList [data-wd-test]').forEach((bt) => bt.onclick = run(async () => {
+    const r = await api('POST', `/webhooks/subscriptions/${bt.dataset.wdTest}/test`, {});
+    toast(r.mensagem); loadHooks();
+  }));
   $('#hookList').innerHTML = table([
     ['#', (e) => e.id], ['Evento', (e) => esc(e.event_type)], ['Status', (e) => badge(e.status)], ['Tentativas', (e) => e.attempts],
     ['Destino', (e) => `<span class="sub">${esc(e.url)}</span>`], ['Erro', (e) => `<span class="sub">${esc(e.last_error ?? '')}</span>`],
     ['Criado', (e) => new Date(e.created_at).toLocaleString('pt-BR', { timeZone: state.tz })],
   ], eventos);
+});
+
+$('#wdRefresh').onclick = () => loadHooks();
+$('#wdNovo').onclick = run(async () => {
+  const f = await ask('Novo destino de webhook', '<p class="small">Para o LigaZap: o endereço e o segredo estão em Configurações → Integração da agenda → Eventos do sistema do hospital.</p>', [
+    { name: 'url', label: 'Endereço (https)', required: true }, { name: 'segredo', label: 'Segredo (16+ caracteres)', required: true }]);
+  if (!f) return;
+  await api('POST', '/webhooks/subscriptions', { url: f.url.trim(), segredo: f.segredo.trim() });
+  toast('Destino criado'); loadHooks();
 });
 
 if (state.key) boot().catch(() => { sessionStorage.removeItem('ligasystemKey'); });
