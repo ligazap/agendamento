@@ -1,6 +1,8 @@
 /**
  * Agenda multidisciplinar (ADR-060): jornadas com várias etapas, cada etapa um agendamento comum, ligadas por um grupo.
  * - sequencial: etapa k começa depois do fim da etapa k-1, com espera de no máximo max_gap_minutes (mesmo dia).
+ *   Espera mínima por etapa (ADR-190): a etapa k começa entre min_wait_minutes e min_wait_minutes + max_gap_minutes
+ *   depois do fim da anterior (ex.: exame de sangue → consulta 2 h depois, com o resultado).
  * - conjunta: todas as etapas no mesmo horário, cada uma com um profissional diferente.
  * A disponibilidade combina os horários livres de cada etapa; o agendamento cria todas as etapas numa transação só
  * (se uma falhar, nenhuma fica).
@@ -26,7 +28,14 @@ export const jornadaSchema = z.object({
   modo: z.enum(['sequencial', 'conjunta']),
   intervalo_max_min: z.number().int().min(0).max(240).default(30),
   etapas: z.array(z.string().min(1)).min(2).max(6),
-});
+  esperas_min: z.array(z.number().int().min(0).max(480)).max(6).optional(),   // espera mínima antes de cada etapa (ADR-190)
+}).refine((b) => !b.esperas_min || (b.esperas_min.length === b.etapas.length && b.esperas_min[0] === 0),
+  { message: 'uma espera por etapa, a primeira 0', path: ['esperas_min'] })
+  .refine((b) => b.modo === 'sequencial' || !b.esperas_min?.some((x) => x > 0), { message: 'espera mínima só na jornada sequencial', path: ['esperas_min'] });
+export const alterarJornadaSchema = z.object({
+  ativo: z.boolean().optional(),
+  esperas_min: z.array(z.number().int().min(0).max(480)).min(2).max(6).optional(),
+}).strict().refine((b) => b.ativo !== undefined || b.esperas_min, { message: 'informe ativo ou esperas_min' });
 
 export const jornadaDispSchema = z.object({
   data_inicio: isoDate,
@@ -46,23 +55,28 @@ export const agendarJornadaSchema = z.object({
   observacoes: z.string().max(500).optional(),
 });
 
-interface Jornada { id: string; codigo: string; nome: string; modo: 'sequencial' | 'conjunta'; intervalo_max_min: number; ativo: boolean; etapas: Procedure[] }
+interface Jornada { id: string; codigo: string; nome: string; modo: 'sequencial' | 'conjunta'; intervalo_max_min: number; ativo: boolean; etapas: Procedure[]; esperas: number[] }
 
 async function carregar(db: Db, idOuCodigo: string, soAtiva = true): Promise<Jornada> {
   const uuid = /^[0-9a-f-]{36}$/i.test(idOuCodigo);
   const { rows: [j] } = await db.query(
-    `SELECT c.id, c.code, c.name, c.mode, c.max_gap_minutes, c.active, array_agg(s.procedure_id ORDER BY s.position) AS procs
+    `SELECT c.id, c.code, c.name, c.mode, c.max_gap_minutes, c.active, array_agg(s.procedure_id ORDER BY s.position) AS procs,
+            array_agg(s.min_wait_minutes ORDER BY s.position) AS esperas
        FROM care_pathways c JOIN care_pathway_steps s ON s.pathway_id = c.id
       WHERE ${uuid ? 'c.id = $1' : 'c.code = $1'} GROUP BY c.id`, [idOuCodigo]);
   if (!j || (soAtiva && !j.active)) throw notFound(`Jornada '${idOuCodigo}'`);
   const etapas = await Promise.all((j.procs as string[]).map((id) => getProcedure(db, id)));
-  return { id: j.id, codigo: j.code, nome: j.name, modo: j.mode, intervalo_max_min: j.max_gap_minutes, ativo: j.active, etapas };
+  return { id: j.id, codigo: j.code, nome: j.name, modo: j.mode, intervalo_max_min: j.max_gap_minutes, ativo: j.active, etapas,
+           esperas: (j.esperas as number[]).map(Number) };
 }
 
 const resumo = (j: Jornada) => ({
   id: j.id, codigo: j.codigo, nome: j.nome, modo: j.modo, intervalo_max_min: j.intervalo_max_min, ativo: j.ativo,
-  etapas: j.etapas.map((p, i) => ({ ordem: i + 1, procedimento: { id: p.id, codigo: p.code, nome: p.name }, duracao_minutos: occupancyMinutes(p, null) })),
+  etapas: j.etapas.map((p, i) => ({ ordem: i + 1, procedimento: { id: p.id, codigo: p.code, nome: p.name }, duracao_minutos: occupancyMinutes(p, null),
+    espera_min_min: j.esperas[i] ?? 0 })),
 });
+
+export async function obterJornada(db: Db, id: string) { return resumo(await carregar(db, id, false)); }
 
 export async function listarJornadas(db: Db) {
   const { rows } = await db.query(`SELECT id FROM care_pathways ORDER BY active DESC, name`);
@@ -83,10 +97,23 @@ export async function criarJornada(db: Db, ctx: Ctx, b: z.infer<typeof jornadaSc
     `INSERT INTO care_pathways (tenant_id, code, name, mode, max_gap_minutes) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
     [ctx.tenantId, b.codigo, b.nome, b.modo, b.modo === 'conjunta' ? 0 : b.intervalo_max_min]);
   await db.query(
-    `INSERT INTO care_pathway_steps (tenant_id, pathway_id, position, procedure_id)
-     SELECT $1, $2, ord, proc FROM unnest($3::uuid[]) WITH ORDINALITY AS x(proc, ord)`, [ctx.tenantId, j.id, etapas.map((p) => p.id)]);
+    `INSERT INTO care_pathway_steps (tenant_id, pathway_id, position, procedure_id, min_wait_minutes)
+     SELECT $1, $2, x.ord, x.proc, coalesce(($4::int[])[x.ord], 0) FROM unnest($3::uuid[]) WITH ORDINALITY AS x(proc, ord)`,
+    [ctx.tenantId, j.id, etapas.map((p) => p.id), b.esperas_min ?? null]);
   await audit(db, ctx, { entity: 'care_pathway', entityId: j.id, action: 'criacao', diff: b });
   return resumo(await carregar(db, j.id));
+}
+
+/** Espera mínima antes de cada etapa (ADR-190): só na sequencial; a primeira é 0. */
+export async function definirEsperas(db: Db, ctx: Ctx, id: string, esperas: number[]) {
+  const j = await carregar(db, id, false);
+  if (j.modo !== 'sequencial') throw new AppError(422, 'ESPERA_INVALIDA', 'Espera mínima só na jornada sequencial');
+  if (esperas.length !== j.etapas.length || esperas[0] !== 0)
+    throw new AppError(422, 'ESPERA_INVALIDA', `Informe ${j.etapas.length} esperas (uma por etapa), a primeira 0`);
+  await db.query(`UPDATE care_pathway_steps s SET min_wait_minutes = x.m FROM unnest($2::int[]) WITH ORDINALITY AS x(m, ord)
+                   WHERE s.pathway_id = $1 AND s.position = x.ord`, [id, esperas]);
+  await audit(db, ctx, { entity: 'care_pathway', entityId: id, action: 'esperas', diff: { antes: j.esperas, depois: esperas } });
+  return resumo(await carregar(db, id, false));
 }
 
 export async function ativarJornada(db: Db, ctx: Ctx, id: string, ativo: boolean) {
@@ -100,7 +127,7 @@ export async function ativarJornada(db: Db, ctx: Ctx, id: string, ativo: boolean
 const minutos = (a: Date, b: Date) => (b.getTime() - a.getTime()) / 60_000;
 
 /** Combina os horários livres das etapas: sequência sem sobreposição e com espera curta, ou mesmo horário com profissionais diferentes. */
-export function combinar(modo: 'sequencial' | 'conjunta', gapMin: number, porEtapa: SlotRow[][], limite: number): SlotRow[][] {
+export function combinar(modo: 'sequencial' | 'conjunta', gapMin: number, porEtapa: SlotRow[][], limite: number, esperas: number[] = []): SlotRow[][] {
   const out: SlotRow[][] = [];
   if (porEtapa.some((s) => !s.length)) return out;
   if (modo === 'conjunta') {
@@ -134,8 +161,8 @@ export function combinar(modo: 'sequencial' | 'conjunta', gapMin: number, porEta
     for (let k = 1; k < ordenados.length; k++) {
       const fim = cadeia[k - 1].end_at;
       const prox = ordenados[k].find((s) => {
-        const espera = minutos(fim, s.start_at);
-        return espera >= 0 && espera <= gapMin;
+        const espera = minutos(fim, s.start_at), min = esperas[k] ?? 0;
+        return espera >= min && espera <= min + gapMin;
       });
       if (!prox) break;
       cadeia.push(prox);
@@ -151,7 +178,7 @@ export async function disponibilidadeJornada(db: Db, ctx: Ctx, codigo: string, q
   const porEtapa = await Promise.all(j.etapas.map((p) => findSlots(db, ctx, {
     procedure: p, protocol: null, from: q.data_inicio, to: q.data_fim, patientId: q.paciente_id, limit: 2000, perDay: 500,
   })));
-  const opcoes = combinar(j.modo, j.intervalo_max_min, porEtapa, q.limite);
+  const opcoes = combinar(j.modo, j.intervalo_max_min, porEtapa, q.limite, j.esperas);
   const nomes = new Map<string, string | null>();
   for (const s of porEtapa.flat()) nomes.set(s.professional_id ?? '', s.professional_name);
   return {
@@ -190,10 +217,11 @@ function validarHorarios(j: Jornada, tokens: string[], ctx: Ctx) {
       if (slots[k].pf && slots.slice(0, k).some((s) => s.pf === slots[k].pf))
         throw new AppError(422, 'JORNADA_HORARIOS_INCOMPATIVEIS', 'Na consulta conjunta cada etapa tem um profissional diferente');
     } else {
-      const espera = minutos(fimAnt, ini);
-      if (espera < 0 || espera > j.intervalo_max_min)
-        throw new AppError(422, 'JORNADA_HORARIOS_INCOMPATIVEIS',
-          `A etapa ${k + 1} deve começar até ${j.intervalo_max_min} min depois do fim da etapa ${k} (espera de ${Math.round(espera)} min)`);
+      const espera = minutos(fimAnt, ini), min = j.esperas[k] ?? 0;
+      if (espera < min || espera > min + j.intervalo_max_min)
+        throw new AppError(422, 'JORNADA_HORARIOS_INCOMPATIVEIS', min
+          ? `A etapa ${k + 1} deve começar entre ${min} e ${min + j.intervalo_max_min} min depois do fim da etapa ${k} (espera de ${Math.round(espera)} min)`
+          : `A etapa ${k + 1} deve começar até ${j.intervalo_max_min} min depois do fim da etapa ${k} (espera de ${Math.round(espera)} min)`);
     }
   }
 }

@@ -358,6 +358,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Autorização prévia com prazo → [[ADR-186 Autorização prévia com prazo]]
 - [x] Avisos da agenda → [[ADR-187 Avisos da agenda]]
 - [x] Destinos dos webhooks → [[ADR-188 Destinos dos webhooks]]
+- [x] Distribuição equilibrada entre profissionais → [[ADR-189 Distribuição equilibrada entre profissionais]]
+- [x] Espera mínima entre etapas da jornada → [[ADR-190 Espera mínima entre etapas da jornada]]
+- [x] Limite de marcações futuras → [[ADR-191 Limite de marcações futuras]]
+- [x] Lembrete do dia → [[ADR-192 Lembrete do dia]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

@@ -3,7 +3,7 @@
  * ver db/supabase/008_worker_pg_cron.sql). As regras ficam em SQL (db/migrations/007_worker_sql.sql):
  *  1. Despacha o outbox de webhooks para a plataforma de WhatsApp (HMAC-SHA256, retry exponencial)
  *  2. Gera lembretes D-2/D-1 com orientações de preparo (deduplicados por notification_log)
- *     e os avisos de retorno programado (enqueue_follow_up_reminders, ADR-098)
+ *     e os avisos de retorno programado (enqueue_follow_up_reminders, ADR-098) e o lembrete do dia (ADR-192)
  *  3. Expira chaves de idempotência antigas
  * Usa o papel ligasystem_worker (BYPASSRLS), pois atravessa tenants. Lock por SKIP LOCKED → pode rodar N réplicas.
  */
@@ -59,6 +59,8 @@ async function enqueueReminders() {
   if (r.n) console.log(`[lembretes] ${r.n} lembrete(s) enfileirado(s)`);
   const { rows: [f] } = await db.query('SELECT enqueue_follow_up_reminders() AS n');
   if (f.n) console.log(`[retornos] ${f.n} aviso(s) de retorno enfileirado(s)`);
+  const { rows: [d] } = await db.query('SELECT enqueue_same_day_reminders() AS n');
+  if (d.n) console.log(`[lembrete do dia] ${d.n} lembrete(s) enfileirado(s)`);
 }
 
 async function housekeeping() {

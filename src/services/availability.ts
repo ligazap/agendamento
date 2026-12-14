@@ -21,6 +21,8 @@ import * as obito from './registroObito.js';
 import * as vagasProt from './vagasProtegidas.js';
 import * as limites from './limiteDiario.js';
 import * as avisosAgenda from './avisosAgenda.js';
+import * as distribuicao from './distribuicao.js';
+import * as limiteFuturo from './limiteFuturo.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 
@@ -177,6 +179,8 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const estoque = evaluate(reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone);
     bloqueios.push(...estoque.bloqueios);
     if (ctx.isBot && sitFaltas?.bloqueado) bloqueios.push({ codigo: 'BLOQUEIO_POR_FALTAS', mensagem: faltas.mensagem(sitFaltas) });
+    // Limite de marcações futuras (ADR-191): o canal automático já vê o bloqueio na busca.
+    if (ctx.isBot && patient) { const lf = await limiteFuturo.bloqueio(db, { patientId: patient.id, tipo: p.appointment_type, specialtyId: p.specialty_id ?? null }); if (lf) bloqueios.push(lf); }
     if (falecido) bloqueios.push({ codigo: 'PACIENTE_FALECIDO', mensagem: `Há registro de óbito do paciente em ${falecido.data_obito.split('-').reverse().join('/')}.` });
     // Pré-requisitos (ADR-161), avaliados no primeiro dia da busca; no canal automático, o de bloqueio pendente barra.
     const pre = patient ? await preReq.avaliar(db, { patientId: patient.id, procedureId: p.id, start: new Date(`${q.data_inicio}T23:59:00Z`) }) : [];
@@ -187,7 +191,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const jan = await janela.resolver(db, ctx, p);
     const ateJanela = jan?.ate && jan.ate < q.data_fim ? jan.ate : q.data_fim;
 
-    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE', 'PACIENTE_FALECIDO'].includes(b.codigo))
+    const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE', 'PACIENTE_FALECIDO', 'LIMITE_MARCACOES_FUTURAS'].includes(b.codigo))
       || ateJanela < q.data_inicio;
     // Estoque por dia: pula os dias em que um item crítico estaria vencido ou com a cota diária esgotada.
     const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, ateJanela);
@@ -202,7 +206,10 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       livres: async (pf, dia) => cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId: pf, from: dia, to: dia, limit: 500, perDay: 500 })) });
     // Preferências do paciente (ADR-152): os horários preferidos primeiro, marcados.
     const pref = patient && q.preferencias !== 'ignorar' ? await preferencias.dePaciente(db, patient.id) : null;
-    const ordenados = preferencias.ordenar(pref, cota.slots, ctx.timezone);
+    // Distribuição equilibrada (ADR-189): sem profissional escolhido, primeiro quem tem menos agendamentos (preferidos na frente).
+    const dist = await distribuicao.ordenar(db, { specialtyId: p.specialty_id ?? null, escolhido: q.profissional_id, preferido: pref?.profissional_id,
+      slots: preferencias.ordenar(pref, cota.slots, ctx.timezone), atende: pref ? (s) => preferencias.atende(pref, s, ctx.timezone) : undefined });
+    const ordenados = dist.slots;
     // Intervalo mínimo entre exames (ADR-169): o canal automático não recebe os horários dentro de um intervalo de bloqueio.
     const itv = patient ? await intervalos.janelas(db, { patientId: patient.id, procedureId: p.id }) : [];
     // Vagas protegidas (ADR-173): o canal automático não recebe o horário reservado pela equipe; a equipe o vê marcado.
@@ -246,6 +253,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
         evitar_de: j.de, evitar_ate: j.ate })) : undefined,
       janela: jan ? janela.descrever(jan) : undefined,
       avisos_agenda: avAg.length ? avAg : undefined,
+      distribuicao: dist.info && !ctx.isBot ? dist.info : undefined,
       acessibilidade: acess ?? undefined,
       validacao_farmaceutica: p.requires_pharma_validation ? 'necessaria_antes_da_infusao' : 'nao_aplicavel',
       preparo: await getPreparo(db, p.preparo_id),

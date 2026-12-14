@@ -34,6 +34,7 @@ import { canalDe } from '../lib/canal.js';
 import * as intervalos from './intervaloExames.js';
 import * as sessoes from './saldoSessoes.js';
 import * as avisosAgenda from './avisosAgenda.js';
+import * as limiteFuturo from './limiteFuturo.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 
 // =====================================================================================
@@ -305,6 +306,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (!isEncaixe && !serie)
     cov.avisos.push(...await duplicidade.verificar(db, ctx, { patientId: patient.id, specialtyId: p.specialty_id, tipo: p.appointment_type,
       start: slot.start, ignoreId: opts.ignoreId, dispensa: b.duplicidade_dispensa }));
+  // Limite de marcações futuras (ADR-191): as séries, as jornadas e a remarcação (o próprio agendamento) não contam.
+  if (!serie)
+    cov.avisos.push(...await limiteFuturo.verificar(db, ctx, { patientId: patient.id, tipo: p.appointment_type, specialtyId: p.specialty_id ?? null, ignoreId: opts.ignoreId }));
   // Restrição de idade e sexo (ADR-181)
   cov.avisos.push(...await umaVez(memo, `restricao:${patient.id}:${p.id}:${slot.professionalId}`, () => restricao.verificar(db, ctx,
     { patientId: patient.id, procedureId: p.id, professionalId: slot.professionalId, start: slot.start, dispensa: b.restricao_dispensa })));
