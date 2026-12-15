@@ -157,6 +157,10 @@ import * as cvg from '../services/cederVaga.js';
 import * as trc from '../services/trocaHorario.js';
 import * as sop from '../services/segundaOpiniao.js';
 import * as pcl from '../services/prazoClinico.js';
+import * as psa from '../services/posAlta.js';
+import * as agi from '../services/agendaInternacao.js';
+import * as rlg from '../services/retornoLigacao.js';
+import * as acp from '../services/acompanhante.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
 import * as fam from '../services/familia.js';
@@ -4054,6 +4058,84 @@ api.post('/waitlist/:id/deadline', allow('recepcao', 'admin'), h(async (req, res
   const id = uuidParam(req);
   const b = pcl.definirSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => pcl.definir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- retorno pós-alta (ADR-209)
+api.get('/discharge-followup-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => psa.regras(db)));
+}));
+api.post('/discharge-followup-rules', allow('admin'), h(async (req, res) => {
+  const b = psa.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => psa.criarRegra(db, req.ctx, b)));
+}));
+api.post('/discharge-followup-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => psa.desativarRegra(db, req.ctx, id)));
+}));
+api.get('/discharge-followups', allow(...STAFF), h(async (req, res) => {
+  const q = psa.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => psa.painel(db, req.ctx, q)));
+}));
+api.post('/discharge-followups/:id/schedule', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req); const b = psa.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => psa.marcar(db, req.ctx, id, b)));
+}));
+api.post('/discharge-followups/:id/dismiss', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = psa.dispensarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => psa.dispensar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- agenda durante a internação (ADR-210)
+api.get('/inpatient-appointments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => agi.painel(db)));
+}));
+api.post('/inpatient-appointments/:id/review', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = agi.decidirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => agi.decidir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pedido de retorno de ligação (ADR-211)
+api.get('/callbacks', allow(...STAFF), h(async (req, res) => {
+  const q = rlg.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rlg.lista(db, q)));
+}));
+api.post('/callbacks', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const b = rlg.criarSchema.parse(req.body ?? {});
+  const r = await tx(req, (db) => rlg.criar(db, req.ctx, b));
+  res.status(r.ja_existia ? 200 : 201).json(r);
+}));
+api.post('/callbacks/:id/attempts', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rlg.tentativaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rlg.tentativa(db, req.ctx, id, b)));
+}));
+api.post('/callbacks/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rlg.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rlg.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- acompanhante obrigatório (ADR-212)
+api.get('/companion-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => acp.regras(db)));
+}));
+api.post('/companion-rules', allow('admin'), h(async (req, res) => {
+  const b = acp.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => acp.criarRegra(db, req.ctx, b)));
+}));
+api.post('/companion-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => acp.desativarRegra(db, req.ctx, id)));
+}));
+api.get('/companions', allow(...STAFF), h(async (req, res) => {
+  const q = acp.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => acp.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/companion', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = acp.informarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acp.informar(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/companion/check', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = acp.conferirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acp.conferir(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

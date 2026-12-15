@@ -38,6 +38,7 @@ import * as limiteFuturo from './limiteFuturo.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as debito from './bloqueioDebito.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
+import * as acompanhante from './acompanhante.js';
 
 // =====================================================================================
 // Schemas
@@ -727,6 +728,7 @@ export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.i
 export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<typeof statusSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
   assertTransition(dto.status, b.status);
+  if (b.status === 'em_atendimento') await acompanhante.exigirNoCheckin(db, id);   // acompanhante obrigatório (ADR-212)
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
   if (b.status === 'realizado' && dto.tipo === 'medicacao') {
