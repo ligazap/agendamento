@@ -155,6 +155,17 @@
           <button data-tab="cedervaga">Ceder a vaga</button>
           <button data-tab="sobreaviso">Sobreaviso do dia</button>
           <button data-tab="agendaprof">Agenda do profissional</button>
+          <button data-tab="trocahorario">Troca de horário</button>
+          <button data-tab="segundaopiniao">Segunda opinião</button>
+          <button data-tab="prazoclinico">Prazo clínico</button>
+          <button data-tab="posalta">Retorno pós-alta</button>
+          <button data-tab="internacao">Agenda na internação</button>
+          <button data-tab="ligacoes">Pedidos de ligação</button>
+          <button data-tab="acompanhante">Acompanhante</button>
+          <button data-tab="avisoatraso">Aviso de atraso</button>
+          <button data-tab="preparoconf">Preparo confirmado</button>
+          <button data-tab="precaucaosala">Precaução na agenda</button>
+          <button data-tab="valorcritico">Consulta por valor crítico</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2804,6 +2815,124 @@
         </div>
         <p class="muted small">Agenda do dia do profissional: na véspera, no horário escolhido, o profissional recebe pelo WhatsApp a lista do dia seguinte (horário, paciente, 1ª consulta ou retorno, convênio e se confirmou).</p>
         <div id="ypList"></div>
+      </section>
+      <section id="tab-trocahorario" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ytRefresh">Atualizar</button>
+          <button id="ytNova" class="primary">Trocar horários</button>
+        </div>
+        <p class="muted small">Troca de horário: dois pacientes com o mesmo procedimento trocam de horário, com o consentimento dos dois. Os dois agendamentos antigos são cancelados sem ir para a lista de espera e os novos nascem nos horários trocados, com as regras de cobertura e conflito de sempre. Se um lado não puder ser marcado, nada muda.</p>
+        <div id="ytList"></div>
+      </section>
+      <section id="tab-segundaopiniao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="yoSituacao"><option value="abertos">Em aberto</option><option value="recebido">Aguardando triagem</option><option value="aceito">Aceitos (a marcar)</option><option value="agendado">Agendados</option><option value="recusado">Recusados</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select>
+          <button id="yoRefresh">Atualizar</button>
+          <button id="yoNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Segunda opinião: o pedido vindo de fora (pergunta clínica, origem e exames trazidos) passa pela triagem do especialista, que aceita com prioridade ou recusa com o motivo. Aceito, a consulta é marcada no prazo: urgente 3 dias, alta 7, normal 15. O paciente é avisado da decisão pelo WhatsApp.</p>
+        <div id="yoResumo" class="ld-resumo"></div>
+        <div id="yoList"></div>
+      </section>
+      <section id="tab-prazoclinico" class="tab" hidden>
+        <div class="toolbar">
+          <select id="yzSituacao"><option value="todos">Todos com prazo</option><option value="vencido">Vencidos</option><option value="alerta">Na janela de alerta</option><option value="no_prazo">No prazo</option></select>
+          <button id="yzRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Prazo clínico: até quando o paciente da lista de espera precisa ser atendido. Dentro da janela de alerta (ou vencido), ele passa à frente na oferta da vaga liberada, antes da prioridade; a equipe recebe um aviso quando o prazo entra na janela.</p>
+        <div id="yzResumo" class="ld-resumo"></div>
+        <div id="yzList"></div>
+        <h3 class="mn-h">Lista de espera sem prazo</h3>
+        <div id="yzFila"></div>
+      </section>
+      <section id="tab-posalta" class="tab" hidden>
+        <div class="toolbar">
+          <select id="xaSituacao"><option value="pendentes">Pendentes</option><option value="vencidos">Vencidos</option><option value="agendado">Agendados</option><option value="dispensado">Dispensados</option><option value="todos">Todos</option></select>
+          <button id="xaRefresh">Atualizar</button>
+          <button id="xaRegra">Nova regra</button>
+        </div>
+        <p class="muted small">Na alta do leito, a regra da especialidade da internação abre a pendência da consulta de retorno, com prazo, e avisa o paciente pelo WhatsApp. A consulta marcada por qualquer caminho fecha a pendência.</p>
+        <div id="xaResumo" class="ld-resumo"></div>
+        <div id="xaList"></div>
+        <h3 class="mn-h">Regras por especialidade</h3>
+        <div id="xaRegras"></div>
+      </section>
+      <section id="tab-internacao" class="tab" hidden>
+        <div class="toolbar"><button id="xiRefresh">Atualizar</button></div>
+        <p class="muted small">Pacientes internados com consultas ou exames ambulatoriais nos próximos 30 dias. Decida para cada um: manter (o paciente vai do leito) ou liberar a vaga (cancela com o motivo "paciente internado" e avisa a lista de espera).</p>
+        <div id="xiResumo" class="ld-resumo"></div>
+        <div id="xiList"></div>
+      </section>
+      <section id="tab-ligacoes" class="tab" hidden>
+        <div class="toolbar">
+          <select id="xlSituacao"><option value="abertos">Abertos</option><option value="atrasados">Atrasados</option><option value="concluido">Concluídos</option><option value="sem_sucesso">Sem sucesso</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select>
+          <button id="xlRefresh">Atualizar</button>
+          <button id="xlNovo">Novo pedido</button>
+        </div>
+        <p class="muted small">Pedidos de ligação feitos pelo WhatsApp, pelo portal ou na recepção, com prazo de 24 h. Registre cada tentativa; na 3ª sem sucesso, o paciente é avisado pelo WhatsApp.</p>
+        <div id="xlResumo" class="ld-resumo"></div>
+        <div id="xlList"></div>
+      </section>
+      <section id="tab-acompanhante" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xcData">
+          <button id="xcRefresh">Atualizar</button>
+          <button id="xcRegra">Nova regra</button>
+        </div>
+        <p class="muted small">Procedimentos que exigem acompanhante adulto. O paciente é lembrado na véspera; na chegada, confira o acompanhante (com a regra que bloqueia, o check-in só sai depois da conferência).</p>
+        <div id="xcResumo" class="ld-resumo"></div>
+        <div id="xcList"></div>
+        <h3 class="mn-h">Regras por procedimento</h3>
+        <div id="xcRegras"></div>
+      </section>
+      <section id="tab-avisoatraso" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="waData">
+          <button id="waRefresh">Atualizar</button>
+          <button id="waAvisar">Registrar aviso</button>
+          <button id="waRegra">Nova tolerância</button>
+        </div>
+        <p class="muted small">O paciente avisa pelo WhatsApp, pelo portal ou pela recepção que vai se atrasar. Dentro da tolerância, o horário fica mantido; fora dela, ele recebe até 3 horários a partir da chegada prevista para remarcar, ou a recepção decide receber assim mesmo. Sem regra, a tolerância é de 15 minutos.</p>
+        <div id="waResumo" class="ld-resumo"></div>
+        <div id="waList"></div>
+        <h3 class="mn-h">Tolerâncias</h3>
+        <div id="waRegras"></div>
+      </section>
+      <section id="tab-preparoconf" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wpData">
+          <button id="wpRefresh">Atualizar</button>
+          <button id="wpRegra">Nova regra</button>
+        </div>
+        <p class="muted small">Preparos que pedem confirmação (jejum, suspensão de remédio, contraste). Na véspera, o paciente é perguntado pelo WhatsApp; a resposta também vem pelo portal ou pela recepção. Com a regra que bloqueia, o check-in só sai com o preparo confirmado.</p>
+        <div id="wpResumo" class="ld-resumo"></div>
+        <div id="wpList"></div>
+        <h3 class="mn-h">Regras por preparo</h3>
+        <div id="wpRegras"></div>
+      </section>
+      <section id="tab-precaucaosala" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wiData">
+          <button id="wiRefresh">Atualizar</button>
+          <button id="wiSala">Nova sala de isolamento</button>
+        </div>
+        <p class="muted small">Pacientes com precaução ativa da CCIH (contato, gotículas, aerossóis). Em consultório e sala de exame (fora das salas de isolamento), o paciente em precaução é o último da sala no dia; depois dele, a sala só recebe outro paciente com a limpeza terminal de isolamento concluída (aba Higienização).</p>
+        <div id="wiResumo" class="ld-resumo"></div>
+        <div id="wiList"></div>
+        <h3 class="mn-h">Salas de isolamento</h3>
+        <div id="wiSalas"></div>
+      </section>
+      <section id="tab-valorcritico" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wvSit"><option value="pendentes">Pendentes</option><option value="vencidos">Vencidas</option><option value="agendado">Marcadas</option><option value="dispensado">Dispensadas</option><option value="todos">Todas</option></select>
+          <button id="wvRefresh">Atualizar</button>
+          <button id="wvConfig">Configurar</button>
+        </div>
+        <p class="muted small">Ao registrar a comunicação de um valor crítico no Laboratório, abre a pendência de uma consulta no prazo configurado e o paciente recebe um aviso neutro pelo WhatsApp (sem o exame nem o valor). Marque aqui; a consulta marcada por outro caminho é reconhecida sozinha.</p>
+        <div id="wvResumo" class="ld-resumo"></div>
+        <div id="wvList"></div>
+        <h3 class="mn-h">Configuração</h3>
+        <div id="wvConfigs"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

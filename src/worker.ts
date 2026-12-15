@@ -68,6 +68,12 @@ async function enqueueReminders() {
   if (o.n) console.log(`[oferta em cascata] ${o.n} oferta(s) vencida(s) e passada(s) adiante`);
   const { rows: [g] } = await db.query('SELECT enqueue_professional_agendas() AS n');
   if (g.n) console.log(`[agenda do profissional] ${g.n} agenda(s) enviada(s)`);
+  const { rows: [pz] } = await db.query('SELECT enqueue_waitlist_deadline_alerts() AS n');
+  if (pz.n) console.log(`[prazo clínico] ${pz.n} aviso(s) de prazo`);
+  const { rows: [ac] } = await db.query('SELECT enqueue_companion_reminders() AS n');
+  if (ac.n) console.log(`[acompanhante] ${ac.n} lembrete(s) de acompanhante`);
+  const { rows: [pp] } = await db.query('SELECT enqueue_prep_reminders() AS n');
+  if (pp.n) console.log(`[preparo] ${pp.n} pergunta(s) de preparo`);
 }
 
 async function housekeeping() {

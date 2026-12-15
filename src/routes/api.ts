@@ -154,6 +154,17 @@ import * as fvt from '../services/filaVirtual.js';
 import * as ocs from '../services/ofertaCascata.js';
 import * as ant from '../services/antecipacao.js';
 import * as cvg from '../services/cederVaga.js';
+import * as trc from '../services/trocaHorario.js';
+import * as sop from '../services/segundaOpiniao.js';
+import * as pcl from '../services/prazoClinico.js';
+import * as psa from '../services/posAlta.js';
+import * as agi from '../services/agendaInternacao.js';
+import * as rlg from '../services/retornoLigacao.js';
+import * as acp from '../services/acompanhante.js';
+import * as lat from '../services/avisoAtraso.js';
+import * as ppc from '../services/preparoConfirmado.js';
+import * as pcs from '../services/precaucaoSala.js';
+import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
 import * as fam from '../services/familia.js';
@@ -610,11 +621,13 @@ api.patch('/financial/:id/payment', allow('faturamento', 'recepcao'), h(async (r
 api.get('/waitlist', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, async (db) => ({ fila: (await db.query(
     `SELECT w.id, w.status, w.priority AS prioridade, w.type AS tipo, w.preferred_period AS periodo, w.source AS origem,
-            w.created_at, w.notified_at, p.name AS paciente, p.phone_whatsapp AS telefone, pr.name AS procedimento, s.name AS especialidade
+            w.created_at, w.notified_at, p.name AS paciente, p.phone_whatsapp AS telefone, pr.name AS procedimento, s.name AS especialidade,
+            w.clinical_deadline AS prazo_clinico, w.deadline_reason AS motivo_prazo
        FROM waitlist w JOIN patients p ON p.id = w.patient_id LEFT JOIN procedures pr ON pr.id = w.procedure_id
        LEFT JOIN specialties s ON s.id = w.specialty_id
       WHERE w.status IN ('aguardando','notificado')
-      ORDER BY CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.created_at`)).rows })));
+      ORDER BY CASE WHEN w.clinical_deadline IS NOT NULL AND w.clinical_deadline <= (now() AT TIME ZONE $1)::date + w.deadline_alert_days THEN 0 ELSE 1 END,
+               CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.clinical_deadline NULLS LAST, w.created_at`, [req.ctx.timezone])).rows })));
 }));
 
 api.get('/audit', allow('recepcao', 'faturamento', 'farmacia'), h(async (req, res) => {
@@ -4003,6 +4016,222 @@ api.post('/professional-agendas', allow('admin'), h(async (req, res) => {
 api.post('/professional-agendas/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => agp.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- troca de horário entre pacientes (ADR-205)
+api.get('/appointment-swaps', allow(...STAFF), h(async (req, res) => {
+  const q = trc.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => trc.lista(db, req.ctx, q)));
+}));
+api.post('/appointment-swaps', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const b = trc.trocarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => trc.trocar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- segunda opinião (ADR-206)
+api.get('/second-opinions', allow(...STAFF), h(async (req, res) => {
+  const q = sop.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sop.lista(db, req.ctx, q)));
+}));
+api.post('/second-opinions', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const b = sop.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sop.criar(db, req.ctx, b)));
+}));
+api.post('/second-opinions/:id/triage', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sop.triagemSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sop.triar(db, req.ctx, id, b)));
+}));
+api.post('/second-opinions/:id/schedule', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sop.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sop.marcar(db, req.ctx, id, b)));
+}));
+api.post('/second-opinions/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sop.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sop.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- prazo clínico na lista de espera (ADR-207)
+api.get('/waitlist/deadlines', allow(...STAFF), h(async (req, res) => {
+  const q = pcl.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => pcl.painel(db, req.ctx, q)));
+}));
+api.post('/waitlist/:id/deadline', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pcl.definirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => pcl.definir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- retorno pós-alta (ADR-209)
+api.get('/discharge-followup-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => psa.regras(db)));
+}));
+api.post('/discharge-followup-rules', allow('admin'), h(async (req, res) => {
+  const b = psa.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => psa.criarRegra(db, req.ctx, b)));
+}));
+api.post('/discharge-followup-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => psa.desativarRegra(db, req.ctx, id)));
+}));
+api.get('/discharge-followups', allow(...STAFF), h(async (req, res) => {
+  const q = psa.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => psa.painel(db, req.ctx, q)));
+}));
+api.post('/discharge-followups/:id/schedule', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req); const b = psa.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => psa.marcar(db, req.ctx, id, b)));
+}));
+api.post('/discharge-followups/:id/dismiss', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = psa.dispensarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => psa.dispensar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- agenda durante a internação (ADR-210)
+api.get('/inpatient-appointments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => agi.painel(db)));
+}));
+api.post('/inpatient-appointments/:id/review', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = agi.decidirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => agi.decidir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pedido de retorno de ligação (ADR-211)
+api.get('/callbacks', allow(...STAFF), h(async (req, res) => {
+  const q = rlg.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rlg.lista(db, q)));
+}));
+api.post('/callbacks', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const b = rlg.criarSchema.parse(req.body ?? {});
+  const r = await tx(req, (db) => rlg.criar(db, req.ctx, b));
+  res.status(r.ja_existia ? 200 : 201).json(r);
+}));
+api.post('/callbacks/:id/attempts', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rlg.tentativaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rlg.tentativa(db, req.ctx, id, b)));
+}));
+api.post('/callbacks/:id/cancel', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rlg.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rlg.cancelar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- acompanhante obrigatório (ADR-212)
+api.get('/companion-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => acp.regras(db)));
+}));
+api.post('/companion-rules', allow('admin'), h(async (req, res) => {
+  const b = acp.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => acp.criarRegra(db, req.ctx, b)));
+}));
+api.post('/companion-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => acp.desativarRegra(db, req.ctx, id)));
+}));
+api.get('/companions', allow(...STAFF), h(async (req, res) => {
+  const q = acp.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => acp.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/companion', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = acp.informarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acp.informar(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/companion/check', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = acp.conferirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acp.conferir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- aviso de atraso (ADR-213)
+api.get('/late-tolerances', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lat.tolerancias(db)));
+}));
+api.post('/late-tolerances', allow('admin'), h(async (req, res) => {
+  const b = lat.toleranciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lat.criarTolerancia(db, req.ctx, b)));
+}));
+api.post('/late-tolerances/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lat.desativarTolerancia(db, req.ctx, id)));
+}));
+api.get('/late-notices', allow(...STAFF), h(async (req, res) => {
+  const q = lat.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => lat.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/late', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = lat.avisoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lat.avisar(db, req.ctx, id, b)));
+}));
+api.post('/late-notices/:id/reschedule', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req); const b = lat.remarcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lat.remarcar(db, req.ctx, id, b)));
+}));
+api.post('/late-notices/:id/keep', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = lat.manterSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lat.manter(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- preparo confirmado (ADR-214)
+api.get('/prep-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ppc.regras(db)));
+}));
+api.post('/prep-rules', allow('admin'), h(async (req, res) => {
+  const b = ppc.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ppc.criarRegra(db, req.ctx, b)));
+}));
+api.post('/prep-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ppc.desativarRegra(db, req.ctx, id)));
+}));
+api.get('/prep-confirmations', allow(...STAFF), h(async (req, res) => {
+  const q = ppc.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ppc.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/prep', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = ppc.respostaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ppc.responder(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- precaução de contato na agenda (ADR-215)
+api.get('/isolation-rooms', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pcs.salas(db)));
+}));
+api.post('/isolation-rooms', allow('admin'), h(async (req, res) => {
+  const b = pcs.salaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pcs.criarSala(db, req.ctx, b)));
+}));
+api.post('/isolation-rooms/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pcs.desativarSala(db, req.ctx, id)));
+}));
+api.get('/precaution-appointments', allow(...STAFF), h(async (req, res) => {
+  const q = pcs.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pcs.painel(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
+api.get('/critical-followup-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => vcr.configuracoes(db)));
+}));
+api.post('/critical-followup-settings', allow('admin'), h(async (req, res) => {
+  const b = vcr.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vcr.criarConfig(db, req.ctx, b)));
+}));
+api.post('/critical-followup-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => vcr.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/critical-followups', allow(...STAFF), h(async (req, res) => {
+  const q = vcr.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => vcr.painel(db, req.ctx, q)));
+}));
+api.post('/critical-followups/:id/schedule', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req); const b = vcr.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vcr.marcar(db, req.ctx, id, b)));
+}));
+api.post('/critical-followups/:id/dismiss', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = vcr.dispensarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => vcr.dispensar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

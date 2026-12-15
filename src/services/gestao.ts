@@ -8,6 +8,8 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { abrirTerminalDoLeito, exigirLeitoLimpo } from './higienizacao.js';
+import * as posAlta from './posAlta.js';
+import * as agendaInternacao from './agendaInternacao.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const MAX_DIAS = 366;
@@ -131,7 +133,11 @@ export async function mudarReservaLeito(db: Db, ctx: Ctx, id: string, b: z.infer
                          oldStatus: r.status, newStatus: b.status, reason: b.motivo, diff: { agendamento_id: r.appointment_id } });
   // alta de leito ocupado: abre a limpeza terminal, que bloqueia nova internação até ser concluída
   const limpeza = r.status === 'ocupado' && b.status === 'liberado' ? await abrirTerminalDoLeito(db, ctx, r.bed_id, id, !!b.isolamento) : undefined;
-  return { id, status: b.status, limpeza_terminal_id: limpeza };
+  // retorno pós-alta (ADR-209) e a agenda ambulatorial de quem foi internado (ADR-210)
+  const retorno = r.status === 'ocupado' && b.status === 'liberado' ? await posAlta.aoAltaDoLeito(db, ctx, id) : null;
+  const agenda = b.status === 'ocupado' ? await agendaInternacao.contarNaInternacao(db, id) : undefined;
+  return { id, status: b.status, limpeza_terminal_id: limpeza, ...(retorno ? { retorno_pos_alta: retorno } : {}),
+           ...(agenda !== undefined ? { agendamentos_a_decidir: agenda } : {}) };
 }
 
 // =====================================================================================

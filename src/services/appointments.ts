@@ -38,6 +38,9 @@ import * as limiteFuturo from './limiteFuturo.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as debito from './bloqueioDebito.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
+import * as acompanhante from './acompanhante.js';
+import * as preparoConf from './preparoConfirmado.js';
+import * as precaucaoSala from './precaucaoSala.js';
 
 // =====================================================================================
 // Schemas
@@ -252,6 +255,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     throw new AppError(409, 'PACIENTE_COM_CONFLITO', 'O paciente já possui outro agendamento neste horário.');
   if (conflicts.length)
     throw new AppError(409, 'SLOT_INDISPONIVEL', 'Este horário acabou de ser ocupado. Consulte a disponibilidade novamente.', { conflitos: conflicts });
+  // Precaução de contato (ADR-215): o paciente em precaução é o último da sala no dia; depois dele, só com a limpeza.
+  await precaucaoSala.verificar(db, ctx, { patientId: patient.id, roomId: slot.roomId, start: slot.start, ignoreId: opts.ignoreId });
   // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
   if (!isEncaixe) {
     const rec = { tipo: p.appointment_type, professionalId: slot.professionalId, roomId: slot.roomId, equipmentId: slot.equipmentId,
@@ -727,6 +732,8 @@ export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.i
 export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<typeof statusSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
   assertTransition(dto.status, b.status);
+  if (b.status === 'em_atendimento') await acompanhante.exigirNoCheckin(db, id);   // acompanhante obrigatório (ADR-212)
+  if (b.status === 'em_atendimento') await preparoConf.exigirNoCheckin(db, id);    // preparo confirmado (ADR-214)
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
   if (b.status === 'realizado' && dto.tipo === 'medicacao') {

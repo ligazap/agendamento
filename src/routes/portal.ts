@@ -29,6 +29,7 @@ import * as ch from '../services/chamada.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as dt from '../services/distress.js';
 import * as sob from '../services/sobrevivencia.js';
+import * as rlg from '../services/retornoLigacao.js';
 import { corpoDocumento, corpoFechado } from './assinar.js';
 
 export const portalRouter = express.Router();
@@ -171,6 +172,12 @@ const csrfDe = (sessao: string) => createHash('sha256').update(`${sessao}:csrf`)
 
 const MSG: Record<string, [string, boolean]> = {
   confirmado: ['Presença confirmada. Obrigado!', false],
+  atraso_dentro: ['Aviso recebido: dentro da tolerância, seu horário fica mantido. A recepção já sabe.', false],
+  atraso_fora: ['Aviso recebido. O atraso passa da tolerância: a recepção vai falar com você pelo WhatsApp para combinar um novo horário.', true],
+  AVISO_FORA_DA_JANELA: ['O aviso de atraso vale nas 12 horas antes do horário.', true],
+  AVISO_ENCERRADO: ['O aviso de atraso deste agendamento já foi resolvido pela recepção.', true],
+  preparo_ok: ['Preparo confirmado. Obrigado!', false],
+  preparo_contato: ['Resposta registrada. A equipe vai falar com você sobre o preparo.', true],
   precheck: ['Pré-check-in feito. Até breve! Na chegada, apresente um documento com foto.', false],
   PRECHECK_EXISTENTE: ['O pré-check-in deste agendamento já foi feito.', true],
   PRECHECK_FORA_DO_PRAZO: ['O pré-check-in abre 72 horas antes do atendimento.', true],
@@ -197,6 +204,8 @@ const MSG: Record<string, [string, boolean]> = {
   NAO_E_HOJE: ['A chegada é só para agendamentos de hoje.', true],
   AGENDAMENTO_INATIVO: ['Esse agendamento não está ativo. Fale com a recepção.', true],
   LIMITE_PORTAL: ['Você já tem o máximo de agendamentos marcados pelo portal. Para marcar mais, fale com a recepção.', true],
+  ligacao: ['Pedido registrado. A equipe liga para você em até 24 horas, no turno escolhido.', false],
+  SEM_TELEFONE: ['Seu cadastro está sem telefone. Fale com a recepção para atualizar.', true],
   JA_AGENDADO: ['Você já tem esse procedimento marcado. Para trocar o horário, cancele o atual ou fale com a recepção.', true],
   SLOT_INDISPONIVEL: ['Esse horário acabou de ser ocupado. Escolha outro.', true],
   SLOT_TOKEN_EXPIRADO: ['A lista de horários ficou desatualizada. Escolha de novo.', true],
@@ -343,6 +352,8 @@ async function comSessao(req: Request, res: Response, fn: (db: any, s: portal.Se
   } catch (e) { falha(res, e); }
 }
 
+const ASSUNTO_LIG: Record<string, string> = { agendamento: 'Marcar ou remarcar', resultado: 'Resultado de exame', financeiro: 'Financeiro',
+  documentos: 'Documentos e laudos', outro: 'Outro assunto' };
 function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof portal.painel>>, csrf: string, m?: string) {
   const tz = s.ctx.timezone, f = (acao: string, corpo: string, extra = '') => `<form method="post" action="/portal/${acao}"${extra}><input type="hidden" name="csrf" value="${csrf}">${corpo}</form>`;
   const msg = m && MSG[m] ? `<div class="card ${MSG[m][1] ? 'erro' : 'ok'}">${esc(MSG[m][0])}</div>` : '';
@@ -360,6 +371,10 @@ ${a.pre_checkin_feito ? '<p class="muted">Pré-check-in feito.</p>' : a.pode_pre
   + '<label><input type="checkbox" name="convenio" value="sim"> Meu convênio e a carteirinha estão em dia</label>'
   + '<label><input type="checkbox" name="documentos" value="sim"> Tenho os documentos pedidos</label>'
   + '<label>Algo mudou? (opcional)</label><input type="text" name="observacao" maxlength="300"><button type="submit">Enviar o pré-check-in</button>')}</details>` : ''}
+${a.preparo_confirmacao ? `<details><summary>Preparo${a.preparo_confirmacao.resposta === 'confirmado' ? ': confirmado' : a.preparo_confirmacao.resposta ? ': aguardando a equipe' : ': confirme que fez'}</summary>${f(`preparo/${a.id}`,
+  `<label>Você fez (ou vai fazer) o preparo?</label><select name="resposta"><option value="confirmado">Sim, fiz o preparo</option><option value="nao_fez">Não vou conseguir fazer</option><option value="duvida">Tenho dúvida</option></select><button type="submit">Responder</button>`)}</details>` : ''}
+${a.pode_avisar_atraso ? `<details><summary>Vou me atrasar${a.atraso_avisado ? ' (aviso enviado)' : ''}</summary>${f(`atraso/${a.id}`,
+  '<label>Quantos minutos de atraso?</label><input type="number" name="minutos" min="1" max="240" required><button type="submit">Avisar a recepção</button>')}</details>` : ''}
 <div class="linha">${a.pode_confirmar ? f(`confirmar/${a.id}`, '<button type="submit">Confirmar presença</button>') : ''}
 ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`, '<label>Motivo</label><input type="text" name="motivo" required minlength="3" maxlength="200"><button type="submit" class="perigo">Cancelar este agendamento</button>')}</details>` : ''}</div></div>`).join('')
     : '<div class="card muted">Nenhum agendamento futuro.</div>';
@@ -383,7 +398,9 @@ ${f('consentimento', `<input type="hidden" name="finalidade" value="${esc(c.fina
   pagina(res, 200, 'Portal do paciente', `<div class="topo"><div><p class="muted">${esc(s.ctx.tenantName)}</p><h1>Olá, ${esc(s.paciente.nome.split(' ')[0])}</h1>
 <p class="muted">Prontuário ${esc(s.paciente.prontuario)} · link válido até ${esc(dia(s.vence_em, tz))}</p></div>${f('sair', '<button type="submit" class="sec">Sair</button>')}</div>
 ${msg}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
-<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Financeiro</h2>${fin}
+<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Prefere que a gente ligue?</h2><details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+<label>Melhor turno</label><select name="periodo"><option value="qualquer">Qualquer horário</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select>
+<label>Detalhes (opcional)</label><input type="text" name="detalhes" maxlength="300"><button type="submit">Pedir ligação</button><p class="muted">Ligamos para o telefone do seu cadastro em até 24 horas.</p>`)}</details><h2>Financeiro</h2>${fin}
 <h2>Privacidade (LGPD)</h2><p class="muted">Avisos essenciais (confirmação, preparo, laudo) chegam sempre. Aqui você escolhe o resto.</p>${cons}${peds}
 <details class="card"><summary>Fazer um pedido sobre os meus dados</summary>${f('pedido', `<label>Pedido</label><select name="tipo">${tipos}</select>
 <label>Detalhes</label><textarea name="detalhes" rows="4" required minlength="5" maxlength="2000"></textarea><button type="submit">Enviar pedido</button>`)}</details>`);
@@ -409,9 +426,18 @@ function acao(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => 
 }
 acao('/confirmar/:id', async (db, s, req) => { await portal.confirmar(db, s, String(req.params.id)); return 'confirmado'; });
 acao('/precheck/:id', async (db, s, req) => { await portal.preCheckin(db, s, String(req.params.id), portal.preCheckinSchema.parse(req.body)); return 'precheck'; });
+acao('/atraso/:id', async (db, s, req) => {
+  const r = await portal.avisarAtraso(db, s, String(req.params.id), portal.atrasoSchema.parse(req.body));
+  return r.decisao === 'dentro' ? 'atraso_dentro' : 'atraso_fora';
+});
+acao('/preparo/:id', async (db, s, req) => {
+  const r = await portal.responderPreparo(db, s, String(req.params.id), portal.preparoSchema.parse(req.body));
+  return r.resposta === 'confirmado' ? 'preparo_ok' : 'preparo_contato';
+});
 acao('/cancelar/:id', async (db, s, req) => { await portal.cancelar(db, s, String(req.params.id), portal.cancelarSchema.parse(req.body)); return 'cancelado'; });
 acao('/consentimento', async (db, s, req) => { await portal.consentir(db, s, portal.consentSchema.parse(req.body)); return 'consentimento'; });
 acao('/pedido', async (db, s, req) => { await portal.pedir(db, s, portal.pedidoSchema.parse(req.body)); return 'pedido'; });
+acao('/ligacao', async (db, s, req) => { await rlg.pedirPeloPortal(db, s.ctx, s.paciente.id, rlg.portalSchema.parse(req.body)); return 'ligacao'; });
 acao('/chegada', async (db, s, req) => {
   const b = ch.chegadaPortalSchema.safeParse(req.body);
   if (!b.success) throw new AppError(422, 'CODIGO_CHEGADA_INVALIDO', 'código');

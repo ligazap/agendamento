@@ -13,6 +13,7 @@ import {
   ligazapRequestSchema, ligazapReschedule, ligazapRescheduleSchema, ligazapStatus, ligazapStatusSchema, listBusy,
   listInsurers, listProfessionals, listSchedule, listSpecialties,
 } from '../services/ligazap.js';
+import { responder, responderSchema } from '../services/respostaOferta.js';
 
 const h = (fn: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -70,6 +71,12 @@ ligazap.post('/pedidos', h(async (req, res) => {
   const b = ligazapRequestSchema.parse(req.body);
   const r = await tx(req, (db) => ligazapRequest(db, req.ctx, b));
   res.status(r.ja_existente ? 200 : 201).json(r);
+}));
+
+// Resposta do paciente ("1" ou "2") à oferta de vaga que recebeu no WhatsApp (ADR-208)
+ligazap.post('/ofertas/responder', h(async (req, res) => {
+  const b = responderSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => responder(db, req.ctx, b)));
 }));
 
 /**

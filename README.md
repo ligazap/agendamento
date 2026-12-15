@@ -354,6 +354,18 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Ceder a vaga:** o paciente passa o horário para um familiar ou dependente, numa transação, sem a vaga ir para a fila. Ver ADR-202.
 - **Sobreaviso do dia:** quem aceita vir com pouco aviso recebe na hora a vaga que abre no próprio dia; o primeiro a responder leva. Ver ADR-203.
 - **Agenda do dia do profissional:** na véspera, o profissional recebe pelo WhatsApp a lista do dia seguinte. Ver ADR-204.
+- **Troca de horário entre pacientes:** dois pacientes do mesmo procedimento trocam de horário numa só operação, com o consentimento registrado. Ver ADR-205.
+- **Segunda opinião:** pedido com exames trazidos, triagem com prioridade e prazo para marcar, e aviso ao paciente. Ver ADR-206.
+- **Prazo clínico na lista de espera:** data limite por paciente; quem está perto do prazo passa à frente e a equipe é avisada. Ver ADR-207.
+- **Respostas às ofertas pelo WhatsApp:** o "1"/"2" do paciente às ofertas da fila, da antecipação e do sobreaviso volta ao LigaSystem pelo LigaZap. Ver ADR-208.
+- **Retorno pós-alta:** na alta do leito, a regra da especialidade abre o retorno com prazo e avisa o paciente; marcação, dispensa e reconhecimento de consulta marcada por fora. Ver ADR-209.
+- **Agenda durante a internação:** na internação, as consultas futuras do paciente aparecem para decidir: manter (com transporte interno) ou liberar a vaga para a fila. Ver ADR-210.
+- **Pedido de retorno de ligação:** "me liguem" pelo WhatsApp, portal ou recepção, com prazo de 24 h, até 3 tentativas e aviso quando ninguém atende. Ver ADR-211.
+- **Acompanhante obrigatório:** regra por procedimento, acompanhante informado pelo bot, conferido na chegada, check-in bloqueado sem ele e lembrete na véspera. Ver ADR-212.
+- **Aviso de atraso:** o paciente avisa pelo bot, portal ou recepção; dentro da tolerância o horário fica, fora dela recebe até 3 horários a partir da chegada para remarcar. Ver ADR-213.
+- **Preparo confirmado:** regra por preparo, pergunta na véspera pelo WhatsApp, resposta pelo bot, portal ou recepção e check-in bloqueado sem o preparo confirmado. Ver ADR-214.
+- **Precaução de contato na agenda:** o paciente em precaução da CCIH é o último da sala no dia, e a sala só recebe outro depois da limpeza terminal; salas de isolamento ficam fora. Ver ADR-215.
+- **Consulta por valor crítico:** a comunicação do valor crítico do laboratório abre a consulta no prazo, com aviso neutro ao paciente, marcação no painel ou dispensa. Ver ADR-216.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
