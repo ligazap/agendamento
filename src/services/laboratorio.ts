@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
+import * as valorCritico from './valorCritico.js';
 import { audit } from './audit.js';
 
 type Padrao = [exam: string, examName: string, code: string, name: string, unit: string, dec: number,
@@ -257,7 +258,9 @@ export async function comunicarCritico(db: Db, ctx: Ctx, resultadoId: string, b:
                  [resultadoId, b.comunicado_a, ator(ctx)]);
   await audit(db, ctx, { entity: 'lab_order', entityId: r.order_id, action: 'comunicacao_critico',
                          diff: { analito: r.code, valor: Number(r.value), sinal: r.flag, comunicado_a: b.comunicado_a } });
-  return obterPedido(db, ctx, r.order_id);
+  // Consulta por valor crítico (ADR-216): abre a pendência da consulta e avisa o paciente sem dado clínico.
+  const consulta = await valorCritico.aoComunicar(db, ctx, resultadoId);
+  return { ...(await obterPedido(db, ctx, r.order_id)), consulta_valor_critico: consulta };
 }
 
 export async function liberar(db: Db, ctx: Ctx, id: string) {

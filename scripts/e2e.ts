@@ -1419,6 +1419,8 @@ async function main() {
   check('encerrar de novo → 422', (await call('admin', 'POST', `/api/v1/ccih/precautions/${ih_g.body?.id}/end`, { motivo: 'Outra vez' })).body?.erro?.codigo === 'PRECAUCAO_ENCERRADA');
   const ih_aud = ((await call('recepcao', 'GET', `/api/v1/audit?entidade_id=${ih_m.body?.id}`)).body?.eventos ?? []).map((e: any) => e.acao).reverse();
   check('auditoria do antimicrobiano', ih_aud.join() === 'solicitacao,aprovacao,revisao,encerramento', ih_aud);
+  // a precaução de contato do paciente de demonstração acaba aqui: a agenda passa a respeitá-la (ADR-215)
+  await call('admin', 'POST', `/api/v1/ccih/precautions/${ih_c.body?.precaucao_contato?.id}/end`, { motivo: 'Fim do teste da CCIH' });
 
   section('11za. Imunização: lotes, esquema e intervalo, vacina viva bloqueada em quimioterapia, carteira e rede de frio');
   const im_d = (n: number) => { const x = new Date(`${today()}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -8233,6 +8235,7 @@ async function main() {
     await secaoLote19(q1);
     await secaoLote20(q1);
     await secaoLote21(q1);
+    await secaoLote22(q1);
   }
 
 
@@ -12899,4 +12902,243 @@ async function secaoLote21(q1: (sql: string, params?: unknown[]) => Promise<any[
     'discharge_followup:abertura', 'discharge_followup:marcacao', 'discharge_followup:dispensa', 'inpatient_appointment_review:manter',
     'inpatient_appointment_review:liberar', 'callback_request:pedido', 'callback_request:tentativa', 'callback_request:cancelamento',
     'companion_rule:criacao', 'companion_rule:desativacao', 'appointment_companion:informado', 'appointment_companion:conferido'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote22(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001', ANA = '30000000-0000-4000-8000-000000000001';
+  const TZ = 'America/Sao_Paulo';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const ONCP = (await q1(`SELECT id FROM procedures WHERE code = '10101012-ONC1' AND tenant_id = $1`, [T1]))[0].id as string;
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote22 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, cpf: np.cpf, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const slots = async (dia: string, n = 1) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA, data_inicio: dia, data_fim: dia, limite: n, max_por_dia: n }))
+    .body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, protocolo: r.body?.protocolo as string, inicio: r.body?.inicio as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined };
+  };
+  const marca = async (dia: string, pid: string) => marcaTok((await slots(dia))[0]?.slot_token, pid);
+  const cancela = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/cancel`, { motivo: 'Paciente desmarcou' }, idem());
+  const status = async (id: string) => (await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [id]))[0]?.s as string;
+  const sub = await call('admin', 'POST', '/api/v1/webhooks/subscriptions', { url: 'https://lz.exemplo.com/api/webhook?empresa=11111111-2222-4333-8444-555555555558',
+    segredo: 'segredo-lote22-1234', eventos: ['appointment.prep_check', 'lab.critical_followup'] });
+  const eventos = async (tipo: string) => (await q1(`SELECT payload FROM webhook_outbox WHERE subscription_id = $1 AND event_type = $2 ORDER BY created_at`,
+    [sub.body?.id, tipo])).map((e: any) => e.payload);
+  const wk = async (sql: string, params: unknown[] = []) => {
+    const c = new (await import('pg')).default.Client({ connectionString: process.env.WORKER_DATABASE_URL });
+    await c.connect();
+    try { return (await c.query(sql, params)).rows[0]; } finally { await c.end(); }
+  };
+  /** Leva o agendamento para daqui a algumas horas (o aviso de atraso vale nas 12 horas antes). */
+  const aproxima = async (id: string, horas: number) => (await q1(
+    `UPDATE appointments SET start_at = date_trunc('minute', now()) + make_interval(hours => $2), end_at = date_trunc('minute', now()) + make_interval(hours => $2, mins => 40)
+      WHERE id = $1 RETURNING (start_at AT TIME ZONE '${TZ}')::date::text AS dia`, [id, horas]))[0]?.dia as string;
+
+  // ---------------------------------------------------------------- aviso de atraso (ADR-213)
+  section('98zzzzzzzza. Aviso de atraso: tolerância por procedimento, horário mantido, remarcação a partir da chegada, recepção recebe assim mesmo');
+  const tol = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/late-tolerances', b);
+  const TP = await tol({ minutos: 10 });
+  check('tolerância: recepção → 403; 70 min → 400; padrão criada; outra padrão → 409', (await tol({ minutos: 10 }, 'recepcao')).status === 403
+    && (await tol({ minutos: 70 })).status === 400 && TP.status === 201 && TP.body?.procedimento === 'padrão do hospital'
+    && (await tol({ minutos: 12 })).body?.erro?.codigo === 'REGRA_EXISTENTE', TP.body);
+  const TO = await tol({ procedimento_id: ONCP, minutos: 20 });
+  check('tolerância do procedimento', TO.status === 201 && TO.body?.minutos === 20, TO.body);
+  const [A1, A2] = await Promise.all([6196, 6197].map((i) => pac(i)));
+  const G1 = await marca(weekday(13), A1.id);
+  const late = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'bot') => call(k, 'POST', `/api/v1/appointments/${id}/late`, b);
+  check('aviso com dias de antecedência → 422', (await late(G1.id, { minutos: 15, telefone: A1.telefone })).body?.erro?.codigo === 'AVISO_FORA_DA_JANELA');
+  const diaG1 = await aproxima(G1.id, 11);
+  check('bot sem o telefone do titular → 403; 300 min → 400', (await late(G1.id, { minutos: 15 })).status === 403
+    && (await late(G1.id, { minutos: 300, telefone: A1.telefone })).status === 400);
+  const L1 = await late(G1.id, { minutos: 15, telefone: A1.telefone });
+  check('15 min na tolerância do procedimento (20): mantido, sem opções', L1.status === 200 && L1.body?.decisao === 'dentro' && L1.body.tolerancia_minutos === 20
+    && L1.body.opcoes?.length === 0 && L1.body.mensagem_whatsapp?.includes('fica mantido'), L1.body);
+  const L2 = await late(G1.id, { minutos: 45, telefone: A1.telefone });
+  const eta = Date.parse(L2.body?.chegada_prevista);
+  check('45 min: fora da tolerância, o mesmo aviso, até 3 horários a partir da chegada', L2.body?.id === L1.body?.id && L2.body?.decisao === 'fora'
+    && L2.body.opcoes?.length >= 1 && L2.body.opcoes.length <= 3 && L2.body.opcoes.every((o: any) => Date.parse(o.inicio) >= eta)
+    && L2.body.mensagem_whatsapp?.includes('remarcar'), L2.body);
+  const PL = await call('recepcao', 'GET', `/api/v1/late-notices?data=${diaG1}`);
+  const pl = PL.body?.itens?.find((x: any) => x.id === L1.body?.id);
+  check('painel do dia: aberto, fora, pelo WhatsApp', PL.status === 200 && pl?.status === 'aberto' && pl.decisao === 'fora' && pl.canal === 'bot' && PL.body.resumo?.abertos >= 1, pl);
+  const rem = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'bot') => call(k, 'POST', `/api/v1/late-notices/${id}/reschedule`, b, idem());
+  check('remarcar: bot sem telefone → 403', (await rem(L1.body?.id, { slot_token: L2.body?.opcoes?.[0]?.slot_token })).status === 403);
+  const R1 = await rem(L1.body?.id, { slot_token: L2.body?.opcoes?.[0]?.slot_token, telefone: A1.telefone });
+  check('remarcado pelo bot a partir da chegada; o antigo fica reagendado', R1.status === 201 && R1.body?.status === 'remarcado' && !!R1.body.novo_agendamento?.protocolo
+    && (await status(G1.id)) === 'reagendado', R1.body);
+  check('remarcar de novo → 409', (await rem(L1.body?.id, { slot_token: L2.body?.opcoes?.[0]?.slot_token, telefone: A1.telefone })).body?.erro?.codigo === 'AVISO_ENCERRADO');
+  const G2 = await marca(weekday(14), A2.id);
+  const diaG2 = await aproxima(G2.id, 10);
+  const L3 = await late(G2.id, { minutos: 5, observacao: 'Ligou da portaria' }, 'recepcao');
+  check('recepção registra 5 min: dentro; remarcar → 422', L3.body?.decisao === 'dentro'
+    && (await rem(L3.body?.id, { slot_token: L2.body?.opcoes?.[0]?.slot_token }, 'recepcao')).body?.erro?.codigo === 'DENTRO_DA_TOLERANCIA', L3.body);
+  const kp = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/late-notices/${L3.body?.id}/keep`, b);
+  const K3 = await kp({ observacao: 'Recebido' });
+  check('ciente: faturamento → 403; mantido; de novo → 409', (await kp({}, 'faturamento')).status === 403 && K3.body?.status === 'mantido'
+    && (await kp({})).body?.erro?.codigo === 'AVISO_ENCERRADO', K3.body);
+  const pl3 = (await call('recepcao', 'GET', `/api/v1/late-notices?data=${diaG2}`)).body?.itens?.find((x: any) => x.id === L3.body?.id);
+  check('painel: mantido, pela recepção, com a observação', pl3?.status === 'mantido' && pl3.canal === 'recepcao' && pl3.observacao === 'Recebido', pl3);
+  check('aviso de novo depois de resolvido → 409', (await late(G2.id, { minutos: 30 }, 'recepcao')).body?.erro?.codigo === 'AVISO_ENCERRADO');
+  const travaA = await tentarAlterar([`UPDATE late_arrival_notices SET minutes = 1 WHERE id = '${L3.body?.id}'`,
+    `UPDATE late_tolerances SET tolerance_min = 30 WHERE id = '${TO.body?.id}'`]);
+  check('o banco trava aviso resolvido e a tolerância', travaA.every((x) => /encerrado ou campo imutável|só pode ser desativada/.test(x)), travaA);
+  const DT = await call('admin', 'POST', `/api/v1/late-tolerances/${TO.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/late-tolerances/${TP.body?.id}/deactivate`, {});
+  const TL = await call('recepcao', 'GET', '/api/v1/late-tolerances');
+  check('tolerâncias desativadas; sem regra vale 15 min', DT.body?.ativa === false && TL.body?.padrao_sem_regra === 15 && TL.body.itens.every((x: any) => !x.ativa), TL.body);
+
+  // ---------------------------------------------------------------- preparo confirmado (ADR-214)
+  section('98zzzzzzzzb. Preparo confirmado: regra por preparo, pergunta na véspera, resposta pelo bot e na recepção, check-in bloqueado');
+  const PREP = '60000000-0000-4000-8000-000000000001';
+  await q1(`UPDATE procedures SET preparo_id = $2 WHERE id = $1`, [ONCP, PREP]);
+  const RP = await call('admin', 'POST', '/api/v1/prep-rules', { preparo_id: PREP });
+  check('regra: recepção → 403; preparo inexistente → 404; criada; duplicada → 409', (await call('recepcao', 'POST', '/api/v1/prep-rules', { preparo_id: PREP })).status === 403
+    && (await call('admin', 'POST', '/api/v1/prep-rules', { preparo_id: crypto.randomUUID() })).status === 404 && RP.status === 201 && RP.body?.bloqueia_checkin === true
+    && (await call('admin', 'POST', '/api/v1/prep-rules', { preparo_id: PREP })).body?.erro?.codigo === 'REGRA_EXISTENTE', RP.body);
+  const [P1, P2] = await Promise.all([6198, 6199].map((i) => pac(i)));
+  const E1 = await marca(weekday(14), P1.id), E2 = await marca(weekday(15), P2.id);
+  const prep = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'bot') => call(k, 'POST', `/api/v1/appointments/${id}/prep`, b);
+  check('resposta: bot sem telefone → 403; resposta inválida → 400', (await prep(E1.id, { resposta: 'confirmado' })).status === 403
+    && (await prep(E1.id, { resposta: 'talvez', telefone: P1.telefone })).status === 400);
+  const N1 = await prep(E1.id, { resposta: 'nao_fez', telefone: P1.telefone });
+  check('bot: não fez → precisa de contato', N1.status === 200 && N1.body?.resposta === 'nao_fez' && N1.body.precisa_contato === true && N1.body.mensagem_whatsapp?.includes('remarcar'), N1.body);
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  check('check-in sem o preparo confirmado → 422', (await ci(E1.id)).body?.erro?.codigo === 'PREPARO_NAO_CONFIRMADO');
+  const C1 = await prep(E1.id, { resposta: 'confirmado', observacao: 'Confirmou no balcão' }, 'recepcao');
+  check('recepção confirma; check-in liberado; responder depois → 409', C1.body?.resposta === 'confirmado' && (await ci(E1.id)).body?.status === 'em_atendimento'
+    && (await prep(E1.id, { resposta: 'duvida' }, 'recepcao')).body?.erro?.codigo === 'AGENDAMENTO_INATIVO', C1.body);
+  const n1 = await wk(`SELECT enqueue_prep_reminders($1::timestamptz - interval '1 day') AS n`, [E2.inicio]);
+  const n2 = await wk(`SELECT enqueue_prep_reminders($1::timestamptz - interval '1 day') AS n`, [E2.inicio]);
+  const evP = (await eventos('appointment.prep_check')).filter((p: any) => p.id === E2.id);
+  check('pergunta da véspera (papel do worker), uma vez só', n1?.n >= 1 && n2?.n === 0 && evP.length === 1 && evP[0].respostas?.['2'] === 'nao_fez'
+    && evP[0].mensagem_whatsapp?.includes('Responda') && evP[0].paciente?.prontuario === P2.prontuario, { n1, n2, evP });
+  const PP = await call('recepcao', 'GET', `/api/v1/prep-confirmations?data=${weekday(15)}`);
+  const pp = PP.body?.itens?.find((x: any) => x.id === E2.id);
+  check('painel do dia: sem resposta, perguntado', PP.status === 200 && pp?.situacao === 'sem_resposta' && !!pp.pergunta_em && PP.body.resumo?.sem_resposta >= 1, pp);
+  await prep(E2.id, { resposta: 'duvida', telefone: P2.telefone });
+  const pp2 = (await call('recepcao', 'GET', `/api/v1/prep-confirmations?data=${weekday(15)}`)).body?.itens?.find((x: any) => x.id === E2.id);
+  check('painel: dúvida pelo WhatsApp', pp2?.situacao === 'duvida' && pp2.resposta?.canal === 'bot', pp2);
+  const travaP = await tentarAlterar([`UPDATE prep_confirmation_rules SET block_checkin = false WHERE id = '${RP.body?.id}'`,
+    `UPDATE prep_confirmations SET appointment_id = '${E1.id}' WHERE appointment_id = '${E2.id}'`]);
+  check('o banco trava a regra e a confirmação', travaP.every((x) => /só pode ser desativada|campo imutável/.test(x)), travaP);
+  const DP = await call('admin', 'POST', `/api/v1/prep-rules/${RP.body?.id}/deactivate`, {});
+  check('regra desativada: não pede mais', DP.body?.ativa === false && (await prep(E2.id, { resposta: 'confirmado', telefone: P2.telefone })).body?.erro?.codigo === 'PREPARO_NAO_EXIGIDO');
+  await q1(`UPDATE procedures SET preparo_id = NULL WHERE id = $1`, [ONCP]);
+
+  // ---------------------------------------------------------------- precaução de contato na agenda (ADR-215)
+  section('98zzzzzzzzc. Precaução na agenda: paciente em precaução no último horário da sala, sala reservada até a limpeza, sala de isolamento');
+  const [X1, X2, X3, X4, X5] = await Promise.all([6200, 6201, 6202, 6203, 6206].map((i) => pac(i)));
+  const D = weekday(131);
+  // 5 horários sem sobreposição (a consulta ocupa 40 minutos numa grade de 20)
+  const S6: any[] = [];
+  for (const s of await slots(D, 30)) if (S6.length < 5 && (!S6.length || Date.parse(s.inicio) >= Date.parse(S6[S6.length - 1].fim))) S6.push(s);
+  const sala = S6[0]?.local?.sala;
+  check('5 horários livres na mesma sala', S6.length === 5 && S6.every((s: any) => s.local?.sala === sala), S6.map((s: any) => [s.inicio_local, s.local?.sala]));
+  const PC = await call('recepcao', 'POST', '/api/v1/ccih/precautions', { prontuario: X2.prontuario, tipo: 'contato', motivo: 'KPC em swab retal' });
+  const B1 = await marcaTok(S6[1].slot_token, X1.id);
+  const B2a = await marcaTok(S6[0].slot_token, X2.id);
+  check('precaução antes de outro paciente na sala → 422', PC.status === 201 && B1.status === 201 && B2a.codigo === 'PRECAUCAO_EXIGE_ULTIMO_HORARIO', { pc: PC.body, B1, B2a });
+  const B2 = await marcaTok(S6[3].slot_token, X2.id);
+  check('precaução no último horário da sala: marcado', B2.status === 201, B2);
+  const B3a = await marcaTok(S6[4].slot_token, X3.id);
+  const B3 = await marcaTok(S6[2].slot_token, X3.id);
+  check('outro paciente depois da precaução → 409; antes dela → marcado', B3a.codigo === 'SALA_RESERVADA_PRECAUCAO' && B3.status === 201, { B3a, B3 });
+  const PQ = await call('recepcao', 'GET', `/api/v1/precaution-appointments?data=${D}`);
+  const pq = PQ.body?.itens?.find((x: any) => x.id === B2.id);
+  check('painel do dia: aguardando limpeza, contato, sala', PQ.status === 200 && pq?.situacao === 'aguardando_limpeza' && pq.precaucoes?.includes('contato')
+    && pq.sala?.nome === sala && PQ.body.resumo?.aguardando_limpeza >= 1, pq);
+  const LT = await call('recepcao', 'POST', '/api/v1/cleaning', { sala_id: pq?.sala?.id, tipo: 'terminal', isolamento: true, observacao: 'Precaução de contato' });
+  await call('recepcao', 'POST', `/api/v1/cleaning/${LT.body?.id}/start`, {});
+  const LF = await call('recepcao', 'POST', `/api/v1/cleaning/${LT.body?.id}/finish`, { checklist: ['superficies', 'cama_colchao', 'banheiro', 'piso', 'enxoval', 'residuos', 'desinfeccao_isolamento'] });
+  // a limpeza concluída depois do atendimento em precaução
+  await q1(`UPDATE cleaning_tasks SET finished_at = $2::timestamptz + interval '45 minutes' WHERE id = $1`, [LT.body?.id, B2.inicio]);
+  const B4 = await marcaTok(S6[4].slot_token, X5.id);
+  const pq2 = (await call('recepcao', 'GET', `/api/v1/precaution-appointments?data=${D}`)).body?.itens?.find((x: any) => x.id === B2.id);
+  check('limpeza terminal de isolamento concluída: a sala recebe de novo', LF.body?.situacao === 'concluida' && B4.status === 201 && pq2?.situacao === 'sala_liberada', { lf: LF.body?.situacao, B4, pq2 });
+  const IS = await call('admin', 'POST', '/api/v1/isolation-rooms', { sala_id: pq?.sala?.id });
+  check('sala de isolamento: recepção → 403; criada; duplicada → 409', (await call('recepcao', 'POST', '/api/v1/isolation-rooms', { sala_id: pq?.sala?.id })).status === 403
+    && IS.status === 201 && (await call('admin', 'POST', '/api/v1/isolation-rooms', { sala_id: pq?.sala?.id })).body?.erro?.codigo === 'REGRA_EXISTENTE', IS.body);
+  const PC4 = await call('recepcao', 'POST', '/api/v1/ccih/precautions', { prontuario: X4.prontuario, tipo: 'aerossois', motivo: 'Tuberculose em investigação' });
+  const B5 = await marcaTok(S6[0].slot_token, X4.id);
+  const pq5 = (await call('recepcao', 'GET', `/api/v1/precaution-appointments?data=${D}`)).body?.itens?.find((x: any) => x.id === B5.id);
+  check('na sala de isolamento, a precaução marca em qualquer horário', PC4.status === 201 && B5.status === 201 && pq5?.situacao === 'sala_isolamento', { B5, pq5 });
+  const travaI = await tentarAlterar([`UPDATE isolation_rooms SET created_by = 'outra pessoa' WHERE id = '${IS.body?.id}'`]);
+  check('o banco trava a sala de isolamento', travaI.every((x) => /só pode ser desativada/.test(x)), travaI);
+  const DI = await call('admin', 'POST', `/api/v1/isolation-rooms/${IS.body?.id}/deactivate`, {});
+  check('sala de isolamento desativada', DI.body?.ativa === false, DI.body);
+  for (const p of [PC, PC4]) await call('admin', 'POST', `/api/v1/ccih/precautions/${p.body?.id}/end`, { motivo: 'Fim do teste do lote 22' });
+
+  // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
+  section('98zzzzzzzzd. Consulta por valor crítico: pendência na comunicação, aviso neutro, marcação, consulta por fora, dispensa');
+  const naoConsulta = (await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND appointment_type <> 'consulta' AND active LIMIT 1`, [T1]))[0]?.id;
+  const cfg = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/critical-followup-settings', b);
+  const CF = await cfg({ procedimento_id: ONCP, prazo_horas: 72 });
+  check('configuração: recepção → 403; 200 h → 400; procedimento que não é consulta → 422; criada; outra → 409',
+    (await cfg({ procedimento_id: ONCP }, 'recepcao')).status === 403 && (await cfg({ procedimento_id: ONCP, prazo_horas: 200 })).status === 400
+    && (await cfg({ procedimento_id: naoConsulta })).body?.erro?.codigo === 'PROCEDIMENTO_INVALIDO' && CF.status === 201
+    && (await cfg({ procedimento_id: ONCP })).body?.erro?.codigo === 'REGRA_EXISTENTE', CF.body);
+  const [V1, V2] = await Promise.all([6204, 6205].map((i) => pac(i)));
+  /** Pedido de hemograma com neutrófilos críticos; devolve o id do resultado crítico. */
+  const critico = async (prontuario: string) => {
+    const o = await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario, solicitante_id: ANA, exames: ['HEMOGRAMA'], prioridade: 'urgente' });
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/collect`, {});
+    const r = await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/results`, { valores: { NEUT: 350 } });
+    return r.body?.resultados?.find((x: any) => x.codigo === 'NEUT')?.resultado_id as string;
+  };
+  const com = (rid: string) => call('recepcao', 'POST', `/api/v1/lab/results/${rid}/communicate`, { comunicado_a: 'Dra. Ana Souza', leitura_confirmada: true });
+  const r1 = await critico(V1.prontuario);
+  const M1 = await com(r1);
+  const f1 = M1.body?.consulta_valor_critico;
+  check('comunicação do crítico abre a consulta com prazo de 72 h', M1.status === 200 && !!f1?.id && Math.abs(Date.parse(f1.prazo) - Date.now() - 72 * 3_600_000) < 600_000, M1.body?.consulta_valor_critico);
+  const evV = (await eventos('lab.critical_followup')).find((p: any) => p.pendencia_id === f1?.id);
+  const { prazo: _p, ...evSemPrazo } = evV ?? {};
+  check('aviso neutro ao paciente: sem exame nem valor', evV?.paciente?.prontuario === V1.prontuario && evV.mensagem_whatsapp?.includes('consulta')
+    && !/neutr|NEUT|350|crític|hemograma|laborat/i.test(JSON.stringify(evSemPrazo)), evV);
+  const M1b = await com(r1);
+  const n1v = (await q1(`SELECT count(*)::int AS n FROM critical_result_followups WHERE lab_result_id = $1`, [r1]))[0].n;
+  check('comunicar de novo não abre outra', M1b.status === 200 && M1b.body?.consulta_valor_critico === null && n1v === 1, { n1v });
+  const PV = await call('recepcao', 'GET', '/api/v1/critical-followups');
+  const pv = PV.body?.itens?.find((x: any) => x.id === f1?.id);
+  check('painel: pendente no prazo, com o pedido e o solicitante', PV.status === 200 && pv?.situacao === 'no_prazo' && pv.horas_restantes >= 71 && /^LB-/.test(pv.pedido)
+    && !!pv.solicitante && PV.body.resumo?.pendentes >= 1, pv);
+  const [sv] = await slots(weekday(2));
+  const mk = (id: string, b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/critical-followups/${id}/schedule`, b, idem());
+  check('marcar: faturamento → 403', (await mk(f1?.id, { slot_token: sv?.slot_token, aceita_particular: true }, 'faturamento')).status === 403);
+  const MK = await mk(f1?.id, { slot_token: sv?.slot_token, aceita_particular: true });
+  check('consulta marcada; de novo → 409', MK.status === 201 && MK.body?.status === 'agendado' && !!MK.body.agendamento?.protocolo
+    && (await mk(f1?.id, { slot_token: sv?.slot_token, aceita_particular: true })).body?.erro?.codigo === 'PENDENCIA_ENCERRADA', MK.body);
+  // V2: a consulta marcada por outro caminho depois da comunicação fecha a pendência
+  const f2 = (await com(await critico(V2.prontuario))).body?.consulta_valor_critico;
+  const O2 = await marca(weekday(17), V2.id);
+  const it2 = (await call('recepcao', 'GET', '/api/v1/critical-followups?situacao=todos')).body?.itens?.find((x: any) => x.id === f2?.id);
+  check('consulta marcada por fora: reconhecida', it2?.status === 'agendado' && it2.agendamento?.protocolo === O2.protocolo, it2);
+  // V1 de novo: dispensa
+  const f3 = (await com(await critico(V1.prontuario))).body?.consulta_valor_critico;
+  const ds = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/critical-followups/${f3?.id}/dismiss`, b);
+  check('dispensa: sem motivo → 400; dispensada; de novo → 409', !!f3?.id && (await ds({})).status === 400
+    && (await ds({ motivo: 'Paciente internado' })).body?.status === 'dispensado' && (await ds({ motivo: 'De novo' })).body?.erro?.codigo === 'PENDENCIA_ENCERRADA', f3);
+  const travaV = await tentarAlterar([`UPDATE critical_result_followups SET status = 'pendente' WHERE id = '${f3?.id}'`,
+    `UPDATE critical_followup_settings SET due_hours = 24 WHERE id = '${CF.body?.id}'`]);
+  check('o banco trava a pendência encerrada e a configuração', travaV.every((x) => /encerrada ou campo imutável|só pode ser desativada/.test(x)), travaV);
+  const DV = await call('admin', 'POST', `/api/v1/critical-followup-settings/${CF.body?.id}/deactivate`, {});
+  const M4 = await com(await critico(V2.prontuario));
+  check('configuração desativada: a comunicação não abre consulta', DV.body?.ativa === false && M4.status === 200 && M4.body?.consulta_valor_critico === null, M4.body?.consulta_valor_critico);
+
+  // limpeza
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`,
+    [[A1.id, A2.id, P1.id, P2.id, X1.id, X2.id, X3.id, X4.id, X5.id, V1.id, V2.id]]))) await cancela(a.id);
+  await call('admin', 'PATCH', `/api/v1/webhooks/subscriptions/${sub.body?.id}`, { ativo: false });
+  await q1(`UPDATE webhook_outbox SET status = 'enviado', sent_at = now() WHERE subscription_id = $1 AND status = 'pendente'`, [sub.body?.id]);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('late_tolerance','late_arrival_notice','prep_rule',
+                          'prep_confirmation','isolation_room','critical_followup_setting','critical_followup')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['late_tolerances', 'late_arrival_notices', 'prep_confirmation_rules', 'prep_confirmations', 'prep_reminders',
+    'isolation_rooms', 'critical_followup_settings', 'critical_result_followups']);
+  check('auditoria (atraso, preparo, precaução, valor crítico) e isolamento (RLS)', ['late_tolerance:criacao', 'late_tolerance:desativacao',
+    'late_arrival_notice:aviso', 'late_arrival_notice:atualizacao', 'late_arrival_notice:remarcacao', 'late_arrival_notice:mantido',
+    'prep_rule:criacao', 'prep_rule:desativacao', 'prep_confirmation:resposta', 'prep_confirmation:troca', 'isolation_room:criacao', 'isolation_room:desativacao',
+    'critical_followup_setting:criacao', 'critical_followup_setting:desativacao', 'critical_followup:abertura', 'critical_followup:marcacao',
+    'critical_followup:dispensa'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

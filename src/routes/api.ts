@@ -161,6 +161,10 @@ import * as psa from '../services/posAlta.js';
 import * as agi from '../services/agendaInternacao.js';
 import * as rlg from '../services/retornoLigacao.js';
 import * as acp from '../services/acompanhante.js';
+import * as lat from '../services/avisoAtraso.js';
+import * as ppc from '../services/preparoConfirmado.js';
+import * as pcs from '../services/precaucaoSala.js';
+import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
 import * as fam from '../services/familia.js';
@@ -4136,6 +4140,98 @@ api.post('/appointments/:id/companion', allow(...BOT_AND_STAFF), h(async (req, r
 api.post('/appointments/:id/companion/check', allow('recepcao', 'admin'), h(async (req, res) => {
   const id = uuidParam(req); const b = acp.conferirSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => acp.conferir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- aviso de atraso (ADR-213)
+api.get('/late-tolerances', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lat.tolerancias(db)));
+}));
+api.post('/late-tolerances', allow('admin'), h(async (req, res) => {
+  const b = lat.toleranciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lat.criarTolerancia(db, req.ctx, b)));
+}));
+api.post('/late-tolerances/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lat.desativarTolerancia(db, req.ctx, id)));
+}));
+api.get('/late-notices', allow(...STAFF), h(async (req, res) => {
+  const q = lat.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => lat.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/late', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = lat.avisoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lat.avisar(db, req.ctx, id, b)));
+}));
+api.post('/late-notices/:id/reschedule', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req); const b = lat.remarcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lat.remarcar(db, req.ctx, id, b)));
+}));
+api.post('/late-notices/:id/keep', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = lat.manterSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lat.manter(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- preparo confirmado (ADR-214)
+api.get('/prep-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ppc.regras(db)));
+}));
+api.post('/prep-rules', allow('admin'), h(async (req, res) => {
+  const b = ppc.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ppc.criarRegra(db, req.ctx, b)));
+}));
+api.post('/prep-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ppc.desativarRegra(db, req.ctx, id)));
+}));
+api.get('/prep-confirmations', allow(...STAFF), h(async (req, res) => {
+  const q = ppc.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ppc.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/prep', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = ppc.respostaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ppc.responder(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- precaução de contato na agenda (ADR-215)
+api.get('/isolation-rooms', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pcs.salas(db)));
+}));
+api.post('/isolation-rooms', allow('admin'), h(async (req, res) => {
+  const b = pcs.salaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pcs.criarSala(db, req.ctx, b)));
+}));
+api.post('/isolation-rooms/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pcs.desativarSala(db, req.ctx, id)));
+}));
+api.get('/precaution-appointments', allow(...STAFF), h(async (req, res) => {
+  const q = pcs.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pcs.painel(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
+api.get('/critical-followup-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => vcr.configuracoes(db)));
+}));
+api.post('/critical-followup-settings', allow('admin'), h(async (req, res) => {
+  const b = vcr.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vcr.criarConfig(db, req.ctx, b)));
+}));
+api.post('/critical-followup-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => vcr.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/critical-followups', allow(...STAFF), h(async (req, res) => {
+  const q = vcr.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => vcr.painel(db, req.ctx, q)));
+}));
+api.post('/critical-followups/:id/schedule', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req); const b = vcr.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vcr.marcar(db, req.ctx, id, b)));
+}));
+api.post('/critical-followups/:id/dismiss', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = vcr.dispensarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => vcr.dispensar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- retorno programado (ADR-098)

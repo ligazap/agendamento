@@ -269,7 +269,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -11938,6 +11938,218 @@ document.querySelector('#tab-acompanhante').onclick = run(async (ev) => {
     }
   }
   loadCompanions();
+});
+
+// ------------------------------------------------------------------ aviso de atraso (ADR-213)
+const WA_ST = { aberto: ['pendente', 'aberto'], remarcado: ['confirmado', 'remarcado'], mantido: ['agendado', 'mantido'] };
+const WA_CANAL = { bot: 'WhatsApp', portal: 'portal', recepcao: 'recepção' };
+const loadLateNotices = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  $('#waRegra').hidden = !adm;
+  if (!$('#waData').value) $('#waData').value = today();
+  const [r, rg] = await Promise.all([api('GET', `/late-notices?data=${$('#waData').value}`), api('GET', '/late-tolerances')]);
+  const t = r.resumo;
+  $('#waResumo').innerHTML = `<div><b>${t.total}</b><span>avisos</span></div><div class="${t.abertos ? 'err' : ''}"><b>${t.abertos}</b><span>abertos</span></div><div><b>${t.fora_da_tolerancia}</b><span>fora da tolerância</span></div><div><b>${t.remarcados}</b><span>remarcados</span></div><div><b>${t.mantidos}</b><span>mantidos</span></div>`;
+  state.waLista = r.itens;
+  $('#waList').innerHTML = r.itens.length ? table([['Hora', (i) => quando(i.agendamento.inicio)],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${esc(i.agendamento.protocolo)}</div>`],
+    ['Atendimento', (i) => `${esc(i.procedimento)}<div class="sub">${esc(i.profissional ?? '')}</div>`],
+    ['Atraso', (i) => `${i.minutos} min ${i.decisao === 'dentro' ? bdg('confirmado', 'na tolerância') : bdg('cancelado', 'fora da tolerância')}<div class="sub">chega ${hhmm(i.chegada_prevista)} · tolerância ${i.tolerancia_minutos} min · ${WA_CANAL[i.canal]}</div>`],
+    ['Situação', (i) => `${bdg(...WA_ST[i.status])}${i.novo_agendamento ? `<div class="sub">→ ${esc(i.novo_agendamento.protocolo)} ${quando(i.novo_agendamento.inicio)}</div>` : ''}${i.observacao ? `<div class="sub">${esc(i.observacao)}</div>` : ''}`],
+    ['', (i) => i.status === 'aberto' ? `${i.decisao === 'fora' ? `<button class="small" data-wa-rem="${i.id}">Remarcar</button> ` : ''}<button class="small primary" data-wa-man="${i.id}">${i.decisao === 'fora' ? 'Receber assim mesmo' : 'Ciente'}</button>` : '']], r.itens)
+    : '<p class="muted">Nenhum aviso de atraso neste dia.</p>';
+  $('#waRegras').innerHTML = `<p class="small muted">Sem tolerância cadastrada: ${rg.padrao_sem_regra} minutos.</p>` + (rg.itens.length ? table([['Procedimento', (g) => g.procedimento ? esc(g.procedimento.nome) : '<b>Padrão do hospital</b>'],
+    ['Tolerância', (g) => `${g.minutos} min`], ['Situação', (g) => g.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
+    ['', (g) => g.ativa && adm ? `<button class="small" data-wa-off="${g.id}">Desativar</button>` : '']], rg.itens) : '');
+});
+$('#waRefresh').onclick = () => loadLateNotices();
+$('#waData').onchange = () => loadLateNotices();
+$('#waRegra').onclick = run(async () => {
+  const cat = await fqCat();
+  const f = await ask('Tolerância de atraso', '', [
+    { name: 'proc', label: 'Procedimento', options: [['', 'Padrão do hospital'], ...cat.procedimentos.map((p) => [p.id, p.nome])] },
+    { name: 'min', label: 'Minutos (5 a 60)', type: 'number', value: 15, required: true }]);
+  if (!f) return;
+  await api('POST', '/late-tolerances', { ...(f.proc ? { procedimento_id: f.proc } : {}), minutos: Number(f.min) });
+  toast('Tolerância criada'); loadLateNotices();
+});
+$('#waAvisar').onclick = run(async () => {
+  const ags = (await api('GET', `/appointments?data=${today()}`)).agendamentos.filter((x) => ['agendado', 'confirmado'].includes(x.status));
+  if (!ags.length) throw new Error('Nenhum agendamento ativo hoje');
+  const f = await ask('Registrar aviso de atraso', '<p class="small">O paciente ligou ou avisou na recepção.</p>', [
+    { name: 'ag', label: 'Agendamento de hoje', options: ags.map((x) => [x.id, `${hhmm(x.start_at)} · ${x.paciente} · ${x.procedimento}`]) },
+    { name: 'min', label: 'Minutos de atraso', type: 'number', required: true }, { name: 'obs', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  const out = await api('POST', `/appointments/${f.ag}/late`, { minutos: Number(f.min), ...(f.obs ? { observacao: f.obs } : {}) });
+  toast(out.decisao === 'dentro' ? 'Na tolerância: horário mantido' : `Fora da tolerância: ${out.opcoes.length} horário(s) para remarcar`); loadLateNotices();
+});
+document.querySelector('#tab-avisoatraso').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-wa-rem],[data-wa-man],[data-wa-off]'); if (!bt) return;
+  if (bt.dataset.waOff) {
+    if (!confirm('Desativar esta tolerância?')) return;
+    await api('POST', `/late-tolerances/${bt.dataset.waOff}/deactivate`); toast('Tolerância desativada');
+  } else if (bt.dataset.waMan) {
+    const f = await ask('Dar o aviso por resolvido', '<p class="small">O horário fica mantido e o paciente é recebido ao chegar.</p>', [{ name: 'obs', label: 'Observação (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/late-notices/${bt.dataset.waMan}/keep`, f.obs ? { observacao: f.obs } : {}); toast('Aviso resolvido: horário mantido');
+  } else {
+    const i = state.waLista.find((x) => x.id === bt.dataset.waRem);
+    const out = await api('POST', `/appointments/${i.agendamento.id}/late`, { minutos: i.minutos });
+    if (!out.opcoes.length) throw new Error('Nenhum horário livre a partir da chegada prevista nos próximos 7 dias');
+    const g = await ask('Remarcar pelo atraso', `<p class="small">${esc(i.paciente.nome)} · chega ${hhmm(out.chegada_prevista)}</p>`, [
+      { name: 'slot', label: 'Horário', options: out.opcoes.map((o, k) => [String(k), `${o.inicio_local} · ${o.profissional ?? o.sala}`]) }]);
+    if (!g) return;
+    const r = await api('POST', `/late-notices/${i.id}/reschedule`, { slot_token: out.opcoes[Number(g.slot)].slot_token }, { 'idempotency-key': crypto.randomUUID() });
+    toast(`Remarcado: ${r.novo_agendamento.protocolo}`);
+  }
+  loadLateNotices();
+});
+
+// ------------------------------------------------------------------ preparo confirmado (ADR-214)
+const WP_SIT = { confirmado: ['confirmado', 'confirmado'], nao_fez: ['cancelado', 'não fez'], duvida: ['pendente', 'dúvida'], sem_resposta: ['agendado', 'sem resposta'] };
+const WP_RESP = [['confirmado', 'Preparo feito (confirmado)'], ['nao_fez', 'Não fez o preparo'], ['duvida', 'Tem dúvida']];
+const loadPrepConfirm = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  $('#wpRegra').hidden = !adm;
+  if (!$('#wpData').value) $('#wpData').value = today();
+  const [r, rg] = await Promise.all([api('GET', `/prep-confirmations?data=${$('#wpData').value}`), api('GET', '/prep-rules')]);
+  const t = r.resumo;
+  state.wpPreparos = rg.preparos;
+  $('#wpResumo').innerHTML = `<div><b>${t.total}</b><span>com preparo</span></div><div><b>${t.confirmados}</b><span>confirmados</span></div><div class="${t.nao_fez ? 'err' : ''}"><b>${t.nao_fez}</b><span>não fizeram</span></div><div class="${t.duvida ? 'err' : ''}"><b>${t.duvida}</b><span>com dúvida</span></div><div><b>${t.sem_resposta}</b><span>sem resposta</span></div>`;
+  state.wpLista = r.itens;
+  $('#wpList').innerHTML = r.itens.length ? table([['Hora', (i) => quando(i.inicio)], ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${esc(i.protocolo)}</div>`],
+    ['Procedimento', (i) => `${esc(i.procedimento)}<div class="sub">${esc(i.preparo)}${i.bloqueia_checkin ? ' · bloqueia o check-in' : ''}</div>`],
+    ['Situação', (i) => `${bdg(...WP_SIT[i.situacao])}${i.resposta ? `<div class="sub">${esc(WA_CANAL[i.resposta.canal])} · ${esc(i.resposta.por)}${i.resposta.observacao ? ` · ${esc(i.resposta.observacao)}` : ''}</div>` : i.pergunta_em ? '<div class="sub">perguntado na véspera</div>' : ''}`],
+    ['', (i) => ['agendado', 'confirmado'].includes(i.status) ? `<button class="small primary" data-wp-resp="${i.id}">Registrar resposta</button>` : '']], r.itens)
+    : '<p class="muted">Nenhum atendimento com confirmação de preparo neste dia.</p>';
+  $('#wpRegras').innerHTML = rg.itens.length ? table([['Preparo', (g) => esc(g.preparo.titulo)], ['Procedimentos', (g) => g.procedimentos],
+    ['Check-in', (g) => g.bloqueia_checkin ? 'bloqueado sem confirmação' : 'só aviso'], ['Situação', (g) => g.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
+    ['', (g) => g.ativa && adm ? `<button class="small" data-wp-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted">Nenhuma regra.</p>';
+});
+$('#wpRefresh').onclick = () => loadPrepConfirm();
+$('#wpData').onchange = () => loadPrepConfirm();
+$('#wpRegra').onclick = run(async () => {
+  const f = await ask('Regra de confirmação de preparo', '', [
+    { name: 'prep', label: 'Preparo', options: (state.wpPreparos ?? []).map((p) => [p.id, p.titulo]) },
+    { name: 'bloq', label: 'Sem preparo confirmado', options: [['sim', 'Bloqueia o check-in'], ['nao', 'Só avisa']] }]);
+  if (!f) return;
+  await api('POST', '/prep-rules', { preparo_id: f.prep, bloqueia_checkin: f.bloq === 'sim' });
+  toast('Regra criada'); loadPrepConfirm();
+});
+document.querySelector('#tab-preparoconf').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-wp-resp],[data-wp-off]'); if (!bt) return;
+  if (bt.dataset.wpOff) {
+    if (!confirm('Desativar esta regra?')) return;
+    await api('POST', `/prep-rules/${bt.dataset.wpOff}/deactivate`); toast('Regra desativada');
+  } else {
+    const i = state.wpLista.find((x) => x.id === bt.dataset.wpResp);
+    const f = await ask('Resposta do preparo', `<p class="small">${esc(i.paciente.nome)} · ${esc(i.preparo)}</p>`, [
+      { name: 'resp', label: 'Resposta', options: WP_RESP }, { name: 'obs', label: 'Observação (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/appointments/${i.id}/prep`, { resposta: f.resp, ...(f.obs ? { observacao: f.obs } : {}) }); toast('Resposta registrada');
+  }
+  loadPrepConfirm();
+});
+
+// ------------------------------------------------------------------ precaução de contato na agenda (ADR-215)
+const WI_SIT = { conflito: ['cancelado', 'outro paciente depois'], aguardando_limpeza: ['pendente', 'aguardando limpeza'], sala_liberada: ['confirmado', 'sala liberada'], sala_isolamento: ['agendado', 'sala de isolamento'] };
+const WI_TIPO = { contato: 'contato', goticulas: 'gotículas', aerossois: 'aerossóis' };
+const loadPrecautionRooms = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  $('#wiSala').hidden = !adm;
+  if (!$('#wiData').value) $('#wiData').value = today();
+  const [r, sl] = await Promise.all([api('GET', `/precaution-appointments?data=${$('#wiData').value}`), api('GET', '/isolation-rooms')]);
+  const t = r.resumo;
+  state.wiSalasTodas = sl.salas;
+  $('#wiResumo').innerHTML = `<div><b>${t.total}</b><span>em precaução</span></div><div class="${t.conflitos ? 'err' : ''}"><b>${t.conflitos}</b><span>com paciente depois</span></div><div><b>${t.aguardando_limpeza}</b><span>aguardando limpeza</span></div><div><b>${t.salas_liberadas}</b><span>salas liberadas</span></div><div><b>${t.em_isolamento}</b><span>em sala de isolamento</span></div>`;
+  state.wiLista = r.itens;
+  $('#wiList').innerHTML = r.itens.length ? table([['Hora', (i) => quando(i.inicio)], ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${esc(i.protocolo)}</div>`],
+    ['Precaução', (i) => i.precaucoes.map((p) => bdg('cancelado', WI_TIPO[p] ?? p)).join(' ')],
+    ['Sala', (i) => `${esc(i.sala.nome)}${i.atendimentos_depois_na_sala ? `<div class="sub">${i.atendimentos_depois_na_sala} atendimento(s) depois</div>` : ''}`],
+    ['Situação', (i) => `${bdg(...WI_SIT[i.situacao])}${i.limpeza ? `<div class="sub">limpeza ${esc(i.limpeza.situacao)}</div>` : ''}`],
+    ['', (i) => !i.sala.isolamento && !i.limpeza ? `<button class="small primary" data-wi-limp="${i.id}">Pedir limpeza terminal</button>` : '']], r.itens)
+    : '<p class="muted">Nenhum atendimento de paciente em precaução neste dia.</p>';
+  $('#wiSalas').innerHTML = sl.itens.length ? table([['Sala', (s) => `${esc(s.sala.nome)}${s.sala.andar ? `<div class="sub">${esc(s.sala.andar)}</div>` : ''}`],
+    ['Situação', (s) => s.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
+    ['', (s) => s.ativa && adm ? `<button class="small" data-wi-off="${s.id}">Desativar</button>` : '']], sl.itens) : '<p class="muted">Nenhuma sala de isolamento cadastrada.</p>';
+});
+$('#wiRefresh').onclick = () => loadPrecautionRooms();
+$('#wiData').onchange = () => loadPrecautionRooms();
+$('#wiSala').onclick = run(async () => {
+  const f = await ask('Sala de isolamento', '<p class="small">Atendimentos nesta sala ficam fora da regra de último horário.</p>', [
+    { name: 'sala', label: 'Sala', options: (state.wiSalasTodas ?? []).map((s) => [s.id, s.nome]) }]);
+  if (!f) return;
+  await api('POST', '/isolation-rooms', { sala_id: f.sala }); toast('Sala de isolamento cadastrada'); loadPrecautionRooms();
+});
+document.querySelector('#tab-precaucaosala').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-wi-limp],[data-wi-off]'); if (!bt) return;
+  if (bt.dataset.wiOff) {
+    if (!confirm('Desativar esta sala de isolamento?')) return;
+    await api('POST', `/isolation-rooms/${bt.dataset.wiOff}/deactivate`); toast('Sala desativada');
+  } else {
+    const i = state.wiLista.find((x) => x.id === bt.dataset.wiLimp);
+    await api('POST', '/cleaning', { sala_id: i.sala.id, tipo: 'terminal', isolamento: true, observacao: `Precaução: atendimento ${i.protocolo}` });
+    toast('Limpeza terminal pedida (aba Higienização)');
+  }
+  loadPrecautionRooms();
+});
+
+// ------------------------------------------------------------------ consulta por valor crítico (ADR-216)
+const WV_SIT = { no_prazo: ['pendente', 'no prazo'], vencido: ['cancelado', 'vencida'], agendado: ['confirmado', 'marcada'], dispensado: ['agendado', 'dispensada'] };
+const loadCriticalFollowups = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  $('#wvConfig').hidden = !adm;
+  const [r, cf] = await Promise.all([api('GET', `/critical-followups?situacao=${$('#wvSit').value}`), api('GET', '/critical-followup-settings')]);
+  const t = r.resumo;
+  $('#wvResumo').innerHTML = `<div><b>${t.pendentes}</b><span>pendentes</span></div><div class="${t.vencidos ? 'err' : ''}"><b>${t.vencidos}</b><span>vencidas</span></div><div><b>${t.agendados_30d}</b><span>marcadas (30 dias)</span></div><div><b>${t.no_prazo_30d}</b><span>no prazo (30 dias)</span></div>`;
+  state.wvLista = r.itens;
+  $('#wvList').innerHTML = r.itens.length ? table([['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · pedido ${esc(i.pedido)}</div>`],
+    ['Consulta', (i) => `${esc(i.procedimento.nome)}<div class="sub">${i.solicitante ? `solicitante ${esc(i.solicitante)}` : ''}</div>`],
+    ['Prazo', (i) => `${quando(i.prazo)}${i.horas_restantes !== null ? `<div class="sub">${i.horas_restantes >= 0 ? `faltam ${i.horas_restantes} h` : `vencida há ${-i.horas_restantes} h`}</div>` : ''}`],
+    ['Situação', (i) => `${bdg(...WV_SIT[i.situacao])}${i.agendamento ? `<div class="sub">${esc(i.agendamento.protocolo)} ${quando(i.agendamento.inicio)}</div>` : ''}${i.motivo_dispensa ? `<div class="sub">${esc(i.motivo_dispensa)}</div>` : ''}`],
+    ['', (i) => i.status === 'pendente' ? `<button class="small primary" data-wv-ag="${i.id}">Marcar</button> <button class="small" data-wv-dis="${i.id}">Dispensar</button>` : '']], r.itens)
+    : '<p class="muted">Nada nesta situação.</p>';
+  $('#wvConfigs').innerHTML = cf.itens.length ? table([['Consulta', (c) => esc(c.procedimento.nome)], ['Prazo', (c) => `${c.prazo_horas} h`],
+    ['Situação', (c) => c.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
+    ['', (c) => c.ativa && adm ? `<button class="small" data-wv-off="${c.id}">Desativar</button>` : '']], cf.itens) : '<p class="muted">Sem configuração: a comunicação do valor crítico não abre consulta.</p>';
+});
+$('#wvRefresh').onclick = () => loadCriticalFollowups();
+$('#wvSit').onchange = () => loadCriticalFollowups();
+$('#wvConfig').onclick = run(async () => {
+  const cat = await fqCat();
+  const f = await ask('Consulta por valor crítico', '', [
+    { name: 'proc', label: 'Consulta', options: cat.procedimentos.filter((p) => p.tipo === 'consulta').map((p) => [p.id, p.nome]) },
+    { name: 'horas', label: 'Prazo em horas (24 a 168)', type: 'number', value: 72, required: true }]);
+  if (!f) return;
+  await api('POST', '/critical-followup-settings', { procedimento_id: f.proc, prazo_horas: Number(f.horas) });
+  toast('Configuração criada'); loadCriticalFollowups();
+});
+document.querySelector('#tab-valorcritico').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-wv-ag],[data-wv-dis],[data-wv-off]'); if (!bt) return;
+  if (bt.dataset.wvOff) {
+    if (!confirm('Desativar a configuração?')) return;
+    await api('POST', `/critical-followup-settings/${bt.dataset.wvOff}/deactivate`); toast('Configuração desativada');
+  } else if (bt.dataset.wvDis) {
+    const f = await ask('Dispensar a consulta', '', [{ name: 'motivo', label: 'Motivo (ex.: paciente internado)', required: true }]);
+    if (!f) return;
+    await api('POST', `/critical-followups/${bt.dataset.wvDis}/dismiss`, { motivo: f.motivo }); toast('Consulta dispensada');
+  } else {
+    const x = state.wvLista.find((i) => i.id === bt.dataset.wvAg);
+    const cat = await fqCat(); const proc = cat.procedimentos.find((p) => p.id === x.procedimento.id);
+    const ate = new Date(Math.max(Date.parse(x.prazo), Date.now()) + 86_400_000).toLocaleDateString('sv-SE', { timeZone: state.tz });
+    const qs = new URLSearchParams({ tipo: proc?.tipo ?? 'consulta', procedimento_codigo: proc?.codigo ?? '', data_inicio: today(), data_fim: ate,
+      limite: '30', max_por_dia: '6', paciente_id: x.paciente.id });
+    let slots = (await api('GET', `/availability?${qs}`)).resultados?.[0]?.slots ?? [];
+    if (!slots.length) { qs.set('data_fim', new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)); slots = (await api('GET', `/availability?${qs}`)).resultados?.[0]?.slots ?? []; }
+    if (!slots.length) throw new Error('Nenhum horário livre nas próximas 2 semanas');
+    const g = await ask('Marcar a consulta', `<p class="small">${esc(x.paciente.nome)} · ${esc(x.procedimento.nome)} até ${quando(x.prazo)}</p>`, [
+      { name: 'slot', label: 'Horário', options: slots.map((s, i) => [String(i), `${s.inicio_local} · ${s.profissional?.nome ?? s.local.sala}`]) },
+      { name: 'particular', label: 'Sem cobertura, aceita particular?', options: [['nao', 'Não'], ['sim', 'Sim']] }]);
+    if (!g) return;
+    const out = await api('POST', `/critical-followups/${x.id}/schedule`, { slot_token: slots[Number(g.slot)].slot_token, aceita_particular: g.particular === 'sim' }, { 'idempotency-key': crypto.randomUUID() });
+    toast(`Consulta marcada: ${out.agendamento.protocolo}${out.no_prazo ? '' : ' (fora do prazo)'}`);
+  }
+  loadCriticalFollowups();
 });
 
 // ------------------------------------------------------------------ previsão de demanda (ADR-196)

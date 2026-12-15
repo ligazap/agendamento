@@ -317,6 +317,8 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `discharge.followup_needed` | alta do leito sem consulta de retorno marcada (ADR-209): `retorno_id`, `procedimento`, `prazo`, `paciente` (nome, telefone, prontuário), `mensagem_whatsapp` e `acao_sugerida` |
 | `callback.unreachable` | pedido de ligação encerrado sem sucesso após 3 tentativas (ADR-211): `pedido_id`, `assunto`, `tentativas`, `telefone`, `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
 | `appointment.companion_reminder` | véspera de procedimento que exige acompanhante (ADR-212): `id`, `protocolo`, `inicio`, `inicio_local`, `procedimento`, `paciente`, `acompanhante` (idade_minima, motivo, informado, nome), `mensagem_whatsapp` e `acao_sugerida` |
+| `appointment.prep_check` | véspera de exame com preparo que pede confirmação (ADR-214): `id`, `protocolo`, `inicio`, `inicio_local`, `procedimento`, `preparo`, `paciente`, `mensagem_whatsapp`, `respostas` (1 confirmado, 2 nao_fez, 3 duvida) e `acao_sugerida` |
+| `lab.critical_followup` | valor crítico comunicado abre consulta de seguimento (ADR-216): `pendencia_id`, `prazo`, `procedimento`, `paciente`, `mensagem_whatsapp` (neutra, sem exame nem valor) e `acao_sugerida` |
 
 Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
 

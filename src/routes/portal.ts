@@ -172,6 +172,12 @@ const csrfDe = (sessao: string) => createHash('sha256').update(`${sessao}:csrf`)
 
 const MSG: Record<string, [string, boolean]> = {
   confirmado: ['Presença confirmada. Obrigado!', false],
+  atraso_dentro: ['Aviso recebido: dentro da tolerância, seu horário fica mantido. A recepção já sabe.', false],
+  atraso_fora: ['Aviso recebido. O atraso passa da tolerância: a recepção vai falar com você pelo WhatsApp para combinar um novo horário.', true],
+  AVISO_FORA_DA_JANELA: ['O aviso de atraso vale nas 12 horas antes do horário.', true],
+  AVISO_ENCERRADO: ['O aviso de atraso deste agendamento já foi resolvido pela recepção.', true],
+  preparo_ok: ['Preparo confirmado. Obrigado!', false],
+  preparo_contato: ['Resposta registrada. A equipe vai falar com você sobre o preparo.', true],
   precheck: ['Pré-check-in feito. Até breve! Na chegada, apresente um documento com foto.', false],
   PRECHECK_EXISTENTE: ['O pré-check-in deste agendamento já foi feito.', true],
   PRECHECK_FORA_DO_PRAZO: ['O pré-check-in abre 72 horas antes do atendimento.', true],
@@ -365,6 +371,10 @@ ${a.pre_checkin_feito ? '<p class="muted">Pré-check-in feito.</p>' : a.pode_pre
   + '<label><input type="checkbox" name="convenio" value="sim"> Meu convênio e a carteirinha estão em dia</label>'
   + '<label><input type="checkbox" name="documentos" value="sim"> Tenho os documentos pedidos</label>'
   + '<label>Algo mudou? (opcional)</label><input type="text" name="observacao" maxlength="300"><button type="submit">Enviar o pré-check-in</button>')}</details>` : ''}
+${a.preparo_confirmacao ? `<details><summary>Preparo${a.preparo_confirmacao.resposta === 'confirmado' ? ': confirmado' : a.preparo_confirmacao.resposta ? ': aguardando a equipe' : ': confirme que fez'}</summary>${f(`preparo/${a.id}`,
+  `<label>Você fez (ou vai fazer) o preparo?</label><select name="resposta"><option value="confirmado">Sim, fiz o preparo</option><option value="nao_fez">Não vou conseguir fazer</option><option value="duvida">Tenho dúvida</option></select><button type="submit">Responder</button>`)}</details>` : ''}
+${a.pode_avisar_atraso ? `<details><summary>Vou me atrasar${a.atraso_avisado ? ' (aviso enviado)' : ''}</summary>${f(`atraso/${a.id}`,
+  '<label>Quantos minutos de atraso?</label><input type="number" name="minutos" min="1" max="240" required><button type="submit">Avisar a recepção</button>')}</details>` : ''}
 <div class="linha">${a.pode_confirmar ? f(`confirmar/${a.id}`, '<button type="submit">Confirmar presença</button>') : ''}
 ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`, '<label>Motivo</label><input type="text" name="motivo" required minlength="3" maxlength="200"><button type="submit" class="perigo">Cancelar este agendamento</button>')}</details>` : ''}</div></div>`).join('')
     : '<div class="card muted">Nenhum agendamento futuro.</div>';
@@ -416,6 +426,14 @@ function acao(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => 
 }
 acao('/confirmar/:id', async (db, s, req) => { await portal.confirmar(db, s, String(req.params.id)); return 'confirmado'; });
 acao('/precheck/:id', async (db, s, req) => { await portal.preCheckin(db, s, String(req.params.id), portal.preCheckinSchema.parse(req.body)); return 'precheck'; });
+acao('/atraso/:id', async (db, s, req) => {
+  const r = await portal.avisarAtraso(db, s, String(req.params.id), portal.atrasoSchema.parse(req.body));
+  return r.decisao === 'dentro' ? 'atraso_dentro' : 'atraso_fora';
+});
+acao('/preparo/:id', async (db, s, req) => {
+  const r = await portal.responderPreparo(db, s, String(req.params.id), portal.preparoSchema.parse(req.body));
+  return r.resposta === 'confirmado' ? 'preparo_ok' : 'preparo_contato';
+});
 acao('/cancelar/:id', async (db, s, req) => { await portal.cancelar(db, s, String(req.params.id), portal.cancelarSchema.parse(req.body)); return 'cancelado'; });
 acao('/consentimento', async (db, s, req) => { await portal.consentir(db, s, portal.consentSchema.parse(req.body)); return 'consentimento'; });
 acao('/pedido', async (db, s, req) => { await portal.pedir(db, s, portal.pedidoSchema.parse(req.body)); return 'pedido'; });
