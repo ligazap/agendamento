@@ -8,6 +8,8 @@
  *    WhatsApp), acompanha os laudos e o histórico, vê o que está em aberto (particular) e cuida da privacidade:
  *    consentimentos e pedidos LGPD.
  */
+import * as avisoAtraso from './avisoAtraso.js';
+import * as preparoConf from './preparoConfirmado.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -240,6 +242,9 @@ export async function painel(db: Db, s: Sessao) {
               pp.title AS preparo_titulo, pp.instructions AS preparo, pp.fasting_hours, pp.requires_companion,
               EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele,
               EXISTS (SELECT 1 FROM prechecks pc WHERE pc.appointment_id = a.id) AS precheck_feito,
+              (SELECT n.decision FROM late_arrival_notices n WHERE n.appointment_id = a.id) AS atraso,
+              EXISTS (SELECT 1 FROM prep_confirmation_rules pcr WHERE pcr.preparo_id = pr.preparo_id AND pcr.active) AS preparo_confirmar,
+              (SELECT c.answer FROM prep_confirmations c WHERE c.appointment_id = a.id) AS preparo_resposta,
               (${prazoCancel.SQL_HORAS}) AS prazo_horas
          FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN preparos pp ON pp.id = pr.preparo_id
@@ -330,6 +335,12 @@ export async function painel(db: Db, s: Sessao) {
       pode_pre_checkin: !a.precheck_feito && ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() > agora
         && new Date(a.start_at).getTime() - agora <= PRECHECK_HORAS * 3_600_000,
       cancelar_ate_horas: prazos.get(a.id) ?? cancelMin,
+      // aviso de atraso (ADR-213): nas 12 horas antes do horário
+      atraso_avisado: (a.atraso ?? null) as 'dentro' | 'fora' | null,
+      pode_avisar_atraso: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora <= 12 * 3_600_000
+        && agora - new Date(a.start_at).getTime() <= 3_600_000,
+      // preparo confirmado (ADR-214)
+      preparo_confirmacao: a.preparo_confirmar && ['agendado', 'confirmado'].includes(a.status) ? { resposta: (a.preparo_resposta ?? null) as string | null } : null,
       pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= (prazos.get(a.id) ?? cancelMin) * 3_600_000,
     })),
     cancelamento_ate_horas: cancelMin,
@@ -366,6 +377,17 @@ export async function preCheckin(db: Db, s: Sessao, id: string, b: z.infer<typeo
   await doPaciente(db, s, id);
   return registrarPreCheckin(db, s.ctx, id, { ...titular(s), dados_ok: b.dados === 'sim', convenio_ok: b.convenio === 'sim',
     documentos_ok: b.documentos === 'sim', observacao: b.observacao });
+}
+
+export const atrasoSchema = z.object({ minutos: z.coerce.number().int().min(1).max(240) });
+export async function avisarAtraso(db: Db, s: Sessao, id: string, b: z.infer<typeof atrasoSchema>) {
+  await doPaciente(db, s, id);
+  return avisoAtraso.avisar(db, s.ctx, id, { ...titular(s), minutos: b.minutos });
+}
+export const preparoSchema = z.object({ resposta: z.enum(['confirmado', 'nao_fez', 'duvida']) });
+export async function responderPreparo(db: Db, s: Sessao, id: string, b: z.infer<typeof preparoSchema>) {
+  await doPaciente(db, s, id);
+  return preparoConf.responder(db, s.ctx, id, { ...titular(s), resposta: b.resposta });
 }
 
 export async function cancelar(db: Db, s: Sessao, id: string, b: z.infer<typeof cancelarSchema>) {

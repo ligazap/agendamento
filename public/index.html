@@ -162,6 +162,10 @@
           <button data-tab="internacao">Agenda na internação</button>
           <button data-tab="ligacoes">Pedidos de ligação</button>
           <button data-tab="acompanhante">Acompanhante</button>
+          <button data-tab="avisoatraso">Aviso de atraso</button>
+          <button data-tab="preparoconf">Preparo confirmado</button>
+          <button data-tab="precaucaosala">Precaução na agenda</button>
+          <button data-tab="valorcritico">Consulta por valor crítico</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2880,6 +2884,55 @@
         <div id="xcList"></div>
         <h3 class="mn-h">Regras por procedimento</h3>
         <div id="xcRegras"></div>
+      </section>
+      <section id="tab-avisoatraso" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="waData">
+          <button id="waRefresh">Atualizar</button>
+          <button id="waAvisar">Registrar aviso</button>
+          <button id="waRegra">Nova tolerância</button>
+        </div>
+        <p class="muted small">O paciente avisa pelo WhatsApp, pelo portal ou pela recepção que vai se atrasar. Dentro da tolerância, o horário fica mantido; fora dela, ele recebe até 3 horários a partir da chegada prevista para remarcar, ou a recepção decide receber assim mesmo. Sem regra, a tolerância é de 15 minutos.</p>
+        <div id="waResumo" class="ld-resumo"></div>
+        <div id="waList"></div>
+        <h3 class="mn-h">Tolerâncias</h3>
+        <div id="waRegras"></div>
+      </section>
+      <section id="tab-preparoconf" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wpData">
+          <button id="wpRefresh">Atualizar</button>
+          <button id="wpRegra">Nova regra</button>
+        </div>
+        <p class="muted small">Preparos que pedem confirmação (jejum, suspensão de remédio, contraste). Na véspera, o paciente é perguntado pelo WhatsApp; a resposta também vem pelo portal ou pela recepção. Com a regra que bloqueia, o check-in só sai com o preparo confirmado.</p>
+        <div id="wpResumo" class="ld-resumo"></div>
+        <div id="wpList"></div>
+        <h3 class="mn-h">Regras por preparo</h3>
+        <div id="wpRegras"></div>
+      </section>
+      <section id="tab-precaucaosala" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wiData">
+          <button id="wiRefresh">Atualizar</button>
+          <button id="wiSala">Nova sala de isolamento</button>
+        </div>
+        <p class="muted small">Pacientes com precaução ativa da CCIH (contato, gotículas, aerossóis). Em consultório e sala de exame (fora das salas de isolamento), o paciente em precaução é o último da sala no dia; depois dele, a sala só recebe outro paciente com a limpeza terminal de isolamento concluída (aba Higienização).</p>
+        <div id="wiResumo" class="ld-resumo"></div>
+        <div id="wiList"></div>
+        <h3 class="mn-h">Salas de isolamento</h3>
+        <div id="wiSalas"></div>
+      </section>
+      <section id="tab-valorcritico" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wvSit"><option value="pendentes">Pendentes</option><option value="vencidos">Vencidas</option><option value="agendado">Marcadas</option><option value="dispensado">Dispensadas</option><option value="todos">Todas</option></select>
+          <button id="wvRefresh">Atualizar</button>
+          <button id="wvConfig">Configurar</button>
+        </div>
+        <p class="muted small">Ao registrar a comunicação de um valor crítico no Laboratório, abre a pendência de uma consulta no prazo configurado e o paciente recebe um aviso neutro pelo WhatsApp (sem o exame nem o valor). Marque aqui; a consulta marcada por outro caminho é reconhecida sozinha.</p>
+        <div id="wvResumo" class="ld-resumo"></div>
+        <div id="wvList"></div>
+        <h3 class="mn-h">Configuração</h3>
+        <div id="wvConfigs"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

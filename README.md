@@ -362,6 +362,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Agenda durante a internação:** na internação, as consultas futuras do paciente aparecem para decidir: manter (com transporte interno) ou liberar a vaga para a fila. Ver ADR-210.
 - **Pedido de retorno de ligação:** "me liguem" pelo WhatsApp, portal ou recepção, com prazo de 24 h, até 3 tentativas e aviso quando ninguém atende. Ver ADR-211.
 - **Acompanhante obrigatório:** regra por procedimento, acompanhante informado pelo bot, conferido na chegada, check-in bloqueado sem ele e lembrete na véspera. Ver ADR-212.
+- **Aviso de atraso:** o paciente avisa pelo bot, portal ou recepção; dentro da tolerância o horário fica, fora dela recebe até 3 horários a partir da chegada para remarcar. Ver ADR-213.
+- **Preparo confirmado:** regra por preparo, pergunta na véspera pelo WhatsApp, resposta pelo bot, portal ou recepção e check-in bloqueado sem o preparo confirmado. Ver ADR-214.
+- **Precaução de contato na agenda:** o paciente em precaução da CCIH é o último da sala no dia, e a sala só recebe outro depois da limpeza terminal; salas de isolamento ficam fora. Ver ADR-215.
+- **Consulta por valor crítico:** a comunicação do valor crítico do laboratório abre a consulta no prazo, com aviso neutro ao paciente, marcação no painel ou dispensa. Ver ADR-216.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
