@@ -155,6 +155,9 @@
           <button data-tab="cedervaga">Ceder a vaga</button>
           <button data-tab="sobreaviso">Sobreaviso do dia</button>
           <button data-tab="agendaprof">Agenda do profissional</button>
+          <button data-tab="trocahorario">Troca de horário</button>
+          <button data-tab="segundaopiniao">Segunda opinião</button>
+          <button data-tab="prazoclinico">Prazo clínico</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2804,6 +2807,35 @@
         </div>
         <p class="muted small">Agenda do dia do profissional: na véspera, no horário escolhido, o profissional recebe pelo WhatsApp a lista do dia seguinte (horário, paciente, 1ª consulta ou retorno, convênio e se confirmou).</p>
         <div id="ypList"></div>
+      </section>
+      <section id="tab-trocahorario" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ytRefresh">Atualizar</button>
+          <button id="ytNova" class="primary">Trocar horários</button>
+        </div>
+        <p class="muted small">Troca de horário: dois pacientes com o mesmo procedimento trocam de horário, com o consentimento dos dois. Os dois agendamentos antigos são cancelados sem ir para a lista de espera e os novos nascem nos horários trocados, com as regras de cobertura e conflito de sempre. Se um lado não puder ser marcado, nada muda.</p>
+        <div id="ytList"></div>
+      </section>
+      <section id="tab-segundaopiniao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="yoSituacao"><option value="abertos">Em aberto</option><option value="recebido">Aguardando triagem</option><option value="aceito">Aceitos (a marcar)</option><option value="agendado">Agendados</option><option value="recusado">Recusados</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select>
+          <button id="yoRefresh">Atualizar</button>
+          <button id="yoNovo" class="primary">Novo pedido</button>
+        </div>
+        <p class="muted small">Segunda opinião: o pedido vindo de fora (pergunta clínica, origem e exames trazidos) passa pela triagem do especialista, que aceita com prioridade ou recusa com o motivo. Aceito, a consulta é marcada no prazo: urgente 3 dias, alta 7, normal 15. O paciente é avisado da decisão pelo WhatsApp.</p>
+        <div id="yoResumo" class="ld-resumo"></div>
+        <div id="yoList"></div>
+      </section>
+      <section id="tab-prazoclinico" class="tab" hidden>
+        <div class="toolbar">
+          <select id="yzSituacao"><option value="todos">Todos com prazo</option><option value="vencido">Vencidos</option><option value="alerta">Na janela de alerta</option><option value="no_prazo">No prazo</option></select>
+          <button id="yzRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Prazo clínico: até quando o paciente da lista de espera precisa ser atendido. Dentro da janela de alerta (ou vencido), ele passa à frente na oferta da vaga liberada, antes da prioridade; a equipe recebe um aviso quando o prazo entra na janela.</p>
+        <div id="yzResumo" class="ld-resumo"></div>
+        <div id="yzList"></div>
+        <h3 class="mn-h">Lista de espera sem prazo</h3>
+        <div id="yzFila"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

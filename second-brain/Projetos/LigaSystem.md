@@ -374,6 +374,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Ceder a vaga → [[ADR-202 Ceder a vaga]]
 - [x] Sobreaviso do dia → [[ADR-203 Sobreaviso do dia]]
 - [x] Agenda do dia do profissional → [[ADR-204 Agenda do dia do profissional]]
+- [x] Troca de horário entre pacientes → [[ADR-205 Troca de horário entre pacientes]]
+- [x] Segunda opinião → [[ADR-206 Segunda opinião]]
+- [x] Prazo clínico na lista de espera → [[ADR-207 Prazo clínico na lista de espera]]
+- [x] Respostas às ofertas pelo WhatsApp → [[ADR-208 Respostas às ofertas pelo WhatsApp]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]

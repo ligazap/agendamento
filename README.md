@@ -354,6 +354,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Ceder a vaga:** o paciente passa o horário para um familiar ou dependente, numa transação, sem a vaga ir para a fila. Ver ADR-202.
 - **Sobreaviso do dia:** quem aceita vir com pouco aviso recebe na hora a vaga que abre no próprio dia; o primeiro a responder leva. Ver ADR-203.
 - **Agenda do dia do profissional:** na véspera, o profissional recebe pelo WhatsApp a lista do dia seguinte. Ver ADR-204.
+- **Troca de horário entre pacientes:** dois pacientes do mesmo procedimento trocam de horário numa só operação, com o consentimento registrado. Ver ADR-205.
+- **Segunda opinião:** pedido com exames trazidos, triagem com prioridade e prazo para marcar, e aviso ao paciente. Ver ADR-206.
+- **Prazo clínico na lista de espera:** data limite por paciente; quem está perto do prazo passa à frente e a equipe é avisada. Ver ADR-207.
+- **Respostas às ofertas pelo WhatsApp:** o "1"/"2" do paciente às ofertas da fila, da antecipação e do sobreaviso volta ao LigaSystem pelo LigaZap. Ver ADR-208.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

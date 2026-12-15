@@ -85,7 +85,9 @@ export async function notifyWaitlist(db: Db, ctx: Ctx, freed: {
         AND (w.procedure_id = $2 OR (w.procedure_id IS NULL AND w.specialty_id IS NOT DISTINCT FROM $3))
         AND (w.professional_id IS NULL OR w.professional_id = $4)
         AND (w.desired_until IS NULL OR w.desired_until >= ($5::timestamptz AT TIME ZONE $6)::date)
-      ORDER BY CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.created_at
+      -- prazo clínico (ADR-207): dentro da janela de alerta passa à frente, antes da prioridade
+      ORDER BY CASE WHEN w.clinical_deadline IS NOT NULL AND w.clinical_deadline <= (now() AT TIME ZONE $6)::date + w.deadline_alert_days THEN 0 ELSE 1 END,
+               CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.clinical_deadline NULLS LAST, w.created_at
       LIMIT 3 FOR UPDATE OF w SKIP LOCKED`,
     [freed.type, freed.procedure_id, freed.specialty_id, freed.professional_id, freed.start_at, ctx.timezone]);
   for (const w of rows) {

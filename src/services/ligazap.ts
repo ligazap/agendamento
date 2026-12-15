@@ -442,6 +442,11 @@ export function connectorConfig(baseUrl: string) {
                  convenio_id: '{{convenio_id}}', preferencia_dia: '{{preferencia_dia}}', preferencia_periodo: '{{preferencia_periodo}}',
                  motivo: '{{motivo}}', ...paciente },
       },
+      // ADR-208: "1" ou "2" do paciente à oferta de vaga (lista de espera, antecipação, sobreaviso)
+      responderOferta: {
+        metodo: 'POST', caminho: '/ofertas/responder',
+        corpo: { tipo: '{{tipo}}', id: '{{id}}', resposta: '{{resposta}}', telefone: '{{telefone}}', slot_token: '{{slot_token}}' },
+      },
     },
   };
 }
