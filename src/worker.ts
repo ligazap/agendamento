@@ -70,6 +70,8 @@ async function enqueueReminders() {
   if (g.n) console.log(`[agenda do profissional] ${g.n} agenda(s) enviada(s)`);
   const { rows: [pz] } = await db.query('SELECT enqueue_waitlist_deadline_alerts() AS n');
   if (pz.n) console.log(`[prazo clínico] ${pz.n} aviso(s) de prazo`);
+  const { rows: [ac] } = await db.query('SELECT enqueue_companion_reminders() AS n');
+  if (ac.n) console.log(`[acompanhante] ${ac.n} lembrete(s) de acompanhante`);
 }
 
 async function housekeeping() {

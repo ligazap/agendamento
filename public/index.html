@@ -158,6 +158,10 @@
           <button data-tab="trocahorario">Troca de horário</button>
           <button data-tab="segundaopiniao">Segunda opinião</button>
           <button data-tab="prazoclinico">Prazo clínico</button>
+          <button data-tab="posalta">Retorno pós-alta</button>
+          <button data-tab="internacao">Agenda na internação</button>
+          <button data-tab="ligacoes">Pedidos de ligação</button>
+          <button data-tab="acompanhante">Acompanhante</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2836,6 +2840,46 @@
         <div id="yzList"></div>
         <h3 class="mn-h">Lista de espera sem prazo</h3>
         <div id="yzFila"></div>
+      </section>
+      <section id="tab-posalta" class="tab" hidden>
+        <div class="toolbar">
+          <select id="xaSituacao"><option value="pendentes">Pendentes</option><option value="vencidos">Vencidos</option><option value="agendado">Agendados</option><option value="dispensado">Dispensados</option><option value="todos">Todos</option></select>
+          <button id="xaRefresh">Atualizar</button>
+          <button id="xaRegra">Nova regra</button>
+        </div>
+        <p class="muted small">Na alta do leito, a regra da especialidade da internação abre a pendência da consulta de retorno, com prazo, e avisa o paciente pelo WhatsApp. A consulta marcada por qualquer caminho fecha a pendência.</p>
+        <div id="xaResumo" class="ld-resumo"></div>
+        <div id="xaList"></div>
+        <h3 class="mn-h">Regras por especialidade</h3>
+        <div id="xaRegras"></div>
+      </section>
+      <section id="tab-internacao" class="tab" hidden>
+        <div class="toolbar"><button id="xiRefresh">Atualizar</button></div>
+        <p class="muted small">Pacientes internados com consultas ou exames ambulatoriais nos próximos 30 dias. Decida para cada um: manter (o paciente vai do leito) ou liberar a vaga (cancela com o motivo "paciente internado" e avisa a lista de espera).</p>
+        <div id="xiResumo" class="ld-resumo"></div>
+        <div id="xiList"></div>
+      </section>
+      <section id="tab-ligacoes" class="tab" hidden>
+        <div class="toolbar">
+          <select id="xlSituacao"><option value="abertos">Abertos</option><option value="atrasados">Atrasados</option><option value="concluido">Concluídos</option><option value="sem_sucesso">Sem sucesso</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select>
+          <button id="xlRefresh">Atualizar</button>
+          <button id="xlNovo">Novo pedido</button>
+        </div>
+        <p class="muted small">Pedidos de ligação feitos pelo WhatsApp, pelo portal ou na recepção, com prazo de 24 h. Registre cada tentativa; na 3ª sem sucesso, o paciente é avisado pelo WhatsApp.</p>
+        <div id="xlResumo" class="ld-resumo"></div>
+        <div id="xlList"></div>
+      </section>
+      <section id="tab-acompanhante" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xcData">
+          <button id="xcRefresh">Atualizar</button>
+          <button id="xcRegra">Nova regra</button>
+        </div>
+        <p class="muted small">Procedimentos que exigem acompanhante adulto. O paciente é lembrado na véspera; na chegada, confira o acompanhante (com a regra que bloqueia, o check-in só sai depois da conferência).</p>
+        <div id="xcResumo" class="ld-resumo"></div>
+        <div id="xcList"></div>
+        <h3 class="mn-h">Regras por procedimento</h3>
+        <div id="xcRegras"></div>
       </section>
       <section id="tab-chamada" class="tab" hidden>
         <div class="toolbar">

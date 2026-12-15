@@ -358,6 +358,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Segunda opinião:** pedido com exames trazidos, triagem com prioridade e prazo para marcar, e aviso ao paciente. Ver ADR-206.
 - **Prazo clínico na lista de espera:** data limite por paciente; quem está perto do prazo passa à frente e a equipe é avisada. Ver ADR-207.
 - **Respostas às ofertas pelo WhatsApp:** o "1"/"2" do paciente às ofertas da fila, da antecipação e do sobreaviso volta ao LigaSystem pelo LigaZap. Ver ADR-208.
+- **Retorno pós-alta:** na alta do leito, a regra da especialidade abre o retorno com prazo e avisa o paciente; marcação, dispensa e reconhecimento de consulta marcada por fora. Ver ADR-209.
+- **Agenda durante a internação:** na internação, as consultas futuras do paciente aparecem para decidir: manter (com transporte interno) ou liberar a vaga para a fila. Ver ADR-210.
+- **Pedido de retorno de ligação:** "me liguem" pelo WhatsApp, portal ou recepção, com prazo de 24 h, até 3 tentativas e aviso quando ninguém atende. Ver ADR-211.
+- **Acompanhante obrigatório:** regra por procedimento, acompanhante informado pelo bot, conferido na chegada, check-in bloqueado sem ele e lembrete na véspera. Ver ADR-212.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

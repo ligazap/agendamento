@@ -314,6 +314,9 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `appointment.swapped` | troca de horário entre dois pacientes (ADR-205): `troca_id`, `procedimento`, `a` e `b` (cada um com `protocolo_anterior`, `inicio_anterior`, `novo` {id, protocolo, inicio} e `paciente` {nome}) |
 | `second_opinion.triaged` | pedido de segunda opinião triado (ADR-206): `pedido_id`, `decisao` (aceito/recusado), `especialidade`, `prioridade`, `prazo_marcacao`, `profissional`, `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` (sem o motivo da recusa) |
 | `waitlist.deadline_near` | prazo clínico de entrada da lista de espera chegando ou vencido, uma vez por prazo, para a equipe (ADR-207): `waitlist_id`, `prazo_clinico`, `dias_restantes`, `vencido`, `motivo`, `prioridade`, `situacao`, `servico`, `paciente` (nome, prontuário) e `acao_sugerida` |
+| `discharge.followup_needed` | alta do leito sem consulta de retorno marcada (ADR-209): `retorno_id`, `procedimento`, `prazo`, `paciente` (nome, telefone, prontuário), `mensagem_whatsapp` e `acao_sugerida` |
+| `callback.unreachable` | pedido de ligação encerrado sem sucesso após 3 tentativas (ADR-211): `pedido_id`, `assunto`, `tentativas`, `telefone`, `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp` |
+| `appointment.companion_reminder` | véspera de procedimento que exige acompanhante (ADR-212): `id`, `protocolo`, `inicio`, `inicio_local`, `procedimento`, `paciente`, `acompanhante` (idade_minima, motivo, informado, nome), `mensagem_whatsapp` e `acao_sugerida` |
 
 Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
 
