@@ -29,7 +29,7 @@ const TOTAL_SUBS = AREAS.reduce((n, m) => n + m.subs.length, 0);
 const TOTAL_INTEGRADOS = AREAS.reduce((n, m) => n + m.subs.filter((s) => s.status === 'integrado').length, 0);
 
 // Geometria do mapa (unidades do viewBox 0 0 100 102).
-const R = 37.5, CX = 50, CY = 51;
+const R = 39, CX = 50, CY = 51;   // raio do anel: 39% deixa um respiro entre círculos vizinhos
 const angulo = (i) => -90 + (360 / AREAS.length) * i;
 function pos(i) {
   const a = angulo(i) * (Math.PI / 180);

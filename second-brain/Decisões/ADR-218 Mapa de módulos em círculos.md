@@ -34,3 +34,12 @@ A pedido do hospital, a tela inicial segue o modelo escuro da proposta: fundo az
 no centro, e uma fileira só com a busca e os botões de perfil (Todos, Recepção, Médico, Farmácia, Faturamento, Gestor,
 Administrador), no lugar do botão "Destacar áreas …". Médico e Gestor ainda não são papéis de login; os botões só
 destacam as áreas que cada perfil mais usa. O resto do sistema continua no tema claro ([[ADR-219 Visual do mapa no sistema todo]]).
+
+## Atualização (16/12/2026): de volta ao fundo claro e ajustes do mapa
+Em produção o fundo escuro não agradou; a tela inicial volta ao branco com pétalas azul-claras (cor padrão do sistema),
+mantendo a fileira de busca e perfis, agora com botões claros. Erros corrigidos no mesmo passo:
+- o `<main>` encolhia dentro da coluna ao lado do menu (`margin: 0 auto` num item de grid); agora ocupa a largura toda, em todas as telas;
+- o mapa era mais alto que a tela e cortava a última fileira de círculos; agora a largura segue a altura da janela
+  (mínimo de 780px, para o texto não ficar ilegível);
+- itens no fim dos círculos maiores (SADT, Assistencial) ficavam cortados; o título desceu menos e as linhas ficaram mais justas;
+- círculos vizinhos encostavam; o anel passou de 37,5% para 39% e os círculos de 23,5% para 23%.
