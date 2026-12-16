@@ -48,8 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={carregando || undefined}
         {...props}
       >
-        {carregando && !asChild ? <LoaderCircle className="animate-spin" aria-hidden /> : null}
-        {children}
+        {asChild ? children : <>{carregando ? <LoaderCircle className="animate-spin" aria-hidden /> : null}{children}</>}
       </Comp>
     );
   },

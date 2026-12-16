@@ -24,6 +24,18 @@ seguir sem framework).
   `web/` muda. O workflow `Testes` (API e e2e) segue igual.
 - **Ordem:** estrutura → sistema de design e componentes base → login e permissões → agendamento. Um PR por etapa.
 
+## Agendamento no app novo (`/app/agendamento`)
+- Mesmo fluxo e mesmas regras do `public/` (ADR-221 a 223): paciente (CPF, nome ou telefone e Enter), filtros dependentes
+  (tipo, especialidade, procedimento, protocolo, prestador, período, convênio, plano, particular), **Buscar** obrigatório com
+  especialidade ou procedimento (ou protocolo, na medicação), agendas por serviço e prestador, calendário do mês com os dias
+  com vaga, horários do dia, cards das agendas do dia por prestador, agenda completa do dia com a legenda das situações,
+  histórico do paciente e as justificativas de duplicidade e de restrição (ADR-180 e 181).
+- Só rotas que já existem: `GET /catalog`, `/availability`, `/schedule-day`, `/holidays`, `/patients`,
+  `/patients/:id/appointments` e `POST /appointments` (com `idempotency-key`). Quem vê: recepção e admin, como a API.
+- Encaixe, jornada multidisciplinar e cadastro de paciente continuam no sistema atual (o app novo abre a tela de lá).
+- O início mostra os números das agendas de hoje (`/schedule-day`: vagas, ocupadas, livres, bloqueadas) e a ocupação por
+  agenda, sem nenhum dado de paciente.
+
 ## Fora desta etapa
 - Publicar: a API ainda não serve `web/dist`. Para publicar, falta (1) o build do `web/` no deploy do Render (o comando de build
   hoje é só `npm ci`) e (2) uma rota estática `/app` no `src/app.ts`. Fica para quando o Rauan decidir publicar.

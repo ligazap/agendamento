@@ -23,6 +23,12 @@ function criarRotas(aoTrocarSenha: () => void) {
             Component: () => <ComPermissao papeis={['admin']}><m.PaginaDesign /></ComPermissao>,
           })),
         },
+        {
+          path: 'agendamento',
+          lazy: () => import('@/features/agendamento/pagina').then((m) => ({
+            Component: () => <ComPermissao papeis={['recepcao']}><m.PaginaAgendamento /></ComPermissao>,
+          })),
+        },
         { path: '*', element: <SemAcesso /> },
       ],
     },

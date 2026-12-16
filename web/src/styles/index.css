@@ -200,3 +200,16 @@
 .marca-pulso { stroke-dasharray: 1; stroke-dashoffset: 1; animation: marca-desenha 1.1s 0.15s cubic-bezier(0.6, 0, 0.2, 1) forwards; }
 @keyframes marca-desenha { to { stroke-dashoffset: 0; } }
 @keyframes gaveta-in { from { transform: translateX(-100%); } }
+
+/* Agenda do dia: faixa colorida à esquerda de cada horário, na cor fixa da situação (o texto e o ícone vêm no selo). */
+@layer components {
+  tr[class*='linha-tom-'] > td:first-child { box-shadow: inset 4px 0 0 var(--faixa, transparent); }
+  tr.linha-tom-livre { --faixa: var(--st-livre); }
+  tr.linha-tom-confirmado { --faixa: var(--st-confirmado); }
+  tr.linha-tom-aguardando { --faixa: var(--st-aguardando); }
+  tr.linha-tom-urgente { --faixa: var(--st-urgente); }
+  tr.linha-tom-atendimento { --faixa: var(--st-atendimento); }
+  tr.linha-tom-cancelado { --faixa: var(--st-cancelado); }
+  tr.linha-tom-falta { --faixa: var(--st-falta); }
+  tr.linha-tom-neutro { --faixa: var(--ink-3); }
+}

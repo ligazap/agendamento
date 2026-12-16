@@ -39,3 +39,14 @@ npm run lint && npm run typecheck && npm test && npm run build
 - Chaves do agente de IA e de integração FHIR não entram na interface (igual ao front atual).
 - Permissão por tela: `papeis` no item do menu e `<ComPermissao papeis={[...]}>` na rota, com a mesma regra do
   `allow()` da API (admin passa em tudo). A API continua sendo quem decide; o app só esconde o que daria erro.
+
+## Agendamento
+
+`/app/agendamento` (recepção e admin), em `src/features/agendamento/`: mesmo fluxo e mesmas regras do front atual (ADR-224).
+
+- `pagina.tsx` junta tudo: paciente → filtros → **Buscar** → agendas com vaga → dias com vaga no calendário → horários → agendar.
+- `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `dia.tsx`
+  (horários, cards do dia e agenda completa), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
+  `avisos.tsx` (aba Avisos).
+- Encaixe, jornada e cadastro de paciente abrem no sistema atual.
+- Testes em `agendamento.test.tsx`, só com dados fictícios.
