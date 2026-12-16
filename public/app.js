@@ -1,6 +1,8 @@
 // LigaSystem — Web UI (Recepção · Farmácia · Faturamento · Admin). Vanilla JS, consome /api/v1.
 import { initHub } from './hub.js';
+import { montarMenu } from './menu.js';
 const $ = (s) => document.querySelector(s);
+montarMenu($('#tabs'), $('.topbar'));   // menu lateral por área (public/menu.js)
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BADGE_TXT = { lancada: 'lançada', lancado: 'lançado', em_esterilizacao: 'em esterilização', nao_realizado: 'não realizado', iniciado_no_prazo: 'tratamento no prazo',
   iniciado_fora_do_prazo: 'tratamento fora do prazo', em_risco: 'em risco', vencido: 'vencido', disponivel: 'disponível',
