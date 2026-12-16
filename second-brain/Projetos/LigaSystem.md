@@ -51,6 +51,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [[ADR-005 Supabase como banco gerenciado]]
 - [[ADR-006 Infraestrutura 100% gratuita]]
 
+## Ordem das próximas etapas (combinada em 16/12/2026)
+1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (próximo: lote 24; candidatos: alergia a látex, hora-limite do jejum, função renal antes do contraste, lotação da sala de espera).
+2. LigaZap: assinar os eventos pendentes (itens "LigaZap:" abaixo, mais confirmação de preparo e valor crítico do lote 22).
+3. Melhorias gerais e o visual.
+
 ## Pendências
 - [x] Login por usuário (e-mail e senha), troca obrigatória da senha provisória, aba Usuários do admin → [[ADR-007 Login por usuário]]
 - [ ] Criar o primeiro admin real com `npm run user:create` e parar de usar chaves para pessoas
