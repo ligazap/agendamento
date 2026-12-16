@@ -117,3 +117,12 @@ tbody tr.aa-ag.is-sel > td:first-child { box-shadow: inset 3px 0 0 var(--brand);
   .aa-abas { margin-top: .75rem; }
   .aa-linha > .aa-acoes { flex-basis: 100%; } .aa-acoes button { flex: 1; }
 }
+
+/* ------------------------------------------------------------ histórico de agendamentos do paciente (ADR-223) */
+dialog.aa-largo { --aa-ro: #e9f2f8; width: min(1180px, 96vw); }
+dialog.aa-largo .aa-linha { margin-bottom: .2rem; }
+.aa-hist { margin-top: .6rem; }
+.aa-hist .aa-tabela { max-height: 60vh; overflow: auto; }
+.aa-hist td { font-size: 12.5px; vertical-align: top; }
+.aa-hist th select { display: block; height: 26px; margin-top: .2rem; padding: 0 .3rem; font-size: 11.5px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink); min-width: 90px; }
+.aa-ordem { padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; white-space: nowrap; }

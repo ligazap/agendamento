@@ -117,6 +117,7 @@ import * as cld from '../services/calendario.js';
 import * as itc from '../services/interconsulta.js';
 import * as ocp from '../services/ocupacao.js';
 import * as rgr from '../services/retorno.js';
+import * as hpc from '../services/historicoPaciente.js';
 import * as nsp from '../services/politicaFaltas.js';
 import * as prq from '../services/preRequisitos.js';
 import * as acb from '../services/acessibilidade.js';
@@ -514,6 +515,13 @@ api.get('/patients', allow(...STAFF), h(async (req, res) => {
 api.get('/patients/:id', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => getPatient(db, id)));
+}));
+
+// histórico de agendamentos do paciente (ADR-223)
+api.get('/patients/:id/appointments', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const q = hpc.historicoSchema.parse(req.query);
+  res.json(await tx(req, (db) => hpc.historico(db, id, q)));
 }));
 
 api.post('/patients', allow('recepcao'), h(async (req, res) => {
