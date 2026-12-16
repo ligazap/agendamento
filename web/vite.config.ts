@@ -2,12 +2,13 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 // O app novo fica em /app/, servido pela mesma API (mesma origem): a CSP do Express (script-src 'self',
 // connect-src 'self', font-src 'self') vale sem mudança, e a sessão (sessionStorage) é a mesma do front atual.
 export default defineConfig({
   base: '/app/',
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,
