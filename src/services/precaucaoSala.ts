@@ -84,6 +84,35 @@ export async function verificar(db: Db, ctx: Ctx, a: { patientId: string; roomId
     'Antes deste horário a sala recebe um paciente em precaução: só depois da limpeza terminal de isolamento concluída', { precaucao_as: antes.start_at });
 }
 
+/**
+ * Busca de horários sem conflito de precaução (ADR-217): tira da lista os horários que `verificar` recusaria na marcação.
+ *  - Com paciente: se ele está em precaução, some o horário com outro atendimento ativo depois na sala, no mesmo dia.
+ *  - Com ou sem paciente: some o horário depois de um atendimento em precaução no mesmo dia e na mesma sala, sem a
+ *    limpeza terminal de isolamento concluída.
+ *  - Uma consulta só para a lista inteira; salas coletivas e de isolamento ficam como estão.
+ */
+export async function filtrar<T extends { room_id: string; start_at: Date }>(db: Db, ctx: Ctx, patientId: string | null, slots: T[]): Promise<T[]> {
+  if (!slots.length) return slots;
+  const { rows } = await db.query(
+    `WITH c AS (SELECT * FROM unnest($1::uuid[], $2::timestamptz[]) WITH ORDINALITY AS c(room_id, start_at, i)),
+          pac AS (SELECT $3::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM patient_precautions WHERE patient_id = $3 AND ended_at IS NULL AND kind IN ${TIPOS}) AS em)
+     SELECT c.i FROM c JOIN rooms r ON r.id = c.room_id CROSS JOIN pac
+      WHERE r.kind::text IN ${INDIVIDUAIS} AND NOT EXISTS (SELECT 1 FROM isolation_rooms ir WHERE ir.room_id = c.room_id AND ir.active)
+        AND ((pac.em AND EXISTS (SELECT 1 FROM appointments a WHERE a.room_id = c.room_id AND a.start_at > c.start_at
+                 AND (a.start_at AT TIME ZONE $4)::date = (c.start_at AT TIME ZONE $4)::date
+                 AND a.status IN ('agendado','confirmado','em_atendimento') AND a.patient_id IS DISTINCT FROM $3))
+          OR EXISTS (SELECT 1 FROM appointments a WHERE a.room_id = c.room_id AND a.start_at < c.start_at
+                 AND (a.start_at AT TIME ZONE $4)::date = (c.start_at AT TIME ZONE $4)::date
+                 AND a.status IN ${ATIVOS} AND a.patient_id IS DISTINCT FROM $3
+                 AND EXISTS (SELECT 1 FROM patient_precautions x WHERE x.patient_id = a.patient_id AND x.ended_at IS NULL AND x.kind IN ${TIPOS})
+                 AND NOT EXISTS (SELECT 1 FROM cleaning_tasks t WHERE t.room_id = a.room_id AND t.kind = 'terminal' AND t.isolation
+                                   AND t.status = 'concluida' AND t.finished_at >= a.start_at)))`,
+    [slots.map((s) => s.room_id), slots.map((s) => s.start_at), patientId, ctx.timezone]);
+  if (!rows.length) return slots;
+  const fora = new Set(rows.map((r: any) => Number(r.i) - 1));
+  return slots.filter((_, i) => !fora.has(i));
+}
+
 export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
   const dia = q.data ?? new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
   const { rows } = await db.query(
