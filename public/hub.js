@@ -79,7 +79,6 @@ export function initHub(root, { navigate, getRole }) {
           </section>`; }).join('')}
         </div>
       </div>
-      <p class="hub-legend"><span><i class="dot dot-ok"></i> Em uso: abre a tela</span><span><i class="dot dot-soon"></i> Em breve</span></p>
       <dialog class="hub-dialog" id="hubDialogo" aria-labelledby="hubDTit">
         <div class="hub-dialog-head"><p id="hubDArea"></p><h3 id="hubDTit"></h3></div>
         <div class="hub-dialog-body">
