@@ -89,6 +89,7 @@ src/worker.ts                     webhooks (retry/backoff, HMAC) + lembretes D-2
 public/                           Web UI (index.html, app.js, style.css)
 public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
 public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
+public/icones.js                   ícones das áreas no menu e no mapa (ADR-220)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
@@ -109,7 +110,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   Farmácia, Faturamento, Gestor, Administrador) destacam as áreas que cada um mais usa. Fundo claro, na cor padrão do sistema. No celular, os círculos viram cartões. Para incluir ou ligar um submódulo, edite só `public/modules.js`. Ver ADR-218.
 - **Menu lateral:** as telas ficam num menu à esquerda, agrupadas por área (Atendimento, Regras da agenda, Assistencial,
   Oncologia, SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Administração), com busca
-  de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219.
+  de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219. Cada grupo e cada círculo do mapa têm um ícone da área
+  (`public/icones.js`); as telas dentro dos grupos ficam só com texto. Ver ADR-220.
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
 - **Novo agendamento:** escolhe o paciente, busca horários já checando cobertura, carteirinha, estoque e preparo, e agenda. Encaixe usa o fuso do hospital.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta

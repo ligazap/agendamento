@@ -2,6 +2,7 @@
 // As 10 áreas ficam em círculos ao redor do logo, cada uma com a lista dos seus módulos à vista.
 // Dados em modules.js; a navegação para as abas fica com quem chama (app.js → initHub).
 import { MODULOS } from './modules.js';
+import { icone } from './icones.js';
 
 /** Ordem no mapa, no sentido horário a partir do topo. Áreas novas no modules.js entram no fim. */
 const ORDEM = ['sadt', 'hotelaria', 'apoio', 'suprimentos', 'faturamento', 'financeiro', 'controladoria', 'gerencial', 'atendimento', 'assistencial'];
@@ -73,7 +74,7 @@ export function initHub(root, { navigate, getRole }) {
           </div>
           ${AREAS.map((m, i) => { const p = pos(i); return `
           <section class="hub-area${m.subs.length > 8 ? ' is-big' : ''}" data-area="${m.id}" style="left:${p.x}%;top:${p.y}%" aria-labelledby="hubA_${m.id}">
-            <h2 id="hubA_${m.id}" title="${esc(m.descricao)}">${esc(m.nome)}</h2>
+            <h2 id="hubA_${m.id}" title="${esc(m.descricao)}">${icone(m.icone, 'hub-ico')}<span>${esc(m.nome)}</span></h2>
             <ul>${m.subs.map((s, k) => `<li><button type="button" data-area="${m.id}" data-k="${k}" class="${estado(s)}" title="${esc(`${s.nome}: ${s.desc}`)}">${esc(curto(s.nome))}</button></li>`).join('')}</ul>
           </section>`; }).join('')}
         </div>

@@ -52,7 +52,8 @@
   transition: transform .2s, opacity .25s, filter .25s;
 }
 .hub-area:hover, .hub-area:focus-within { transform: translate(-50%, -50%) scale(1.06); z-index: 3; }
-.hub-area h2 { width: 100%; margin: 13% 0 0; padding: .5cqw 0; background: var(--cap); text-align: center; font-size: 1.55cqw; font-weight: 800; color: #fff; }
+.hub-area h2 { display: flex; align-items: center; justify-content: center; gap: .5cqw; width: 100%; margin: 13% 0 0; padding: .5cqw 0; background: var(--cap); text-align: center; font-size: 1.55cqw; font-weight: 800; color: #fff; }
+.hub-ico { flex: none; width: 1.75cqw; height: 1.75cqw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hub-area ul { width: 100%; margin: 0; padding: .7cqw 8% 0; list-style: none; text-align: center; }
 .hub-area.is-big ul { font-size: 1.05cqw; }
 .hub-area li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -81,7 +82,8 @@
   .hub-core b { font-size: 30px; } .hub-core span { font-size: 14px; } .hub-core svg { width: 30px; height: 30px; }
   .hub-area { position: static; transform: none; width: auto; aspect-ratio: auto; border-radius: 18px; font-size: 14px; line-height: 1.5; box-shadow: 0 6px 18px rgb(5 45 75 / .18); }
   .hub-area:hover, .hub-area:focus-within { transform: none; }
-  .hub-area h2 { margin: 0; padding: 10px 16px; text-align: left; font-size: 17px; }
+  .hub-area h2 { justify-content: flex-start; gap: 8px; margin: 0; padding: 10px 16px; text-align: left; font-size: 17px; }
+  .hub-ico { width: 20px; height: 20px; }
   .hub-area ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px 14px; text-align: left; }
   .hub-area.is-big ul { font-size: 14px; }
   .hub-area li button { min-height: 32px; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / .12); }

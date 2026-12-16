@@ -62,6 +62,9 @@ dialog { border-radius: 16px; }
 .nav-group summary::after { content: "›"; font-size: 15px; line-height: 1; transition: transform .15s; }
 .nav-group[open] summary::after { transform: rotate(90deg); }
 .nav-group summary:hover { background: rgb(255 255 255 / .07); color: #fff; }
+.ico { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nav-label { display: inline-flex; align-items: center; gap: .6rem; }
+#tabs .nav-home { display: flex; align-items: center; gap: .6rem; }
 .nav-items { display: flex; flex-direction: column; gap: .1rem; padding: 0 0 .35rem .45rem; }
 .nav-group:not(:has(button[data-tab]:not([hidden]))) { display: none; }   /* grupo sem nenhuma tela do papel */
 #tabs .nav-miss { display: none; }
@@ -69,7 +72,10 @@ dialog { border-radius: 16px; }
 .topbar .user { margin: 0; padding-top: .6rem; border-top: 1px solid rgb(255 255 255 / .15); flex-wrap: wrap; gap: .3rem .5rem; white-space: normal; color: #cfe7f6; }
 .topbar .user .muted { color: #cfe7f6; }
 .topbar .user .badge { background: rgb(255 255 255 / .15); color: #fff; }
-.topbar .user .link { padding: .2rem .3rem; color: #fff; }
+.topbar .user .user-acoes { display: flex; flex-wrap: wrap; gap: .25rem; flex-basis: 100%; }
+.topbar .user .link { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-radius: 8px; color: #fff; font-size: 13px; }
+.topbar .user .link:hover { background: rgb(255 255 255 / .1); }
+.topbar .user .link[hidden] { display: none; }
 .nav-toggle { display: none; }
 
 /* a tela inicial ocupa a altura e a largura toda do <main> */
