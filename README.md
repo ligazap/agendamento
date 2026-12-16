@@ -89,7 +89,7 @@ src/worker.ts                     webhooks (retry/backoff, HMAC) + lembretes D-2
 public/                           Web UI (index.html, app.js, style.css)
 public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
 public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
-public/icones.js                   ícones das áreas no menu e no mapa (ADR-220)
+public/icones.js                    ícones das áreas no menu e no mapa (ADR-220)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
