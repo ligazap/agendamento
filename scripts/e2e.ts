@@ -8282,6 +8282,7 @@ async function main() {
     await secaoLote20(q1);
     await secaoLote21(q1);
     await secaoLote22(q1);
+    await secaoLote23(q1);
   }
 
 
@@ -13188,4 +13189,54 @@ async function secaoLote22(q1: (sql: string, params?: unknown[]) => Promise<any[
     'prep_rule:criacao', 'prep_rule:desativacao', 'prep_confirmation:resposta', 'prep_confirmation:troca', 'isolation_room:criacao', 'isolation_room:desativacao',
     'critical_followup_setting:criacao', 'critical_followup_setting:desativacao', 'critical_followup:abertura', 'critical_followup:marcacao',
     'critical_followup:dispensa'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote23(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote23 ${i}` })).body?.id as string;
+    return { id, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const slots = async (dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, inicio: r.body?.inicio as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined };
+  };
+
+  // ---------------------------------------------------------------- busca sem conflito de precaução (ADR-217)
+  section('98zzzzzzzze. Busca sem conflito de precaução: a busca só oferece o que a regra da sala (ADR-215) aceita');
+  const [Y1, Y2, Y3] = await Promise.all([6207, 6208, 6209].map((i) => pac(i)));
+  const D = weekday(145, [2]);
+  const S: any[] = [];
+  for (const s of await slots(D)) if (S.length < 4 && (!S.length || Date.parse(s.inicio) >= Date.parse(S[S.length - 1].fim))) S.push(s);
+  const sala = S[0]?.local?.sala;
+  check('4 horários livres na mesma sala', S.length === 4 && S.every((s: any) => s.local?.sala === sala), S.map((s: any) => [s.inicio_local, s.local?.sala]));
+  const PC = await call('recepcao', 'POST', '/api/v1/ccih/precautions', { prontuario: Y1.prontuario, tipo: 'contato', motivo: 'KPC em swab retal' });
+  const Z = await marcaTok(S[1].slot_token, Y2.id);
+  const naSala = (l: any[]) => l.filter((s: any) => s.local?.sala === sala);
+  const comPrec = naSala(await slots(D, Y1.id));
+  check('paciente em precaução: a busca só traz horários depois do último atendimento da sala',
+    PC.status === 201 && Z.status === 201 && comPrec.length > 0 && comPrec.every((s: any) => Date.parse(s.inicio) > Date.parse(Z.inicio)),
+    { Z, horarios: comPrec.map((s: any) => s.inicio_local) });
+  const semPrec = naSala(await slots(D, Y3.id));
+  check('paciente sem precaução vê os horários antes do atendimento', semPrec.some((s: any) => Date.parse(s.inicio) < Date.parse(Z.inicio)), semPrec.map((s: any) => s.inicio_local));
+  const B1 = await marcaTok(comPrec[0].slot_token, Y1.id);
+  check('o horário oferecido ao paciente em precaução marca', B1.status === 201, B1);
+  const depois = (l: any[]) => l.filter((s: any) => Date.parse(s.inicio) > Date.parse(B1.inicio));
+  const [anon, outro] = [naSala(await slots(D)), naSala(await slots(D, Y3.id))];
+  check('sala reservada: sem limpeza, nenhum horário depois da precaução (com ou sem paciente)',
+    depois(anon).length === 0 && depois(outro).length === 0 && anon.some((s: any) => Date.parse(s.inicio) < Date.parse(B1.inicio)),
+    { anon: anon.map((s: any) => s.inicio_local), outro: outro.map((s: any) => s.inicio_local) });
+  const salaId = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [B1.id]))[0]?.room_id;
+  const LT = await call('recepcao', 'POST', '/api/v1/cleaning', { sala_id: salaId, tipo: 'terminal', isolamento: true, observacao: 'Precaução de contato' });
+  await call('recepcao', 'POST', `/api/v1/cleaning/${LT.body?.id}/start`, {});
+  await call('recepcao', 'POST', `/api/v1/cleaning/${LT.body?.id}/finish`, { checklist: ['superficies', 'cama_colchao', 'banheiro', 'piso', 'enxoval', 'residuos', 'desinfeccao_isolamento'] });
+  await q1(`UPDATE cleaning_tasks SET finished_at = $2::timestamptz + interval '45 minutes' WHERE id = $1`, [LT.body?.id, B1.inicio]);
+  const lib = depois(naSala(await slots(D, Y3.id)));
+  const B3 = lib.length ? await marcaTok(lib[0].slot_token, Y3.id) : null;
+  check('limpeza terminal de isolamento concluída: os horários depois voltam e marcam', lib.length > 0 && B3?.status === 201, { lib: lib.map((s: any) => s.inicio_local), B3 });
+  await call('admin', 'POST', `/api/v1/ccih/precautions/${PC.body?.id}/end`, { motivo: 'Fim do teste do lote 23' });
 }

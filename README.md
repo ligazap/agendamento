@@ -87,7 +87,9 @@ src/services/                     availability, appointments, inventory, financi
 src/routes/api.ts                 /api/v1 (bot + backoffice)
 src/worker.ts                     webhooks (retry/backoff, HMAC) + lembretes D-2/D-1
 public/                           Web UI (index.html, app.js, style.css)
-public/modules.js, hub.js, hub.css  menu radial Liga System (tela inicial)
+public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
+public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
+public/icones.js                    ícones das áreas no menu e no mapa (ADR-220)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
@@ -100,11 +102,16 @@ scripts/                          db-reset, mock do WhatsApp, e2e
 
 Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, `faturamento` ou `admin`.
 
-- **Liga System (tela inicial):** menu radial com os 10 macro-módulos de gestão hospitalar (Assistencial, SADT, Hotelaria,
-  Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Atendimento). Passe o mouse para ver o resumo
-  no centro, clique para abrir os submódulos e use a busca (sem acento) para achar qualquer função. Submódulos
-  **integrados** abrem a tela certa, já filtrada (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); os demais aparecem
-  como **em breve**. No celular, o menu vira grade. Para incluir ou ligar um submódulo, edite só `public/modules.js`.
+- **Liga System (tela inicial):** mapa com o logo no centro e os 10 macro-módulos de gestão hospitalar em círculos ao redor
+  (SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial, Atendimento e Assistencial),
+  cada um com a lista dos seus submódulos à vista. Um clique num submódulo **integrado** abre a tela certa, já filtrada
+  (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); **em breve** e restritos
+  abrem um painel com o motivo. A busca (sem acento) acende o que foi encontrado, e os botões de perfil (Recepção, Médico,
+  Farmácia, Faturamento, Gestor, Administrador) destacam as áreas que cada um mais usa. Fundo claro, na cor padrão do sistema. No celular, os círculos viram cartões. Para incluir ou ligar um submódulo, edite só `public/modules.js`. Ver ADR-218.
+- **Menu lateral:** as telas ficam num menu à esquerda, agrupadas por área (Atendimento, Regras da agenda, Assistencial,
+  Oncologia, SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Administração), com busca
+  de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219. Cada grupo e cada círculo do mapa têm um ícone da área
+  (`public/icones.js`); as telas dentro dos grupos ficam só com texto. Ver ADR-220.
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
 - **Novo agendamento:** escolhe o paciente, busca horários já checando cobertura, carteirinha, estoque e preparo, e agenda. Encaixe usa o fuso do hospital.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta
@@ -366,6 +373,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Preparo confirmado:** regra por preparo, pergunta na véspera pelo WhatsApp, resposta pelo bot, portal ou recepção e check-in bloqueado sem o preparo confirmado. Ver ADR-214.
 - **Precaução de contato na agenda:** o paciente em precaução da CCIH é o último da sala no dia, e a sala só recebe outro depois da limpeza terminal; salas de isolamento ficam fora. Ver ADR-215.
 - **Consulta por valor crítico:** a comunicação do valor crítico do laboratório abre a consulta no prazo, com aviso neutro ao paciente, marcação no painel ou dispensa. Ver ADR-216.
+- **Busca sem conflito de precaução:** a busca de horários só oferece o que a regra da precaução aceita na marcação (último horário da sala, sala reservada até a limpeza). Ver ADR-217.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
