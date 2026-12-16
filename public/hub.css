@@ -26,7 +26,7 @@
 /* ------------------------------------------------------------ o mapa: logo no centro, áreas em círculos */
 .hub-stage {   /* o mapa cabe na altura da tela; abaixo de 780px de largura ele não encolhe mais (texto ficaria ilegível) */
   container-type: inline-size; margin: .25rem auto 0;
-  width: min(1040px, 100%, max(780px, calc((100vh - 190px) / 1.02)));
+  width: min(1040px, 100%, max(780px, calc((100vh - 160px) / 1.02)));
 }
 .hub-map { position: relative; width: 100%; aspect-ratio: 1 / 1.02; }
 .hub-petals { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -68,11 +68,6 @@
 .hub-area.is-dim { opacity: .3; filter: saturate(.4); }
 .hub-area.is-dim:hover, .hub-area.is-dim:focus-within { opacity: .9; }
 
-.hub-legend { display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: center; margin: 1rem 0 0; color: var(--hub-muted); font-size: 12px; }
-.hub-legend span { display: inline-flex; gap: .4rem; align-items: center; }
-.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.dot-ok { background: var(--c1); }
-.dot-soon { border: 1.5px dashed var(--c1); }
 
 /* ------------------------------------------------------------ telas estreitas: o mapa vira cartões */
 @container (max-width: 760px) {

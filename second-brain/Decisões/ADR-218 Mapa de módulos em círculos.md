@@ -43,3 +43,7 @@ mantendo a fileira de busca e perfis, agora com botões claros. Erros corrigidos
   (mínimo de 780px, para o texto não ficar ilegível);
 - itens no fim dos círculos maiores (SADT, Assistencial) ficavam cortados; o título desceu menos e as linhas ficaram mais justas;
 - círculos vizinhos encostavam; o anel passou de 37,5% para 39% e os círculos de 23,5% para 23%.
+
+## Atualização (16/12/2026): sem legenda
+A legenda "Em uso / Em breve" abaixo do mapa saiu a pedido do hospital: todos os submódulos estão integrados, e um item
+em breve continua aparecendo em itálico e abrindo o painel com o motivo. O espaço vai para o mapa.
