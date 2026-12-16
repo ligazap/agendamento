@@ -366,6 +366,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Preparo confirmado:** regra por preparo, pergunta na véspera pelo WhatsApp, resposta pelo bot, portal ou recepção e check-in bloqueado sem o preparo confirmado. Ver ADR-214.
 - **Precaução de contato na agenda:** o paciente em precaução da CCIH é o último da sala no dia, e a sala só recebe outro depois da limpeza terminal; salas de isolamento ficam fora. Ver ADR-215.
 - **Consulta por valor crítico:** a comunicação do valor crítico do laboratório abre a consulta no prazo, com aviso neutro ao paciente, marcação no painel ou dispensa. Ver ADR-216.
+- **Busca sem conflito de precaução:** a busca de horários só oferece o que a regra da precaução aceita na marcação (último horário da sala, sala reservada até a limpeza). Ver ADR-217.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
