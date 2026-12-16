@@ -456,7 +456,10 @@ const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasV
 const nvDiaDe = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz });
 const nvMesNome = () => { const [Y, M] = nv.mes.split('-').map(Number); return `${MESES[M - 1]} de ${Y}`; };
 const nvPrestador = (s) => s.profissional?.nome ?? s.local.equipamento ?? s.local.sala;
-const nvPlano = (cov) => (cov.tipo_pagamento === 'particular' ? 'Particular' : [cov.convenio?.nome, cov.plano?.nome].filter(Boolean).join(' · ') || 'Convênio');
+const nvPlano = (cov) => (cov.tipo_pagamento !== 'particular' ? [cov.convenio?.nome, cov.plano?.nome].filter(Boolean).join(' · ') || 'Convênio'
+  : !state.patient && !$('#nvConv').value ? 'Particular (sem paciente)' : 'Particular');
+const nvTitulo = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const nvReais = (v) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const nvEspNome = (procId) => {
   const cod = state.catalog.procedimentos.find((p) => p.id === procId)?.especialidade;
   return (state.catalog.especialidades ?? []).find((e) => e.codigo === cod)?.nome ?? '—';
@@ -489,7 +492,7 @@ async function nvIrMes(ym) {
   const ultimo = new Date(Date.UTC(Y, M, 0)).getUTCDate();
   $('#nvIni').value = `${ym}-01` < hoje ? hoje : `${ym}-01`;
   $('#nvFim').value = `${ym}-${String(ultimo).padStart(2, '0')}`;
-  $('#nvMes').textContent = nvMesNome();
+  $('#nvMes').textContent = nvTitulo(nvMesNome());
   $('#nvMesAnt').disabled = ym <= hoje.slice(0, 7);
   await nvFeriadosDoAno(Y);
   nvCalendario(); nvListaFeriados();
@@ -508,7 +511,7 @@ function nvCalendario() {
     const iso = `${nv.mes}-${String(d).padStart(2, '0')}`;
     const vaga = nv.diasVaga.has(iso);
     const cls = ['aa-dia', iso === hoje && 'is-hoje', iso < hoje && 'is-passado', vaga && 'is-vaga', fer[iso] && 'is-feriado', nv.dia === iso && 'is-sel'].filter(Boolean).join(' ');
-    const titulo = [fer[iso]?.nome, vaga ? 'com vaga' : ''].filter(Boolean).join(' · ');
+    const titulo = [iso === hoje ? 'hoje' : '', fer[iso]?.nome, vaga ? 'com vaga' : ''].filter(Boolean).join(' · ');
     html += `<button type="button" class="${cls}" data-dia="${iso}"${vaga ? '' : ' disabled'} aria-label="${d} de ${MESES[M - 1]}${titulo ? `, ${esc(titulo)}` : ''}"${
       titulo ? ` title="${esc(titulo)}"` : ''}${nv.dia === iso ? ' aria-pressed="true"' : ''}>${d}</button>`;
   }
@@ -532,10 +535,10 @@ function nvAvisos(resultados) {
     const cov = r.cobertura;
     const itens = [
       ...r.bloqueios.map((b) => `<div class="notice err"><b>${esc(b.codigo)}</b> — ${esc(b.mensagem)}</div>`),
-      `<div class="notice ${cov.tipo_pagamento === 'particular' ? 'info' : cov.coberto ? 'ok' : 'warn'}"><b>${cov.tipo_pagamento === 'particular' ? 'Particular' : esc(cov.convenio?.nome) + (cov.plano ? ' · ' + esc(cov.plano.nome) : '')}</b>
-        · ${cov.coberto ? 'coberto' : 'NÃO coberto'} · status inicial: ${badge(cov.status_financeiro_inicial)} · previsto R$ ${esc(cov.valor_previsto)}</div>`,
+      `<div class="notice ${cov.tipo_pagamento === 'particular' ? 'info' : cov.coberto ? 'ok' : 'warn'}"><b>${cov.tipo_pagamento === 'particular' ? esc(nvPlano(cov)) : esc(cov.convenio?.nome) + (cov.plano ? ' · ' + esc(cov.plano.nome) : '')}</b>
+        ${cov.tipo_pagamento === 'particular' ? '' : `· ${cov.coberto ? 'coberto' : 'NÃO coberto'} `}· status inicial: ${badge(cov.status_financeiro_inicial)} · previsto ${nvReais(cov.valor_previsto)}</div>`,
       ...cov.avisos.map((x) => `<div class="notice warn">${esc(x)}</div>`),
-      r.estoque.status !== 'ok' || r.estoque.alertas.length ? `<div class="notice ${r.estoque.status === 'alerta' ? 'warn' : r.estoque.status === 'insuficiente' ? 'err' : 'ok'}">Estoque: ${badge(r.estoque.status)} ${r.estoque.alertas.map(esc).join(' · ')}</div>` : '',
+      (r.estoque.status !== 'ok' && r.estoque.status !== 'nao_aplicavel') || r.estoque.alertas.length ? `<div class="notice ${r.estoque.status === 'alerta' ? 'warn' : r.estoque.status === 'insuficiente' ? 'err' : 'ok'}">Estoque: ${badge(r.estoque.status)} ${r.estoque.alertas.map(esc).join(' · ')}</div>` : '',
       r.validacao_farmaceutica && r.validacao_farmaceutica !== 'nao_aplicavel' ? '<div class="notice info">Exige validação farmacêutica antes da infusão</div>' : '',
       r.preparo ? `<details><summary>Preparo: ${esc(r.preparo.titulo)}</summary><pre class="wa">${esc(r.preparo.texto_whatsapp)}</pre></details>` : '',
       r.sugestao ? `<div class="notice warn">${esc(r.sugestao)}</div>` : '',
@@ -677,7 +680,17 @@ function nvHorarios() {
   box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
 }
 
-$('#searchForm').onsubmit = run(async (ev) => { ev.preventDefault(); await nvBuscar(); });
+$('#searchForm').onsubmit = run(async (ev) => {
+  ev.preventDefault();
+  // CPF (ou nome) digitado no campo Paciente sem escolher: procura antes, para a busca já sair com o convênio e os conflitos dele.
+  if (!state.patient && $('#nvPacBusca').value.trim()) {
+    nvSemResultado(false);   // a busca abaixo já roda com o paciente; evita a repetição de selectPatient
+    const n = await nvPacProcurar();
+    if (n === 0) throw new Error('Nenhum paciente com esse CPF, nome ou telefone. Apague o campo Paciente para buscar sem paciente.');
+    if (n > 1) throw new Error('Escolha o paciente na lista, embaixo do campo Paciente');
+  }
+  await nvBuscar();
+});
 $('#nvMesAnt').onclick = run(async () => { await nvIrMes(nvMesMais(-1)); if (nv.busca) await nvBuscar(); });
 $('#nvMesProx').onclick = run(async () => { await nvIrMes(nvMesMais(1)); if (nv.busca) await nvBuscar(); });
 $('#nvInicio').onclick = () => irPara({ tab: 'inicio' });
@@ -973,18 +986,24 @@ function selectPatient(p) {
   $('#nvPacTroca').onclick = () => { selectPatient(null); $('#nvPacBusca').focus(); };
 }
 
-$('#nvPacBusca').onkeydown = run(async (ev) => {
-  if (ev.key !== 'Enter') return;
-  ev.preventDefault();
+/** Procura o paciente digitado no campo Paciente. Com um só resultado, já seleciona; senão mostra a lista para escolher. */
+async function nvPacProcurar() {
   const term = $('#nvPacBusca').value.trim();
-  if (term.length < 2) return;
+  if (term.length < 2) return 0;
   const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(term)}`);
+  if (pacientes.length === 1) { selectPatient(pacientes[0]); return 1; }
   $('#nvPacRes').innerHTML = pacientes.map((p, i) => `<button type="button" class="pick" data-i="${i}">${patientCard(p)}</button>`).join('') +
     (isFront() ? `<button type="button" class="link" id="nvPacNovo">+ Cadastrar novo paciente</button>` : '') +
     (pacientes.length ? '' : '<p class="muted">Ninguém encontrado.</p>');
   $('#nvPacRes').querySelectorAll('.pick').forEach((b) => b.onclick = () => selectPatient(pacientes[b.dataset.i]));
   if ($('#nvPacNovo')) $('#nvPacNovo').onclick = run(async () => { const s = await patientForm(); if (s) selectPatient(s); });
-});
+  return pacientes.length;
+}
+$('#nvPacBusca').onkeydown = (ev) => {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault();   // não envia o formulário de busca de horários
+  run(nvPacProcurar)();
+};
 
 // ------------------------------------------------------------------ estoque / financeiro / fila / auditoria / webhooks
 const table = (cols, rows) => `<table><thead><tr>${cols.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${
