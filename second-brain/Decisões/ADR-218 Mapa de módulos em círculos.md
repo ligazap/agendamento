@@ -1,0 +1,30 @@
+---
+tipo: decisao
+status: aceita
+data: 2026-12-16
+projeto: "[[LigaSystem]]"
+tags: [adr, ui]
+---
+# ADR-218: Mapa de módulos em círculos
+
+## Contexto
+A tela inicial era um menu radial escuro ([[ADR-009 Menu radial Liga System]]) que só mostrava o nome das 10 áreas:
+os submódulos apareciam depois de clicar na área, num painel lateral. O hospital pediu uma tela inicial no estilo dos
+mapas de módulos de sistemas hospitalares, com tudo à vista e fácil para a recepção, o faturamento e a gestão.
+
+## Decisão
+- A aba `inicio` passa a ser um **mapa claro**: o logo do Liga System no centro e as 10 áreas em círculos azuis ao redor,
+  sobre pétalas azul-claras. Cada círculo tem uma faixa com o nome da área e a lista dos seus submódulos.
+- **Um clique** num submódulo integrado abre a tela (mesmo `navigate(ir)` de antes). Em breve ou restrito ao papel abre
+  um painel (`<dialog>`) com a descrição, o motivo e os outros módulos da área.
+- A busca (sem acento) acende os submódulos encontrados e apaga as áreas sem resultado; Enter abre o primeiro.
+- Recepção, Farmácia e Faturamento ganham o botão "Destacar áreas …", que apaga as áreas que o papel menos usa.
+  É só visual: permissões continuam no `role` de `modules.js` e nas rotas da API.
+- Continua vanilla, sem fonte, imagem ou biblioteca externa (CSP `font-src 'self'`), nos mesmos três arquivos e com a
+  mesma assinatura `initHub(root, { navigate, getRole })`. Abaixo de 760 px de largura o mapa vira cartões em grade;
+  `prefers-reduced-motion` desliga a animação. Geometria em `%` e `cqw` (container query), sem cálculo no redimensionamento.
+
+## Consequências
+- Ligar ou incluir submódulo continua sendo só editar `public/modules.js`; áreas novas entram no fim da ordem do mapa.
+- Nomes longos são encurtados no círculo (sem parênteses); o nome inteiro fica no `title` e no painel.
+- Áreas com mais de 10 submódulos ficarão apertadas no círculo; nesse caso, dividir a área ou mostrar "+N" no fim.

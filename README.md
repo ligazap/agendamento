@@ -87,7 +87,7 @@ src/services/                     availability, appointments, inventory, financi
 src/routes/api.ts                 /api/v1 (bot + backoffice)
 src/worker.ts                     webhooks (retry/backoff, HMAC) + lembretes D-2/D-1
 public/                           Web UI (index.html, app.js, style.css)
-public/modules.js, hub.js, hub.css  menu radial Liga System (tela inicial)
+public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
@@ -100,11 +100,12 @@ scripts/                          db-reset, mock do WhatsApp, e2e
 
 Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, `faturamento` ou `admin`.
 
-- **Liga System (tela inicial):** menu radial com os 10 macro-módulos de gestão hospitalar (Assistencial, SADT, Hotelaria,
-  Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Atendimento). Passe o mouse para ver o resumo
-  no centro, clique para abrir os submódulos e use a busca (sem acento) para achar qualquer função. Submódulos
-  **integrados** abrem a tela certa, já filtrada (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); os demais aparecem
-  como **em breve**. No celular, o menu vira grade. Para incluir ou ligar um submódulo, edite só `public/modules.js`.
+- **Liga System (tela inicial):** mapa com o logo no centro e os 10 macro-módulos de gestão hospitalar em círculos ao redor
+  (SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial, Atendimento e Assistencial),
+  cada um com a lista dos seus submódulos à vista. Um clique num submódulo **integrado** abre a tela certa, já filtrada
+  (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); **em breve** e restritos
+  abrem um painel com o motivo. A busca (sem acento) acende o que foi encontrado, e Recepção, Farmácia e Faturamento podem
+  destacar as áreas que mais usam. No celular, os círculos viram cartões. Para incluir ou ligar um submódulo, edite só `public/modules.js`. Ver ADR-218.
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
 - **Novo agendamento:** escolhe o paciente, busca horários já checando cobertura, carteirinha, estoque e preparo, e agenda. Encaixe usa o fuso do hospital.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta
