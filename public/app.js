@@ -207,7 +207,7 @@ async function boot() {
   document.querySelectorAll('[data-apac-fat]').forEach((el) => { el.hidden = !isFat(); });
   document.querySelectorAll('[data-admin]').forEach((el) => { el.hidden = state.me.papel !== 'admin'; });
   document.querySelectorAll('[data-compras]').forEach((el) => { el.hidden = !['farmacia', 'admin'].includes(state.me.papel); });
-  $('#agDate').value = today(); $('#nvIni').value = addDays(today(), 1); $('#nvFim').value = addDays(today(), 14);
+  $('#agDate').value = today();
   $('#ccDate').value = today(); $('#ltDate').value = today();
   $('#apComp').value = today().slice(0, 7);
   $('#ldDe').value = addDays(today(), -30); $('#ldAte').value = today();
@@ -215,7 +215,7 @@ async function boot() {
   $('#blDe').value = today(); $('#blAte').value = addDays(today(), 90);
   $('#kpiDe').value = addDays(today(), -30); $('#kpiAte').value = addDays(today(), 30);
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
-  fillNewForm(); restaurarCampos();
+  fillNewForm(); restaurarCampos(); nvRefazListas();
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? ''}"]`);
   if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
@@ -378,21 +378,41 @@ function showAppointment(a) {
 // ------------------------------------------------------------------ novo agendamento
 function fillNewForm() {
   const c = state.catalog;
+  const esps = c.especialidades ?? [];
+  $('#nvEsp').innerHTML = '<option value="">Selecione a especialidade</option>' +
+    esps.map((e) => `<option value="${esc(e.codigo)}">${esc(e.nome)}</option>`).join('');
+  const manter = (sel, ids) => { const atual = sel.value; return () => { if (ids().includes(atual)) sel.value = atual; }; };
   const fillProcs = () => {
-    const t = $('#nvTipo').value;
-    $('#nvProc').innerHTML = c.procedimentos.filter((p) => p.tipo === t)
-      .map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+    const t = $('#nvTipo').value, e = $('#nvEsp').value;
+    const lista = c.procedimentos.filter((p) => p.tipo === t && (!e || p.especialidade === e));
+    const volta = manter($('#nvProc'), () => lista.map((p) => p.id));
+    $('#nvProc').innerHTML = `<option value="">${e ? 'Todos da especialidade' : 'Selecione o procedimento'}</option>` +
+      lista.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+    volta();
     $('#nvProtoWrap').hidden = t !== 'medicacao';
     fillProtos();
   };
   const fillProtos = () => {
     const proc = c.procedimentos.find((p) => p.id === $('#nvProc').value);
-    $('#nvProto').innerHTML = c.protocolos_terapeuticos.filter((x) => x.procedimento === proc?.codigo)
-      .map((x) => `<option value="${x.codigo}">${esc(x.codigo)} — ${esc(x.nome)} (${x.duracao_minutos} min)</option>`).join('');
+    const e = $('#nvEsp').value;
+    const codigos = proc ? [proc.codigo] : c.procedimentos.filter((p) => p.tipo === 'medicacao' && (!e || p.especialidade === e)).map((p) => p.codigo);
+    const lista = c.protocolos_terapeuticos.filter((x) => codigos.includes(x.procedimento));
+    const volta = manter($('#nvProto'), () => lista.map((x) => x.codigo));
+    $('#nvProto').innerHTML = lista.map((x) => `<option value="${x.codigo}">${esc(x.codigo)} — ${esc(x.nome)} (${x.duracao_minutos} min)</option>`).join('');
+    volta();
+  };
+  const fillProfs = () => {
+    const e = $('#nvEsp').value;
+    const lista = c.profissionais.filter((p) => !e || p.especialidade === e);
+    const volta = manter($('#nvProf'), () => lista.map((p) => p.id));
+    $('#nvProf').innerHTML = '<option value="">Todos os prestadores</option>' + lista.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+    volta();
   };
   $('#nvTipo').onchange = () => { fillProcs(); fillEncSalas(); };
+  $('#nvEsp').onchange = () => { fillProcs(); fillProfs(); fillEncSalas(); };
   $('#nvProc').onchange = () => { fillProtos(); fillEncSalas(); };
-  fillProcs(); fillEncSalas();
+  fillProcs(); fillProfs(); fillEncSalas();
+  nvRefazListas = () => { fillProcs(); fillProfs(); fillEncSalas(); };
   $('#nvConv').innerHTML = '<option value="">(do cadastro)</option>' + c.convenios.map((i) => `<option value="${i.id}">${esc(i.nome)}</option>`).join('');
   $('#nvConv').onchange = () => {
     const ins = c.convenios.find((i) => i.id === $('#nvConv').value);
@@ -400,7 +420,10 @@ function fillNewForm() {
   };
   $('#encProf').innerHTML = '<option value="">(nenhum)</option>' +
     c.profissionais.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+  nvIrMes(today().slice(0, 7)).catch(() => {});
 }
+/** Depois de devolver os filtros salvos: as listas de procedimento e prestador seguem a especialidade restaurada. */
+let nvRefazListas = () => {};
 
 /** Encaixe: só as salas do tipo que o procedimento escolhido exige. */
 function fillEncSalas() {
@@ -425,41 +448,250 @@ function patientRef() {
   return { id: state.patient.id };
 }
 
-$('#searchForm').onsubmit = run(async (ev) => {
-  ev.preventDefault();
+// ------------------------------------------------------------------ agendamento ambulatorial (ADR-221)
+// Fluxo: filtros no topo → Buscar → agendas com vaga (especialidade, prestador, serviço, plano) → dias com vaga no
+// calendário do mês → horários do dia → agendar. Usa só GET /availability, com as regras de sempre (cobertura, estoque...).
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], feriados: {}, seq: 0 };
+const nvDiaDe = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz });
+const nvMesNome = () => { const [Y, M] = nv.mes.split('-').map(Number); return `${MESES[M - 1]} de ${Y}`; };
+const nvPrestador = (s) => s.profissional?.nome ?? s.local.equipamento ?? s.local.sala;
+const nvPlano = (cov) => (cov.tipo_pagamento === 'particular' ? 'Particular' : [cov.convenio?.nome, cov.plano?.nome].filter(Boolean).join(' · ') || 'Convênio');
+const nvEspNome = (procId) => {
+  const cod = state.catalog.procedimentos.find((p) => p.id === procId)?.especialidade;
+  return (state.catalog.especialidades ?? []).find((e) => e.codigo === cod)?.nome ?? '—';
+};
+const nvSemana = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+
+/** Parâmetros da busca a partir do formulário; `extra` troca (ou apaga, com null) parâmetros. */
+function nvParams(extra = {}) {
   const f = new FormData($('#searchForm'));
   const qs = new URLSearchParams();
   for (const [k, v] of f.entries()) if (v && !(k === 'protocolo' && f.get('tipo') !== 'medicacao')) qs.set(k, v);
   if (state.patient) qs.set('paciente_id', state.patient.id);
-  qs.set('limite', '40');
-  const data = await api('GET', `/availability?${qs}`);
-  $('#searchResult').innerHTML = data.resultados.map((r, i) => {
+  for (const [k, v] of Object.entries(extra)) if (v == null || v === '') qs.delete(k); else qs.set(k, String(v));
+  return qs;
+}
+
+async function nvFeriadosDoAno(ano) {
+  if (!nv.feriados[ano]) {
+    try { nv.feriados[ano] = (await api('GET', `/holidays?ano=${ano}`)).feriados; } catch { nv.feriados[ano] = []; }
+  }
+  return nv.feriados[ano];
+}
+
+/** Mês do calendário: define o período da busca (de hoje, ou do dia 1, até o fim do mês). */
+async function nvIrMes(ym) {
+  const hoje = today();
+  if (ym < hoje.slice(0, 7)) ym = hoje.slice(0, 7);
+  nv.mes = ym;
+  const [Y, M] = ym.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+  $('#nvIni').value = `${ym}-01` < hoje ? hoje : `${ym}-01`;
+  $('#nvFim').value = `${ym}-${String(ultimo).padStart(2, '0')}`;
+  $('#nvMes').textContent = nvMesNome();
+  $('#nvMesAnt').disabled = ym <= hoje.slice(0, 7);
+  await nvFeriadosDoAno(Y);
+  nvCalendario(); nvListaFeriados();
+}
+const nvMesMais = (n) => { const [Y, M] = nv.mes.split('-').map(Number); const d = new Date(Date.UTC(Y, M - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+
+function nvCalendario() {
+  if (!nv.mes) return;
+  const [Y, M] = nv.mes.split('-').map(Number);
+  const vazios = new Date(Date.UTC(Y, M - 1, 1)).getUTCDay();
+  const ultimo = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+  const hoje = today();
+  const fer = Object.fromEntries((nv.feriados[Y] ?? []).map((f) => [f.data, f]));
+  let html = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d) => `<span class="aa-sem" aria-hidden="true">${d}</span>`).join('') + '<span></span>'.repeat(vazios);
+  for (let d = 1; d <= ultimo; d++) {
+    const iso = `${nv.mes}-${String(d).padStart(2, '0')}`;
+    const vaga = nv.diasVaga.has(iso);
+    const cls = ['aa-dia', iso === hoje && 'is-hoje', iso < hoje && 'is-passado', vaga && 'is-vaga', fer[iso] && 'is-feriado', nv.dia === iso && 'is-sel'].filter(Boolean).join(' ');
+    const titulo = [fer[iso]?.nome, vaga ? 'com vaga' : ''].filter(Boolean).join(' · ');
+    html += `<button type="button" class="${cls}" data-dia="${iso}"${vaga ? '' : ' disabled'} aria-label="${d} de ${MESES[M - 1]}${titulo ? `, ${esc(titulo)}` : ''}"${
+      titulo ? ` title="${esc(titulo)}"` : ''}${nv.dia === iso ? ' aria-pressed="true"' : ''}>${d}</button>`;
+  }
+  $('#nvCal').innerHTML = html;
+  $('#nvCal').querySelectorAll('button.is-vaga').forEach((b) => b.onclick = run(() => nvEscolherDia(b.dataset.dia)));
+}
+
+function nvListaFeriados() {
+  const [Y] = nv.mes.split('-').map(Number);
+  const lista = (nv.feriados[Y] ?? []);
+  const doMes = lista.filter((f) => f.data.startsWith(nv.mes));
+  const proximos = doMes.length ? doMes : lista.filter((f) => f.data > `${nv.mes}-31`).slice(0, 3);
+  $('#nvFeriados').innerHTML = (doMes.length ? '' : `<p class="muted small">Nenhum feriado nacional em ${nvMesNome()}.${proximos.length ? ' Próximos:' : ''}</p>`) +
+    (proximos.length ? `<ul class="aa-feriados">${proximos.map((f) => `<li><b>${diaBR(f.data)}</b> · ${esc(f.dia_semana)} · ${esc(f.nome)}${
+      f.tipo === 'facultativo' ? ' <span class="sub">(ponto facultativo)</span>' : ''}${f.ja_bloqueado ? ' <span class="sub">· agenda bloqueada</span>' : ''}</li>`).join('')}</ul>` : '');
+}
+
+/** Avisos da busca (cobertura, estoque, preparo, regras da agenda): na aba Avisos, ao lado do calendário. */
+function nvAvisos(resultados) {
+  const blocos = resultados.map((r) => {
     const cov = r.cobertura;
-    return `<h2>${esc(r.procedimento.nome)}${r.protocolo ? ` — ${esc(r.protocolo.codigo)}` : ''}</h2>
-      <p class="muted">Ocupação do recurso: ${r.duracao_minutos} min ${data.paciente_identificado ? '· paciente identificado' : '· paciente não identificado (sem checagem de conflito/carteirinha)'}</p>
-      ${r.bloqueios.map((b) => `<div class="notice err"><b>${esc(b.codigo)}</b> — ${esc(b.mensagem)}</div>`).join('')}
-      <div class="notice ${cov.tipo_pagamento === 'particular' ? 'info' : 'ok'}">
-        <b>${cov.tipo_pagamento === 'particular' ? 'Particular' : esc(cov.convenio?.nome) + (cov.plano ? ' · ' + esc(cov.plano.nome) : '')}</b>
-        · ${cov.coberto ? 'coberto' : 'NÃO coberto'} · status inicial: ${badge(cov.status_financeiro_inicial)} · previsto R$ ${esc(cov.valor_previsto)}</div>
-      ${cov.avisos.map((x) => `<div class="notice warn">${esc(x)}</div>`).join('')}
-      <div class="notice ${r.estoque.status === 'alerta' ? 'warn' : r.estoque.status === 'insuficiente' ? 'err' : 'ok'}">Estoque: ${badge(r.estoque.status)} ${r.estoque.alertas.map(esc).join(' · ')}</div>
-      ${r.validacao_farmaceutica !== 'nao_aplicavel' ? '<div class="notice info">Exige validação farmacêutica antes da infusão</div>' : ''}
-      ${r.preparo ? `<details><summary>Preparo: ${esc(r.preparo.titulo)}</summary><pre class="wa">${esc(r.preparo.texto_whatsapp)}</pre></details>` : ''}
-      ${r.sugestao ? `<div class="notice warn">${esc(r.sugestao)}</div>` : ''}
-      ${r.politica_faltas?.bloqueado ? `<div class="notice warn">Paciente com ${r.politica_faltas.faltas} falta(s) em ${r.politica_faltas.dias} dias: bloqueado para o bot e o portal (a recepção marca normalmente).</div>` : ''}
-      ${(r.intervalos ?? []).map((j) => `<div class="notice ${j.modo === 'bloquear' ? 'err' : 'warn'}">Intervalo mínimo: ${esc(j.outro.procedimento)} (${esc(j.outro.protocolo)}) em ${cyQuando(j.outro.inicio)}: evite de ${cyQuando(j.evitar_de)} a ${cyQuando(j.evitar_ate)} · ${esc(j.motivo)}</div>`).join('')}
-      ${(r.pre_requisitos ?? []).map((x) => `<div class="notice ${x.atendido ? 'ok' : x.regra.modo === 'bloquear' ? 'err' : 'warn'}">Pré-requisito: ${esc(x.exige.nome)} nos ${x.regra.dias} dia(s) anteriores · ${x.atendido ? `${esc(x.por.protocolo)} (${esc(x.por.status)})` : x.regra.modo === 'bloquear' ? 'pendente: só com dispensa justificada' : 'pendente'}</div>`).join('')}
-      ${r.janela ? `<div class="notice info">Janela de agendamento: ${r.janela.antecedencia_min_horas ? `pelo menos ${r.janela.antecedencia_min_horas} h de antecedência` : ''}${r.janela.antecedencia_min_horas && r.janela.ate ? ' · ' : ''}${r.janela.ate ? `até ${diaBR(r.janela.ate)}` : ''}</div>` : ''}
-      ${r.acessibilidade ? `<div class="notice info"><b>Acessibilidade:</b> ${r.acessibilidade.necessidades.map((n) => esc(n.nome)).join(', ')}${r.acessibilidade.observacoes ? ` · ${esc(r.acessibilidade.observacoes)}` : ''}</div>` : ''}
-      ${(r.avisos_agenda ?? []).map((a) => `<div class="notice warn">📌 ${esc(a.texto)}${a.publico ? '' : ' <span class="sub">(interno)</span>'}</div>`).join('')}
-      ${r.retorno ? `<div class="notice ok">Retorno sem cobrança até <b>${diaBR(r.retorno.sem_cobranca_ate)}</b> (consulta ${esc(r.retorno.consulta_de_origem)}, prazo de ${r.retorno.prazo_dias} dias): agende como <b>Retorno</b>${r.retorno.profissional_id ? ', com o mesmo profissional' : ''}.</div>` : ''}
-      ${r.preferencias ? `<div class="notice info">Preferências do paciente primeiro (★): ${r.preferencias.dias_semana.length ? r.preferencias.dias_semana.map((d) => ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d]).join(', ') : 'qualquer dia'} · ${r.preferencias.turno === 'qualquer' ? 'qualquer turno' : r.preferencias.turno === 'manha' ? 'manhã' : 'tarde'}${r.preferencias.profissional_id ? ' · profissional preferido' : ''}</div>` : ''}
-      <div class="slots">${r.slots.map((s, j) => `<button class="slot" data-r="${i}" data-s="${j}">
-        <b>${s.preferido ? '★ ' : ''}${esc(s.inicio_local)}</b><small>${esc(s.dia_semana)}</small><br>
-        <small>${esc(s.profissional?.nome ?? s.local.equipamento ?? s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}</small>
-        ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('')}</div>`;
-  }).join('<hr>');
-  document.querySelectorAll('.slot').forEach((b) => b.onclick = () => book(data.resultados[b.dataset.r], data.resultados[b.dataset.r].slots[b.dataset.s]));
+    const itens = [
+      ...r.bloqueios.map((b) => `<div class="notice err"><b>${esc(b.codigo)}</b> — ${esc(b.mensagem)}</div>`),
+      `<div class="notice ${cov.tipo_pagamento === 'particular' ? 'info' : cov.coberto ? 'ok' : 'warn'}"><b>${cov.tipo_pagamento === 'particular' ? 'Particular' : esc(cov.convenio?.nome) + (cov.plano ? ' · ' + esc(cov.plano.nome) : '')}</b>
+        · ${cov.coberto ? 'coberto' : 'NÃO coberto'} · status inicial: ${badge(cov.status_financeiro_inicial)} · previsto R$ ${esc(cov.valor_previsto)}</div>`,
+      ...cov.avisos.map((x) => `<div class="notice warn">${esc(x)}</div>`),
+      r.estoque.status !== 'ok' || r.estoque.alertas.length ? `<div class="notice ${r.estoque.status === 'alerta' ? 'warn' : r.estoque.status === 'insuficiente' ? 'err' : 'ok'}">Estoque: ${badge(r.estoque.status)} ${r.estoque.alertas.map(esc).join(' · ')}</div>` : '',
+      r.validacao_farmaceutica && r.validacao_farmaceutica !== 'nao_aplicavel' ? '<div class="notice info">Exige validação farmacêutica antes da infusão</div>' : '',
+      r.preparo ? `<details><summary>Preparo: ${esc(r.preparo.titulo)}</summary><pre class="wa">${esc(r.preparo.texto_whatsapp)}</pre></details>` : '',
+      r.sugestao ? `<div class="notice warn">${esc(r.sugestao)}</div>` : '',
+      r.politica_faltas?.bloqueado ? `<div class="notice warn">Paciente com ${r.politica_faltas.faltas} falta(s) em ${r.politica_faltas.dias} dias: bloqueado para o bot e o portal (a recepção marca normalmente).</div>` : '',
+      ...(r.intervalos ?? []).map((j) => `<div class="notice ${j.modo === 'bloquear' ? 'err' : 'warn'}">Intervalo mínimo: ${esc(j.outro.procedimento)} (${esc(j.outro.protocolo)}) em ${cyQuando(j.outro.inicio)}: evite de ${cyQuando(j.evitar_de)} a ${cyQuando(j.evitar_ate)} · ${esc(j.motivo)}</div>`),
+      ...(r.pre_requisitos ?? []).map((x) => `<div class="notice ${x.atendido ? 'ok' : x.regra.modo === 'bloquear' ? 'err' : 'warn'}">Pré-requisito: ${esc(x.exige.nome)} nos ${x.regra.dias} dia(s) anteriores · ${x.atendido ? `${esc(x.por.protocolo)} (${esc(x.por.status)})` : x.regra.modo === 'bloquear' ? 'pendente: só com dispensa justificada' : 'pendente'}</div>`),
+      r.janela ? `<div class="notice info">Janela de agendamento: ${r.janela.antecedencia_min_horas ? `pelo menos ${r.janela.antecedencia_min_horas} h de antecedência` : ''}${r.janela.antecedencia_min_horas && r.janela.ate ? ' · ' : ''}${r.janela.ate ? `até ${diaBR(r.janela.ate)}` : ''}</div>` : '',
+      r.acessibilidade ? `<div class="notice info"><b>Acessibilidade:</b> ${r.acessibilidade.necessidades.map((n) => esc(n.nome)).join(', ')}${r.acessibilidade.observacoes ? ` · ${esc(r.acessibilidade.observacoes)}` : ''}</div>` : '',
+      ...(r.avisos_agenda ?? []).map((a) => `<div class="notice warn">📌 ${esc(a.texto)}${a.publico ? '' : ' <span class="sub">(interno)</span>'}</div>`),
+      r.retorno ? `<div class="notice ok">Retorno sem cobrança até <b>${diaBR(r.retorno.sem_cobranca_ate)}</b> (consulta ${esc(r.retorno.consulta_de_origem)}, prazo de ${r.retorno.prazo_dias} dias): agende como <b>Retorno</b>${r.retorno.profissional_id ? ', com o mesmo profissional' : ''}.</div>` : '',
+      r.preferencias ? `<div class="notice info">Preferências do paciente primeiro (★): ${r.preferencias.dias_semana.length ? r.preferencias.dias_semana.map((d) => ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d]).join(', ') : 'qualquer dia'} · ${r.preferencias.turno === 'qualquer' ? 'qualquer turno' : r.preferencias.turno === 'manha' ? 'manhã' : 'tarde'}${r.preferencias.profissional_id ? ' · profissional preferido' : ''}</div>` : '',
+    ].filter(Boolean);
+    return { n: itens.length, html: `<h4>${esc(r.procedimento.nome)}${r.protocolo ? ` — ${esc(r.protocolo.codigo)}` : ''}</h4>
+      <p class="sub">Ocupa ${r.duracao_minutos} min · ${state.patient ? 'paciente identificado' : 'sem paciente: sem checagem de conflito e carteirinha'}</p>${itens.join('')}` };
+  });
+  $('#nvAvisos').innerHTML = blocos.map((b) => b.html).join('<hr>') || '<p class="muted small">Sem avisos.</p>';
+  const alertas = $('#nvAvisos').querySelectorAll('.notice.err, .notice.warn').length;
+  $('#nvAvisosN').hidden = !alertas; $('#nvAvisosN').textContent = alertas;
+}
+
+/** Volta a tela ao estado sem resultado (com uma mensagem opcional no lugar da lista). */
+function nvSemResultado(msg) {
+  nv.seq++;
+  Object.assign(nv, { busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [] });
+  nvCalendario();
+  if (msg !== false) $('#searchResult').innerHTML = `<div class="aa-dica">${esc(msg ?? 'Selecione uma especialidade (ou um procedimento) e clique em Buscar para ver as agendas disponíveis.')}</div>`;
+}
+
+async function nvBuscar() {
+  const f = new FormData($('#searchForm'));
+  if (!f.get('especialidade') && !f.get('procedimento_id') && !(f.get('tipo') === 'medicacao' && f.get('protocolo')))
+    throw new Error('Selecione a especialidade (ou o procedimento) e clique em Buscar');
+  nvSemResultado('Buscando agendas…');
+  const seq = nv.seq;
+  let data;
+  try { data = await api('GET', `/availability?${nvParams({ limite: 100, max_por_dia: 12 })}`); } catch (e) { nvSemResultado(); throw e; }
+  if (seq !== nv.seq) return;
+  const mapa = new Map();
+  data.resultados.forEach((r) => r.slots.forEach((s) => {
+    const prest = nvPrestador(s);
+    const k = `${r.procedimento.id}|${s.profissional?.id ?? 'local:' + prest}`;
+    if (!mapa.has(k)) mapa.set(k, { k, procId: r.procedimento.id, profId: s.profissional?.id ?? null, esp: nvEspNome(r.procedimento.id), prest,
+      serv: r.procedimento.nome + (r.protocolo ? ` (${r.protocolo.codigo})` : ''), plano: nvPlano(r.cobertura),
+      naoCoberto: r.cobertura.tipo_pagamento !== 'particular' && !r.cobertura.coberto, proxima: s.inicio });
+  }));
+  nv.busca = data;
+  nv.agendas = [...mapa.values()].sort((a, b) => a.esp.localeCompare(b.esp) || a.prest.localeCompare(b.prest) || a.serv.localeCompare(b.serv));
+  nvAvisos(data.resultados);
+  nvTabela();
+  if (nv.agendas.length === 1) await nvEscolherAgenda(nv.agendas[0].k);
+}
+
+function nvTabela() {
+  const out = $('#searchResult');
+  if (!nv.busca) return;
+  if (!nv.agendas.length) {
+    out.innerHTML = `<div class="aa-dica aa-vazio">Nenhuma agenda com vaga em ${esc(nvMesNome())} para esses filtros. Veja a aba Avisos ou tente o próximo mês (›).</div>`;
+    return;
+  }
+  const cols = [['esp', 'Especialidade'], ['prest', 'Prestador'], ['serv', 'Serviço'], ['plano', 'Plano']];
+  const linhas = nv.agendas.filter((a) => cols.every(([k]) => !nv.filtros[k] || a[k] === nv.filtros[k]));
+  const th = ([k, rot]) => {
+    const vals = [...new Set(nv.agendas.map((a) => a[k]))].sort((x, y) => x.localeCompare(y));
+    return `<th><span>${rot}</span><select data-aa-f="${k}" aria-label="Filtrar ${rot.toLowerCase()}"><option value="">TODOS</option>${
+      vals.map((v) => `<option value="${esc(v)}"${nv.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></th>`;
+  };
+  out.innerHTML = `<div class="aa-res-topo"><b>${linhas.length} agenda(s) com vaga</b><span class="sub">de ${diaBR($('#nvIni').value)} a ${diaBR($('#nvFim').value)} · escolha uma linha para ver os dias e os horários</span></div>
+    <div class="aa-tabela"><table><thead><tr>${cols.map(th).join('')}<th><span>Próxima vaga</span></th></tr></thead><tbody>${
+      linhas.map((a) => `<tr class="aa-ag${nv.agenda?.k === a.k ? ' is-sel' : ''}" data-aa-ag="${esc(a.k)}" tabindex="0">
+        <td>${esc(a.esp)}</td><td>${esc(a.prest)}</td><td>${esc(a.serv)}</td>
+        <td>${esc(a.plano)}${a.naoCoberto ? ' <span class="aa-alerta">não coberto</span>' : ''}</td>
+        <td>${diaBR(nvDiaDe(a.proxima))} ${hhmm(a.proxima)}</td></tr>`).join('') ||
+      '<tr><td colspan="5" class="muted">Nenhuma agenda com esses filtros.</td></tr>'}</tbody></table></div>
+    <div id="nvHorarios" class="aa-horarios"></div>`;
+  out.querySelectorAll('[data-aa-f]').forEach((s) => s.onchange = () => { nv.filtros[s.dataset.aaF] = s.value; nvTabela(); });
+  out.querySelectorAll('[data-aa-ag]').forEach((tr) => {
+    const ir = run(() => nvEscolherAgenda(tr.dataset.aaAg));
+    tr.onclick = ir;
+    tr.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ir(); } };
+  });
+  nvHorarios();
+}
+
+/** Agenda escolhida: marca no calendário os dias do mês com vaga dela e abre o primeiro. */
+async function nvEscolherAgenda(k) {
+  const ag = nv.agendas.find((a) => a.k === k);
+  if (!ag) return;
+  const seq = ++nv.seq;
+  Object.assign(nv, { agenda: ag, dia: '', diasVaga: new Set(), diaRes: null, diaSlots: [] });
+  nvTabela(); nvCalendario();
+  $('#nvHorarios').innerHTML = '<p class="muted">Procurando os dias com vaga…</p>';
+  let data;
+  try { data = await api('GET', `/availability?${nvParams({ procedimento_id: ag.procId, profissional_id: ag.profId, especialidade: null, limite: 100, max_por_dia: 3 })}`); }
+  catch (e) { if (seq === nv.seq) $('#nvHorarios').innerHTML = ''; throw e; }
+  if (seq !== nv.seq) return;
+  const r = data.resultados[0];
+  for (const s of r?.slots ?? []) if (ag.profId || nvPrestador(s) === ag.prest) nv.diasVaga.add(nvDiaDe(s.inicio));
+  if (r) nvAvisos([r]);
+  nvCalendario();
+  const primeiro = [...nv.diasVaga].sort()[0];
+  if (primeiro) await nvEscolherDia(primeiro); else nvHorarios();
+}
+
+async function nvEscolherDia(d) {
+  const ag = nv.agenda;
+  if (!ag) return;
+  const seq = ++nv.seq;
+  nv.dia = d; nv.diaRes = null; nv.diaSlots = [];
+  nvCalendario();
+  if ($('#nvHorarios')) $('#nvHorarios').innerHTML = '<p class="muted">Carregando os horários…</p>';
+  const data = await api('GET', `/availability?${nvParams({ procedimento_id: ag.procId, profissional_id: ag.profId, especialidade: null,
+    data_inicio: d, data_fim: d, limite: 100, max_por_dia: 50 })}`);
+  if (seq !== nv.seq) return;
+  nv.diaRes = data.resultados[0] ?? null;
+  nv.diaSlots = (nv.diaRes?.slots ?? []).filter((s) => ag.profId || nvPrestador(s) === ag.prest);
+  nvHorarios();
+}
+
+function nvHorarios() {
+  const box = $('#nvHorarios');
+  if (!box) return;
+  const ag = nv.agenda;
+  if (!ag) { box.innerHTML = ''; return; }
+  if (!nv.dia) {
+    box.innerHTML = nv.diasVaga.size ? '<div class="aa-dica">Escolha um dia verde no calendário.</div>'
+      : `<div class="aa-dica">${esc(ag.prest)} não tem vaga em ${esc(nvMesNome())}. Veja o próximo mês (›).</div>`;
+    return;
+  }
+  const r = nv.diaRes;
+  if (!r) return;
+  box.innerHTML = `<h3>${esc(ag.prest)} · ${esc(ag.serv)}</h3>
+    <p class="sub">${esc(nvSemana(nv.dia))}, ${diaBR(nv.dia)} · ${nv.diaSlots.length} horário(s) livre(s) · ocupa ${r.duracao_minutos} min</p>
+    ${r.bloqueios.map((b) => `<div class="notice err"><b>${esc(b.codigo)}</b> — ${esc(b.mensagem)}</div>`).join('')}
+    <div class="slots">${nv.diaSlots.map((s, j) => `<button type="button" class="slot" data-aa-h="${j}">
+      <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b><br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
+      ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${
+      s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('') ||
+      '<p class="muted">Os horários deste dia acabaram de ser ocupados. Escolha outro dia.</p>'}</div>`;
+  box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
+}
+
+$('#searchForm').onsubmit = run(async (ev) => { ev.preventDefault(); await nvBuscar(); });
+$('#nvMesAnt').onclick = run(async () => { await nvIrMes(nvMesMais(-1)); if (nv.busca) await nvBuscar(); });
+$('#nvMesProx').onclick = run(async () => { await nvIrMes(nvMesMais(1)); if (nv.busca) await nvBuscar(); });
+$('#nvInicio').onclick = () => irPara({ tab: 'inicio' });
+$('#nvLimpar').onclick = () => {
+  $('#nvTipo').value = 'consulta'; $('#nvEsp').value = ''; $('#nvPeriodo').value = 'qualquer';
+  $('#nvConv').value = ''; $('#nvConv').onchange();
+  nvRefazListas(); $('#nvProc').value = ''; $('#nvProf').value = '';
+  for (const id of ['nvTipo', 'nvEsp', 'nvProc', 'nvProf', 'nvPeriodo', 'nvConv', 'nvPlano']) $(`#${id}`).dispatchEvent(new Event('change', { bubbles: true }));
+  nvSemResultado();
+  $('#nvAvisos').innerHTML = '<p class="muted small">Cobertura, estoque, preparo e as regras da agenda aparecem aqui depois da busca.</p>';
+  $('#nvAvisosN').hidden = true;
+};
+document.querySelectorAll('[data-aa-aba]').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('[data-aa-aba]').forEach((x) => { x.classList.toggle('active', x === b); $(`#${x.dataset.aaAba}`).hidden = x !== b; });
 });
 
 const book = run(async (res, slot) => {
@@ -498,10 +730,12 @@ const book = run(async (res, slot) => {
     }
   }
   toast(`Agendado: ${out.protocolo}`); showAppointment(out);
+  if (nv.agenda && nv.dia) run(nvEscolherDia)(nv.dia);   // o horário marcado sai da lista
 });
 
 $('#encBtn').onclick = run(async () => {
   const proc = $('#nvProc').value;
+  if (!proc) throw new Error('Escolha o procedimento do encaixe no filtro Procedimento');
   const inicio = $('#encInicio').value;
   if (!inicio) throw new Error('Informe o início do encaixe');
   const out = await api('POST', '/appointments', {
@@ -583,6 +817,7 @@ $('#jrnBtn').onclick = run(async () => {
   const cod = $('#jrnSel').value;
   if (!cod) throw new Error('Escolha a jornada');
   if (!state.patient) throw new Error('Selecione o paciente');
+  nvSemResultado(false);
   const qs = new URLSearchParams({ data_inicio: $('#nvIni').value, data_fim: $('#nvFim').value, paciente_id: state.patient.id, limite: '15' });
   const r = await api('GET', `/pathways/${encodeURIComponent(cod)}/availability?${qs}`);
   const opcoes = r.opcoes;
@@ -727,8 +962,14 @@ function selectPatient(p) {
   $('#nvPacRes').innerHTML = '';
   $('#nvPacBusca').value = '';
   $('#nvPacSel').hidden = !p;
+  $('#nvPacNome').textContent = p?.nome ?? '';
+  $('#nvPacNasc').textContent = p?.data_nascimento ? fmtDate(p.data_nascimento) : '';
+  $('#nvPacCns').textContent = p?.cns ?? '';
+  if (nv.busca) run(nvBuscar)();   // cobertura, carteirinha e conflitos dependem do paciente
   if (!p) return;
-  $('#nvPacSel').innerHTML = `${patientCard(p)}<button type="button" class="link" id="nvPacTroca">Trocar paciente</button>`;
+  $('#nvPacSel').innerHTML = `<span>Prontuário <b>${esc(p.prontuario)}</b> · CPF ${esc(fmtCpf(p.cpf))} · ${esc(fmtPhone(p.telefone))} · ${p.convenio ? esc(p.convenio) +
+    (p.plano ? ' · ' + esc(p.plano) : '') + (p.carteirinha_validade ? ` · carteirinha até ${esc(fmtDate(p.carteirinha_validade))}` : '') : 'Particular'}</span>
+    <button type="button" class="link" id="nvPacTroca">Trocar paciente</button>`;
   $('#nvPacTroca').onclick = () => { selectPatient(null); $('#nvPacBusca').focus(); };
 }
 

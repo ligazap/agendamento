@@ -1,0 +1,115 @@
+/* Liga System — Novo agendamento no formato de agendamento ambulatorial (ADR-221).
+   Filtros em duas linhas no topo; embaixo, o calendário do mês (com vaga, hoje, feriado) e as abas Avisos/Feriados à esquerda,
+   e as agendas disponíveis com filtro "TODOS" por coluna à direita. Usa as cores do tema (tema.css). Só CSS, sem fontes externas. */
+
+.aa { --aa-ro: #e9f2f8; --aa-vaga: #1f9d6b; --aa-vaga-bg: #e3f6ee; --aa-feriado: #c2410c; }
+
+/* ------------------------------------------------------------ cabeçalho */
+.aa-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
+.aa-head h2 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -.01em; }
+.aa-trilha { font-size: 12.5px; color: var(--muted); }
+.aa-trilha .link { padding: 0; font-size: inherit; }
+
+/* ------------------------------------------------------------ filtros */
+.aa-filtros { padding: .75rem .9rem .6rem; margin-bottom: .75rem; }
+.aa-linha { display: flex; flex-wrap: wrap; gap: .1rem .6rem; align-items: flex-end; }
+.aa-linha + .aa-linha, .aa-pacsel + .aa-linha, .aa-pacres + .aa-linha { margin-top: .25rem; }
+.aa-linha > * { flex: 1 1 140px; min-width: 0; }
+.aa-linha > .aa-c3 { flex: 1 1 120px; } .aa-linha > .aa-c4 { flex: 1.4 1 150px; } .aa-linha > .aa-c5 { flex: 1.8 1 170px; }
+.aa-linha > .aa-c7 { flex: 2.6 1 220px; }
+.aa-linha label, .aa-campo { margin: .25rem 0; font-size: 12px; color: var(--ink); }
+.aa-linha label > input, .aa-linha label > select { height: 32px; padding: 0 .55rem; font-size: 13.5px; }
+.aa-campo > span { display: block; color: var(--ink); }
+.aa-ro {
+  height: 32px; margin-top: .2rem; padding: 0 .6rem; border: 1px solid #cfdde7; border-radius: 8px; background: var(--aa-ro);
+  font-size: 13.5px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.aa-obrig { font-weight: 600; }
+.aa-obrig::after { content: " *"; color: var(--err, #b42318); }
+.aa-linha > .aa-acoes { flex: 0 0 auto; display: flex; gap: .4rem; justify-content: flex-end; margin: .25rem 0; }
+.aa-acoes button { height: 32px; white-space: nowrap; }
+.aa-acoes .primary { min-width: 110px; }
+.aa-pacres:not(:empty) { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .35rem; margin: .35rem 0; }
+.aa-pacsel { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; margin: .1rem 0 .2rem; font-size: 12.5px; color: var(--muted); }
+.aa-pacsel[hidden] { display: none; }
+.aa-pacsel .link { padding: 0 .2rem; font-size: 12.5px; }
+.aa-extra { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; margin-top: .45rem; padding-top: .45rem; border-top: 1px dashed var(--line); font-size: 13px; }
+.aa-extra > label.check { margin: 0; color: var(--ink); font-size: 13px; }
+.aa-extra details { font-size: 13px; }
+.aa-extra details[open] { flex-basis: 100%; padding: .4rem .6rem .6rem; border: 1px solid var(--line); border-radius: 10px; }
+.aa-extra summary { cursor: pointer; color: var(--accent); }
+
+/* ------------------------------------------------------------ corpo: calendário à esquerda, agendas à direita */
+.aa-corpo { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: .75rem; align-items: start; }
+.aa-lado { display: flex; flex-direction: column; min-width: 0; }
+.aa-cal { padding: .7rem .8rem .6rem; }
+.aa-cal-topo { display: flex; align-items: center; justify-content: space-between; padding-bottom: .4rem; margin-bottom: .35rem; border-bottom: 1px solid var(--line); }
+.aa-cal-topo b { text-transform: capitalize; }
+.aa-cal-nav { display: flex; gap: .25rem; }
+.aa-cal-nav button { width: 26px; height: 26px; padding: 0; line-height: 1; font-size: 16px; color: var(--brand); background: var(--brand-2); border-color: transparent; }
+.aa-cal-nav button:disabled { opacity: .4; cursor: default; }
+.aa-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.aa-sem { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: .2rem 0; }
+.aa-dia {
+  aspect-ratio: 1; padding: 0; border: 1.5px solid var(--line); border-radius: 9px; background: #fff;
+  font-size: 15px; color: #9ab0c0; display: flex; align-items: center; justify-content: center; cursor: default;
+}
+.aa-dia:disabled { cursor: default; }
+.aa-dia.is-passado { opacity: .5; }
+.aa-dia.is-feriado { border-color: var(--aa-feriado); color: var(--aa-feriado); }
+.aa-dia.is-vaga { background: var(--aa-vaga-bg); border-color: var(--aa-vaga); color: #0f5c3f; font-weight: 700; cursor: pointer; }
+.aa-dia.is-vaga:hover { background: var(--aa-vaga); color: #fff; }
+.aa-dia.is-hoje { box-shadow: inset 0 0 0 2px var(--brand); color: var(--brand); font-weight: 700; }
+.aa-dia.is-sel, .aa-dia.is-sel:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+.aa-legenda { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .55rem; font-size: 11.5px; color: var(--muted); }
+.aa-legenda span { display: inline-flex; align-items: center; gap: .35rem; }
+.aa-legenda i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.aa-l-hoje { box-shadow: inset 0 0 0 2px var(--brand); background: #fff; }
+.aa-l-vaga { background: var(--aa-vaga-bg); border: 1.5px solid var(--aa-vaga); }
+.aa-l-sel { background: var(--brand); }
+.aa-l-feriado { background: #fff; border: 1.5px solid var(--aa-feriado); }
+
+.aa-abas { display: flex; gap: .25rem; margin-top: .75rem; }
+.aa-abas button { flex: 1; border: 0; border-radius: 12px 12px 0 0; background: var(--brand-2); color: var(--muted); font-size: 13px; padding: .45rem .5rem; }
+.aa-abas button.active { background: var(--card, #fff); color: var(--ink); font-weight: 700; box-shadow: 0 -1px 0 var(--line) inset; }
+.aa-n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: .2rem; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 11px; line-height: 18px; }
+.aa-n[hidden] { display: none; }
+.aa-abacorpo { border-top-left-radius: 0; border-top-right-radius: 0; padding: .6rem .75rem; max-height: 46vh; overflow: auto; }
+.aa-abacorpo h4 { margin: .2rem 0 .1rem; font-size: 13px; color: var(--cap); }
+.aa-abacorpo .notice { font-size: 12.5px; }
+.aa-feriados { margin: .2rem 0 0; padding-left: 1rem; font-size: 13px; }
+.aa-feriados li { margin: .2rem 0; }
+
+/* ------------------------------------------------------------ agendas disponíveis */
+.aa-res { padding: .6rem .7rem; min-height: 280px; }
+.aa-dica { display: flex; align-items: center; gap: .55rem; padding: .85rem 1rem; border-radius: 10px; background: var(--info-bg); color: var(--info); font-size: 13.5px; }
+.aa-dica::before { content: "i"; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--info); color: #fff; font: 700 12px/20px Georgia, serif; text-align: center; }
+.aa-res-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; margin: .1rem 0 .55rem; }
+.aa-tabela { overflow-x: auto; }
+.aa-tabela table { box-shadow: none; }
+.aa-tabela th { vertical-align: bottom; white-space: nowrap; }
+.aa-tabela th > span { display: block; margin-bottom: .25rem; }
+.aa-tabela th select { height: 28px; padding: 0 .4rem; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink); min-width: 110px; }
+.aa-ag { cursor: pointer; }
+.aa-ag td { font-size: 13px; }
+.aa-ag:focus-visible { outline: 3px solid #9fd0ec; outline-offset: -3px; }
+tbody tr.aa-ag.is-sel > td { background: var(--brand-2); }
+tbody tr.aa-ag.is-sel > td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+.aa-alerta { display: inline-block; margin-left: .3rem; padding: 0 .4rem; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 11px; }
+.aa-horarios:not(:empty) { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+.aa-horarios h3 { margin: 0; font-size: 15px; color: var(--cap); }
+.aa-horarios .slots { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.aa-horarios .slot b { font-size: 15px; }
+
+/* ------------------------------------------------------------ telas menores */
+@media (max-width: 1100px) {
+  .aa-corpo { grid-template-columns: minmax(0, 1fr); }
+  .aa-lado { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 0 .75rem; align-items: start; }
+  .aa-lado > .aa-cal { grid-row: span 2; }
+  .aa-abas { margin-top: 0; }
+}
+@media (max-width: 700px) {
+  .aa-lado { display: flex; }
+  .aa-abas { margin-top: .75rem; }
+  .aa-linha > .aa-acoes { flex-basis: 100%; } .aa-acoes button { flex: 1; }
+}

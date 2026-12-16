@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="hub.css">
   <link rel="stylesheet" href="tema.css">
+  <link rel="stylesheet" href="agendamento.css">
 </head>
 <body>
   <!-- Login por API Key (papéis: recepcao, farmacia, faturamento, admin) -->
@@ -286,40 +287,50 @@
         <div id="pacList"><p class="muted">Busque um paciente ou cadastre um novo.</p></div>
       </section>
 
-      <!-- NOVO AGENDAMENTO -->
-      <section id="tab-novo" class="tab" hidden>
-        <div class="grid2">
-          <form id="searchForm" class="card">
-            <h2>Buscar disponibilidade</h2>
-            <div class="row">
-              <label>Tipo
-                <select name="tipo" id="nvTipo">
-                  <option value="consulta">Consulta</option><option value="exame">Exame</option>
-                  <option value="cirurgia">Cirurgia</option><option value="medicacao">Medicação / Infusão</option>
-                </select>
-              </label>
-              <label>Procedimento <select name="procedimento_id" id="nvProc"></select></label>
+      <!-- NOVO AGENDAMENTO: agendamento ambulatorial (filtros no topo, calendário do mês e agendas disponíveis; ADR-221) -->
+      <section id="tab-novo" class="tab aa" hidden>
+        <div class="aa-head">
+          <div>
+            <h2>Agendamento ambulatorial</h2>
+            <div class="aa-trilha"><button type="button" class="link" id="nvInicio">Início</button> › Novo agendamento</div>
+          </div>
+        </div>
+
+        <form id="searchForm" class="card aa-filtros" autocomplete="off">
+          <div class="aa-linha aa-linha-pac">
+            <label class="aa-c4">Paciente
+              <input id="nvPacBusca" placeholder="CPF, nome ou telefone e Enter" autocomplete="off">
+            </label>
+            <div class="aa-c7 aa-campo"><span>Nome do paciente</span><div class="aa-ro" id="nvPacNome"></div></div>
+            <div class="aa-c4 aa-campo"><span>Data de nascimento</span><div class="aa-ro" id="nvPacNasc"></div></div>
+            <div class="aa-c4 aa-campo"><span>CNS</span><div class="aa-ro" id="nvPacCns"></div></div>
+            <label class="aa-c5">Convênio <select name="convenio_id" id="nvConv"><option value="">(do cadastro)</option></select></label>
+            <label class="aa-c4">Plano <select name="plano_id" id="nvPlano"><option value="">—</option></select></label>
+          </div>
+          <div id="nvPacRes" class="aa-pacres"></div>
+          <div id="nvPacSel" class="aa-pacsel" hidden></div>
+
+          <div class="aa-linha">
+            <label class="aa-c3">Tipo
+              <select name="tipo" id="nvTipo">
+                <option value="consulta">Consulta</option><option value="exame">Exame</option>
+                <option value="cirurgia">Cirurgia</option><option value="medicacao">Medicação / Infusão</option>
+              </select>
+            </label>
+            <label class="aa-c5 aa-obrig">Especialidade <select name="especialidade" id="nvEsp"></select></label>
+            <label class="aa-c5">Procedimento <select name="procedimento_id" id="nvProc"></select></label>
+            <label class="aa-c4" id="nvProtoWrap" hidden>Protocolo terapêutico <select name="protocolo" id="nvProto"></select></label>
+            <label class="aa-c4">Prestador <select name="profissional_id" id="nvProf"></select></label>
+            <label class="aa-c3">Período <select name="periodo" id="nvPeriodo"><option value="qualquer">Qualquer</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label>
+            <div class="aa-acoes">
+              <button type="button" id="nvLimpar">Limpar filtros</button>
+              <button class="primary" type="submit" id="nvBuscar">Buscar</button>
             </div>
-            <label id="nvProtoWrap" hidden>Protocolo terapêutico <select name="protocolo" id="nvProto"></select></label>
-            <div class="patient-pick">
-              <label>Paciente
-                <input id="nvPacBusca" placeholder="Digite nome, CPF ou telefone e tecle Enter" autocomplete="off">
-              </label>
-              <div id="nvPacRes"></div>
-              <div id="nvPacSel" class="notice info" hidden></div>
-            </div>
-            <div class="row">
-              <label>Convênio <select name="convenio_id" id="nvConv"><option value="">(do cadastro)</option></select></label>
-              <label>Plano <select name="plano_id" id="nvPlano"><option value="">—</option></select></label>
-            </div>
-            <div class="row">
-              <label>De <input type="date" name="data_inicio" id="nvIni" required></label>
-              <label>Até <input type="date" name="data_fim" id="nvFim" required></label>
-              <label>Período <select name="periodo"><option value="qualquer">Qualquer</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label>
-            </div>
+          </div>
+          <input type="hidden" name="data_inicio" id="nvIni"><input type="hidden" name="data_fim" id="nvFim">
+
+          <div class="aa-extra">
             <label class="check"><input type="checkbox" id="nvParticular"> Aceita particular se não houver cobertura</label>
-            <button class="primary" type="submit">Buscar horários</button>
-            <hr>
             <details>
               <summary><b>Encaixe</b> (fora da grade, com justificativa obrigatória)</summary>
               <div class="row">
@@ -336,8 +347,37 @@
               <p class="sub" id="jrnInfo"></p>
               <button type="button" id="jrnBtn">Buscar jornada</button> <button type="button" id="jrnAdmin" hidden>Cadastrar jornadas</button>
             </details>
-          </form>
-          <div id="searchResult" class="card"><p class="muted">Selecione os filtros e busque os horários. A busca já verifica cobertura, estoque crítico e preparo.</p></div>
+          </div>
+        </form>
+
+        <div class="aa-corpo">
+          <aside class="aa-lado">
+            <div class="card aa-cal">
+              <div class="aa-cal-topo">
+                <b id="nvMes"></b>
+                <span class="aa-cal-nav">
+                  <button type="button" id="nvMesAnt" aria-label="Mês anterior">‹</button>
+                  <button type="button" id="nvMesProx" aria-label="Próximo mês">›</button>
+                </span>
+              </div>
+              <div id="nvCal" class="aa-grade" aria-label="Dias do mês"></div>
+              <div class="aa-legenda">
+                <span><i class="aa-l-hoje"></i>Hoje</span><span><i class="aa-l-vaga"></i>Com vaga</span>
+                <span><i class="aa-l-sel"></i>Dia escolhido</span><span><i class="aa-l-feriado"></i>Feriado</span>
+              </div>
+            </div>
+            <div class="aa-abas" role="tablist">
+              <button type="button" role="tab" class="active" data-aa-aba="nvAvisos">Avisos <span id="nvAvisosN" class="aa-n" hidden></span></button>
+              <button type="button" role="tab" data-aa-aba="nvFeriados">Feriados</button>
+            </div>
+            <div class="card aa-abacorpo">
+              <div id="nvAvisos"><p class="muted small">Cobertura, estoque, preparo e as regras da agenda aparecem aqui depois da busca.</p></div>
+              <div id="nvFeriados" hidden></div>
+            </div>
+          </aside>
+          <div id="searchResult" class="card aa-res">
+            <div class="aa-dica">Selecione uma especialidade (ou um procedimento) e clique em Buscar para ver as agendas disponíveis.</div>
+          </div>
         </div>
       </section>
 
