@@ -2,7 +2,7 @@
    Filtros em duas linhas no topo; embaixo, o calendário do mês (com vaga, hoje, feriado) e as abas Avisos/Feriados à esquerda,
    e as agendas disponíveis com filtro "TODOS" por coluna à direita. Usa as cores do tema (tema.css). Só CSS, sem fontes externas. */
 
-.aa { --aa-ro: #e9f2f8; --aa-vaga: #1f9d6b; --aa-vaga-bg: #e3f6ee; --aa-feriado: #c2410c; }
+.aa { --aa-ro: #e9f2f8; --aa-vaga: #1f9d6b; --aa-vaga-bg: #e3f6ee; --aa-feriado: #c2410c; --aa-hoje: #f59e0b; }
 
 /* ------------------------------------------------------------ cabeçalho */
 .aa-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
@@ -24,8 +24,10 @@
   height: 32px; margin-top: .2rem; padding: 0 .6rem; border: 1px solid #cfdde7; border-radius: 8px; background: var(--aa-ro);
   font-size: 13.5px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.aa-ro:empty::before { content: "—"; color: var(--muted); }
 .aa-obrig { font-weight: 600; }
 .aa-obrig::after { content: " *"; color: var(--err, #b42318); }
+.aa-linha label > .aa-obrig { display: inline; }
 .aa-linha > .aa-acoes { flex: 0 0 auto; display: flex; gap: .4rem; justify-content: flex-end; margin: .25rem 0; }
 .aa-acoes button { height: 32px; white-space: nowrap; }
 .aa-acoes .primary { min-width: 110px; }
@@ -44,7 +46,6 @@
 .aa-lado { display: flex; flex-direction: column; min-width: 0; }
 .aa-cal { padding: .7rem .8rem .6rem; }
 .aa-cal-topo { display: flex; align-items: center; justify-content: space-between; padding-bottom: .4rem; margin-bottom: .35rem; border-bottom: 1px solid var(--line); }
-.aa-cal-topo b { text-transform: capitalize; }
 .aa-cal-nav { display: flex; gap: .25rem; }
 .aa-cal-nav button { width: 26px; height: 26px; padding: 0; line-height: 1; font-size: 16px; color: var(--brand); background: var(--brand-2); border-color: transparent; }
 .aa-cal-nav button:disabled { opacity: .4; cursor: default; }
@@ -59,12 +60,15 @@
 .aa-dia.is-feriado { border-color: var(--aa-feriado); color: var(--aa-feriado); }
 .aa-dia.is-vaga { background: var(--aa-vaga-bg); border-color: var(--aa-vaga); color: #0f5c3f; font-weight: 700; cursor: pointer; }
 .aa-dia.is-vaga:hover { background: var(--aa-vaga); color: #fff; }
-.aa-dia.is-hoje { box-shadow: inset 0 0 0 2px var(--brand); color: var(--brand); font-weight: 700; }
+/* Hoje: um ponto âmbar embaixo do número (o dia escolhido é o quadrado azul cheio, para não confundir os dois). */
+.aa-dia { position: relative; }
+.aa-dia.is-hoje { font-weight: 800; }
+.aa-dia.is-hoje::after { content: ""; position: absolute; bottom: 12%; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--aa-hoje); }
 .aa-dia.is-sel, .aa-dia.is-sel:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
 .aa-legenda { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .55rem; font-size: 11.5px; color: var(--muted); }
 .aa-legenda span { display: inline-flex; align-items: center; gap: .35rem; }
 .aa-legenda i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
-.aa-l-hoje { box-shadow: inset 0 0 0 2px var(--brand); background: #fff; }
+.aa-l-hoje { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: var(--aa-hoje); }
 .aa-l-vaga { background: var(--aa-vaga-bg); border: 1.5px solid var(--aa-vaga); }
 .aa-l-sel { background: var(--brand); }
 .aa-l-feriado { background: #fff; border: 1.5px solid var(--aa-feriado); }
@@ -87,7 +91,7 @@
 .aa-res-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; margin: .1rem 0 .55rem; }
 .aa-tabela { overflow-x: auto; }
 .aa-tabela table { box-shadow: none; }
-.aa-tabela th { vertical-align: bottom; white-space: nowrap; }
+.aa-tabela th { vertical-align: top; white-space: nowrap; }
 .aa-tabela th > span { display: block; margin-bottom: .25rem; }
 .aa-tabela th select { height: 28px; padding: 0 .4rem; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink); min-width: 110px; }
 .aa-ag { cursor: pointer; }
