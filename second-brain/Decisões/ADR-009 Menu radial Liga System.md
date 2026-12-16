@@ -1,6 +1,6 @@
 ---
 tipo: decisao
-status: aceita
+status: substituída
 data: 2026-12-08
 projeto: "[[LigaSystem]]"
 tags: [adr, ui]
@@ -33,3 +33,7 @@ Médicos (relatório CSV de produção por profissional). 24 dos 71 submódulos 
   `reservado → ocupado → liberado`. Nenhuma tabela nova nem migration.
 - Indicadores calculados na hora, sobre o período pedido (até 366 dias): não há tabela de agregados para manter.
 - Relatórios em CSV gerado pela API (sem biblioteca), com proteção contra fórmulas e registro de cada exportação na auditoria.
+
+## Substituída (dez/2026)
+O visual e o comportamento da tela inicial foram trocados pelo mapa de módulos em círculos: ver [[ADR-218 Mapa de módulos em círculos]].
+Os dados (`modules.js`) e a regra de navegação continuam valendo.
