@@ -1,6 +1,15 @@
 // Liga System — menu lateral. Agrupa os botões de #tabs por área, com busca e versão recolhida no celular.
 // Os botões continuam os mesmos (data-tab, data-role…): app.js segue tratando clique, permissão e restauração da aba.
 
+import { icone } from './icones.js';
+
+/** Ícone de cada grupo (chaves de ICONES em icones.js). As telas dentro do grupo ficam só com texto. */
+const ICONE_GRUPO = {
+  atendimento: 'agenda', regras: 'ajustes', assistencial: 'coracao', oncologia: 'fita', sadt: 'microscopio', hotelaria: 'cama',
+  apoio: 'escudo', suprimentos: 'caixa', faturamento: 'recibo', financeiro: 'moedas', controladoria: 'balanca', gerencial: 'grafico',
+  admin: 'engrenagem', outras: 'grade',
+};
+
 /** Áreas do menu, na ordem em que aparecem. Uma aba fora desta lista cai em "Outras telas". */
 export const GRUPOS = [
   ['atendimento', 'Atendimento', ['agenda', 'novo', 'pacientes', 'fila', 'chamada', 'confirmacao', 'precheckin', 'preconsulta', 'checkout',
@@ -40,13 +49,13 @@ export function montarMenu(nav, header) {
   const frag = document.createDocumentFragment();
 
   const inicio = porTab.get('inicio');
-  if (inicio) { inicio.classList.add('nav-home'); frag.append(inicio); }
+  if (inicio) { inicio.classList.add('nav-home'); inicio.insertAdjacentHTML('afterbegin', icone('casa')); frag.append(inicio); }
 
   const grupo = (id, nome, lista) => {
     const d = document.createElement('details');
     d.className = 'nav-group';
     d.dataset.grupo = id;
-    d.innerHTML = `<summary>${nome}</summary><div class="nav-items"></div>`;
+    d.innerHTML = `<summary><span class="nav-label">${icone(ICONE_GRUPO[id])}${nome}</span></summary><div class="nav-items"></div>`;
     lista.forEach((b) => { usados.add(b.dataset.tab); d.lastElementChild.append(b); });
     frag.append(d);
   };
@@ -88,6 +97,10 @@ export function montarMenu(nav, header) {
       if (b) { ev.preventDefault(); b.click(); }
     } else if (ev.key === 'Escape' && campo.value) { campo.value = ''; campo.dispatchEvent(new Event('input')); }
   });
+
+  // Rodapé: ícone nas duas ações da conta.
+  header.querySelector('#changePw')?.insertAdjacentHTML('afterbegin', icone('chave'));
+  header.querySelector('#logout')?.insertAdjacentHTML('afterbegin', icone('sair'));
 
   // Botão de menu (só aparece em telas estreitas).
   const toggle = document.createElement('button');

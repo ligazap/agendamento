@@ -7,7 +7,7 @@
 //      { tab: 'financeiro', finStatus }  abre o Financeiro já filtrado
 //  • status 'em_breve' = módulo de gestão previsto; o clique só mostra a descrição.
 //  • role: 'admin' = só aparece como disponível para quem tem esse papel (as abas também são restritas).
-//  • cor: matiz HSL (0–360) do macro-módulo; icone: chave de ICONES em hub.js.
+//  • cor: matiz HSL (0–360) do macro-módulo; icone: chave de ICONES em icones.js.
 
 export const MODULOS = [
   {
