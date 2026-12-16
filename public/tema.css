@@ -1,0 +1,96 @@
+/* Liga System — tema do sistema todo, no visual do mapa de módulos (ADR-219).
+   Carregado depois de style.css e hub.css: troca as cores, ajusta botões, campos, cartões e tabelas
+   e transforma a barra de abas num menu lateral por área (public/menu.js). Só CSS, sem fontes externas. */
+
+:root {
+  --bg: #f3f7fa; --card: #fff; --ink: #0c2233; --muted: #55697a; --line: #dde7ee;
+  --brand: #0a4f7d; --brand-2: #e3f0f9; --accent: #1a86bd; --cap: #06324f;
+  --info-bg: #e6f1fa; --info: #0a4f7d;
+  --shadow-1: 0 1px 2px rgb(10 79 125 / .06), 0 6px 18px rgb(10 79 125 / .05);
+}
+
+/* ------------------------------------------------------------ base */
+main { padding: 1.25rem 1.5rem; }
+main h2 { color: var(--cap); }
+.tab > h2:first-child { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; margin-bottom: .8rem; }
+button { border-radius: 8px; border-color: var(--line); transition: border-color .15s, background-color .15s, filter .15s; }
+button:hover { border-color: var(--accent); }
+button.primary { background: linear-gradient(180deg, var(--accent), var(--brand)); border-color: var(--brand); color: #fff; font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button.link { color: var(--accent); }
+input, select, textarea { border-radius: 8px; border-color: #cfdde7; }
+input:focus, select:focus, textarea:focus { outline: 3px solid #cfe6f5; border-color: var(--accent); }
+:focus-visible { outline: 3px solid #9fd0ec; outline-offset: 1px; }
+
+.card { border-radius: 14px; border-color: var(--line); box-shadow: var(--shadow-1); }
+table { border-radius: 12px; border-color: var(--line); box-shadow: var(--shadow-1); }
+th { background: #eef5fa; color: #3e6584; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+tbody tr:hover > td { background: #f7fbfe; }
+.kpi { border-radius: 14px; box-shadow: var(--shadow-1); }
+.kpi b { color: var(--brand); }
+dialog { border-radius: 16px; }
+.group-title { color: var(--accent); }
+
+/* telas de login e troca de senha */
+.login { background: radial-gradient(60rem 40rem at 50% 30%, #dcebf6, var(--bg) 70%); }
+.login-card h1 { color: var(--brand); font-style: italic; font-weight: 800; letter-spacing: -.02em; }
+
+/* ------------------------------------------------------------ menu lateral */
+#app:not([hidden]) { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
+.topbar {
+  position: sticky; top: 0; z-index: 10; height: 100vh; overflow: hidden;
+  flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: .6rem; padding: 1rem .75rem .75rem;
+  background: linear-gradient(180deg, var(--cap), var(--brand)); color: #fff; border: 0;
+}
+.topbar .brand { color: #fff; font-size: 1.2rem; font-weight: 800; font-style: italic; letter-spacing: -.02em; text-align: left; padding: 0 .4rem; white-space: normal; }
+.topbar .brand span { display: block; margin: .15rem 0 0; color: #b9d9ee; font-size: 12px; font-style: normal; font-weight: 500; letter-spacing: 0; }
+.nav-search { margin: 0; }
+.nav-search input { height: 36px; padding: 0 .9rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / .2); background: rgb(255 255 255 / .1); color: #fff; font-size: 13px; }
+.nav-search input::placeholder { color: #b9d9ee; }
+.nav-search input:focus { outline: 3px solid rgb(159 208 236 / .45); border-color: #9fd0ec; }
+
+#tabs { order: 0; flex: 1 1 auto; flex-direction: column; gap: .15rem; min-height: 0; overflow: hidden auto; margin: 0 -.35rem; padding: 0 .35rem .5rem; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; }
+#tabs button { width: 100%; padding: .4rem .65rem; border: 0; border-radius: 8px; background: none; color: #dcecf7; font-size: 13.5px; text-align: left; white-space: normal; }
+#tabs button:hover { background: rgb(255 255 255 / .1); color: #fff; }
+#tabs button.active { background: #fff; color: var(--brand); font-weight: 700; }
+#tabs .nav-home { margin-bottom: .3rem; font-weight: 600; }
+.nav-group summary {
+  display: flex; justify-content: space-between; align-items: center; padding: .45rem .65rem; border-radius: 8px; cursor: pointer; list-style: none;
+  color: #9fd0ec; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.nav-group summary::-webkit-details-marker { display: none; }
+.nav-group summary::after { content: "›"; font-size: 15px; line-height: 1; transition: transform .15s; }
+.nav-group[open] summary::after { transform: rotate(90deg); }
+.nav-group summary:hover { background: rgb(255 255 255 / .07); color: #fff; }
+.nav-items { display: flex; flex-direction: column; gap: .1rem; padding: 0 0 .35rem .45rem; }
+.nav-group:not(:has(button[data-tab]:not([hidden]))) { display: none; }   /* grupo sem nenhuma tela do papel */
+#tabs .nav-miss { display: none; }
+
+.topbar .user { margin: 0; padding-top: .6rem; border-top: 1px solid rgb(255 255 255 / .15); flex-wrap: wrap; gap: .3rem .5rem; white-space: normal; color: #cfe7f6; }
+.topbar .user .muted { color: #cfe7f6; }
+.topbar .user .badge { background: rgb(255 255 255 / .15); color: #fff; }
+.topbar .user .link { padding: .2rem .3rem; color: #fff; }
+.nav-toggle { display: none; }
+
+/* a tela inicial ocupa a altura e a largura toda do <main> */
+#tab-inicio { margin: -1.25rem -1.5rem; }
+.hub { min-height: 100vh; }
+
+/* ------------------------------------------------------------ telas estreitas: barra em cima com botão Menu */
+@media (max-width: 900px) {
+  #app:not([hidden]) { display: block; }
+  .topbar { height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: .6rem .9rem; }
+  .topbar .brand span { display: inline; margin-left: .4rem; }
+  .nav-toggle { display: inline-flex; margin-left: auto; padding: .35rem .9rem; border: 1px solid rgb(255 255 255 / .3); background: rgb(255 255 255 / .12); color: #fff; font-weight: 600; }
+  .nav-search, #tabs, .topbar .user { display: none; flex-basis: 100%; }
+  .topbar.is-open .nav-search { display: block; }
+  .topbar.is-open #tabs { display: flex; max-height: calc(100vh - 10rem); }
+  .topbar.is-open .user { display: flex; }
+  .hub { min-height: calc(100vh - 52px); }
+  main { padding: 1rem; }
+  #tab-inicio { margin: -1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, .nav-group summary::after { transition: none; }
+}
