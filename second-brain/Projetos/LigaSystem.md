@@ -390,6 +390,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Tela inicial em mapa de módulos (círculos ao redor do logo, tudo à vista) → [[ADR-218 Mapa de módulos em círculos]]
 - [x] Visual do mapa no sistema todo e menu lateral por área → [[ADR-219 Visual do mapa no sistema todo]]
 - [x] Ícones nas áreas do menu lateral e do mapa → [[ADR-220 Ícones nas áreas]]
+- [x] Histórico de agendamentos do paciente (todos, com quem atualizou; filtro e ordenação por coluna) → [[ADR-223 Histórico de agendamentos do paciente]]
 - [x] Novo agendamento no formato ambulatorial (filtros no topo, calendário de vagas, agendas por prestador) → [[ADR-221 Agendamento ambulatorial]]
 - [x] Agendas do dia por prestador (cards com vagas e próximos horários; agenda do dia com a situação em cores) → [[ADR-222 Agenda do dia por prestador]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia

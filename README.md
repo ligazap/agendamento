@@ -114,6 +114,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219. Cada grupo e cada círculo do mapa têm um ícone da área
   (`public/icones.js`); as telas dentro dos grupos ficam só com texto. Ver ADR-220.
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
+  **Histórico de agendamentos** do paciente (`GET /patients/:id/appointments`, botão ao lado do paciente no Novo agendamento):
+  todos os agendamentos, cancelados inclusive, com tipo, status, sala, especialidade, prestador, serviço, plano e quem atualizou
+  por último (auditoria), com filtro TODOS por coluna e ordenação. Ver ADR-223.
 - **Novo agendamento (agendamento ambulatorial):** filtros no topo (paciente, convênio, tipo, especialidade, procedimento,
   prestador, período), **Buscar** lista as agendas com vaga no mês (especialidade, prestador, serviço, plano, com filtro TODOS
   por coluna); a agenda escolhida acende no calendário os dias com vaga, e o dia escolhido mostra os horários. Cobertura,

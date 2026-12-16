@@ -1099,7 +1099,9 @@ function selectPatient(p) {
   if (!p) return;
   $('#nvPacSel').innerHTML = `<span>Prontuário <b>${esc(p.prontuario)}</b> · CPF ${esc(fmtCpf(p.cpf))} · ${esc(fmtPhone(p.telefone))} · ${p.convenio ? esc(p.convenio) +
     (p.plano ? ' · ' + esc(p.plano) : '') + (p.carteirinha_validade ? ` · carteirinha até ${esc(fmtDate(p.carteirinha_validade))}` : '') : 'Particular'}</span>
+    <button type="button" class="link" id="nvPacHist">Histórico de agendamentos</button>
     <button type="button" class="link" id="nvPacTroca">Trocar paciente</button>`;
+  $('#nvPacHist').onclick = run(nvHistorico);
   $('#nvPacTroca').onclick = () => { selectPatient(null); $('#nvPacBusca').focus(); };
 }
 
@@ -1115,6 +1117,70 @@ async function nvPacProcurar() {
   $('#nvPacRes').querySelectorAll('.pick').forEach((b) => b.onclick = () => selectPatient(pacientes[b.dataset.i]));
   if ($('#nvPacNovo')) $('#nvPacNovo').onclick = run(async () => { const s = await patientForm(); if (s) selectPatient(s); });
   return pacientes.length;
+}
+
+// ------------------------------------------------------------------ histórico de agendamentos do paciente (ADR-223)
+// GET /patients/:id/appointments: todos os agendamentos do paciente, com filtro TODOS por coluna e ordenação.
+const HIST_TIPO = { consulta: 'Consulta', exame: 'Exame', cirurgia: 'Cirurgia', medicacao: 'Medicação' };
+const HIST_COLS = [['data', 'Data'], ['tipo', 'Tipo'], ['status', 'Status'], ['local', 'Sala / andar'], ['esp', 'Especialidade'],
+  ['prest', 'Prestador'], ['serv', 'Serviço'], ['plano', 'Plano'], ['por', 'Atualizado por'], ['em', 'Atualizado em']];
+const HIST_SO_ORDEM = new Set(['data', 'em']);
+const hist = { dados: null, linhas: [], filtros: {}, ordem: 'data', desc: true };
+const histTxtStatus = (s) => BADGE_TXT[s] ?? String(s).replace(/_/g, ' ');
+const histSexo = (s) => (s === 'F' ? 'Feminino' : s === 'M' ? 'Masculino' : '');
+const histAndar = (a) => (!a ? '' : /andar/i.test(a) ? a : `${a} andar`);
+const histQuando = (iso) => `${diaBR(nvDiaDe(iso))} ${hhmm(iso)}`;
+
+async function nvHistorico() {
+  const p = state.patient;
+  if (!p) throw new Error('Selecione o paciente');
+  const data = await api('GET', `/patients/${encodeURIComponent(p.id)}/appointments?limite=500`);
+  Object.assign(hist, { dados: data, filtros: {}, ordem: 'data', desc: true });
+  hist.linhas = data.agendamentos.map((a) => ({
+    a, data: histQuando(a.inicio), dataK: a.inicio, tipo: (HIST_TIPO[a.tipo] ?? a.tipo) + (a.encaixe ? ' (encaixe)' : ''),
+    status: histTxtStatus(a.status), local: [a.sala, histAndar(a.andar)].filter(Boolean).join(' · '), esp: a.especialidade ?? '—',
+    prest: a.prestador?.nome ?? '—', serv: a.servico, plano: a.plano, por: a.atualizado_por ?? '—', em: histQuando(a.atualizado_em), emK: a.atualizado_em,
+  }));
+  const pc = data.paciente;
+  const campo = (rot, v) => `<div class="aa-campo"><span>${rot}</span><div class="aa-ro">${esc(v ?? '')}</div></div>`;
+  $('#modalBody').innerHTML = `<h2>Histórico de agendamentos</h2>
+    <div class="aa-linha">${campo('Prontuário', pc.prontuario)}${campo('CPF', pc.cpf ? fmtCpf(pc.cpf) : '')}${campo('Convênio', pc.convenio ?? 'Particular')}${campo('Plano', pc.plano)}${campo('CNS', pc.cns)}</div>
+    <div class="aa-linha">${campo('Nome', pc.nome)}${campo('Sexo', histSexo(pc.sexo))}${campo('Idade', pc.idade != null ? `${pc.idade} anos` : '')}</div>
+    <div id="histTab" class="aa-hist"></div>`;
+  $('#modalOk').hidden = true;
+  $('#modal').classList.add('aa-largo');
+  $('#modal').onclose = () => $('#modal').classList.remove('aa-largo');
+  $('#modal').showModal();
+  histTabela();
+}
+
+function histTabela() {
+  const box = $('#histTab');
+  if (!box) return;
+  const filtradas = hist.linhas.filter((l) => HIST_COLS.every(([k]) => !hist.filtros[k] || l[k] === hist.filtros[k]));
+  const chave = (l) => (hist.ordem === 'data' ? l.dataK : hist.ordem === 'em' ? l.emK : l[hist.ordem]);
+  filtradas.sort((x, y) => String(chave(x)).localeCompare(String(chave(y))) * (hist.desc ? -1 : 1));
+  const th = ([k, rot]) => {
+    const seta = hist.ordem === k ? (hist.desc ? ' ▼' : ' ▲') : '';
+    const vals = HIST_SO_ORDEM.has(k) ? [] : [...new Set(hist.linhas.map((l) => l[k]))].sort((x, y) => x.localeCompare(y));
+    return `<th><button type="button" class="link aa-ordem" data-h-o="${k}" aria-label="Ordenar por ${rot.toLowerCase()}">${rot}${seta}</button>${
+      HIST_SO_ORDEM.has(k) ? '' : `<select data-h-f="${k}" aria-label="Filtrar ${rot.toLowerCase()}"><option value="">TODOS</option>${
+        vals.map((v) => `<option value="${esc(v)}"${hist.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`}</th>`;
+  };
+  const total = hist.dados.total, n = hist.linhas.length;
+  box.innerHTML = `<p class="sub">${filtradas.length} de ${n} agendamento(s)${total > n ? ` · mostrando os ${n} mais recentes de ${total}` : ''}</p>
+    <div class="aa-tabela"><table><thead><tr>${HIST_COLS.map(th).join('')}</tr></thead><tbody>${
+      filtradas.map((l) => `<tr><td>${esc(l.data)}<br><small>${esc(l.a.protocolo)}</small></td><td>${esc(l.tipo)}</td>
+        <td>${badge(l.a.status)}${l.a.motivo_cancelamento ? `<br><small>${esc(l.a.motivo_cancelamento)}</small>` : ''}</td><td>${esc(l.local)}</td>
+        <td>${esc(l.esp)}</td><td>${esc(l.prest)}${l.a.prestador?.conselho ? `<br><small>${esc(l.a.prestador.conselho)}</small>` : ''}</td>
+        <td>${esc(l.serv)}</td><td>${esc(l.plano)}</td><td>${esc(l.por)}</td><td>${esc(l.em)}</td></tr>`).join('') ||
+      `<tr><td colspan="${HIST_COLS.length}" class="muted">${n ? 'Nenhum agendamento com esses filtros.' : 'Este paciente ainda não tem agendamentos.'}</td></tr>`}</tbody></table></div>`;
+  box.querySelectorAll('[data-h-f]').forEach((s) => s.onchange = () => { hist.filtros[s.dataset.hF] = s.value; histTabela(); });
+  box.querySelectorAll('[data-h-o]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.hO;
+    hist.desc = hist.ordem === k ? !hist.desc : HIST_SO_ORDEM.has(k);
+    hist.ordem = k; histTabela();
+  });
 }
 $('#nvPacBusca').onkeydown = (ev) => {
   if (ev.key !== 'Enter') return;

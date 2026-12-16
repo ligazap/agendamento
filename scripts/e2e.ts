@@ -8229,6 +8229,7 @@ async function main() {
     await secaoAutorizacaoPrevia(q1);
     await secaoAvisosAgenda(q1);
     await secaoDestinosWebhook(q1);
+    await secaoHistoricoPaciente(q1);
     await secaoLote16(q1);
     await secaoLote17(q1);
     await secaoLote18(q1);
@@ -8248,6 +8249,45 @@ async function main() {
   console.log(`\n${failed ? '❌' : '✅'} ${passed} verificações OK, ${failed} falha(s)`);
   worker.kill(); receiver.close(); server.close(); await pool.end();
   process.exit(failed ? 1 : 0);
+}
+
+/** Histórico de agendamentos do paciente (ADR-223). */
+async function secaoHistoricoPaciente(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  section('98zzzzzzzzg. Histórico de agendamentos do paciente: todos os agendamentos, cancelados inclusive, com quem atualizou');
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6401), nome: 'Paciente Historico 6401' })).body?.id as string;
+  await q1(`UPDATE patients_data SET sex = 'F' WHERE id = $1`, [pid]);
+  const slot = async (dia: string) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    data_inicio: dia, data_fim: dia, limite: 1, paciente_id: pid })).body?.resultados?.[0]?.slots?.[0]);
+  const marcados: any[] = [];
+  for (const n of [190, 205]) {
+    let s: any = null;
+    for (let k = n; k < n + 10 && !s; k++) s = await slot(weekday(k));
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: s?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    marcados.push(r.body);
+  }
+  check('2 agendamentos do paciente', marcados.every((m) => !!m?.id), marcados.map((m) => m?.erro ?? m?.protocolo));
+  const cx = await call('recepcao', 'PATCH', `/api/v1/appointments/${marcados[0]?.id}/cancel`, { motivo: 'Paciente pediu para cancelar' });
+  check('primeiro agendamento cancelado pela recepção', cx.status === 200, cx.body);
+
+  const h = await call('recepcao', 'GET', `/api/v1/patients/${pid}/appointments`);
+  const ag = (id: string) => h.body?.agendamentos?.find((a: any) => a.id === id);
+  check('cabeçalho: nome, prontuário, sexo e idade do cadastro', h.status === 200 && h.body?.paciente?.nome === 'Paciente Historico 6401'
+    && !!h.body?.paciente?.prontuario && h.body?.paciente?.sexo === 'F' && typeof h.body?.paciente?.idade === 'number', h.body?.paciente);
+  check('todos os agendamentos, o cancelado inclusive, do mais recente ao mais antigo', h.body?.total === 2 && h.body?.agendamentos?.length === 2
+    && ag(marcados[0]?.id)?.status === 'cancelado' && ag(marcados[1]?.id)?.status === 'agendado'
+    && Date.parse(h.body.agendamentos[0].inicio) > Date.parse(h.body.agendamentos[1].inicio), h.body?.agendamentos?.map((a: any) => [a.protocolo, a.status, a.inicio]));
+  const c = ag(marcados[0]?.id);
+  check('linha traz tipo, sala, especialidade, prestador, serviço, plano e motivo do cancelamento', c?.tipo === 'consulta' && !!c?.sala && !!c?.especialidade
+    && c?.prestador?.nome === 'Dra. Ana Souza' && !!c?.servico && !!c?.plano && c?.motivo_cancelamento === 'Paciente pediu para cancelar', c);
+  check('atualizado por: quem fez a última mudança (a recepção, no cancelamento), com a data', /\(recepcao\)$/.test(c?.atualizado_por ?? '')
+    && Date.parse(c?.atualizado_em) >= Date.parse(ag(marcados[1]?.id)?.atualizado_em ?? '0') - 60_000, { por: c?.atualizado_por, em: c?.atualizado_em });
+  check('limite: só os mais recentes, com o total', (await call('recepcao', 'GET', `/api/v1/patients/${pid}/appointments?limite=1`)).body?.agendamentos?.length === 1);
+  check('paciente inexistente → 404; id inválido → 400; bot → 403',
+    (await call('recepcao', 'GET', `/api/v1/patients/${crypto.randomUUID()}/appointments`)).status === 404
+    && (await call('recepcao', 'GET', '/api/v1/patients/abc/appointments')).status === 400
+    && (await call('bot', 'GET', `/api/v1/patients/${pid}/appointments`)).status === 403);
 }
 
 /** Seção fora de main(): o corpo de main passou do limite da análise de fluxo do TypeScript. */
