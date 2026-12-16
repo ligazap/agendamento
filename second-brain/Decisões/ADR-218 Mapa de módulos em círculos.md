@@ -28,3 +28,9 @@ mapas de módulos de sistemas hospitalares, com tudo à vista e fácil para a re
 - Ligar ou incluir submódulo continua sendo só editar `public/modules.js`; áreas novas entram no fim da ordem do mapa.
 - Nomes longos são encurtados no círculo (sem parênteses); o nome inteiro fica no `title` e no painel.
 - Áreas com mais de 10 submódulos ficarão apertadas no círculo; nesse caso, dividir a área ou mostrar "+N" no fim.
+
+## Atualização (16/12/2026): fundo escuro e fileira de perfis
+A pedido do hospital, a tela inicial segue o modelo escuro da proposta: fundo azul-noite com pétalas escuras, logo claro
+no centro, e uma fileira só com a busca e os botões de perfil (Todos, Recepção, Médico, Farmácia, Faturamento, Gestor,
+Administrador), no lugar do botão "Destacar áreas …". Médico e Gestor ainda não são papéis de login; os botões só
+destacam as áreas que cada perfil mais usa. O resto do sistema continua no tema claro ([[ADR-219 Visual do mapa no sistema todo]]).

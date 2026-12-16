@@ -5,14 +5,18 @@ import { MODULOS } from './modules.js';
 
 /** Ordem no mapa, no sentido horário a partir do topo. Áreas novas no modules.js entram no fim. */
 const ORDEM = ['sadt', 'hotelaria', 'apoio', 'suprimentos', 'faturamento', 'financeiro', 'controladoria', 'gerencial', 'atendimento', 'assistencial'];
-/** Áreas que cada papel mais usa, para o botão "Destacar minhas áreas". O admin vê tudo. */
-const AREAS_DO_PAPEL = {
-  recepcao: ['atendimento', 'hotelaria', 'faturamento'],
-  farmacia: ['suprimentos', 'sadt', 'assistencial'],
-  faturamento: ['faturamento', 'financeiro', 'controladoria'],
-};
-const NOME_PAPEL = { recepcao: 'Recepção', farmacia: 'Farmácia', faturamento: 'Faturamento', admin: 'Administrador' };
-const DO_PAPEL = { recepcao: 'da Recepção', farmacia: 'da Farmácia', faturamento: 'do Faturamento' };
+/** Perfis da fileira de botões: destacam as áreas que cada um mais usa (só visual; permissões ficam na API).
+ *  Médico e Gestor ainda não são papéis de login, mas servem para destacar as áreas deles. */
+const PERFIS = [
+  ['todos', 'Todos', []],
+  ['recepcao', 'Recepção', ['atendimento', 'hotelaria', 'faturamento']],
+  ['medico', 'Médico', ['assistencial', 'sadt', 'atendimento']],
+  ['farmacia', 'Farmácia', ['suprimentos', 'sadt', 'assistencial']],
+  ['faturamento', 'Faturamento', ['faturamento', 'financeiro', 'controladoria']],
+  ['gestor', 'Gestor', ['gerencial', 'controladoria', 'financeiro', 'hotelaria']],
+  ['admin', 'Administrador', []],
+];
+const NOME_PAPEL = Object.fromEntries(PERFIS.map(([k, n]) => [k, n]));
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Busca sem acento e sem caixa: "farmacia" acha "Farmácia". */
@@ -39,25 +43,21 @@ function pos(i) {
  */
 export function initHub(root, { navigate, getRole }) {
   const papel = () => getRole?.() ?? '';
-  const minhas = () => AREAS_DO_PAPEL[papel()] ?? [];
-  let destacarPapel = false;
+  let perfil = 'todos';
 
   const petalas = AREAS.map((_, i) => `<ellipse cx="${CX}" cy="${CY - 30}" rx="7.5" ry="15" transform="rotate(${angulo(i + 0.5) + 90} ${CX} ${CY})"/>`).join('');
 
   root.innerHTML = `
     <div class="hub">
+      <h1 class="sr-only">Módulos do Liga System: ${AREAS.length} áreas, ${TOTAL_SUBS} módulos, ${TOTAL_INTEGRADOS} em uso</h1>
       <div class="hub-head">
-        <div>
-          <h1 class="hub-title">Módulos do Liga System</h1>
-          <p class="hub-subtitle">${AREAS.length} áreas · ${TOTAL_SUBS} módulos · ${TOTAL_INTEGRADOS} em uso. Clique num módulo para abrir.</p>
-        </div>
-        <div class="hub-tools">
-          <label class="hub-search">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <span class="sr-only">Buscar módulo</span>
-            <input id="hubBusca" type="search" placeholder="Buscar módulo, ex.: glosas" autocomplete="off">
-          </label>
-          <button type="button" class="hub-role" id="hubPapel" aria-pressed="false" hidden></button>
+        <label class="hub-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span class="sr-only">Buscar módulo</span>
+          <input id="hubBusca" type="search" placeholder="Buscar módulo, ex.: glosas" autocomplete="off">
+        </label>
+        <div class="hub-roles" id="hubPerfis" role="group" aria-label="Destacar as áreas do perfil">
+          ${PERFIS.map(([k, n]) => `<button type="button" data-perfil="${k}" aria-pressed="${k === 'todos'}">${esc(n)}</button>`).join('')}
         </div>
       </div>
       <p class="hub-hint" id="hubDica" aria-live="polite"></p>
@@ -148,11 +148,10 @@ export function initHub(root, { navigate, getRole }) {
 
   // ---------------------------------------------------------------- busca e destaque por papel
   const busca = $('#hubBusca');
-  const botaoPapel = $('#hubPapel');
 
   function aplicar() {
     const q = norm(busca.value);
-    const areasPapel = destacarPapel ? minhas() : [];
+    const areasPapel = PERFIS.find(([k]) => k === perfil)?.[2] ?? [];
     let achados = 0;
     root.querySelectorAll('.hub-area').forEach((el) => {
       const m = porId[el.dataset.area];
@@ -169,7 +168,7 @@ export function initHub(root, { navigate, getRole }) {
     const texto = busca.value.trim();
     $('#hubDica').textContent = q
       ? (achados ? `${achados} módulo${achados > 1 ? 's' : ''} com “${texto}”. Enter abre o primeiro.` : `Nenhum módulo com “${texto}”.`)
-      : areasPapel.length ? `Destacando as áreas ${DO_PAPEL[papel()] ?? ''}.` : '';
+      : areasPapel.length ? `Destacando as áreas que o perfil ${NOME_PAPEL[perfil]} mais usa.` : '';
   }
 
   busca.addEventListener('input', aplicar);
@@ -181,18 +180,14 @@ export function initHub(root, { navigate, getRole }) {
     } else if (ev.key === 'Escape' && busca.value) { ev.stopPropagation(); busca.value = ''; aplicar(); }
   });
 
-  /** O botão só aparece para papéis com áreas definidas; o papel pode chegar depois do login. */
-  function atualizarPapel() {
-    botaoPapel.hidden = !minhas().length;
-    if (DO_PAPEL[papel()]) botaoPapel.textContent = `Destacar áreas ${DO_PAPEL[papel()]}`;
-  }
-  botaoPapel.addEventListener('click', () => {
-    destacarPapel = !destacarPapel;
-    botaoPapel.setAttribute('aria-pressed', String(destacarPapel));
+  $('#hubPerfis').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-perfil]');
+    if (!b) return;
+    perfil = b.dataset.perfil;
+    root.querySelectorAll('#hubPerfis [data-perfil]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     aplicar();
   });
 
-  atualizarPapel();
   aplicar();
   return { fechar };
 }

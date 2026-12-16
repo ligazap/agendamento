@@ -105,8 +105,8 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   (SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial, Atendimento e Assistencial),
   cada um com a lista dos seus submódulos à vista. Um clique num submódulo **integrado** abre a tela certa, já filtrada
   (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); **em breve** e restritos
-  abrem um painel com o motivo. A busca (sem acento) acende o que foi encontrado, e Recepção, Farmácia e Faturamento podem
-  destacar as áreas que mais usam. No celular, os círculos viram cartões. Para incluir ou ligar um submódulo, edite só `public/modules.js`. Ver ADR-218.
+  abrem um painel com o motivo. A busca (sem acento) acende o que foi encontrado, e os botões de perfil (Recepção, Médico,
+  Farmácia, Faturamento, Gestor, Administrador) destacam as áreas que cada um mais usa. Fundo escuro, como no modelo. No celular, os círculos viram cartões. Para incluir ou ligar um submódulo, edite só `public/modules.js`. Ver ADR-218.
 - **Menu lateral:** as telas ficam num menu à esquerda, agrupadas por área (Atendimento, Regras da agenda, Assistencial,
   Oncologia, SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Administração), com busca
   de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219.
