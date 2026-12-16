@@ -8237,6 +8237,7 @@ async function main() {
     await secaoLote21(q1);
     await secaoLote22(q1);
     await secaoLote23(q1);
+    await secaoLote24(q1);
   }
 
 
@@ -13192,4 +13193,71 @@ async function secaoLote23(q1: (sql: string, params?: unknown[]) => Promise<any[
   const B3 = lib.length ? await marcaTok(lib[0].slot_token, Y3.id) : null;
   check('limpeza terminal de isolamento concluída: os horários depois voltam e marcam', lib.length > 0 && B3?.status === 201, { lib: lib.map((s: any) => s.inicio_local), B3 });
   await call('admin', 'POST', `/api/v1/ccih/precautions/${PC.body?.id}/end`, { motivo: 'Fim do teste do lote 23' });
+}
+
+async function secaoLote24(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001', T = '10000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote24 ${i}` })).body?.id as string;
+  const slots = async (dia: string) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40 })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, inicio: r.body?.inicio as string, status: r.status };
+  };
+  const dia = (qs: Record<string, string>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'GET', `/api/v1/schedule-day?${new URLSearchParams(qs)}`);
+
+  // ---------------------------------------------------------------- agenda do dia por prestador (ADR-222)
+  section('98zzzzzzzzf. Agenda do dia por prestador: grade, situação de cada agendamento, bloqueio, totais e resumo sem paciente');
+  let D = '', S: any[] = [];
+  for (let n = 150; n < 175 && S.length < 4; n++) {   // 4 horários seguidos sem sobreposição
+    D = weekday(n); S = [];
+    for (const s of await slots(D)) if (S.length < 4 && (!S.length || Date.parse(s.inicio) >= Date.parse(S[S.length - 1].fim))) S.push(s);
+  }
+  check('dia com pelo menos 4 horários livres da Dra. Ana', S.length >= 4, { D, n: S.length });
+  const [P1, P2, P3] = await Promise.all([6301, 6302, 6303].map((i) => pac(i)));
+  const A1 = await marca(S[0].slot_token, P1);
+  const A2 = await marca(S[1].slot_token, P2);
+  const A3 = await marca(S[3].slot_token, P3);
+  check('3 agendamentos no dia', [A1, A2, A3].every((a) => a.status === 201), [A1, A2, A3]);
+  // P1 chegou (senha na fila), P2 confirmou, P3 já foi atendido; um horário bloqueado para reunião
+  const sala = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [A1.id]))[0]?.room_id;
+  await q1(`INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, checked_in_by)
+            VALUES ($1, $2::date, 9901, 'N9901', $3, $4, $5, 'e2e')`, [T, D, A1.id, P1, sala]);
+  await q1(`UPDATE appointments SET status = 'confirmado', confirmed_at = now() WHERE id = $1`, [A2.id]);
+  await q1(`UPDATE appointments SET status = 'realizado' WHERE id = $1`, [A3.id]);
+  await q1(`INSERT INTO schedule_blocks (tenant_id, professional_id, period, reason) VALUES ($1, $2, tstzrange($3::timestamptz, $4::timestamptz), 'Reunião clínica')`,
+    [T, ANA, S[2].inicio, S[2].fim]);
+
+  const r = await dia({ dia: D, profissional_id: ANA });
+  const ana = r.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  const linhas: any[] = ana?.linhas ?? [];
+  const de = (id: string) => linhas.find((l) => l.agendamento?.id === id && !l.continuacao);
+  check('agenda da Dra. Ana no dia: prestador com especialidade e local', r.status === 200 && !!ana && !!ana.especialidade?.nome && ana.locais?.length > 0, r.body);
+  check('situação: chegou → presente, confirmou → confirmado, atendido → atendido',
+    de(A1.id)?.situacao === 'presente' && de(A2.id)?.situacao === 'confirmado' && de(A3.id)?.situacao === 'atendido',
+    linhas.filter((l) => l.agendamento).map((l) => [l.hora, l.situacao]));
+  check('linha do agendamento traz paciente, idade, serviço e plano', de(A1.id)?.agendamento?.paciente?.nome === 'Paciente Lote24 6301'
+    && typeof de(A1.id)?.agendamento?.paciente?.idade === 'number' && !!de(A1.id)?.agendamento?.servico && !!de(A1.id)?.agendamento?.plano, de(A1.id));
+  const bl = linhas.find((l) => l.situacao === 'bloqueado' && l.motivo === 'Reunião clínica');
+  check('horário bloqueado aparece com o motivo', bl?.motivo === 'Reunião clínica' && Date.parse(bl.inicio) === Date.parse(S[2].inicio), bl);
+  const t = ana?.totais ?? {};
+  check('totais: vagas = livres + ocupadas + bloqueadas + reservadas (dia futuro)', t.vagas > 0 && t.vagas === t.livres + t.ocupadas + t.bloqueadas + t.reservadas
+    && t.ocupadas >= 3 && t.bloqueadas >= 1, t);
+  check('próximos horários livres: até 4, todos livres na grade', ana?.proximos?.length > 0 && ana.proximos.length <= 4
+    && ana.proximos.every((p: any) => linhas.some((l) => l.situacao === 'livre' && Date.parse(l.inicio) === Date.parse(p.inicio))), ana?.proximos);
+
+  await q1(`UPDATE appointments SET status = 'cancelado', cancel_reason = 'Teste do lote 24' WHERE id = $1`, [A2.id]);
+  const r2 = await dia({ dia: D, profissional_id: ANA });
+  const ana2 = r2.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  check('agendamento cancelado sai da agenda e o horário volta a ficar livre', !(ana2?.linhas ?? []).some((l: any) => l.agendamento?.id === A2.id)
+    && (ana2?.linhas ?? []).some((l: any) => l.situacao === 'livre' && Date.parse(l.inicio) === Date.parse(S[1].inicio)), ana2?.linhas?.map((l: any) => [l.hora, l.situacao]));
+
+  const resumo = await dia({ dia: D, tipo: 'consulta' });
+  const anaR = resumo.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  check('resumo do dia (sem prestador): cards com totais e próximos horários, sem dado de paciente',
+    resumo.status === 200 && !!anaR && anaR.totais?.vagas === ana2?.totais?.vagas && resumo.body.prestadores.every((p: any) => !('linhas' in p))
+    && !JSON.stringify(resumo.body).includes('Paciente Lote24'), resumo.body?.prestadores?.map((p: any) => [p.profissional?.nome, p.totais]));
+  check('dia inválido → 400; bot não vê a agenda do dia → 403',
+    (await dia({ dia: '16/12/2026' })).status === 400 && (await dia({ dia: D }, 'bot')).status === 403);
 }

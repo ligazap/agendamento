@@ -452,7 +452,8 @@ function patientRef() {
 // Fluxo: filtros no topo → Buscar → agendas com vaga (especialidade, prestador, serviço, plano) → dias com vaga no
 // calendário do mês → horários do dia → agendar. Usa só GET /availability, com as regras de sempre (cobertura, estoque...).
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], feriados: {}, seq: 0 };
+const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], feriados: {}, seq: 0,
+  cardsDia: '', cardsData: null, cardsSeq: 0, cardsFechado: false, agDiaAberto: false, agDiaCarregada: false, agDiaSeq: 0 };
 const nvDiaDe = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz });
 const nvMesNome = () => { const [Y, M] = nv.mes.split('-').map(Number); return `${MESES[M - 1]} de ${Y}`; };
 const nvPrestador = (s) => s.profissional?.nome ?? s.local.equipamento ?? s.local.sala;
@@ -562,7 +563,7 @@ function nvAvisos(resultados) {
 /** Volta a tela ao estado sem resultado (com uma mensagem opcional no lugar da lista). */
 function nvSemResultado(msg) {
   nv.seq++;
-  Object.assign(nv, { busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [] });
+  Object.assign(nv, { busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], cardsData: null });
   nvCalendario();
   if (msg !== false) $('#searchResult').innerHTML = `<div class="aa-dica">${esc(msg ?? 'Selecione uma especialidade (ou um procedimento) e clique em Buscar para ver as agendas disponíveis.')}</div>`;
 }
@@ -587,7 +588,10 @@ async function nvBuscar() {
   nv.busca = data;
   nv.agendas = [...mapa.values()].sort((a, b) => a.esp.localeCompare(b.esp) || a.prest.localeCompare(b.prest) || a.serv.localeCompare(b.serv));
   nvAvisos(data.resultados);
+  const primeira = nv.agendas.map((a) => nvDiaDe(a.proxima)).sort()[0] ?? '';
+  if (!nv.cardsDia || !nv.cardsDia.startsWith(nv.mes) || nv.cardsDia < today()) nv.cardsDia = primeira;
   nvTabela();
+  if (nv.agendas.length) run(nvCards)();
   if (nv.agendas.length === 1) await nvEscolherAgenda(nv.agendas[0].k);
 }
 
@@ -606,6 +610,8 @@ function nvTabela() {
       vals.map((v) => `<option value="${esc(v)}"${nv.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></th>`;
   };
   out.innerHTML = `<div class="aa-res-topo"><b>${linhas.length} agenda(s) com vaga</b><span class="sub">de ${diaBR($('#nvIni').value)} a ${diaBR($('#nvFim').value)} · escolha uma linha para ver os dias e os horários</span></div>
+    <details class="aa-cards-box" id="nvCardsBox"${nv.cardsFechado ? '' : ' open'}><summary>Agendas do dia por prestador</summary>
+      <label class="aa-cards-dia">Dia <input type="date" id="nvCardsDia" value="${esc(nv.cardsDia)}" min="${today()}"></label><div id="nvCards"></div></details>
     <div class="aa-tabela"><table><thead><tr>${cols.map(th).join('')}<th><span>Próxima vaga</span></th></tr></thead><tbody>${
       linhas.map((a) => `<tr class="aa-ag${nv.agenda?.k === a.k ? ' is-sel' : ''}" data-aa-ag="${esc(a.k)}" tabindex="0">
         <td>${esc(a.esp)}</td><td>${esc(a.prest)}</td><td>${esc(a.serv)}</td>
@@ -614,6 +620,9 @@ function nvTabela() {
       '<tr><td colspan="5" class="muted">Nenhuma agenda com esses filtros.</td></tr>'}</tbody></table></div>
     <div id="nvHorarios" class="aa-horarios"></div>`;
   out.querySelectorAll('[data-aa-f]').forEach((s) => s.onchange = () => { nv.filtros[s.dataset.aaF] = s.value; nvTabela(); });
+  $('#nvCardsBox').ontoggle = () => { nv.cardsFechado = !$('#nvCardsBox').open; };
+  $('#nvCardsDia').onchange = () => { nv.cardsDia = $('#nvCardsDia').value; run(nvCards)(); };
+  nvCards(false);
   out.querySelectorAll('[data-aa-ag]').forEach((tr) => {
     const ir = run(() => nvEscolherAgenda(tr.dataset.aaAg));
     tr.onclick = ir;
@@ -623,7 +632,7 @@ function nvTabela() {
 }
 
 /** Agenda escolhida: marca no calendário os dias do mês com vaga dela e abre o primeiro. */
-async function nvEscolherAgenda(k) {
+async function nvEscolherAgenda(k, diaPedido) {
   const ag = nv.agendas.find((a) => a.k === k);
   if (!ag) return;
   const seq = ++nv.seq;
@@ -638,7 +647,7 @@ async function nvEscolherAgenda(k) {
   for (const s of r?.slots ?? []) if (ag.profId || nvPrestador(s) === ag.prest) nv.diasVaga.add(nvDiaDe(s.inicio));
   if (r) nvAvisos([r]);
   nvCalendario();
-  const primeiro = [...nv.diasVaga].sort()[0];
+  const primeiro = diaPedido ?? [...nv.diasVaga].sort()[0];
   if (primeiro) await nvEscolherDia(primeiro); else nvHorarios();
 }
 
@@ -648,6 +657,7 @@ async function nvEscolherDia(d) {
   const seq = ++nv.seq;
   nv.dia = d; nv.diaRes = null; nv.diaSlots = [];
   nvCalendario();
+  if (nv.cardsDia !== d && $('#nvCards')) { nv.cardsDia = d; $('#nvCardsDia').value = d; run(nvCards)(); }
   if ($('#nvHorarios')) $('#nvHorarios').innerHTML = '<p class="muted">Carregando os horários…</p>';
   const data = await api('GET', `/availability?${nvParams({ procedimento_id: ag.procId, profissional_id: ag.profId, especialidade: null,
     data_inicio: d, data_fim: d, limite: 100, max_por_dia: 50 })}`);
@@ -676,9 +686,116 @@ function nvHorarios() {
       <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b><br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
       ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${
       s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('') ||
-      '<p class="muted">Os horários deste dia acabaram de ser ocupados. Escolha outro dia.</p>'}</div>`;
-  box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
+      '<p class="muted">Os horários deste dia acabaram de ser ocupados. Escolha outro dia.</p>'}</div>
+    ${ag.profId ? `<details class="aa-agdia" id="nvAgDia"${nv.agDiaAberto ? ' open' : ''}><summary>Agenda completa do dia: todos os horários, com a situação de cada um</summary><div id="nvAgDiaBox"></div></details>` : ''}`;
+  box.querySelectorAll('.slots [data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
+  nv.agDiaCarregada = false;
+  const det = $('#nvAgDia');
+  if (det) { det.ontoggle = () => { nv.agDiaAberto = det.open; nvAgendaDiaSeAberta(); }; nvAgendaDiaSeAberta(); }
 }
+
+// ------------------------------------------------------------------ agenda do dia por prestador (ADR-222)
+// Duas vistas de GET /schedule-day: os cards do dia (um por prestador, com vagas, livres, bloqueadas e os próximos horários)
+// e a agenda completa do dia do prestador escolhido, com a situação de cada horário em cores.
+const AA_SIT = {
+  livre: 'Livre', agendado: 'Agendado', confirmado: 'Confirmado', presente: 'Presente', em_atendimento: 'Em atendimento',
+  atendido: 'Atendido', faltou: 'Faltou', reservado: 'Reservado', bloqueado: 'Bloqueado',
+};
+const nvSexo = (s) => (s === 'F' ? 'Feminino' : s === 'M' ? 'Masculino' : '—');
+const nvAndar = (a) => (!a ? '' : /andar/i.test(a) ? a : `${a} andar`);
+const nvLocal = (p) => p.locais.map((l) => [l.sala, nvAndar(l.andar)].filter(Boolean).join(' · ')).join(', ');
+const nvLegenda = () => `<ul class="aa-legenda">${Object.entries(AA_SIT).map(([k, v]) => `<li><i class="aa-st-${k}"></i>${v}</li>`).join('')}</ul>`;
+
+/** Cards do dia: carrega (ou só redesenha, sem `carregar`) os prestadores do dia escolhido. */
+async function nvCards(carregar = true) {
+  const box = $('#nvCards');
+  if (!box) return;
+  const d = nv.cardsDia;
+  if (carregar && d) {
+    const seq = ++nv.cardsSeq;
+    box.innerHTML = '<p class="muted">Carregando as agendas do dia…</p>';
+    const qs = new URLSearchParams({ dia: d, tipo: $('#nvTipo').value });
+    if ($('#nvEsp').value) qs.set('especialidade', $('#nvEsp').value);
+    let data;
+    try { data = await api('GET', `/schedule-day?${qs}`); } catch (e) { if (seq === nv.cardsSeq) box.innerHTML = ''; throw e; }
+    if (seq !== nv.cardsSeq) return;
+    nv.cardsData = data;
+  }
+  const lista = (nv.cardsData?.dia === d ? nv.cardsData.prestadores : [])
+    .filter((p) => !$('#nvProf').value || p.profissional?.id === $('#nvProf').value);
+  if (!d) { box.innerHTML = ''; return; }
+  box.innerHTML = lista.length ? `<div class="aa-cards">${lista.map((p) => {
+    const temAgenda = p.profissional && nv.agendas.some((a) => a.profId === p.profissional.id);
+    return `<article class="aa-card${p.totais.livres ? '' : ' is-cheio'}">
+      <header><b>${esc(p.profissional?.nome ?? nvLocal(p))}</b>${p.profissional?.conselho ? `<span class="sub">${esc(p.profissional.conselho)}</span>` : ''}</header>
+      <p class="sub">${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</p>
+      <p class="aa-card-tot"><span>Vagas <b>${p.totais.vagas}</b></span><span>Livres <b>${p.totais.livres}</b></span><span>Bloqueadas <b>${p.totais.bloqueadas}</b></span></p>
+      <div class="aa-card-horas">${p.proximos.map((h) => `<button type="button" class="slot" ${temAgenda ? '' : 'disabled '}data-aa-c="${esc(p.profissional?.id ?? '')}" data-aa-i="${esc(h.inicio)}"
+        title="${temAgenda ? 'Agendar neste horário' : 'Sem vaga para o serviço buscado'}">${esc(h.hora)}</button>`).join('') || '<span class="muted small">Sem horário livre.</span>'}</div>
+      ${temAgenda ? `<button type="button" class="link" data-aa-v="${esc(p.profissional.id)}">Ver a agenda do dia</button>` : ''}
+    </article>`;
+  }).join('')}</div>` : `<div class="aa-dica">Nenhuma agenda em ${diaBR(d)} para esses filtros.</div>`;
+  box.querySelectorAll('[data-aa-c]').forEach((b) => b.onclick = run(() => nvCardMarcar(b.dataset.aaC, b.dataset.aaI)));
+  box.querySelectorAll('[data-aa-v]').forEach((b) => b.onclick = run(() => nvCardVer(b.dataset.aaV)));
+}
+
+/** Abre a agenda (prestador + serviço buscado) e o dia dos cards. */
+async function nvCardAbrir(profId) {
+  const ags = nv.agendas.filter((a) => a.profId === profId);
+  if (!ags.length) throw new Error('Esse prestador não tem vaga para o serviço buscado. Mude o procedimento e busque de novo.');
+  const ag = ags.find((a) => a.procId === $('#nvProc').value) ?? ags[0];
+  const d = nv.cardsDia;
+  await nvEscolherAgenda(ag.k, d);
+}
+async function nvCardVer(profId) {
+  nv.agDiaAberto = true;
+  await nvCardAbrir(profId);
+  $('#nvAgDia')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function nvCardMarcar(profId, inicio) {
+  await nvCardAbrir(profId);
+  const s = nv.diaSlots.find((x) => Date.parse(x.inicio) === Date.parse(inicio));
+  if (!s) {
+    toast('Esse horário não cabe no serviço buscado (duração ou regra da agenda). Escolha um dos horários abaixo.', true);
+    $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  await book(nv.diaRes, s);
+}
+
+/** Agenda completa do dia do prestador escolhido: cada horário da grade com a situação em cores. */
+function nvAgendaDiaSeAberta() {
+  if (!$('#nvAgDia')?.open || nv.agDiaCarregada) return;
+  nv.agDiaCarregada = true;
+  run(nvAgendaDia)();
+}
+async function nvAgendaDia() {
+  const box = $('#nvAgDiaBox'), ag = nv.agenda;
+  if (!box || !ag?.profId || !nv.dia) return;
+  const seq = ++nv.agDiaSeq;
+  box.innerHTML = '<p class="muted">Carregando a agenda do dia…</p>';
+  const data = await api('GET', `/schedule-day?${new URLSearchParams({ dia: nv.dia, tipo: $('#nvTipo').value, profissional_id: ag.profId })}`);
+  if (seq !== nv.agDiaSeq) return;
+  const p = data.prestadores.find((x) => x.profissional?.id === ag.profId);
+  const linhas = p?.linhas ?? [];
+  const livre = (l) => nv.diaSlots.findIndex((s) => Date.parse(s.inicio) === Date.parse(l.inicio));
+  box.innerHTML = !p ? '<p class="muted">Sem agenda neste dia.</p>' : `
+    <p class="aa-card-tot"><span>Vagas <b>${p.totais.vagas}</b></span><span>Livres <b>${p.totais.livres}</b></span><span>Ocupadas <b>${p.totais.ocupadas}</b></span><span>Bloqueadas <b>${p.totais.bloqueadas}</b></span>${p.totais.reservadas ? `<span>Reservadas <b>${p.totais.reservadas}</b></span>` : ''}</p>
+    ${nvLegenda()}
+    <div class="aa-tabela"><table class="aa-agdia-t"><thead><tr><th>Hora</th><th>Situação</th><th>Paciente</th><th>Idade</th><th>Sexo</th><th>Prontuário</th><th>Serviço</th><th>Plano</th><th></th></tr></thead><tbody>${
+      linhas.map((l) => {
+        const a = l.agendamento, j = l.situacao === 'livre' && !l.passado ? livre(l) : -1;
+        return `<tr class="aa-st aa-st-${l.situacao}${l.passado ? ' is-passado' : ''}">
+          <td><b>${esc(l.hora)}</b>${l.sala ? `<br><small>${esc(l.sala)}</small>` : ''}</td>
+          <td><span class="aa-sit">${AA_SIT[l.situacao] ?? esc(l.situacao)}</span>${l.continuacao ? ' <small>(continua)</small>' : ''}${l.fora_da_grade || a?.encaixe ? ' <small>(encaixe)</small>' : ''}${l.motivo ? `<br><small>${esc(l.motivo)}</small>` : ''}</td>
+          <td>${a ? `${esc(a.paciente.nome)}<br><small>${esc(a.protocolo)}</small>` : ''}</td>
+          <td>${a?.paciente.idade ?? ''}</td><td>${a ? nvSexo(a.paciente.sexo) : ''}</td><td>${a ? esc(a.paciente.prontuario ?? '—') : ''}</td>
+          <td>${a ? esc(a.servico) : ''}</td><td>${a ? esc(a.plano) : ''}</td>
+          <td>${j >= 0 ? `<button type="button" class="slot aa-mini" data-aa-h="${j}">Agendar</button>` : ''}</td></tr>`;
+      }).join('') || '<tr><td colspan="9" class="muted">Sem horários neste dia.</td></tr>'}</tbody></table></div>`;
+  box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(nv.diaRes, nv.diaSlots[Number(b.dataset.aaH)]));
+}
+
 
 $('#searchForm').onsubmit = run(async (ev) => {
   ev.preventDefault();

@@ -105,6 +105,43 @@ tbody tr.aa-ag.is-sel > td:first-child { box-shadow: inset 3px 0 0 var(--brand);
 .aa-horarios .slots { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .aa-horarios .slot b { font-size: 15px; }
 
+/* ------------------------------------------------------------ agenda do dia por prestador (ADR-222) */
+.aa { --st-livre: #1f9d6b; --st-agendado: #2563eb; --st-confirmado: #0e7490; --st-presente: #d97706; --st-em_atendimento: #7c3aed;
+      --st-atendido: #475569; --st-faltou: #b42318; --st-reservado: #db2777; --st-bloqueado: #9ca3af; }
+.aa-cards-box { margin: .2rem 0 .8rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; }
+.aa-cards-box > summary { cursor: pointer; font-weight: 700; color: var(--cap); }
+.aa-cards-dia { display: inline-flex; align-items: center; gap: .4rem; margin: .5rem 0; font-size: 12.5px; }
+.aa-cards-dia input { height: 30px; width: auto; }
+.aa-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
+.aa-card { display: flex; flex-direction: column; gap: .3rem; padding: .65rem .75rem; border: 1px solid var(--line); border-left: 4px solid var(--st-livre); border-radius: 10px; background: var(--card, #fff); }
+.aa-card.is-cheio { border-left-color: var(--st-bloqueado); }
+.aa-card header { display: flex; flex-direction: column; }
+.aa-card header b { font-size: 14px; }
+.aa-card p { margin: 0; }
+.aa-card .link { align-self: flex-start; padding: 0; font-size: 12.5px; }
+.aa-card-tot { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin: .3rem 0; font-size: 12.5px; color: var(--muted); }
+.aa-card-tot b { color: var(--ink); }
+.aa-card-horas { display: flex; flex-wrap: wrap; gap: .3rem; }
+.aa-card-horas .slot { min-width: 0; padding: .25rem .55rem; font-weight: 700; }
+.aa-agdia { margin-top: .8rem; }
+.aa-agdia > summary { cursor: pointer; font-weight: 700; color: var(--cap); }
+.aa-legenda { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .4rem 0 .5rem; padding: 0; list-style: none; font-size: 12px; }
+.aa-legenda i { display: inline-block; width: 10px; height: 10px; margin-right: .3rem; border-radius: 3px; vertical-align: -1px; }
+.aa-agdia-t td { font-size: 13px; vertical-align: top; }
+tbody tr.aa-st > td:first-child { box-shadow: inset 4px 0 0 var(--st, var(--st-livre)); }
+tr.aa-st.is-passado { opacity: .6; }
+.aa-sit { font-weight: 700; color: var(--st); }
+.aa-mini { padding: .15rem .55rem; font-size: 12px; }
+.aa-st-livre { --st: var(--st-livre); } .aa-legenda i.aa-st-livre { background: var(--st-livre); }
+.aa-st-agendado { --st: var(--st-agendado); } .aa-legenda i.aa-st-agendado { background: var(--st-agendado); }
+.aa-st-confirmado { --st: var(--st-confirmado); } .aa-legenda i.aa-st-confirmado { background: var(--st-confirmado); }
+.aa-st-presente { --st: var(--st-presente); } .aa-legenda i.aa-st-presente { background: var(--st-presente); }
+.aa-st-em_atendimento { --st: var(--st-em_atendimento); } .aa-legenda i.aa-st-em_atendimento { background: var(--st-em_atendimento); }
+.aa-st-atendido { --st: var(--st-atendido); } .aa-legenda i.aa-st-atendido { background: var(--st-atendido); }
+.aa-st-faltou { --st: var(--st-faltou); } .aa-legenda i.aa-st-faltou { background: var(--st-faltou); }
+.aa-st-reservado { --st: var(--st-reservado); } .aa-legenda i.aa-st-reservado { background: var(--st-reservado); }
+.aa-st-bloqueado { --st: var(--st-bloqueado); } .aa-legenda i.aa-st-bloqueado { background: var(--st-bloqueado); }
+
 /* ------------------------------------------------------------ telas menores */
 @media (max-width: 1100px) {
   .aa-corpo { grid-template-columns: minmax(0, 1fr); }

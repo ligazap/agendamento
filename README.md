@@ -118,6 +118,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   prestador, período), **Buscar** lista as agendas com vaga no mês (especialidade, prestador, serviço, plano, com filtro TODOS
   por coluna); a agenda escolhida acende no calendário os dias com vaga, e o dia escolhido mostra os horários. Cobertura,
   carteirinha, estoque e preparo continuam checados, agora na aba Avisos ao lado do calendário. Ver ADR-221. Encaixe usa o fuso do hospital.
+  **Agendas do dia por prestador** (`GET /schedule-day`): cards com CRM, local, especialidade, vagas, livres, bloqueadas e os
+  próximos horários livres (o clique agenda), e a **agenda completa do dia** do prestador, horário a horário, com a situação em
+  cores (livre, agendado, confirmado, presente, em atendimento, atendido, faltou, reservado, bloqueado). Ver ADR-222.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta
   conjunta, agendadas, reagendadas e canceladas juntas, tudo ou nada. Ver ADR-060. Espera mínima entre as etapas (ex.: exame → consulta 2 h depois): ADR-190.
 - **Agenda do dia**, estoque, financeiro, fila de espera, auditoria e webhooks (admin).
