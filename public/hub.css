@@ -3,28 +3,31 @@
 
 #tab-inicio { margin: -1rem; }   /* o mapa ocupa a largura toda do <main> */
 .hub {
-  --c1: #1a86bd; --c2: #0a4f7d; --cap: #06324f; --petal: #11283a; --petal-2: #0c2030;
-  --hub-ink: #e4eef4; --hub-muted: #9db3c2; --hub-line: #1f3342; --hub-soft: #0d1d28;
+  --c1: #1a86bd; --c2: #0a4f7d; --cap: #06324f; --petal: #dcebf6; --petal-2: #eaf3fa;
+  --hub-ink: #0c2233; --hub-muted: #4f6475; --hub-line: #dde7ee; --hub-soft: #f2f7fb;
   position: relative; color: var(--hub-ink); padding: 1.5rem 1.5rem 2rem; min-height: calc(100vh - 56px);
-  background: radial-gradient(60rem 44rem at 50% 52%, #0e2232, #08141c 70%);
+  background: #fff;
 }
 
 /* ------------------------------------------------------------ busca e perfis (uma fileira, como no modelo) */
-.hub-head { display: flex; gap: .75rem 1rem; align-items: center; flex-wrap: wrap; max-width: 980px; margin: 0 auto; }
+.hub-head { display: flex; gap: .75rem 1rem; align-items: center; flex-wrap: wrap; max-width: 1040px; margin: 0 auto; }
 .hub-search { position: relative; flex: 1 1 260px; max-width: 340px; margin: 0; }
 .hub-search > svg { position: absolute; left: .95rem; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); fill: none; stroke: var(--hub-muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
 .hub-search input { height: 40px; margin: 0; padding: 0 1rem 0 2.5rem; border-radius: 999px; border: 1px solid var(--hub-line); background: var(--hub-soft); color: var(--hub-ink); font-size: 14px; }
 .hub-search input::placeholder { color: #7f97a8; }
 .hub-search input:focus { outline: 3px solid rgb(42 143 199 / .35); border-color: var(--c1); }
 .hub-roles { display: flex; gap: 6px; flex-wrap: wrap; }
-.hub-roles button { height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--hub-line); background: #0f2230; color: #b9cbd8; font-size: 13px; font-weight: 600; }
-.hub-roles button:hover { border-color: var(--c1); color: #fff; }
+.hub-roles button { height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--hub-line); background: #fff; color: var(--hub-muted); font-size: 13px; font-weight: 600; }
+.hub-roles button:hover { border-color: var(--c1); color: var(--c2); }
 .hub-roles button[aria-pressed="true"] { background: var(--c2); border-color: var(--c2); color: #fff; }
-.hub-hint { max-width: 980px; margin: .6rem auto 0; min-height: 1.45em; color: var(--hub-muted); font-size: 13px; }
+.hub-hint { max-width: 1040px; margin: .6rem auto 0; min-height: 1.45em; color: var(--hub-muted); font-size: 13px; }
 .hub :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 
 /* ------------------------------------------------------------ o mapa: logo no centro, áreas em círculos */
-.hub-stage { container-type: inline-size; max-width: 980px; margin: .25rem auto 0; }
+.hub-stage {   /* o mapa cabe na altura da tela; abaixo de 780px de largura ele não encolhe mais (texto ficaria ilegível) */
+  container-type: inline-size; margin: .25rem auto 0;
+  width: min(1040px, 100%, max(780px, calc((100vh - 190px) / 1.02)));
+}
 .hub-map { position: relative; width: 100%; aspect-ratio: 1 / 1.02; }
 .hub-petals { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hub-petals ellipse { fill: var(--petal); }
@@ -34,7 +37,7 @@
   position: absolute; left: 50%; top: 50%; width: 31%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
   display: grid; place-items: center; text-align: center; color: #0d4f80;
   background: radial-gradient(circle at 38% 30%, #fff 0 34%, #e9f1f7 62%, #c9dbe8 100%);
-  box-shadow: 0 0 0 1.1cqw #b7d8ee, 0 0 0 1.8cqw #2a8fc7, 0 0 0 2.3cqw #9fd0ec, 0 1.6cqw 4cqw rgb(4 40 70 / .35);
+  box-shadow: 0 0 0 1.1cqw #b7d8ee, 0 0 0 1.8cqw #2a8fc7, 0 0 0 2.3cqw #9fd0ec, 0 1.6cqw 4cqw rgb(4 40 70 / .18);
 }
 .hub-core svg { width: 4.2cqw; height: 4.2cqw; margin-bottom: .6cqw; }
 .hub-core b { display: block; font-size: 4.3cqw; font-weight: 800; font-style: italic; letter-spacing: -.04em; line-height: 1;
@@ -42,16 +45,16 @@
 .hub-core span { display: block; margin-top: .8cqw; font-size: 1.25cqw; font-weight: 600; color: #3e6584; }
 
 .hub-area {
-  position: absolute; width: 23.5%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; color: #fff; font-size: 1.2cqw; line-height: 1.28;
+  position: absolute; width: 23%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; color: #fff; font-size: 1.2cqw; line-height: 1.22;
   background: radial-gradient(circle at 35% 25%, var(--c1), var(--c2) 72%);
   box-shadow: 0 0 0 .45cqw #fff, 0 .8cqw 2cqw rgb(5 45 75 / .28);
   transition: transform .2s, opacity .25s, filter .25s;
 }
 .hub-area:hover, .hub-area:focus-within { transform: translate(-50%, -50%) scale(1.06); z-index: 3; }
-.hub-area h2 { width: 100%; margin: 18% 0 0; padding: .55cqw 0; background: var(--cap); text-align: center; font-size: 1.55cqw; font-weight: 800; color: #fff; }
-.hub-area ul { width: 100%; margin: 0; padding: .9cqw 8% 0; list-style: none; text-align: center; }
-.hub-area.is-big ul { font-size: 1.1cqw; }
+.hub-area h2 { width: 100%; margin: 13% 0 0; padding: .5cqw 0; background: var(--cap); text-align: center; font-size: 1.55cqw; font-weight: 800; color: #fff; }
+.hub-area ul { width: 100%; margin: 0; padding: .7cqw 8% 0; list-style: none; text-align: center; }
+.hub-area.is-big ul { font-size: 1.05cqw; }
 .hub-area li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hub-area li button {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: .05cqw .3cqw; border: 0; border-radius: 4px;
