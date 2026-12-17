@@ -1,4 +1,4 @@
-import { CalendarPlus, House, Palette, type LucideIcon } from 'lucide-react';
+import { CalendarPlus, ClipboardList, House, Palette, type LucideIcon } from 'lucide-react';
 import type { Papel } from './papeis';
 
 export interface ItemMenu {
@@ -17,6 +17,7 @@ export const MENU: GrupoMenu[] = [
   { id: 'principal', rotulo: '', itens: [{ id: 'inicio', rotulo: 'Início', caminho: '/', icone: House, palavras: 'painel dashboard hoje' }] },
   {
     id: 'agenda', rotulo: 'Agenda', itens: [
+      { id: 'agenda', rotulo: 'Agenda do dia', caminho: '/agenda', icone: ClipboardList, palavras: 'agenda dia confirmar check-in chegada falta cancelar senha' },
       { id: 'agendamento', rotulo: 'Agendamento', caminho: '/agendamento', icone: CalendarPlus, palavras: 'agendar vaga horário calendário consulta exame medicação paciente', papeis: ['recepcao'] },
     ],
   },

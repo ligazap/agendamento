@@ -28,6 +28,21 @@ export const STATUS: Record<string, StatusDef> = {
   faltou: { rotulo: 'Faltou', tom: 'falta', icone: UserX },
   falta: { rotulo: 'Falta', tom: 'falta', icone: UserX },
   livre: { rotulo: 'Livre', tom: 'livre', icone: CircleDashed },
+  // Financeiro do atendimento (financial_status)
+  pendente_autorizacao: { rotulo: 'Aguardando autorização', tom: 'aguardando', icone: Hourglass },
+  autorizado: { rotulo: 'Autorizado', tom: 'confirmado', icone: CircleCheck },
+  negado: { rotulo: 'Negado', tom: 'cancelado', icone: CircleX },
+  isento_coberto: { rotulo: 'Coberto', tom: 'confirmado', icone: CircleCheck },
+  particular_pendente: { rotulo: 'Particular a pagar', tom: 'aguardando', icone: Clock },
+  particular_pago: { rotulo: 'Particular pago', tom: 'confirmado', icone: CircleCheck },
+  faturado: { rotulo: 'Faturado', tom: 'neutro', icone: CircleCheckBig },
+  // Validação da farmácia (pharma_status) e reservas de estoque (reservation_status)
+  pendente: { rotulo: 'Pendente', tom: 'aguardando', icone: Hourglass },
+  validado: { rotulo: 'Validado', tom: 'confirmado', icone: CircleCheck },
+  reprovado: { rotulo: 'Reprovado', tom: 'cancelado', icone: CircleX },
+  reservada: { rotulo: 'Reservada', tom: 'aguardando', icone: Hourglass },
+  consumida: { rotulo: 'Consumida', tom: 'neutro', icone: CircleCheckBig },
+  estornada: { rotulo: 'Estornada', tom: 'cancelado', icone: RotateCw },
 };
 
 export function statusDe(chave: string): StatusDef {
