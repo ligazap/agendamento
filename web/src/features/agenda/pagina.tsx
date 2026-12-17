@@ -76,6 +76,7 @@ export function PaginaAgenda() {
       setForm(null);
       void cliente.invalidateQueries({ queryKey: ['agenda-lista'] });
       void cliente.invalidateQueries({ queryKey: ['agenda-dia'] });
+      void cliente.invalidateQueries({ queryKey: ['fila'] });
       void cliente.invalidateQueries({ queryKey: ['agendamento', v.item.id] });
     },
     onError: (e, v) => { if (!['cancelar', 'chegada', 'farmacia', 'guia'].includes(v.acao)) avisar(e.message, { tipo: 'erro' }); },

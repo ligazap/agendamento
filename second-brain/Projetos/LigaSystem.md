@@ -393,7 +393,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Histórico de agendamentos do paciente (todos, com quem atualizou; filtro e ordenação por coluna) → [[ADR-223 Histórico de agendamentos do paciente]]
 - [x] Novo agendamento no formato ambulatorial (filtros no topo, calendário de vagas, agendas por prestador) → [[ADR-221 Agendamento ambulatorial]]
 - [x] Agendas do dia por prestador (cards com vagas e próximos horários; agenda do dia com a situação em cores) → [[ADR-222 Agenda do dia por prestador]]
-- [ ] Front em React (`web/`), módulo por módulo: estrutura, sistema de design, login, agendamento, agenda do dia, pacientes → [[ADR-224 Front em React]]
+- [ ] Front em React (`web/`), módulo por módulo: estrutura, sistema de design, login, agendamento, agenda do dia, pacientes, fila e chamada → [[ADR-224 Front em React]]
 - [ ] Em produção, listar quem terminou o tratamento sem plano; lembrete do seguimento pelo LigaZap; revisar efeitos e intervalos com a oncologia
 - [ ] Em produção, antes de fevereiro: completar o CPF (ou o responsável financeiro) dos particulares na aba DMED, gerar o arquivo do ano e importar no PGD Dmed
 - [ ] Avaliar como documentar e publicar as APIs para as clínicas clientes (referência guardada) → [[Documentação de API para clientes]]
