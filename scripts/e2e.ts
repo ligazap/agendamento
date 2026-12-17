@@ -12975,9 +12975,31 @@ async function secaoLote22(q1: (sql: string, params?: unknown[]) => Promise<any[
     try { return (await c.query(sql, params)).rows[0]; } finally { await c.end(); }
   };
   /** Leva o agendamento para daqui a algumas horas (o aviso de atraso vale nas 12 horas antes). */
-  const aproxima = async (id: string, horas: number) => (await q1(
-    `UPDATE appointments SET start_at = date_trunc('minute', now()) + make_interval(hours => $2), end_at = date_trunc('minute', now()) + make_interval(hours => $2, mins => 40)
-      WHERE id = $1 RETURNING (start_at AT TIME ZONE '${TZ}')::date::text AS dia`, [id, horas]))[0]?.dia as string;
+  // Traz o agendamento para daqui a ~`horas` (dentro da janela de 12 h do aviso). O horário exato depende do relógio: conforme a
+  // hora do dia, `now() + horas` caía em cima de outro agendamento do mesmo profissional e o banco recusava
+  // (no_overlap_professional). Agora escolhe, de 40 em 40 min (para trás até 1 h, depois para frente até 11h40), o primeiro
+  // horário sem outro agendamento ativo do mesmo profissional, sala, equipamento ou poltrona.
+  const aproxima = async (id: string, horas: number) => {
+    const base = horas * 60;
+    const tentativas = [...Array.from({ length: Math.floor((base - 60) / 40) + 1 }, (_, i) => base - i * 40),
+      ...Array.from({ length: Math.floor((700 - base) / 40) }, (_, i) => base + (i + 1) * 40)];
+    const dia = (await q1(
+      `WITH a AS (SELECT * FROM appointments WHERE id = $1),
+            livre AS (
+              SELECT x.ini FROM unnest($2::int[]) WITH ORDINALITY AS t(m, ord)
+                CROSS JOIN LATERAL (SELECT date_trunc('minute', now()) + make_interval(mins => t.m) AS ini) x
+               WHERE NOT EXISTS (
+                 SELECT 1 FROM appointments o, a
+                  WHERE o.id <> a.id AND o.status IN ('agendado','confirmado','em_atendimento')
+                    AND tstzrange(o.start_at, o.end_at) && tstzrange(x.ini, x.ini + interval '40 minutes')
+                    AND ((o.professional_id = a.professional_id AND o.subtype <> 'encaixe') OR o.room_id = a.room_id
+                      OR o.equipment_id = a.equipment_id OR o.chair_id = a.chair_id))
+               ORDER BY t.ord LIMIT 1)
+       UPDATE appointments SET start_at = livre.ini, end_at = livre.ini + interval '40 minutes' FROM livre
+        WHERE appointments.id = $1 RETURNING (start_at AT TIME ZONE '${TZ}')::date::text AS dia`, [id, tentativas]))[0]?.dia as string | undefined;
+    if (!dia) throw new Error(`aproxima: nenhum horário livre nas próximas 12 h para ${id}`);
+    return dia;
+  };
 
   // ---------------------------------------------------------------- aviso de atraso (ADR-213)
   section('98zzzzzzzza. Aviso de atraso: tolerância por procedimento, horário mantido, remarcação a partir da chegada, recepção recebe assim mesmo');
