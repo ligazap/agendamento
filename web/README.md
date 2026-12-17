@@ -1,0 +1,86 @@
+# LigaSystem — app em React (`web/`)
+
+Migração gradual do front (`public/`) para React. Ver `second-brain/Decisões/ADR-224 Front em React.md`.
+
+## Rodar
+```bash
+# na raiz: API local em :3000 (precisa do .env e do banco, como de costume)
+npm run dev
+# em outra aba
+cd web && npm install && npm run dev   # http://localhost:5173/app/
+```
+O Vite repassa `/api` para `http://localhost:3000` (ou para `LIGASYSTEM_API`).
+
+## Testes
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+## Regras
+- Mesma origem da API: nada de CDN (scripts, fontes e imagens ficam no bundle).
+- Sem dados reais de pacientes no código, nos testes ou nas imagens.
+- O front antigo não muda por causa deste app.
+
+## Sistema de design
+- Tokens em `src/styles/index.css` (cores OKLCH, raios, sombras, densidade). Tema escuro: `[data-theme="dark"]`; modo
+  compacto: `[data-density="compact"]`. O Tailwind lê os tokens (`bg-surface`, `text-ink-2`, `h-control`, `p-pad`…).
+- Status com cor fixa e ícone: `src/lib/status.ts` e `<StatusBadge status="confirmado" />`.
+- Componentes em `src/components/ui` (botão, card, campo, select, janela, aviso, abas, tabela, gráfico, número do dia).
+- Estrutura em `src/components/layout` (menu lateral por perfil, gaveta no celular, busca Ctrl+K).
+- Vitrine: `/app/design`.
+- Telas do front atual na busca: `python3 web/scripts/telas-legadas.py` (na raiz) regenera `src/app/telas-legadas.ts`.
+
+## Login e permissões
+- Mesma sessão do front atual: token em `sessionStorage` (`ligasystemKey`), cabeçalho `Bearer`, `/api/v1/me` diz o papel.
+  Entrar no app novo vale para o atual na mesma aba, e o contrário também.
+- E-mail e senha, chave de API e login do hospital (SSO). A volta do SSO continua indo para o front atual (`/#sso=`);
+  o app novo também aceita `/app/#sso=`.
+- Senha provisória: a troca é pedida antes de abrir o app. Sessão expirada (401) volta ao login com aviso.
+- Chaves do agente de IA e de integração FHIR não entram na interface (igual ao front atual).
+- Permissão por tela: `papeis` no item do menu e `<ComPermissao papeis={[...]}>` na rota, com a mesma regra do
+  `allow()` da API (admin passa em tudo). A API continua sendo quem decide; o app só esconde o que daria erro.
+
+## Agendamento
+
+`/app/agendamento` (recepção e admin), em `src/features/agendamento/`: mesmo fluxo e mesmas regras do front atual (ADR-224).
+
+- `pagina.tsx` junta tudo: paciente → filtros → **Buscar** → agendas com vaga → dias com vaga no calendário → horários → agendar.
+- `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `dia.tsx`
+  (horários, cards do dia e agenda completa), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
+  `avisos.tsx` (aba Avisos).
+- Encaixe, jornada e cadastro de paciente abrem no sistema atual.
+- Testes em `agendamento.test.tsx`, só com dados fictícios.
+
+## Agenda do dia
+
+`/app/agenda` (toda a equipe), em `src/features/agenda/`: a aba **Agenda** do front atual.
+
+- `pagina.tsx`: dia, tipo e situação; resumo por situação (clicar filtra); uma tabela por tipo.
+- `acoes.ts`: ações de cada linha por perfil (as mesmas do `actionsFor` do `public/app.js`), agrupamento e contagem.
+- `dialogos.tsx`: detalhes do agendamento e os formulários de cancelar, chegada, farmácia e guia.
+- Testes em `agenda.test.tsx`, só com dados fictícios.
+
+## Pacientes
+
+`/app/pacientes` (toda a equipe), em `src/features/pacientes/`: a aba **Pacientes** do front atual.
+
+- `pagina.tsx`: busca por CPF, nome, telefone ou prontuário; carteirinha vencida em destaque; histórico de agendamentos.
+- `formulario.tsx`: cadastro e edição (recepção), com os erros da API presos a cada campo. O agendamento usa o mesmo formulário em "Cadastrar novo paciente".
+- "Agendar" abre `/app/agendamento` com o paciente já escolhido.
+- Testes em `pacientes.test.tsx`, só com dados fictícios.
+
+## Fila e chamada
+
+`/app/fila` (toda a equipe), em `src/features/fila/`: a aba **Painel de chamada** do front atual (ADR-099).
+
+- `pagina.tsx`: as senhas do dia por sala, o resumo da espera e as ações de cada senha; a lista se atualiza a cada 15 s.
+- `acoes.ts`: quem faz o quê. Recepção e farmácia chamam, rechamam, iniciam e marcam ausência; a recepção registra a chegada, a prioridade e o cancelamento.
+- `dialogos.tsx`: registrar chegada, prioridade e cancelamento. `paineis.tsx`: painéis de TV (só a administração).
+- Testes em `fila.test.tsx`, só com dados fictícios.
+
+## Fila de espera
+
+`/app/espera` (toda a equipe), em `src/features/espera/`: a aba **Fila de espera** do front atual.
+
+- `pagina.tsx`: quem aguarda vaga, na ordem em que a API oferece as vagas, com prazo clínico (vencido em destaque), aviso da vaga e um resumo. Só leitura, como hoje.
+- Testes em `espera.test.tsx`, só com dados fictícios.

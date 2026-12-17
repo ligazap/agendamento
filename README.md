@@ -90,6 +90,8 @@ public/                           Web UI (index.html, app.js, style.css)
 public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
 public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
 public/icones.js                    ícones das áreas no menu e no mapa (ADR-220)
+public/agendamento.css              tela Novo agendamento no formato ambulatorial (ADR-221)
+web/                                app novo em React (Vite + TypeScript), migração gradual do public/ (ADR-224)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
@@ -113,7 +115,16 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219. Cada grupo e cada círculo do mapa têm um ícone da área
   (`public/icones.js`); as telas dentro dos grupos ficam só com texto. Ver ADR-220.
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
-- **Novo agendamento:** escolhe o paciente, busca horários já checando cobertura, carteirinha, estoque e preparo, e agenda. Encaixe usa o fuso do hospital.
+  **Histórico de agendamentos** do paciente (`GET /patients/:id/appointments`, botão ao lado do paciente no Novo agendamento):
+  todos os agendamentos, cancelados inclusive, com tipo, status, sala, especialidade, prestador, serviço, plano e quem atualizou
+  por último (auditoria), com filtro TODOS por coluna e ordenação. Ver ADR-223.
+- **Novo agendamento (agendamento ambulatorial):** filtros no topo (paciente, convênio, tipo, especialidade, procedimento,
+  prestador, período), **Buscar** lista as agendas com vaga no mês (especialidade, prestador, serviço, plano, com filtro TODOS
+  por coluna); a agenda escolhida acende no calendário os dias com vaga, e o dia escolhido mostra os horários. Cobertura,
+  carteirinha, estoque e preparo continuam checados, agora na aba Avisos ao lado do calendário. Ver ADR-221. Encaixe usa o fuso do hospital.
+  **Agendas do dia por prestador** (`GET /schedule-day`): cards com CRM, local, especialidade, vagas, livres, bloqueadas e os
+  próximos horários livres (o clique agenda), e a **agenda completa do dia** do prestador, horário a horário, com a situação em
+  cores (livre, agendado, confirmado, presente, em atendimento, atendido, faltou, reservado, bloqueado). Ver ADR-222.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta
   conjunta, agendadas, reagendadas e canceladas juntas, tudo ou nada. Ver ADR-060. Espera mínima entre as etapas (ex.: exame → consulta 2 h depois): ADR-190.
 - **Agenda do dia**, estoque, financeiro, fila de espera, auditoria e webhooks (admin).

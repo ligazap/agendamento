@@ -8275,6 +8275,7 @@ async function main() {
     await secaoAutorizacaoPrevia(q1);
     await secaoAvisosAgenda(q1);
     await secaoDestinosWebhook(q1);
+    await secaoHistoricoPaciente(q1);
     await secaoLote16(q1);
     await secaoLote17(q1);
     await secaoLote18(q1);
@@ -8283,6 +8284,7 @@ async function main() {
     await secaoLote21(q1);
     await secaoLote22(q1);
     await secaoLote23(q1);
+    await secaoLote24(q1);
   }
 
 
@@ -8294,6 +8296,45 @@ async function main() {
   console.log(`\n${failed ? '❌' : '✅'} ${passed} verificações OK, ${failed} falha(s)`);
   worker.kill(); receiver.close(); server.close(); await pool.end();
   process.exit(failed ? 1 : 0);
+}
+
+/** Histórico de agendamentos do paciente (ADR-223). */
+async function secaoHistoricoPaciente(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  section('98zzzzzzzzg. Histórico de agendamentos do paciente: todos os agendamentos, cancelados inclusive, com quem atualizou');
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6401), nome: 'Paciente Historico 6401' })).body?.id as string;
+  await q1(`UPDATE patients_data SET sex = 'F' WHERE id = $1`, [pid]);
+  const slot = async (dia: string) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    data_inicio: dia, data_fim: dia, limite: 1, paciente_id: pid })).body?.resultados?.[0]?.slots?.[0]);
+  const marcados: any[] = [];
+  for (const n of [190, 205]) {
+    let s: any = null;
+    for (let k = n; k < n + 10 && !s; k++) s = await slot(weekday(k));
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: s?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    marcados.push(r.body);
+  }
+  check('2 agendamentos do paciente', marcados.every((m) => !!m?.id), marcados.map((m) => m?.erro ?? m?.protocolo));
+  const cx = await call('recepcao', 'PATCH', `/api/v1/appointments/${marcados[0]?.id}/cancel`, { motivo: 'Paciente pediu para cancelar' });
+  check('primeiro agendamento cancelado pela recepção', cx.status === 200, cx.body);
+
+  const h = await call('recepcao', 'GET', `/api/v1/patients/${pid}/appointments`);
+  const ag = (id: string) => h.body?.agendamentos?.find((a: any) => a.id === id);
+  check('cabeçalho: nome, prontuário, sexo e idade do cadastro', h.status === 200 && h.body?.paciente?.nome === 'Paciente Historico 6401'
+    && !!h.body?.paciente?.prontuario && h.body?.paciente?.sexo === 'F' && typeof h.body?.paciente?.idade === 'number', h.body?.paciente);
+  check('todos os agendamentos, o cancelado inclusive, do mais recente ao mais antigo', h.body?.total === 2 && h.body?.agendamentos?.length === 2
+    && ag(marcados[0]?.id)?.status === 'cancelado' && ag(marcados[1]?.id)?.status === 'agendado'
+    && Date.parse(h.body.agendamentos[0].inicio) > Date.parse(h.body.agendamentos[1].inicio), h.body?.agendamentos?.map((a: any) => [a.protocolo, a.status, a.inicio]));
+  const c = ag(marcados[0]?.id);
+  check('linha traz tipo, sala, especialidade, prestador, serviço, plano e motivo do cancelamento', c?.tipo === 'consulta' && !!c?.sala && !!c?.especialidade
+    && c?.prestador?.nome === 'Dra. Ana Souza' && !!c?.servico && !!c?.plano && c?.motivo_cancelamento === 'Paciente pediu para cancelar', c);
+  check('atualizado por: quem fez a última mudança (a recepção, no cancelamento), com a data', /\(recepcao\)$/.test(c?.atualizado_por ?? '')
+    && Date.parse(c?.atualizado_em) >= Date.parse(ag(marcados[1]?.id)?.atualizado_em ?? '0') - 60_000, { por: c?.atualizado_por, em: c?.atualizado_em });
+  check('limite: só os mais recentes, com o total', (await call('recepcao', 'GET', `/api/v1/patients/${pid}/appointments?limite=1`)).body?.agendamentos?.length === 1);
+  check('paciente inexistente → 404; id inválido → 400; bot → 403',
+    (await call('recepcao', 'GET', `/api/v1/patients/${crypto.randomUUID()}/appointments`)).status === 404
+    && (await call('recepcao', 'GET', '/api/v1/patients/abc/appointments')).status === 400
+    && (await call('bot', 'GET', `/api/v1/patients/${pid}/appointments`)).status === 403);
 }
 
 /** Seção fora de main(): o corpo de main passou do limite da análise de fluxo do TypeScript. */
@@ -12981,9 +13022,31 @@ async function secaoLote22(q1: (sql: string, params?: unknown[]) => Promise<any[
     try { return (await c.query(sql, params)).rows[0]; } finally { await c.end(); }
   };
   /** Leva o agendamento para daqui a algumas horas (o aviso de atraso vale nas 12 horas antes). */
-  const aproxima = async (id: string, horas: number) => (await q1(
-    `UPDATE appointments SET start_at = date_trunc('minute', now()) + make_interval(hours => $2), end_at = date_trunc('minute', now()) + make_interval(hours => $2, mins => 40)
-      WHERE id = $1 RETURNING (start_at AT TIME ZONE '${TZ}')::date::text AS dia`, [id, horas]))[0]?.dia as string;
+  // Traz o agendamento para daqui a ~`horas` (dentro da janela de 12 h do aviso). O horário exato depende do relógio: conforme a
+  // hora do dia, `now() + horas` caía em cima de outro agendamento do mesmo profissional e o banco recusava
+  // (no_overlap_professional). Agora escolhe, de 40 em 40 min (para trás até 1 h, depois para frente até 11h40), o primeiro
+  // horário sem outro agendamento ativo do mesmo profissional, sala, equipamento ou poltrona.
+  const aproxima = async (id: string, horas: number) => {
+    const base = horas * 60;
+    const tentativas = [...Array.from({ length: Math.floor((base - 60) / 40) + 1 }, (_, i) => base - i * 40),
+      ...Array.from({ length: Math.floor((700 - base) / 40) }, (_, i) => base + (i + 1) * 40)];
+    const dia = (await q1(
+      `WITH a AS (SELECT * FROM appointments WHERE id = $1),
+            livre AS (
+              SELECT x.ini FROM unnest($2::int[]) WITH ORDINALITY AS t(m, ord)
+                CROSS JOIN LATERAL (SELECT date_trunc('minute', now()) + make_interval(mins => t.m) AS ini) x
+               WHERE NOT EXISTS (
+                 SELECT 1 FROM appointments o, a
+                  WHERE o.id <> a.id AND o.status IN ('agendado','confirmado','em_atendimento')
+                    AND tstzrange(o.start_at, o.end_at) && tstzrange(x.ini, x.ini + interval '40 minutes')
+                    AND ((o.professional_id = a.professional_id AND o.subtype <> 'encaixe') OR o.room_id = a.room_id
+                      OR o.equipment_id = a.equipment_id OR o.chair_id = a.chair_id))
+               ORDER BY t.ord LIMIT 1)
+       UPDATE appointments SET start_at = livre.ini, end_at = livre.ini + interval '40 minutes' FROM livre
+        WHERE appointments.id = $1 RETURNING (start_at AT TIME ZONE '${TZ}')::date::text AS dia`, [id, tentativas]))[0]?.dia as string | undefined;
+    if (!dia) throw new Error(`aproxima: nenhum horário livre nas próximas 12 h para ${id}`);
+    return dia;
+  };
 
   // ---------------------------------------------------------------- aviso de atraso (ADR-213)
   section('98zzzzzzzza. Aviso de atraso: tolerância por procedimento, horário mantido, remarcação a partir da chegada, recepção recebe assim mesmo');
@@ -13239,4 +13302,71 @@ async function secaoLote23(q1: (sql: string, params?: unknown[]) => Promise<any[
   const B3 = lib.length ? await marcaTok(lib[0].slot_token, Y3.id) : null;
   check('limpeza terminal de isolamento concluída: os horários depois voltam e marcam', lib.length > 0 && B3?.status === 201, { lib: lib.map((s: any) => s.inicio_local), B3 });
   await call('admin', 'POST', `/api/v1/ccih/precautions/${PC.body?.id}/end`, { motivo: 'Fim do teste do lote 23' });
+}
+
+async function secaoLote24(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001', T = '10000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote24 ${i}` })).body?.id as string;
+  const slots = async (dia: string) => ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40 })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, inicio: r.body?.inicio as string, status: r.status };
+  };
+  const dia = (qs: Record<string, string>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'GET', `/api/v1/schedule-day?${new URLSearchParams(qs)}`);
+
+  // ---------------------------------------------------------------- agenda do dia por prestador (ADR-222)
+  section('98zzzzzzzzf. Agenda do dia por prestador: grade, situação de cada agendamento, bloqueio, totais e resumo sem paciente');
+  let D = '', S: any[] = [];
+  for (let n = 150; n < 175 && S.length < 4; n++) {   // 4 horários seguidos sem sobreposição
+    D = weekday(n); S = [];
+    for (const s of await slots(D)) if (S.length < 4 && (!S.length || Date.parse(s.inicio) >= Date.parse(S[S.length - 1].fim))) S.push(s);
+  }
+  check('dia com pelo menos 4 horários livres da Dra. Ana', S.length >= 4, { D, n: S.length });
+  const [P1, P2, P3] = await Promise.all([6301, 6302, 6303].map((i) => pac(i)));
+  const A1 = await marca(S[0].slot_token, P1);
+  const A2 = await marca(S[1].slot_token, P2);
+  const A3 = await marca(S[3].slot_token, P3);
+  check('3 agendamentos no dia', [A1, A2, A3].every((a) => a.status === 201), [A1, A2, A3]);
+  // P1 chegou (senha na fila), P2 confirmou, P3 já foi atendido; um horário bloqueado para reunião
+  const sala = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [A1.id]))[0]?.room_id;
+  await q1(`INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, checked_in_by)
+            VALUES ($1, $2::date, 9901, 'N9901', $3, $4, $5, 'e2e')`, [T, D, A1.id, P1, sala]);
+  await q1(`UPDATE appointments SET status = 'confirmado', confirmed_at = now() WHERE id = $1`, [A2.id]);
+  await q1(`UPDATE appointments SET status = 'realizado' WHERE id = $1`, [A3.id]);
+  await q1(`INSERT INTO schedule_blocks (tenant_id, professional_id, period, reason) VALUES ($1, $2, tstzrange($3::timestamptz, $4::timestamptz), 'Reunião clínica')`,
+    [T, ANA, S[2].inicio, S[2].fim]);
+
+  const r = await dia({ dia: D, profissional_id: ANA });
+  const ana = r.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  const linhas: any[] = ana?.linhas ?? [];
+  const de = (id: string) => linhas.find((l) => l.agendamento?.id === id && !l.continuacao);
+  check('agenda da Dra. Ana no dia: prestador com especialidade e local', r.status === 200 && !!ana && !!ana.especialidade?.nome && ana.locais?.length > 0, r.body);
+  check('situação: chegou → presente, confirmou → confirmado, atendido → atendido',
+    de(A1.id)?.situacao === 'presente' && de(A2.id)?.situacao === 'confirmado' && de(A3.id)?.situacao === 'atendido',
+    linhas.filter((l) => l.agendamento).map((l) => [l.hora, l.situacao]));
+  check('linha do agendamento traz paciente, idade, serviço e plano', de(A1.id)?.agendamento?.paciente?.nome === 'Paciente Lote24 6301'
+    && typeof de(A1.id)?.agendamento?.paciente?.idade === 'number' && !!de(A1.id)?.agendamento?.servico && !!de(A1.id)?.agendamento?.plano, de(A1.id));
+  const bl = linhas.find((l) => l.situacao === 'bloqueado' && l.motivo === 'Reunião clínica');
+  check('horário bloqueado aparece com o motivo', bl?.motivo === 'Reunião clínica' && Date.parse(bl.inicio) === Date.parse(S[2].inicio), bl);
+  const t = ana?.totais ?? {};
+  check('totais: vagas = livres + ocupadas + bloqueadas + reservadas (dia futuro)', t.vagas > 0 && t.vagas === t.livres + t.ocupadas + t.bloqueadas + t.reservadas
+    && t.ocupadas >= 3 && t.bloqueadas >= 1, t);
+  check('próximos horários livres: até 4, todos livres na grade', ana?.proximos?.length > 0 && ana.proximos.length <= 4
+    && ana.proximos.every((p: any) => linhas.some((l) => l.situacao === 'livre' && Date.parse(l.inicio) === Date.parse(p.inicio))), ana?.proximos);
+
+  await q1(`UPDATE appointments SET status = 'cancelado', cancel_reason = 'Teste do lote 24' WHERE id = $1`, [A2.id]);
+  const r2 = await dia({ dia: D, profissional_id: ANA });
+  const ana2 = r2.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  check('agendamento cancelado sai da agenda e o horário volta a ficar livre', !(ana2?.linhas ?? []).some((l: any) => l.agendamento?.id === A2.id)
+    && (ana2?.linhas ?? []).some((l: any) => l.situacao === 'livre' && Date.parse(l.inicio) === Date.parse(S[1].inicio)), ana2?.linhas?.map((l: any) => [l.hora, l.situacao]));
+
+  const resumo = await dia({ dia: D, tipo: 'consulta' });
+  const anaR = resumo.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  check('resumo do dia (sem prestador): cards com totais e próximos horários, sem dado de paciente',
+    resumo.status === 200 && !!anaR && anaR.totais?.vagas === ana2?.totais?.vagas && resumo.body.prestadores.every((p: any) => !('linhas' in p))
+    && !JSON.stringify(resumo.body).includes('Paciente Lote24'), resumo.body?.prestadores?.map((p: any) => [p.profissional?.nome, p.totais]));
+  check('dia inválido → 400; bot não vê a agenda do dia → 403',
+    (await dia({ dia: '16/12/2026' })).status === 400 && (await dia({ dia: D }, 'bot')).status === 403);
 }
