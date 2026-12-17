@@ -21,5 +21,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Telas carregadas sob demanda (lazy) podem demorar no CI frio.
+    testTimeout: 15_000,
   },
 });

@@ -1,4 +1,4 @@
-import { House, Palette, type LucideIcon } from 'lucide-react';
+import { CalendarPlus, House, Palette, type LucideIcon } from 'lucide-react';
 import type { Papel } from './papeis';
 
 export interface ItemMenu {
@@ -15,6 +15,11 @@ export interface GrupoMenu { id: string; rotulo: string; itens: ItemMenu[] }
 /** Telas já migradas para o app novo, agrupadas por área (as demais abrem no front atual). */
 export const MENU: GrupoMenu[] = [
   { id: 'principal', rotulo: '', itens: [{ id: 'inicio', rotulo: 'Início', caminho: '/', icone: House, palavras: 'painel dashboard hoje' }] },
+  {
+    id: 'agenda', rotulo: 'Agenda', itens: [
+      { id: 'agendamento', rotulo: 'Agendamento', caminho: '/agendamento', icone: CalendarPlus, palavras: 'agendar vaga horário calendário consulta exame medicação paciente', papeis: ['recepcao'] },
+    ],
+  },
   {
     id: 'sistema', rotulo: 'Sistema', itens: [
       { id: 'design', rotulo: 'Sistema de design', caminho: '/design', icone: Palette, palavras: 'cores componentes tema', papeis: ['admin'] },
