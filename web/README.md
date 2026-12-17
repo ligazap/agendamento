@@ -48,8 +48,12 @@ npm run lint && npm run typecheck && npm test && npm run build
 - `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `dia.tsx`
   (horários, cards do dia e agenda completa), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
   `avisos.tsx` (aba Avisos).
+- `panorama.tsx`: panorama do dia (anel de ocupação, barra das situações das vagas, primeiros horários livres e o mapa do
+  dia por prestador numa linha do tempo, com a linha do "agora"). Aparece antes da busca, só para ver, e depois dela na aba
+  "Panorama do dia", onde um horário livre de uma agenda encontrada abre o agendamento. Os horários do dia ficam agrupados
+  por turno (manhã, tarde e noite).
 - Encaixe, jornada e cadastro de paciente abrem no sistema atual.
-- Testes em `agendamento.test.tsx`, só com dados fictícios.
+- Testes em `agendamento.test.tsx` e `panorama.test.tsx`, só com dados fictícios.
 
 ## Agenda do dia
 

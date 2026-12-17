@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
-import { ArrowUpRight, CalendarSearch, ChevronDown, LayoutGrid } from 'lucide-react';
+import { ArrowUpRight, CalendarSearch, ChevronDown } from 'lucide-react';
 import {
   buscarCatalogo, buscarDisponibilidade, buscarFeriados, buscarPacientes, type Paciente, type ParamsDisponibilidade, type Slot,
 } from '@/api/agendamento';
@@ -22,6 +22,7 @@ import { Avisos, contarAlertas } from './avisos';
 import { TabelaAgendas, agruparAgendas, prestadorDe, type Agenda } from './agendas';
 import { AgendaCompletaDoDia, CardsDoDia, Horarios } from './dia';
 import { AgendarHorario, type Marcacao } from './agendar';
+import { PanoramaDoDia } from './panorama';
 
 const semFiltroLocal = ({ aceita_particular: _a, ...f }: Filtros) => f;
 
@@ -49,7 +50,7 @@ export function PaginaAgendamento() {
   const [agendaK, setAgendaK] = useState<string | null>(null);
   const [diaEscolhido, setDiaEscolhido] = useState('');
   const [cardsDia, setCardsDia] = useState('');
-  const [cardsAbertos, setCardsAbertos] = useState(true);
+  const [vistaDia, setVistaDia] = useState('mapa');
   const [agendaDiaAberta, setAgendaDiaAberta] = useState(false);
   const [marcacao, setMarcacao] = useState<Marcacao | null>(null);
   const [erroBusca, setErroBusca] = useState<string | null>(null);
@@ -194,8 +195,14 @@ export function PaginaAgendamento() {
 
         <div className="grid min-w-0 gap-5">
           {!busca ? (
-            <Vazio icone={<CalendarSearch />} titulo="Comece pelos filtros"
-              texto="Selecione uma especialidade (ou um procedimento) e clique em Buscar para ver as agendas disponíveis." />
+            <>
+              <p className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong bg-surface/60 px-4 py-3 text-sm text-ink-2">
+                <CalendarSearch className="size-4 shrink-0 text-brand" aria-hidden />
+                Selecione uma especialidade (ou um procedimento) e clique em Buscar para marcar. Enquanto isso, veja como estão as agendas.
+              </p>
+              <PanoramaDoDia dia={diaDosCards} aoMudarDia={setCardsDia} hoje={hoje} tz={tz} tipo={filtros.tipo} especialidade={filtros.especialidade || undefined}
+                profissional={filtros.profissional_id || undefined} podeMarcar={() => false} aoMarcar={() => undefined} />
+            </>
           ) : qBusca.isPending ? (
             <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-row" />)}</div>
           ) : !agendas.length && !qBusca.isError ? (
@@ -232,21 +239,21 @@ export function PaginaAgendamento() {
                 </CardContent></Card>
               ) : null}
 
-              <section className="rounded-lg border border-line bg-surface/70" aria-labelledby="titulo-cards">
-                <button type="button" onClick={() => setCardsAbertos(!cardsAbertos)} aria-expanded={cardsAbertos}
-                  className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-surface-2">
-                  <LayoutGrid className="size-4 text-brand" aria-hidden />
-                  <span id="titulo-cards" className="font-semibold text-ink">Agendas do dia por prestador</span>
-                  <ChevronDown className={`ml-auto size-4 text-ink-3 transition-transform ${cardsAbertos ? '' : '-rotate-90'}`} aria-hidden />
-                </button>
-                {cardsAbertos ? (
-                  <div className="border-t border-line p-4">
-                    <CardsDoDia dia={diaDosCards} aoMudarDia={setCardsDia} hoje={hoje} tipo={busca.tipo} especialidade={busca.especialidade}
-                      profissional={busca.profissional_id} agendas={agendas} aoMarcar={(p, i) => void marcarPeloCard(p, i)}
-                      aoVer={(p) => { const a = agendaDoProf(p); if (a) { escolherAgenda(a, diaDosCards); setAgendaDiaAberta(true); } }} />
-                  </div>
-                ) : null}
-              </section>
+              <Tabs value={vistaDia} onValueChange={setVistaDia}>
+                <TabsList aria-label="Como ver as agendas do dia">
+                  <TabsTrigger value="mapa">Panorama do dia</TabsTrigger>
+                  <TabsTrigger value="cartoes">Cartões por prestador</TabsTrigger>
+                </TabsList>
+                <TabsContent value="mapa">
+                  <PanoramaDoDia dia={diaDosCards} aoMudarDia={setCardsDia} hoje={hoje} tz={tz} tipo={busca.tipo} especialidade={busca.especialidade}
+                    profissional={busca.profissional_id} podeMarcar={(p) => !!agendaDoProf(p)} aoMarcar={(p, i) => void marcarPeloCard(p, i)} />
+                </TabsContent>
+                <TabsContent value="cartoes">
+                  <CardsDoDia dia={diaDosCards} aoMudarDia={setCardsDia} hoje={hoje} tipo={busca.tipo} especialidade={busca.especialidade}
+                    profissional={busca.profissional_id} agendas={agendas} aoMarcar={(p, i) => void marcarPeloCard(p, i)}
+                    aoVer={(p) => { const a = agendaDoProf(p); if (a) { escolherAgenda(a, diaDosCards); setAgendaDiaAberta(true); } }} />
+                </TabsContent>
+              </Tabs>
             </>
           ) : null}
         </div>
