@@ -66,6 +66,12 @@ seguir sem framework).
   rechamam, iniciam o atendimento e marcam ausência; só a recepção registra a chegada, a prioridade e o cancelamento
   (com motivo). O admin faz tudo e é o único que vê e cria os painéis de TV (link, QR da chegada e revogação).
 - Usa só as rotas que já existem (`/queue/*` e `salas` do `/catalog`); nenhuma tabela ou campo novo.
+
+## Fila de espera no app novo (`/app/espera`)
+- Mesma tela da aba **Fila de espera** do `public/`, só de leitura: quem aguarda vaga ou já foi avisado de uma, na
+  ordem do `GET /waitlist` (prazo clínico perto do fim, prioridade, prazo e chegada), com a posição, o prazo clínico
+  (vencido em destaque), a origem e quando foi avisado. Toda a equipe vê, como na API.
+- A inclusão continua pelo WhatsApp e pela API, e o prazo clínico na tela própria; nenhuma rota, tabela ou campo novo.
 - Só rotas que já existem: `GET /patients`, `GET /patients/:id/appointments`, `POST /patients` e `PATCH /patients/:id`.
 
 ## Fora desta etapa

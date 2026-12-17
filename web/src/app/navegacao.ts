@@ -1,4 +1,4 @@
-import { CalendarPlus, ClipboardList, House, Megaphone, Palette, Users, type LucideIcon } from 'lucide-react';
+import { CalendarPlus, ClipboardList, Hourglass, House, Megaphone, Palette, Users, type LucideIcon } from 'lucide-react';
 import type { Papel } from './papeis';
 
 export interface ItemMenu {
@@ -20,6 +20,7 @@ export const MENU: GrupoMenu[] = [
       { id: 'agenda', rotulo: 'Agenda do dia', caminho: '/agenda', icone: ClipboardList, palavras: 'agenda dia confirmar check-in chegada falta cancelar senha' },
       { id: 'pacientes', rotulo: 'Pacientes', caminho: '/pacientes', icone: Users, palavras: 'paciente cadastro cpf prontuário convênio carteirinha cns histórico' },
       { id: 'fila', rotulo: 'Fila e chamada', caminho: '/fila', icone: Megaphone, palavras: 'fila senha chegada chamar chamada painel tv prioridade sala' },
+      { id: 'espera', rotulo: 'Fila de espera', caminho: '/espera', icone: Hourglass, palavras: 'fila espera vaga lista aguardando prazo clínico prioridade' },
       { id: 'agendamento', rotulo: 'Agendamento', caminho: '/agendamento', icone: CalendarPlus, palavras: 'agendar vaga horário calendário consulta exame medicação paciente', papeis: ['recepcao'] },
     ],
   },

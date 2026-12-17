@@ -31,6 +31,7 @@ function criarRotas(aoTrocarSenha: () => void) {
         // Pacientes: toda a equipe busca e vê o histórico; cadastrar, editar e agendar ficam com a recepção.
         { path: 'pacientes', lazy: () => import('@/features/pacientes/pagina').then((m) => ({ Component: m.PaginaPacientes })) },
         { path: 'fila', lazy: () => import('@/features/fila/pagina').then((m) => ({ Component: m.PaginaFila })) },
+        { path: 'espera', lazy: () => import('@/features/espera/pagina').then((m) => ({ Component: m.PaginaEspera })) },
         { path: '*', element: <SemAcesso /> },
       ],
     },
