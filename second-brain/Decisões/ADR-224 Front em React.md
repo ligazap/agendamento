@@ -49,6 +49,17 @@ seguir sem framework).
   equipe, como a API.
 - O comprovante do agendamento continua no sistema atual.
 
+## Pacientes no app novo (`/app/pacientes`)
+- Mesma tela da aba **Pacientes** do `public/`: busca por CPF, nome, telefone ou prontuário (até 30 resultados), com
+  CPF, nascimento, WhatsApp, convênio, plano e a validade da carteirinha (vencida aparece em destaque).
+- Permissões iguais às da API: toda a equipe busca e vê o histórico de agendamentos (ADR-223); só a recepção (e o
+  admin) cadastra, edita e leva o paciente para o agendamento.
+- Cadastro e edição com os mesmos campos de hoje (nome, CPF, nascimento, WhatsApp, e-mail, prontuário, convênio,
+  plano, carteirinha, validade e CNS). Trocar o convênio limpa o plano. Os erros da API (CPF, CNS, telefone, CPF ou
+  prontuário já usados, plano de outro convênio) aparecem no campo certo.
+- O agendamento do app novo passa a cadastrar o paciente ali mesmo, sem abrir o sistema atual.
+- Só rotas que já existem: `GET /patients`, `GET /patients/:id/appointments`, `POST /patients` e `PATCH /patients/:id`.
+
 ## Fora desta etapa
 - Publicar: a API ainda não serve `web/dist`. Para publicar, falta (1) o build do `web/` no deploy do Render (o comando de build
   hoje é só `npm ci`) e (2) uma rota estática `/app` no `src/app.ts`. Fica para quando o Rauan decidir publicar.

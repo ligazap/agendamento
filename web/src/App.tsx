@@ -28,6 +28,8 @@ function criarRotas(aoTrocarSenha: () => void) {
         },
         // Agenda do dia: todos os perfis da equipe (as ações de cada linha seguem o perfil).
         { path: 'agenda', lazy: () => import('@/features/agenda/pagina').then((m) => ({ Component: m.PaginaAgenda })) },
+        // Pacientes: toda a equipe busca e vê o histórico; cadastrar, editar e agendar ficam com a recepção.
+        { path: 'pacientes', lazy: () => import('@/features/pacientes/pagina').then((m) => ({ Component: m.PaginaPacientes })) },
         { path: '*', element: <SemAcesso /> },
       ],
     },
