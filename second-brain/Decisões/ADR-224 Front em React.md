@@ -58,6 +58,14 @@ seguir sem framework).
   plano, carteirinha, validade e CNS). Trocar o convênio limpa o plano. Os erros da API (CPF, CNS, telefone, CPF ou
   prontuário já usados, plano de outro convênio) aparecem no campo certo.
 - O agendamento do app novo passa a cadastrar o paciente ali mesmo, sem abrir o sistema atual.
+
+## Fila e chamada no app novo (`/app/fila`)
+- Mesma tela do **Painel de chamada** do `public/` (ADR-099): senhas do dia com filtro por sala, resumo (aguardando,
+  chamados, em atendimento, ausentes, espera média e maior espera) e a lista atualizada a cada 15 segundos.
+- Permissões iguais às da API: toda a equipe acompanha; recepção e farmácia chamam o próximo (com a sala escolhida),
+  rechamam, iniciam o atendimento e marcam ausência; só a recepção registra a chegada, a prioridade e o cancelamento
+  (com motivo). O admin faz tudo e é o único que vê e cria os painéis de TV (link, QR da chegada e revogação).
+- Usa só as rotas que já existem (`/queue/*` e `salas` do `/catalog`); nenhuma tabela ou campo novo.
 - Só rotas que já existem: `GET /patients`, `GET /patients/:id/appointments`, `POST /patients` e `PATCH /patients/:id`.
 
 ## Fora desta etapa

@@ -68,3 +68,12 @@ npm run lint && npm run typecheck && npm test && npm run build
 - `formulario.tsx`: cadastro e edição (recepção), com os erros da API presos a cada campo. O agendamento usa o mesmo formulário em "Cadastrar novo paciente".
 - "Agendar" abre `/app/agendamento` com o paciente já escolhido.
 - Testes em `pacientes.test.tsx`, só com dados fictícios.
+
+## Fila e chamada
+
+`/app/fila` (toda a equipe), em `src/features/fila/`: a aba **Painel de chamada** do front atual (ADR-099).
+
+- `pagina.tsx`: as senhas do dia por sala, o resumo da espera e as ações de cada senha; a lista se atualiza a cada 15 s.
+- `acoes.ts`: quem faz o quê. Recepção e farmácia chamam, rechamam, iniciam e marcam ausência; a recepção registra a chegada, a prioridade e o cancelamento.
+- `dialogos.tsx`: registrar chegada, prioridade e cancelamento. `paineis.tsx`: painéis de TV (só a administração).
+- Testes em `fila.test.tsx`, só com dados fictícios.

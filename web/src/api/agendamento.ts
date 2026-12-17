@@ -8,6 +8,7 @@ export interface Catalogo {
   protocolos_terapeuticos: { codigo: string; nome: string; procedimento: string; duracao_minutos: number }[];
   profissionais: { id: string; nome: string; categoria?: string; especialidade?: string | null }[];
   convenios: { id: string; nome: string; tipo?: string; planos?: { id: string; nome: string }[] }[];
+  salas?: { id: string; nome: string; tipo?: string }[];
 }
 
 export interface Slot {

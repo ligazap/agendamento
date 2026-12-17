@@ -1,5 +1,5 @@
 import {
-  Ban, CircleCheck, CircleCheckBig, CircleDashed, CircleX, Clock, Hourglass, RotateCw, Siren, Stethoscope, UserCheck, UserX,
+  Ban, CircleCheck, CircleCheckBig, CircleDashed, CircleX, Clock, Hourglass, Megaphone, RotateCw, Siren, Stethoscope, UserCheck, UserX,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -43,6 +43,12 @@ export const STATUS: Record<string, StatusDef> = {
   reservada: { rotulo: 'Reservada', tom: 'aguardando', icone: Hourglass },
   consumida: { rotulo: 'Consumida', tom: 'neutro', icone: CircleCheckBig },
   estornada: { rotulo: 'Estornada', tom: 'cancelado', icone: RotateCw },
+  // Senhas da fila de chegada (queue_tickets) e painéis de TV
+  chamado: { rotulo: 'Chamado', tom: 'urgente', icone: Megaphone },
+  ausente: { rotulo: 'Ausente', tom: 'falta', icone: UserX },
+  concluido: { rotulo: 'Concluído', tom: 'neutro', icone: CircleCheckBig },
+  ativo: { rotulo: 'Ativo', tom: 'confirmado', icone: CircleCheck },
+  revogado: { rotulo: 'Revogado', tom: 'cancelado', icone: Ban },
 };
 
 export function statusDe(chave: string): StatusDef {
