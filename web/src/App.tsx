@@ -1,9 +1,29 @@
-/** Ponto de partida do app novo. O sistema de design, o login e os módulos entram nos próximos PRs. */
+import { useState } from 'react';
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import { PreferenciasProvider } from '@/app/preferencias';
+import { ToastProvider } from '@/components/ui/toast';
+import { Shell, type UsuarioShell } from '@/components/layout/shell';
+import { PaginaInicio } from '@/pages/inicio';
+import '@/styles/index.css';
+
+// Até o login entrar (próximo PR), o app abre com um usuário de visualização.
+const USUARIO_VISUALIZACAO: UsuarioShell = { nome: 'Visualização', papel: 'admin', tenant: 'LigaSystem' };
+
 export function App() {
+  const [router] = useState(() => createBrowserRouter([
+    {
+      element: <Shell usuario={USUARIO_VISUALIZACAO} />,
+      children: [
+        { index: true, element: <PaginaInicio nome={USUARIO_VISUALIZACAO.nome} /> },
+        { path: 'design', lazy: () => import('@/pages/design').then((m) => ({ Component: m.PaginaDesign })) },
+      ],
+    },
+  ], { basename: '/app' }));
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '3rem', maxWidth: 640 }}>
-      <h1>LigaSystem</h1>
-      <p>App novo em React. O front atual continua em uso enquanto cada módulo é migrado.</p>
-    </main>
+    <PreferenciasProvider>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </PreferenciasProvider>
   );
 }
