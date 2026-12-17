@@ -77,3 +77,10 @@ npm run lint && npm run typecheck && npm test && npm run build
 - `acoes.ts`: quem faz o quê. Recepção e farmácia chamam, rechamam, iniciam e marcam ausência; a recepção registra a chegada, a prioridade e o cancelamento.
 - `dialogos.tsx`: registrar chegada, prioridade e cancelamento. `paineis.tsx`: painéis de TV (só a administração).
 - Testes em `fila.test.tsx`, só com dados fictícios.
+
+## Fila de espera
+
+`/app/espera` (toda a equipe), em `src/features/espera/`: a aba **Fila de espera** do front atual.
+
+- `pagina.tsx`: quem aguarda vaga, na ordem em que a API oferece as vagas, com prazo clínico (vencido em destaque), aviso da vaga e um resumo. Só leitura, como hoje.
+- Testes em `espera.test.tsx`, só com dados fictícios.
