@@ -4527,6 +4527,18 @@ async function main() {
                   VALUES ($1, $2, $3, $4, $5, 'faturado', 630, now())`, [T1m, q.id, jo.id, uni.id, uni.plan_id]);
       }
     }
+    // perto do fim do mês, os particulares realizados das seções anteriores caem no mês seguinte: garante um nesta competência
+    const [mgTemPart] = await q1(`SELECT count(*)::int AS n FROM appointments a JOIN financial_records f ON f.appointment_id = a.id
+                                    LEFT JOIN insurers i ON i.id = f.insurer_id
+                                   WHERE a.status = 'realizado' AND f.status NOT IN ('cancelado','negado') AND (i.kind IS NULL OR i.kind NOT IN ('convenio','sus'))
+                                     AND to_char((a.start_at AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM') = $1`, [mgComp]);
+    if (!mgTemPart.n) {
+      const fimMes = (() => { const [a, m] = mgComp.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); })();
+      const mgPid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6990), nome: 'Paciente Margem 6990' })).body?.id;
+      const mgSl = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', paciente_id: mgPid, data_inicio: today(), data_fim: fimMes, limite: 1 })).body?.resultados?.[0]?.slots?.[0];
+      const mgAg = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: mgSl?.slot_token, paciente: { id: mgPid }, aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
+      for (const st of ['em_atendimento', 'realizado']) await call('recepcao', 'PATCH', `/api/v1/appointments/${mgAg.body?.id}/status`, { status: st });
+    }
     const mgR = (await mg(`de=${mgComp}&ate=${mgComp}`)).body;
     const [mgN] = await q1(`SELECT count(*)::int AS n FROM appointments a JOIN financial_records f ON f.appointment_id = a.id
                              WHERE a.status = 'realizado' AND f.status NOT IN ('cancelado','negado') AND to_char((a.start_at AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM') = $1`, [mgComp]);
@@ -11267,8 +11279,11 @@ async function secaoLimiteDiario(q1: (sql: string, params?: unknown[]) => Promis
   const nps = [6096, 6097, 6098].map(newPatient);
   const pids: string[] = [];
   for (const [i, x] of nps.entries()) pids.push((await call('recepcao', 'POST', '/api/v1/patients', { ...x, nome: `Paciente Limite ${6096 + i}` })).body?.id);
-  const s0 = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', paciente_id: pids[0], profissional_id: ANA, data_inicio: weekday(10), data_fim: weekday(13), limite: 2 })).body?.resultados?.[0]?.slots?.[0];
-  const DIA = s0 ? new Date(s0.inicio).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : weekday(10);
+  // o dia precisa de pelo menos 3 vagas livres (2 marcadas aqui e 1 para o bot ver depois): as outras seções podem ter lotado os primeiros dias
+  const diaDe = (s: any) => new Date(s.inicio).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const sDias = ((await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', paciente_id: pids[0], profissional_id: ANA, data_inicio: weekday(10), data_fim: weekday(30), limite: 100, max_por_dia: 6 })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const s0 = sDias.find((s) => sDias.filter((x) => diaDe(x) === diaDe(s)).length >= 3);
+  const DIA = s0 ? diaDe(s0) : weekday(10);
   const dow = new Date(`${DIA}T12:00:00Z`).getUTCDay();
   const ja = (await q1(`SELECT count(*)::int AS n FROM appointments WHERE professional_id = $1 AND status IN ('agendado','confirmado','em_atendimento','realizado')
     AND subtype IS DISTINCT FROM 'encaixe' AND (start_at AT TIME ZONE 'America/Sao_Paulo')::date = $2`, [ANA, DIA]))[0].n;
@@ -11292,14 +11307,14 @@ async function secaoLimiteDiario(q1: (sql: string, params?: unknown[]) => Promis
     && S1.body.erro.detalhes?.maximo === ja + 1, [B.body?.erro, S1.body?.erro]);
   const S2 = await agS(rb?.slots?.[0], pids[1], { limite_dispensa: 'Paciente em quimioterapia, não pode esperar' });
   check('com a justificativa: marca, e o aviso fica no financeiro', S2.status === 201 && S2.body?.financeiro?.avisos?.some((x: string) => x.includes('marcado com justificativa: Paciente em quimioterapia')), S2.body?.erro ?? S2.body?.financeiro);
-  // o encaixe vai para o paciente 0: o paciente 2 é quem o bot consulta depois, e um horário dele no dia tiraria a última vaga livre
   const E = await call('recepcao', 'POST', '/api/v1/appointments', { procedimento_id: '10101012-ONC1', inicio: rb?.slots?.[1]?.inicio ?? rb?.slots?.[0]?.inicio, sala_id: (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [A1.body?.id]))[0]?.room_id,
-    profissional_id: ANA, paciente: { id: pids[0] }, subtipo: 'encaixe', encaixe_motivo: 'Dor intensa', aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
+    profissional_id: ANA, paciente: { id: pids[2] }, subtipo: 'encaixe', encaixe_motivo: 'Dor intensa', aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
   check('o encaixe não é barrado', E.status === 201, E.body?.erro);
   const LS = (await call('farmacia', 'GET', '/api/v1/daily-limits')).body;
   check('lista', LS?.limites?.some((x: any) => x.id === L1.body?.id && x.ativa && x.dias_semana[0] === dow), LS?.limites?.length);
   await call('admin', 'POST', `/api/v1/daily-limits/${L1.body?.id}/deactivate`);
-  const bb2 = (await q('bot', 2)).body?.resultados?.[0];
+  // paciente sem horário nesse dia (o paciente 2 ganhou o encaixe acima, e o horário dele tira as vagas que se sobrepõem)
+  const bb2 = (await avail('bot', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', telefone: newPatient(6989).telefone, profissional_id: ANA, data_inicio: DIA, data_fim: DIA, limite: 4 })).body?.resultados?.[0];
   check('desativado: o bot volta a receber o dia; desativar de novo → 409', bb2?.slots?.length > 0
     && (await call('admin', 'POST', `/api/v1/daily-limits/${L1.body?.id}/deactivate`)).body?.erro?.codigo === 'JA_DESATIVADO', bb2?.slots?.length);
   for (const x of [A1, S2, E]) await call('recepcao', 'PATCH', `/api/v1/appointments/${x.body?.id}/cancel`, { motivo: 'Limpeza do teste' }, { 'idempotency-key': crypto.randomUUID() });
@@ -12718,7 +12733,9 @@ async function secaoLote20(q1: (sql: string, params?: unknown[]) => Promise<any[
   // oferta vencida: a resposta que chega depois do prazo
   const [PH, PI] = await Promise.all([6183, 6184].map((i) => pac(i)));
   await fila(PI, 'normal', 1);
-  const AH = await marca(dH, PH.id);
+  let diaAH = dH; // as outras seções podem ter lotado esse dia: o primeiro dia seguinte com vaga, longe da agenda do paciente E
+  for (let k = 0; k < 20 && (diaAH === weekday(108) || !(await slots(diaAH)).length); k++) diaAH = weekdayAfter(diaAH);
+  const AH = await marca(diaAH, PH.id);
   await cancela(AH.id);
   const [oh] = await q1(`SELECT o.id, w.patient_id::text AS p FROM waitlist_offers o JOIN waitlist w ON w.id = o.waitlist_id WHERE o.origin_appointment_id = $1 ORDER BY o.position`, [AH.id]);
   await wk(`SELECT advance_waitlist_offers(now() + interval '2 hours') AS n`);
