@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router';
 import { ArrowUpRight, CalendarSearch, ChevronDown, LayoutGrid } from 'lucide-react';
 import {
   buscarCatalogo, buscarDisponibilidade, buscarFeriados, buscarPacientes, type Paciente, type ParamsDisponibilidade, type Slot,
@@ -37,7 +38,9 @@ export function PaginaAgendamento() {
   const avisar = useAviso();
 
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIAIS);
-  const [paciente, setPaciente] = useState<Paciente | null>(null);
+  // Vindo da tela Pacientes ("Agendar"), o paciente já chega escolhido.
+  const local = useLocation();
+  const [paciente, setPaciente] = useState<Paciente | null>(() => (local.state as { paciente?: Paciente } | null)?.paciente ?? null);
   const [termo, setTermo] = useState('');
   const [listaPac, setListaPac] = useState<Paciente[] | null>(null);
   const [historico, setHistorico] = useState(false);

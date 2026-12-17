@@ -11,7 +11,7 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { statusDe } from '@/lib/status';
 import { andar, cpfFormatado, diaBR, diaDe, quando, sexo, telefoneFormatado } from '@/lib/datas';
-import { abrirNoSistemaAtual } from '@/app/legado';
+import { FormularioPaciente } from '@/features/pacientes/formulario';
 
 /** Campo Paciente: CPF, nome ou telefone e Enter. Um resultado já seleciona; vários mostram a lista. */
 export function BuscaPaciente({ selecionado, aoEscolher, termo, aoMudarTermo, lista, aoMudarLista }: {
@@ -24,6 +24,7 @@ export function BuscaPaciente({ selecionado, aoEscolher, termo, aoMudarTermo, li
 }) {
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [cadastrando, setCadastrando] = useState(false);
 
   const procurar = async () => {
     const t = termo.trim();
@@ -62,11 +63,13 @@ export function BuscaPaciente({ selecionado, aoEscolher, termo, aoMudarTermo, li
             </button>
           ))}
           {lista.length === 0 ? <p className="px-3 py-2 text-sm text-ink-3">Ninguém encontrado.</p> : null}
-          <Button type="button" variant="link" size="sm" className="justify-self-start" onClick={() => abrirNoSistemaAtual('pacientes')}>
-            <UserPlus aria-hidden />Cadastrar novo paciente (no sistema atual)
+          <Button type="button" variant="link" size="sm" className="justify-self-start" onClick={() => setCadastrando(true)}>
+            <UserPlus aria-hidden />Cadastrar novo paciente
           </Button>
         </div>
       ) : null}
+      <FormularioPaciente aberto={cadastrando} paciente={null} aoFechar={() => setCadastrando(false)}
+        aoSalvar={(p) => { setCadastrando(false); aoEscolher(p); aoMudarLista(null); aoMudarTermo(''); }} />
     </div>
   );
 }

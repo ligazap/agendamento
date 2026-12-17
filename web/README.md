@@ -59,3 +59,12 @@ npm run lint && npm run typecheck && npm test && npm run build
 - `acoes.ts`: ações de cada linha por perfil (as mesmas do `actionsFor` do `public/app.js`), agrupamento e contagem.
 - `dialogos.tsx`: detalhes do agendamento e os formulários de cancelar, chegada, farmácia e guia.
 - Testes em `agenda.test.tsx`, só com dados fictícios.
+
+## Pacientes
+
+`/app/pacientes` (toda a equipe), em `src/features/pacientes/`: a aba **Pacientes** do front atual.
+
+- `pagina.tsx`: busca por CPF, nome, telefone ou prontuário; carteirinha vencida em destaque; histórico de agendamentos.
+- `formulario.tsx`: cadastro e edição (recepção), com os erros da API presos a cada campo. O agendamento usa o mesmo formulário em "Cadastrar novo paciente".
+- "Agendar" abre `/app/agendamento` com o paciente já escolhido.
+- Testes em `pacientes.test.tsx`, só com dados fictícios.
