@@ -91,6 +91,7 @@ public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
 public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
 public/icones.js                    ícones das áreas no menu e no mapa (ADR-220)
 public/agendamento.css              tela Novo agendamento no formato ambulatorial (ADR-221)
+web/                                app novo em React (Vite + TypeScript), migração gradual do public/ (ADR-224)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
