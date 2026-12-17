@@ -35,6 +35,7 @@ export function AgendarHorario({ marcacao, paciente, filtros, tz, aoFechar }: {
       avisar(`Agendado: ${a.protocolo}`, { tipo: 'ok' });
       void cliente.invalidateQueries({ queryKey: ['disponibilidade'] });
       void cliente.invalidateQueries({ queryKey: ['agenda-dia'] });
+      void cliente.invalidateQueries({ queryKey: ['agenda-lista'] });
       if (paciente) void cliente.invalidateQueries({ queryKey: ['historico', paciente.id] });
     },
     onError: (e) => {

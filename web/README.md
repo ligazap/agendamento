@@ -50,3 +50,12 @@ npm run lint && npm run typecheck && npm test && npm run build
   `avisos.tsx` (aba Avisos).
 - Encaixe, jornada e cadastro de paciente abrem no sistema atual.
 - Testes em `agendamento.test.tsx`, só com dados fictícios.
+
+## Agenda do dia
+
+`/app/agenda` (toda a equipe), em `src/features/agenda/`: a aba **Agenda** do front atual.
+
+- `pagina.tsx`: dia, tipo e situação; resumo por situação (clicar filtra); uma tabela por tipo.
+- `acoes.ts`: ações de cada linha por perfil (as mesmas do `actionsFor` do `public/app.js`), agrupamento e contagem.
+- `dialogos.tsx`: detalhes do agendamento e os formulários de cancelar, chegada, farmácia e guia.
+- Testes em `agenda.test.tsx`, só com dados fictícios.

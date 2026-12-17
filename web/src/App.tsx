@@ -26,6 +26,8 @@ function criarRotas(aoTrocarSenha: () => void) {
           element: <ComPermissao papeis={['recepcao']}><Outlet /></ComPermissao>,
           children: [{ path: 'agendamento', lazy: () => import('@/features/agendamento/pagina').then((m) => ({ Component: m.PaginaAgendamento })) }],
         },
+        // Agenda do dia: todos os perfis da equipe (as ações de cada linha seguem o perfil).
+        { path: 'agenda', lazy: () => import('@/features/agenda/pagina').then((m) => ({ Component: m.PaginaAgenda })) },
         { path: '*', element: <SemAcesso /> },
       ],
     },

@@ -36,6 +36,19 @@ seguir sem framework).
 - O início mostra os números das agendas de hoje (`/schedule-day`: vagas, ocupadas, livres, bloqueadas) e a ocupação por
   agenda, sem nenhum dado de paciente.
 
+## Agenda do dia no app novo (`/app/agenda`)
+- Mesma tela da aba **Agenda** do `public/`: dia (com dia anterior, próximo e hoje), tipo e situação; agendamentos
+  agrupados por tipo (consultas, exames, mapa cirúrgico, central de infusão), com horário, paciente, procedimento,
+  recurso, situação, validação da farmácia e financeiro; resumo do dia por situação, que também filtra.
+- Ações por perfil iguais às de hoje (`actionsFor`): recepção confirma, registra a chegada (senha do dia, com
+  prioridade), faz check-in, marca falta, cancela (motivo padronizado da ADR-164 ou texto) e marca realizado; a
+  farmácia valida a prescrição pendente; faturamento e recepção registram a autorização da guia; o admin vê tudo.
+  A chegada só aparece no dia de hoje.
+- Só rotas que já existem: `GET /appointments`, `/appointments/:id`, `/cancellation-reasons`, `PATCH
+  /appointments/:id/confirm|status|cancel|pharma-validation|authorization` e `POST /queue/tickets`. Quem vê: toda a
+  equipe, como a API.
+- O comprovante do agendamento continua no sistema atual.
+
 ## Fora desta etapa
 - Publicar: a API ainda não serve `web/dist`. Para publicar, falta (1) o build do `web/` no deploy do Render (o comando de build
   hoje é só `npm ci`) e (2) uma rota estática `/app` no `src/app.ts`. Fica para quando o Rauan decidir publicar.
