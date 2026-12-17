@@ -9319,7 +9319,9 @@ async function secaoProtecaoOssea(q1: (sql: string, params?: unknown[]) => Promi
   const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007', hj = today();
   const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
   section('98zzzc. Proteção óssea: avaliação odontológica, dose pelo clearance, hipocalcemia, intervalo, suspensão por osteonecrose e denosumabe');
-  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6006), nome: 'Paciente Ácido Zoledrônico' });
+  // 56 anos nas duas doses (60 e 30 dias atrás), seja qual for o dia em que o e2e roda: o clearance usa a idade na data da dose
+  const d60 = addD(hj, -60);
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6006), nome: 'Paciente Ácido Zoledrônico', data_nascimento: `${Number(d60.slice(0, 4)) - 56}${d60.slice(4)}` });
   const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6007), nome: 'Paciente Denosumabe' });
   const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
   const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
@@ -11290,8 +11292,9 @@ async function secaoLimiteDiario(q1: (sql: string, params?: unknown[]) => Promis
     && S1.body.erro.detalhes?.maximo === ja + 1, [B.body?.erro, S1.body?.erro]);
   const S2 = await agS(rb?.slots?.[0], pids[1], { limite_dispensa: 'Paciente em quimioterapia, não pode esperar' });
   check('com a justificativa: marca, e o aviso fica no financeiro', S2.status === 201 && S2.body?.financeiro?.avisos?.some((x: string) => x.includes('marcado com justificativa: Paciente em quimioterapia')), S2.body?.erro ?? S2.body?.financeiro);
+  // o encaixe vai para o paciente 0: o paciente 2 é quem o bot consulta depois, e um horário dele no dia tiraria a última vaga livre
   const E = await call('recepcao', 'POST', '/api/v1/appointments', { procedimento_id: '10101012-ONC1', inicio: rb?.slots?.[1]?.inicio ?? rb?.slots?.[0]?.inicio, sala_id: (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [A1.body?.id]))[0]?.room_id,
-    profissional_id: ANA, paciente: { id: pids[2] }, subtipo: 'encaixe', encaixe_motivo: 'Dor intensa', aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
+    profissional_id: ANA, paciente: { id: pids[0] }, subtipo: 'encaixe', encaixe_motivo: 'Dor intensa', aceita_particular: true }, { 'idempotency-key': crypto.randomUUID() });
   check('o encaixe não é barrado', E.status === 201, E.body?.erro);
   const LS = (await call('farmacia', 'GET', '/api/v1/daily-limits')).body;
   check('lista', LS?.limites?.some((x: any) => x.id === L1.body?.id && x.ativa && x.dias_semana[0] === dow), LS?.limites?.length);
@@ -11358,6 +11361,10 @@ async function secaoPontualidade(q1: (sql: string, params?: unknown[]) => Promis
   section('98zzzzt. Pontualidade e duração real: atraso no início por profissional e duração real x prevista por procedimento');
   const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6103), nome: 'Paciente Pontualidade 6103' })).body?.id;
   const dias = [2, 3, 4, 5, 6, 7];
+  const de = new Date(Date.now() - 8 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const ate = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  // outras seções podem deixar atendimentos realizados do Bruno nesses dias (depende da data em que o e2e roda): conta o que já havia
+  const R0 = (await call('farmacia', 'GET', `/api/v1/punctuality?de=${de}&ate=${ate}&profissional_id=${BRUNO}`)).body;
   for (const [i, d] of dias.entries()) {
     // 30 min previstos; começou 20 min depois do horário (o último, 5 min) e durou 45 min; o sexto sem início registrado
     const atraso = i === 4 ? 5 : 20;
@@ -11367,12 +11374,10 @@ async function secaoPontualidade(q1: (sql: string, params?: unknown[]) => Promis
         FROM (SELECT (((now() AT TIME ZONE 'America/Sao_Paulo')::date - $7::int) + time '05:00') AT TIME ZONE 'America/Sao_Paulo' AS t) x`,
       [T1, pid, ONC1, ONC, BRUNO, SALA, d, i === 5, atraso]);
   }
-  const de = new Date(Date.now() - 8 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  const ate = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const R = (await call('farmacia', 'GET', `/api/v1/punctuality?de=${de}&ate=${ate}&profissional_id=${BRUNO}`)).body;
   const pf = R?.profissionais?.find((x: any) => x.profissional.id === BRUNO), pr = R?.procedimentos?.find((x: any) => x.procedimento.id === ONC1);
-  check('por profissional: atraso mediano de 20 min e 20% pontuais', R?.realizados === 6 && R.sem_inicio_registrado === 1 && pf?.atendimentos === 5 && pf.atraso_mediano_min === 20
-    && pf.pontuais_pct === 20, [R?.realizados, pf]);
+  check('por profissional: atraso mediano de 20 min e 20% pontuais', R?.realizados - (R0?.realizados ?? 0) === 6 && R.sem_inicio_registrado - (R0?.sem_inicio_registrado ?? 0) === 1 && pf?.atendimentos === 5 && pf.atraso_mediano_min === 20
+    && pf.pontuais_pct === 20, [R0?.realizados, R?.realizados, pf]);
   check('por procedimento: 45 min reais x 30 previstos, com a sugestão de ajuste', pr?.atendimentos === 5 && pr.prevista_min === 30 && pr.real_mediana_min === 45 && pr.diferenca_pct === 50
     && pr.sugestao?.includes('de 30 para 45 min'), pr);
   const st = (await q1(`SELECT started_at FROM appointments WHERE patient_id = $1 AND started_at IS NOT NULL LIMIT 1`, [pid]))[0]?.started_at;
@@ -12696,7 +12701,9 @@ async function secaoLote20(q1: (sql: string, params?: unknown[]) => Promise<any[
   const [PE, PF, PG] = await Promise.all([6180, 6181, 6182].map((i) => pac(i)));
   const AE = await marca(weekday(108), PE.id);
   const PD = await call('bot', 'POST', `/api/v1/appointments/${AE.id}/early-request`, { telefone: PE.telefone, qualquer_profissional: true });
-  const AF = await marca(weekday(100), PF.id), AG = await marca(weekday(101), PG.id);
+  // um dia diferente para cada vaga liberada: weekday(100), (101) e (102) caem na mesma segunda quando o dia 100 é sábado
+  const dF = weekday(100), dG = weekdayAfter(dF), dH = weekdayAfter(dG);
+  const AF = await marca(dF, PF.id), AG = await marca(dG, PG.id);
   await cancela(AF.id);
   const [ea] = await q1(`SELECT id FROM early_offers WHERE origin_appointment_id = $1`, [AF.id]);
   const r2 = await rsp({ tipo: 'antecipacao', id: ea?.id, resposta: 'recusar', telefone: PE.telefone });
@@ -12711,7 +12718,7 @@ async function secaoLote20(q1: (sql: string, params?: unknown[]) => Promise<any[
   // oferta vencida: a resposta que chega depois do prazo
   const [PH, PI] = await Promise.all([6183, 6184].map((i) => pac(i)));
   await fila(PI, 'normal', 1);
-  const AH = await marca(weekday(102), PH.id);
+  const AH = await marca(dH, PH.id);
   await cancela(AH.id);
   const [oh] = await q1(`SELECT o.id, w.patient_id::text AS p FROM waitlist_offers o JOIN waitlist w ON w.id = o.waitlist_id WHERE o.origin_appointment_id = $1 ORDER BY o.position`, [AH.id]);
   await wk(`SELECT advance_waitlist_offers(now() + interval '2 hours') AS n`);
