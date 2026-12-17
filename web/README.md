@@ -20,3 +20,33 @@ npm run lint && npm run typecheck && npm test && npm run build
 - Mesma origem da API: nada de CDN (scripts, fontes e imagens ficam no bundle).
 - Sem dados reais de pacientes no código, nos testes ou nas imagens.
 - O front antigo não muda por causa deste app.
+
+## Sistema de design
+- Tokens em `src/styles/index.css` (cores OKLCH, raios, sombras, densidade). Tema escuro: `[data-theme="dark"]`; modo
+  compacto: `[data-density="compact"]`. O Tailwind lê os tokens (`bg-surface`, `text-ink-2`, `h-control`, `p-pad`…).
+- Status com cor fixa e ícone: `src/lib/status.ts` e `<StatusBadge status="confirmado" />`.
+- Componentes em `src/components/ui` (botão, card, campo, select, janela, aviso, abas, tabela, gráfico, número do dia).
+- Estrutura em `src/components/layout` (menu lateral por perfil, gaveta no celular, busca Ctrl+K).
+- Vitrine: `/app/design`.
+- Telas do front atual na busca: `python3 web/scripts/telas-legadas.py` (na raiz) regenera `src/app/telas-legadas.ts`.
+
+## Login e permissões
+- Mesma sessão do front atual: token em `sessionStorage` (`ligasystemKey`), cabeçalho `Bearer`, `/api/v1/me` diz o papel.
+  Entrar no app novo vale para o atual na mesma aba, e o contrário também.
+- E-mail e senha, chave de API e login do hospital (SSO). A volta do SSO continua indo para o front atual (`/#sso=`);
+  o app novo também aceita `/app/#sso=`.
+- Senha provisória: a troca é pedida antes de abrir o app. Sessão expirada (401) volta ao login com aviso.
+- Chaves do agente de IA e de integração FHIR não entram na interface (igual ao front atual).
+- Permissão por tela: `papeis` no item do menu e `<ComPermissao papeis={[...]}>` na rota, com a mesma regra do
+  `allow()` da API (admin passa em tudo). A API continua sendo quem decide; o app só esconde o que daria erro.
+
+## Agendamento
+
+`/app/agendamento` (recepção e admin), em `src/features/agendamento/`: mesmo fluxo e mesmas regras do front atual (ADR-224).
+
+- `pagina.tsx` junta tudo: paciente → filtros → **Buscar** → agendas com vaga → dias com vaga no calendário → horários → agendar.
+- `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `dia.tsx`
+  (horários, cards do dia e agenda completa), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
+  `avisos.tsx` (aba Avisos).
+- Encaixe, jornada e cadastro de paciente abrem no sistema atual.
+- Testes em `agendamento.test.tsx`, só com dados fictícios.
