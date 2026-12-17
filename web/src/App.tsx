@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Outlet, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PreferenciasProvider } from '@/app/preferencias';
 import { SessaoProvider, useSessao, useMe } from '@/app/sessao';
@@ -17,17 +17,14 @@ function criarRotas(aoTrocarSenha: () => void) {
       element: <AppLogado aoTrocarSenha={aoTrocarSenha} />,
       children: [
         { index: true, element: <PaginaInicio /> },
+        // Telas com permissão: o guarda fica numa rota-pai, igual para todas.
         {
-          path: 'design',
-          lazy: () => import('@/pages/design').then((m) => ({
-            Component: () => <ComPermissao papeis={['admin']}><m.PaginaDesign /></ComPermissao>,
-          })),
+          element: <ComPermissao papeis={['admin']}><Outlet /></ComPermissao>,
+          children: [{ path: 'design', lazy: () => import('@/pages/design').then((m) => ({ Component: m.PaginaDesign })) }],
         },
         {
-          path: 'agendamento',
-          lazy: () => import('@/features/agendamento/pagina').then((m) => ({
-            Component: () => <ComPermissao papeis={['recepcao']}><m.PaginaAgendamento /></ComPermissao>,
-          })),
+          element: <ComPermissao papeis={['recepcao']}><Outlet /></ComPermissao>,
+          children: [{ path: 'agendamento', lazy: () => import('@/features/agendamento/pagina').then((m) => ({ Component: m.PaginaAgendamento })) }],
         },
         { path: '*', element: <SemAcesso /> },
       ],

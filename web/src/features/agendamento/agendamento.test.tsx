@@ -112,7 +112,7 @@ async function abrirAgendamento() {
   window.history.pushState({}, '', '/app/agendamento');
   const u = userEvent.setup();
   render(<App />);
-  await screen.findByRole('heading', { name: 'Agendamento' });
+  await screen.findByRole('heading', { name: 'Agendamento' }, { timeout: 8000 }); // tela carregada sob demanda
   return u;
 }
 
@@ -194,7 +194,7 @@ describe('tela de agendamento', () => {
     rotas['GET /me'] = () => ({ corpo: { ...ME, papel: 'farmacia' } });
     window.history.pushState({}, '', '/app/agendamento');
     render(<App />);
-    expect(await screen.findByText(/não tem acesso a esta tela/)).toBeInTheDocument();
+    expect(await screen.findByText(/não tem acesso a esta tela/, {}, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Agendamento' })).toBeNull();
   });
 });

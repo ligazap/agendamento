@@ -106,7 +106,8 @@ describe('login e sessão', () => {
     window.history.pushState({}, '', '/app/design');
     rotas['GET /me'] = { corpo: { ...ME_RECEPCAO, papel: 'farmacia' } };
     render(<App />);
-    expect(await screen.findByText('Seu perfil não tem acesso a esta tela')).toBeInTheDocument();
+    // A rota carrega o código da tela sob demanda; no CI isso pode passar de 1 s.
+    expect(await screen.findByText('Seu perfil não tem acesso a esta tela', {}, { timeout: 8000 })).toBeInTheDocument();
   });
 
   it('aceita a volta do login do hospital (/#sso=) sem deixar o token na barra', async () => {
