@@ -36,6 +36,16 @@ seguir sem framework).
 - O início mostra os números das agendas de hoje (`/schedule-day`: vagas, ocupadas, livres, bloqueadas) e a ocupação por
   agenda, sem nenhum dado de paciente.
 
+## Panorama das agendas no agendamento
+- Visual de leitura rápida do dia, feito só com o que `GET /schedule-day` já devolve (sem migration nem rota nova): o resumo
+  por agenda (vagas, livres, ocupadas, bloqueadas e os próximos horários) e, para até 16 prestadores, as linhas de cada um
+  (hora, fim, situação e se já passou).
+- Mostra o anel de ocupação, a barra com a situação de cada vaga, a parte dos agendados que já confirmou ou chegou, as
+  faltas, os primeiros horários livres e um mapa do dia por prestador numa linha do tempo com a linha do "agora".
+- Antes da busca, o panorama só informa. Depois da busca, um horário livre de uma agenda encontrada abre o mesmo
+  formulário de agendar, com as mesmas regras. Os cards por prestador continuam na aba ao lado.
+- Os horários livres da agenda escolhida ficam agrupados por turno (manhã até 12h, tarde até 18h, noite).
+
 ## Agenda do dia no app novo (`/app/agenda`)
 - Mesma tela da aba **Agenda** do `public/`: dia (com dia anterior, próximo e hoje), tipo e situação; agendamentos
   agrupados por tipo (consultas, exames, mapa cirúrgico, central de infusão), com horário, paciente, procedimento,

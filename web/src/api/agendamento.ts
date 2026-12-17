@@ -84,7 +84,7 @@ export interface Prestador {
   totais: { vagas: number; livres: number; ocupadas: number; bloqueadas: number; reservadas?: number };
   proximos: { inicio: string; hora: string }[];
   linhas?: {
-    hora: string; inicio: string; sala?: string | null; situacao: Situacao; passado?: boolean; continuacao?: boolean;
+    hora: string; inicio: string; fim?: string; sala?: string | null; situacao: Situacao; passado?: boolean; continuacao?: boolean;
     fora_da_grade?: boolean; motivo?: string | null;
     agendamento?: {
       paciente: { nome: string; idade?: number | null; sexo?: string | null; prontuario?: string | null };
