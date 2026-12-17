@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Dialog } from 'radix-ui';
-import { ArrowUpRight, Laptop, LogOut, Menu as MenuIcon, Moon, Rows3, Rows4, Search, Sun, X } from 'lucide-react';
+import { ArrowUpRight, KeyRound, Laptop, LogOut, Menu as MenuIcon, Moon, Rows3, Rows4, Search, Sun, X } from 'lucide-react';
 import { MENU } from '@/app/navegacao';
 import { pode, ROTULO_PAPEL, type Papel } from '@/app/papeis';
 import { usePreferencias, type Tema } from '@/app/preferencias';
@@ -14,8 +14,8 @@ import { Paleta, type ComandoExtra } from './paleta';
 export interface UsuarioShell { nome: string; papel: Papel; tenant: string }
 
 /** Estrutura das telas: menu lateral por perfil, busca Ctrl+K, tema, densidade e a transição suave entre telas. */
-export function Shell({ usuario, aoSair, extras, rodapeMenu }: {
-  usuario: UsuarioShell; aoSair?: () => void; extras?: ComandoExtra[]; rodapeMenu?: ReactNode;
+export function Shell({ usuario, aoSair, aoTrocarSenha, extras = [], rodapeMenu }: {
+  usuario: UsuarioShell; aoSair?: () => void; aoTrocarSenha?: () => void; extras?: ComandoExtra[]; rodapeMenu?: ReactNode;
 }) {
   const [paleta, setPaleta] = useState(false);
   const [gaveta, setGaveta] = useState(false);
@@ -24,7 +24,7 @@ export function Shell({ usuario, aoSair, extras, rodapeMenu }: {
 
   const menu = (
     <MenuLateral usuario={usuario} aoBuscar={() => { setGaveta(false); setPaleta(true); }} aoNavegar={() => setGaveta(false)}
-      aoSair={aoSair} rodape={rodapeMenu} />
+      aoSair={aoSair} aoTrocarSenha={aoTrocarSenha} rodape={rodapeMenu} />
   );
 
   return (
@@ -73,13 +73,14 @@ export function Shell({ usuario, aoSair, extras, rodapeMenu }: {
         </AnimatePresence>
       </main>
 
-      <Paleta aberta={paleta} aoMudar={setPaleta} papel={usuario.papel} aoSair={aoSair} extras={extras} />
+      <Paleta aberta={paleta} aoMudar={setPaleta} papel={usuario.papel} aoSair={aoSair}
+        extras={aoTrocarSenha ? [...extras, { id: 'senha', grupo: 'Minha conta', rotulo: 'Trocar a senha', palavras: 'senha conta', icone: <KeyRound />, executar: aoTrocarSenha }] : extras} />
     </div>
   );
 }
 
-function MenuLateral({ usuario, aoBuscar, aoNavegar, aoSair, rodape }: {
-  usuario: UsuarioShell; aoBuscar: () => void; aoNavegar: () => void; aoSair?: () => void; rodape?: ReactNode;
+function MenuLateral({ usuario, aoBuscar, aoNavegar, aoSair, aoTrocarSenha, rodape }: {
+  usuario: UsuarioShell; aoBuscar: () => void; aoNavegar: () => void; aoSair?: () => void; aoTrocarSenha?: () => void; rodape?: ReactNode;
 }) {
   const { tema, setTema, densidade, setDensidade } = usePreferencias();
   const proximo: Record<Tema, Tema> = { claro: 'escuro', escuro: 'sistema', sistema: 'claro' };
@@ -156,6 +157,10 @@ function MenuLateral({ usuario, aoBuscar, aoNavegar, aoSair, rodape }: {
             className="grid size-control place-items-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink aria-pressed:bg-surface-2 aria-pressed:text-ink">
             {densidade === 'compacta' ? <Rows4 className="size-[18px]" /> : <Rows3 className="size-[18px]" />}
           </button>
+          {aoTrocarSenha ? (
+            <button type="button" onClick={() => { aoNavegar(); aoTrocarSenha(); }} title="Trocar a senha" aria-label="Trocar a senha"
+              className="grid size-control place-items-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"><KeyRound className="size-[18px]" /></button>
+          ) : null}
           {aoSair ? (
             <button type="button" onClick={aoSair}
               className="ml-auto flex h-control items-center gap-2 rounded-md px-3 text-sm text-ink-3 hover:bg-surface-2 hover:text-ink">

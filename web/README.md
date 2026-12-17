@@ -29,3 +29,13 @@ npm run lint && npm run typecheck && npm test && npm run build
 - Estrutura em `src/components/layout` (menu lateral por perfil, gaveta no celular, busca Ctrl+K).
 - Vitrine: `/app/design`.
 - Telas do front atual na busca: `python3 web/scripts/telas-legadas.py` (na raiz) regenera `src/app/telas-legadas.ts`.
+
+## Login e permissões
+- Mesma sessão do front atual: token em `sessionStorage` (`ligasystemKey`), cabeçalho `Bearer`, `/api/v1/me` diz o papel.
+  Entrar no app novo vale para o atual na mesma aba, e o contrário também.
+- E-mail e senha, chave de API e login do hospital (SSO). A volta do SSO continua indo para o front atual (`/#sso=`);
+  o app novo também aceita `/app/#sso=`.
+- Senha provisória: a troca é pedida antes de abrir o app. Sessão expirada (401) volta ao login com aviso.
+- Chaves do agente de IA e de integração FHIR não entram na interface (igual ao front atual).
+- Permissão por tela: `papeis` no item do menu e `<ComPermissao papeis={[...]}>` na rota, com a mesma regra do
+  `allow()` da API (admin passa em tudo). A API continua sendo quem decide; o app só esconde o que daria erro.

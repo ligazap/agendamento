@@ -17,7 +17,7 @@ export const MENU: GrupoMenu[] = [
   { id: 'principal', rotulo: '', itens: [{ id: 'inicio', rotulo: 'Início', caminho: '/', icone: House, palavras: 'painel dashboard hoje' }] },
   {
     id: 'sistema', rotulo: 'Sistema', itens: [
-      { id: 'design', rotulo: 'Sistema de design', caminho: '/design', icone: Palette, palavras: 'cores componentes tema' },
+      { id: 'design', rotulo: 'Sistema de design', caminho: '/design', icone: Palette, palavras: 'cores componentes tema', papeis: ['admin'] },
     ],
   },
 ];
