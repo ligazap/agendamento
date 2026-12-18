@@ -289,6 +289,12 @@
 
       <!-- NOVO AGENDAMENTO: agendamento ambulatorial (filtros no topo, calendário do mês e agendas disponíveis; ADR-221) -->
       <section id="tab-novo" class="tab aa" hidden>
+        <!-- Tela nova do agendamento (app React, ADR-224), dentro do site: aparece quando o app novo está publicado. -->
+        <div id="nvNova" hidden>
+          <iframe id="nvNovaFrame" title="Agendamento ambulatorial"></iframe>
+        </div>
+        <div id="nvVoltarNova" class="notice info" hidden>Você está no formulário completo (encaixe e jornada).
+          <button type="button" class="sm" id="nvVoltarNovaBtn">Voltar para a tela nova</button></div>
         <div class="aa-head">
           <div>
             <h2>Agendamento ambulatorial</h2>
