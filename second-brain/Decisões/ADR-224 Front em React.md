@@ -106,6 +106,9 @@ seguir sem framework).
 - `src/app.ts` serve `web/dist` em `/app`: `/app/assets` com cache de um ano (nomes com hash) e 404 próprio; qualquer outra
   rota `/app/...` devolve o `index.html` sem cache, e o React Router escolhe a tela. Sem o build (ambiente local), `/app` não existe.
 - O front atual continua em `/`; nada de serviço novo, nada pago. Mesma origem, então a sessão e a CSP valem como estão.
+- No front atual, "Novo agendamento" (menu de cima e o Pré-Atendimento do menu Liga System) abre `/app/agendamento` quando
+  `HEAD /app/` responde 200. Ficam na tela antiga a aba restaurada ao recarregar (é por ela que o app novo devolve o Encaixe e a
+  Jornada multidisciplinar) e o "Agendar" da lista de pacientes, que já leva o paciente escolhido.
 
 ## Fora desta etapa
 - Nenhuma migration: o app novo só usa o que o banco já tem.
