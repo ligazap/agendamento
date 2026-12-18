@@ -34,11 +34,15 @@ seguir sem framework).
 - Layout Opção 2 (dez/2026): paciente em uma linha, com busca automática por CPF válido (espera 250 ms, cancela a anterior,
   cache de 5 min) e estado claro para CPF não encontrado (cadastrar ou limpar). Encaixe, Jornada multidisciplinar e
   Histórico de pacientes viram ícones com dica no cabeçalho; a faixa de dados do paciente embaixo saiu.
+- Grade única (Opção 2): depois da busca, uma tabela ao lado do calendário junta livres e ocupados do dia, com contadores,
+  legenda em linha e as colunas Hora/Consultório, Situação, Paciente, Idade/Prontuário, Serviço/Duração, Convênio/Plano e
+  Ações (Agendar nos livres; Ver detalhes e o menu Ações nos ocupados, com as mesmas regras da Agenda do dia). A tabela de
+  agendas virou um seletor compacto, e saíram a lista de horários por turno, os cards por prestador e o acordeão da agenda
+  completa. Convênio e plano são separados no front; nada mudou na API.
 - Mesmo fluxo e mesmas regras do `public/` (ADR-221 a 223): paciente (CPF, nome ou telefone e Enter), filtros dependentes
   (tipo, especialidade, procedimento, protocolo, prestador, período, convênio, plano, particular), **Buscar** obrigatório com
   especialidade ou procedimento (ou protocolo, na medicação), agendas por serviço e prestador, calendário do mês com os dias
-  com vaga, horários do dia, cards das agendas do dia por prestador, agenda completa do dia com a legenda das situações,
-  histórico do paciente e as justificativas de duplicidade e de restrição (ADR-180 e 181).
+  com vaga, grade do dia com a legenda das situações, histórico do paciente e as justificativas de duplicidade e de restrição (ADR-180 e 181).
 - Só rotas que já existem: `GET /catalog`, `/availability`, `/schedule-day`, `/holidays`, `/patients`,
   `/patients/:id/appointments` e `POST /appointments` (com `idempotency-key`). Quem vê: recepção e admin, como a API.
 - Encaixe, jornada multidisciplinar e cadastro de paciente continuam no sistema atual (o app novo abre a tela de lá).
@@ -51,9 +55,7 @@ seguir sem framework).
   (hora, fim, situação e se já passou).
 - Mostra o anel de ocupação, a barra com a situação de cada vaga, a parte dos agendados que já confirmou ou chegou, as
   faltas, os primeiros horários livres e um mapa do dia por prestador numa linha do tempo com a linha do "agora".
-- Antes da busca, o panorama só informa. Depois da busca, um horário livre de uma agenda encontrada abre o mesmo
-  formulário de agendar, com as mesmas regras. Os cards por prestador continuam na aba ao lado.
-- Os horários livres da agenda escolhida ficam agrupados por turno (manhã até 12h, tarde até 18h, noite).
+- O panorama aparece só antes da busca e só informa. Depois da busca, a grade única do dia toma o lugar dele (Opção 2).
 
 ## Agenda do dia no app novo (`/app/agenda`)
 - Mesma tela da aba **Agenda** do `public/`: dia (com dia anterior, próximo e hoje), tipo e situação; agendamentos

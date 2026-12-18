@@ -142,17 +142,18 @@ describe('tela de agendamento', () => {
     expect(busca?.q.get('data_inicio')).toBe('2030-03-04');
     expect(busca?.q.get('data_fim')).toBe('2030-03-31');
 
-    expect(await screen.findByRole('heading', { name: '2 agenda(s) com vaga' })).toBeInTheDocument();
-    const tabela = screen.getByRole('table', { name: 'Agendas com vaga' });
-    await u.click(within(tabela).getByRole('cell', { name: 'Dra. Exemplo Um' }));
+    // Duas agendas: a primeira já vem escolhida e o seletor troca
+    const seletor = await screen.findByRole('combobox', { name: 'Agenda' });
+    expect(within(seletor).getAllByRole('option')).toHaveLength(2);
+    await u.selectOptions(seletor, within(seletor).getByRole('option', { name: /^Dra\. Exemplo Um/ }));
 
     // Dia com vaga fica verde e é escolhido sozinho; os horários do dia aparecem
     expect(await screen.findByRole('gridcell', { name: /^6 de março, 2 vaga/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByRole('button', { name: /^10:00/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Agendar às 10:00' })).toBeInTheDocument();
     const doDia = chamadas.filter((c) => c.caminho === '/availability' && c.q.get('data_inicio') === '2030-03-06' && c.q.get('data_fim') === '2030-03-06');
     expect(doDia.at(-1)?.q.get('profissional_id')).toBe('prof1');
 
-    await u.click(screen.getByRole('button', { name: /^10:00/ }));
+    await u.click(screen.getByRole('button', { name: 'Agendar às 10:00' }));
     const modal = await screen.findByRole('dialog', { name: 'Agendar Consulta cardiologia' });
     await u.click(within(modal).getByRole('button', { name: 'Agendar' }));
 

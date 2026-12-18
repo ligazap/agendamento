@@ -139,20 +139,47 @@ describe('panorama das agendas', () => {
     expect(within(painel).getByLabelText('Dia do panorama')).toHaveValue('2030-03-05');
   });
 
-  it('depois da busca, um horário livre do mapa abre o agendamento', async () => {
+  it('depois da busca, o panorama sai e a grade única junta livres e ocupados, com contadores, legenda e ações', async () => {
     rotas['GET /availability'] = (q) => ({ corpo: { resultados: [resultado(
       q.get('profissional_id') === 'prof2' ? [] : [slot('prof1', '2030-03-04T13:00:00.000Z'), slot('prof1', '2030-03-04T14:00:00.000Z')],
     )] } });
+    const ocupado = {
+      ...linha('09:00', 12, 'confirmado'),
+      agendamento: {
+        id: 'a9', protocolo: 'AG-FICT-9', status: 'confirmado', encaixe: false, servico: 'Consulta cardiologia', plano: 'Convênio Exemplo · Plano Básico',
+        status_financeiro: 'autorizado', paciente: { id: 'pac9', nome: 'Paciente Exemplo Nove', cpf: null, prontuario: 'P-0009', idade: 40, sexo: null },
+      },
+    };
+    rotas['GET /schedule-day'] = (q) => ({ corpo: q.get('profissional_id') === 'prof1'
+      ? { ...DETALHE, prestadores: [{ ...DETALHE.prestadores[0], linhas: [linha('08:00', 11, 'atendido', true), ocupado, linha('10:00', 13, 'livre'), linha('11:00', 14, 'livre')] }] }
+      : { ...RESUMO, dia: q.get('dia') } });
+    rotas['PATCH /appointments/a9/status'] = () => ({ corpo: { taxa: null } });
     const u = await abrirAgendamento();
     await u.type(screen.getByLabelText(/^Paciente/), 'Fictício{Enter}');
     await screen.findByText('Paciente Fictício');
     await u.selectOptions(await screen.findByLabelText(/^Especialidade/), 'CARD');
     await u.click(within(screen.getByRole('form', { name: 'Filtros da busca de horários' })).getByRole('button', { name: 'Buscar' }));
-    await screen.findByRole('table', { name: 'Agendas com vaga' });
 
-    const painel = await screen.findByRole('region', { name: 'Panorama das agendas' });
-    const mapa = await within(painel).findByRole('table', { name: 'Mapa das agendas em 04/03/2030' });
-    await u.click(await within(mapa).findByRole('button', { name: 'Agendar 10:00 com Dra. Exemplo Um' }));
+    const grade = await screen.findByRole('table', { name: 'Agenda de Dra. Exemplo Um em 04/03/2030' });
+    expect(screen.queryByRole('region', { name: 'Panorama das agendas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Legenda das situações' }).querySelectorAll('li')).toHaveLength(7);
+    expect(screen.getByLabelText('Contadores do dia')).toHaveTextContent('4vagas2livres2ocupadas0bloqueadas');
+
+    // Ocupado: paciente, idade/prontuário, serviço com duração e convênio/plano em duas linhas
+    const linhaOcupada = within(grade).getByText('Paciente Exemplo Nove').closest('tr')!;
+    for (const t of ['AG-FICT-9', '40 anos', 'P-0009', '60 min', 'Convênio Exemplo', 'Plano Básico']) expect(linhaOcupada).toHaveTextContent(t);
+    // Livre e futuro: Agendar; passado: nada
+    expect(within(grade).getByRole('button', { name: 'Agendar às 11:00' })).toBeInTheDocument();
+    expect(within(grade).getAllByRole('button', { name: /^Agendar/ })).toHaveLength(2);
+
+    // Menu Ações do ocupado: check-in chama a API
+    await u.click(within(grade).getByRole('button', { name: 'Ações de Paciente Exemplo Nove, 09:00' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Chegada (senha)', 'Check-in', 'Falta', 'Cancelar']);
+    await u.click(within(menu).getByRole('menuitem', { name: 'Check-in' }));
+    await waitFor(() => expect(chamadas.find((c) => c.metodo === 'PATCH')?.corpo).toMatchObject({ status: 'em_atendimento' }));
+
+    await u.click(within(grade).getByRole('button', { name: 'Agendar às 10:00' }));
     expect(await screen.findByRole('dialog', { name: 'Agendar Consulta cardiologia' })).toBeInTheDocument();
   });
 });
