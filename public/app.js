@@ -217,7 +217,7 @@ async function boot() {
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
   fillNewForm(); restaurarCampos(); nvRefazListas();
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? ''}"]`);
-  if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { abrirAbaAntiga(aba); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
+  if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); hubPronto = true; }
 }
@@ -266,15 +266,7 @@ function irPara(ir) {
 $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="inicio"]').click();
 
 // ------------------------------------------------------------------ abas
-// "Novo agendamento" abre a tela nova do app React (/app/agendamento, ADR-224) quando ele está publicado (o deploy monta o
-// web/; sem o build, /app não existe e tudo segue como antes). Ficam na tela antiga: a aba restaurada ao recarregar (é por
-// ela que o app novo devolve o Encaixe e a Jornada multidisciplinar) e o "Agendar" da lista de pacientes, que já leva o paciente.
-let appNovoNoAr = false;
-fetch('/app/', { method: 'HEAD', cache: 'no-store' }).then((r) => { appNovoNoAr = r.ok; }).catch(() => {});
-let ficarNaTelaAntiga = false;
-function abrirAbaAntiga(botao) { ficarNaTelaAntiga = true; try { botao.click(); } finally { ficarNaTelaAntiga = false; } }
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
-  if (b.dataset.tab === 'novo' && appNovoNoAr && !ficarNaTelaAntiga) { window.location.assign('/app/agendamento'); return; }
   sessionStorage.setItem('lsTab', b.dataset.tab);
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
@@ -1079,7 +1071,7 @@ const loadPatients = run(async (term) => {
   ], pacientes) + (pacientes.length ? '' : `<p class="muted">Ninguém encontrado. ${isFront() ? 'Use "Novo paciente".' : ''}</p>`);
   document.querySelectorAll('[data-pac-book]').forEach((b) => b.onclick = () => {
     selectPatient(state.pacList.find((p) => p.id === b.dataset.pacBook));
-    abrirAbaAntiga(document.querySelector('#tabs [data-tab="novo"]'));
+    document.querySelector('#tabs [data-tab="novo"]').click();
   });
   document.querySelectorAll('[data-pac-edit]').forEach((b) => b.onclick = run(async () => {
     const saved = await patientForm(state.pacList.find((p) => p.id === b.dataset.pacEdit));
