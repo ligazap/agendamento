@@ -15,7 +15,11 @@ export default defineConfig({
     // Em desenvolvimento, a API local (npm run dev na raiz) responde em :3000.
     proxy: { '/api': { target: process.env.LIGASYSTEM_API ?? 'http://localhost:3000', changeOrigin: true } },
   },
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 900 },
+  build: {
+    outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 900,
+    // embutido.html: o agendamento dentro da aba "Novo agendamento" do site principal (iframe da mesma origem).
+    rollupOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), embutido: fileURLToPath(new URL('./embutido.html', import.meta.url)) } },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

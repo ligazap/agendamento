@@ -107,6 +107,15 @@ function servirAppNovo(app: express.Express) {
     setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'),
   }));
   app.use('/app/assets', (_req, res) => res.status(404).type('text/plain').send('Arquivo não encontrado'));
+  // Agendamento embutido na aba "Novo agendamento" do site principal: só esta página pode ficar num iframe, e só do próprio site.
+  const embutido = path.join(dist, 'embutido.html');
+  if (fs.existsSync(embutido)) {
+    app.get('/app/embutido/agendamento', (_req, res) => {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('Content-Security-Policy', CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+      res.sendFile(embutido);
+    });
+  }
   app.use('/app', express.static(dist, { index: false }));
   // Rotas do React Router (/app/agendamento, /app/agenda…): devolve o index.html e o app decide a tela.
   app.get(['/app', '/app/*'], (_req, res) => res.sendFile(indice));

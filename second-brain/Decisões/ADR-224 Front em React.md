@@ -106,6 +106,13 @@ seguir sem framework).
 - `src/app.ts` serve `web/dist` em `/app`: `/app/assets` com cache de um ano (nomes com hash) e 404 próprio; qualquer outra
   rota `/app/...` devolve o `index.html` sem cache, e o React Router escolhe a tela. Sem o build (ambiente local), `/app` não existe.
 - O front atual continua em `/`; nada de serviço novo, nada pago. Mesma origem, então a sessão e a CSP valem como estão.
+- Agendamento dentro do site principal (dez/2026): a aba "Novo agendamento" do front atual mostra a tela nova num iframe da
+  mesma origem (`/app/embutido/agendamento`, página `web/embutido.html`), com o menu do site em volta. Só essa página aceita
+  iframe, e só do próprio site (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); o resto segue `DENY`. O iframe isola
+  os estilos dos dois fronts e mantém um código só. A sessão é a mesma (sessionStorage da aba). Encaixe e Jornada
+  multidisciplinar pedem ao site, por postMessage, o formulário antigo na mesma aba, com um botão para voltar à tela nova; o
+  "Agendar" da lista de pacientes leva o paciente pelo sessionStorage (`lsAgendarPaciente`, lido uma vez). Sem o app publicado,
+  a aba segue com o formulário antigo. Desvio para `/app/agendamento` (PR 175) foi desfeito no PR 176.
 
 ## Fora desta etapa
 - Nenhuma migration: o app novo só usa o que o banco já tem.

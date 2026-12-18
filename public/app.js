@@ -265,9 +265,50 @@ function irPara(ir) {
 }
 $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="inicio"]').click();
 
+// ------------------------------------------------------------------ agendamento: tela nova dentro do site
+// A aba "Novo agendamento" mostra a tela do app React (ADR-224) num iframe da mesma origem, com o menu do site em volta.
+// Sem o app novo publicado (ambiente local, CI), /app/embutido/agendamento não existe e a aba segue com o formulário antigo.
+// Encaixe e Jornada multidisciplinar da tela nova pedem o formulário antigo (completo), que abre na mesma aba.
+const TELA_NOVA_URL = '/app/embutido/agendamento';
+let telaNovaNoAr = null;   // null = ainda não conferido
+async function telaNovaDisponivel() {
+  if (telaNovaNoAr === null) {
+    try { telaNovaNoAr = (await fetch(TELA_NOVA_URL, { method: 'HEAD', cache: 'no-store' })).ok; } catch { telaNovaNoAr = false; }
+  }
+  return telaNovaNoAr;
+}
+function ajustarAlturaTelaNova() {
+  const f = $('#nvNovaFrame');
+  if ($('#nvNova').hidden) return;
+  f.style.height = `${Math.max(600, window.innerHeight - f.getBoundingClientRect().top - 12)}px`;
+}
+window.addEventListener('resize', ajustarAlturaTelaNova);
+/** Mostra a tela nova; com `paciente`, ela abre com ele já escolhido (vem pelo sessionStorage, lido uma vez). */
+async function mostrarTelaNova(paciente) {
+  if (!(await telaNovaDisponivel())) return false;
+  const f = $('#nvNovaFrame');
+  if (paciente) { draftStore.set('lsAgendarPaciente', paciente); f.removeAttribute('src'); }
+  if (!f.getAttribute('src')) f.src = TELA_NOVA_URL;
+  $('#tab-novo').classList.add('tela-nova');
+  $('#nvNova').hidden = false; $('#nvVoltarNova').hidden = true;
+  requestAnimationFrame(ajustarAlturaTelaNova);
+  return true;
+}
+function mostrarFormularioAntigo(comAviso) {
+  $('#tab-novo').classList.remove('tela-nova');
+  $('#nvNova').hidden = true;
+  $('#nvVoltarNova').hidden = !(comAviso && telaNovaNoAr);
+}
+$('#nvVoltarNovaBtn').onclick = () => mostrarTelaNova();
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== window.location.origin || ev.source !== $('#nvNovaFrame').contentWindow) return;
+  if (ev.data?.tipo === 'liga:tela-antiga') { mostrarFormularioAntigo(true); window.scrollTo({ top: 0 }); }
+});
+
 // ------------------------------------------------------------------ abas
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   sessionStorage.setItem('lsTab', b.dataset.tab);
+  if (b.dataset.tab === 'novo') mostrarTelaNova().then((ok) => { if (!ok) mostrarFormularioAntigo(false); });
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
@@ -1070,8 +1111,10 @@ const loadPatients = run(async (term) => {
       isFront() ? `<button class="sm" data-pac-edit="${p.id}">Editar</button>` : ''}</div>`],
   ], pacientes) + (pacientes.length ? '' : `<p class="muted">Ninguém encontrado. ${isFront() ? 'Use "Novo paciente".' : ''}</p>`);
   document.querySelectorAll('[data-pac-book]').forEach((b) => b.onclick = () => {
-    selectPatient(state.pacList.find((p) => p.id === b.dataset.pacBook));
+    const p = state.pacList.find((x) => x.id === b.dataset.pacBook);
+    selectPatient(p);
     document.querySelector('#tabs [data-tab="novo"]').click();
+    mostrarTelaNova(p);   // na tela nova, o paciente também chega escolhido
   });
   document.querySelectorAll('[data-pac-edit]').forEach((b) => b.onclick = run(async () => {
     const saved = await patientForm(state.pacList.find((p) => p.id === b.dataset.pacEdit));
