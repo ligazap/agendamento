@@ -8283,6 +8283,11 @@ async function secaoHistoricoPaciente(q1: (sql: string, params?: unknown[]) => P
   const cx = await call('recepcao', 'PATCH', `/api/v1/appointments/${marcados[0]?.id}/cancel`, { motivo: 'Paciente pediu para cancelar' });
   check('primeiro agendamento cancelado pela recepção', cx.status === 200, cx.body);
 
+  // migration 200: unidade da sala, nome social e acomodação do paciente
+  await q1(`UPDATE rooms SET unit = 'Unidade Teste' WHERE id = (SELECT room_id FROM appointments WHERE id = $1)`, [marcados[0]?.id]);
+  const ns = await call('recepcao', 'PATCH', `/api/v1/patients/${pid}`, { nome_social: 'Nome Social Teste', acomodacao: 'apartamento' });
+  check('cadastro grava nome social e acomodação', ns.status === 200 && ns.body?.nome_social === 'Nome Social Teste' && ns.body?.acomodacao === 'apartamento', ns.body);
+  check('acomodação fora da lista → 400', (await call('recepcao', 'PATCH', `/api/v1/patients/${pid}`, { acomodacao: 'suite' })).status === 400);
   const h = await call('recepcao', 'GET', `/api/v1/patients/${pid}/appointments`);
   const ag = (id: string) => h.body?.agendamentos?.find((a: any) => a.id === id);
   check('cabeçalho: nome, prontuário, sexo e idade do cadastro', h.status === 200 && h.body?.paciente?.nome === 'Paciente Historico 6401'
@@ -8291,6 +8296,8 @@ async function secaoHistoricoPaciente(q1: (sql: string, params?: unknown[]) => P
     && ag(marcados[0]?.id)?.status === 'cancelado' && ag(marcados[1]?.id)?.status === 'agendado'
     && Date.parse(h.body.agendamentos[0].inicio) > Date.parse(h.body.agendamentos[1].inicio), h.body?.agendamentos?.map((a: any) => [a.protocolo, a.status, a.inicio]));
   const c = ag(marcados[0]?.id);
+  check('cabeçalho traz nome social e acomodação; a linha traz a unidade da sala', h.body?.paciente?.nome_social === 'Nome Social Teste'
+    && h.body?.paciente?.acomodacao === 'apartamento' && ag(marcados[0]?.id)?.unidade === 'Unidade Teste', { p: h.body?.paciente, u: ag(marcados[0]?.id)?.unidade });
   check('linha traz tipo, sala, especialidade, prestador, serviço, plano e motivo do cancelamento', c?.tipo === 'consulta' && !!c?.sala && !!c?.especialidade
     && c?.prestador?.nome === 'Dra. Ana Souza' && !!c?.servico && !!c?.plano && c?.motivo_cancelamento === 'Paciente pediu para cancelar', c);
   check('atualizado por: quem fez a última mudança (a recepção, no cancelamento), com a data', /\(recepcao\)$/.test(c?.atualizado_por ?? '')

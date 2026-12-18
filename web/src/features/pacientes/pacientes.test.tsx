@@ -213,11 +213,14 @@ describe('tela Pacientes', () => {
     await user.selectOptions(within(dlg).getByLabelText('Convênio'), '');
     expect(within(dlg).getByLabelText('Plano')).toHaveValue('');
     expect(within(dlg).getByLabelText('Plano')).toBeDisabled();
+    await user.type(within(dlg).getByLabelText('Nome social'), 'Nome Social Fictício');
+    await user.selectOptions(within(dlg).getByLabelText('Acomodação'), 'apartamento');
     await user.click(within(dlg).getByRole('button', { name: 'Salvar alterações' }));
     expect(await screen.findByText('Cadastro atualizado')).toBeInTheDocument();
     const patch = chamadas.find((c) => c.metodo === 'PATCH')!;
     expect(patch.caminho).toBe('/patients/p1');
-    expect(patch.corpo).toMatchObject({ convenio_id: '', plano_id: '', prontuario: 'PR-000001', carteirinha: 'CART-1' });
+    expect(patch.corpo).toMatchObject({ convenio_id: '', plano_id: '', prontuario: 'PR-000001', carteirinha: 'CART-1',
+      nome_social: 'Nome Social Fictício', acomodacao: 'apartamento' });
   });
 
   it('"Agendar" leva o paciente já escolhido para o agendamento', async () => {

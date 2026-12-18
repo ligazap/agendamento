@@ -132,7 +132,7 @@ export function PaginaHistorico() {
             <Campo rotulo="Nº arquivo / prontuário" valor={pc?.prontuario} className="lg:col-span-2" />
             <Campo rotulo="CPF" valor={cpfFormatado(pc?.cpf)} className="lg:col-span-2" />
             <Campo rotulo="Convênio" valor={pc ? [pc.convenio ?? 'Particular', pc.plano].filter(Boolean).join(' · ') : ''} className="col-span-2 lg:col-span-3" />
-            <Campo rotulo="Acomodação" valor={pc?.acomodacao} className="lg:col-span-3" />
+            <Campo rotulo="Acomodação" valor={pc?.acomodacao ? pc.acomodacao[0].toUpperCase() + pc.acomodacao.slice(1) : null} className="lg:col-span-3" />
             <Campo rotulo="CNS" valor={pc?.cns} className="lg:col-span-2" />
             <Campo rotulo="Nome completo" valor={pc?.nome} className="col-span-2 lg:col-span-6" />
             <Campo rotulo="Nome social" valor={pc?.nome_social} className="col-span-2 lg:col-span-6" />

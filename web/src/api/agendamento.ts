@@ -97,12 +97,12 @@ export interface Prestador {
 export interface Historico {
   paciente: {
     id?: string; nome: string; prontuario: string; cpf?: string | null; cns?: string | null; sexo?: string | null; idade?: number | null; convenio?: string | null; plano?: string | null;
-    /** Ainda não vêm da API: dependem de campo novo no cadastro do paciente. */
+    /** Migration 200: vêm da API depois que o banco tiver os campos. */
     nome_social?: string | null; acomodacao?: string | null;
   };
   agendamentos: {
     id?: string; inicio: string; fim?: string; tipo: TipoAtendimento; encaixe?: boolean; status: string; motivo_cancelamento?: string | null; sala?: string | null; andar?: string | null;
-    /** Unidade do atendimento (ex.: prédio ou anexo). Ainda não vem da API: depende de campo novo nas salas. */
+    /** Unidade da sala (ex.: prédio ou anexo), da migration 200. */
     unidade?: string | null; status_financeiro?: string | null;
     especialidade?: string | null; prestador?: { nome: string; conselho?: string | null } | null; servico: string; plano: string; protocolo: string;
     atualizado_por?: string | null; atualizado_em: string;
