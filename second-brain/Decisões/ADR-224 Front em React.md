@@ -100,9 +100,14 @@ seguir sem framework).
 - A inclusão continua pelo WhatsApp e pela API, e o prazo clínico na tela própria; nenhuma rota, tabela ou campo novo.
 - Só rotas que já existem: `GET /patients`, `GET /patients/:id/appointments`, `POST /patients` e `PATCH /patients/:id`.
 
+## Publicação em `/app` (mesmo serviço do Render)
+- O deploy roda `npm ci && npm run build:web` (render.yaml; o blueprint tem sincronização automática com a main), que instala
+  as dependências do `web/` (inclusive as de desenvolvimento, pois o Render roda com NODE_ENV=production) e gera `web/dist`.
+- `src/app.ts` serve `web/dist` em `/app`: `/app/assets` com cache de um ano (nomes com hash) e 404 próprio; qualquer outra
+  rota `/app/...` devolve o `index.html` sem cache, e o React Router escolhe a tela. Sem o build (ambiente local), `/app` não existe.
+- O front atual continua em `/`; nada de serviço novo, nada pago. Mesma origem, então a sessão e a CSP valem como estão.
+
 ## Fora desta etapa
-- Publicar: a API ainda não serve `web/dist`. Para publicar, falta (1) o build do `web/` no deploy do Render (o comando de build
-  hoje é só `npm ci`) e (2) uma rota estática `/app` no `src/app.ts`. Fica para quando o Rauan decidir publicar.
 - Nenhuma migration: o app novo só usa o que o banco já tem.
 
 ## Consequências

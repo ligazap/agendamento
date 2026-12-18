@@ -16,7 +16,7 @@ services:
         - db/**                 # migrations são aplicadas no Supabase, não no deploy
         - .github/**
         - "**/*.md"
-    buildCommand: npm ci
+    buildCommand: npm ci && npm run build:web   # o app React (web/) é servido em /app pela própria API (ADR-224)
     startCommand: npm start
     healthCheckPath: /health
     envVars:
