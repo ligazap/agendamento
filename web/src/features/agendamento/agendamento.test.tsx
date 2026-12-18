@@ -112,7 +112,7 @@ async function abrirAgendamento() {
   window.history.pushState({}, '', '/app/agendamento');
   const u = userEvent.setup();
   render(<App />);
-  await screen.findByRole('heading', { name: 'Agendamento' }, { timeout: 8000 }); // tela carregada sob demanda
+  await screen.findByRole('heading', { name: 'Agendamento ambulatorial' }, { timeout: 8000 }); // tela carregada sob demanda
   return u;
 }
 
@@ -142,17 +142,18 @@ describe('tela de agendamento', () => {
     expect(busca?.q.get('data_inicio')).toBe('2030-03-04');
     expect(busca?.q.get('data_fim')).toBe('2030-03-31');
 
-    expect(await screen.findByRole('heading', { name: '2 agenda(s) com vaga' })).toBeInTheDocument();
-    const tabela = screen.getByRole('table', { name: 'Agendas com vaga' });
-    await u.click(within(tabela).getByRole('cell', { name: 'Dra. Exemplo Um' }));
+    // Duas agendas: a primeira já vem escolhida e o seletor troca
+    const seletor = await screen.findByRole('combobox', { name: 'Agenda' });
+    expect(within(seletor).getAllByRole('option')).toHaveLength(2);
+    await u.selectOptions(seletor, within(seletor).getByRole('option', { name: /^Dra\. Exemplo Um/ }));
 
     // Dia com vaga fica verde e é escolhido sozinho; os horários do dia aparecem
     expect(await screen.findByRole('gridcell', { name: /^6 de março, 2 vaga/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByRole('button', { name: /^10:00/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Agendar às 10:00' })).toBeInTheDocument();
     const doDia = chamadas.filter((c) => c.caminho === '/availability' && c.q.get('data_inicio') === '2030-03-06' && c.q.get('data_fim') === '2030-03-06');
     expect(doDia.at(-1)?.q.get('profissional_id')).toBe('prof1');
 
-    await u.click(screen.getByRole('button', { name: /^10:00/ }));
+    await u.click(screen.getByRole('button', { name: 'Agendar às 10:00' }));
     const modal = await screen.findByRole('dialog', { name: 'Agendar Consulta cardiologia' });
     await u.click(within(modal).getByRole('button', { name: 'Agendar' }));
 
@@ -188,6 +189,54 @@ describe('tela de agendamento', () => {
     const modal = await screen.findByRole('dialog', { name: 'Histórico de agendamentos' });
     expect((await within(modal).findAllByText('Consulta cardiologia')).length).toBeGreaterThan(0);
     expect(within(modal).getAllByText(/Falta|Faltou/).length).toBeGreaterThan(0);
+  });
+
+  it('CPF válido completo busca o paciente sozinho, uma vez só, e guarda em cache', async () => {
+    const u = await abrirAgendamento();
+    const campo = screen.getByLabelText(/^Paciente/);
+    await u.type(campo, '111.444.777-35'); // sem Enter
+    expect(await screen.findByRole('button', { name: /Trocar paciente/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Paciente localizado')).toBeInTheDocument();
+    expect(screen.getByText(/P-0001/)).toBeInTheDocument();
+    const buscas = () => chamadas.filter((c) => c.caminho === '/patients');
+    expect(buscas()).toHaveLength(1);
+    expect(buscas()[0]!.q.get('busca')).toBe('11144477735');
+    // a faixa antiga (nascimento, CNS…) saiu
+    expect(screen.queryByText('Nascimento')).toBeNull();
+    // trocar e digitar o mesmo CPF não chama a API de novo (cache de 5 min)
+    await u.click(screen.getByRole('button', { name: /Trocar paciente/ }));
+    await u.type(screen.getByLabelText(/^Paciente/), '11144477735');
+    await screen.findByRole('button', { name: /Trocar paciente/ });
+    expect(buscas()).toHaveLength(1);
+  });
+
+  it('CPF não encontrado oferece cadastrar (com o CPF preenchido) ou limpar', async () => {
+    rotas['GET /patients'] = () => ({ corpo: { pacientes: [] } });
+    const u = await abrirAgendamento();
+    await u.type(screen.getByLabelText(/^Paciente/), '11144477735');
+    expect(await screen.findByText(/Nenhum paciente com o CPF/)).toHaveTextContent('111.444.777-35');
+    await u.click(screen.getByRole('button', { name: /Cadastrar paciente/ }));
+    const modal = await screen.findByRole('dialog');
+    expect(within(modal).getByLabelText(/^CPF/)).toHaveValue('111.444.777-35');
+    await u.keyboard('{Escape}');
+    await u.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(screen.getByLabelText(/^Paciente/)).toHaveValue('');
+    expect(screen.queryByText(/Nenhum paciente com o CPF/)).toBeNull();
+  });
+
+  it('avisa CPF com dígito errado e não chama a API', async () => {
+    const u = await abrirAgendamento();
+    await u.type(screen.getByLabelText(/^Paciente/), '111.444.777-36');
+    expect(await screen.findByText('CPF inválido: confira os dígitos.')).toBeInTheDocument();
+    expect(chamadas.some((c) => c.caminho === '/patients')).toBe(false);
+  });
+
+  it('as ações do cabeçalho são ícones com nome acessível', async () => {
+    await abrirAgendamento();
+    const grupo = screen.getByRole('group', { name: 'Atalhos do agendamento' });
+    for (const nome of ['Encaixe', 'Jornada multidisciplinar', 'Histórico de pacientes'])
+      expect(within(grupo).getByRole('button', { name: nome })).toBeInTheDocument();
+    expect(within(grupo).getByRole('button', { name: 'Histórico de pacientes' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('esconde o agendamento de quem não é da recepção', async () => {
