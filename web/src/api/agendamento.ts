@@ -87,7 +87,8 @@ export interface Prestador {
     hora: string; inicio: string; fim?: string; sala?: string | null; situacao: Situacao; passado?: boolean; continuacao?: boolean;
     fora_da_grade?: boolean; motivo?: string | null;
     agendamento?: {
-      paciente: { nome: string; idade?: number | null; sexo?: string | null; prontuario?: string | null };
+      id?: string; status?: string; status_financeiro?: string | null;
+      paciente: { id?: string; nome: string; idade?: number | null; sexo?: string | null; prontuario?: string | null };
       protocolo: string; servico: string; plano: string; encaixe?: boolean;
     } | null;
   }[];
