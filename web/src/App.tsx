@@ -30,6 +30,8 @@ function criarRotas(aoTrocarSenha: () => void) {
         { path: 'agenda', lazy: () => import('@/features/agenda/pagina').then((m) => ({ Component: m.PaginaAgenda })) },
         // Pacientes: toda a equipe busca e vê o histórico; cadastrar, editar e agendar ficam com a recepção.
         { path: 'pacientes', lazy: () => import('@/features/pacientes/pagina').then((m) => ({ Component: m.PaginaPacientes })) },
+        // Histórico de agendamento do paciente: abre numa guia própria (botões Histórico do agendamento e de Pacientes).
+        { path: 'pacientes/:id/historico-agendamentos', lazy: () => import('@/features/historico/pagina').then((m) => ({ Component: m.PaginaHistorico })) },
         { path: 'fila', lazy: () => import('@/features/fila/pagina').then((m) => ({ Component: m.PaginaFila })) },
         { path: 'espera', lazy: () => import('@/features/espera/pagina').then((m) => ({ Component: m.PaginaEspera })) },
         { path: '*', element: <SemAcesso /> },

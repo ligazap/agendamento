@@ -23,6 +23,18 @@ Uma rota de leitura, sem migration: **`GET /patients/:id/appointments?limite=`**
 - Tela: botão **Histórico de agendamentos** ao lado do paciente escolhido no Novo agendamento; abre uma janela larga com o
   cabeçalho e a tabela, com filtro TODOS por coluna e ordenação ao clicar no título.
 
+## Tela própria no app novo (dez/2026)
+- O histórico saiu do modal e abre numa guia nova, em `/app/pacientes/:id/historico-agendamentos`, pelos botões
+  Histórico do agendamento e da tela Pacientes. A guia abre com `window.open` sem `noopener`, porque a sessão fica no
+  `sessionStorage` e o navegador só a copia para a guia nova assim; o `opener` é apagado logo depois.
+- Cabeçalho com voltar e trilha (Início > Detalhes do paciente > Histórico de agendamento), bloco de identificação
+  (nº arquivo/prontuário, CPF, convênio, acomodação, CNS, nome completo e nome social) e a grade densa com ordenação,
+  filtro TODOS por coluna, filtro por dia de atualização, ícone de detalhe (realçado quando há observação) e o total de
+  registros.
+- Sala/andar saiu da grade; no lugar entra a coluna Unidade. Tipo segue a tela de referência: consulta = Consulta,
+  cirurgia = Cirúrgico, exame e medicação = Ambulatorial. Unidade, acomodação e nome social ficam vazios até o banco
+  guardar esses dados (abaixo).
+
 ## Fora desta etapa (precisa de dado novo)
 Nome social, município, unidade, setor, subespecialidade e acomodação: o cadastro não guarda. "Nº do arquivo" usa o
 prontuário. Cada um pede migration.

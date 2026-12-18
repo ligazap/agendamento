@@ -14,7 +14,7 @@ import { CabecalhoPagina, Vazio } from '@/components/ui/pagina';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAviso } from '@/components/ui/toast';
 import { cpfFormatado, diaBR, hojeEm, telefoneFormatado } from '@/lib/datas';
-import { HistoricoPaciente } from '@/features/agendamento/paciente';
+import { abrirHistoricoEmNovaGuia } from '@/features/historico/abrir';
 import { FormularioPaciente } from './formulario';
 
 /** Convênio, plano e carteirinha numa linha só; carteirinha vencida aparece em destaque. */
@@ -48,7 +48,6 @@ export function PaginaPacientes() {
   const [termo, setTermo] = useState('');
   const [erroTermo, setErroTermo] = useState<string | null>(null);
   const [form, setForm] = useState<{ paciente: PacienteCadastro | null } | null>(null);
-  const [historico, setHistorico] = useState<PacienteCadastro | null>(null);
 
   const q = useQuery({ queryKey: ['pacientes', termo], queryFn: () => procurarPacientes(termo), enabled: termo.length >= 2 });
   const lista = q.data?.pacientes ?? [];
@@ -76,7 +75,7 @@ export function PaginaPacientes() {
       id: 'acoes', header: () => <span className="sr-only">Ações</span>, enableSorting: false,
       cell: ({ row: { original: p } }) => (
         <div className="flex min-w-max flex-wrap justify-end gap-1.5">
-          <Button size="sm" variant="ghost" onClick={() => setHistorico(p)} aria-label={`Histórico de ${p.nome}`}><History aria-hidden />Histórico</Button>
+          <Button size="sm" variant="ghost" onClick={() => { if (!abrirHistoricoEmNovaGuia(p.id)) avisar('O navegador bloqueou a nova guia; libere as janelas deste site para abrir o histórico', { tipo: 'erro' }); }} aria-label={`Histórico de ${p.nome}`}><History aria-hidden />Histórico</Button>
           {recepcao ? <>
             <Button size="sm" variant="secondary" onClick={() => setForm({ paciente: p })} aria-label={`Editar ${p.nome}`}><Pencil aria-hidden />Editar</Button>
             <Button size="sm" variant="soft" onClick={() => void navegar('/agendamento', { state: { paciente: p } })} aria-label={`Agendar para ${p.nome}`}>
@@ -86,7 +85,7 @@ export function PaginaPacientes() {
         </div>
       ),
     },
-  ], [hoje, recepcao, navegar]);
+  ], [hoje, recepcao, navegar, avisar]);
 
   return (
     <div>
@@ -126,9 +125,6 @@ export function PaginaPacientes() {
           setForm(null);
           if (!form?.paciente) { setTexto(p.prontuario); setTermo(p.prontuario); }
         }} />
-      {historico ? (
-        <HistoricoPaciente paciente={historico} tz={tz} aberto={!!historico} aoMudar={(v) => { if (!v) setHistorico(null); }} />
-      ) : null}
     </div>
   );
 }

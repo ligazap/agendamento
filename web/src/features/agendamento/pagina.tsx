@@ -17,7 +17,8 @@ import { CabecalhoPagina, Vazio } from '@/components/ui/pagina';
 import { Select } from '@/components/ui/field';
 import { useAviso } from '@/components/ui/toast';
 import { diaBR, diaDe, hojeEm, mesDe, nomeDoMes, periodoDoMes, somarMeses } from '@/lib/datas';
-import { BarraPaciente, HistoricoPaciente } from './paciente';
+import { BarraPaciente } from './paciente';
+import { abrirHistoricoEmNovaGuia } from '@/features/historico/abrir';
 import { FILTROS_INICIAIS, FiltrosAgendamento, buscaValida, type Filtros } from './filtros';
 import { CalendarioMes, ListaFeriados } from './calendario';
 import { Avisos, contarAlertas } from './avisos';
@@ -46,7 +47,6 @@ export function PaginaAgendamento() {
   const [paciente, setPaciente] = useState<Paciente | null>(() => (local.state as { paciente?: Paciente } | null)?.paciente ?? null);
   const [termo, setTermo] = useState('');
   const [listaPac, setListaPac] = useState<Paciente[] | null>(null);
-  const [historico, setHistorico] = useState(false);
   const [mes, setMes] = useState(mesDe(hoje));
   const [busca, setBusca] = useState<Omit<Filtros, 'aceita_particular'> | null>(null);
   const [agendaK, setAgendaK] = useState<string | null>(null);
@@ -148,7 +148,7 @@ export function PaginaAgendamento() {
             <Dica texto={paciente ? `Histórico de ${paciente.nome}` : 'Histórico de pacientes: escolha o paciente primeiro'}>
               <Button variant="secondary" size="icon" aria-label="Histórico de pacientes" aria-disabled={!paciente || undefined}
                 className={paciente ? undefined : 'opacity-55'}
-                onClick={() => { if (paciente) setHistorico(true); else { campoPaciente.current?.focus(); avisar('Escolha o paciente para ver o histórico', { tipo: 'info' }); } }}>
+                onClick={() => { if (paciente) { if (!abrirHistoricoEmNovaGuia(paciente.id)) avisar('O navegador bloqueou a nova guia; libere as janelas deste site para abrir o histórico', { tipo: 'erro' }); } else { campoPaciente.current?.focus(); avisar('Escolha o paciente para ver o histórico', { tipo: 'info' }); } }}>
                 <History aria-hidden />
               </Button>
             </Dica>
@@ -157,7 +157,7 @@ export function PaginaAgendamento() {
 
       <Card>
         <CardContent className="grid gap-4 pt-pad">
-          <BarraPaciente paciente={paciente} aoEscolher={setPaciente} aoTrocar={() => { setPaciente(null); setHistorico(false); setTermo(''); }}
+          <BarraPaciente paciente={paciente} aoEscolher={setPaciente} aoTrocar={() => { setPaciente(null); setTermo(''); }}
             termo={termo} aoMudarTermo={setTermo} lista={listaPac} aoMudarLista={setListaPac} campoRef={campoPaciente} />
           <FiltrosAgendamento catalogo={catalogo.data} filtros={filtros} aoMudar={setFiltros} aoBuscar={() => void buscar()} buscando={qBusca.isFetching}
             aoLimpar={() => { setFiltros(FILTROS_INICIAIS); setBusca(null); limparEscolhas(); setErroBusca(null); }} />
@@ -231,7 +231,6 @@ export function PaginaAgendamento() {
         </div>
       </div>
 
-      {paciente ? <HistoricoPaciente paciente={paciente} tz={tz} aberto={historico} aoMudar={setHistorico} /> : null}
       <AgendarHorario marcacao={marcacao} paciente={paciente} filtros={filtros} tz={tz} aoFechar={() => setMarcacao(null)} />
     </div>
   );

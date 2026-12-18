@@ -1,17 +1,11 @@
 import { useEffect, useState, type KeyboardEvent, type Ref } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowLeftRight, CircleCheck, Search, UserPlus, UserRound, UserX, X } from 'lucide-react';
-import { buscarHistorico, buscarPacientes, type Historico, type Paciente } from '@/api/agendamento';
+import { buscarPacientes, type Paciente } from '@/api/agendamento';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
-import { Modal } from '@/components/ui/dialog';
-import { DataTable } from '@/components/ui/data-table';
-import { StatusBadge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { statusDe } from '@/lib/status';
 import { cpfValido, pareceCpf, soDigitos } from '@/lib/cpf';
-import { andar, cpfFormatado, diaBR, diaDe, quando, sexo, telefoneFormatado } from '@/lib/datas';
+import { cpfFormatado, diaBR, telefoneFormatado } from '@/lib/datas';
 import { FormularioPaciente } from '@/features/pacientes/formulario';
 import { TTL } from './cache';
 
@@ -157,53 +151,5 @@ export function BarraPaciente({ paciente, aoEscolher, aoTrocar, termo, aoMudarTe
       <FormularioPaciente aberto={cadastrando} paciente={null} inicial={naoAchouCpf ? { cpf: cpfFormatado(cpf) } : undefined}
         aoFechar={() => setCadastrando(false)} aoSalvar={(p) => { setCadastrando(false); escolher(p); }} />
     </div>
-  );
-}
-
-const TIPO: Record<string, string> = { consulta: 'Consulta', exame: 'Exame', cirurgia: 'Cirurgia', medicacao: 'Medicação' };
-type LinhaHist = Historico['agendamentos'][number] & { quando: string; tipoTxt: string; statusTxt: string; local: string; prest: string; esp: string; por: string };
-
-/** Histórico de agendamentos do paciente (ADR-223), com filtro TODOS por coluna e ordenação. */
-export function HistoricoPaciente({ paciente, tz, aberto, aoMudar }: { paciente: Paciente; tz: string; aberto: boolean; aoMudar: (v: boolean) => void }) {
-  const q = useQuery({ queryKey: ['historico', paciente.id], queryFn: () => buscarHistorico(paciente.id), enabled: aberto });
-  const linhas: LinhaHist[] = (q.data?.agendamentos ?? []).map((a) => ({
-    ...a, quando: a.inicio, tipoTxt: (TIPO[a.tipo] ?? a.tipo) + (a.encaixe ? ' (encaixe)' : ''), statusTxt: statusDe(a.status).rotulo,
-    local: [a.sala, andar(a.andar)].filter(Boolean).join(' · '), prest: a.prestador?.nome ?? '—', esp: a.especialidade ?? '—', por: a.atualizado_por ?? '—',
-  }));
-  const colunas: ColumnDef<LinhaHist, unknown>[] = [
-    { accessorKey: 'quando', header: 'Data', cell: (c) => <><span className="tabular">{quando(c.row.original.inicio, tz)}</span><span className="block text-xs text-ink-3">{c.row.original.protocolo}</span></> },
-    { accessorKey: 'tipoTxt', header: 'Tipo', meta: { filtro: true } },
-    { accessorKey: 'statusTxt', header: 'Status', meta: { filtro: true }, cell: (c) => <><StatusBadge status={c.row.original.status} />{c.row.original.motivo_cancelamento ? <span className="mt-1 block text-xs text-ink-3">{c.row.original.motivo_cancelamento}</span> : null}</> },
-    { accessorKey: 'local', header: 'Sala / andar', meta: { filtro: true } },
-    { accessorKey: 'esp', header: 'Especialidade', meta: { filtro: true } },
-    { accessorKey: 'prest', header: 'Prestador', meta: { filtro: true } },
-    { accessorKey: 'servico', header: 'Serviço', meta: { filtro: true } },
-    { accessorKey: 'plano', header: 'Plano', meta: { filtro: true } },
-    { accessorKey: 'por', header: 'Atualizado por', meta: { filtro: true } },
-    { accessorKey: 'atualizado_em', header: 'Atualizado em', cell: (c) => <span className="tabular">{quando(c.row.original.atualizado_em, tz)}</span> },
-  ];
-  const pc = q.data?.paciente;
-  return (
-    <Modal aberto={aberto} aoMudar={aoMudar} largura="xl" titulo="Histórico de agendamentos" descricao={paciente.nome}>
-      {pc ? (
-        <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
-          {([['Prontuário', pc.prontuario], ['Sexo', sexo(pc.sexo)], ['Idade', pc.idade != null ? `${pc.idade} anos` : ''], ['Convênio', [pc.convenio ?? 'Particular', pc.plano].filter(Boolean).join(' · ')]] as const).map(([r, v]) => (
-            <div key={r}><dt className="text-xs text-ink-3">{r}</dt><dd className="text-ink">{v || '—'}</dd></div>
-          ))}
-        </dl>
-      ) : null}
-      {q.isPending ? <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10" />)}</div>
-        : q.isError ? <p role="alert" className="text-sm text-[var(--st-urgente)]">{(q.error as Error).message}</p>
-        : (
-          <>
-            <p className="mb-2 text-sm text-ink-3">
-              {linhas.length} agendamento(s){q.data && q.data.total > linhas.length ? ` · mostrando os ${linhas.length} mais recentes de ${q.data.total}` : ''}
-              {linhas[0] ? ` · último em ${diaBR(diaDe(linhas[0].inicio, tz))}` : ''}
-            </p>
-            <DataTable rotulo="Histórico de agendamentos do paciente" colunas={colunas} dados={linhas} ordemInicial={[{ id: 'quando', desc: true }]}
-              vazio="Este paciente ainda não tem agendamentos." />
-          </>
-        )}
-    </Modal>
   );
 }

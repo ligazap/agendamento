@@ -201,7 +201,7 @@ describe('tela de agendamento', () => {
     expect(chamadas.some((c) => c.caminho === '/availability')).toBe(false);
   });
 
-  it('mostra o histórico do paciente com os dados da API', async () => {
+  it('abre o histórico do paciente numa guia nova', async () => {
     rotas['GET /patients/pac1/appointments'] = () => ({ corpo: {
       paciente: { nome: PACIENTE.nome, prontuario: 'P-0001' }, total: 1,
       agendamentos: [{ inicio: '2030-02-10T12:00:00.000Z', tipo: 'consulta', status: 'faltou', servico: 'Consulta cardiologia', plano: 'Plano Básico',
@@ -209,10 +209,12 @@ describe('tela de agendamento', () => {
     } });
     const u = await abrirAgendamento();
     await u.type(screen.getByLabelText(/^Paciente/), 'Fictício{Enter}');
+    const abrir = vi.spyOn(window, 'open').mockReturnValue({ opener: window } as unknown as Window);
+    await screen.findByText('Paciente Fictício');
     await u.click(await screen.findByRole('button', { name: /Histórico/ }));
-    const modal = await screen.findByRole('dialog', { name: 'Histórico de agendamentos' });
-    expect((await within(modal).findAllByText('Consulta cardiologia')).length).toBeGreaterThan(0);
-    expect(within(modal).getAllByText(/Falta|Faltou/).length).toBeGreaterThan(0);
+    expect(abrir).toHaveBeenCalledWith('/app/pacientes/pac1/historico-agendamentos', '_blank');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    abrir.mockRestore();
   });
 
   it('CPF válido completo busca o paciente sozinho, uma vez só, e guarda em cache', async () => {

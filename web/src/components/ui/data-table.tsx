@@ -11,6 +11,8 @@ declare module '@tanstack/react-table' {
   interface ColumnMeta<TData, TValue> {
     /** Mostra o filtro "TODOS" no título da coluna (valores distintos da coluna). */
     filtro?: boolean;
+    /** Filtro por dia (dd/mm/aaaa) no título da coluna; a coluna define o filterFn que compara o dia. */
+    filtroDia?: boolean;
     /** Alinhamento (números à direita). */
     alinhar?: 'esquerda' | 'direita' | 'centro';
     className?: string;
@@ -29,6 +31,10 @@ export interface DataTableProps<T> {
   ordemInicial?: SortingState;
   rodape?: (filtradas: Row<T>[]) => ReactNode;
   className?: string;
+  /** Classes da caixa que rola (por exemplo, uma altura máxima para o cabeçalho ficar parado). */
+  classeRolagem?: string;
+  /** Linhas mais baixas (listas longas e densas). */
+  densa?: boolean;
 }
 
 /**
@@ -36,7 +42,7 @@ export interface DataTableProps<T> {
  * a linha clicável também abre com Enter ou espaço.
  */
 export function DataTable<T>({
-  colunas, dados, vazio = 'Nada aqui.', rotulo, aoClicarLinha, linhaSelecionada, classeLinha, ordemInicial = [], rodape, className,
+  colunas, dados, vazio = 'Nada aqui.', rotulo, aoClicarLinha, linhaSelecionada, classeLinha, ordemInicial = [], rodape, className, classeRolagem, densa,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(ordemInicial);
   const [filtros, setFiltros] = useState<ColumnFiltersState>([]);
@@ -53,7 +59,7 @@ export function DataTable<T>({
 
   return (
     <div className={cn('min-w-0', className)}>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className={cn('overflow-x-auto rounded-lg border border-line bg-surface', classeRolagem)}>
         <table className="w-full border-collapse text-sm" aria-label={rotulo}>
           <thead className="sticky top-0 z-[1] bg-surface-2">
             {table.getHeaderGroups().map((hg) => (
@@ -91,6 +97,14 @@ export function DataTable<T>({
                           {valores.map((v) => <option key={v} value={v}>{v}</option>)}
                         </select>
                       ) : null}
+                      {meta?.filtroDia ? (
+                        <input type="date"
+                          aria-label={`Filtrar ${typeof h.column.columnDef.header === 'string' ? h.column.columnDef.header.toLowerCase() : 'coluna'}`}
+                          value={(h.column.getFilterValue() as string) ?? ''}
+                          onChange={(e) => h.column.setFilterValue(e.target.value || undefined)}
+                          className="mt-1 block h-7 w-full min-w-32 rounded-[6px] border border-line bg-surface px-1.5 text-xs font-normal normal-case tracking-normal text-ink"
+                        />
+                      ) : null}
                     </th>
                   );
                 })}
@@ -113,7 +127,7 @@ export function DataTable<T>({
                     classeLinha?.(r.original))}
                 >
                   {r.getVisibleCells().map((c) => (
-                    <td key={c.id} className={cn('h-row px-3 py-1.5 align-middle text-ink', alinhar[c.column.columnDef.meta?.alinhar ?? 'esquerda'],
+                    <td key={c.id} className={cn(densa ? 'px-3 py-1' : 'h-row px-3 py-1.5', 'align-middle text-ink', alinhar[c.column.columnDef.meta?.alinhar ?? 'esquerda'],
                       c.column.columnDef.meta?.className)}>
                       {flexRender(c.column.columnDef.cell, c.getContext())}
                     </td>
