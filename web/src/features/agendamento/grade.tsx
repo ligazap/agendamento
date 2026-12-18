@@ -17,6 +17,7 @@ import { TOM_COR, statusDe } from '@/lib/status';
 import { acoesPara, ROTULO_ACAO } from '@/features/agenda/acoes';
 import { useAcoesDaAgenda } from '@/features/agenda/usar-acoes';
 import type { Agenda } from './agendas';
+import { TTL } from './cache';
 
 /** As situações da legenda, na ordem do dia de atendimento. */
 export const LEGENDA = ['livre', 'agendado', 'confirmado', 'presente', 'em_atendimento', 'atendido', 'faltou'] as const;
@@ -100,9 +101,9 @@ export function GradeDoDia({ agenda, dia, tipo, hoje, resultado, slots, carregan
   const { acao, executar, verDetalhe, dialogos } = useAcoesDaAgenda();
   const q = useQuery({
     queryKey: ['agenda-dia', dia, tipo, 'prof', agenda.profId],
-    queryFn: () => buscarAgendaDoDia({ dia, tipo, profissional_id: agenda.profId! }),
+    queryFn: ({ signal }) => buscarAgendaDoDia({ dia, tipo, profissional_id: agenda.profId! }, signal),
     enabled: !!agenda.profId,
-    staleTime: 30_000,
+    staleTime: TTL.agenda,
   });
   const p = q.data?.prestadores.find((x) => x.profissional?.id === agenda.profId);
   const duracao = resultado?.duracao_minutos ?? null;

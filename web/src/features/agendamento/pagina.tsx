@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 import { CalendarPlus, CalendarSearch, History, Route } from 'lucide-react';
 import {
@@ -25,6 +25,7 @@ import { agruparAgendas, prestadorDe, type Agenda } from './agendas';
 import { GradeDoDia } from './grade';
 import { AgendarHorario, type Marcacao } from './agendar';
 import { PanoramaDoDia } from './panorama';
+import { TTL } from './cache';
 
 const semFiltroLocal = ({ aceita_particular: _a, ...f }: Filtros) => f;
 
@@ -55,7 +56,7 @@ export function PaginaAgendamento() {
   const [erroBusca, setErroBusca] = useState<string | null>(null);
   const campoPaciente = useRef<HTMLInputElement>(null);
 
-  const catalogo = useQuery({ queryKey: ['catalogo'], queryFn: buscarCatalogo, staleTime: 5 * 60_000 });
+  const catalogo = useQuery({ queryKey: ['catalogo'], queryFn: buscarCatalogo, staleTime: TTL.catalogo });
   const ano = Number(mes.slice(0, 4));
   const feriados = useQuery({ queryKey: ['feriados', ano], queryFn: () => buscarFeriados(ano), staleTime: Infinity, retry: false });
 
@@ -63,8 +64,11 @@ export function PaginaAgendamento() {
   const base: ParamsDisponibilidade | null = busca ? { ...busca, paciente_id: paciente?.id, ...periodoDoMes(mes, hoje) } : null;
   const qBusca = useQuery({
     queryKey: ['disponibilidade', 'busca', base],
-    queryFn: () => buscarDisponibilidade({ ...base!, limite: 100, max_por_dia: 12 }),
+    queryFn: ({ signal }) => buscarDisponibilidade({ ...base!, limite: 100, max_por_dia: 12 }, signal),
     enabled: !!base,
+    staleTime: TTL.agenda,
+    // Ao trocar de mês, as agendas do mês anterior ficam na tela enquanto o novo chega (o seletor não pisca)
+    placeholderData: keepPreviousData,
   });
   const resultados = useMemo(() => qBusca.data?.resultados ?? [], [qBusca.data]);
   const comPacienteOuConvenio = !!paciente || !!busca?.convenio_id;
@@ -77,8 +81,9 @@ export function PaginaAgendamento() {
   // Dias com vaga da agenda escolhida (amostra de até 3 horários por dia)
   const qAgenda = useQuery({
     queryKey: ['disponibilidade', 'agenda', base, agenda?.k],
-    queryFn: () => buscarDisponibilidade({ ...paramsAgenda(agenda!), limite: 100, max_por_dia: 3 }),
+    queryFn: ({ signal }) => buscarDisponibilidade({ ...paramsAgenda(agenda!), limite: 100, max_por_dia: 3 }, signal),
     enabled: !!base && !!agenda,
+    staleTime: TTL.agenda,
   });
   const vagas = useMemo(() => {
     const m = new Map<string, number>();
@@ -91,8 +96,9 @@ export function PaginaAgendamento() {
   // Horários do dia escolhido
   const qDia = useQuery({
     queryKey: ['disponibilidade', 'dia', base, agenda?.k, dia],
-    queryFn: () => buscarDisponibilidade({ ...paramsAgenda(agenda!), data_inicio: dia, data_fim: dia, limite: 100, max_por_dia: 50 }),
+    queryFn: ({ signal }) => buscarDisponibilidade({ ...paramsAgenda(agenda!), data_inicio: dia, data_fim: dia, limite: 100, max_por_dia: 50 }, signal),
     enabled: !!base && !!agenda && !!dia,
+    staleTime: TTL.agenda,
   });
   const resDia = qDia.data?.resultados[0] ?? null;
   const slotsDia = agenda && resDia ? daAgenda(agenda, resDia.slots) : [];
@@ -121,7 +127,8 @@ export function PaginaAgendamento() {
   const mudarMes = (n: number) => {
     const novo = somarMeses(mes, n);
     if (novo < mesDe(hoje)) return;
-    setMes(novo); limparEscolhas(); setCardsDia('');
+    // A agenda escolhida continua; só o dia volta para o primeiro com vaga do novo mês
+    setMes(novo); setDiaEscolhido(''); setCardsDia('');
   };
 
   const agendarSlot = (s: Slot) => resDia && setMarcacao({ resultado: resDia, slot: s });
@@ -193,7 +200,10 @@ export function PaginaAgendamento() {
                 profissional={filtros.profissional_id || undefined} podeMarcar={() => false} aoMarcar={() => undefined} />
             </>
           ) : qBusca.isPending ? (
-            <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-row" />)}</div>
+            <div className="grid gap-2 rounded-lg border border-line bg-surface p-4" aria-busy="true" aria-label="Buscando as agendas">
+              <Skeleton className="h-5 w-72" /><Skeleton className="h-4 w-48" />
+              {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-row" />)}
+            </div>
           ) : !agendas.length && !qBusca.isError ? (
             <Vazio icone={<CalendarSearch />} titulo={`Nenhuma agenda com vaga em ${nomeDoMes(mes)} para esses filtros`}
               texto="Veja a aba Avisos ou tente o próximo mês." acao={<Button variant="secondary" onClick={() => mudarMes(1)}>Próximo mês</Button>} />

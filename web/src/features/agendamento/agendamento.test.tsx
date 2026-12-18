@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '@/App';
 import { agruparAgendas } from './agendas';
@@ -167,6 +167,30 @@ describe('tela de agendamento', () => {
     expect(posts).toHaveLength(2);
     expect(posts[1].corpo).toMatchObject({ slot_token: SLOTS[0].slot_token, paciente: { id: 'pac1' }, duplicidade_dispensa: 'Retorno pedido pelo médico' });
     expect(posts[0].cabecalhos.get('idempotency-key')).toBeTruthy();
+  });
+
+  it('trocar de aba ou voltar a um mês já visto não refaz a busca, e a agenda escolhida continua', async () => {
+    const u = await abrirAgendamento();
+    await u.selectOptions(await screen.findByLabelText(/^Especialidade/), 'CARD');
+    await u.click(within(screen.getByRole('form', { name: 'Filtros da busca de horários' })).getByRole('button', { name: 'Buscar' }));
+    const seletor = await screen.findByRole('combobox', { name: 'Agenda' });
+    await u.selectOptions(seletor, within(seletor).getByRole('option', { name: /^Dra\. Exemplo Um/ }));
+    await screen.findByRole('button', { name: 'Agendar às 10:00' });
+    const total = () => chamadas.filter((c) => c.caminho === '/availability' || c.caminho === '/schedule-day').length;
+
+    const antes = total();
+    await u.click(screen.getByRole('tab', { name: 'Feriados' }));
+    await u.click(screen.getByRole('tab', { name: /^Avisos/ }));
+    expect(total()).toBe(antes);
+
+    // Abril e de volta a março: março sai do cache, sem nova busca
+    await u.click(screen.getByRole('button', { name: /Próximo mês/ }));
+    await waitFor(() => expect(chamadas.some((c) => c.caminho === '/availability' && c.q.get('data_inicio') === '2030-04-01')).toBe(true));
+    expect(screen.getByRole('combobox', { name: 'Agenda' })).toHaveDisplayValue(/^Dra\. Exemplo Um/);
+    const emAbril = chamadas.filter((c) => c.caminho === '/availability').length;
+    await u.click(screen.getByRole('button', { name: /Mês anterior/ }));
+    expect(await screen.findByRole('button', { name: 'Agendar às 10:00' })).toBeInTheDocument();
+    expect(chamadas.filter((c) => c.caminho === '/availability')).toHaveLength(emAbril);
   });
 
   it('não busca sem especialidade nem procedimento', async () => {

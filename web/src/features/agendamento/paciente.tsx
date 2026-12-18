@@ -13,6 +13,7 @@ import { statusDe } from '@/lib/status';
 import { cpfValido, pareceCpf, soDigitos } from '@/lib/cpf';
 import { andar, cpfFormatado, diaBR, diaDe, quando, sexo, telefoneFormatado } from '@/lib/datas';
 import { FormularioPaciente } from '@/features/pacientes/formulario';
+import { TTL } from './cache';
 
 /** Devolve o valor só depois de `ms` sem mudar; até lá (e quando ele muda de novo), devolve `vazio`. */
 function useAtrasado<T>(valor: T, ms: number, vazio: T): T {
@@ -56,8 +57,8 @@ export function BarraPaciente({ paciente, aoEscolher, aoTrocar, termo, aoMudarTe
     queryKey: ['paciente-cpf', cpf],
     queryFn: ({ signal }) => buscarPacientes(cpf, signal),
     enabled: !!cpf,
-    staleTime: 5 * 60_000,
-    gcTime: 10 * 60_000,
+    staleTime: TTL.paciente,
+    gcTime: 2 * TTL.paciente,
     retry: false,
   });
 

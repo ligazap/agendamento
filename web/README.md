@@ -65,6 +65,10 @@ npm run lint && npm run typecheck && npm test && npm run build
   legenda em linha das 7 situações e as colunas Hora/Consultório, Situação, Paciente, Idade/Prontuário, Serviço/Duração,
   Convênio/Plano (separados no front) e Ações (**Ver detalhes** e o menu **Ações**, os mesmos diálogos da Agenda do dia, em
   `features/agenda/usar-acoes.tsx`).
+- Cache (`cache.ts`): 60 s para a busca do mês, os dias com vaga, os horários e a grade; 5 min para o catálogo e o CPF.
+  Cada consulta passa o `signal` (a anterior é cancelada quando a chave muda). Ao trocar de mês, as agendas do mês anterior
+  ficam na tela até o novo chegar e a agenda escolhida continua; voltar a um mês já visto ou trocar a aba Avisos/Feriados
+  não refaz a busca. Agendar e as ações da grade invalidam `disponibilidade` e `agenda-dia`.
 - Encaixe, jornada e cadastro de paciente abrem no sistema atual.
 - Testes em `agendamento.test.tsx` e `panorama.test.tsx`, só com dados fictícios.
 

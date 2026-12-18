@@ -120,11 +120,12 @@ export interface PedidoAgendamento {
 }
 
 export const buscarCatalogo = () => api<Catalogo>('GET', '/catalog');
-export const buscarDisponibilidade = (p: ParamsDisponibilidade) => api<{ resultados: Resultado[] }>('GET', `/availability${qs({ ...p })}`);
+export const buscarDisponibilidade = (p: ParamsDisponibilidade, signal?: AbortSignal) =>
+  api<{ resultados: Resultado[] }>('GET', `/availability${qs({ ...p })}`, undefined, {}, { signal });
 export const buscarFeriados = (ano: number) =>
   api<{ feriados: { data: string; nome: string; dia_semana: string; tipo: string; ja_bloqueado: boolean }[] }>('GET', `/holidays${qs({ ano })}`);
-export const buscarAgendaDoDia = (p: { dia: string; tipo: TipoAtendimento; profissional_id?: string; especialidade?: string }) =>
-  api<{ dia: string; prestadores: Prestador[] }>('GET', `/schedule-day${qs(p)}`);
+export const buscarAgendaDoDia = (p: { dia: string; tipo: TipoAtendimento; profissional_id?: string; especialidade?: string }, signal?: AbortSignal) =>
+  api<{ dia: string; prestadores: Prestador[] }>('GET', `/schedule-day${qs(p)}`, undefined, {}, { signal });
 export const buscarPacientes = (busca: string, signal?: AbortSignal) =>
   api<{ pacientes: Paciente[] }>('GET', `/patients${qs({ busca })}`, undefined, {}, { signal });
 export const buscarHistorico = (id: string) => api<Historico>('GET', `/patients/${encodeURIComponent(id)}/appointments${qs({ limite: 500 })}`);

@@ -39,6 +39,11 @@ seguir sem framework).
   Ações (Agendar nos livres; Ver detalhes e o menu Ações nos ocupados, com as mesmas regras da Agenda do dia). A tabela de
   agendas virou um seletor compacto, e saíram a lista de horários por turno, os cards por prestador e o acordeão da agenda
   completa. Convênio e plano são separados no front; nada mudou na API.
+- Lentidão (Opção 2): cache de 60 s por chave de agenda (filtros, agenda e dia) e de 5 min por CPF, requisição anterior
+  cancelada pelo `signal`, mês anterior na tela enquanto o novo carrega, esqueletos leves e invalidação ao agendar ou mudar
+  a situação. No servidor, `GET /availability` ainda faz uma consulta por prestador e dia para o limite diário (ADR-177)
+  e outra busca de horários por prestador e dia para as cotas (ADR-146); juntar essas consultas fica para um PR da API,
+  com aprovação.
 - Mesmo fluxo e mesmas regras do `public/` (ADR-221 a 223): paciente (CPF, nome ou telefone e Enter), filtros dependentes
   (tipo, especialidade, procedimento, protocolo, prestador, período, convênio, plano, particular), **Buscar** obrigatório com
   especialidade ou procedimento (ou protocolo, na medicação), agendas por serviço e prestador, calendário do mês com os dias
