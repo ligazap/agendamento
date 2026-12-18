@@ -8,21 +8,15 @@ import { Input } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Vazio } from '@/components/ui/pagina';
 import { cn } from '@/lib/cn';
-import { andar, diaBR, diaDaSemana, horaDe } from '@/lib/datas';
-import { TOM_COR, statusDe } from '@/lib/status';
+import { diaBR, diaDaSemana, horaDe } from '@/lib/datas';
+import { statusDe } from '@/lib/status';
 import { TTL } from './cache';
+import { MapaDoDia, ORDEM, corDaSituacao as corDe, nomeDe, type Linha } from './mapa';
 
 /** Até quantas agendas o mapa busca horário a horário (uma chamada por profissional). */
 const MAX_DETALHE = 16;
-/** Ordem das situações nas barras e na legenda: do que já passou ao que ainda está livre. */
-const ORDEM: Situacao[] = ['atendido', 'em_atendimento', 'presente', 'confirmado', 'agendado', 'faltou', 'reservado', 'bloqueado', 'livre'];
 const OCUPADAS: Situacao[] = ['atendido', 'em_atendimento', 'presente', 'confirmado', 'agendado', 'faltou'];
 
-type Linha = NonNullable<Prestador['linhas']>[number];
-const nomeDe = (p: Prestador) => p.profissional?.nome ?? p.locais[0]?.sala ?? 'Agenda';
-const localDe = (p: Prestador) => p.locais.map((l) => [l.sala, andar(l.andar)].filter(Boolean).join(' · ')).join(', ');
-const corDe = (s: string) => TOM_COR[statusDe(s).tom];
-const minutos = (iso: string, tz: string) => { const [h, m] = horaDe(iso, tz).split(':').map(Number); return h * 60 + m; };
 const somarDias = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const pct = (n: number, de: number) => (de ? Math.round((n / de) * 100) : 0);
 
@@ -92,7 +86,6 @@ export function PanoramaDoDia({ dia, aoMudarDia, hoje, tz, tipo, especialidade, 
   dia: string; aoMudarDia: (d: string) => void; hoje: string; tz: string; tipo: TipoAtendimento; especialidade?: string; profissional?: string;
   podeMarcar: (profId: string) => boolean; aoMarcar: (profId: string, inicio: string) => void;
 }) {
-  const reduzir = useReducedMotion();
   const agora = useAgora();
   const resumo = useQuery({
     queryKey: ['agenda-dia', dia, tipo, especialidade ?? ''], queryFn: ({ signal }) => buscarAgendaDoDia({ dia, tipo, especialidade }, signal), staleTime: TTL.agenda,
@@ -134,15 +127,6 @@ export function PanoramaDoDia({ dia, aoMudarDia, hoje, tz, tipo, especialidade, 
 
   // Primeiros horários livres do dia, de todas as agendas
   const proximos = prestadores.flatMap((p) => p.proximos.map((h) => ({ ...h, p }))).sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 8);
-
-  // Faixa de horas do mapa: da primeira à última vaga, em horas cheias
-  const todas = prestadores.flatMap((p) => linhasDe(p) ?? []);
-  const ini = todas.length ? Math.floor(Math.min(...todas.map((l) => minutos(l.inicio, tz))) / 60) * 60 : 7 * 60;
-  const fim = todas.length ? Math.ceil(Math.max(...todas.map((l) => (l.fim ? minutos(l.fim, tz) : minutos(l.inicio, tz) + 30))) / 60) * 60 : 19 * 60;
-  const span = Math.max(fim - ini, 60);
-  const horas = Array.from({ length: span / 60 + 1 }, (_, i) => ini + i * 60);
-  const agoraMin = dia === hoje ? minutos(agora.toISOString(), tz) : null;
-  const agoraNoMapa = agoraMin != null && agoraMin >= ini && agoraMin <= fim;
 
   return (
     <section aria-labelledby="titulo-panorama" className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
@@ -223,90 +207,11 @@ export function PanoramaDoDia({ dia, aoMudarDia, hoje, tz, tipo, especialidade, 
 
           {/* Mapa do dia: uma linha por prestador ao longo das horas */}
           <div className="grid gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <h3 className="text-sm font-semibold text-ink">Mapa do dia por prestador</h3>
-              <p className="text-xs text-ink-3">Passe o mouse num horário para ver a situação{prestadores.some((p) => p.profissional && podeMarcar(p.profissional.id)) ? '; clique num horário livre para agendar' : ''}.</p>
-            </div>
-            <div className="overflow-x-auto rounded-lg border border-line">
-              <div className="min-w-[760px]" role="table" aria-label={`Mapa das agendas em ${diaBR(dia)}`}>
-                <div role="row" className="sticky top-0 z-10 grid grid-cols-[13rem_1fr] border-b border-line bg-surface-2/80 backdrop-blur">
-                  <span role="columnheader" className="px-3 py-2 text-xs font-medium text-ink-3">Prestador</span>
-                  <div role="columnheader" aria-label="Horas do dia" className="relative h-8">
-                    {horas.map((m) => (
-                      <span key={m} className="absolute top-2 -translate-x-1/2 text-[0.7rem] font-medium tabular text-ink-3 first:translate-x-0 last:-translate-x-full"
-                        style={{ left: `${((m - ini) / span) * 100}%` }}>{String(m / 60).padStart(2, '0')}h</span>
-                    ))}
-                  </div>
-                </div>
-                {prestadores.map((p, ip) => {
-                  const ls = linhasDe(p);
-                  const carregando = !!p.profissional && comProf.includes(p) && !ls && !detalhes[comProf.indexOf(p)]?.isError;
-                  const id = p.profissional?.id;
-                  const marca = !!id && podeMarcar(id);
-                  const ocup = pct(p.totais.ocupadas, p.totais.vagas);
-                  return (
-                    <div role="row" key={id ?? localDe(p)} className="grid grid-cols-[13rem_1fr] border-b border-line last:border-b-0 even:bg-surface-2/30">
-                      <div role="rowheader" className="grid gap-1 px-3 py-2.5">
-                        <span className="truncate text-sm font-medium text-ink" title={nomeDe(p)}>{nomeDe(p)}</span>
-                        <span className="truncate text-xs text-ink-3">{[p.especialidade?.nome, p.profissional ? localDe(p) : null].filter(Boolean).join(' · ')}</span>
-                        <span className="flex items-center gap-2 text-xs text-ink-3">
-                          <span className="h-1 w-16 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-brand" style={{ width: `${ocup}%` }} /></span>
-                          <span className="tabular">{ocup}%</span>
-                        </span>
-                      </div>
-                      <div role="cell" className="relative min-h-14">
-                        {horas.map((m) => <span key={m} aria-hidden className="absolute inset-y-0 border-l border-dashed border-line/80" style={{ left: `${((m - ini) / span) * 100}%` }} />)}
-                        {agoraNoMapa ? <span aria-hidden className="absolute inset-y-0 z-[1] w-0.5 bg-[var(--st-urgente)]/70" style={{ left: `${((agoraMin! - ini) / span) * 100}%` }} /> : null}
-                        {carregando ? <Skeleton className="absolute inset-x-2 top-1/2 h-7 -translate-y-1/2" /> : ls ? ls.filter((l) => !l.continuacao).map((l, i) => {
-                          const a = minutos(l.inicio, tz);
-                          const b = l.fim ? minutos(l.fim, tz) : a + 30;
-                          const cor = corDe(l.situacao);
-                          const livre = l.situacao === 'livre';
-                          const clicavel = livre && !l.passado && marca;
-                          const txt = [`${l.hora} · ${statusDe(l.situacao).rotulo}`, l.agendamento?.paciente.nome, l.agendamento?.servico, l.motivo,
-                            l.fora_da_grade || l.agendamento?.encaixe ? 'encaixe' : null].filter(Boolean).join(' · ');
-                          const estilo = {
-                            left: `calc(${((a - ini) / span) * 100}% + 1px)`, width: `calc(${(Math.max(b - a, 10) / span) * 100}% - 2px)`,
-                            background: livre ? 'color-mix(in oklch, var(--st-livre) 10%, var(--surface))' : `color-mix(in oklch, ${cor} 22%, var(--surface))`,
-                            borderColor: livre ? 'color-mix(in oklch, var(--st-livre) 45%, transparent)' : cor,
-                          };
-                          const classe = cn('absolute top-2 bottom-2 overflow-hidden rounded-[6px] border text-left text-[0.7rem] font-semibold leading-none tabular',
-                            livre ? 'border-dashed' : 'border-l-[3px]', l.passado && 'opacity-45',
-                            clicavel && 'cursor-pointer transition-transform hover:z-[2] hover:-translate-y-0.5 hover:shadow-md focus-visible:z-[2]');
-                          const conteudo = <span className="block truncate px-1.5 pt-1.5" style={{ color: livre ? 'var(--st-livre)' : cor }}>{l.hora}</span>;
-                          const anim = reduzir ? {} : { initial: { opacity: 0, scaleX: 0.6 }, animate: { opacity: 1, scaleX: 1 }, transition: { delay: Math.min(ip * 0.04 + i * 0.01, 0.6), duration: 0.35 } };
-                          return clicavel ? (
-                            <motion.button key={`${l.inicio}-${i}`} type="button" {...anim} style={{ ...estilo, transformOrigin: 'left' }} className={classe}
-                              title={`${txt} · clique para agendar`} aria-label={`Agendar ${l.hora} com ${nomeDe(p)}`} onClick={() => aoMarcar(id!, l.inicio)}>{conteudo}</motion.button>
-                          ) : (
-                            <motion.span key={`${l.inicio}-${i}`} {...anim} style={{ ...estilo, transformOrigin: 'left' }} className={classe} title={txt}>{conteudo}</motion.span>
-                          );
-                        }) : (
-                          <div className="absolute inset-x-2 top-1/2 flex h-7 -translate-y-1/2 overflow-hidden rounded-md" title="Sem detalhe por horário nesta agenda">
-                            {([['agendado', p.totais.ocupadas], ['livre', p.totais.livres], ['bloqueado', p.totais.bloqueadas]] as const).map(([s, n]) => n ? (
-                              <span key={s} style={{ flex: n, background: `color-mix(in oklch, ${corDe(s)} 25%, var(--surface))` }}
-                                className="grid place-items-center text-[0.7rem] font-semibold tabular text-ink-2">{n} {statusDe(s).rotulo.toLowerCase()}</span>
-                            ) : null)}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <MapaDoDia dia={dia} hoje={hoje} tz={tz} agora={agora} prestadores={prestadores} linhasDe={linhasDe} contagem={contagem}
+              carregando={(p) => !!p.profissional && comProf.includes(p) && !linhasDe(p) && !detalhes[comProf.indexOf(p)]?.isError}
+              podeMarcar={podeMarcar} aoMarcar={aoMarcar} />
             {prestadores.filter((p) => p.profissional).length > MAX_DETALHE
               ? <p className="text-xs text-ink-3">Horário a horário nas {MAX_DETALHE} primeiras agendas; filtre a especialidade para ver as outras em detalhe.</p> : null}
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3" aria-label="Legenda do mapa">
-              {ORDEM.map((s) => (
-                <li key={s} className="flex items-center gap-1.5">
-                  <span aria-hidden className={cn('h-3 w-5 rounded-[4px] border', s === 'livre' ? 'border-dashed' : 'border-l-[3px]')}
-                    style={{ borderColor: corDe(s), background: `color-mix(in oklch, ${corDe(s)} ${s === 'livre' ? 10 : 22}%, var(--surface))` }} />
-                  {statusDe(s).rotulo}
-                </li>
-              ))}
-              {dia === hoje ? <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 bg-[var(--st-urgente)]/70" />Agora</li> : null}
-            </ul>
           </div>
         </div>
       )}
