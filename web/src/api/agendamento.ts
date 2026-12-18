@@ -95,9 +95,15 @@ export interface Prestador {
 }
 
 export interface Historico {
-  paciente: { nome: string; prontuario: string; cpf?: string | null; cns?: string | null; sexo?: string | null; idade?: number | null; convenio?: string | null; plano?: string | null };
+  paciente: {
+    id?: string; nome: string; prontuario: string; cpf?: string | null; cns?: string | null; sexo?: string | null; idade?: number | null; convenio?: string | null; plano?: string | null;
+    /** Ainda não vêm da API: dependem de campo novo no cadastro do paciente. */
+    nome_social?: string | null; acomodacao?: string | null;
+  };
   agendamentos: {
-    inicio: string; tipo: TipoAtendimento; encaixe?: boolean; status: string; motivo_cancelamento?: string | null; sala?: string | null; andar?: string | null;
+    id?: string; inicio: string; fim?: string; tipo: TipoAtendimento; encaixe?: boolean; status: string; motivo_cancelamento?: string | null; sala?: string | null; andar?: string | null;
+    /** Unidade do atendimento (ex.: prédio ou anexo). Ainda não vem da API: depende de campo novo nas salas. */
+    unidade?: string | null; status_financeiro?: string | null;
     especialidade?: string | null; prestador?: { nome: string; conselho?: string | null } | null; servico: string; plano: string; protocolo: string;
     atualizado_por?: string | null; atualizado_em: string;
   }[];

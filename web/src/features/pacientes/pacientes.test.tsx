@@ -35,7 +35,7 @@ type Resp = { status?: number; corpo: unknown };
 let rotas: Record<string, (q: URLSearchParams, corpo: unknown) => Resp>;
 const chamadas: { metodo: string; caminho: string; q: URLSearchParams; corpo?: unknown }[] = [];
 
-function montar(papel: string) {
+function montar(papel: string, caminho = '/app/pacientes') {
   rotas = {
     'GET /me': () => ({ corpo: me(papel) }),
     'GET /catalog': () => ({ corpo: CATALOGO }),
@@ -56,7 +56,7 @@ function montar(papel: string) {
     'GET /holidays': () => ({ corpo: { feriados: [] } }),
     'GET /schedule-day': () => ({ corpo: { dia: '2030-03-04', prestadores: [] } }),
   };
-  window.history.pushState({}, '', '/app/pacientes');
+  window.history.pushState({}, '', caminho);
   return render(<App />);
 }
 
@@ -115,9 +115,66 @@ describe('tela Pacientes', () => {
     expect(screen.queryByRole('button', { name: 'Novo paciente' })).not.toBeInTheDocument();
     expect(within(tabela).queryByRole('button', { name: /Editar/ })).not.toBeInTheDocument();
     expect(within(tabela).queryByRole('button', { name: /Agendar/ })).not.toBeInTheDocument();
+    // O histórico abre numa guia nova, com o paciente no endereço
+    const abrir = vi.spyOn(window, 'open').mockReturnValue({ opener: window } as unknown as Window);
     await user.click(within(tabela).getByRole('button', { name: 'Histórico de Paciente Fictício Um' }));
-    const dlg = await screen.findByRole('dialog', { name: 'Histórico de agendamentos' });
-    expect(await within(dlg).findByText('AG-FICT-1')).toBeInTheDocument();
+    expect(abrir).toHaveBeenCalledWith('/app/pacientes/p1/historico-agendamentos', '_blank');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    abrir.mockRestore();
+  });
+
+  it('o histórico na guia própria: cabeçalho, paciente, filtros, total e detalhe', async () => {
+    const user = userEvent.setup();
+    const ag = (n: number, p: Record<string, unknown>) => ({
+      id: `a${n}`, protocolo: `AG-FICT-${n}`, tipo: 'consulta', encaixe: false, status: 'agendado', inicio: `2030-02-1${n}T13:00:00.000Z`,
+      sala: 'Consultório 1', andar: '2º', especialidade: 'Clínica exemplo', prestador: { nome: 'Dra. Exemplo Um', conselho: null }, servico: 'Consulta exemplo',
+      plano: 'Convênio Exemplo · Plano Fictício A', status_financeiro: null, motivo_cancelamento: null, atualizado_por: 'Pessoa Teste',
+      atualizado_em: `2030-02-1${n}T14:00:00.000Z`, ...p,
+    });
+    montar('farmacia', '/app/pacientes/p1/historico-agendamentos');
+    rotas['GET /patients/p1/appointments'] = () => ({ corpo: {
+      paciente: { id: 'p1', nome: 'Paciente Fictício Um', prontuario: 'PR-000001', cpf: '00000000000', cns: null, convenio: 'Convênio Exemplo', plano: 'Plano Fictício A' },
+      total: 3,
+      agendamentos: [
+        ag(1, { status: 'cancelado', motivo_cancelamento: 'Pedido do paciente' }),
+        ag(2, { tipo: 'cirurgia', status: 'realizado', servico: 'Cirurgia exemplo', atualizado_por: 'LigaZap' }),
+        ag(3, { tipo: 'exame', status: 'faltou' }),
+      ],
+    } });
+    rotas['GET /appointments/a1'] = () => ({ status: 404, corpo: { erro: { codigo: 'NAO_ENCONTRADO', mensagem: 'Fictício' } } });
+
+    expect(await screen.findByRole('heading', { name: 'Histórico de agendamento' })).toBeInTheDocument();
+    const trilha = screen.getByRole('navigation', { name: 'Trilha' });
+    expect(trilha).toHaveTextContent('InícioDetalhes do pacienteHistórico de agendamento');
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument();
+
+    const id = await screen.findByRole('region', { name: 'Identificação do paciente' });
+    for (const t of ['PR-000001', '000.000.000-00', 'Convênio Exemplo · Plano Fictício A', 'Paciente Fictício Um']) expect(await within(id).findByText(t)).toBeInTheDocument();
+    for (const r of ['Acomodação', 'CNS', 'Nome social']) expect(within(id).getByText(r)).toBeInTheDocument();
+
+    const tabela = await screen.findByRole('table', { name: 'Histórico de agendamentos do paciente' });
+    const titulos = within(tabela).getAllByRole('columnheader').map((c) => c.textContent);
+    expect(titulos.join('|')).toMatch(/^Data do agendamento.*\|Tipo de agendamento.*\|Status.*\|Unidade.*\|Especialidade.*\|Prestador.*\|Serviço.*\|Plano.*\|Atualizado por.*\|Data de atualização.*\|Ações$/);
+    expect(tabela).not.toHaveTextContent(/Sala|andar|Consultório/);
+    expect(screen.getByText(/Total de registros:/)).toHaveTextContent('Total de registros: 3');
+
+    // Tipo como na referência e status em maiúsculas
+    expect(within(tabela).getByRole('option', { name: 'Cirúrgico' })).toBeInTheDocument();
+    expect(within(tabela).getByRole('option', { name: 'Ambulatorial' })).toBeInTheDocument();
+    await user.selectOptions(within(tabela).getByLabelText('Filtrar status'), 'CANCELADO');
+    expect(screen.getByText(/Total de registros:/)).toHaveTextContent('Total de registros: 1');
+    await user.selectOptions(within(tabela).getByLabelText('Filtrar status'), '');
+
+    // Dia de atualização
+    await user.type(within(tabela).getByLabelText('Filtrar data de atualização'), '2030-02-12');
+    expect(screen.getByText(/Total de registros:/)).toHaveTextContent('Total de registros: 1');
+    expect(within(tabela).getAllByRole('row').at(-1)).toHaveTextContent('LigaZap');
+    await user.clear(within(tabela).getByLabelText('Filtrar data de atualização'));
+
+    // Ações: a observação aparece no botão e o detalhe abre
+    const obs = within(tabela).getByRole('button', { name: /Observação: Pedido do paciente/ });
+    await user.click(obs);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('cadastra um paciente, mostra o erro no campo e depois lista o novo cadastro', async () => {
