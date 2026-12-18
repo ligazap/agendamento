@@ -32,12 +32,14 @@ interface Props {
   paciente: PacienteCadastro | null;
   aoFechar: () => void;
   aoSalvar: (p: PacienteCadastro) => void;
+  /** Campos já preenchidos num cadastro novo (ex.: o CPF que não foi encontrado). */
+  inicial?: Partial<DadosPaciente>;
 }
 
-function Formulario({ paciente, aoFechar, aoSalvar }: Props) {
+function Formulario({ paciente, aoFechar, aoSalvar, inicial }: Props) {
   const cliente = useQueryClient();
   const catalogo = useQuery({ queryKey: ['catalogo'], queryFn: buscarCatalogo, staleTime: 5 * 60_000 });
-  const [d, setD] = useState<DadosPaciente>(() => dadosDe(paciente));
+  const [d, setD] = useState<DadosPaciente>(() => (paciente ? dadosDe(paciente) : { ...VAZIO, ...inicial }));
 
   const salvar = useMutation({
     mutationFn: (dados: DadosPaciente) => {

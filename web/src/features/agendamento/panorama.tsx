@@ -10,6 +10,7 @@ import { Vazio } from '@/components/ui/pagina';
 import { cn } from '@/lib/cn';
 import { andar, diaBR, diaDaSemana, horaDe } from '@/lib/datas';
 import { TOM_COR, statusDe } from '@/lib/status';
+import { TTL } from './cache';
 
 /** Até quantas agendas o mapa busca horário a horário (uma chamada por profissional). */
 const MAX_DETALHE = 16;
@@ -93,7 +94,9 @@ export function PanoramaDoDia({ dia, aoMudarDia, hoje, tz, tipo, especialidade, 
 }) {
   const reduzir = useReducedMotion();
   const agora = useAgora();
-  const resumo = useQuery({ queryKey: ['agenda-dia', dia, tipo, especialidade ?? ''], queryFn: () => buscarAgendaDoDia({ dia, tipo, especialidade }) });
+  const resumo = useQuery({
+    queryKey: ['agenda-dia', dia, tipo, especialidade ?? ''], queryFn: ({ signal }) => buscarAgendaDoDia({ dia, tipo, especialidade }, signal), staleTime: TTL.agenda,
+  });
   const prestadores = useMemo(
     () => (resumo.data?.prestadores ?? []).filter((p) => p.totais.vagas > 0 && (!profissional || p.profissional?.id === profissional)),
     [resumo.data, profissional],
@@ -102,7 +105,8 @@ export function PanoramaDoDia({ dia, aoMudarDia, hoje, tz, tipo, especialidade, 
   const detalhes = useQueries({
     queries: comProf.map((p) => ({
       queryKey: ['agenda-dia', dia, tipo, 'prof', p.profissional!.id],
-      queryFn: () => buscarAgendaDoDia({ dia, tipo, profissional_id: p.profissional!.id }),
+      queryFn: ({ signal }: { signal: AbortSignal }) => buscarAgendaDoDia({ dia, tipo, profissional_id: p.profissional!.id }, signal),
+      staleTime: TTL.agenda,
     })),
   });
   const linhasDe = (p: Prestador): Linha[] | null => {

@@ -47,14 +47,28 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 `/app/agendamento` (recepção e admin), em `src/features/agendamento/`: mesmo fluxo e mesmas regras do front atual (ADR-224).
 
-- `pagina.tsx` junta tudo: paciente → filtros → **Buscar** → agendas com vaga → dias com vaga no calendário → horários → agendar.
-- `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `dia.tsx`
-  (horários, cards do dia e agenda completa), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
+- `pagina.tsx` junta tudo: paciente → filtros → **Buscar** → agenda (seletor compacto, a primeira já vem escolhida) → dias
+  com vaga no calendário → grade do dia → agendar.
+- `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `grade.tsx`
+  (grade única do dia), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
   `avisos.tsx` (aba Avisos).
+- Paciente em uma linha (`BarraPaciente`): um CPF válido completo busca sozinho (250 ms depois da última tecla; a
+  requisição anterior é cancelada pelo `signal` e o resultado fica 5 min em cache, chave `['paciente-cpf', cpf]`); nome e
+  telefone buscam com Enter. Achado: check verde, resumo ao lado e **Trocar paciente**. CPF não encontrado: **Cadastrar
+  paciente** (CPF já preenchido) ou **Limpar**. Encaixe, Jornada multidisciplinar e Histórico de pacientes ficam como ícones
+  com dica no cabeçalho. `src/lib/cpf.ts` confere os dígitos.
 - `panorama.tsx`: panorama do dia (anel de ocupação, barra das situações das vagas, primeiros horários livres e o mapa do
-  dia por prestador numa linha do tempo, com a linha do "agora"). Aparece antes da busca, só para ver, e depois dela na aba
-  "Panorama do dia", onde um horário livre de uma agenda encontrada abre o agendamento. Os horários do dia ficam agrupados
-  por turno (manhã, tarde e noite).
+  dia por prestador numa linha do tempo, com a linha do "agora"). Aparece só antes da busca, para ver.
+- `grade.tsx` (`GradeDoDia`): uma grade só, à direita do calendário. Junta as linhas de `GET /schedule-day` do prestador
+  (livres, ocupados e bloqueados) com os horários livres da busca; só o livre que a busca oferece ganha **Agendar** (vale a
+  duração e as regras do serviço). Cabeçalho com prestador, local, dia e contadores (vagas, livres, ocupadas, bloqueadas),
+  legenda em linha das 7 situações e as colunas Hora/Consultório, Situação, Paciente, Idade/Prontuário, Serviço/Duração,
+  Convênio/Plano (separados no front) e Ações (**Ver detalhes** e o menu **Ações**, os mesmos diálogos da Agenda do dia, em
+  `features/agenda/usar-acoes.tsx`).
+- Cache (`cache.ts`): 60 s para a busca do mês, os dias com vaga, os horários e a grade; 5 min para o catálogo e o CPF.
+  Cada consulta passa o `signal` (a anterior é cancelada quando a chave muda). Ao trocar de mês, as agendas do mês anterior
+  ficam na tela até o novo chegar e a agenda escolhida continua; voltar a um mês já visto ou trocar a aba Avisos/Feriados
+  não refaz a busca. Agendar e as ações da grade invalidam `disponibilidade` e `agenda-dia`.
 - Encaixe, jornada e cadastro de paciente abrem no sistema atual.
 - Testes em `agendamento.test.tsx` e `panorama.test.tsx`, só com dados fictícios.
 

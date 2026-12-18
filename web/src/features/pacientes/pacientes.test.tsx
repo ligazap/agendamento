@@ -169,7 +169,7 @@ describe('tela Pacientes', () => {
     const tabela = await buscar(user);
     await user.click(within(tabela).getByRole('button', { name: 'Agendar para Paciente Fictício Dois' }));
     expect(await screen.findByRole('button', { name: /Trocar paciente/ })).toBeInTheDocument();
-    expect(screen.getByText('PR-000002')).toBeInTheDocument();
+    expect(screen.getByText(/PR-000002/)).toBeInTheDocument(); // no resumo do paciente, ao lado do CPF
     expect(window.location.pathname).toBe('/app/agendamento');
   });
 });

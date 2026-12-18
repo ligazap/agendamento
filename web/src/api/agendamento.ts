@@ -87,7 +87,8 @@ export interface Prestador {
     hora: string; inicio: string; fim?: string; sala?: string | null; situacao: Situacao; passado?: boolean; continuacao?: boolean;
     fora_da_grade?: boolean; motivo?: string | null;
     agendamento?: {
-      paciente: { nome: string; idade?: number | null; sexo?: string | null; prontuario?: string | null };
+      id?: string; status?: string; status_financeiro?: string | null;
+      paciente: { id?: string; nome: string; idade?: number | null; sexo?: string | null; prontuario?: string | null };
       protocolo: string; servico: string; plano: string; encaixe?: boolean;
     } | null;
   }[];
@@ -119,12 +120,14 @@ export interface PedidoAgendamento {
 }
 
 export const buscarCatalogo = () => api<Catalogo>('GET', '/catalog');
-export const buscarDisponibilidade = (p: ParamsDisponibilidade) => api<{ resultados: Resultado[] }>('GET', `/availability${qs({ ...p })}`);
+export const buscarDisponibilidade = (p: ParamsDisponibilidade, signal?: AbortSignal) =>
+  api<{ resultados: Resultado[] }>('GET', `/availability${qs({ ...p })}`, undefined, {}, { signal });
 export const buscarFeriados = (ano: number) =>
   api<{ feriados: { data: string; nome: string; dia_semana: string; tipo: string; ja_bloqueado: boolean }[] }>('GET', `/holidays${qs({ ano })}`);
-export const buscarAgendaDoDia = (p: { dia: string; tipo: TipoAtendimento; profissional_id?: string; especialidade?: string }) =>
-  api<{ dia: string; prestadores: Prestador[] }>('GET', `/schedule-day${qs(p)}`);
-export const buscarPacientes = (busca: string) => api<{ pacientes: Paciente[] }>('GET', `/patients${qs({ busca })}`);
+export const buscarAgendaDoDia = (p: { dia: string; tipo: TipoAtendimento; profissional_id?: string; especialidade?: string }, signal?: AbortSignal) =>
+  api<{ dia: string; prestadores: Prestador[] }>('GET', `/schedule-day${qs(p)}`, undefined, {}, { signal });
+export const buscarPacientes = (busca: string, signal?: AbortSignal) =>
+  api<{ pacientes: Paciente[] }>('GET', `/patients${qs({ busca })}`, undefined, {}, { signal });
 export const buscarHistorico = (id: string) => api<Historico>('GET', `/patients/${encodeURIComponent(id)}/appointments${qs({ limite: 500 })}`);
 export const agendar = (corpo: PedidoAgendamento) =>
   api<Agendado>('POST', '/appointments', corpo, { 'idempotency-key': crypto.randomUUID() });
