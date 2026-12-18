@@ -31,6 +31,9 @@ seguir sem framework).
   escolha fica neste navegador. No celular segue a gaveta.
 
 ## Agendamento no app novo (`/app/agendamento`)
+- Layout Opção 2 (dez/2026): paciente em uma linha, com busca automática por CPF válido (espera 250 ms, cancela a anterior,
+  cache de 5 min) e estado claro para CPF não encontrado (cadastrar ou limpar). Encaixe, Jornada multidisciplinar e
+  Histórico de pacientes viram ícones com dica no cabeçalho; a faixa de dados do paciente embaixo saiu.
 - Mesmo fluxo e mesmas regras do `public/` (ADR-221 a 223): paciente (CPF, nome ou telefone e Enter), filtros dependentes
   (tipo, especialidade, procedimento, protocolo, prestador, período, convênio, plano, particular), **Buscar** obrigatório com
   especialidade ou procedimento (ou protocolo, na medicação), agendas por serviço e prestador, calendário do mês com os dias

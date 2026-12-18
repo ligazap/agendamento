@@ -28,10 +28,15 @@ let aoPerderSessao: Ouvinte | null = null;
 /** Chamado quando a API responde 401 (sessão expirou ou o acesso foi alterado). */
 export const ouvirPerdaDeSessao = (fn: Ouvinte | null) => { aoPerderSessao = fn; };
 
-export async function api<T>(metodo: string, caminho: string, corpo?: unknown, cabecalhos: Record<string, string> = {}): Promise<T> {
+export async function api<T>(
+  metodo: string, caminho: string, corpo?: unknown, cabecalhos: Record<string, string> = {},
+  /** signal: cancela a requisição (o TanStack Query passa o dele quando a chave muda). */
+  opcoes: { signal?: AbortSignal } = {},
+): Promise<T> {
   const token = lerToken();
   const r = await fetch('/api/v1' + caminho, {
     method: metodo,
+    signal: opcoes.signal,
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),

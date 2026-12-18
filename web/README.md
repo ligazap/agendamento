@@ -51,6 +51,11 @@ npm run lint && npm run typecheck && npm test && npm run build
 - `filtros.tsx` (listas dependentes), `agendas.tsx` (agrupamento por serviço e prestador), `calendario.tsx`, `dia.tsx`
   (horários, cards do dia e agenda completa), `agendar.tsx` (formulário e justificativas), `paciente.tsx` (busca e histórico),
   `avisos.tsx` (aba Avisos).
+- Paciente em uma linha (`BarraPaciente`): um CPF válido completo busca sozinho (250 ms depois da última tecla; a
+  requisição anterior é cancelada pelo `signal` e o resultado fica 5 min em cache, chave `['paciente-cpf', cpf]`); nome e
+  telefone buscam com Enter. Achado: check verde, resumo ao lado e **Trocar paciente**. CPF não encontrado: **Cadastrar
+  paciente** (CPF já preenchido) ou **Limpar**. Encaixe, Jornada multidisciplinar e Histórico de pacientes ficam como ícones
+  com dica no cabeçalho. `src/lib/cpf.ts` confere os dígitos.
 - `panorama.tsx`: panorama do dia (anel de ocupação, barra das situações das vagas, primeiros horários livres e o mapa do
   dia por prestador numa linha do tempo, com a linha do "agora"). Aparece antes da busca, só para ver, e depois dela na aba
   "Panorama do dia", onde um horário livre de uma agenda encontrada abre o agendamento. Os horários do dia ficam agrupados

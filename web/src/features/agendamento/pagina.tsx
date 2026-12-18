@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
-import { ArrowUpRight, CalendarSearch, ChevronDown } from 'lucide-react';
+import { CalendarPlus, CalendarSearch, ChevronDown, History, Route } from 'lucide-react';
 import {
   buscarCatalogo, buscarDisponibilidade, buscarFeriados, buscarPacientes, type Paciente, type ParamsDisponibilidade, type Slot,
 } from '@/api/agendamento';
@@ -10,12 +10,13 @@ import { abrirNoSistemaAtual } from '@/app/legado';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Dica } from '@/components/ui/dica';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CabecalhoPagina, Vazio } from '@/components/ui/pagina';
 import { useAviso } from '@/components/ui/toast';
 import { diaBR, diaDe, hojeEm, mesDe, nomeDoMes, periodoDoMes, somarMeses } from '@/lib/datas';
-import { BuscaPaciente, CartaoPaciente, HistoricoPaciente } from './paciente';
+import { BarraPaciente, HistoricoPaciente } from './paciente';
 import { FILTROS_INICIAIS, FiltrosAgendamento, buscaValida, type Filtros } from './filtros';
 import { CalendarioMes, ListaFeriados } from './calendario';
 import { Avisos, contarAlertas } from './avisos';
@@ -54,6 +55,7 @@ export function PaginaAgendamento() {
   const [agendaDiaAberta, setAgendaDiaAberta] = useState(false);
   const [marcacao, setMarcacao] = useState<Marcacao | null>(null);
   const [erroBusca, setErroBusca] = useState<string | null>(null);
+  const campoPaciente = useRef<HTMLInputElement>(null);
 
   const catalogo = useQuery({ queryKey: ['catalogo'], queryFn: buscarCatalogo, staleTime: 5 * 60_000 });
   const ano = Number(mes.slice(0, 4));
@@ -154,15 +156,29 @@ export function PaginaAgendamento() {
 
   return (
     <div className="grid gap-5">
-      <CabecalhoPagina titulo="Agendamento" descricao="Busque as agendas com vaga, escolha o dia no calendário e o horário. As regras são as mesmas do sistema atual."
-        acoes={<Button variant="secondary" size="sm" onClick={() => abrirNoSistemaAtual('novo')}>Encaixe e jornada no sistema atual<ArrowUpRight aria-hidden /></Button>} />
+      <CabecalhoPagina titulo="Agendamento ambulatorial" trilha="Início › Novo agendamento" className="mb-0 items-center"
+        acoes={
+          <div role="group" aria-label="Atalhos do agendamento" className="flex gap-1.5">
+            <Dica texto="Encaixe (abre no sistema atual)">
+              <Button variant="secondary" size="icon" aria-label="Encaixe" onClick={() => abrirNoSistemaAtual('novo')}><CalendarPlus aria-hidden /></Button>
+            </Dica>
+            <Dica texto="Jornada multidisciplinar (abre no sistema atual)">
+              <Button variant="secondary" size="icon" aria-label="Jornada multidisciplinar" onClick={() => abrirNoSistemaAtual('novo')}><Route aria-hidden /></Button>
+            </Dica>
+            <Dica texto={paciente ? `Histórico de ${paciente.nome}` : 'Histórico de pacientes: escolha o paciente primeiro'}>
+              <Button variant="secondary" size="icon" aria-label="Histórico de pacientes" aria-disabled={!paciente || undefined}
+                className={paciente ? undefined : 'opacity-55'}
+                onClick={() => { if (paciente) setHistorico(true); else { campoPaciente.current?.focus(); avisar('Escolha o paciente para ver o histórico', { tipo: 'info' }); } }}>
+                <History aria-hidden />
+              </Button>
+            </Dica>
+          </div>
+        } />
 
       <Card>
-        <CardContent className="grid gap-5 pt-pad">
-          {paciente
-            ? <CartaoPaciente paciente={paciente} aoTrocar={() => { setPaciente(null); setHistorico(false); }} aoVerHistorico={() => setHistorico(true)} />
-            : <BuscaPaciente selecionado={null} aoEscolher={setPaciente} termo={termo} aoMudarTermo={setTermo} lista={listaPac} aoMudarLista={setListaPac} />}
-          <div className="h-px bg-line" />
+        <CardContent className="grid gap-4 pt-pad">
+          <BarraPaciente paciente={paciente} aoEscolher={setPaciente} aoTrocar={() => { setPaciente(null); setHistorico(false); setTermo(''); }}
+            termo={termo} aoMudarTermo={setTermo} lista={listaPac} aoMudarLista={setListaPac} campoRef={campoPaciente} />
           <FiltrosAgendamento catalogo={catalogo.data} filtros={filtros} aoMudar={setFiltros} aoBuscar={() => void buscar()} buscando={qBusca.isFetching}
             aoLimpar={() => { setFiltros(FILTROS_INICIAIS); setBusca(null); limparEscolhas(); setErroBusca(null); }} />
           {erroBusca ? <p role="alert" className="rounded-md bg-[var(--st-urgente-bg)] px-3 py-2 text-sm text-[var(--st-urgente)]">{erroBusca}</p> : null}

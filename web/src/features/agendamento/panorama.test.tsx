@@ -78,7 +78,7 @@ async function abrirAgendamento() {
   window.history.pushState({}, '', '/app/agendamento');
   const u = userEvent.setup();
   render(<App />);
-  await screen.findByRole('heading', { name: 'Agendamento' }, { timeout: 8000 }); // tela carregada sob demanda
+  await screen.findByRole('heading', { name: 'Agendamento ambulatorial' }, { timeout: 8000 }); // tela carregada sob demanda
   return u;
 }
 

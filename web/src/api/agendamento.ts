@@ -124,7 +124,8 @@ export const buscarFeriados = (ano: number) =>
   api<{ feriados: { data: string; nome: string; dia_semana: string; tipo: string; ja_bloqueado: boolean }[] }>('GET', `/holidays${qs({ ano })}`);
 export const buscarAgendaDoDia = (p: { dia: string; tipo: TipoAtendimento; profissional_id?: string; especialidade?: string }) =>
   api<{ dia: string; prestadores: Prestador[] }>('GET', `/schedule-day${qs(p)}`);
-export const buscarPacientes = (busca: string) => api<{ pacientes: Paciente[] }>('GET', `/patients${qs({ busca })}`);
+export const buscarPacientes = (busca: string, signal?: AbortSignal) =>
+  api<{ pacientes: Paciente[] }>('GET', `/patients${qs({ busca })}`, undefined, {}, { signal });
 export const buscarHistorico = (id: string) => api<Historico>('GET', `/patients/${encodeURIComponent(id)}/appointments${qs({ limite: 500 })}`);
 export const agendar = (corpo: PedidoAgendamento) =>
   api<Agendado>('POST', '/appointments', corpo, { 'idempotency-key': crypto.randomUUID() });
