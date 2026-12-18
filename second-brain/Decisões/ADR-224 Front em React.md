@@ -24,6 +24,12 @@ seguir sem framework).
   `web/` muda. O workflow `Testes` (API e e2e) segue igual.
 - **Ordem:** estrutura → sistema de design e componentes base → login e permissões → agendamento. Um PR por etapa.
 
+## Cor da marca e menu recolhível
+- A marca do app novo passa a ser o azul-marinho #0d3b66 (pedido do Rauan para a tela de agendamento, Opção 2), no lugar
+  do petróleo. Vale para todas as telas do app novo; as cores de situação (livre, confirmado, falta…) não mudam.
+- O menu lateral fica azul-marinho nos dois temas e pode ser recolhido no computador (só ícones, com o nome na dica). A
+  escolha fica neste navegador. No celular segue a gaveta.
+
 ## Agendamento no app novo (`/app/agendamento`)
 - Mesmo fluxo e mesmas regras do `public/` (ADR-221 a 223): paciente (CPF, nome ou telefone e Enter), filtros dependentes
   (tipo, especialidade, procedimento, protocolo, prestador, período, convênio, plano, particular), **Buscar** obrigatório com

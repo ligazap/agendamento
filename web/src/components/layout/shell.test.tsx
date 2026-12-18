@@ -31,6 +31,23 @@ describe('Shell', () => {
     expect(screen.queryByText('Usuários')).not.toBeInTheDocument();
   });
 
+  it('recolhe e expande o menu lateral, e guarda a escolha neste navegador', async () => {
+    const u = userEvent.setup();
+    localStorage.removeItem('lsMenu');
+    montar('recepcao');
+    const recolher = screen.getByRole('button', { name: 'Recolher o menu' });
+    expect(recolher).toHaveAttribute('aria-expanded', 'true');
+    await u.click(recolher);
+    const expandir = screen.getByRole('button', { name: 'Expandir o menu' });
+    expect(expandir).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('lsMenu')).toBe('recolhido');
+    // recolhido, os links continuam com o nome acessível (o texto fica só para leitor de tela)
+    expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link')[0]).toHaveAccessibleName();
+    await u.click(expandir);
+    expect(localStorage.getItem('lsMenu')).toBe('aberto');
+  });
+
   it('admin vê as telas restritas na busca', async () => {
     const u = userEvent.setup();
     montar('admin');
