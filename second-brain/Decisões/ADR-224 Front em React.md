@@ -61,6 +61,15 @@ seguir sem framework).
 - Mostra o anel de ocupação, a barra com a situação de cada vaga, a parte dos agendados que já confirmou ou chegou, as
   faltas, os primeiros horários livres e um mapa do dia por prestador numa linha do tempo com a linha do "agora".
 - O panorama aparece só antes da busca e só informa. Depois da busca, a grade única do dia toma o lugar dele (Opção 2).
+- Mapa do dia por prestador (`features/agendamento/mapa.tsx`): a coluna do prestador fica parada (260 px no celular,
+  288 px no computador) com nome em até duas linhas e dica com o nome inteiro, especialidade, sala/andar e a barra de
+  ocupação. A grade rola na horizontal (barra fina e botões < >) e mede em pixels por minuto: o horário mais curto do dia
+  sempre cabe o "HH:MM" inteiro; o zoom de 30 min abre mais a grade que o de 60 min. Cada situação tem a sua cor
+  (preenchimento suave e barra de 3 px à esquerda; bloqueado com listras); os livres só aparecem ao passar o mouse na
+  linha ou com "Mostrar livres". A linha do "agora" é vermelha (#dc2626), com a hora no topo, e o dia de hoje abre já
+  nela. A legenda conta cada situação e, ao clicar, destaca as escolhidas. Ao passar o mouse, um card mostra situação,
+  horário, paciente, convênio e procedimento; clicar num livre marca (quando a busca tem agenda para o prestador) e
+  clicar num ocupado abre o agendamento. Horários que se sobrepõem (encaixe) descem para uma segunda faixa da linha.
 
 ## Agenda do dia no app novo (`/app/agenda`)
 - Mesma tela da aba **Agenda** do `public/`: dia (com dia anterior, próximo e hoje), tipo e situação; agendamentos

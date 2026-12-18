@@ -131,6 +131,58 @@ describe('panorama das agendas', () => {
     expect(painel).not.toHaveTextContent(/Paciente/);
   });
 
+  it('mapa do dia: legenda com contagem que destaca, livres sob demanda, zoom, card do horário e clique no ocupado', async () => {
+    const ocupado = {
+      ...linha('09:00', 12, 'confirmado'),
+      agendamento: {
+        id: 'a7', protocolo: 'AG-FICT-7', status: 'confirmado', servico: 'Consulta cardiologia', plano: 'Convênio Exemplo · Plano Básico',
+        paciente: { id: 'pac7', nome: 'Paciente Exemplo Sete' },
+      },
+    };
+    rotas['GET /schedule-day'] = (q) => ({ corpo: q.get('profissional_id') === 'prof1'
+      ? { ...DETALHE, prestadores: [{ ...DETALHE.prestadores[0], linhas: [linha('08:00', 11, 'atendido', true), ocupado, linha('10:00', 13, 'livre'), linha('11:00', 14, 'livre')] }] }
+      : { ...RESUMO, dia: q.get('dia') } });
+    const u = await abrirAgendamento();
+    const painel = await screen.findByRole('region', { name: 'Panorama das agendas' });
+    const mapa = await within(painel).findByRole('table', { name: 'Mapa das agendas em 04/03/2030' });
+    await within(mapa).findByRole('button', { name: 'Ver agendamento de 09:00 com Dra. Exemplo Um' });
+
+    // Horas inteiras no cabeçalho, sem corte, e a marca do agora
+    const horas = within(mapa).getByRole('columnheader', { name: 'Horas do dia' });
+    expect(horas).toHaveTextContent('08:0009:0010:0011:0009:00');
+    // Cada horário tem largura para o HH:MM inteiro
+    const livre = within(mapa).getByLabelText('10:00, livre');
+    expect(parseFloat(livre.style.width)).toBeGreaterThanOrEqual(50);
+    expect(livre).toHaveTextContent('10:00');
+
+    // Legenda: uma contagem por situação; clicar destaca e o botão de limpar aparece
+    const legenda = within(painel).getByRole('group', { name: 'Legenda do mapa' });
+    const confirmado = within(legenda).getByRole('button', { name: 'Confirmado: 1' });
+    expect(within(legenda).getByRole('button', { name: 'Livre: 4' })).toHaveAttribute('aria-pressed', 'false');
+    await u.click(confirmado);
+    expect(confirmado).toHaveAttribute('aria-pressed', 'true');
+    expect(livre.className).toMatch(/opacity-15/);
+    await u.click(within(legenda).getByRole('button', { name: 'Limpar destaque' }));
+    expect(confirmado).toHaveAttribute('aria-pressed', 'false');
+
+    // Livres só com "Mostrar livres"; zoom de 30 min abre a grade
+    expect(livre.className).toMatch(/text-transparent/);
+    await u.click(within(painel).getByRole('button', { name: 'Mostrar livres' }));
+    expect(within(mapa).getByLabelText('10:00, livre').className).not.toMatch(/text-transparent/);
+    const larguraAntes = parseFloat(within(mapa).getByLabelText('10:00, livre').style.width);
+    await u.click(within(painel).getByRole('button', { name: '30 min' }));
+    expect(parseFloat(within(mapa).getByLabelText('10:00, livre').style.width)).toBeGreaterThan(larguraAntes);
+
+    // Card ao passar o mouse e o agendamento ao clicar
+    const btn = within(mapa).getByRole('button', { name: 'Ver agendamento de 09:00 com Dra. Exemplo Um' });
+    await u.hover(btn);
+    const card = await screen.findByRole('tooltip');
+    for (const t of ['Confirmado', '09:00–10:00', 'Paciente Exemplo Sete', 'Convênio Exemplo · Plano Básico', 'Consulta cardiologia']) expect(card).toHaveTextContent(t);
+    await u.click(btn);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(chamadas.some((c) => c.caminho === '/appointments/a7')).toBe(true));
+  });
+
   it('muda o dia pelo panorama', async () => {
     const u = await abrirAgendamento();
     const painel = await screen.findByRole('region', { name: 'Panorama das agendas' });
