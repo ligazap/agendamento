@@ -26,7 +26,10 @@ npm run lint && npm run typecheck && npm test && npm run build
   compacto: `[data-density="compact"]`. O Tailwind lê os tokens (`bg-surface`, `text-ink-2`, `h-control`, `p-pad`…).
 - Status com cor fixa e ícone: `src/lib/status.ts` e `<StatusBadge status="confirmado" />`.
 - Componentes em `src/components/ui` (botão, card, campo, select, janela, aviso, abas, tabela, gráfico, número do dia).
-- Estrutura em `src/components/layout` (menu lateral por perfil, gaveta no celular, busca Ctrl+K).
+- Marca azul-marinho (`--brand`, #0d3b66 no tema claro; um azul claro no escuro) com acento azul-céu (`--pulse`).
+- Estrutura em `src/components/layout` (menu lateral azul-marinho por perfil, recolhível no computador e guardado em
+  `localStorage` `lsMenu`; gaveta no celular; busca Ctrl+K). Dentro do menu, a classe `.menu-marinho` troca só os tokens dele.
+- Dica (tooltip) acessível: `<Dica texto="…">` em `src/components/ui/dica.tsx`; o botão leva o próprio `aria-label`.
 - Vitrine: `/app/design`.
 - Telas do front atual na busca: `python3 web/scripts/telas-legadas.py` (na raiz) regenera `src/app/telas-legadas.ts`.
 

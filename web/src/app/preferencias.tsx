@@ -2,17 +2,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type Tema = 'claro' | 'escuro' | 'sistema';
 export type Densidade = 'confortavel' | 'compacta';
-interface Prefs { tema: Tema; densidade: Densidade; setTema: (t: Tema) => void; setDensidade: (d: Densidade) => void; escuroAtivo: boolean }
+interface Prefs {
+  tema: Tema; densidade: Densidade; setTema: (t: Tema) => void; setDensidade: (d: Densidade) => void; escuroAtivo: boolean;
+  menuRecolhido: boolean; setMenuRecolhido: (v: boolean) => void;
+}
 
 const Ctx = createContext<Prefs | null>(null);
 const ler = <T extends string>(k: string, padrao: T, validos: readonly T[]): T => {
   try { const v = localStorage.getItem(k) as T | null; return v && validos.includes(v) ? v : padrao; } catch { return padrao; }
 };
 
-/** Tema (claro, escuro ou o do sistema) e densidade (compacta para telas densas), guardados neste navegador. */
+/** Tema (claro, escuro ou o do sistema), densidade (compacta para telas densas) e o menu lateral recolhido, guardados neste navegador. */
 export function PreferenciasProvider({ children }: { children: ReactNode }) {
   const [tema, setTemaS] = useState<Tema>(() => ler('lsTema', 'sistema', ['claro', 'escuro', 'sistema'] as const));
   const [densidade, setDensS] = useState<Densidade>(() => ler('lsDensidade', 'confortavel', ['confortavel', 'compacta'] as const));
+  const [menuRecolhido, setMenuS] = useState(() => ler('lsMenu', 'aberto', ['aberto', 'recolhido'] as const) === 'recolhido');
   const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   const [sistemaEscuro, setSistemaEscuro] = useState(() => !!mq?.matches);
 
@@ -31,7 +35,9 @@ export function PreferenciasProvider({ children }: { children: ReactNode }) {
 
   const setTema = useCallback((t: Tema) => { setTemaS(t); try { localStorage.setItem('lsTema', t); } catch { /* sem armazenamento */ } }, []);
   const setDensidade = useCallback((d: Densidade) => { setDensS(d); try { localStorage.setItem('lsDensidade', d); } catch { /* idem */ } }, []);
-  const v = useMemo(() => ({ tema, densidade, setTema, setDensidade, escuroAtivo }), [tema, densidade, setTema, setDensidade, escuroAtivo]);
+  const setMenuRecolhido = useCallback((v: boolean) => { setMenuS(v); try { localStorage.setItem('lsMenu', v ? 'recolhido' : 'aberto'); } catch { /* idem */ } }, []);
+  const v = useMemo(() => ({ tema, densidade, setTema, setDensidade, escuroAtivo, menuRecolhido, setMenuRecolhido }),
+    [tema, densidade, setTema, setDensidade, escuroAtivo, menuRecolhido, setMenuRecolhido]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 
