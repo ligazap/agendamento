@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { api } from './routes/api.js';
@@ -84,9 +85,29 @@ export function buildApp() {
   app.use('/portal', portalRouter); // portal do paciente (ADR-090): link pessoal + data de nascimento, sessão por cookie   // link do paciente da teleconsulta (ADR-089): sem login, pelo token
   app.get('/docs/openapi.yaml', (_req, res) => res.sendFile(path.resolve(root, 'docs/openapi.yaml')));
   app.use(express.static(path.resolve(root, 'public')));
+  servirAppNovo(app);
   app.use('/api', (_req, res) => res.status(404).json({ erro: { codigo: 'ROTA_INEXISTENTE', mensagem: 'Rota não encontrada' } }));
   app.use(errorHandler);
   return app;
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * App React (ADR-224) em /app, ao lado do front atual (que continua em /). O build (`npm run build:web`, rodado no deploy)
+ * gera web/dist; sem ele (ambiente local sem build), /app não existe e nada muda. Os arquivos de /app/assets têm hash no
+ * nome e ficam em cache por um ano; o index.html nunca fica em cache, então um deploy novo aparece no próximo acesso.
+ */
+function servirAppNovo(app: express.Express) {
+  const dist = path.resolve(root, 'web/dist');
+  const indice = path.join(dist, 'index.html');
+  if (!fs.existsSync(indice)) return;
+  app.use('/app/assets', express.static(path.join(dist, 'assets'), {
+    immutable: true, maxAge: '365d',
+    setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'),
+  }));
+  app.use('/app/assets', (_req, res) => res.status(404).type('text/plain').send('Arquivo não encontrado'));
+  app.use('/app', express.static(dist, { index: false }));
+  // Rotas do React Router (/app/agendamento, /app/agenda…): devolve o index.html e o app decide a tela.
+  app.get(['/app', '/app/*'], (_req, res) => res.sendFile(indice));
+}
