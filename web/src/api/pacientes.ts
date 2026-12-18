@@ -16,12 +16,16 @@ export interface PacienteCadastro {
   carteirinha: string | null;
   carteirinha_validade: string | null;
   cns: string | null;
+  /** Nome social e acomodação (migration 200); ausentes enquanto a API em produção não tiver os campos. */
+  nome_social?: string | null;
+  acomodacao?: 'enfermaria' | 'apartamento' | null;
 }
 
 /** Campos do formulário. Vazio vira null na API (convênio, plano, carteirinha, e-mail, CNS). */
 export interface DadosPaciente {
   nome: string; cpf: string; data_nascimento: string; telefone: string; email: string; prontuario: string;
   convenio_id: string; plano_id: string; carteirinha: string; carteirinha_validade: string; cns: string;
+  nome_social: string; acomodacao: string;
 }
 
 export const procurarPacientes = (busca: string) => api<{ pacientes: PacienteCadastro[] }>('GET', `/patients${qs({ busca })}`);

@@ -42,3 +42,14 @@ prontuário. Cada um pede migration.
 ## Consequências
 - 3 consultas por chamada (cadastro, agendamentos com a última auditoria de cada um, total).
 - Paciente com mais de 500 agendamentos mostra só os 500 mais recentes, com o total no topo.
+
+## Migration 200: unidade, acomodação e nome social (dez/2026)
+- `rooms.unit` (texto, 1 a 60 caracteres): a unidade onde fica a sala. O histórico devolve `unidade` em cada agendamento,
+  e a tela nova mostra a Unidade no lugar de Sala/andar. Não há tela para cadastrar salas: a unidade de cada sala entra
+  por SQL do administrador.
+- `patients_data.social_name` (2 a 120) e `patients_data.accommodation` (`enfermaria` ou `apartamento`), fora da view
+  cifrada `patients`, como o sexo (167): sem recriar a view nem o gatilho. O cadastro (`POST/PATCH /patients`) aceita
+  `nome_social` e `acomodacao`; o histórico devolve os dois no cabeçalho.
+- Ordem para publicar: aplicar a migration no banco antes de mesclar o código, porque a busca de pacientes passa a ler
+  as colunas novas. `ADD COLUMN IF NOT EXISTS` não afeta o código antigo.
+- Município, setor e subespecialidade continuam fora.
