@@ -44,6 +44,10 @@ import * as precaucaoSala from './precaucaoSala.js';
 import * as latexSala from './latexSala.js';
 import * as jejumHorario from './jejumHorario.js';
 import * as contrasteRenal from './contrasteRenal.js';
+import * as alergiaContraste from './alergiaContraste.js';
+import * as segurancaRm from './segurancaRm.js';
+import * as gestacaoRad from './gestacaoRadiacao.js';
+import * as pesoEquip from './pesoEquipamento.js';
 
 // =====================================================================================
 // Schemas
@@ -359,6 +363,11 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // Função renal antes do contraste (ADR-226): apto ou marcado com pendência (o check-in bloqueia).
   const renal = await contrasteRenal.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, preparoId: p.preparo_id, start: slot.start });
   if (renal) cov.avisos.push(renal);
+  // Segurança dos exames (ADR-228 a 231): peso da mesa, alergia a contraste, questionário da ressonância, gestação.
+  for (const av of [await pesoEquip.verificar(db, { patientId: patient.id, equipmentId: slot.equipmentId }),
+    await alergiaContraste.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, preparoId: p.preparo_id }),
+    await segurancaRm.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, modalidade: p.exam_modality, origemId: opts.rescheduledFrom }),
+    await gestacaoRad.aviso(db, ctx, ap.id)]) if (av) cov.avisos.push(av);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -745,6 +754,11 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
   if (b.status === 'em_atendimento') await acompanhante.exigirNoCheckin(db, id);   // acompanhante obrigatório (ADR-212)
   if (b.status === 'em_atendimento') await preparoConf.exigirNoCheckin(db, id);    // preparo confirmado (ADR-214)
   if (b.status === 'em_atendimento') await contrasteRenal.exigirNoCheckin(db, id); // função renal antes do contraste (ADR-226)
+  if (b.status === 'em_atendimento') {                                              // segurança dos exames (ADR-228 a 230)
+    await alergiaContraste.exigirNoCheckin(db, id);
+    await segurancaRm.exigirNoCheckin(db, id);
+    await gestacaoRad.exigirNoCheckin(db, ctx.timezone, id);
+  }
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
   if (b.status === 'realizado' && dto.tipo === 'medicacao') {

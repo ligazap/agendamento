@@ -171,6 +171,10 @@
           <button data-tab="jejumhora">Hora-limite do jejum</button>
           <button data-tab="contrasterenal">Função renal e contraste</button>
           <button data-tab="latexsala">Látex na agenda</button>
+          <button data-tab="alergiacontraste">Alergia a contraste</button>
+          <button data-tab="segurancarm">Segurança na ressonância</button>
+          <button data-tab="gestacaorad">Gestação e radiação</button>
+          <button data-tab="pesoequip">Peso máximo do equipamento</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3002,6 +3006,41 @@
         <p class="muted small">Pacientes com alergia a látex ativa no prontuário. Em consultório, sala de exame e sala cirúrgica, o alérgico é o primeiro atendimento da sala no dia, e antes dele a sala não recebe outro paciente. Com precaução de contato ao mesmo tempo, só numa sala de isolamento (aba Precaução na agenda).</p>
         <div id="wlResumo" class="ld-resumo"></div>
         <div id="wlList"></div>
+      </section>
+      <section id="tab-alergiacontraste" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ycSit"><option value="pendente">Pendentes</option><option value="premedicado">Pré-medicados</option><option value="dispensado">Dispensados</option><option value="todas">Todos</option></select>
+          <button id="ycRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Exame com contraste para paciente com alergia a contraste ativa no prontuário. O bot e o portal não marcam; a recepção marca com a pendência da pré-medicação, que bloqueia o check-in até a pré-medicação registrada (médico e esquema) ou a dispensa (admin).</p>
+        <div id="ycResumo" class="ld-resumo"></div>
+        <div id="ycList"></div>
+      </section>
+      <section id="tab-segurancarm" class="tab" hidden>
+        <div class="toolbar">
+          <select id="xrSit"><option value="abertas">Abertas (pendentes e com risco)</option><option value="risco">Com risco</option><option value="pendente">Sem resposta</option><option value="liberado">Liberadas</option><option value="aprovado">Aprovadas pelo radiologista</option><option value="contraindicado">Contraindicadas</option><option value="todas">Todas</option></select>
+          <button id="xrRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Cada ressonância abre o questionário de segurança na marcação (bot, portal ou recepção). Com item de risco (marcapasso, implantes, clipe, metal, bomba, prótese recente), o radiologista decide. O check-in só passa com a triagem liberada ou aprovada.</p>
+        <div id="xrResumo" class="ld-resumo"></div>
+        <div id="xrList"></div>
+      </section>
+      <section id="tab-gestacaorad" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xgData">
+          <button id="xgRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Exames com radiação (tomografia, PET-CT, mamografia) ou contraste, em pacientes de 12 a 50 anos que não são do sexo masculino no cadastro: o check-in exige a confirmação de gestação. Gestante só segue com a liberação médica (admin).</p>
+        <div id="xgResumo" class="ld-resumo"></div>
+        <div id="xgList"></div>
+      </section>
+      <section id="tab-pesoequip" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xpRefresh">Atualizar</button>
+          <button id="xpPeso">Registrar peso do paciente</button>
+        </div>
+        <p class="muted small">Limite de peso da mesa de cada equipamento. A busca não oferece o equipamento abaixo do peso do paciente (o mais recente entre o informado na recepção, a nutrição, a quimioterapia e a enfermagem) e a marcação recusa. Sem limite, nada muda.</p>
+        <div id="xpList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

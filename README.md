@@ -388,6 +388,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Hora-limite do jejum:** o exame com preparo de jejum só é oferecido e marcado até a hora-limite do preparo (ou a geral). Ver ADR-225.
 - **Função renal antes do contraste:** o exame com contraste checa a filtração (CKD-EPI 2021) com a creatinina do laboratório; sem ela, marca com pendência e bloqueia o check-in até a creatinina ou a liberação médica. Ver ADR-226.
 - **Alergia a látex na agenda:** o alérgico é o primeiro da sala no dia e a sala fica reservada antes dele; com precaução de contato, só em sala de isolamento. Ver ADR-227.
+- **Alergia a contraste:** exame com contraste para alérgico: o bot não marca, a recepção marca com pendência e o check-in espera a pré-medicação ou a dispensa médica. Ver ADR-228.
+- **Segurança na ressonância:** questionário de segurança na marcação (bot, portal ou recepção); item de risco vai ao radiologista; check-in só liberado ou aprovado. Ver ADR-229.
+- **Gestação e radiação:** exame com radiação ou contraste para paciente de 12 a 50 anos pede a confirmação de gestação no check-in; gestante só com liberação médica. Ver ADR-230.
+- **Peso máximo do equipamento:** limite de peso por equipamento; a busca não o oferece a quem pesa mais e a marcação recusa. Ver ADR-231.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

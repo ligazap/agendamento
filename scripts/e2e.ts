@@ -8252,6 +8252,7 @@ async function main() {
     await secaoLote23(q1);
     await secaoLote24(q1);
     await secaoLote25(q1);
+    await secaoLote26(q1);
   }
 
 
@@ -13483,4 +13484,141 @@ async function secaoLote25(q1: (sql: string, params?: unknown[]) => Promise<any[
   const rls = await linhasOutroTenant(['fasting_cutoffs', 'contrast_renal_settings', 'contrast_renal_checks']);
   check('auditoria (jejum, função renal) e isolamento (RLS)', ['fasting_cutoff:criacao', 'fasting_cutoff:desativacao', 'contrast_renal_setting:criacao',
     'contrast_renal_setting:desativacao', 'contrast_renal_check:reavaliacao', 'contrast_renal_check:liberacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+async function secaoLote26(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number, extra: Record<string, unknown> = {}) => {
+    const np = { ...newPatient(i), ...extra };
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote26 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string, k: Parameters<typeof call>[0] = 'recepcao') => ((await avail(k as any, { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string, k: Parameters<typeof call>[0] = 'recepcao', telefone?: string) => {
+    const tok = (await busca(codigo, dia, k === 'bot' ? undefined : pid, k))[0]?.slot_token;
+    const r = await call(k, 'POST', '/api/v1/appointments', { slot_token: tok, paciente: k === 'bot' ? { telefone } : { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const D1 = weekday(195, [1]), D2 = weekday(200, [2]), D3 = weekday(205, [3]);
+
+  // ---------------------------------------------------------------- alergia a contraste (ADR-228)
+  section('98zzzzzzzzj. Alergia a contraste: bot recusa, recepção marca com pendência, check-in só com pré-medicação ou dispensa');
+  const [A1, A2, A3] = await Promise.all([6220, 6221, 6222].map((i) => pac(i)));
+  for (const x of [A1, A2]) await call('recepcao', 'POST', '/api/v1/records/allergies', { prontuario: x.prontuario, substancia: 'Contraste iodado', categoria: 'contraste', reacao: 'Urticária', gravidade: 'moderada' });
+  const BA2 = await marca('41001095-TC', D1, A2.id, 'bot', A2.telefone);
+  const MA1 = await marca('41001095-TC', D1, A1.id);
+  const MA2 = await marca('41001095-TC', D1, A2.id);
+  const MA3 = await marca('41001095-TC', D1, A3.id);
+  check('bot com alergia a contraste → 422; recepção marca com aviso; sem alergia, sem pendência', BA2.codigo === 'ALERGIA_CONTRASTE' && MA1.status === 201
+    && JSON.stringify(MA1.body).includes('Alergia a contraste (Contraste iodado') && MA3.status === 201 && !JSON.stringify(MA3.body).includes('Alergia a contraste'), { BA2: BA2.codigo, MA1: MA1.body?.avisos });
+  const PA = await call('recepcao', 'GET', '/api/v1/contrast-allergy-premeds');
+  const pa1 = PA.body?.itens?.find((x: any) => x.agendamento.id === MA1.id), pa2 = PA.body?.itens?.find((x: any) => x.agendamento.id === MA2.id);
+  check('painel: pendentes por padrão, com a alergia', PA.status === 200 && pa1?.situacao === 'pendente' && !!pa2 && PA.body.resumo?.pendentes >= 2
+    && !PA.body.itens.some((x: any) => x.agendamento.id === MA3.id), PA.body?.resumo);
+  check('check-in com a pendência → 422', cod(await ci(MA1.id)) === 'ALERGIA_CONTRASTE_PENDENTE');
+  const PM = await call('recepcao', 'POST', `/api/v1/contrast-allergy-premeds/${pa1?.id}/premedicate`, { medico: 'Dra. Ana Souza CRM 12345', esquema: 'Prednisona 50 mg 13 h, 7 h e 1 h antes; difenidramina 50 mg 1 h antes' });
+  check('pré-medicação registrada; de novo → 422; check-in liberado', PM.body?.situacao === 'premedicado'
+    && cod(await call('recepcao', 'POST', `/api/v1/contrast-allergy-premeds/${pa1?.id}/premedicate`, { medico: 'Dra. Ana Souza', esquema: 'Outro esquema qualquer' })) === 'PENDENCIA_RESOLVIDA'
+    && (await ci(MA1.id)).body?.status === 'em_atendimento', PM.body);
+  const disp = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/contrast-allergy-premeds/${pa2?.id}/waive`, { medico: 'Dra. Ana Souza CRM 12345', motivo: 'Reação antiga e leve; risco avaliado com o paciente' });
+  const DS = await disp('admin');
+  check('dispensa: recepção → 403; admin dispensa; check-in liberado', (await disp('recepcao')).status === 403 && DS.body?.situacao === 'dispensado'
+    && (await ci(MA2.id)).body?.status === 'em_atendimento', DS.body);
+  const travaA = await tentarAlterar([`UPDATE contrast_allergy_premeds SET status = 'pendente', resolved_at = NULL WHERE id = '${pa1?.id}'`]);
+  check('o banco trava a pendência resolvida', travaA.every((x) => x !== 'alterou'), travaA);
+
+  // ---------------------------------------------------------------- segurança na ressonância (ADR-229)
+  section('98zzzzzzzzk. Ressonância: questionário de segurança na marcação, risco para o radiologista, check-in só liberado');
+  const [R1, R2, R3] = await Promise.all([6223, 6224, 6225].map((i) => pac(i)));
+  const GADO = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'CTR-GADO15')?.id;
+  await call('farmacia', 'POST', `/api/v1/inventory/${GADO}/entries`, { quantidade: 10, lote: 'GD-LOTE26', validade: weekday(400) });   // cada RM reserva um frasco
+  const MR1 = await marca('41101227-RM', D2, R1.id);
+  const MR2 = await marca('41101227-RM', D2, R2.id);
+  const MR3 = await marca('41101227-RM', D3, R3.id);
+  check('RM marcada com o aviso do questionário; check-in sem ele → 422', MR1.status === 201 && JSON.stringify(MR1.body).includes('questionário de segurança')
+    && cod(await ci(MR1.id)) === 'RM_TRIAGEM_PENDENTE', MR1.body?.avisos ?? MR1.codigo);
+  const nao = { marcapasso: false, neuroestimulador: false, implante_coclear: false, clipe_aneurisma: false, metal_no_corpo: false, bomba_implantada: false, protese_recente: false };
+  const resp = (k: Parameters<typeof call>[0], id: string, b: Record<string, unknown>) => call(k, 'POST', `/api/v1/appointments/${id}/mri-screening`, b);
+  const outroTel = await resp('bot', MR1.id, { telefone: R2.telefone, respostas: nao });
+  const BR1 = await resp('bot', MR1.id, { telefone: R1.telefone, respostas: { ...nao, claustrofobia: true } });
+  check('bot: telefone de outro → recusado; do titular, sem risco → liberado; check-in liberado', outroTel.status >= 400 && BR1.body?.situacao === 'liberado'
+    && BR1.body.claustrofobia === true && /Obrigado/.test(BR1.body.mensagem_whatsapp) && (await ci(MR1.id)).body?.status === 'em_atendimento', { outroTel: outroTel.status, BR1: BR1.body });
+  const RR2 = await resp('recepcao', MR2.id, { respostas: { ...nao, marcapasso: true }, observacao: 'Marcapasso desde 2019' });
+  check('marcapasso: risco; check-in → 422 aguardando o radiologista', RR2.body?.situacao === 'risco' && RR2.body.riscos?.length === 1
+    && cod(await ci(MR2.id)) === 'RM_AGUARDA_RADIOLOGISTA', RR2.body);
+  const rev = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/mri-screenings/${RR2.body?.id}/review`, { decisao: 'contraindicado', radiologista: 'Dr. Paulo Lima CRM 54321', motivo: 'Marcapasso não condicional para RM' });
+  const RV = await rev('admin');
+  check('radiologista: recepção → 403; contraindicado; check-in → 422; resposta depois → 409', (await rev('recepcao')).status === 403 && RV.body?.situacao === 'contraindicado'
+    && cod(await ci(MR2.id)) === 'RM_CONTRAINDICADA' && cod(await resp('recepcao', MR2.id, { respostas: nao })) === 'TRIAGEM_DECIDIDA', RV.body);
+  const semRisco = await call('admin', 'POST', `/api/v1/mri-screenings/${BR1.body?.id}/review`, { decisao: 'aprovado', radiologista: 'Dr. Paulo Lima', motivo: 'Sem risco algum' });
+  check('revisão sem risco → 422; exame que não é RM → 422', cod(semRisco) === 'TRIAGEM_SEM_RISCO' && cod(await resp('recepcao', MA3.id, { respostas: nao })) === 'TRIAGEM_NAO_EXIGIDA', semRisco.body);
+  await resp('recepcao', MR3.id, { respostas: nao });
+  const novo = (await busca('41101227-RM', D3, R3.id)).find((x: any) => Date.parse(x.inicio) > Date.parse(MR3.body?.inicio));
+  const RM3 = await call('recepcao', 'PATCH', `/api/v1/appointments/${MR3.id}/reschedule`, { slot_token: novo?.slot_token, motivo: 'Paciente pediu outro horário' }, idem());
+  const novoId = RM3.body?.novo_agendamento?.id;
+  const t3 = (await q1(`SELECT status FROM mri_safety_screenings WHERE appointment_id = $1`, [novoId]))[0];
+  check('remarcada: as respostas seguem para o novo horário', RM3.status === 200 && t3?.status === 'liberado', { MR3: MR3.body, RM3: RM3.body, t3 });
+  const PR = await call('recepcao', 'GET', '/api/v1/mri-screenings');
+  check('painel: abertas por padrão (pendente e risco)', PR.status === 200 && PR.body?.itens?.every((x: any) => ['pendente', 'risco'].includes(x.situacao)), PR.body?.resumo);
+  const travaR = await tentarAlterar([`UPDATE mri_safety_screenings SET status = 'liberado' WHERE id = '${RR2.body?.id}'`]);
+  check('o banco trava a decisão do radiologista', travaR.every((x) => /definitiva/.test(x)), travaR);
+
+  // ---------------------------------------------------------------- gestação e radiação (ADR-230)
+  section('98zzzzzzzzl. Gestação e radiação: confirmação no check-in, gestante só com liberação médica, fora do escopo');
+  const [G1, G2, G3] = await Promise.all([6226, 6227, 6228].map((i) => pac(i, { data_nascimento: '1995-05-10' })));
+  await call('recepcao', 'POST', '/api/v1/patients/sex', { paciente: { id: G3.id }, sexo: 'M' });
+  const MG1 = await marca('41001095-TC', D1, G1.id);
+  const MG2 = await marca('41001095-TC', D1, G2.id);
+  const MG3 = await marca('41001095-TC', D1, G3.id);
+  check('TC para paciente de 31 anos: aviso; masculino: sem aviso; check-in sem confirmação → 422', JSON.stringify(MG1.body).includes('confirme se a paciente está gestante')
+    && !JSON.stringify(MG3.body).includes('gestante') && cod(await ci(MG1.id)) === 'GESTACAO_NAO_CONFIRMADA', MG1.body?.avisos ?? MG1.codigo);
+  const reg = (id: string, resultado: string) => call('recepcao', 'POST', `/api/v1/appointments/${id}/pregnancy-check`, { resultado });
+  const RG1 = await reg(MG1.id, 'beta_hcg_negativo');
+  check('beta-hCG negativo: registrado; de novo → 409; check-in liberado', RG1.status === 201 && cod(await reg(MG1.id, 'nao_gestante')) === 'GESTACAO_JA_REGISTRADA'
+    && (await ci(MG1.id)).body?.status === 'em_atendimento', RG1.body);
+  const RG2 = await reg(MG2.id, 'gestante');
+  check('gestante: check-in → 422; masculino → 422 não se aplica', RG2.body?.libera_checkin === false && cod(await ci(MG2.id)) === 'GESTANTE_RADIACAO'
+    && cod(await reg(MG3.id, 'nao_gestante')) === 'GESTACAO_NAO_SE_APLICA', RG2.body);
+  const libG = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/pregnancy-checks/${RG2.body?.id}/release`, { medico: 'Dra. Ana Souza CRM 12345', motivo: 'Estadiamento oncológico inadiável; proteção abdominal' });
+  const LG = await libG('admin');
+  check('liberação médica: recepção → 403; admin libera; de novo → 422; check-in liberado', (await libG('recepcao')).status === 403 && LG.body?.liberado === true
+    && cod(await libG('admin')) === 'LIBERACAO_INVALIDA' && (await ci(MG2.id)).body?.status === 'em_atendimento', LG.body);
+  const PG = await call('recepcao', 'GET', `/api/v1/pregnancy-checks?data=${D1}`);
+  const sit = (id: string) => PG.body?.itens?.find((x: any) => x.id === id)?.situacao;
+  check('painel do dia: liberadas e fora do escopo', PG.status === 200 && sit(MG1.id) === 'liberada' && sit(MG2.id) === 'liberada' && !sit(MG3.id) && !sit(MA1.id), PG.body?.resumo);
+  const travaG = await tentarAlterar([`UPDATE pregnancy_checks SET result = 'nao_gestante' WHERE id = '${RG2.body?.id}'`]);
+  check('o banco trava o registro', travaG.every((x) => x !== 'alterou'), travaG);
+
+  // ---------------------------------------------------------------- peso máximo do equipamento (ADR-231)
+  section('98zzzzzzzzm. Peso máximo do equipamento: limite por equipamento, busca sem o equipamento, marcação acima → 422');
+  const TOMO = '41000000-0000-4000-8000-000000000002';
+  const lim = (k: Parameters<typeof call>[0], v: number | null) => call(k, 'POST', `/api/v1/equipment-weight-limits/${TOMO}`, { peso_max_kg: v });
+  const LM = await lim('admin', 150);
+  check('limite: recepção → 403; admin define 150 kg; lista', (await lim('recepcao', 150)).status === 403 && LM.body?.peso_max_kg === 150
+    && (await call('recepcao', 'GET', '/api/v1/equipment-weight-limits')).body?.itens?.find((e: any) => e.id === TOMO)?.peso_max_kg === 150, LM.body);
+  const [P1, P2, P3] = await Promise.all([6229, 6230, 6231].map((i) => pac(i)));
+  const W1 = await call('recepcao', 'POST', `/api/v1/patients/${P1.id}/weight`, { peso_kg: 180 });
+  await call('recepcao', 'POST', `/api/v1/patients/${P3.id}/weight`, { peso_kg: 82 });
+  check('peso registrado e lido', W1.body?.peso?.peso_kg === 180 && (await call('recepcao', 'GET', `/api/v1/patients/${P1.id}/weight`)).body?.peso?.fonte === 'informado', W1.body);
+  const b1 = await busca('41001095-TC', D3, P1.id), b3 = await busca('41001095-TC', D3, P3.id);
+  check('a busca não oferece o tomógrafo a quem pesa mais que o limite', b1.length === 0 && b3.length > 0, { b1: b1.length, b3: b3.length });
+  const tok = b3[0]?.slot_token;
+  const MP1 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: P1.id }, aceita_particular: true }, idem());
+  const MP2 = await marca('41001095-TC', D3, P2.id);
+  const MP3 = await marca('41001095-TC', D3, P3.id);
+  check('acima do limite → 422; sem peso: aviso; abaixo: marcado', cod(MP1) === 'PESO_ACIMA_DO_EQUIPAMENTO' && MP1.body?.erro?.detalhes?.limite_kg === 150
+    && MP2.status === 201 && JSON.stringify(MP2.body).includes('suporta até 150 kg') && MP3.status === 201, { MP1: MP1.body, MP2: MP2.body?.avisos });
+  await lim('admin', null);
+  check('sem limite: a busca volta a oferecer o tomógrafo', (await busca('41001095-TC', D3, P1.id)).length > 0);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`,
+    [[A1, A2, A3, R1, R2, R3, G1, G2, G3, P1, P2, P3].map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 26' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('contrast_allergy_premed','mri_safety_screening','pregnancy_check','equipment','patient')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['contrast_allergy_premeds', 'mri_safety_screenings', 'pregnancy_checks']);
+  check('auditoria (contraste, ressonância, gestação, peso) e isolamento (RLS)', ['contrast_allergy_premed:premedicacao', 'contrast_allergy_premed:dispensa',
+    'mri_safety_screening:resposta', 'mri_safety_screening:revisao', 'pregnancy_check:registro', 'pregnancy_check:liberacao', 'equipment:limite_peso', 'patient:peso']
+    .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

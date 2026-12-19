@@ -169,6 +169,10 @@ import * as pcs from '../services/precaucaoSala.js';
 import * as jjh from '../services/jejumHorario.js';
 import * as crn from '../services/contrasteRenal.js';
 import * as ltx from '../services/latexSala.js';
+import * as acx from '../services/alergiaContraste.js';
+import * as srm from '../services/segurancaRm.js';
+import * as gst from '../services/gestacaoRadiacao.js';
+import * as peq from '../services/pesoEquipamento.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4270,6 +4274,73 @@ api.post('/contrast-renal-checks/:id/release', allow('admin'), h(async (req, res
 api.get('/latex-appointments', allow(...STAFF), h(async (req, res) => {
   const q = ltx.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => ltx.painel(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- alergia a contraste (ADR-228)
+api.get('/contrast-allergy-premeds', allow(...STAFF), h(async (req, res) => {
+  const q = acx.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => acx.painel(db, q)));
+}));
+api.post('/contrast-allergy-premeds/:id/premedicate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = acx.premedSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acx.premedicar(db, req.ctx, id, b)));
+}));
+api.post('/contrast-allergy-premeds/:id/waive', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = acx.dispensaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acx.dispensar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- segurança na ressonância (ADR-229)
+api.get('/mri-screenings', allow(...STAFF), h(async (req, res) => {
+  const q = srm.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => srm.painel(db, q)));
+}));
+api.post('/appointments/:id/mri-screening', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = srm.respostaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => srm.responder(db, req.ctx, id, b)));
+}));
+api.post('/mri-screenings/:id/review', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = srm.revisaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => srm.revisar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- gestação e radiação (ADR-230)
+api.get('/pregnancy-checks', allow(...STAFF), h(async (req, res) => {
+  const q = gst.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => gst.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/pregnancy-check', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gst.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gst.registrar(db, req.ctx, id, b)));
+}));
+api.post('/pregnancy-checks/:id/release', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gst.liberarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => gst.liberar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- peso máximo do equipamento (ADR-231)
+api.get('/equipment-weight-limits', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => peq.equipamentos(db)));
+}));
+api.post('/equipment-weight-limits/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = peq.limiteSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => peq.definirLimite(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/weight', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json({ paciente_id: id, peso: await tx(req, (db) => peq.pesoDo(db, id)) });
+}));
+api.post('/patients/:id/weight', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = peq.pesoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => peq.registrarPeso(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
