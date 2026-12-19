@@ -168,6 +168,9 @@
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
           <button data-tab="valorcritico">Consulta por valor crítico</button>
+          <button data-tab="jejumhora">Hora-limite do jejum</button>
+          <button data-tab="contrasterenal">Função renal e contraste</button>
+          <button data-tab="latexsala">Látex na agenda</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -2968,6 +2971,37 @@
         <div id="wiList"></div>
         <h3 class="mn-h">Salas de isolamento</h3>
         <div id="wiSalas"></div>
+      </section>
+      <section id="tab-jejumhora" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wjRefresh">Atualizar</button>
+          <button id="wjNova">Nova hora-limite</button>
+        </div>
+        <p class="muted small">Exame com preparo de jejum só começa até a hora-limite (hora local), para o paciente não ficar em jejum prolongado. A regra do preparo vence a geral (todos os preparos com jejum). A busca de horários e a marcação seguem a regra, inclusive no encaixe.</p>
+        <div id="wjList"></div>
+        <h3 class="mn-h">Preparos com jejum</h3>
+        <div id="wjPreps"></div>
+      </section>
+      <section id="tab-contrasterenal" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wrSit"><option value="pendente">Pendentes</option><option value="apto">Aptos</option><option value="liberado">Liberados pelo médico</option><option value="todas">Todas</option></select>
+          <button id="wrRefresh">Atualizar</button>
+          <button id="wrConfig">Configurar</button>
+        </div>
+        <p class="muted small">Exames com contraste (preparo com contraste): na marcação, a filtração estimada (CKD-EPI 2021) com a última creatinina liberada no Laboratório. Sem creatinina no prazo, sem data de nascimento ou abaixo do corte, o exame é marcado com pendência e o check-in fica bloqueado até a creatinina válida ou a liberação médica. O bot e o portal não marcam abaixo do corte. Os números devem ser validados pela equipe clínica.</p>
+        <div id="wrResumo" class="ld-resumo"></div>
+        <div id="wrList"></div>
+        <h3 class="mn-h">Configuração</h3>
+        <div id="wrConfigs"></div>
+      </section>
+      <section id="tab-latexsala" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wlData">
+          <button id="wlRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Pacientes com alergia a látex ativa no prontuário. Em consultório, sala de exame e sala cirúrgica, o alérgico é o primeiro atendimento da sala no dia, e antes dele a sala não recebe outro paciente. Com precaução de contato ao mesmo tempo, só numa sala de isolamento (aba Precaução na agenda).</p>
+        <div id="wlResumo" class="ld-resumo"></div>
+        <div id="wlList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

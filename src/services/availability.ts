@@ -11,7 +11,7 @@ import { findPatients } from './patients.js';
 import * as cotas from './cotas.js';
 import * as preferencias from './preferencias.js';
 import * as reservas from './reservas.js';
-import * as precaucaoSala from './precaucaoSala.js';
+import * as filtroBusca from './filtroBusca.js';
 import * as retorno from './retorno.js';
 import * as faltas from './politicaFaltas.js';
 import * as preReq from './preRequisitos.js';
@@ -128,8 +128,8 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
      dur, leadHours, a.periodo ?? null, a.patientId ?? null, p.postop_bed_kind, p.postop_days, p.exam_modality,
      a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? []]);
   // Reserva temporária de vaga (ADR-155): o horário reservado não é oferecido.
-  // Precaução de contato (ADR-217): some o horário que a regra da sala (ADR-215) recusaria na marcação.
-  return precaucaoSala.filtrar(db, ctx, a.patientId ?? null, await reservas.filtrar(db, p.appointment_type, rows));
+  // Precaução (ADR-217), látex (ADR-227) e jejum (ADR-225): as mesmas regras da marcação, numa consulta só.
+  return filtroBusca.filtrar(db, ctx, { patientId: a.patientId ?? null, preparoId: p.preparo_id }, await reservas.filtrar(db, p.appointment_type, rows));
 }
 
 export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any; debito?: debito.Avaliacao } = {}) {

@@ -8251,6 +8251,7 @@ async function main() {
     await secaoLote22(q1);
     await secaoLote23(q1);
     await secaoLote24(q1);
+    await secaoLote25(q1);
   }
 
 
@@ -13347,4 +13348,139 @@ async function secaoLote24(q1: (sql: string, params?: unknown[]) => Promise<any[
     && !JSON.stringify(resumo.body).includes('Paciente Lote24'), resumo.body?.prestadores?.map((p: any) => [p.profissional?.nome, p.totais]));
   check('dia inválido → 400; bot não vê a agenda do dia → 403',
     (await dia({ dia: '16/12/2026' })).status === 400 && (await dia({ dia: D }, 'bot')).status === 403);
+}
+
+async function secaoLote25(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote24 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string, k: Parameters<typeof call>[0] = 'recepcao') => ((await avail(k as any, { tipo: codigo.endsWith('ONC1') ? 'consulta' : 'exame',
+    procedimento_codigo: codigo, ...(codigo.endsWith('ONC1') ? { profissional_id: ANA } : {}), data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40,
+    ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, inicio: r.body?.inicio as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const hora = (s: any) => String(s.inicio_local).slice(-5);
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+
+  // ---------------------------------------------------------------- hora-limite do jejum (ADR-225)
+  section('98zzzzzzzzg. Hora-limite do jejum: regra por preparo, busca só até a hora, marcação depois → 422, regra só desativada');
+  const PUS = (await q1(`SELECT id FROM preparos WHERE code = 'PREP_US_ABD' AND tenant_id = '10000000-0000-4000-8000-000000000001'`))[0]?.id;
+  const PMA = (await q1(`SELECT id FROM preparos WHERE code = 'PREP_MAMO' AND tenant_id = '10000000-0000-4000-8000-000000000001'`))[0]?.id;
+  const DJ = weekday(152, [2]);
+  const antes = await busca('40901122-US', DJ);
+  const tarde = antes.find((x: any) => hora(x) > '09:00');
+  const RJ = await call('admin', 'POST', '/api/v1/fasting-cutoffs', { preparo_id: PUS, hora_limite: '09:00', motivo: 'Jejum de 8 h: só de manhã cedo' });
+  check('hora-limite: recepção → 403; criada; repetida → 409; preparo sem jejum → 422', (await call('recepcao', 'POST', '/api/v1/fasting-cutoffs', { hora_limite: '09:00' })).status === 403
+    && RJ.status === 201 && (await call('admin', 'POST', '/api/v1/fasting-cutoffs', { preparo_id: PUS, hora_limite: '10:00' })).body?.erro?.codigo === 'REGRA_EXISTENTE'
+    && (await call('admin', 'POST', '/api/v1/fasting-cutoffs', { preparo_id: PMA, hora_limite: '10:00' })).body?.erro?.codigo === 'PREPARO_SEM_JEJUM', RJ.body);
+  const depois = await busca('40901122-US', DJ);
+  check('a busca só traz horários até a hora-limite', !!tarde && depois.length > 0 && depois.every((x: any) => hora(x) <= '09:00'), depois.map(hora));
+  const [J1, J2] = await Promise.all([6210, 6211].map((i) => pac(i)));
+  const MJ1 = await marcaTok(tarde?.slot_token, J1.id);
+  const MJ2 = await marcaTok(depois[0]?.slot_token, J2.id);
+  check('marcar depois da hora-limite → 422; até a hora → marcado', MJ1.codigo === 'JEJUM_FORA_DO_HORARIO' && MJ2.status === 201, { MJ1, MJ2 });
+  const LJ = await call('recepcao', 'GET', '/api/v1/fasting-cutoffs');
+  check('lista: regra ativa e preparos com jejum', LJ.body?.itens?.some((f: any) => f.id === RJ.body?.id && f.ativa && f.hora_limite === '09:00')
+    && LJ.body?.preparos?.some((x: any) => x.id === PUS), LJ.body);
+  const travaJ = await tentarAlterar([`UPDATE fasting_cutoffs SET latest_start = '12:00' WHERE id = '${RJ.body?.id}'`]);
+  check('o banco trava a hora-limite', travaJ.every((x) => /só pode ser desativada/.test(x)), travaJ);
+  const DJx = await call('admin', 'POST', `/api/v1/fasting-cutoffs/${RJ.body?.id}/deactivate`, {});
+  check('desativada: a busca volta a mostrar a grade inteira', DJx.body?.ativa === false && (await busca('40901122-US', DJ)).some((x: any) => hora(x) > '09:00'), DJx.body);
+
+  // ---------------------------------------------------------------- função renal antes do contraste (ADR-226)
+  section('98zzzzzzzzh. Função renal antes do contraste: pendência sem creatinina, check-in bloqueado, filtração, bot, liberação médica');
+  const DC = weekday(12, [3]);   // perto: a creatinina vale até 30 dias antes do exame
+  const CF = await call('admin', 'POST', '/api/v1/contrast-renal-settings', { tfg_minima: 30, validade_dias: 30 });
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await call('recepcao', 'POST', '/api/v1/contrast-renal-settings', { tfg_minima: 30, validade_dias: 30 })).status === 403
+    && CF.status === 201 && (await call('admin', 'POST', '/api/v1/contrast-renal-settings', { tfg_minima: 45, validade_dias: 30 })).body?.erro?.codigo === 'REGRA_EXISTENTE', CF.body);
+  const [C1, C2, C3] = await Promise.all([6212, 6213, 6214].map((i) => pac(i)));
+  const tc = await busca('41001095-TC', DC);
+  const MC1 = await marcaTok(tc[0]?.slot_token, C1.id);
+  const chk = async (apId: string) => (await call('recepcao', 'GET', '/api/v1/contrast-renal-checks?situacao=todas')).body?.itens?.find((x: any) => x.agendamento.id === apId);
+  const k1 = await chk(MC1.id);
+  check('sem creatinina: marcado com pendência e aviso', MC1.status === 201 && k1?.situacao === 'pendente' && k1.motivo === 'sem_creatinina'
+    && JSON.stringify(MC1.body).includes('Função renal para o contraste pendente'), { MC1: MC1.body?.avisos ?? MC1.codigo, k1 });
+  check('check-in com a pendência → 422', (await ci(MC1.id)).body?.erro?.codigo === 'CONTRASTE_PENDENTE');
+  const creat = async (pr: string, v: number) => {
+    const o = await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: pr, solicitante_id: ANA, exames: ['CREATININA'], prioridade: 'rotina' });
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/collect`, {});
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/results`, { valores: { CREAT: v } });
+    return (await call('farmacia', 'POST', `/api/v1/lab/orders/${o.body?.id}/release`, {})).body?.situacao;
+  };
+  const L1 = await creat(C1.prontuario, 0.9);
+  const RE1 = await call('recepcao', 'POST', `/api/v1/contrast-renal-checks/${k1?.id}/recheck`, {});
+  check('creatinina 0,9 liberada: conferida de novo, apta; check-in liberado', L1 === 'liberado' && RE1.body?.situacao === 'apto' && RE1.body.tfg > 60
+    && (await ci(MC1.id)).body?.status === 'em_atendimento', { L1, re: RE1.body });
+  await creat(C2.prontuario, 3.5);
+  const MC2 = await marcaTok(tc[2]?.slot_token, C2.id);
+  const k2 = await chk(MC2.id);
+  check('creatinina 3,5: filtração abaixo de 30, marcado com pendência', MC2.status === 201 && k2?.situacao === 'pendente' && k2.motivo === 'tfg_baixa' && k2.tfg < 30, k2);
+  const tcBot = await busca('41001095-TC', DC, undefined, 'bot');
+  const BC2 = await call('bot', 'POST', '/api/v1/appointments', { slot_token: tcBot[4]?.slot_token, paciente: { telefone: C2.telefone }, aceita_particular: true }, idem());
+  check('bot com a filtração abaixo do corte → 422', BC2.body?.erro?.codigo === 'CONTRASTE_TFG_BAIXA', BC2.body);
+  const lib = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/contrast-renal-checks/${k2?.id}/release`, { medico: 'Dra. Ana Souza CRM 12345', motivo: 'Hidratação venosa prescrita; benefício do exame avaliado' });
+  const LB2 = await lib('admin');
+  check('liberação médica: recepção → 403; admin libera; de novo → 422', (await lib('recepcao')).status === 403 && LB2.body?.situacao === 'liberado'
+    && (await lib('admin')).body?.erro?.codigo === 'CHECAGEM_NAO_PENDENTE' && (await ci(MC2.id)).body?.status === 'em_atendimento', LB2.body);
+  const PN = await call('recepcao', 'GET', '/api/v1/contrast-renal-checks');
+  check('painel: pendentes por padrão, com o motivo', PN.status === 200 && PN.body?.situacao === 'pendente' && PN.body.itens.every((x: any) => x.situacao === 'pendente')
+    && typeof PN.body.resumo?.pendentes === 'number', PN.body?.resumo);
+  const travaC = await tentarAlterar([`UPDATE contrast_renal_checks SET status = 'pendente', released_at = NULL WHERE id = '${k2?.id}'`,
+    `UPDATE contrast_renal_settings SET min_egfr = 15 WHERE id = '${CF.body?.id}'`]);
+  check('o banco trava a liberação médica e a configuração', /definitiva/.test(travaC[0] ?? '') && /só pode ser desativada/.test(travaC[1] ?? ''), travaC);
+  await call('admin', 'POST', `/api/v1/contrast-renal-settings/${CF.body?.id}/deactivate`, {});
+  const MC3 = await marcaTok((await busca('41001095-TC', DC))[0]?.slot_token, C3.id);
+  check('configuração desativada: a regra não vale', MC3.status === 201 && !(await chk(MC3.id)), MC3);
+
+  // ---------------------------------------------------------------- alergia a látex na agenda (ADR-227)
+  section('98zzzzzzzzi. Látex na agenda: alérgico no primeiro horário, sala reservada antes dele, com precaução só em sala de isolamento');
+  const [X1, X2, X3, X4] = await Promise.all([6215, 6216, 6217, 6218].map((i) => pac(i)));
+  for (const x of [X1, X3, X4]) await call('recepcao', 'POST', '/api/v1/records/allergies', { prontuario: x.prontuario, substancia: 'Látex', categoria: 'latex', reacao: 'Urticária e broncoespasmo', gravidade: 'grave' });
+  const PC3 = await call('recepcao', 'POST', '/api/v1/ccih/precautions', { prontuario: X3.prontuario, tipo: 'contato', motivo: 'KPC em swab retal' });
+  const DL = weekday(180, [4]);
+  const S: any[] = [];
+  for (const x of await busca('10101012-ONC1', DL)) if (S.length < 4 && (!S.length || Date.parse(x.inicio) >= Date.parse(S[S.length - 1].fim))) S.push(x);
+  const sala = S[0]?.local?.sala;
+  check('4 horários livres na mesma sala', S.length === 4 && S.every((x: any) => x.local?.sala === sala), S.map(hora));
+  const ML1 = await marcaTok(S[2].slot_token, X1.id);
+  const naSala = (l: any[]) => l.filter((x: any) => x.local?.sala === sala);
+  const outro = naSala(await busca('10101012-ONC1', DL, X2.id));
+  check('alérgico marcado; para outro paciente, a busca só traz horários depois dele', ML1.status === 201 && outro.length > 0
+    && outro.every((x: any) => Date.parse(x.inicio) > Date.parse(ML1.inicio)), outro.map(hora));
+  const MX2a = await marcaTok(S[0].slot_token, X2.id);
+  const MX2 = await marcaTok(S[3].slot_token, X2.id);
+  check('outro paciente antes do alérgico → 409; depois → marcado', MX2a.codigo === 'SALA_RESERVADA_LATEX' && MX2.status === 201, { MX2a, MX2 });
+  const MX4 = await marcaTok(S[3].slot_token, X4.id);
+  const comLatex = naSala(await busca('10101012-ONC1', DL, X4.id));
+  check('outro alérgico depois de um atendimento na sala → 422 (ou ocupado); a busca não oferece nada nesta sala', ['LATEX_EXIGE_PRIMEIRO_HORARIO', 'SALA_RESERVADA_LATEX', 'SLOT_INDISPONIVEL', 'PACIENTE_COM_CONFLITO'].includes(MX4.codigo ?? '')
+    && comLatex.length === 0, { MX4, comLatex: comLatex.map(hora) });
+  const PL = await call('recepcao', 'GET', `/api/v1/latex-appointments?data=${DL}`);
+  const pl = PL.body?.itens?.find((x: any) => x.id === ML1.id);
+  check('painel do dia: alérgico no primeiro horário da sala', PL.status === 200 && pl?.situacao === 'primeiro_horario' && /Látex/.test(pl.alergia) && PL.body.resumo?.total >= 1, pl);
+  const DL2 = weekday(187, [4]);
+  const semIso = naSala(await busca('10101012-ONC1', DL2, X3.id));
+  const tok3 = (await busca('10101012-ONC1', DL2))[0];
+  const MX3a = await marcaTok(tok3?.slot_token, X3.id);
+  check('látex e precaução fora do isolamento: busca vazia na sala; marcação → 422', PC3.status === 201 && semIso.length === 0 && MX3a.codigo === 'LATEX_PRECAUCAO_EXIGE_ISOLAMENTO', { semIso: semIso.map(hora), MX3a });
+  const salaId = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [ML1.id]))[0]?.room_id;
+  const IS = await call('admin', 'POST', '/api/v1/isolation-rooms', { sala_id: salaId });
+  const iso = naSala(await busca('10101012-ONC1', DL2, X3.id));
+  const MX3 = await marcaTok(iso[0]?.slot_token, X3.id);
+  check('em sala de isolamento: marcado no primeiro horário do dia', IS.status === 201 && iso.length > 0 && MX3.status === 201 && hora(iso[0]) === hora(tok3), { iso: iso.map(hora), MX3 });
+  await call('admin', 'POST', `/api/v1/isolation-rooms/${IS.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/ccih/precautions/${PC3.body?.id}/end`, { motivo: 'Fim do teste do lote 24' });
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`,
+    [[J1.id, J2.id, C1.id, C2.id, C3.id, X1.id, X2.id, X3.id, X4.id]])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 24' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('fasting_cutoff','contrast_renal_setting','contrast_renal_check')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['fasting_cutoffs', 'contrast_renal_settings', 'contrast_renal_checks']);
+  check('auditoria (jejum, função renal) e isolamento (RLS)', ['fasting_cutoff:criacao', 'fasting_cutoff:desativacao', 'contrast_renal_setting:criacao',
+    'contrast_renal_setting:desativacao', 'contrast_renal_check:reavaliacao', 'contrast_renal_check:liberacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
