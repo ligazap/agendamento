@@ -175,6 +175,10 @@
           <button data-tab="segurancarm">Segurança na ressonância</button>
           <button data-tab="gestacaorad">Gestação e radiação</button>
           <button data-tab="pesoequip">Peso máximo do equipamento</button>
+          <button data-tab="jejumdiabetico">Diabético no jejum</button>
+          <button data-tab="anticoagulante">Anticoagulante no procedimento</button>
+          <button data-tab="radiacaoacum">Radiação acumulada</button>
+          <button data-tab="salaespera">Lotação da sala de espera</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3041,6 +3045,52 @@
         </div>
         <p class="muted small">Limite de peso da mesa de cada equipamento. A busca não oferece o equipamento abaixo do peso do paciente (o mais recente entre o informado na recepção, a nutrição, a quimioterapia e a enfermagem) e a marcação recusa. Sem limite, nada muda.</p>
         <div id="xpList"></div>
+      </section>
+      <section id="tab-jejumdiabetico" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zdData">
+          <button id="zdRefresh">Atualizar</button>
+          <button id="zdNova">Nova hora-limite</button>
+        </div>
+        <p class="muted small">Paciente com diabetes ativo na lista de problemas (CID E10 a E14) em exame com jejum: o início fica até a hora-limite, para não prolongar o jejum de quem usa insulina ou hipoglicemiante. A busca não oferece horário depois dela e a marcação recusa. Sem hora-limite ativa, a regra não vale.</p>
+        <div id="zdConfig"></div>
+        <div id="zdResumo" class="ld-resumo"></div>
+        <div id="zdList"></div>
+      </section>
+      <section id="tab-anticoagulante" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zkSit"><option value="abertas">Abertas (pendentes e aguardando INR)</option><option value="todas">Todas</option></select>
+          <button id="zkRefresh">Atualizar</button>
+          <button id="zkProcs">Procedimentos com risco de sangramento</button>
+        </div>
+        <p class="muted small">Procedimento com risco de sangramento (biópsia, punção, cirurgia) abre a checagem do anticoagulante na marcação. O check-in exige o registro (não usa, ou usa com a última dose antes do dia e o médico que orientou) e, na varfarina, o INR de até 1,5 liberado nos 7 dias antes. A liberação médica (admin) dispensa as exigências.</p>
+        <div id="zkResumo" class="ld-resumo"></div>
+        <div id="zkList"></div>
+        <div id="zkProcList"></div>
+      </section>
+      <section id="tab-radiacaoacum" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zrSit"><option value="pendente">Pendentes</option><option value="justificado">Justificadas</option><option value="todas">Todas</option></select>
+          <button id="zrRefresh">Atualizar</button>
+          <button id="zrPaciente">Histórico do paciente</button>
+          <button id="zrNova">Novo limite</button>
+        </div>
+        <p class="muted small">Conta as tomografias e os PET-CT do paciente na janela do limite (ex.: 6 em 365 dias), até o dia do exame. Acima dele, o bot e o portal não marcam; a recepção marca com a pendência e o check-in espera a justificativa médica (admin). Sem limite ativo, a regra não vale.</p>
+        <div id="zrConfig"></div>
+        <div id="zrResumo" class="ld-resumo"></div>
+        <div id="zrList"></div>
+        <div id="zrHist"></div>
+      </section>
+      <section id="tab-salaespera" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zsData">
+          <button id="zsRefresh">Atualizar</button>
+          <button id="zsNova">Nova sala de espera</button>
+        </div>
+        <p class="muted small">Cada sala de espera tem lugares, lugares por paciente (ele e o acompanhante) e a faixa de horário. Os agendamentos das salas ligadas a ela ocupam os lugares na faixa do início: a busca não oferece horário que lotaria a espera e a marcação recusa.</p>
+        <div id="zsAreas"></div>
+        <div id="zsResumo" class="ld-resumo"></div>
+        <div id="zsList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

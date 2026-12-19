@@ -46,6 +46,10 @@ import * as jejumHorario from './jejumHorario.js';
 import * as contrasteRenal from './contrasteRenal.js';
 import * as alergiaContraste from './alergiaContraste.js';
 import * as segurancaRm from './segurancaRm.js';
+import * as jejumDiabetico from './jejumDiabetico.js';
+import * as anticoagulante from './anticoagulante.js';
+import * as radiacaoAcum from './radiacaoAcumulada.js';
+import * as salaEspera from './salaEspera.js';
 import * as gestacaoRad from './gestacaoRadiacao.js';
 import * as pesoEquip from './pesoEquipamento.js';
 
@@ -268,6 +272,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   await latexSala.verificar(db, ctx, { patientId: patient.id, roomId: slot.roomId, start: slot.start, ignoreId: opts.ignoreId });
   // Precaução de contato (ADR-215): o paciente em precaução é o último da sala no dia; depois dele, só com a limpeza.
   await precaucaoSala.verificar(db, ctx, { patientId: patient.id, roomId: slot.roomId, start: slot.start, ignoreId: opts.ignoreId });
+  // Lotação da sala de espera (ADR-235): vale também no encaixe.
+  await salaEspera.verificar(db, { roomId: slot.roomId, start: slot.start, ignoreId: opts.ignoreId });
   // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
   if (!isEncaixe) {
     const rec = { tipo: p.appointment_type, professionalId: slot.professionalId, roomId: slot.roomId, equipmentId: slot.equipmentId,
@@ -367,7 +373,11 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   for (const av of [await pesoEquip.verificar(db, { patientId: patient.id, equipmentId: slot.equipmentId }),
     await alergiaContraste.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, preparoId: p.preparo_id }),
     await segurancaRm.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, modalidade: p.exam_modality, origemId: opts.rescheduledFrom }),
-    await gestacaoRad.aviso(db, ctx, ap.id)]) if (av) cov.avisos.push(av);
+    await gestacaoRad.aviso(db, ctx, ap.id),
+    // Diabético no jejum, anticoagulante e radiação acumulada (ADR-232 a 234).
+    await jejumDiabetico.verificar(db, ctx, { patientId: patient.id, preparoId: p.preparo_id, start: slot.start }),
+    await anticoagulante.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, procedureId: p.id }),
+    await radiacaoAcum.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, modalidade: p.exam_modality, start: slot.start })]) if (av) cov.avisos.push(av);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -758,6 +768,8 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     await alergiaContraste.exigirNoCheckin(db, id);
     await segurancaRm.exigirNoCheckin(db, id);
     await gestacaoRad.exigirNoCheckin(db, ctx.timezone, id);
+    await anticoagulante.exigirNoCheckin(db, id);      // ADR-233
+    await radiacaoAcum.exigirNoCheckin(db, id);        // ADR-234
   }
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
