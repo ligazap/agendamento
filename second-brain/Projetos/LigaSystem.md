@@ -395,6 +395,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Hora-limite do jejum → [[ADR-225 Hora-limite do jejum]]
 - [x] Função renal antes do contraste → [[ADR-226 Função renal antes do contraste]]
 - [x] Alergia a látex na agenda → [[ADR-227 Alergia a látex na agenda]]
+- [x] Alergia a contraste → [[ADR-228 Alergia a contraste]]
+- [x] Segurança na ressonância → [[ADR-229 Segurança na ressonância]]
+- [x] Gestação e radiação → [[ADR-230 Gestação e radiação]]
+- [x] Peso máximo do equipamento → [[ADR-231 Peso máximo do equipamento]]
+- [ ] Produção: aplicar a migration 202, cadastrar o limite de peso de cada mesa e validar o questionário da RM com a radiologia; no LigaZap, o bot fazer as perguntas da RM
 - [ ] Em produção, validar com a radiologia e a nefrologia o corte da filtração e a validade da creatinina antes de ligar a regra do contraste; cadastrar a hora-limite dos preparos com jejum
 - [x] Tela inicial em mapa de módulos (círculos ao redor do logo, tudo à vista) → [[ADR-218 Mapa de módulos em círculos]]
 - [x] Visual do mapa no sistema todo e menu lateral por área → [[ADR-219 Visual do mapa no sistema todo]]
