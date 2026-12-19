@@ -166,6 +166,9 @@ import * as acp from '../services/acompanhante.js';
 import * as lat from '../services/avisoAtraso.js';
 import * as ppc from '../services/preparoConfirmado.js';
 import * as pcs from '../services/precaucaoSala.js';
+import * as jjh from '../services/jejumHorario.js';
+import * as crn from '../services/contrasteRenal.js';
+import * as ltx from '../services/latexSala.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4222,6 +4225,51 @@ api.post('/isolation-rooms/:id/deactivate', allow('admin'), h(async (req, res) =
 api.get('/precaution-appointments', allow(...STAFF), h(async (req, res) => {
   const q = pcs.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => pcs.painel(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- hora-limite do jejum (ADR-225)
+api.get('/fasting-cutoffs', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jjh.regras(db)));
+}));
+api.post('/fasting-cutoffs', allow('admin'), h(async (req, res) => {
+  const b = jjh.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => jjh.criar(db, req.ctx, b)));
+}));
+api.post('/fasting-cutoffs/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => jjh.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- função renal antes do contraste (ADR-226)
+api.get('/contrast-renal-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => crn.configs(db)));
+}));
+api.post('/contrast-renal-settings', allow('admin'), h(async (req, res) => {
+  const b = crn.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => crn.criarConfig(db, req.ctx, b)));
+}));
+api.post('/contrast-renal-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => crn.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/contrast-renal-checks', allow(...STAFF), h(async (req, res) => {
+  const q = crn.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => crn.painel(db, req.ctx, q)));
+}));
+api.post('/contrast-renal-checks/:id/recheck', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => crn.reavaliar(db, req.ctx, id)));
+}));
+api.post('/contrast-renal-checks/:id/release', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = crn.liberarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => crn.liberar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- alergia a látex na agenda (ADR-227)
+api.get('/latex-appointments', allow(...STAFF), h(async (req, res) => {
+  const q = ltx.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ltx.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

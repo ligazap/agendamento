@@ -312,7 +312,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -12639,6 +12639,103 @@ document.querySelector('#tab-valorcritico').onclick = run(async (ev) => {
   }
   loadCriticalFollowups();
 });
+
+// ------------------------------------------------------------------ hora-limite do jejum (ADR-225)
+const loadFastingCutoffs = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  $('#wjNova').hidden = !adm;
+  const r = await api('GET', '/fasting-cutoffs');
+  state.wjPreps = r.preparos;
+  const ativa = (pid) => r.itens.find((f) => f.ativa && (f.preparo?.id ?? null) === pid);
+  const geral = ativa(null);
+  $('#wjList').innerHTML = r.itens.length ? table([['Preparo', (f) => f.preparo ? `${esc(f.preparo.titulo)}<div class="sub">jejum de ${f.preparo.jejum_horas} h</div>` : '<b>Todos os preparos com jejum</b>'],
+    ['Hora-limite', (f) => `início até as <b>${esc(f.hora_limite)}</b>${f.motivo ? `<div class="sub">${esc(f.motivo)}</div>` : ''}`],
+    ['Situação', (f) => f.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
+    ['', (f) => f.ativa && adm ? `<button class="small" data-wj-off="${f.id}">Desativar</button>` : '']], r.itens)
+    : '<p class="muted">Nenhuma hora-limite cadastrada: os exames com jejum seguem a grade inteira.</p>';
+  $('#wjPreps').innerHTML = r.preparos.length ? table([['Preparo', (p) => `${esc(p.titulo)}<div class="sub">${esc(p.codigo)}</div>`], ['Jejum', (p) => `${p.jejum_horas} h`],
+    ['Hora-limite em vigor', (p) => { const f = ativa(p.id) ?? geral; return f ? `até as ${esc(f.hora_limite)}${f.preparo ? '' : ' <span class="sub">(geral)</span>'}` : '<span class="muted">sem limite</span>'; }]], r.preparos)
+    : '<p class="muted">Nenhum preparo com jejum no cadastro.</p>';
+});
+$('#wjRefresh').onclick = () => loadFastingCutoffs();
+$('#wjNova').onclick = run(async () => {
+  const f = await ask('Hora-limite do jejum', '<p class="small">Sem preparo escolhido, vale para todos os preparos com jejum.</p>', [
+    { name: 'prep', label: 'Preparo', options: [['', 'Todos os preparos com jejum'], ...(state.wjPreps ?? []).map((p) => [p.id, `${p.titulo} (${p.jejum_horas} h)`])] },
+    { name: 'hora', label: 'Início até as (HH:MM)', value: '10:00', required: true },
+    { name: 'motivo', label: 'Motivo (opcional)' }]);
+  if (!f) return;
+  await api('POST', '/fasting-cutoffs', { preparo_id: f.prep || null, hora_limite: f.hora, ...(f.motivo ? { motivo: f.motivo } : {}) });
+  toast('Hora-limite criada'); loadFastingCutoffs();
+});
+document.querySelector('#tab-jejumhora').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-wj-off]'); if (!bt) return;
+  if (!confirm('Desativar esta hora-limite?')) return;
+  await api('POST', `/fasting-cutoffs/${bt.dataset.wjOff}/deactivate`); toast('Hora-limite desativada'); loadFastingCutoffs();
+});
+
+// ------------------------------------------------------------------ função renal antes do contraste (ADR-226)
+const WR_SIT = { pendente: ['pendente', 'pendente'], apto: ['confirmado', 'apto'], liberado: ['agendado', 'liberado pelo médico'] };
+const loadRenalChecks = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  const [r, cf] = await Promise.all([api('GET', `/contrast-renal-checks?situacao=${$('#wrSit').value}`), api('GET', '/contrast-renal-settings')]);
+  const ativa = cf.itens.find((c) => c.ativa);
+  $('#wrConfig').hidden = !adm || !!ativa;
+  const t = r.resumo;
+  $('#wrResumo').innerHTML = `<div class="${t.pendentes ? 'err' : ''}"><b>${t.pendentes}</b><span>pendentes</span></div><div><b>${t.aptos}</b><span>aptos</span></div><div><b>${t.liberados}</b><span>liberados pelo médico</span></div><div><b>${ativa ? `${ativa.tfg_minima}` : '—'}</b><span>${ativa ? `corte · creatinina até ${ativa.validade_dias} dias` : 'regra desligada'}</span></div>`;
+  state.wrLista = r.itens;
+  $('#wrList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.agendamento.inicio)}<div class="sub">${esc(i.agendamento.exame)} · ${esc(i.agendamento.protocolo)}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
+    ['Função renal', (i) => i.tfg != null ? `filtração <b>${i.tfg}</b> (corte ${i.tfg_minima})<div class="sub">creatinina ${i.creatinina} mg/dL · ${quando(i.resultado_em)}</div>` : i.creatinina != null ? `creatinina ${i.creatinina} mg/dL` : '<span class="muted">sem creatinina no prazo</span>'],
+    ['Situação', (i) => `${bdg(...WR_SIT[i.situacao])}${i.motivo_texto && i.situacao === 'pendente' ? `<div class="sub">${esc(i.motivo_texto)}</div>` : ''}${i.liberacao ? `<div class="sub">${esc(i.liberacao.medico)}: ${esc(i.liberacao.motivo)}</div>` : ''}`],
+    ['', (i) => i.situacao === 'pendente' ? `<button class="small" data-wr-re="${i.id}">Conferir de novo</button>${adm ? ` <button class="small primary" data-wr-lib="${i.id}">Liberação médica</button>` : ''}` : '']], r.itens)
+    : '<p class="muted">Nada nesta situação.</p>';
+  $('#wrConfigs').innerHTML = cf.itens.length ? table([['Corte da filtração', (c) => `${c.tfg_minima} mL/min/1,73 m²`], ['Validade da creatinina', (c) => `${c.validade_dias} dias antes do exame`],
+    ['Situação', (c) => c.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')], ['Criada', (c) => `${quando(c.criada.em)}<div class="sub">${esc(c.criada.por)}</div>`],
+    ['', (c) => c.ativa && adm ? `<button class="small" data-wr-off="${c.id}">Desativar</button>` : '']], cf.itens)
+    : '<p class="muted">Nenhuma configuração: a regra está desligada.</p>';
+});
+$('#wrRefresh').onclick = () => loadRenalChecks();
+$('#wrSit').onchange = () => loadRenalChecks();
+$('#wrConfig').onclick = run(async () => {
+  const f = await ask('Função renal antes do contraste', '<p class="small">Valide os números com a equipe clínica.</p>', [
+    { name: 'tfg', label: 'Filtração mínima (mL/min/1,73 m², 10 a 90)', type: 'number', value: 30, required: true },
+    { name: 'dias', label: 'Creatinina de até quantos dias antes do exame (1 a 180)', type: 'number', value: 30, required: true }]);
+  if (!f) return;
+  await api('POST', '/contrast-renal-settings', { tfg_minima: Number(f.tfg), validade_dias: Number(f.dias) });
+  toast('Configuração criada'); loadRenalChecks();
+});
+document.querySelector('#tab-contrasterenal').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-wr-re],[data-wr-lib],[data-wr-off]'); if (!bt) return;
+  if (bt.dataset.wrOff) {
+    if (!confirm('Desativar a configuração? A regra deixa de valer nas novas marcações.')) return;
+    await api('POST', `/contrast-renal-settings/${bt.dataset.wrOff}/deactivate`); toast('Configuração desativada');
+  } else if (bt.dataset.wrRe) {
+    const r = await api('POST', `/contrast-renal-checks/${bt.dataset.wrRe}/recheck`);
+    toast(r.situacao === 'apto' ? 'Função renal apta' : `Continua pendente${r.tfg != null ? ` (filtração ${r.tfg})` : ''}`);
+  } else {
+    const f = await ask('Liberação médica do contraste', '', [{ name: 'medico', label: 'Médico (nome e CRM)', required: true },
+      { name: 'motivo', label: 'Motivo (ex.: hidratação prescrita, risco avaliado)', required: true }]);
+    if (!f) return;
+    await api('POST', `/contrast-renal-checks/${bt.dataset.wrLib}/release`, { medico: f.medico, motivo: f.motivo }); toast('Exame liberado');
+  }
+  loadRenalChecks();
+});
+
+// ------------------------------------------------------------------ alergia a látex na agenda (ADR-227)
+const WL_SIT = { primeiro_horario: ['confirmado', 'primeiro da sala'], conflito: ['cancelado', 'outro paciente antes'], precaucao_fora_do_isolamento: ['pendente', 'precaução fora do isolamento'] };
+const loadLatexRooms = run(async () => {
+  if (!$('#wlData').value) $('#wlData').value = today();
+  const r = await api('GET', `/latex-appointments?data=${$('#wlData').value}`);
+  const t = r.resumo;
+  $('#wlResumo').innerHTML = `<div><b>${t.total}</b><span>alérgicos a látex</span></div><div><b>${t.primeiro_horario}</b><span>primeiros da sala</span></div><div class="${t.conflitos ? 'err' : ''}"><b>${t.conflitos}</b><span>com paciente antes</span></div><div class="${t.precaucao_fora_do_isolamento ? 'err' : ''}"><b>${t.precaucao_fora_do_isolamento}</b><span>precaução fora do isolamento</span></div>`;
+  $('#wlList').innerHTML = r.itens.length ? table([['Hora', (i) => quando(i.inicio)], ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${esc(i.protocolo)}</div>`],
+    ['Procedimento', (i) => esc(i.procedimento)], ['Alergia', (i) => `${esc(i.alergia)}${i.precaucao ? `<div class="sub">${bdg('cancelado', 'em precaução')}</div>` : ''}`],
+    ['Sala', (i) => `${esc(i.sala.nome)}${i.sala.isolamento ? '<div class="sub">isolamento</div>' : ''}${i.atendimentos_antes_na_sala ? `<div class="sub">${i.atendimentos_antes_na_sala} atendimento(s) antes</div>` : ''}`],
+    ['Situação', (i) => bdg(...WL_SIT[i.situacao])]], r.itens)
+    : '<p class="muted">Nenhum paciente alérgico a látex na agenda deste dia.</p>';
+});
+$('#wlRefresh').onclick = () => loadLatexRooms();
+$('#wlData').onchange = () => loadLatexRooms();
 
 // ------------------------------------------------------------------ previsão de demanda (ADR-196)
 const QN_SIT = { falta: ['cancelado', 'falta'], apertado: ['pendente', 'apertado'], folga: ['confirmado', 'folga'] };

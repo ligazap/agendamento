@@ -11,7 +11,7 @@ tags: [adr, agenda, ccih, disponibilidade]
 A regra da precaução de contato ([[ADR-215 Precaução de contato na agenda]]) só agia na marcação. A busca de horários oferecia horários que a marcação recusava depois (`PRECAUCAO_EXIGE_ULTIMO_HORARIO`, `SALA_RESERVADA_PRECAUCAO`), e o paciente ou a recepção escolhia um horário para ouvir um erro.
 
 ## Decisão
-- **Mesma regra na busca:** `findSlots` passa os horários por `precaucaoSala.filtrar`, uma consulta só para a lista inteira, com as mesmas condições da marcação.
+- **Mesma regra na busca:** `findSlots` passa os horários pelo filtro único da busca (`filtroBusca`, que junta também o látex e o jejum, ADR-225 e ADR-227), uma consulta só para a lista inteira, com as mesmas condições da marcação.
 - **Com paciente em precaução:** some o horário que tenha outro atendimento ativo depois, na mesma sala e no mesmo dia.
 - **Com ou sem paciente:** some o horário depois de um atendimento em precaução na mesma sala e dia, sem a limpeza terminal de isolamento concluída depois do início dele.
 - **Fora da regra:** como na ADR-215, salas de isolamento, salas coletivas e centro cirúrgico.

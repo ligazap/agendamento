@@ -20,7 +20,7 @@ export const GRUPOS = [
   ['regras', 'Regras da agenda', ['bloqueios', 'cotas', 'overbooking', 'atrasos', 'acesso', 'preferencias', 'substituicao', 'regrasretorno',
     'politicafaltas', 'prerequisitos', 'acessibilidade', 'janelaagenda', 'motivoscancel', 'remarcacoes', 'intervalos', 'sessoes', 'documentos',
     'vagasprotegidas', 'taxas', 'limitediario', 'pontualidade', 'duplicidade', 'restricoes', 'janelaenvio', 'autprevia', 'avisosagenda',
-    'distribuicao', 'limitefuturo', 'lembretedia', 'prazocancel', 'liberacaoauto', 'demanda', 'ofertacascata', 'bloqueiodebito', 'precaucaosala']],
+    'distribuicao', 'limitefuturo', 'lembretedia', 'prazocancel', 'liberacaoauto', 'demanda', 'ofertacascata', 'bloqueiodebito', 'precaucaosala', 'jejumhora', 'contrasterenal', 'latexsala']],
   ['assistencial', 'Assistencial', ['prontuario', 'pa', 'enfermagem', 'cirurgico', 'leitos', 'quimio', 'ciclos', 'checkup', 'homecare', 'sintomas',
     'atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'escala']],
   ['oncologia', 'Oncologia', ['reuniao', 'rhc', 'paliativos', 'conciliacao', 'farmacovigilancia', 'riscos', 'cateteres', 'pesquisa', 'oncogenetica',

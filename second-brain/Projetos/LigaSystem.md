@@ -51,6 +51,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [[ADR-005 Supabase como banco gerenciado]]
 - [[ADR-006 Infraestrutura 100% gratuita]]
 
+## Ordem das próximas etapas (combinada em 16/12/2026)
+1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; ficou para depois: lotação da sala de espera).
+2. LigaZap: assinar os eventos pendentes (itens "LigaZap:" abaixo, mais confirmação de preparo e valor crítico do lote 22).
+3. Melhorias gerais e o visual.
+
 ## Pendências
 - [x] Login por usuário (e-mail e senha), troca obrigatória da senha provisória, aba Usuários do admin → [[ADR-007 Login por usuário]]
 - [ ] Criar o primeiro admin real com `npm run user:create` e parar de usar chaves para pessoas
@@ -387,6 +392,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Precaução de contato na agenda → [[ADR-215 Precaução de contato na agenda]]
 - [x] Consulta por valor crítico → [[ADR-216 Consulta por valor crítico]]
 - [x] Busca sem conflito de precaução → [[ADR-217 Busca sem conflito de precaução]]
+- [x] Hora-limite do jejum → [[ADR-225 Hora-limite do jejum]]
+- [x] Função renal antes do contraste → [[ADR-226 Função renal antes do contraste]]
+- [x] Alergia a látex na agenda → [[ADR-227 Alergia a látex na agenda]]
+- [ ] Em produção, validar com a radiologia e a nefrologia o corte da filtração e a validade da creatinina antes de ligar a regra do contraste; cadastrar a hora-limite dos preparos com jejum
 - [x] Tela inicial em mapa de módulos (círculos ao redor do logo, tudo à vista) → [[ADR-218 Mapa de módulos em círculos]]
 - [x] Visual do mapa no sistema todo e menu lateral por área → [[ADR-219 Visual do mapa no sistema todo]]
 - [x] Ícones nas áreas do menu lateral e do mapa → [[ADR-220 Ícones nas áreas]]

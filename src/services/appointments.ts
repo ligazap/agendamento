@@ -41,6 +41,9 @@ import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
 import * as acompanhante from './acompanhante.js';
 import * as preparoConf from './preparoConfirmado.js';
 import * as precaucaoSala from './precaucaoSala.js';
+import * as latexSala from './latexSala.js';
+import * as jejumHorario from './jejumHorario.js';
+import * as contrasteRenal from './contrasteRenal.js';
 
 // =====================================================================================
 // Schemas
@@ -229,6 +232,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (!isEncaixe && !serie) await janela.verificar(db, ctx, p, slot.start);
   // Vagas protegidas (ADR-173): o canal automático não marca o horário reservado pela equipe.
   if (!isEncaixe) await vagasProt.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start });
+  // Hora-limite do jejum (ADR-225): vale também no encaixe.
+  await jejumHorario.verificar(db, ctx, p.preparo_id, slot.start);
 
   // 3. Paciente (travado FOR UPDATE: serializa agendamentos simultâneos do mesmo paciente)
   const patient = await umaVez(memo, `paciente:${JSON.stringify(b.paciente)}`, () => resolvePatient(db, ctx, b.paciente));
@@ -255,6 +260,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     throw new AppError(409, 'PACIENTE_COM_CONFLITO', 'O paciente já possui outro agendamento neste horário.');
   if (conflicts.length)
     throw new AppError(409, 'SLOT_INDISPONIVEL', 'Este horário acabou de ser ocupado. Consulte a disponibilidade novamente.', { conflitos: conflicts });
+  // Alergia a látex (ADR-227): o alérgico é o primeiro da sala no dia; com precaução, só em sala de isolamento.
+  await latexSala.verificar(db, ctx, { patientId: patient.id, roomId: slot.roomId, start: slot.start, ignoreId: opts.ignoreId });
   // Precaução de contato (ADR-215): o paciente em precaução é o último da sala no dia; depois dele, só com a limpeza.
   await precaucaoSala.verificar(db, ctx, { patientId: patient.id, roomId: slot.roomId, start: slot.start, ignoreId: opts.ignoreId });
   // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
@@ -349,6 +356,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
      ctx.origin, `${ctx.actorName} (${ctx.role})`, b.ciclo ?? null, b.observacoes ?? null, b.waitlist_id ?? null,
      opts.rescheduledFrom ?? null, opts.grupo?.id ?? null, returnOf, opts.rescheduledFrom ? canalDe(ctx) : null, sessao?.id ?? null]);
   if (b.reserva_id) await reservas.consumir(db, b.reserva_id, ap.id);
+  // Função renal antes do contraste (ADR-226): apto ou marcado com pendência (o check-in bloqueia).
+  const renal = await contrasteRenal.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, preparoId: p.preparo_id, start: slot.start });
+  if (renal) cov.avisos.push(renal);
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -734,6 +744,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
   assertTransition(dto.status, b.status);
   if (b.status === 'em_atendimento') await acompanhante.exigirNoCheckin(db, id);   // acompanhante obrigatório (ADR-212)
   if (b.status === 'em_atendimento') await preparoConf.exigirNoCheckin(db, id);    // preparo confirmado (ADR-214)
+  if (b.status === 'em_atendimento') await contrasteRenal.exigirNoCheckin(db, id); // função renal antes do contraste (ADR-226)
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
   if (b.status === 'realizado' && dto.tipo === 'medicacao') {
