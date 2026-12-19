@@ -23,6 +23,8 @@ export const patientCreateSchema = z.object({
   carteirinha: blankToNull(z.string().trim()),
   carteirinha_validade: blankToNull(dateStr),
   cns: blankToNull(z.string().transform((v) => v.replace(/\D/g, '')).refine(cnsValido, 'CNS inválido (15 dígitos do Cartão Nacional de Saúde)')),
+  nome_social: blankToNull(z.string().trim().min(2, 'nome social muito curto').max(120)),
+  acomodacao: blankToNull(z.enum(['enfermaria', 'apartamento'])),
 });
 export const patientUpdateSchema = patientCreateSchema.partial();
 type CreateInput = z.infer<typeof patientCreateSchema>;
@@ -30,8 +32,10 @@ type UpdateInput = z.infer<typeof patientUpdateSchema>;
 
 const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento, p.phone_whatsapp AS telefone, p.email,
   p.medical_record AS prontuario, p.insurer_id AS convenio_id, i.name AS convenio, p.plan_id AS plano_id, pl.name AS plano,
-  p.card_number AS carteirinha, p.card_valid_until::text AS carteirinha_validade, p.cns`;
-const FROM = `FROM patients p LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
+  p.card_number AS carteirinha, p.card_valid_until::text AS carteirinha_validade, p.cns,
+  pd.social_name AS nome_social, pd.accommodation AS acomodacao`;
+// nome social e acomodação ficam em patients_data, fora da view cifrada (migration 200)
+const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 
 /** Busca por CPF, telefone, prontuário ou parte do nome (máx. 30 resultados). */
 export async function searchPatients(db: Db, term: string) {
@@ -90,6 +94,8 @@ export async function createPatient(db: Db, ctx: Ctx, b: CreateInput) {
      RETURNING id`,
     [ctx.tenantId, b.nome, b.cpf, b.data_nascimento, b.telefone, b.email ?? null, b.prontuario ?? null,
      b.convenio_id ?? null, b.plano_id ?? null, b.carteirinha ?? null, b.carteirinha_validade ?? null, b.cns ?? null])).rows[0].id);
+  if (b.nome_social || b.acomodacao)
+    await db.query(`UPDATE patients_data SET social_name = $2, accommodation = $3 WHERE id = $1`, [id, b.nome_social ?? null, b.acomodacao ?? null]);
   await audit(db, ctx, { entity: 'patient', entityId: id, action: 'cadastro', newStatus: 'ativo', reason: 'Cadastro pela recepção' });
   return getPatient(db, id);
 }
@@ -116,6 +122,13 @@ export async function updatePatient(db: Db, ctx: Ctx, id: string, b: UpdateInput
   vals.push(convenio ?? null); sets.push(`insurer_id = $${vals.length}`);
   vals.push(plano ?? null); sets.push(`plan_id = $${vals.length}`);
   await guarded(db, () => db.query(`UPDATE patients SET ${sets.join(', ')} WHERE id = $1`, vals));
+  const extras: string[] = [];
+  const valsExtras: unknown[] = [id];
+  for (const [k, col] of [['nome_social', 'social_name'], ['acomodacao', 'accommodation']] as const) {
+    if (b[k] === undefined) continue;
+    valsExtras.push(b[k]); extras.push(`${col} = $${valsExtras.length}`);
+  }
+  if (extras.length) await db.query(`UPDATE patients_data SET ${extras.join(', ')} WHERE id = $1`, valsExtras);
 
   const after = await getPatient(db, id);
   const diff = Object.fromEntries(Object.keys(after)

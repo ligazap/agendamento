@@ -22,7 +22,7 @@ Sistema hospitalar (agenda, prontuário, faturamento, portal do paciente) integr
 - Documento médico (atestado, receita, encaminhamento, pedido de exames): texto congelado (hash e gatilho), código de verificação, conferência pública em `/verificar` por uma função `*_lookup` SECURITY DEFINER, sem dado clínico.
 - Serviço em `src/services/<modulo>.ts`; rotas em `src/routes/api.ts` com `allow(...)` (STAFF = recepcao, farmacia, faturamento, admin), `tx(req, db => ...)`, `uuidParam(req)`; auditoria com `audit(db, ctx, {...})`.
 - Portal (`src/routes/portal.ts`): HTML sem script (CSP), sessão por `comSessao`, CSRF em POST; dados em `portal.painel` (`src/services/portal.ts`).
-- Interface (`public/app.js` + `index.html`): aba com `data-tab`, mapa de abas perto da linha 195, helpers `ask/run/api/table/badge/toast`; prefixo de id único por módulo (ex.: `px`, `ec`, `pv`).
+- Interface (`public/app.js` + `index.html`): aba com `data-tab` (e o mesmo `data-tab` no grupo certo de `GRUPOS` em `public/menu.js`), mapa de abas perto da linha 195, helpers `ask/run/api/table/badge/toast`; prefixo de id único por módulo (ex.: `px`, `ec`, `pv`).
 
 ## Roteiro de cada módulo
 1. ADR em `second-brain/Decisões/ADR-NNN Nome.md` (o próximo número é o maior + 1), entrada no README (lista de funcionalidades) e linha no checklist de `second-brain/Projetos/LigaSystem.md`.

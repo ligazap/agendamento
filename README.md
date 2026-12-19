@@ -87,7 +87,11 @@ src/services/                     availability, appointments, inventory, financi
 src/routes/api.ts                 /api/v1 (bot + backoffice)
 src/worker.ts                     webhooks (retry/backoff, HMAC) + lembretes D-2/D-1
 public/                           Web UI (index.html, app.js, style.css)
-public/modules.js, hub.js, hub.css  menu radial Liga System (tela inicial)
+public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
+public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
+public/icones.js                    ícones das áreas no menu e no mapa (ADR-220)
+public/agendamento.css              tela Novo agendamento no formato ambulatorial (ADR-221)
+web/                                app novo em React (Vite + TypeScript), migração gradual do public/ (ADR-224)
 scripts/                          db-reset, mock do WhatsApp, e2e
 ```
 
@@ -100,13 +104,27 @@ scripts/                          db-reset, mock do WhatsApp, e2e
 
 Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, `faturamento` ou `admin`.
 
-- **Liga System (tela inicial):** menu radial com os 10 macro-módulos de gestão hospitalar (Assistencial, SADT, Hotelaria,
-  Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Atendimento). Passe o mouse para ver o resumo
-  no centro, clique para abrir os submódulos e use a busca (sem acento) para achar qualquer função. Submódulos
-  **integrados** abrem a tela certa, já filtrada (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); os demais aparecem
-  como **em breve**. No celular, o menu vira grade. Para incluir ou ligar um submódulo, edite só `public/modules.js`.
+- **Liga System (tela inicial):** mapa com o logo no centro e os 10 macro-módulos de gestão hospitalar em círculos ao redor
+  (SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial, Atendimento e Assistencial),
+  cada um com a lista dos seus submódulos à vista. Um clique num submódulo **integrado** abre a tela certa, já filtrada
+  (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); **em breve** e restritos
+  abrem um painel com o motivo. A busca (sem acento) acende o que foi encontrado, e os botões de perfil (Recepção, Médico,
+  Farmácia, Faturamento, Gestor, Administrador) destacam as áreas que cada um mais usa. Fundo claro, na cor padrão do sistema. No celular, os círculos viram cartões. Para incluir ou ligar um submódulo, edite só `public/modules.js`. Ver ADR-218.
+- **Menu lateral:** as telas ficam num menu à esquerda, agrupadas por área (Atendimento, Regras da agenda, Assistencial,
+  Oncologia, SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial e Administração), com busca
+  de telas. Cada papel só vê os grupos que pode usar. No celular, o menu abre pelo botão **Menu**. Ver ADR-219. Cada grupo e cada círculo do mapa têm um ícone da área
+  (`public/icones.js`); as telas dentro dos grupos ficam só com texto. Ver ADR-220.
 - **Pacientes:** busca por nome, CPF, telefone ou prontuário; cadastro completo (convênio, plano, carteirinha) e edição, ambos auditados.
-- **Novo agendamento:** escolhe o paciente, busca horários já checando cobertura, carteirinha, estoque e preparo, e agenda. Encaixe usa o fuso do hospital.
+  **Histórico de agendamentos** do paciente (`GET /patients/:id/appointments`, botão ao lado do paciente no Novo agendamento):
+  todos os agendamentos, cancelados inclusive, com tipo, status, sala, especialidade, prestador, serviço, plano e quem atualizou
+  por último (auditoria), com filtro TODOS por coluna e ordenação. Ver ADR-223.
+- **Novo agendamento (agendamento ambulatorial):** filtros no topo (paciente, convênio, tipo, especialidade, procedimento,
+  prestador, período), **Buscar** lista as agendas com vaga no mês (especialidade, prestador, serviço, plano, com filtro TODOS
+  por coluna); a agenda escolhida acende no calendário os dias com vaga, e o dia escolhido mostra os horários. Cobertura,
+  carteirinha, estoque e preparo continuam checados, agora na aba Avisos ao lado do calendário. Ver ADR-221. Encaixe usa o fuso do hospital.
+  **Agendas do dia por prestador** (`GET /schedule-day`): cards com CRM, local, especialidade, vagas, livres, bloqueadas e os
+  próximos horários livres (o clique agenda), e a **agenda completa do dia** do prestador, horário a horário, com a situação em
+  cores (livre, agendado, confirmado, presente, em atendimento, atendido, faltou, reservado, bloqueado). Ver ADR-222.
   Jornada multidisciplinar: várias etapas (ex.: mastologia → nutrição → psico-oncologia) em sequência no mesmo dia ou em consulta
   conjunta, agendadas, reagendadas e canceladas juntas, tudo ou nada. Ver ADR-060. Espera mínima entre as etapas (ex.: exame → consulta 2 h depois): ADR-190.
 - **Agenda do dia**, estoque, financeiro, fila de espera, auditoria e webhooks (admin).

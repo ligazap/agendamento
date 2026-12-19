@@ -289,3 +289,7 @@ textarea { font: inherit; border: 1px solid var(--line); border-radius: 6px; pad
 /* Teleconsulta (ADR-089) */
 .tl-sala { display: inline-block; background: #0f766e; color: #fff; padding: 10px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; }
 .tl-sala:hover { filter: brightness(1.1); }
+
+/* Agendamento: tela nova (app React) dentro da aba, no lugar do formulário antigo (ADR-224) */
+#tab-novo.tela-nova > :not(#nvNova) { display: none; }
+#nvNovaFrame { display: block; width: 100%; min-height: 600px; border: 0; border-radius: 12px; background: transparent; }
