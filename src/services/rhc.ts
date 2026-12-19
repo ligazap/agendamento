@@ -175,14 +175,13 @@ export async function indicadores(db: Db, ctx: Ctx, q: z.infer<typeof anoSchema>
 
 // ---------------------------------------------------------------- registrar
 
-function coerente(b: Partial<z.infer<typeof alterarSchema>>, base: { data_diagnostico: string }) {
+function coerente(ctx: Ctx, b: Partial<z.infer<typeof alterarSchema>>, base: { data_diagnostico: string }) {
   if (b.tratamento_tipos?.includes('nenhum') && b.tratamento_tipos.length > 1) throw new AppError(422, 'TRATAMENTO_INCOERENTE', '"Nenhum" não combina com outro tratamento');
   if (b.tratamento_data && b.tratamento_data < base.data_diagnostico && difDias(b.tratamento_data, base.data_diagnostico) > 30)
     throw new AppError(422, 'TRATAMENTO_ANTES_DO_DIAGNOSTICO', 'O primeiro tratamento é depois do diagnóstico (até 30 dias antes, no caso de cirurgia diagnóstica)');
-  if (b.primeira_consulta && b.primeira_consulta > hojeIso()) throw new AppError(422, 'DATA_FUTURA', 'A primeira consulta não pode ser no futuro');
-  if (base.data_diagnostico > hojeIso()) throw new AppError(422, 'DATA_FUTURA', 'O diagnóstico não pode ser no futuro');
+  if (b.primeira_consulta && b.primeira_consulta > hojeDe(ctx)) throw new AppError(422, 'DATA_FUTURA', 'A primeira consulta não pode ser no futuro');
+  if (base.data_diagnostico > hojeDe(ctx)) throw new AppError(422, 'DATA_FUTURA', 'O diagnóstico não pode ser no futuro');
 }
-const hojeIso = () => new Date().toISOString().slice(0, 10);
 
 export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof criarSchema>) {
   const { rows: [p] } = await db.query(`SELECT id FROM patients WHERE medical_record = upper($1)`, [b.prontuario]);
@@ -198,7 +197,7 @@ export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof criarSchema>) {
   if (!dx) throw new AppError(422, 'SEM_DATA_DIAGNOSTICO', 'Informe a data do diagnóstico (ou o exame de patologia)');
   const base = b.base_diagnostico ?? (exame ? 'histologia_primario' : null);
   if (!base) throw new AppError(422, 'SEM_BASE_DIAGNOSTICO', 'Informe a base do diagnóstico');
-  coerente(b, { data_diagnostico: dx });
+  coerente(ctx, b, { data_diagnostico: dx });
   const { rows: [dup] } = await db.query(`SELECT code FROM cancer_cases WHERE patient_id = $1 AND left(topography, 3) = left($2, 3)`, [p.id, b.topografia]);
   if (dup) throw new AppError(409, 'JA_REGISTRADO', `O paciente já tem a ficha ${dup.code} para a topografia ${b.topografia.slice(0, 3)}`);
   const morf = b.morfologia ?? (exame?.morphology && /^[89]\d{3}\/[0-3]$/.test(exame.morphology) ? exame.morphology : null);
@@ -226,7 +225,7 @@ export async function alterar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof al
   if (f.status === 'fechada') throw new AppError(409, 'FICHA_FECHADA', 'A ficha está fechada: o admin reabre, com motivo');
   const chavesB = Object.keys(b) as (keyof typeof b)[];
   if (!chavesB.length) throw new AppError(400, 'SEM_ALTERACAO', 'Nada a alterar');
-  coerente(b, { data_diagnostico: b.data_diagnostico ?? f.dx });
+  coerente(ctx, b, { data_diagnostico: b.data_diagnostico ?? f.dx });
   if (b.topografia && b.topografia.slice(0, 3) !== f.topography.slice(0, 3)) {
     const { rows: [dup] } = await db.query(`SELECT code FROM cancer_cases WHERE patient_id = $1 AND left(topography, 3) = left($2, 3) AND id <> $3`, [f.patient_id, b.topografia, id]);
     if (dup) throw new AppError(409, 'JA_REGISTRADO', `O paciente já tem a ficha ${dup.code} para a topografia ${b.topografia.slice(0, 3)}`);

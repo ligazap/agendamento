@@ -10,6 +10,7 @@ import { buildApp } from '../src/app.js';
 import { pool, observarConsultas } from '../src/db.js';
 import { criarLimitador } from '../src/middleware/rateLimit.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
+import { somaDiasUteis as diasUteisOuv } from '../src/services/ouvidoria.js';
 import { crc32 } from '../src/lib/zip.js';
 import { startReceiver, type ReceivedEvent } from './mock-whatsapp.js';
 
@@ -51,6 +52,12 @@ function weekday(n: number, wanted?: number[]): string {
   while ([0, 6].includes(d.getUTCDay()) || (wanted && !wanted.includes(d.getUTCDay()))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
+/** Primeiro dia útil depois de `d` (YYYY-MM-DD), opcionalmente só nos dias da semana em `wanted` (0 = domingo). */
+function weekdayAfter(d: string, wanted?: number[]): string {
+  const x = new Date(Date.parse(d + 'T12:00:00Z') + 86_400_000);
+  while ([0, 6].includes(x.getUTCDay()) || (wanted && !wanted.includes(x.getUTCDay()))) x.setUTCDate(x.getUTCDate() + 1);
+  return x.toISOString().slice(0, 10);
+}
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 /** Consentimento de QT assinado em papel (ADR-122), exigido antes do 1º ciclo de cada protocolo. */
@@ -78,6 +85,10 @@ const waitFor = async (pred: () => boolean, ms = 8000) => { const t = Date.now()
 const TETO_CONSULTAS_GET = 30;
 const consultasGet = new Map<string, number>();
 observarConsultas((rota, n) => { if (rota.startsWith('GET ')) consultasGet.set(rota, Math.max(n, consultasGet.get(rota) ?? 0)); });
+
+/** Duas consultas ao mesmo tempo no mesmo cliente do pg: obsoleto e quebra no pg@9 (a API usa conectar(), que enfileira). */
+const avisosPg: string[] = [];
+process.on('warning', (w) => { if (w.name === 'DeprecationWarning' && /client\.query\(\)|already executing a query/.test(w.message)) avisosPg.push(w.message); });
 
 async function main() {
   const server = buildApp().listen(3999);
@@ -881,7 +892,9 @@ async function main() {
   check('descarte com motivo', ds.body?.situacao === 'descartado' && ds.body.encerramento?.motivo === 'Não envolve paciente nem assistência', ds.body);
   const lsA = (await call('admin', 'GET', '/api/v1/safety-events?situacao=todos')).body;
   check('indicadores: Notivisa vencendo em 72h, dias sem evento grave, por categoria; descartado fora da contagem',
-        lsA?.resumo?.notivisa_vence_3_dias >= 1 && lsA.resumo.dias_sem_evento_grave === 1 && lsA.por_categoria.some((c: any) => c.categoria === 'extravasamento')
+        // por categoria conta o ano corrente: em 1º de janeiro, os eventos de ontem são do ano anterior e ficam fora
+        lsA?.resumo?.notivisa_vence_3_dias >= 1 && lsA.resumo.dias_sem_evento_grave === 1
+        && lsA.por_categoria.some((c: any) => c.categoria === 'extravasamento') === (ev1Dia.slice(0, 4) === today().slice(0, 4))
         && !lsA.por_categoria.some((c: any) => c.categoria === 'outro'), lsA?.resumo);
   const audE = ((await call('admin', 'GET', `/api/v1/audit?entidade_id=${ev1.body?.id}`)).body?.eventos ?? []).map((e: any) => e.acao).reverse();
   check('auditoria do evento', audE.join() === 'notificacao,reclassificacao,acao_criada,acao_concluida,notivisa,analise,conclusao', audE);
@@ -1985,11 +1998,11 @@ async function main() {
     area: 'recepcao', descricao: 'Esperei 2 horas na recepção sem nenhuma informação' });
   const ov_c1 = ov_r1.body;
   check('reclamação registrada: protocolo OUV, paciente pelo atendimento, prazo de 10 dias úteis', ov_r1.status === 201 && /^OUV-\d{4}-\d{6}$/.test(ov_c1.protocolo)
-        && ov_c1.paciente?.prontuario === 'PR-000102' && ov_c1.situacao === 'aberta' && ov_c1.prazo > addD(today(), 13) && ov_c1.prazo <= addD(today(), 18)
+        && ov_c1.paciente?.prontuario === 'PR-000102' && ov_c1.situacao === 'aberta' && ov_c1.prazo === diasUteisOuv(today(), 10) && ov_c1.prazo >= addD(today(), 12)
         && ov_c1.historico.length === 1, ov_c1);
   const ov_r2 = await ov_post('', { tipo: 'denuncia', canal: 'site', anonimo: true, area: 'enfermagem', descricao: 'Profissional usando celular durante o preparo de medicação' });
   check('denúncia anônima: prioridade alta e prazo de 5 dias úteis', ov_r2.status === 201 && ov_r2.body.prioridade === 'alta' && ov_r2.body.nome === null
-        && ov_r2.body.prazo < ov_c1.prazo && ov_r2.body.prazo >= addD(today(), 5), ov_r2.body);   // 5 dias úteis: de um sábado, a sexta seguinte (+6); de um domingo, +5
+        && ov_r2.body.prazo < ov_c1.prazo && ov_r2.body.prazo === diasUteisOuv(today(), 5), ov_r2.body);   // de sábado ou domingo, 5 dias úteis são 6 ou 5 dias corridos
   check('responder antes de encaminhar → 409', (await ov_post(`/${ov_c1.id}/answer`, { resposta: 'Pedimos desculpas pela demora no atendimento.', meio: 'whatsapp' })).body?.erro?.codigo === 'ENCAMINHE_ANTES');
   check('parecer antes de encaminhar → 409', (await ov_post(`/${ov_c1.id}/opinion`, { texto: 'A recepção estava com uma pessoa a menos.' })).body?.erro?.codigo === 'SITUACAO_INVALIDA');
   const ov_e1 = await ov_post(`/${ov_c1.id}/forward`, { responsavel: 'Coordenação da recepção', observacao: 'Verificar escala do dia' });
@@ -4362,7 +4375,10 @@ async function main() {
     check('conciliação desfeita: estorno pendente da retenção', rtPv2?.estornos?.some((e: any) => e.motivo === 'Conciliação do repasse desfeita ou refeita'), rtPv2?.estornos);
     await bc_m(rpL2.id, { tipo: 'repasse_convenio', ids: [rpP3], retencoes: { ir: 12.75, pis_cofins_csll: 30, iss: 9.53 } });
     const rtIn2 = await ct_post('/integration/run', { competencia: rtComp });
-    const rtBl = (await ct_get(`/reports/trial-balance?de=${rtComp}&ate=${rtComp}`)).body;
+    // o estorno entra na data de hoje: se o crédito do banco é do mês passado (o e2e roda no dia 1º), ele cai no mês corrente,
+    // então o saldo da retenção se confere da competência do crédito até hoje
+    const rtAte = today().slice(0, 7) > rtComp ? today().slice(0, 7) : rtComp, rtPer = rtAte === rtComp ? rtComp : `${rtComp}-a-${rtAte}`;
+    const rtBl = (await ct_get(`/reports/trial-balance?de=${rtComp}&ate=${rtAte}`)).body;
     check('integração estorna a antiga e lança a nova; tributos a compensar continua em 52,28', rtIn2.body?.estornados?.length === 1 && rtIn2.body.por_origem?.retencao_convenio === 1
           && rtBl?.contas?.find((c: any) => c.codigo === '1.1.04.001')?.saldo_atual === 52.28 && rtBl.totais.fechado === true, [rtIn2.body, rtBl?.contas?.find((c: any) => c.codigo === '1.1.04.001')]);
     check('recepção não vê o relatório de retenções → 403', (await ct_get(`/reports/withholdings?de=${rtComp}&ate=${rtComp}`, 'recepcao')).status === 403);
@@ -4413,13 +4429,13 @@ async function main() {
     check('diário em CSV: uma linha por partida, filtro de origem, débito da retenção e situação do estornado', xDi.status === 200 && xDi.bom && xDi.linhas[0][0] === 'Data'
           && xDi.nome === `ligasystem-diario-${rtComp}-retencao_convenio.csv` && xDi.total === xDi.linhas.length - 1 && xDi.linhas.slice(1).every((l) => l[2] === 'Retenções na fonte (convênio)' || l[2] === 'Estorno' || l[2].length > 0)
           && xDiRet.some((l) => l[6] === '52,28' && l[9] === 'lançado') && xDiRet.some((l) => /^estornado por /.test(l[9])), [xDi.nome, xDi.total, xDiRet]);
-    const xBl = await baixar(`/accounting/reports/trial-balance.csv?de=${rtComp}&ate=${rtComp}`);
+    const xBl = await baixar(`/accounting/reports/trial-balance.csv?de=${rtComp}&ate=${rtAte}`);
     const xBlTot = xBl.linhas.at(-1)!, xBlRet = xBl.linhas.find((l) => l[0] === '1.1.04.001');
-    check('balancete em CSV: contas com movimento, código "1.1" como texto, saldo da retenção e linha de total que fecha', xBl.status === 200 && xBl.nome === `ligasystem-balancete-${rtComp}.csv`
+    check('balancete em CSV: contas com movimento, código "1.1" como texto, saldo da retenção e linha de total que fecha', xBl.status === 200 && xBl.nome === `ligasystem-balancete-${rtPer}.csv`
           && xBlRet?.[8] === '52,28' && xBl.linhas.some((l) => l[0] === '1.1') && xBlTot[0] === 'TOTAL' && xBlTot[1] === 'Débitos = créditos' && xBlTot[6] === xBlTot[7] && xBl.total === rtBl.contas.length, [xBlRet, xBlTot]);
     const rtConta = rtBl.contas.find((c: any) => c.codigo === '1.1.04.001');
-    const xRz = await baixar(`/accounting/reports/ledger.csv?conta_id=${rtConta.id}&de=${rtComp}&ate=${rtComp}`);
-    check('razão em CSV: saldo anterior, movimentos e saldo final da conta', xRz.status === 200 && xRz.nome === `ligasystem-razao-1.1.04.001-${rtComp}.csv`
+    const xRz = await baixar(`/accounting/reports/ledger.csv?conta_id=${rtConta.id}&de=${rtComp}&ate=${rtAte}`);
+    check('razão em CSV: saldo anterior, movimentos e saldo final da conta', xRz.status === 200 && xRz.nome === `ligasystem-razao-1.1.04.001-${rtPer}.csv`
           && xRz.linhas[1][2] === 'Saldo anterior' && xRz.linhas.at(-1)![2] === 'Saldo final' && xRz.linhas.at(-1)![7] === '52,28' && xRz.total === xRz.linhas.length - 3, xRz.linhas);
     check('razão de conta sintética → 422', (await baixar(`/accounting/reports/ledger.csv?conta_id=${rtBl.contas.find((c: any) => c.codigo === '1.1.04').id}&de=${rtComp}&ate=${rtComp}`)).status === 422);
     const rtDre = (await ct_get(`/reports/income?de=${rtComp}&ate=${rtComp}`)).body;
@@ -4486,6 +4502,31 @@ async function main() {
     check('padrão: a competência anterior (o mês corrente ainda não tem as despesas todas)', mgPad?.periodo?.de === mgAnt && mgPad.periodo.ate === mgAnt, mgPad?.periodo);
     check('competência final antes da inicial → 400; mais de 12 → 400', (await mg(`de=${mgComp}&ate=${mgAnt}`)).body?.erro?.codigo === 'PERIODO_INVALIDO'
           && (await mg(`de=${Number(mgComp.slice(0, 4)) - 2}-01&ate=${mgComp}`)).body?.erro?.codigo === 'PERIODO_LONGO');
+    // a competência não depende do dia em que o e2e roda: os atendimentos do agente de IA caem dias à frente e, da metade
+    // do mês em diante, já vão para o mês seguinte. Aqui entram um particular realizado e duas sessões de quimioterapia da
+    // Unimed (o custo fixo do mês rateado por 1 sessão pedia 1772% de reajuste para empatar, acima do teto de 1000% do simulador)
+    {
+      const T1m = '10000000-0000-4000-8000-000000000001';
+      const [pr] = await q1(`INSERT INTO professionals (tenant_id, name) VALUES ($1, 'Dra. Margem Particular') RETURNING id`, [T1m]);
+      const [pc] = await q1(`SELECT id FROM patients_data WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`, [T1m]);
+      const [sl] = await q1(`SELECT id FROM rooms WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T1m]);
+      const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+                            VALUES ($1, 'MRG-E2E-1', 'consulta', 'primeira_consulta', 'realizado', $2, '70000000-0000-4000-8000-000000000001', $3, $4,
+                                    ($5::date + time '06:00') AT TIME ZONE 'America/Sao_Paulo', ($5::date + time '06:30') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e') RETURNING id`,
+                           [T1m, pc.id, pr.id, sl.id, today()]);
+      await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status, amount_expected, billed_at)
+                VALUES ($1, $2, $3, NULL, 'particular_pago', 180, now())`, [T1m, a.id, pc.id]);
+      const [jo] = await q1(`SELECT id FROM patients WHERE tenant_id = $1 AND insurer_id = $2 AND name LIKE 'João%'`, [T1m, uni.id]);
+      const [cd] = await q1(`SELECT id, room_id FROM chairs WHERE tenant_id = $1 AND active ORDER BY code LIMIT 1`, [T1m]);
+      for (const [k, h] of [[1, '05:00'], [2, '05:30']] as const) {
+        const [q] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by)
+                              VALUES ($1, $2, 'medicacao', 'infusao', 'realizado', $3, '70000000-0000-4000-8000-000000000030', $4, $7,
+                                      ($5::date + $6::time) AT TIME ZONE 'America/Sao_Paulo', ($5::date + $6::time + interval '30 minutes') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e') RETURNING id`,
+                             [T1m, `MRG-E2E-QT${k}`, jo.id, cd.room_id, today(), h, cd.id]);
+        await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, plan_id, status, amount_expected, billed_at)
+                  VALUES ($1, $2, $3, $4, $5, 'faturado', 630, now())`, [T1m, q.id, jo.id, uni.id, uni.plan_id]);
+      }
+    }
     // perto do fim do mês, os particulares realizados das seções anteriores caem no mês seguinte: garante um nesta competência
     const [mgTemPart] = await q1(`SELECT count(*)::int AS n FROM appointments a JOIN financial_records f ON f.appointment_id = a.id
                                     LEFT JOIN insurers i ON i.id = f.insurer_id
@@ -4537,7 +4578,10 @@ async function main() {
     const s0 = (await sim({})).body;
     check('sem cenário: simulado = hoje em todos os convênios', s0?.total?.simulado?.margem === mgR.total.margem && s0.total.simulado.ganho === 0
           && s0.por_convenio.every((c: any) => c.simulado.margem === c.atual.margem && c.cenario === null) && /nada foi gravado/.test(s0.aviso), s0?.total);
-    const sPre = mgUni.procedimentos.find((p: any) => p.margem < 0 && p.id);
+    // procedimento com prejuízo mais perto de empatar: o rateio do custo muda com os atendimentos do mês (dia em que o e2e roda),
+    // e o primeiro com prejuízo pode precisar de mais que o teto de 1000% de reajuste para empatar
+    const sPre = mgUni.procedimentos.filter((p: any) => p.margem < 0 && p.id && p.receita_prevista > 0)
+      .sort((a: any, b: any) => a.margem / a.receita_prevista - b.margem / b.receita_prevista).at(-1);
     const s10 = (await sim({ cenarios: [{ convenio_id: uni.id, reajuste_pct: 10 }] })).body;
     const s10U = s10?.por_convenio?.find((c: any) => c.id === uni.id), s10P = s10U?.procedimentos?.find((p: any) => p.id === sPre?.id);
     const s10B = s10?.por_convenio?.find((c: any) => c.id !== uni.id && c.atual.margem !== undefined);
@@ -4587,8 +4631,7 @@ async function main() {
           ad1.status === 201 && ad1.body.aditivo.situacao === 'agendado' && ad1P.some((p: any) => p.procedimento_id === ONC1 && p.preco_antes === adP0 && p.preco_novo === adP1)
           && ad1.body.contas.contas_atualizadas_lista.some((c: any) => c.protocolo === adA2.body.protocolo && c.preco_novo === adP1)
           && (await adVal(adA2.body.id)) === adP1 && (await adVal(adA1.body.id)) === adP0, [ad1.status, ad1.body?.erro, ad1.body?.contas]);
-    const adD3 = (() => { let n = 72; while (weekday(n) === adD2) n++; return weekday(n); })();   // fim de semana pode juntar +70 e +72 na mesma segunda
-    const adA3 = await adAg(adD3, '17:00');
+    const adA3 = await adAg(weekdayAfter(adD2), '17:00');   // weekday(72) cai no mesmo dia de weekday(70) quando o dia 70 é sábado
     check('agendamento novo depois da vigência já sai no preço novo', adA3.status === 201 && Number(adA3.body.financeiro?.valor_previsto) === adP1, adA3.body?.financeiro ?? adA3.body);
     const adC1 = await adCob();
     check('tabela de cobertura: preço de hoje e o próximo reajuste com o aditivo', adC1?.efetiva?.valor_previsto === adP0
@@ -5345,7 +5388,10 @@ async function main() {
     check('isolamento (RLS): outro hospital não enxerga pedidos nem consentimentos', lgVida === 0, lgVida);
     section('98zf. NFS-e: configuração, DPS de particular e de convênio, retenções, emissão no Emissor Nacional, cancelamento, estorno e livro do mês');
     const nfP = (b: any, key: keyof typeof KEYS = 'faturamento') => call(key, 'POST', '/api/v1/nfse', b);
-    const nfDia = addD(crHoje, -747);
+    // dia das contas da NFS-e: ~2 anos atrás, fora dos dias que a DMED (98zc) já usou, senão as contas dela entram no período
+    const dmDias = new Set([`${dmY}-02-10`, `${dmY}-12-31`, `${dmY}-05-05`, `${dmY}-05-06`, `${dmY + 1}-01-01`, `${dmY}-06-01`, `${dmY}-08-01`, `${dmY}-09-01`]);
+    let nfDias = 747; while (dmDias.has(addD(crHoje, -nfDias))) nfDias++;
+    const nfDia = addD(crHoje, -nfDias);
     const nfPac = async (nome: string, cpf: string | null, pront: string) =>
       (await q1(`INSERT INTO patients (tenant_id, name, cpf, medical_record) VALUES ($1, $2, $3, $4) RETURNING id`, [T1, nome, cpf, pront]))[0].id as string;
     const nfCa = dmCpf('531864207'), nfCr = dmCpf('418027365');
@@ -5353,9 +5399,9 @@ async function main() {
     const nfB = await nfPac('Paciente NFSE E2E Beta', null, 'NFSE-E2E-B');
     const nfC = await nfPac('Paciente NFSE E2E Gama', dmCpf('620497318'), 'NFSE-E2E-C');
     await call('recepcao', 'PUT', '/api/v1/patients/by-record/NFSE-E2E-C/payer', { nome: 'Responsável NFSE Gama', cpf: nfCr, parentesco: 'mãe' });
-    const nfA1 = await cbConta(nfA, 300, 747, 'particular_pago'), nfA2 = await cbConta(nfA, 200, 747, 'particular_pago');
-    const nfB1 = await cbConta(nfB, 150, 747, 'particular_pago'), nfC1 = await cbConta(nfC, 400, 747, 'particular_pago');
-    const nfA3 = await cbConta(nfA, 100, 747);                                   // não pago: não entra
+    const nfA1 = await cbConta(nfA, 300, nfDias, 'particular_pago'), nfA2 = await cbConta(nfA, 200, nfDias, 'particular_pago');
+    const nfB1 = await cbConta(nfB, 150, nfDias, 'particular_pago'), nfC1 = await cbConta(nfC, 400, nfDias, 'particular_pago');
+    const nfA3 = await cbConta(nfA, 100, nfDias);                                   // não pago: não entra
     check('recepção não vê NFS-e → 403; faturamento não configura → 403', (await call('recepcao', 'GET', '/api/v1/nfse')).status === 403
           && (await call('faturamento', 'PUT', '/api/v1/nfse/config', { aliquota_iss: 3 })).status === 403);
     const nfS = await nfP({ tipo: 'particular', de: nfDia, ate: nfDia, simular: true });
@@ -5414,7 +5460,7 @@ async function main() {
     // convênio: operadora tomadora, guias na discriminação e retenções
     const [nfOp] = await q1(`INSERT INTO insurers (tenant_id, name, kind) VALUES ($1, 'Operadora NFSE E2E', 'convenio') RETURNING id`, [T1]);
     const nfK = async (valor: number, guia: string) => {
-      const id = await cbConta(nfA, valor, 747, 'faturado');
+      const id = await cbConta(nfA, valor, nfDias, 'faturado');
       await q1(`UPDATE financial_records SET insurer_id = $2, guide_number = $3, billed_at = ($4::date + time '12:00') AT TIME ZONE 'America/Sao_Paulo' WHERE id = $1`, [id, nfOp.id, guia, nfDia]);
       return id;
     };
@@ -8258,6 +8304,7 @@ async function main() {
   section('99. Desempenho: consultas por leitura');
   const acima = [...consultasGet].filter(([, n]) => n > TETO_CONSULTAS_GET).sort((a, b) => b[1] - a[1]);
   check(`${consultasGet.size} rotas GET exercitadas, nenhuma acima de ${TETO_CONSULTAS_GET} consultas`, acima.length === 0, Object.fromEntries(acima));
+  check('nenhuma consulta disparada com outra em andamento no mesmo cliente do pg', avisosPg.length === 0, avisosPg);
 
   console.log(`\n${failed ? '❌' : '✅'} ${passed} verificações OK, ${failed} falha(s)`);
   worker.kill(); receiver.close(); server.close(); await pool.end();
@@ -9292,7 +9339,9 @@ async function secaoProtecaoOssea(q1: (sql: string, params?: unknown[]) => Promi
   const ENF = '30000000-0000-4000-8000-000000000006', FARM = '30000000-0000-4000-8000-000000000007', hj = today();
   const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
   section('98zzzc. Proteção óssea: avaliação odontológica, dose pelo clearance, hipocalcemia, intervalo, suspensão por osteonecrose e denosumabe');
-  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6006), nome: 'Paciente Ácido Zoledrônico' });
+  // 56 anos nas duas doses (60 e 30 dias atrás), seja qual for o dia em que o e2e roda: o clearance usa a idade na data da dose
+  const d60 = addD(hj, -60);
+  const pa = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6006), nome: 'Paciente Ácido Zoledrônico', data_nascimento: `${Number(d60.slice(0, 4)) - 56}${d60.slice(4)}` });
   const pb = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6007), nome: 'Paciente Denosumabe' });
   const pr = async (id: string) => (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string;
   const PA = await pr(pa.body?.id), PB = await pr(pb.body?.id);
@@ -11335,6 +11384,10 @@ async function secaoPontualidade(q1: (sql: string, params?: unknown[]) => Promis
   section('98zzzzt. Pontualidade e duração real: atraso no início por profissional e duração real x prevista por procedimento');
   const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6103), nome: 'Paciente Pontualidade 6103' })).body?.id;
   const dias = [2, 3, 4, 5, 6, 7];
+  const de = new Date(Date.now() - 8 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const ate = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  // outras seções podem deixar atendimentos realizados do Bruno nesses dias (depende da data em que o e2e roda): conta o que já havia
+  const R0 = (await call('farmacia', 'GET', `/api/v1/punctuality?de=${de}&ate=${ate}&profissional_id=${BRUNO}`)).body;
   for (const [i, d] of dias.entries()) {
     // 30 min previstos; começou 20 min depois do horário (o último, 5 min) e durou 45 min; o sexto sem início registrado
     const atraso = i === 4 ? 5 : 20;
@@ -11344,12 +11397,10 @@ async function secaoPontualidade(q1: (sql: string, params?: unknown[]) => Promis
         FROM (SELECT (((now() AT TIME ZONE 'America/Sao_Paulo')::date - $7::int) + time '05:00') AT TIME ZONE 'America/Sao_Paulo' AS t) x`,
       [T1, pid, ONC1, ONC, BRUNO, SALA, d, i === 5, atraso]);
   }
-  const de = new Date(Date.now() - 8 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  const ate = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const R = (await call('farmacia', 'GET', `/api/v1/punctuality?de=${de}&ate=${ate}&profissional_id=${BRUNO}`)).body;
   const pf = R?.profissionais?.find((x: any) => x.profissional.id === BRUNO), pr = R?.procedimentos?.find((x: any) => x.procedimento.id === ONC1);
-  check('por profissional: atraso mediano de 20 min e 20% pontuais', R?.realizados === 6 && R.sem_inicio_registrado === 1 && pf?.atendimentos === 5 && pf.atraso_mediano_min === 20
-    && pf.pontuais_pct === 20, [R?.realizados, pf]);
+  check('por profissional: atraso mediano de 20 min e 20% pontuais', R?.realizados - (R0?.realizados ?? 0) === 6 && R.sem_inicio_registrado - (R0?.sem_inicio_registrado ?? 0) === 1 && pf?.atendimentos === 5 && pf.atraso_mediano_min === 20
+    && pf.pontuais_pct === 20, [R0?.realizados, R?.realizados, pf]);
   check('por procedimento: 45 min reais x 30 previstos, com a sugestão de ajuste', pr?.atendimentos === 5 && pr.prevista_min === 30 && pr.real_mediana_min === 45 && pr.diferenca_pct === 50
     && pr.sugestao?.includes('de 30 para 45 min'), pr);
   const st = (await q1(`SELECT started_at FROM appointments WHERE patient_id = $1 AND started_at IS NOT NULL LIMIT 1`, [pid]))[0]?.started_at;
@@ -12673,7 +12724,9 @@ async function secaoLote20(q1: (sql: string, params?: unknown[]) => Promise<any[
   const [PE, PF, PG] = await Promise.all([6180, 6181, 6182].map((i) => pac(i)));
   const AE = await marca(weekday(108), PE.id);
   const PD = await call('bot', 'POST', `/api/v1/appointments/${AE.id}/early-request`, { telefone: PE.telefone, qualquer_profissional: true });
-  const AF = await marca(weekday(100), PF.id), AG = await marca(weekday(101), PG.id);
+  // um dia diferente para cada vaga liberada: weekday(100), (101) e (102) caem na mesma segunda quando o dia 100 é sábado
+  const dF = weekday(100), dG = weekdayAfter(dF), dH = weekdayAfter(dG);
+  const AF = await marca(dF, PF.id), AG = await marca(dG, PG.id);
   await cancela(AF.id);
   const [ea] = await q1(`SELECT id FROM early_offers WHERE origin_appointment_id = $1`, [AF.id]);
   const r2 = await rsp({ tipo: 'antecipacao', id: ea?.id, resposta: 'recusar', telefone: PE.telefone });
@@ -12688,8 +12741,8 @@ async function secaoLote20(q1: (sql: string, params?: unknown[]) => Promise<any[
   // oferta vencida: a resposta que chega depois do prazo
   const [PH, PI] = await Promise.all([6183, 6184].map((i) => pac(i)));
   await fila(PI, 'normal', 1);
-  let diaAH = weekday(102); // as outras seções podem ter lotado esse dia: o primeiro dia seguinte com vaga, longe da agenda do paciente E
-  for (let k = 102; k < 125 && (diaAH === weekday(108) || !(await slots(diaAH)).length); k++) diaAH = weekday(k + 1);
+  let diaAH = dH; // as outras seções podem ter lotado esse dia: o primeiro dia seguinte com vaga, longe da agenda do paciente E
+  for (let k = 0; k < 20 && (diaAH === weekday(108) || !(await slots(diaAH)).length); k++) diaAH = weekdayAfter(diaAH);
   const AH = await marca(diaAH, PH.id);
   await cancela(AH.id);
   const [oh] = await q1(`SELECT o.id, w.patient_id::text AS p FROM waitlist_offers o JOIN waitlist w ON w.id = o.waitlist_id WHERE o.origin_appointment_id = $1 ORDER BY o.position`, [AH.id]);
