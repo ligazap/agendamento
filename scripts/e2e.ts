@@ -4537,9 +4537,14 @@ async function main() {
     const s0 = (await sim({})).body;
     check('sem cenário: simulado = hoje em todos os convênios', s0?.total?.simulado?.margem === mgR.total.margem && s0.total.simulado.ganho === 0
           && s0.por_convenio.every((c: any) => c.simulado.margem === c.atual.margem && c.cenario === null) && /nada foi gravado/.test(s0.aviso), s0?.total);
-    const sPre = mgUni.procedimentos.find((p: any) => p.margem < 0 && p.id);
-    const s10 = (await sim({ cenarios: [{ convenio_id: uni.id, reajuste_pct: 10 }] })).body;
-    const s10U = s10?.por_convenio?.find((c: any) => c.id === uni.id), s10P = s10U?.procedimentos?.find((p: any) => p.id === sPre?.id);
+    const s10 = (await sim({ margem_alvo_pct: 20, cenarios: [{ convenio_id: uni.id, reajuste_pct: 10 }] })).body;
+    const s10U = s10?.por_convenio?.find((c: any) => c.id === uni.id);
+    // o procedimento com prejuízo que pede o menor reajuste: perto do fim do mês sobram poucos atendimentos na competência,
+    // o custo por absorção sobe e o reajuste necessário pode passar do limite da simulação (1000%)
+    const precisaAlvo = (p: any) => s10U?.procedimentos?.find((q: any) => q.id === p.id)?.simulado?.reajuste_para_alvo_pct ?? Infinity;
+    const sPre = mgUni.procedimentos.filter((p: any) => p.margem < 0 && p.id).sort((x: any, y: any) => precisaAlvo(x) - precisaAlvo(y))[0];
+    const cabe = !!sPre && precisaAlvo(sPre) <= 1000;
+    const s10P = s10U?.procedimentos?.find((p: any) => p.id === sPre?.id);
     const s10B = s10?.por_convenio?.find((c: any) => c.id !== uni.id && c.atual.margem !== undefined);
     check('reajuste de 10% na Unimed: receita prevista × 1,1, mesma taxa de glosa, custo igual; os outros convênios não mudam',
           !!sPre && Math.abs(s10P.simulado.receita_prevista - r2t(sPre.receita_prevista * 1.1)) < 0.02 && s10P.simulado.custo === sPre.custo
@@ -4547,15 +4552,26 @@ async function main() {
           && Math.abs(s10U.simulado.ganho - (s10U.simulado.margem - s10U.atual.margem)) < 0.01 && s10U.simulado.ganho > 0
           && s10B?.simulado?.margem === s10B?.atual?.margem && s10U.cenario?.reajuste_pct === 10, [sPre, s10P]);
     const emp = s10P?.simulado?.reajuste_para_empatar_pct;
-    const sEmp = (await sim({ margem_alvo_pct: 20, cenarios: [{ convenio_id: uni.id, reajuste_pct: 10, procedimentos: [{ procedimento_id: sPre?.id, reajuste_pct: emp }] }] })).body;
-    const sEmpP = sEmp?.por_convenio?.find((c: any) => c.id === uni.id)?.procedimentos?.find((p: any) => p.id === sPre?.id);
-    check('aplicar o "reajuste para empatar" no procedimento zera o prejuízo (por pouco); reajuste próprio vale sobre o geral',
-          emp > 0 && sEmpP?.simulado?.reajuste_pct === emp && sEmpP.simulado.margem >= 0 && sEmpP.simulado.margem <= sPre.receita_prevista * 0.0011 + 0.02
-          && !sEmp.ainda_com_prejuizo.some((p: any) => p.id === sPre.id && p.convenio === mgUni.nome), [emp, sEmpP?.simulado]);
-    const alvoR = sEmpP?.simulado?.reajuste_para_alvo_pct;
-    const sAlvo = (await sim({ margem_alvo_pct: 20, cenarios: [{ convenio_id: uni.id, procedimentos: [{ procedimento_id: sPre?.id, reajuste_pct: alvoR }] }] })).body;
-    const sAlvoP = sAlvo?.por_convenio?.find((c: any) => c.id === uni.id)?.procedimentos?.find((p: any) => p.id === sPre?.id);
-    check('"reajuste para a margem alvo" (20%) leva o procedimento a pelo menos 20% de margem', alvoR > emp && sAlvoP?.simulado?.margem_pct >= 20 && sAlvoP.simulado.margem_pct < 20.2, [alvoR, sAlvoP?.simulado]);
+    if (cabe) {
+      const sEmp = (await sim({ margem_alvo_pct: 20, cenarios: [{ convenio_id: uni.id, reajuste_pct: 10, procedimentos: [{ procedimento_id: sPre?.id, reajuste_pct: emp }] }] })).body;
+      const sEmpP = sEmp?.por_convenio?.find((c: any) => c.id === uni.id)?.procedimentos?.find((p: any) => p.id === sPre?.id);
+      check('aplicar o "reajuste para empatar" no procedimento zera o prejuízo (por pouco); reajuste próprio vale sobre o geral',
+            emp > 0 && sEmpP?.simulado?.reajuste_pct === emp && sEmpP.simulado.margem >= 0 && sEmpP.simulado.margem <= sPre.receita_prevista * 0.0011 + 0.02
+            && !sEmp.ainda_com_prejuizo.some((p: any) => p.id === sPre.id && p.convenio === mgUni.nome), [emp, sEmpP?.simulado]);
+      const alvoR = sEmpP?.simulado?.reajuste_para_alvo_pct;
+      const sAlvo = (await sim({ margem_alvo_pct: 20, cenarios: [{ convenio_id: uni.id, procedimentos: [{ procedimento_id: sPre?.id, reajuste_pct: alvoR }] }] })).body;
+      const sAlvoP = sAlvo?.por_convenio?.find((c: any) => c.id === uni.id)?.procedimentos?.find((p: any) => p.id === sPre?.id);
+      check('"reajuste para a margem alvo" (20%) leva o procedimento a pelo menos 20% de margem', alvoR > emp && sAlvoP?.simulado?.margem_pct >= 20 && sAlvoP.simulado.margem_pct < 20.2, [alvoR, sAlvoP?.simulado]);
+    } else {
+      // reajuste necessário acima do limite: confere a fórmula e que a simulação recusa o reajuste
+      const g = (s10P?.simulado?.glosa_pct ?? 0) / 100;
+      const perto = (x: number, y: number) => Math.abs(x - y) <= Math.max(0.2, Math.abs(y) * 0.002);   // a glosa vem arredondada a 0,1%
+      const precisa = (a: number) => Math.ceil(((sPre.custo / ((1 - a) * sPre.receita_prevista * (1 - g))) - 1) * 1000) / 10;
+      check('"reajuste para empatar" = o menor r com receita líquida ≥ custo (acima do limite, a simulação recusa → 400)',
+            perto(emp, precisa(0)) && emp > 1000 && (await sim({ cenarios: [{ convenio_id: uni.id, procedimentos: [{ procedimento_id: sPre.id, reajuste_pct: emp }] }] })).status === 400, [emp, precisa(0)]);
+      check('"reajuste para a margem alvo" (20%) = o menor r com margem ≥ 20%, maior que o de empatar', perto(s10P?.simulado?.reajuste_para_alvo_pct, precisa(0.2))
+            && precisa(0.2) > emp, [s10P?.simulado?.reajuste_para_alvo_pct, precisa(0.2)]);
+    }
     const sG0 = (await sim({ cenarios: [{ convenio_id: uni.id, glosa_meta_pct: 0 }] })).body?.por_convenio?.find((c: any) => c.id === uni.id);
     check('meta de glosa zero: sem glosa perdida, margem sobe exatamente a glosa perdida de hoje', sG0?.simulado?.glosa_perdida === 0
           && Math.abs(sG0.simulado.ganho - mgUni.glosa_perdida) < 0.02, [sG0?.simulado, mgUni.glosa_perdida]);
