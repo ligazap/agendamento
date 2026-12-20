@@ -201,6 +201,10 @@ import * as dsc from '../services/doseContraste.js';
 import * as exv from '../services/extravasamento.js';
 import * as pmm from '../services/proteseMamaria.js';
 import * as sgl from '../services/sensorGlicose.js';
+import * as cqe from '../services/controleQualidade.js';
+import * as aci from '../services/achadoIncidental.js';
+import * as dlt from '../services/duplaLeitura.js';
+import * as mrm from '../services/marcapassoRm.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -5001,6 +5005,94 @@ api.post('/appointments/:id/glucose-device', allow(...STAFF), h(async (req, res)
 api.get('/glucose-devices', allow(...STAFF), h(async (req, res) => {
   const q = sgl.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => sgl.painel(db, req.ctx, q)));
+}));
+
+// ── Controle de qualidade do equipamento (ADR-260) ──
+api.get('/qc-equipments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cqe.equipamentos(db)));
+}));
+api.put('/qc-equipments/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cqe.exigeSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cqe.definir(db, req.ctx, id, b)));
+}));
+api.post('/equipments/:id/qc', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cqe.testeSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cqe.registrar(db, req.ctx, id, b)));
+}));
+api.get('/qc', allow(...STAFF), h(async (req, res) => {
+  const q = cqe.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cqe.painel(db, req.ctx, q)));
+}));
+
+// ── Achado incidental (ADR-261) ──
+api.post('/appointments/:id/incidental-findings', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aci.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => aci.registrar(db, req.ctx, id, b)));
+}));
+api.post('/incidental-findings', allow(...STAFF), h(async (req, res) => {   // pelo protocolo do exame
+  const { protocolo, ...resto } = z.object({ protocolo: z.string().trim().min(3).max(40) }).passthrough().parse(req.body ?? {});
+  const b = aci.registroSchema.parse(resto);
+  res.status(201).json(await tx(req, async (db) => {
+    const { rows: [a] } = await db.query(`SELECT id FROM appointments WHERE protocol = upper($1)`, [protocolo]);
+    if (!a) throw notFound('Agendamento');
+    return aci.registrar(db, req.ctx, a.id, b);
+  }));
+}));
+api.post('/incidental-findings/:id/close', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aci.fechamentoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => aci.fechar(db, req.ctx, id, b)));
+}));
+api.get('/incidental-findings', allow(...STAFF), h(async (req, res) => {
+  const q = aci.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => aci.lista(db, req.ctx, q)));
+}));
+
+// ── Dupla leitura (ADR-262) ──
+api.get('/double-reading-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dlt.procedimentos(db)));
+}));
+api.put('/double-reading-procedures/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dlt.exigeSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => dlt.definir(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/readings', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dlt.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dlt.registrar(db, req.ctx, id, b)));
+}));
+api.get('/double-readings', allow(...STAFF), h(async (req, res) => {
+  const q = dlt.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => dlt.painel(db, q)));
+}));
+
+// ── Marcapasso na RM (ADR-263) ──
+api.get('/cardiac-device-patients', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => mrm.pacientes(db)));
+}));
+api.post('/cardiac-device-patients', allow(...STAFF), h(async (req, res) => {
+  const b = mrm.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => mrm.marcar(db, req.ctx, b)));
+}));
+api.post('/cardiac-device-patients/:id/deactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => mrm.desmarcar(db, req.ctx, id)));
+}));
+api.post('/cardiac-device-sessions', allow('admin'), h(async (req, res) => {
+  const b = mrm.sessaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => mrm.criarSessao(db, req.ctx, b)));
+}));
+api.post('/cardiac-device-sessions/:id/cancel', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => mrm.cancelarSessao(db, req.ctx, id)));
+}));
+api.get('/cardiac-devices', allow(...STAFF), h(async (req, res) => {
+  const q = mrm.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => mrm.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

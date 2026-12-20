@@ -203,6 +203,10 @@
           <button data-tab="extravasamento">Extravasamento</button>
           <button data-tab="protesemamaria">Prótese mamária</button>
           <button data-tab="sensorglicose">Sensor de glicose</button>
+          <button data-tab="controlequalidade">Controle de qualidade</button>
+          <button data-tab="achadoincidental">Achado incidental</button>
+          <button data-tab="duplaleitura">Dupla leitura</button>
+          <button data-tab="marcapassorm">Marcapasso na RM</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3389,6 +3393,50 @@
         <div id="wgResumo" class="ld-resumo"></div>
         <div id="wgList"></div>
         <div id="wgPacientes"></div>
+      </section>
+      <section id="tab-controlequalidade" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="qeData">
+          <button id="qeRefresh">Atualizar</button>
+          <button id="qeEquip">Equipamentos</button>
+        </div>
+        <p class="muted small">Teste diário do equipamento marcado: sem teste aprovado hoje, o check-in trava; reprovado, a busca não oferece o equipamento no dia e a marcação recusa. Um novo teste aprovado libera.</p>
+        <div id="qeResumo" class="ld-resumo"></div>
+        <div id="qeList"></div>
+        <div id="qeEquipList"></div>
+      </section>
+      <section id="tab-achadoincidental" class="tab" hidden>
+        <div class="toolbar">
+          <select id="yiSit"><option value="abertos">Abertos</option><option value="vencidos">Vencidos</option><option value="todos">Todos</option></select>
+          <button id="yiRefresh">Atualizar</button>
+          <button id="yiNovo">Registrar achado</button>
+        </div>
+        <p class="muted small">Achado incidental do laudo com o seguimento recomendado e o prazo. Marcar o procedimento recomendado fecha o seguimento sozinho; vencido é o prazo passado sem fechamento.</p>
+        <div id="yiResumo" class="ld-resumo"></div>
+        <div id="yiList"></div>
+      </section>
+      <section id="tab-duplaleitura" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ylSit"><option value="abertas">Sem laudo liberado</option><option value="todas">Todas</option></select>
+          <button id="ylRefresh">Atualizar</button>
+          <button id="ylProc">Procedimentos</button>
+        </div>
+        <p class="muted small">Exame marcado para dupla leitura: dois radiologistas leem (BI-RADS); discordância vai para o consenso. O laudo só é liberado com leituras concordantes ou o consenso.</p>
+        <div id="ylResumo" class="ld-resumo"></div>
+        <div id="ylList"></div>
+        <div id="ylProcList"></div>
+      </section>
+      <section id="tab-marcapassorm" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="ymData">
+          <button id="ymRefresh">Atualizar</button>
+          <button id="ymMarcar">Marcar paciente</button>
+          <button id="ymNovo">Novo período</button>
+        </div>
+        <p class="muted small">Dispositivo cardíaco RM-condicional: a ressonância só num período com a cardiologia escalada e com vaga, na busca e na marcação.</p>
+        <div id="ymResumo" class="ld-resumo"></div>
+        <div id="ymList"></div>
+        <div id="ymPacientes"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
