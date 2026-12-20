@@ -187,6 +187,10 @@
           <button data-tab="recuperacao">Recuperação pós-sedação</button>
           <button data-tab="ordemexames">Ordem dos exames no dia</button>
           <button data-tab="acessovenoso">Acesso venoso difícil</button>
+          <button data-tab="horachegada">Horário de chegada</button>
+          <button data-tab="vacinapet">Vacina antes do PET-CT</button>
+          <button data-tab="plaquetas">Plaquetas antes da biópsia</button>
+          <button data-tab="radiofarmaco">Entrega do radiofármaco</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3193,6 +3197,51 @@
         <div id="zvList"></div>
         <div id="zvPacientes"></div>
         <div id="zvProcList"></div>
+      </section>
+      <section id="tab-horachegada" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="yhData">
+          <button id="yhRefresh">Atualizar</button>
+          <button id="yhNova">Nova regra</button>
+        </div>
+        <p class="muted small">Quantos minutos antes o paciente chega, por procedimento (ex.: PET-CT 60 min para repouso e glicemia). A marcação avisa a hora de chegada e o preparo enviado pelo WhatsApp a inclui.</p>
+        <div id="yhRegras"></div>
+        <div id="yhResumo" class="ld-resumo"></div>
+        <div id="yhList"></div>
+      </section>
+      <section id="tab-vacinapet" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="ykData">
+          <button id="ykRefresh">Atualizar</button>
+          <button id="ykNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Vacina recente ativa linfonodos e pode dar falso positivo no PET-CT. Com vacina na janela (registro de imunização), a marcação avisa e o check-in pede a ciência da equipe com o braço da injeção do radiofármaco.</p>
+        <div id="ykConfig"></div>
+        <div id="ykResumo" class="ld-resumo"></div>
+        <div id="ykList"></div>
+      </section>
+      <section id="tab-plaquetas" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="yqData">
+          <button id="yqRefresh">Atualizar</button>
+          <button id="yqNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Procedimentos com risco de sangramento: o check-in exige as plaquetas liberadas no laboratório dentro da validade e acima do mínimo; abaixo disso, só com a liberação médica (admin).</p>
+        <div id="yqConfig"></div>
+        <div id="yqResumo" class="ld-resumo"></div>
+        <div id="yqList"></div>
+      </section>
+      <section id="tab-radiofarmaco" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="yrData">
+          <button id="yrRefresh">Atualizar</button>
+          <button id="yrEntrega">Nova entrega</button>
+          <button id="yrNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Entregas do radiofármaco (FDG): o PET-CT só é marcado com início dentro das horas de uso de uma entrega com dose livre. A busca não oferece e a marcação recusa os outros horários.</p>
+        <div id="yrConfig"></div>
+        <div id="yrResumo" class="ld-resumo"></div>
+        <div id="yrList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
