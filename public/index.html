@@ -179,6 +179,10 @@
           <button data-tab="anticoagulante">Anticoagulante no procedimento</button>
           <button data-tab="radiacaoacum">Radiação acumulada</button>
           <button data-tab="salaespera">Lotação da sala de espera</button>
+          <button data-tab="suspensaomed">Suspensão de medicamentos</button>
+          <button data-tab="glicemiapet">Glicemia do PET-CT</button>
+          <button data-tab="sedacao">Sedação no exame</button>
+          <button data-tab="sintomasresp">Sintomas respiratórios</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3091,6 +3095,51 @@
         <div id="zsAreas"></div>
         <div id="zsResumo" class="ld-resumo"></div>
         <div id="zsList"></div>
+      </section>
+      <section id="tab-suspensaomed" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zmSit"><option value="abertas">Abertas (sem registro e não suspensos)</option><option value="todas">Todas</option></select>
+          <button id="zmRefresh">Atualizar</button>
+          <button id="zmRegras">Regras por preparo</button>
+          <button id="zmNova">Nova regra</button>
+        </div>
+        <p class="muted small">Remédios a suspender em cada preparo: antes do exame (ex.: semaglutida 7 dias antes da sedação) ou depois (ex.: metformina 48 h depois do contraste). A marcação avisa; com remédio a suspender antes, o check-in exige o registro (usa? suspendeu?). Usa e não suspendeu: o exame só segue com a liberação médica (admin).</p>
+        <div id="zmResumo" class="ld-resumo"></div>
+        <div id="zmList"></div>
+        <div id="zmRegraList"></div>
+      </section>
+      <section id="tab-glicemiapet" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zgData">
+          <button id="zgRefresh">Atualizar</button>
+          <button id="zgNova">Novo limite</button>
+        </div>
+        <p class="muted small">Glicemia capilar na chegada do PET-CT: o check-in exige a medição, e acima do limite o exame só segue com a liberação médica (admin) ou uma nova medição normal. Sem limite ativo, a regra não vale.</p>
+        <div id="zgConfig"></div>
+        <div id="zgResumo" class="ld-resumo"></div>
+        <div id="zgList"></div>
+      </section>
+      <section id="tab-sedacao" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zeData">
+          <button id="zeRefresh">Atualizar</button>
+          <button id="zeNova">Novo período</button>
+          <button id="zeProcs">Exames com sedação</button>
+        </div>
+        <p class="muted small">Exame marcado como "com sedação" só é marcado num período com anestesista escalado e com vaga: a busca não oferece outro horário e a marcação recusa. O período só é cancelado sem exames marcados.</p>
+        <div id="zeResumo" class="ld-resumo"></div>
+        <div id="zeList"></div>
+        <div id="zeProcList"></div>
+      </section>
+      <section id="tab-sintomasresp" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="ztData">
+          <button id="ztRefresh">Atualizar</button>
+          <button id="ztNova">Registrar triagem</button>
+        </div>
+        <p class="muted small">Sintomas respiratórios respondidos pelo bot ou na recepção (febre, tosse, coriza ou dor de garganta, falta de ar, contato com caso). Paciente com sintomas: o check-in exige a conduta (máscara e isolamento, remarcar, ou liberação médica pelo admin).</p>
+        <div id="ztResumo" class="ld-resumo"></div>
+        <div id="ztList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

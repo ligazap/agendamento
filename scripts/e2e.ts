@@ -8270,6 +8270,7 @@ async function main() {
     await secaoLote25(q1);
     await secaoLote26(q1);
     await secaoLote27(q1);
+    await secaoLote28(q1);
   }
 
 
@@ -13795,4 +13796,184 @@ async function secaoLote27(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (diabético, anticoagulante, radiação, sala de espera) e isolamento (RLS)', ['diabetic_fasting_setting:criacao', 'diabetic_fasting_setting:desativacao',
     'anticoagulation_check:registro', 'anticoagulation_check:liberacao', 'procedure:risco_sangramento', 'radiation_setting:criacao', 'radiation_setting:desativacao',
     'radiation_justification:justificativa', 'waiting_area:criacao', 'waiting_area:salas', 'waiting_area:alteracao', 'waiting_area:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote28(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote28 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string, n = 0) => marcaTok((await busca(codigo, dia, pid))[n]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const LIB = { medico: 'Dra. Ana Souza CRM 12345', motivo: 'Avaliado pela equipe médica; exame mantido' };
+  const todos: { id: string }[] = [];
+
+  // ---------------------------------------------------------------- suspensão de medicamentos (ADR-236)
+  section('98zzzzzzzzr. Suspensão de medicamentos: regras por preparo, aviso na marcação, registro antes do check-in, liberação médica');
+  const prepUs = (await call('recepcao', 'GET', '/api/v1/medication-hold-rules')).body?.preparos?.find((x: any) => x.codigo === 'PREP_US_ABD')?.id;
+  const regra = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/medication-hold-rules', { preparo_id: prepUs, ...b });
+  const RA = await regra('admin', { medicamento: 'Semaglutida', quando: 'antes', horas: 168, orientacao: 'risco de broncoaspiração' });
+  const RD = await regra('admin', { medicamento: 'Metformina', quando: 'depois', horas: 48 });
+  check('regras: recepção → 403; criadas; repetida → 409', (await regra('recepcao', { medicamento: 'Semaglutida', quando: 'antes', horas: 168 })).status === 403
+    && RA.status === 201 && RD.status === 201 && cod(await regra('admin', { medicamento: 'SEMAGLUTIDA', quando: 'antes', horas: 72 })) === 'REGRA_EXISTENTE', { RA: RA.body, RD: RD.body });
+  const DM = weekday(240, [2]);
+  const [M1, M2, M3] = await Promise.all([6250, 6251, 6252].map((i) => pac(i)));
+  todos.push(M1, M2, M3);
+  const AM1 = await marca('40901122-US', DM, M1.id), AM2 = await marca('40901122-US', DM, M2.id), AM3 = await marca('40901122-US', DM, M3.id);
+  const ciM1 = await ci(AM1.id);
+  check('marcação com o aviso dos remédios; check-in sem o registro → 422', AM1.status === 201 && AM2.status === 201 && AM3.status === 201
+    && JSON.stringify(AM1.body).includes('suspender Semaglutida 7 dia(s) antes') && JSON.stringify(AM1.body).includes('não tomar Metformina 2 dia(s) depois')
+    && cod(ciM1) === 'MEDICAMENTO_SUSPENSAO_PENDENTE', { AM1: AM1.body?.financeiro?.avisos ?? AM1.codigo, AM2: AM2.body?.erro ?? AM2.status, AM3: AM3.body?.erro ?? AM3.status, ci: ciM1.body?.erro });
+  const reg = (id: string, itens: unknown[]) => call('recepcao', 'POST', `/api/v1/appointments/${id}/medication-hold`, { itens });
+  const errado = await reg(AM1.id, [{ regra_id: RD.body?.id, usa: false }]);
+  const semResp = await reg(AM1.id, [{ regra_id: RA.body?.id, usa: true }]);
+  const R1 = await reg(AM1.id, [{ regra_id: RA.body?.id, usa: false }]);
+  check('registro: remédio errado ou sem dizer se suspendeu → 422; não usa → ok; de novo → 409; check-in liberado', cod(errado) === 'SUSPENSAO_INCOMPLETA'
+    && cod(semResp) === 'SUSPENSAO_INCOMPLETA' && R1.body?.situacao === 'ok' && cod(await reg(AM1.id, [{ regra_id: RA.body?.id, usa: false }])) === 'SUSPENSAO_JA_REGISTRADA'
+    && (await ci(AM1.id)).body?.status === 'em_atendimento', { errado: errado.body, R1: R1.body });
+  const R2 = await reg(AM2.id, [{ regra_id: RA.body?.id, usa: true, suspendeu: false }]);
+  check('usa e não suspendeu → não suspenso; check-in → 422', R2.body?.situacao === 'nao_suspenso' && cod(await ci(AM2.id)) === 'MEDICAMENTO_NAO_SUSPENSO', R2.body);
+  const PM = await call('recepcao', 'GET', '/api/v1/medication-hold-checks');
+  const m2 = PM.body?.itens?.find((x: any) => x.agendamento.id === AM2.id);
+  check('painel: abertas (não suspenso e sem registro), sem a ok', PM.status === 200 && m2?.situacao === 'nao_suspenso'
+    && PM.body.itens.some((x: any) => x.agendamento.id === AM3.id && x.situacao === 'pendente' && x.regras.length === 1) && !PM.body.itens.some((x: any) => x.agendamento.id === AM1.id), PM.body?.resumo);
+  const libM = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/medication-hold-checks/${m2?.id}/release`, LIB);
+  const LM = await libM('admin');
+  check('liberação médica: recepção → 403; admin; de novo → 422; check-in liberado', (await libM('recepcao')).status === 403 && LM.body?.situacao === 'liberado'
+    && cod(await libM('admin')) === 'LIBERACAO_INVALIDA' && (await ci(AM2.id)).body?.status === 'em_atendimento', LM.body);
+  const travaM = await tentarAlterar([`UPDATE medication_hold_checks SET items = '[]' WHERE id = '${R1.body?.id}'`, `UPDATE medication_hold_rules SET hours = 24 WHERE id = '${RA.body?.id}'`]);
+  check('o banco trava o registro e a regra', /uma vez/.test(travaM[0] ?? '') && /só pode ser desativada/.test(travaM[1] ?? ''), travaM);
+  for (const r of [RA, RD]) await call('admin', 'POST', `/api/v1/medication-hold-rules/${r.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- glicemia antes do PET-CT (ADR-237)
+  section('98zzzzzzzzs. Glicemia antes do PET-CT: limite, aviso na marcação, medição no check-in, glicemia alta e liberação médica');
+  const CG = await call('admin', 'POST', '/api/v1/pet-glucose-settings', { max_mg_dl: 200 });
+  check('limite: recepção → 403; criado; outro → 409; fora de 120 a 300 → 400', (await call('recepcao', 'POST', '/api/v1/pet-glucose-settings', { max_mg_dl: 200 })).status === 403
+    && CG.status === 201 && cod(await call('admin', 'POST', '/api/v1/pet-glucose-settings', { max_mg_dl: 180 })) === 'REGRA_EXISTENTE'
+    && (await call('admin', 'POST', '/api/v1/pet-glucose-settings', { max_mg_dl: 400 })).status === 400, CG.body);
+  const DG = weekday(245, [1]);
+  const [G1, G2] = await Promise.all([6253, 6254].map((i) => pac(i)));
+  todos.push(G1, G2);
+  await call('recepcao', 'POST', '/api/v1/records/problems', { prontuario: G1.prontuario, cid10: 'E11.9', descricao: 'Diabetes tipo 2' });
+  const FDG = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'RF-FDG18F')?.id;
+  await call('farmacia', 'POST', `/api/v1/inventory/${FDG}/entries`, { quantidade: 4, lote: 'FDG-LOTE28', validade: weekday(400) });   // cada PET-CT reserva uma dose
+  const buscaG = await avail('recepcao', { tipo: 'exame', procedimento_codigo: '41001060-PET', data_inicio: DG, data_fim: DG, limite: 40, max_por_dia: 40, paciente_id: G1.id });
+  const AG1 = await marca('41001060-PET', DG, G1.id), AG2 = await marca('41001060-PET', DG, G2.id);
+  check('PET-CT marcado com o aviso da glicemia (e a orientação do diabético)', AG1.status === 201 && AG2.status === 201
+    && JSON.stringify(AG1.body).includes('Glicemia: medida na chegada') && JSON.stringify(AG1.body).includes('Paciente diabético: siga')
+    && JSON.stringify(AG2.body).includes('Glicemia: medida') && !JSON.stringify(AG2.body).includes('Paciente diabético: siga'), { AG1: AG1.body?.financeiro?.avisos ?? AG1.body, AG2: AG2.body?.erro ?? AG2.status, busca: { s: buscaG.status, n: buscaG.body?.resultados?.[0]?.slots?.length, bl: buscaG.body?.resultados?.[0]?.bloqueios, e: buscaG.body?.erro } });
+  const mede = (id: string, mg: number) => call('recepcao', 'POST', `/api/v1/appointments/${id}/glucose`, { mg_dl: mg });
+  const semG = await ci(AG1.id);
+  const G1a = await mede(AG1.id, 250);
+  const alta = await ci(AG1.id);
+  check('check-in sem medição → 422; 250 mg/dL → alta; check-in → 422 com o valor; ultrassom → 422', cod(semG) === 'GLICEMIA_PENDENTE' && G1a.status === 201 && G1a.body?.situacao === 'alta'
+    && cod(alta) === 'GLICEMIA_ALTA' && alta.body?.erro?.detalhes?.mg_dl === 250 && cod(await mede(AM3.id, 100)) === 'GLICEMIA_NAO_EXIGIDA', { semG: cod(semG), G1a: G1a.body, alta: alta.body });
+  const libG = (k: Parameters<typeof call>[0], id: string) => call(k, 'POST', `/api/v1/appointments/${id}/glucose/release`, LIB);
+  const LG = await libG('admin', AG1.id);
+  check('liberação: recepção → 403; admin; de novo → 409; check-in liberado', (await libG('recepcao', AG1.id)).status === 403 && LG.status === 201 && LG.body?.mg_dl === 250
+    && cod(await libG('admin', AG1.id)) === 'GLICEMIA_JA_LIBERADA' && (await ci(AG1.id)).body?.status === 'em_atendimento', { LG: LG.body });
+  const G2a = await mede(AG2.id, 300), G2b = await mede(AG2.id, 140);
+  check('nova medição normal vale (a última); liberação sem glicemia alta → 422; check-in liberado', G2a.body?.situacao === 'alta' && G2b.body?.situacao === 'normal'
+    && cod(await libG('admin', AG2.id)) === 'LIBERACAO_INVALIDA' && (await ci(AG2.id)).body?.status === 'em_atendimento', { G2a: G2a.body, G2b: G2b.body });
+  const PG = await call('recepcao', 'GET', `/api/v1/pet-glucose?data=${DG}`);
+  const pg1 = PG.body?.itens?.find((x: any) => x.id === AG1.id), pg2 = PG.body?.itens?.find((x: any) => x.id === AG2.id);
+  check('painel do dia: liberada (diabético) e normal (2 medições)', PG.status === 200 && pg1?.situacao === 'liberada' && pg1.diabetico === true
+    && pg2?.situacao === 'normal' && pg2.medicoes === 2 && pg2.ultima?.mg_dl === 140 && PG.body.limite_mg_dl === 200, { pg1, pg2 });
+  const travaG = await tentarAlterar([`UPDATE pet_glucose_readings SET mg_dl = 100 WHERE id = '${G1a.body?.id}'`, `UPDATE pet_glucose_settings SET max_mg_dl = 250 WHERE id = '${CG.body?.id}'`]);
+  check('o banco trava a medição e o limite', /não muda/.test(travaG[0] ?? '') && /só pode ser desativada/.test(travaG[1] ?? ''), travaG);
+  await call('admin', 'POST', `/api/v1/pet-glucose-settings/${CG.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- sedação no exame (ADR-238)
+  section('98zzzzzzzzt. Sedação no exame: períodos com anestesista, busca só dentro deles, lotação, cancelamento');
+  const SP = await call('recepcao', 'GET', '/api/v1/sedation-procedures');
+  const US = SP.body?.itens?.find((x: any) => x.codigo === '40901122-US');
+  const EDU = SP.body?.anestesistas?.find((x: any) => x.id === '30000000-0000-4000-8000-000000000005');
+  const DS = weekday(250, [3]);
+  const [S1, S2] = await Promise.all([6255, 6256].map((i) => pac(i)));
+  todos.push(S1, S2);
+  const antesFlag = await busca('40901122-US', DS, S1.id);
+  const tok = (h: string) => antesFlag.find((x: any) => hora(x) === h)?.slot_token;
+  const ES = await call('admin', 'PUT', `/api/v1/sedation-procedures/${US?.id}`, { exige_sedacao: true });
+  check('exame com sedação: recepção → 403; admin marca o ultrassom; anestesista listado', (await call('recepcao', 'PUT', `/api/v1/sedation-procedures/${US?.id}`, { exige_sedacao: true })).status === 403
+    && ES.body?.exige_sedacao === true && !!EDU, { ES: ES.body, EDU });
+  const sem = await busca('40901122-US', DS, S1.id);
+  const fora = await marcaTok(tok('08:00'), S1.id);
+  check('sem período: a busca não traz horário e a marcação → 422', antesFlag.length > 0 && sem.length === 0 && fora.codigo === 'SEDACAO_SEM_ANESTESISTA', { antes: antesFlag.length, sem: sem.length, fora: fora.body });
+  const sess = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/sedation-sessions', { data: DS, inicio: '09:00', fim: '10:00', anestesista_id: EDU?.id, capacidade: 1, ...b });
+  const SS = await sess('admin', {});
+  check('período: recepção → 403; criado; médico não anestesista → 422; sobreposto → 409; fim antes do início → 422', (await sess('recepcao', {})).status === 403 && SS.status === 201
+    && cod(await sess('admin', { anestesista_id: '30000000-0000-4000-8000-000000000001' })) === 'ANESTESISTA_INVALIDO'
+    && cod(await sess('admin', { inicio: '09:30', fim: '11:00' })) === 'SESSAO_SOBREPOSTA' && cod(await sess('admin', { inicio: '11:00', fim: '10:00' })) === 'PERIODO_INVALIDO', SS.body);
+  const dentro = await busca('40901122-US', DS, S1.id);
+  check('a busca traz só os horários do período (09:00 a 09:40)', dentro.length > 0 && dentro.every((x: any) => hora(x) >= '09:00' && hora(x) < '10:00'), dentro.map(hora));
+  const MS1 = await marcaTok(dentro[0]?.slot_token, S1.id);
+  const lotado = await busca('40901122-US', DS, S2.id);
+  const MS2 = await marcaTok(tok('09:20'), S2.id);
+  check('marcado no período; lotado: a busca fica vazia e a marcação → 409', MS1.status === 201 && lotado.length === 0 && MS2.codigo === 'SEDACAO_LOTADA', { MS1: MS1.codigo, lotado: lotado.length, MS2: MS2.body });
+  const PS = await call('recepcao', 'GET', `/api/v1/sedation-sessions?data=${DS}`);
+  const ps = PS.body?.itens?.find((x: any) => x.id === SS.body?.id);
+  check('painel do dia: período 09:00 às 10:00, 1 de 1, com o exame', PS.status === 200 && ps?.inicio === '09:00' && ps.fim === '10:00' && ps.ocupadas === 1 && ps.vagas === 0
+    && ps.exames.some((a: any) => a.id === MS1.id), ps);
+  const canc = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/sedation-sessions/${SS.body?.id}/cancel`, {});
+  const comAg = await canc('admin');
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${MS1.id}/cancel`, { motivo: 'Teste da sedação' }, idem());
+  const CS = await canc('admin');
+  check('cancelar com exame → 409; recepção → 403; sem exame → cancelado', cod(comAg) === 'SESSAO_COM_AGENDAMENTOS' && (await canc('recepcao')).status === 403 && CS.body?.ativa === false, { comAg: comAg.body, CS: CS.body });
+  const travaS = await tentarAlterar([`UPDATE sedation_sessions SET capacity = 5 WHERE id = '${SS.body?.id}'`]);
+  check('o banco trava o período (só cancela)', travaS.every((x) => /só é cancelado/.test(x)), travaS);
+  await call('admin', 'PUT', `/api/v1/sedation-procedures/${US?.id}`, { exige_sedacao: false });
+  check('sem a sedação, a busca volta a ter a grade toda', (await busca('40901122-US', DS, S2.id)).some((x: any) => hora(x) === '08:00'));
+
+  // ---------------------------------------------------------------- sintomas respiratórios (ADR-239)
+  section('98zzzzzzzzu. Sintomas respiratórios: triagem pelo bot e na recepção, conduta, check-in');
+  const DT = weekday(255, [4]);
+  const [T1, T2, T3] = await Promise.all([6257, 6258, 6259].map((i) => pac(i)));
+  todos.push(T1, T2, T3);
+  const AT1 = await marca('40901122-US', DT, T1.id, 0), AT2 = await marca('40901122-US', DT, T2.id, 0), AT3 = await marca('40901122-US', DT, T3.id, 0);
+  const tri = (k: Parameters<typeof call>[0], id: string, b: Record<string, unknown>) => call(k, 'POST', `/api/v1/appointments/${id}/respiratory-screening`, b);
+  const outro = await tri('bot', AT1.id, { sintomas: ['febre'], telefone: T2.telefone });
+  const TB = await tri('bot', AT1.id, { sintomas: ['febre', 'tosse'], telefone: T1.telefone });
+  check('bot: telefone de outro paciente → 403; sintomático com a mensagem; de novo → 409; sintoma inválido → 400', AT1.status === 201 && outro.status === 403 && TB.status === 201
+    && TB.body?.situacao === 'sintomatico' && /máscara/.test(TB.body.mensagem_whatsapp) && cod(await tri('bot', AT1.id, { sintomas: [], telefone: T1.telefone })) === 'TRIAGEM_JA_RESPONDIDA'
+    && (await tri('recepcao', AT2.id, { sintomas: ['espirro'] })).status === 400, { outro: outro.status, TB: TB.body });
+  const TR = await tri('recepcao', AT2.id, { sintomas: [] });
+  check('recepção: sem sintomas; check-in liberado; o sintomático sem conduta → 422', TR.body?.situacao === 'sem_sintomas' && (await ci(AT2.id)).body?.status === 'em_atendimento'
+    && cod(await ci(AT1.id)) === 'SINTOMAS_RESPIRATORIOS_SEM_CONDUTA', TR.body);
+  const cond = (k: Parameters<typeof call>[0], id: string, b: Record<string, unknown>) => call(k, 'POST', `/api/v1/respiratory-screenings/${id}/conduct`, b);
+  const libRec = await cond('recepcao', TB.body?.id, { conduta: 'liberado_medico', observacao: 'Liberado pela médica' });
+  const semSint = await cond('recepcao', TR.body?.id, { conduta: 'remarcar' });
+  const CT1 = await cond('recepcao', TB.body?.id, { conduta: 'remarcar' });
+  const deNovo = await cond('recepcao', TB.body?.id, { conduta: 'mascara_isolamento' }), ciT1 = await ci(AT1.id);
+  check('conduta: liberação pela recepção → 403; sem sintomas → 422; remarcar; de novo → 409; check-in → 422', libRec.status === 403
+    && cod(semSint) === 'CONDUTA_INVALIDA' && CT1.body?.conduta === 'remarcar' && cod(deNovo) === 'CONDUTA_JA_REGISTRADA' && cod(ciT1) === 'SINTOMAS_RESPIRATORIOS_REMARCAR',
+    { libRec: libRec.status, semSint: semSint.body?.erro ?? semSint.status, CT1: CT1.body, deNovo: cod(deNovo), ciT1: ciT1.body?.erro ?? ciT1.status });
+  const TB3 = await tri('bot', AT3.id, { sintomas: ['falta_de_ar'], telefone: T3.telefone });
+  const semObs = await cond('admin', TB3.body?.id, { conduta: 'liberado_medico' });
+  const CT3 = await cond('admin', TB3.body?.id, { conduta: 'liberado_medico', observacao: 'Dra. Ana: dispneia crônica, sem quadro agudo' });
+  check('liberação médica: sem observação → 422; admin libera; check-in liberado', cod(semObs) === 'OBSERVACAO_OBRIGATORIA' && CT3.body?.conduta === 'liberado_medico'
+    && (await ci(AT3.id)).body?.status === 'em_atendimento', { semObs: semObs.body, CT3: CT3.body });
+  const PT = await call('recepcao', 'GET', `/api/v1/respiratory-screenings?data=${DT}`);
+  const meus = PT.body?.itens?.filter((x: any) => [AT1.id, AT2.id, AT3.id].includes(x.agendamento.id)) ?? [];
+  check('painel do dia: 3 triagens, 2 sintomáticas, canais bot e recepção', PT.status === 200 && meus.length === 3 && meus.filter((x: any) => x.situacao === 'sintomatico').length === 2
+    && meus.some((x: any) => x.canal === 'bot') && meus.some((x: any) => x.canal === 'recepcao') && PT.body.resumo?.sem_conduta === 0, PT.body?.resumo);
+  const travaT = await tentarAlterar([`UPDATE respiratory_screenings SET symptoms = '{}' WHERE id = '${TB.body?.id}'`, `UPDATE respiratory_screenings SET conduct = 'mascara_isolamento' WHERE id = '${TB.body?.id}'`]);
+  check('o banco trava as respostas e a conduta', travaT.every((x) => /não mudam/.test(x)), travaT);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 28' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('medication_hold_rule','medication_hold_check','pet_glucose_setting','pet_glucose_reading','pet_glucose_release','procedure','sedation_session','respiratory_screening')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['medication_hold_rules', 'medication_hold_checks', 'pet_glucose_settings', 'pet_glucose_readings', 'pet_glucose_releases', 'sedation_sessions', 'respiratory_screenings']);
+  check('auditoria (medicamentos, glicemia, sedação, sintomas) e isolamento (RLS)', ['medication_hold_rule:criacao', 'medication_hold_rule:desativacao', 'medication_hold_check:registro',
+    'medication_hold_check:liberacao', 'pet_glucose_setting:criacao', 'pet_glucose_setting:desativacao', 'pet_glucose_reading:medicao', 'pet_glucose_release:liberacao',
+    'procedure:exige_sedacao', 'sedation_session:criacao', 'sedation_session:cancelamento', 'respiratory_screening:resposta', 'respiratory_screening:conduta'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

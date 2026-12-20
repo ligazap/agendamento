@@ -177,6 +177,10 @@ import * as jdb from '../services/jejumDiabetico.js';
 import * as acg from '../services/anticoagulante.js';
 import * as rad from '../services/radiacaoAcumulada.js';
 import * as sep from '../services/salaEspera.js';
+import * as smd from '../services/suspensaoMedicamentos.js';
+import * as gpt from '../services/glicemiaPet.js';
+import * as sed from '../services/sedacao.js';
+import * as srs from '../services/sintomasRespiratorios.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4433,6 +4437,98 @@ api.post('/waiting-areas/:id/rooms', allow('admin'), h(async (req, res) => {
 api.post('/waiting-areas/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => sep.desativar(db, req.ctx, id)));
+}));
+
+// ── Suspensão de medicamentos no preparo (ADR-236) ──
+api.get('/medication-hold-rules', allow(...STAFF), h(async (_req, res) => {
+  res.json(await tx(_req, (db) => smd.regras(db)));
+}));
+api.post('/medication-hold-rules', allow('admin'), h(async (req, res) => {
+  const b = smd.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => smd.criar(db, req.ctx, b)));
+}));
+api.post('/medication-hold-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => smd.desativar(db, req.ctx, id)));
+}));
+api.get('/medication-hold-checks', allow(...STAFF), h(async (req, res) => {
+  const q = smd.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => smd.painel(db, q)));
+}));
+api.post('/appointments/:id/medication-hold', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = smd.registroSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => smd.registrar(db, req.ctx, id, b)));
+}));
+api.post('/medication-hold-checks/:id/release', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = smd.liberarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => smd.liberar(db, req.ctx, id, b)));
+}));
+
+// ── Glicemia antes do PET-CT (ADR-237) ──
+api.get('/pet-glucose', allow(...STAFF), h(async (req, res) => {
+  const q = gpt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => gpt.painel(db, req.ctx, q)));
+}));
+api.get('/pet-glucose-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => gpt.configs(db)));
+}));
+api.post('/pet-glucose-settings', allow('admin'), h(async (req, res) => {
+  const b = gpt.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gpt.criarConfig(db, req.ctx, b)));
+}));
+api.post('/pet-glucose-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => gpt.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/glucose', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gpt.medicaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gpt.medir(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/glucose/release', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gpt.liberarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gpt.liberar(db, req.ctx, id, b)));
+}));
+
+// ── Sedação no exame (ADR-238) ──
+api.get('/sedation-sessions', allow(...STAFF), h(async (req, res) => {
+  const q = sed.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sed.painel(db, req.ctx, q)));
+}));
+api.post('/sedation-sessions', allow('admin'), h(async (req, res) => {
+  const b = sed.sessaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sed.criarSessao(db, req.ctx, b)));
+}));
+api.post('/sedation-sessions/:id/cancel', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sed.cancelarSessao(db, req.ctx, id)));
+}));
+api.get('/sedation-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sed.procedimentos(db)));
+}));
+api.put('/sedation-procedures/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sed.exigeSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sed.definir(db, req.ctx, id, b)));
+}));
+
+// ── Sintomas respiratórios (ADR-239) ──
+api.get('/respiratory-screenings', allow(...STAFF), h(async (req, res) => {
+  const q = srs.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => srs.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/respiratory-screening', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = srs.triagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => srs.responder(db, req.ctx, id, b)));
+}));
+api.post('/respiratory-screenings/:id/conduct', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = srs.condutaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => srs.registrarConduta(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

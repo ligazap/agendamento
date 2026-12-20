@@ -129,7 +129,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
      a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? []]);
   // Reserva temporária de vaga (ADR-155): o horário reservado não é oferecido.
   // Precaução (ADR-217), látex (ADR-227) e jejum (ADR-225): as mesmas regras da marcação, numa consulta só.
-  return filtroBusca.filtrar(db, ctx, { patientId: a.patientId ?? null, preparoId: p.preparo_id }, await reservas.filtrar(db, p.appointment_type, rows));
+  return filtroBusca.filtrar(db, ctx, { patientId: a.patientId ?? null, preparoId: p.preparo_id, procedureId: p.id }, await reservas.filtrar(db, p.appointment_type, rows));
 }
 
 export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, opts: { paciente?: any; debito?: debito.Avaliacao } = {}) {
