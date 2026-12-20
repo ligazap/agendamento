@@ -52,7 +52,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [[ADR-006 Infraestrutura 100% gratuita]]
 
 ## Ordem das próximas etapas (combinada em 16/12/2026)
-1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235).
+1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239).
 2. LigaZap: assinar os eventos pendentes (itens "LigaZap:" abaixo, mais confirmação de preparo e valor crítico do lote 22).
 3. Melhorias gerais e o visual.
 
@@ -403,6 +403,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Anticoagulante no procedimento invasivo → [[ADR-233 Anticoagulante no procedimento invasivo]]
 - [x] Dose de radiação acumulada → [[ADR-234 Dose de radiação acumulada]]
 - [x] Lotação da sala de espera → [[ADR-235 Lotação da sala de espera]]
+- [x] Suspensão de medicamentos → [[ADR-236 Suspensão de medicamentos]]
+- [x] Glicemia antes do PET-CT → [[ADR-237 Glicemia antes do PET-CT]]
+- [x] Sedação no exame → [[ADR-238 Sedação no exame]]
+- [x] Sintomas respiratórios → [[ADR-239 Sintomas respiratórios]]
+- [ ] Produção: aplicar a migration 204; cadastrar com a equipe clínica os remédios a suspender por preparo e o limite da glicemia do PET-CT; marcar os exames com sedação e escalar os períodos dos anestesistas; LigaZap: perguntar os sintomas respiratórios na confirmação
 - [ ] Produção: aplicar a migration 203; recarregar o catálogo do laboratório (inclui o INR); marcar os procedimentos com risco de sangramento; definir com a equipe clínica a hora-limite do diabético e o limite de radiação; cadastrar as salas de espera
 - [ ] Produção: aplicar a migration 202, cadastrar o limite de peso de cada mesa e validar o questionário da RM com a radiologia; no LigaZap, o bot fazer as perguntas da RM
 - [ ] Em produção, validar com a radiologia e a nefrologia o corte da filtração e a validade da creatinina antes de ligar a regra do contraste; cadastrar a hora-limite dos preparos com jejum
