@@ -199,6 +199,10 @@
           <button data-tab="dialiseexame">Paciente em diálise</button>
           <button data-tab="termocontraste">Termo do contraste</button>
           <button data-tab="captacaopet">Sala de captação do PET</button>
+          <button data-tab="dosecontraste">Dose do contraste</button>
+          <button data-tab="extravasamento">Extravasamento</button>
+          <button data-tab="protesemamaria">Prótese mamária</button>
+          <button data-tab="sensorglicose">Sensor de glicose</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3340,6 +3344,51 @@
         <div id="vuConfig"></div>
         <div id="vuResumo" class="ld-resumo"></div>
         <div id="vuList"></div>
+      </section>
+      <section id="tab-dosecontraste" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="ydData">
+          <button id="ydRefresh">Atualizar</button>
+          <button id="ydNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Dose recomendada: o menor entre peso × mL/kg e o teto do contraste. No exame, a equipe registra o peso e o volume; acima da recomendação, só com justificativa.</p>
+        <div id="ydConfig"></div>
+        <div id="ydResumo" class="ld-resumo"></div>
+        <div id="ydList"></div>
+      </section>
+      <section id="tab-extravasamento" class="tab" hidden>
+        <div class="toolbar">
+          <select id="weSit"><option value="pendentes">Pendentes de retorno</option><option value="todos">Todos</option></select>
+          <button id="weRefresh">Atualizar</button>
+          <button id="weNovo">Registrar extravasamento</button>
+        </div>
+        <p class="muted small">Extravasamento do contraste no exame: volume, local, gravidade e medidas. O retorno da enfermagem vence em 24 h; o próximo exame com contraste traz o aviso.</p>
+        <div id="weResumo" class="ld-resumo"></div>
+        <div id="weList"></div>
+      </section>
+      <section id="tab-protesemamaria" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zpData">
+          <button id="zpRefresh">Atualizar</button>
+          <button id="zpMarcar">Marcar paciente</button>
+          <button id="zpNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Mamografia com prótese (manobra de Eklund): o mamógrafo fica livre os minutos extras depois do exame. A busca não oferece e a marcação recusa o horário sem esse tempo.</p>
+        <div id="zpConfig"></div>
+        <div id="zpResumo" class="ld-resumo"></div>
+        <div id="zpList"></div>
+        <div id="zpPacientes"></div>
+      </section>
+      <section id="tab-sensorglicose" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wgData">
+          <button id="wgRefresh">Atualizar</button>
+          <button id="wgMarcar">Marcar paciente</button>
+        </div>
+        <p class="muted small">Sensor de glicose ou bomba de insulina: aviso na marcação de ressonância, tomografia e PET-CT; o check-in pede a conferência (retirado, não usa hoje ou mantido com liberação médica, nunca na ressonância).</p>
+        <div id="wgResumo" class="ld-resumo"></div>
+        <div id="wgList"></div>
+        <div id="wgPacientes"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

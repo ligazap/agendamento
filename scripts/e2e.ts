@@ -8275,6 +8275,7 @@ async function main() {
     await secaoLote30(q1);
     await secaoLote31(q1);
     await secaoLote32(q1);
+    await secaoLote33(q1);
   }
 
 
@@ -14614,4 +14615,153 @@ async function secaoLote32(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (oxigênio, diálise, termo, captação) e isolamento (RLS)', ['patient_oxygen:criacao', 'patient_oxygen:desativacao', 'room:ponto_oxigenio',
     'dialysis_exam_setting:criacao', 'dialysis_exam_setting:desativacao', 'contrast_consent_setting:criacao', 'contrast_consent_setting:desativacao', 'contrast_consent:assinatura',
     'pet_uptake_setting:criacao', 'pet_uptake_setting:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote33(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote33 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const tokDe = (sl: any[], h: string) => sl.find((x) => hora(x) === h)?.slot_token as string;
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const inv = async (codigo: string, n: number, lote: string) => {
+    const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === codigo)?.id;
+    await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: n, lote, validade: weekday(400) });
+  };
+  await inv('CTR-GADO15', 2, 'GD-LOTE33');
+
+  // ---------------------------------------------------------------- dose do contraste (ADR-256)
+  section('98zzzzzzzzzl. Dose do contraste: mL/kg e teto, registro no exame, justificativa acima da recomendação, painel');
+  const [D1, D2, D3] = [await pac(6800), await pac(6801), await pac(6802)];
+  todos.push(D1, D2, D3);
+  const cfgD = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/contrast-dose-settings', { iodado_ml_kg: 1.5, iodado_max_ml: 120, gadolinio_ml_kg: 0.2, gadolinio_max_ml: 20 });
+  const CD = await cfgD('admin');
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgD('recepcao')).status === 403 && CD.status === 201 && cod(await cfgD('admin')) === 'REGRA_EXISTENTE', CD.body);
+  const DD = weekday(320, [3]);
+  const [MD1, MD2, MU3] = [await marca('41001095-TC', DD, D1.id), await marca('41001095-TC', DD, D2.id), await marca('40901122-US', DD, D3.id)];
+  const dose = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/contrast-dose`, b);
+  const antes = await dose(MD1.id, { peso_kg: 70, volume_ml: 100 });
+  await ci(MD1.id); await ci(MD2.id);
+  const acimaSem = await dose(MD1.id, { peso_kg: 70, volume_ml: 120 });
+  const R1 = await dose(MD1.id, { peso_kg: 70, volume_ml: 100 });
+  check('antes do exame → 422; 70 kg × 1,5 = 105 mL: 120 mL sem justificativa → 422; 100 mL registrado; de novo → 409; ultrassom → 422',
+    MD1.status === 201 && cod(antes) === 'DOSE_FORA_DO_EXAME' && cod(acimaSem) === 'DOSE_ACIMA_SEM_JUSTIFICATIVA' && acimaSem.body?.erro?.detalhes?.recomendada_ml === 105
+    && R1.status === 201 && R1.body?.recomendada_ml === 105 && R1.body.acima === false && cod(await dose(MD1.id, { peso_kg: 70, volume_ml: 90 })) === 'DOSE_JA_REGISTRADA'
+    && cod(await dose(MU3.id, { peso_kg: 70, volume_ml: 90 })) === 'DOSE_NAO_EXIGIDA', { antes: antes.body, acimaSem: acimaSem.body, R1: R1.body });
+  const R2 = await dose(MD2.id, { peso_kg: 100, volume_ml: 130, justificativa: 'Protocolo de angiotomografia com bolus extra' });
+  const C2 = await call('recepcao', 'GET', `/api/v1/appointments/${MD2.id}/contrast-dose`);
+  const PD = await call('recepcao', 'GET', `/api/v1/contrast-doses?data=${DD}`);
+  check('100 kg: teto de 120 mL; 130 mL com justificativa → acima; consulta e painel', R2.status === 201 && R2.body?.recomendada_ml === 120 && R2.body.acima === true
+    && C2.body?.dose?.acima === true && PD.body?.resumo?.acima === 1 && PD.body.itens.some((i: any) => i.id === MD1.id && i.dose?.volume_ml === 100), { R2: R2.body, PD: PD.body?.resumo });
+  const travaD = await tentarAlterar([`UPDATE contrast_doses SET volume_ml = 50 WHERE id = '${R1.body?.id}'`]);
+  check('o banco trava a dose', travaD.every((x) => /não muda/.test(x)), travaD);
+  await call('admin', 'POST', `/api/v1/contrast-dose-settings/${CD.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- extravasamento (ADR-257)
+  section('98zzzzzzzzzm. Extravasamento do contraste: registro, retorno em 24 h, aviso no próximo exame');
+  const ext = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/extravasation`, b);
+  const base = { volume_ml: 20, local: 'Antebraço direito', gravidade: 'moderada', medidas: ['compressa_fria', 'elevacao'] };
+  const grave = await ext(MD1.id, { ...base, gravidade: 'grave' });
+  const E1 = await ext(MD1.id, base);
+  const prot2 = (await q1(`SELECT protocol FROM appointments WHERE id = $1`, [MD2.id]))[0]?.protocol;
+  const E2 = await call('recepcao', 'POST', '/api/v1/extravasations', { protocolo: prot2, volume_ml: 5, local: 'Dorso da mão esquerda', gravidade: 'leve', medidas: ['compressa_fria'] });
+  check('grave sem avaliação médica → 422; moderado registrado com retorno em 24 h; de novo → 409; pelo protocolo; ultrassom → 422', cod(grave) === 'EXTRAVASAMENTO_GRAVE_SEM_AVALIACAO'
+    && E1.status === 201 && Math.abs(Date.parse(E1.body?.retorno_ate) - Date.now() - 864e5) < 6e5 && cod(await ext(MD1.id, base)) === 'EXTRAVASAMENTO_JA_REGISTRADO'
+    && E2.status === 201 && cod(await ext(MU3.id, base)) === 'EXTRAVASAMENTO_SEM_CONTRASTE', { grave: grave.body, E1: E1.body, E2: E2.body });
+  const RT = await call('recepcao', 'POST', `/api/v1/extravasations/${E1.body?.id}/follow-up`, { evolucao: 'piora', canal: 'telefone', observacao: 'Edema maior e dor' });
+  const LP = await call('recepcao', 'GET', '/api/v1/extravasations');
+  const LT = await call('recepcao', 'GET', '/api/v1/extravasations?situacao=todos');
+  check('retorno com piora: alerta da avaliação médica; pendentes sem ele; todos com o retorno', RT.status === 201 && /avaliação médica/.test(RT.body?.alerta ?? '')
+    && !LP.body?.itens?.some((i: any) => i.id === E1.body?.id) && LP.body.itens.some((i: any) => i.id === E2.body?.id && i.pendente && !i.atrasado)
+    && LT.body?.itens?.find((i: any) => i.id === E1.body?.id)?.retornos?.[0]?.evolucao === 'piora', { RT: RT.body, LP: LP.body?.resumo });
+  const MX = await marca('41001095-TC', weekday(330, [3]), D1.id);
+  check('próximo exame com contraste: aviso do extravasamento anterior', MX.status === 201 && txt(MX).includes('Extravasamento de contraste em') && txt(MX).includes('(moderada)'),
+    MX.body?.financeiro?.avisos ?? MX.body?.erro);
+  const travaE = await tentarAlterar([`UPDATE contrast_extravasations SET severity = 'leve' WHERE id = '${E1.body?.id}'`]);
+  check('o banco trava o registro', travaE.every((x) => /não muda/.test(x)), travaE);
+
+  // ---------------------------------------------------------------- prótese mamária (ADR-258)
+  section('98zzzzzzzzzn. Prótese mamária na mamografia: minutos extras na busca e na marcação, aviso, painel');
+  const [P1, P2, P3] = [await pac(6803), await pac(6804), await pac(6805)];
+  todos.push(P1, P2, P3);
+  const DM = weekday(320, [2]);
+  const livres = await busca('40808041-MAMO', DM, P3.id);
+  const [t0900, t1100] = [tokDe(livres, '09:00'), tokDe(livres, '11:00')];
+  const cfgP = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/breast-implant-settings', { minutos_extras: 10 });
+  const CP = await cfgP('admin');
+  const marcarP = () => call('recepcao', 'POST', '/api/v1/breast-implant-patients', { paciente_id: P1.id, lado: 'bilateral' });
+  const MP = await marcarP();
+  check('configuração: recepção → 403; criada; outra ativa → 409; paciente marcada; de novo → 409', (await cfgP('recepcao')).status === 403 && CP.status === 201
+    && cod(await cfgP('admin')) === 'REGRA_EXISTENTE' && MP.status === 201 && cod(await marcarP()) === 'PROTESE_EXISTENTE', { CP: CP.body, MP: MP.body });
+  const MP2 = await marcaTok(tokDe(livres, '09:20'), P2.id);
+  const buscaP1 = await busca('40808041-MAMO', DM, P1.id);
+  const MP1x = await marcaTok(t0900, P1.id);
+  check('outra paciente às 9h20: a busca da paciente com prótese tira as 9h (20 + 10 min) e mantém 8h40 e 9h40; as 9h → 409', !!t0900 && MP2.status === 201
+    && !buscaP1.some((x) => hora(x) === '09:00') && buscaP1.some((x) => hora(x) === '08:40') && buscaP1.some((x) => hora(x) === '09:40') && MP1x.codigo === 'PROTESE_SEM_TEMPO',
+    { horas: buscaP1.map(hora).slice(0, 8), MP1x: MP1x.body });
+  const MP1 = await marcaTok(tokDe(buscaP1, '10:40'), P1.id);
+  const buscaP3 = await busca('40808041-MAMO', DM, P3.id);
+  const MP3 = await marcaTok(t1100, P3.id);
+  check('com prótese às 10h40: aviso; as 11h somem para a próxima paciente e → 409; as 11h20 ficam', MP1.status === 201
+    && txt(MP1).includes('Prótese mamária (bilateral): mamografia com a manobra de Eklund; 10 min a mais reservados') && !txt(MP2).includes('Prótese mamária')
+    && !buscaP3.some((x) => hora(x) === '11:00') && buscaP3.some((x) => hora(x) === '11:20') && MP3.codigo === 'PROTESE_SEM_TEMPO', { MP1: MP1.body?.financeiro?.avisos ?? MP1.body?.erro, MP3: MP3.body });
+  const PP = await call('recepcao', 'GET', `/api/v1/breast-implants?data=${DM}`);
+  check('painel do dia', PP.status === 200 && PP.body?.resumo?.mamografias === 1 && PP.body.itens[0]?.id === MP1.id && PP.body.minutos_extras === 10, PP.body);
+  const travaP = await tentarAlterar([`UPDATE patient_breast_implants SET side = 'direita' WHERE id = '${MP.body?.id}'`]);
+  check('o banco trava o cadastro', travaP.every((x) => /só pode ser desativada/.test(x)), travaP);
+  await call('recepcao', 'POST', `/api/v1/breast-implant-patients/${MP.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/breast-implant-settings/${CP.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- sensor de glicose (ADR-259)
+  section('98zzzzzzzzzo. Sensor de glicose e bomba de insulina: aviso na marcação, conferência no check-in, painel');
+  const G1 = await pac(6806);
+  todos.push(G1);
+  const marcarG = () => call('recepcao', 'POST', '/api/v1/glucose-device-patients', { paciente_id: G1.id, dispositivo: 'sensor_bomba' });
+  const MG = await marcarG();
+  check('paciente marcado; de novo → 409', MG.status === 201 && cod(await marcarG()) === 'SENSOR_EXISTENTE', MG.body);
+  const DG = weekday(340, [4]);
+  const [GR, GT, GU] = [await marca('41101227-RM', DG, G1.id), await marca('41001095-TC', weekday(341, [5]), G1.id), await marca('40901122-US', DG, G1.id)];
+  check('ressonância e tomografia com o aviso; ultrassom sem', GR.status === 201 && GT.status === 201 && GU.status === 201
+    && txt(GR).includes('Dispositivo de glicose (sensor de glicose e bomba de insulina): retire antes do exame') && txt(GT).includes('Dispositivo de glicose') && !txt(GU).includes('Dispositivo de glicose'),
+    { GR: GR.body?.financeiro?.avisos ?? GR.body?.erro, GT: GT.codigo, GU: GU.codigo });
+  await call('bot', 'POST', `/api/v1/appointments/${GR.id}/mri-screening`, { telefone: G1.telefone, respostas: { marcapasso: false, neuroestimulador: false, implante_coclear: false,
+    clipe_aneurisma: false, metal_no_corpo: false, bomba_implantada: false, protese_recente: false } });
+  const conf = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/glucose-device`, b);
+  const ci1 = await ci(GR.id);
+  const naRm = await conf(GR.id, { situacao: 'mantido_liberado', medico: 'Dra. Clara Endócrino' });
+  const CG = await conf(GR.id, { situacao: 'retirado' });
+  check('check-in da RM sem conferência → 422; mantido na RM → 422; retirado; check-in liberado; de novo → 409', cod(ci1) === 'SENSOR_GLICOSE_PENDENTE' && cod(naRm) === 'SENSOR_NA_RM'
+    && CG.status === 201 && (await ci(GR.id)).body?.status === 'em_atendimento' && cod(await conf(GR.id, { situacao: 'retirado' })) === 'SENSOR_JA_CONFERIDO', { ci1: ci1.body, naRm: naRm.body, CG: CG.body });
+  const semMed = await conf(GT.id, { situacao: 'mantido_liberado' });
+  const CT = await conf(GT.id, { situacao: 'mantido_liberado', medico: 'Dra. Clara Endócrino' });
+  check('tomografia: mantido sem médico → 400; com o médico → registrado; ultrassom → 422', semMed.status === 400 && CT.status === 201
+    && cod(await conf(GU.id, { situacao: 'retirado' })) === 'SENSOR_NAO_EXIGIDO', { semMed: semMed.status, CT: CT.body });
+  const PG = await call('recepcao', 'GET', `/api/v1/glucose-devices?data=${DG}`);
+  check('painel do dia: a RM conferida (o ultrassom fica fora)', PG.status === 200 && PG.body?.resumo?.exames === 1 && PG.body.itens[0]?.conferencia?.situacao === 'retirado', PG.body);
+  const travaG = await tentarAlterar([`UPDATE glucose_device_checks SET outcome = 'nao_usa_hoje' WHERE id = '${CG.body?.id}'`, `UPDATE patient_glucose_devices SET device = 'sensor' WHERE id = '${MG.body?.id}'`]);
+  check('o banco trava a conferência e o cadastro', /não muda/.test(travaG[0]) && /só pode ser desativada/.test(travaG[1]), travaG);
+  await call('recepcao', 'POST', `/api/v1/glucose-device-patients/${MG.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 33' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('contrast_dose_setting','contrast_dose','contrast_extravasation',
+    'extravasation_followup','breast_implant_setting','patient_breast_implant','patient_glucose_device','glucose_device_check')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['contrast_dose_settings', 'contrast_doses', 'contrast_extravasations', 'extravasation_followups', 'breast_implant_settings',
+    'patient_breast_implants', 'patient_glucose_devices', 'glucose_device_checks']);
+  check('auditoria (dose, extravasamento, prótese, sensor) e isolamento (RLS)', ['contrast_dose_setting:criacao', 'contrast_dose_setting:desativacao', 'contrast_dose:registro',
+    'contrast_extravasation:registro', 'extravasation_followup:registro', 'breast_implant_setting:criacao', 'breast_implant_setting:desativacao', 'patient_breast_implant:criacao',
+    'patient_breast_implant:desativacao', 'patient_glucose_device:criacao', 'patient_glucose_device:desativacao', 'glucose_device_check:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

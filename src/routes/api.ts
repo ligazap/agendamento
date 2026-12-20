@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import { withTenantTx } from '../db.js';
-import { AppError } from '../lib/errors.js';
+import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
 import { allow, authenticate, BOT_AND_STAFF, STAFF } from '../middleware/auth.js';
 import { limitarPorCredencial } from '../middleware/rateLimit.js';
@@ -197,6 +197,10 @@ import * as oxg from '../services/oxigenio.js';
 import * as dlx from '../services/dialiseExame.js';
 import * as tcx from '../services/termoContraste.js';
 import * as cpt from '../services/captacaoPet.js';
+import * as dsc from '../services/doseContraste.js';
+import * as exv from '../services/extravasamento.js';
+import * as pmm from '../services/proteseMamaria.js';
+import * as sgl from '../services/sensorGlicose.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4896,6 +4900,107 @@ api.post('/pet-uptake-settings/:id/deactivate', allow('admin'), h(async (req, re
 api.get('/pet-uptake', allow(...STAFF), h(async (req, res) => {
   const q = cpt.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => cpt.painel(db, req.ctx, q)));
+}));
+
+// ── Dose do contraste (ADR-256) ──
+api.get('/contrast-dose-settings', allow(...STAFF), h(async (_req, res) => {
+  res.json(await tx(_req, (db) => dsc.configs(db)));
+}));
+api.post('/contrast-dose-settings', allow('admin'), h(async (req, res) => {
+  const b = dsc.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsc.criarConfig(db, req.ctx, b)));
+}));
+api.post('/contrast-dose-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dsc.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/appointments/:id/contrast-dose', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dsc.consultar(db, id)));
+}));
+api.post('/appointments/:id/contrast-dose', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dsc.doseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsc.registrar(db, req.ctx, id, b)));
+}));
+api.get('/contrast-doses', allow(...STAFF), h(async (req, res) => {
+  const q = dsc.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => dsc.painel(db, req.ctx, q)));
+}));
+
+// ── Extravasamento do contraste (ADR-257) ──
+api.post('/appointments/:id/extravasation', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exv.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exv.registrar(db, req.ctx, id, b)));
+}));
+api.post('/extravasations', allow(...STAFF), h(async (req, res) => {   // pelo protocolo do exame
+  const { protocolo, ...resto } = z.object({ protocolo: z.string().trim().min(3).max(40) }).passthrough().parse(req.body ?? {});
+  const b = exv.registroSchema.parse(resto);
+  res.status(201).json(await tx(req, async (db) => {
+    const { rows: [a] } = await db.query(`SELECT id FROM appointments WHERE protocol = upper($1)`, [protocolo]);
+    if (!a) throw notFound('Agendamento');
+    return exv.registrar(db, req.ctx, a.id, b);
+  }));
+}));
+api.post('/extravasations/:id/follow-up', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exv.retornoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exv.retorno(db, req.ctx, id, b)));
+}));
+api.get('/extravasations', allow(...STAFF), h(async (req, res) => {
+  const q = exv.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => exv.lista(db, q)));
+}));
+
+// ── Prótese mamária na mamografia (ADR-258) ──
+api.get('/breast-implant-settings', allow(...STAFF), h(async (_req, res) => {
+  res.json(await tx(_req, (db) => pmm.configs(db)));
+}));
+api.post('/breast-implant-settings', allow('admin'), h(async (req, res) => {
+  const b = pmm.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pmm.criarConfig(db, req.ctx, b)));
+}));
+api.post('/breast-implant-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pmm.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/breast-implant-patients', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pmm.pacientes(db)));
+}));
+api.post('/breast-implant-patients', allow(...STAFF), h(async (req, res) => {
+  const b = pmm.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pmm.marcar(db, req.ctx, b)));
+}));
+api.post('/breast-implant-patients/:id/deactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pmm.desmarcar(db, req.ctx, id)));
+}));
+api.get('/breast-implants', allow(...STAFF), h(async (req, res) => {
+  const q = pmm.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pmm.painel(db, req.ctx, q)));
+}));
+
+// ── Sensor de glicose (ADR-259) ──
+api.get('/glucose-device-patients', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sgl.pacientes(db)));
+}));
+api.post('/glucose-device-patients', allow(...STAFF), h(async (req, res) => {
+  const b = sgl.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sgl.marcar(db, req.ctx, b)));
+}));
+api.post('/glucose-device-patients/:id/deactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sgl.desmarcar(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/glucose-device', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sgl.conferenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sgl.registrar(db, req.ctx, id, b)));
+}));
+api.get('/glucose-devices', allow(...STAFF), h(async (req, res) => {
+  const q = sgl.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sgl.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
