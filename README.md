@@ -416,6 +416,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Paciente em diálise:** horário da sessão fora da busca e da marcação; aviso do contraste com a próxima sessão. Ver ADR-253.
 - **Termo do contraste:** termo com validade, aviso na marcação e check-in bloqueado sem ele. Ver ADR-254.
 - **Sala de captação do PET:** poltronas e repouso do FDG na busca e na marcação. Ver ADR-255.
+- **Dose do contraste:** dose recomendada pelo peso e teto, registro no exame e justificativa acima dela. Ver ADR-256.
+- **Extravasamento do contraste:** registro, retorno da enfermagem em 24 h e aviso no próximo exame. Ver ADR-257.
+- **Prótese mamária na mamografia:** minutos extras no mamógrafo na busca e na marcação. Ver ADR-258.
+- **Sensor de glicose:** aviso para retirar antes de RM, TC e PET-CT e conferência no check-in. Ver ADR-259.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
