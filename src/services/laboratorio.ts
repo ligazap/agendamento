@@ -37,6 +37,7 @@ export const CATALOGO_PADRAO: Padrao[] = [
   ['MARCADORES', 'Marcadores tumorais', 'CA153', 'CA 15-3', 'U/mL', 1, 0, 31, null, null],
   ['MARCADORES', 'Marcadores tumorais', 'CA199', 'CA 19-9', 'U/mL', 1, 0, 37, null, null],
   ['MARCADORES', 'Marcadores tumorais', 'PSA', 'PSA total', 'ng/mL', 2, 0, 4, null, null],
+  ['COAGULOGRAMA', 'Coagulograma', 'INR', 'INR (tempo de protrombina)', 'razão', 2, 0.8, 1.2, null, 5],   // procedimento invasivo (ADR-233)
 ];
 
 const num = z.number().min(-100000).max(10000000);

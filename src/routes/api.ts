@@ -173,6 +173,10 @@ import * as acx from '../services/alergiaContraste.js';
 import * as srm from '../services/segurancaRm.js';
 import * as gst from '../services/gestacaoRadiacao.js';
 import * as peq from '../services/pesoEquipamento.js';
+import * as jdb from '../services/jejumDiabetico.js';
+import * as acg from '../services/anticoagulante.js';
+import * as rad from '../services/radiacaoAcumulada.js';
+import * as sep from '../services/salaEspera.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4341,6 +4345,94 @@ api.post('/patients/:id/weight', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   const b = peq.pesoSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => peq.registrarPeso(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- diabético no jejum (ADR-232)
+api.get('/diabetic-fasting', allow(...STAFF), h(async (req, res) => {
+  const q = jdb.diaSchema.parse(req.query);
+  res.json(await tx(req, async (db) => ({ ...(await jdb.painel(db, req.ctx, q)), configuracoes: (await jdb.configs(db)).itens })));
+}));
+api.post('/diabetic-fasting-settings', allow('admin'), h(async (req, res) => {
+  const b = jdb.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => jdb.criarConfig(db, req.ctx, b)));
+}));
+api.post('/diabetic-fasting-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => jdb.desativarConfig(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- anticoagulante no procedimento invasivo (ADR-233)
+api.get('/anticoagulation-checks', allow(...STAFF), h(async (req, res) => {
+  const q = acg.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => acg.painel(db, q)));
+}));
+api.post('/appointments/:id/anticoagulation', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = acg.registroSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acg.registrar(db, req.ctx, id, b)));
+}));
+api.post('/anticoagulation-checks/:id/release', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = acg.liberarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acg.liberar(db, req.ctx, id, b)));
+}));
+api.get('/bleeding-risk-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => acg.procedimentos(db)));
+}));
+api.post('/bleeding-risk-procedures/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = acg.riscoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => acg.definirRisco(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- dose de radiação acumulada (ADR-234)
+api.get('/radiation-justifications', allow(...STAFF), h(async (req, res) => {
+  const q = rad.painelSchema.parse(req.query);
+  res.json(await tx(req, async (db) => ({ ...(await rad.painel(db, q)), configuracoes: (await rad.configs(db)).itens })));
+}));
+api.post('/radiation-justifications/:id/justify', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rad.justificarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rad.justificar(db, req.ctx, id, b)));
+}));
+api.post('/radiation-settings', allow('admin'), h(async (req, res) => {
+  const b = rad.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rad.criarConfig(db, req.ctx, b)));
+}));
+api.post('/radiation-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rad.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/patients/:id/radiation-exposure', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rad.historico(db, id)));
+}));
+
+// ---------------------------------------------------------------- lotação da sala de espera (ADR-235)
+api.get('/waiting-areas', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sep.areas(db)));
+}));
+api.get('/waiting-areas/occupancy', allow(...STAFF), h(async (req, res) => {
+  const q = sep.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sep.painel(db, req.ctx, q)));
+}));
+api.post('/waiting-areas', allow('admin'), h(async (req, res) => {
+  const b = sep.areaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sep.criar(db, req.ctx, b)));
+}));
+api.put('/waiting-areas/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sep.areaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sep.atualizar(db, req.ctx, id, b)));
+}));
+api.post('/waiting-areas/:id/rooms', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sep.salasSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => sep.definirSalas(db, req.ctx, id, b)));
+}));
+api.post('/waiting-areas/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sep.desativar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

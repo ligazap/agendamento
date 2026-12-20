@@ -392,6 +392,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Segurança na ressonância:** questionário de segurança na marcação (bot, portal ou recepção); item de risco vai ao radiologista; check-in só liberado ou aprovado. Ver ADR-229.
 - **Gestação e radiação:** exame com radiação ou contraste para paciente de 12 a 50 anos pede a confirmação de gestação no check-in; gestante só com liberação médica. Ver ADR-230.
 - **Peso máximo do equipamento:** limite de peso por equipamento; a busca não o oferece a quem pesa mais e a marcação recusa. Ver ADR-231.
+- **Diabético no jejum:** paciente com diabetes na lista de problemas, em exame com jejum, só começa até a hora-limite; a busca e a marcação respeitam. Ver ADR-232.
+- **Anticoagulante no procedimento invasivo:** procedimento com risco de sangramento pede o registro do anticoagulante e, na varfarina, o INR antes do check-in. Ver ADR-233.
+- **Dose de radiação acumulada:** tomografias e PET-CT acima do limite no período pedem a justificativa médica antes do check-in; o bot não marca. Ver ADR-234.
+- **Lotação da sala de espera:** lugares por faixa de horário; a busca e a marcação não passam da capacidade. Ver ADR-235.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
