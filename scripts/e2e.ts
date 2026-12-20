@@ -8273,6 +8273,7 @@ async function main() {
     await secaoLote28(q1);
     await secaoLote29(q1);
     await secaoLote30(q1);
+    await secaoLote31(q1);
   }
 
 
@@ -14299,4 +14300,160 @@ async function secaoLote30(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (chegada, vacina, plaquetas, radiofármaco) e isolamento (RLS)', ['arrival_rule:criacao', 'arrival_rule:desativacao', 'pet_vaccine_setting:criacao',
     'pet_vaccine_setting:desativacao', 'pet_vaccine_ack:ciencia', 'platelet_setting:criacao', 'platelet_setting:desativacao', 'platelet_release:liberacao',
     'radiopharm_setting:criacao', 'radiopharm_setting:desativacao', 'radiopharm_delivery:criacao', 'radiopharm_delivery:cancelamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote31(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote31 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string, extra: Record<string, unknown> = {}) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true, ...extra }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const inv = async (codigo: string, n: number, lote: string) => {
+    const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === codigo)?.id;
+    await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: n, lote, validade: weekday(400) });
+  };
+  await inv('RF-FDG18F', 6, 'FDG-LOTE31');
+  await inv('CTR-GADO15', 4, 'GD-LOTE31');
+
+  // ---------------------------------------------------------------- claustrofobia na RM (ADR-248)
+  section('98zzzzzzzzzd. Claustrofobia na RM: conduta no check-in, orientação do ansiolítico, aviso na próxima RM');
+  const cfgC = (k: Parameters<typeof call>[0], m: number) => call(k, 'POST', '/api/v1/claustrophobia-settings', { minutos_ansiolitico: m });
+  const CC = await cfgC('admin', 45);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgC('recepcao', 45)).status === 403 && CC.status === 201
+    && cod(await cfgC('admin', 30)) === 'REGRA_EXISTENTE', CC.body);
+  const [C1, C2] = [await pac(6280), await pac(6281)];
+  todos.push(C1, C2);
+  const DC = weekday(320, [1]);
+  const MC1 = await marca('41101227-RM', DC, C1.id), MC2 = await marca('41101227-RM', DC, C2.id);
+  const nao = { marcapasso: false, neuroestimulador: false, implante_coclear: false, clipe_aneurisma: false, metal_no_corpo: false, bomba_implantada: false, protese_recente: false };
+  await call('bot', 'POST', `/api/v1/appointments/${MC1.id}/mri-screening`, { telefone: C1.telefone, respostas: { ...nao, claustrofobia: true } });
+  await call('bot', 'POST', `/api/v1/appointments/${MC2.id}/mri-screening`, { telefone: C2.telefone, respostas: nao });
+  check('RM com claustrofobia no questionário: check-in → 422; sem claustrofobia: check-in liberado', MC1.status === 201 && MC2.status === 201
+    && cod(await ci(MC1.id)) === 'CLAUSTROFOBIA_PENDENTE' && (await ci(MC2.id)).body?.status === 'em_atendimento', { MC1: MC1.codigo, MC2: MC2.codigo });
+  const cond = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/claustrophobia`, b);
+  const semMed = await cond(MC1.id, { conduta: 'ansiolitico' });
+  const KC = await cond(MC1.id, { conduta: 'ansiolitico', medico: 'Dra. Ana Souza CRM 12345', observacao: 'Diazepam 5 mg via oral' });
+  check('conduta: ansiolítico sem médico → 400; registrada com a orientação (45 min); de novo → 409; sem claustrofobia → 422; check-in liberado', semMed.status === 400
+    && KC.status === 201 && /45 min antes do exame/.test(KC.body?.orientacao ?? '') && cod(await cond(MC1.id, { conduta: 'acompanhante' })) === 'CLAUSTROFOBIA_JA_REGISTRADA'
+    && cod(await cond(MC2.id, { conduta: 'acompanhante' })) === 'CLAUSTROFOBIA_NAO_EXIGIDA' && (await ci(MC1.id)).body?.status === 'em_atendimento', KC.body);
+  const MC3 = await marca('41101227-RM', weekday(330, [3]), C1.id);
+  check('próxima RM do paciente: aviso com a última conduta', MC3.status === 201
+    && txt(MC3).includes('Claustrofobia relatada em ressonância anterior (última conduta: ansiolítico antes do exame)'), MC3.body?.financeiro?.avisos ?? MC3.body?.erro);
+  const PC = await call('recepcao', 'GET', `/api/v1/claustrophobia?data=${DC}`);
+  check('painel do dia: a RM com a conduta; a outra fora', PC.status === 200 && PC.body?.itens?.some((x: any) => x.id === MC1.id && x.conduta?.conduta === 'ansiolitico')
+    && !PC.body.itens.some((x: any) => x.id === MC2.id), PC.body?.resumo);
+  const travaC = await tentarAlterar([`UPDATE claustrophobia_plans SET plan = 'sem_conduta' WHERE id = '${KC.body?.id}'`, `UPDATE claustrophobia_settings SET anxiolytic_minutes = 20 WHERE id = '${CC.body?.id}'`]);
+  check('o banco trava a conduta e a configuração', /não muda/.test(travaC[0] ?? '') && /só pode ser desativada/.test(travaC[1] ?? ''), travaC);
+  await call('admin', 'POST', `/api/v1/claustrophobia-settings/${CC.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- neutropenia no exame (ADR-249)
+  section('98zzzzzzzzze. Neutropenia no exame: hemograma liberado, aviso na marcação, medidas no check-in, painel');
+  const cfgN = (k: Parameters<typeof call>[0], m: number) => call(k, 'POST', '/api/v1/neutropenia-settings', { minimo: m, validade_dias: 7 });
+  const CN = await cfgN('admin', 1000);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgN('recepcao', 1000)).status === 403 && CN.status === 201
+    && cod(await cfgN('admin', 1500)) === 'REGRA_EXISTENTE', CN.body);
+  const [N1, N2] = [await pac(6282), await pac(6283)];
+  todos.push(N1, N2);
+  const hemo = async (pr: string, neut: number) => {
+    const o = await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: pr, solicitante_id: ANA, exames: ['HEMOGRAMA'], prioridade: 'rotina' });
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/collect`, {});
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/results`, { valores: { HB: 12, HT: 37, LEUC: 3000, NEUT: neut, LINF: 1200, PLAQ: 200000 } });
+    return (await call('farmacia', 'POST', `/api/v1/lab/orders/${o.body?.id}/release`, {})).body?.situacao;
+  };
+  const L1 = await hemo(N1.prontuario, 600), L2 = await hemo(N2.prontuario, 3000);
+  const DN = weekday(2);
+  const MN1 = await marca('40901122-US', DN, N1.id), MN2 = await marca('40901122-US', DN, N2.id);
+  check('neutropênico: aviso na marcação; o outro, não; check-in sem as medidas → 422 com o valor', L1 === 'liberado' && L2 === 'liberado' && MN1.status === 201 && MN2.status === 201
+    && txt(MN1).includes('Neutropenia (neutrófilos 600/mm³): precaução protetora') && !txt(MN2).includes('Neutropenia')
+    && (await ci(MN1.id)).body?.erro?.detalhes?.neutrofilos === 600, { L1, L2, MN1: MN1.body?.financeiro?.avisos ?? MN1.body?.erro, MN2: MN2.codigo });
+  const med = (id: string) => call('recepcao', 'POST', `/api/v1/appointments/${id}/neutropenia`, { medidas: ['primeiro_horario', 'mascara'] });
+  const KN = await med(MN1.id);
+  check('medidas registradas; de novo → 409; sem neutropenia → 422; check-ins liberados', KN.status === 201 && KN.body?.neutrofilos === 600
+    && cod(await med(MN1.id)) === 'NEUTROPENIA_JA_REGISTRADA' && cod(await med(MN2.id)) === 'NEUTROPENIA_NAO_EXIGIDA'
+    && (await ci(MN1.id)).body?.status === 'em_atendimento' && (await ci(MN2.id)).body?.status === 'em_atendimento', KN.body);
+  const PN = await call('recepcao', 'GET', `/api/v1/neutropenia?data=${DN}`);
+  check('painel do dia: o neutropênico com as medidas; o outro fora', PN.status === 200 && PN.body?.itens?.some((x: any) => x.id === MN1.id && x.neutrofilos?.valor === 600
+    && x.ciencia?.medidas?.includes('mascara')) && !PN.body.itens.some((x: any) => x.id === MN2.id), PN.body?.resumo);
+  const travaN = await tentarAlterar([`UPDATE neutropenia_acks SET measures = ARRAY['mascara'] WHERE id = '${KN.body?.id}'`]);
+  check('o banco trava as medidas', travaN.every((x) => /não muda/.test(x)), travaN);
+  await call('admin', 'POST', `/api/v1/neutropenia-settings/${CN.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- peso no dia do PET-CT (ADR-250)
+  section('98zzzzzzzzzf. Peso no dia do PET-CT: medida no check-in, IMC, variação com alerta, peso mais recente');
+  const cfgW = (k: Parameters<typeof call>[0], v: number) => call(k, 'POST', '/api/v1/pet-weight-settings', { variacao_max_pct: v });
+  const CW = await cfgW('admin', 10);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgW('recepcao', 10)).status === 403 && CW.status === 201
+    && cod(await cfgW('admin', 5)) === 'REGRA_EXISTENTE', CW.body);
+  const [W1, W2] = [await pac(6284), await pac(6285)];
+  todos.push(W1, W2);
+  await call('recepcao', 'POST', `/api/v1/patients/${W1.id}/weight`, { peso_kg: 70 });
+  const DW = weekday(340, [2]);
+  const MW1 = await marca('41001060-PET', DW, W1.id), MW2 = await marca('41001060-PET', DW, W2.id);
+  check('PET-CT marcado; check-in sem a medida → 422', MW1.status === 201 && MW2.status === 201 && cod(await ci(MW1.id)) === 'PESO_PET_PENDENTE', { MW1: MW1.codigo, MW2: MW2.codigo });
+  const mede = (id: string, peso: number) => call('recepcao', 'POST', `/api/v1/appointments/${id}/pet-weight`, { peso_kg: peso, altura_cm: 170 });
+  const KW1 = await mede(MW1.id, 80), KW2 = await mede(MW2.id, 65);
+  check('medida: IMC, variação de 14,3% com alerta; sem peso anterior, sem alerta; de novo → 409; outro exame → 422; check-in liberado', KW1.status === 201
+    && KW1.body?.imc === 27.7 && KW1.body.variacao_pct === 14.3 && KW1.body.alerta === true && KW1.body.peso_anterior?.peso_kg === 70 && /subiu 14.3%/.test(KW1.body.mensagem ?? '')
+    && KW2.body?.variacao_pct === null && KW2.body.alerta === false && cod(await mede(MW1.id, 81)) === 'PESO_JA_MEDIDO'
+    && cod(await mede(MN2.id, 70)) === 'PESO_NAO_EXIGIDO' && (await ci(MW1.id)).body?.status === 'em_atendimento', { KW1: KW1.body, KW2: KW2.body });
+  const PW = await call('recepcao', 'GET', `/api/v1/patients/${W1.id}/weight`);
+  const PPW = await call('recepcao', 'GET', `/api/v1/pet-weight?data=${DW}`);
+  check('a medida vira o peso mais recente; painel com o alerta', JSON.stringify(PW.body).includes('80') && JSON.stringify(PW.body).includes('pet_ct')
+    && PPW.body?.itens?.some((x: any) => x.id === MW1.id && x.medida?.alerta) && PPW.body.resumo.alertas >= 1, { PW: PW.body, PPW: PPW.body?.resumo });
+  const travaW = await tentarAlterar([`UPDATE pet_weight_measurements SET weight_kg = 70 WHERE id = '${KW1.body?.id}'`]);
+  check('o banco trava a medida', travaW.every((x) => /não muda/.test(x)), travaW);
+  await call('admin', 'POST', `/api/v1/pet-weight-settings/${CW.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- quimioterapia antes do PET-CT (ADR-251)
+  section('98zzzzzzzzzg. Quimioterapia antes do PET-CT: intervalo na busca e na marcação, aviso na quimioterapia, painel');
+  const [Q1, Q2] = [await pac(6286), await pac(6287)];
+  todos.push(Q1, Q2);
+  const [cad] = await q1(`SELECT id, room_id FROM chairs WHERE tenant_id = '10000000-0000-4000-8000-000000000001' ORDER BY id LIMIT 1`);
+  await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by)
+            VALUES ('10000000-0000-4000-8000-000000000001', next_protocol(), 'medicacao', 'infusao', 'realizado', $1, '70000000-0000-4000-8000-000000000030', $2, $3,
+                    now() - interval '3 days', now() - interval '3 days' + interval '2 hours', 'recepcao', 'e2e')`, [Q1.id, cad.room_id, cad.id]);
+  const DQ = weekday(4);
+  const tokQ = (await busca('41001060-PET', DQ, Q1.id))[0]?.slot_token;
+  const cfgQ = (k: Parameters<typeof call>[0], d: number) => call(k, 'POST', '/api/v1/chemo-pet-settings', { dias_minimos: d });
+  const CQ = await cfgQ('admin', 14);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgQ('recepcao', 14)).status === 403 && CQ.status === 201
+    && cod(await cfgQ('admin', 21)) === 'REGRA_EXISTENTE', CQ.body);
+  const MQ = await marcaTok(tokQ, Q1.id);
+  check('quimioterapia há 3 dias: a busca não oferece o PET-CT; a marcação → 422 com a data liberada; depois do intervalo, oferece', !!tokQ
+    && (await busca('41001060-PET', DQ, Q1.id)).length === 0 && MQ.codigo === 'QUIMIO_RECENTE_PET' && !!MQ.body?.erro?.detalhes?.liberado_a_partir_de
+    && (await busca('41001060-PET', weekday(20), Q1.id)).length > 0 && (await busca('41001060-PET', DQ, Q2.id)).length > 0, MQ.body);
+  const DP2 = weekday(28, [3]);
+  const MQ2 = await marca('41001060-PET', DP2, Q2.id);
+  await inv('QT-DOXO50', 2, 'DOX-LOTE31'); await inv('QT-CICLO1G', 2, 'CIC-LOTE31');
+  const slQ = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: weekday(20), data_fim: weekday(25), limite: 3 })).body?.resultados?.[0];
+  const AQ = await marcaTok(slQ?.slots?.[0]?.slot_token, Q2.id, { ciclo: 1 });
+  check('quimioterapia marcada a menos de 14 dias de um PET-CT: aviso para remarcar', MQ2.status === 201 && AQ.status === 201
+    && txt(AQ).includes('fica a menos de 14 dias desta quimioterapia'), { MQ2: MQ2.codigo, AQ: AQ.body?.financeiro?.avisos ?? AQ.body?.erro, slQ: slQ ? { ag: slQ.agendavel, bl: slQ.bloqueios, n: slQ.slots?.length } : null });
+  const PQ = await call('recepcao', 'GET', '/api/v1/chemo-pet?dias=60');
+  check('painel: o PET-CT perto da quimioterapia', PQ.status === 200 && PQ.body?.itens?.some((x: any) => x.id === MQ2.id && x.perto && x.intervalo_dias < 14), PQ.body?.resumo);
+  const travaQ = await tentarAlterar([`UPDATE chemo_pet_settings SET min_days = 7 WHERE id = '${CQ.body?.id}'`]);
+  check('o banco trava a configuração', travaQ.every((x) => /só pode ser desativada/.test(x)), travaQ);
+  await call('admin', 'POST', `/api/v1/chemo-pet-settings/${CQ.body?.id}/deactivate`, {});
+  check('desativada: a busca volta a oferecer o PET-CT', (await busca('41001060-PET', DQ, Q1.id)).length > 0);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 31' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('claustrophobia_setting','claustrophobia_plan','neutropenia_setting','neutropenia_ack','pet_weight_setting','pet_weight_measurement','chemo_pet_setting')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['claustrophobia_settings', 'claustrophobia_plans', 'neutropenia_settings', 'neutropenia_acks', 'pet_weight_settings', 'pet_weight_measurements', 'chemo_pet_settings']);
+  check('auditoria (claustrofobia, neutropenia, peso, quimioterapia) e isolamento (RLS)', ['claustrophobia_setting:criacao', 'claustrophobia_setting:desativacao', 'claustrophobia_plan:registro',
+    'neutropenia_setting:criacao', 'neutropenia_setting:desativacao', 'neutropenia_ack:ciencia', 'pet_weight_setting:criacao', 'pet_weight_setting:desativacao',
+    'pet_weight_measurement:medida', 'chemo_pet_setting:criacao', 'chemo_pet_setting:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

@@ -191,6 +191,10 @@
           <button data-tab="vacinapet">Vacina antes do PET-CT</button>
           <button data-tab="plaquetas">Plaquetas antes da biópsia</button>
           <button data-tab="radiofarmaco">Entrega do radiofármaco</button>
+          <button data-tab="claustrofobia">Claustrofobia na RM</button>
+          <button data-tab="neutropenia">Neutropenia no exame</button>
+          <button data-tab="pesopet">Peso no dia do PET-CT</button>
+          <button data-tab="quimiopet">Quimioterapia antes do PET-CT</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3242,6 +3246,50 @@
         <div id="yrConfig"></div>
         <div id="yrResumo" class="ld-resumo"></div>
         <div id="yrList"></div>
+      </section>
+      <section id="tab-claustrofobia" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xkData">
+          <button id="xkRefresh">Atualizar</button>
+          <button id="xkNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Quando o questionário da ressonância relata claustrofobia, o check-in pede a conduta combinada (ansiolítico, sedação, RM aberta, acompanhante ou nenhuma). A marcação avisa quem já relatou claustrofobia antes.</p>
+        <div id="xkConfig"></div>
+        <div id="xkResumo" class="ld-resumo"></div>
+        <div id="xkList"></div>
+      </section>
+      <section id="tab-neutropenia" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xnData">
+          <button id="xnRefresh">Atualizar</button>
+          <button id="xnNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Paciente com neutrófilos abaixo do mínimo no último hemograma liberado: a marcação avisa a precaução protetora e o check-in do exame pede o registro das medidas (primeiro horário, sala isolada, máscara, sem espera).</p>
+        <div id="xnConfig"></div>
+        <div id="xnResumo" class="ld-resumo"></div>
+        <div id="xnList"></div>
+      </section>
+      <section id="tab-pesopet" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xwData">
+          <button id="xwRefresh">Atualizar</button>
+          <button id="xwNova">Nova configuração</button>
+        </div>
+        <p class="muted small">A dose do radiofármaco e o SUV dependem do peso do dia: o check-in do PET-CT pede o peso e a altura medidos. Variação acima do limite gera alerta para o médico nuclear.</p>
+        <div id="xwConfig"></div>
+        <div id="xwResumo" class="ld-resumo"></div>
+        <div id="xwList"></div>
+      </section>
+      <section id="tab-quimiopet" class="tab" hidden>
+        <div class="toolbar">
+          <select id="xjDias"><option value="7">Próximos 7 dias</option><option value="14" selected>Próximos 14 dias</option><option value="30">Próximos 30 dias</option></select>
+          <button id="xjRefresh">Atualizar</button>
+          <button id="xjNova">Nova configuração</button>
+        </div>
+        <p class="muted small">O PET-CT só é marcado depois do intervalo mínimo desde a última sessão de quimioterapia; a busca não oferece os horários antes disso e a marcação de quimioterapia avisa quando um PET-CT fica perto demais.</p>
+        <div id="xjConfig"></div>
+        <div id="xjResumo" class="ld-resumo"></div>
+        <div id="xjList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

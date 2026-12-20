@@ -52,7 +52,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [[ADR-006 Infraestrutura 100% gratuita]]
 
 ## Ordem das próximas etapas (combinada em 16/12/2026)
-1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239; amamentação, recuperação, ordem dos exames e acesso venoso, ADR-240 a 243; chegada, vacina, plaquetas e radiofármaco, ADR-244 a 247).
+1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239; amamentação, recuperação, ordem dos exames e acesso venoso, ADR-240 a 243; chegada, vacina, plaquetas e radiofármaco, ADR-244 a 247; claustrofobia, neutropenia, peso e quimioterapia antes do PET-CT, ADR-248 a 251).
 2. LigaZap: assinar os eventos pendentes (itens "LigaZap:" abaixo, mais confirmação de preparo e valor crítico do lote 22).
 3. Melhorias gerais e o visual.
 
@@ -415,6 +415,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Vacina antes do PET-CT → [[ADR-245 Vacina antes do PET-CT]]
 - [x] Plaquetas antes da biópsia → [[ADR-246 Plaquetas antes da biópsia]]
 - [x] Entrega do radiofármaco → [[ADR-247 Entrega do radiofármaco]]
+- [x] Claustrofobia na RM → [[ADR-248 Claustrofobia na RM]]
+- [x] Neutropenia no exame → [[ADR-249 Neutropenia no exame]]
+- [x] Peso no dia do PET-CT → [[ADR-250 Peso no dia do PET-CT]]
+- [x] Quimioterapia antes do PET-CT → [[ADR-251 Quimioterapia antes do PET-CT]]
+- [ ] Produção: aplicar a migration 207; definir com a radiologia a antecedência do ansiolítico; com a oncologia, o mínimo de neutrófilos e a validade do hemograma; com a medicina nuclear, a variação de peso que alerta e o intervalo entre a quimioterapia e o PET-CT
 - [ ] Produção: aplicar a migration 206; cadastrar a chegada de cada exame; definir com a medicina nuclear a janela da vacina e as horas de uso do FDG e cadastrar as entregas; definir com a equipe clínica o mínimo de plaquetas e a validade do hemograma
 - [ ] Produção: aplicar a migration 205; cadastrar com a medicina nuclear as horas de interrupção da amamentação; definir os leitos de recuperação; cadastrar a ordem dos exames; marcar os exames com punção e a chegada antecipada; LigaZap: perguntar a amamentação na confirmação
 - [ ] Produção: aplicar a migration 204; cadastrar com a equipe clínica os remédios a suspender por preparo e o limite da glicemia do PET-CT; marcar os exames com sedação e escalar os períodos dos anestesistas; LigaZap: perguntar os sintomas respiratórios na confirmação
