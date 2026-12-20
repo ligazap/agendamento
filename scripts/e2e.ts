@@ -8274,6 +8274,7 @@ async function main() {
     await secaoLote29(q1);
     await secaoLote30(q1);
     await secaoLote31(q1);
+    await secaoLote32(q1);
   }
 
 
@@ -14456,4 +14457,161 @@ async function secaoLote31(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (claustrofobia, neutropenia, peso, quimioterapia) e isolamento (RLS)', ['claustrophobia_setting:criacao', 'claustrophobia_setting:desativacao', 'claustrophobia_plan:registro',
     'neutropenia_setting:criacao', 'neutropenia_setting:desativacao', 'neutropenia_ack:ciencia', 'pet_weight_setting:criacao', 'pet_weight_setting:desativacao',
     'pet_weight_measurement:medida', 'chemo_pet_setting:criacao', 'chemo_pet_setting:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote32(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote32 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const inv = async (codigo: string, n: number, lote: string) => {
+    const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === codigo)?.id;
+    await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: n, lote, validade: weekday(400) });
+  };
+  await inv('RF-FDG18F', 4, 'FDG-LOTE32');
+  await inv('CTR-GADO15', 2, 'GD-LOTE32');
+
+  // ---------------------------------------------------------------- oxigênio no exame (ADR-252)
+  section('98zzzzzzzzzh. Oxigênio no exame: paciente em oxigenoterapia só em sala com ponto, aviso, painel');
+  const [O1, O2] = [await pac(6290), await pac(6291)];
+  todos.push(O1, O2);
+  const marcarO = () => call('recepcao', 'POST', '/api/v1/oxygen-patients', { paciente_id: O1.id, fluxo_lpm: 2.5, dispositivo: 'cateter' });
+  const MO = await marcarO();
+  check('paciente em oxigênio marcado pela recepção; de novo → 409', MO.status === 201 && cod(await marcarO()) === 'OXIGENIO_EXISTENTE', MO.body);
+  const DO = weekday(300, [4]);
+  const antesO = await busca('40901122-US', DO, O1.id);
+  const PET_SALA = (await q1(`SELECT room_id FROM equipments WHERE name LIKE 'PET-CT%' LIMIT 1`))[0]?.room_id;
+  const sala = (k: Parameters<typeof call>[0], id: string, v: boolean) => call(k, 'PUT', `/api/v1/oxygen-rooms/${id}`, { ponto_oxigenio: v });
+  const SP = await sala('admin', PET_SALA, true);
+  const MO0 = await marcaTok(antesO[0]?.slot_token, O1.id);
+  check('com uma sala de ponto no hospital: recepção não marca sala (403); a busca do ultrassom some; a marcação → 422', antesO.length > 0
+    && (await sala('recepcao', PET_SALA, true)).status === 403 && SP.body?.ponto_oxigenio === true
+    && (await busca('40901122-US', DO, O1.id)).length === 0 && MO0.codigo === 'OXIGENIO_SEM_PONTO', { SP: SP.body, MO0: MO0.body });
+  const MO2 = await marca('40901122-US', DO, O2.id);
+  const US_SALA = (await q1(`SELECT room_id FROM appointments WHERE id = $1`, [MO2.id]))[0]?.room_id;
+  await sala('admin', US_SALA, true);
+  const MO1 = await marca('40901122-US', DO, O1.id);
+  check('sala do ultrassom com ponto: marcado com o aviso; o outro paciente sem aviso', MO2.status === 201 && MO1.status === 201
+    && txt(MO1).includes('Oxigênio: o paciente usa 2,5 L/min por cateter nasal') && !txt(MO2).includes('Oxigênio:'), MO1.body?.financeiro?.avisos ?? MO1.body?.erro);
+  const PO = await call('recepcao', 'GET', `/api/v1/oxygen?data=${DO}`);
+  const LO = await call('recepcao', 'GET', '/api/v1/oxygen-patients');
+  check('painel do dia e lista: o paciente em sala com ponto', PO.status === 200 && PO.body?.itens?.some((x: any) => x.id === MO1.id && x.ponto_oxigenio && x.fluxo_lpm === 2.5)
+    && !PO.body.itens.some((x: any) => x.id === MO2.id) && LO.body?.regra_ativa === true && LO.body.itens.some((x: any) => x.id === MO.body?.id), PO.body?.resumo);
+  const travaO = await tentarAlterar([`UPDATE patient_oxygen SET flow_lpm = 5 WHERE id = '${MO.body?.id}'`]);
+  check('o banco trava o cadastro', travaO.every((x) => /só pode ser desativada/.test(x)), travaO);
+  await call('recepcao', 'POST', `/api/v1/oxygen-patients/${MO.body?.id}/deactivate`, {});
+  await sala('admin', PET_SALA, false); await sala('admin', US_SALA, false);
+
+  // ---------------------------------------------------------------- paciente em diálise (ADR-253)
+  section('98zzzzzzzzzi. Paciente em diálise: o turno fora da busca e da marcação, aviso do contraste, painel');
+  const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const D1 = await pac(6292);
+  todos.push(D1);
+  const HD = await call('recepcao', 'POST', '/api/v1/dialysis/patients', { paciente_id: D1.id, nefrologista: 'Dr. Renato Rim', acesso: 'fav', acesso_desde: addD(today(), -400),
+    peso_seco: 70, fluxo_sangue: 350, heparina_ui: 5000, escala: 'seg_qua_sex', turno: 2, hbsag: 'nao_reagente', anti_hcv: 'nao_reagente', anti_hiv: 'nao_reagente',
+    data_sorologia: addD(today(), -10), inicio: addD(today(), -20) });
+  const DD = weekday(300, [1]);
+  const antesD = await busca('41001095-TC', DD, D1.id);
+  const t12 = antesD.find((x) => hora(x) === '12:00')?.slot_token;
+  const cfgD = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/dialysis-exam-settings', { turno1: '06:00', turno2: '11:00', turno3: '16:00', margem_min: 60, ...b });
+  const fora = await cfgD('admin', { turno2: '05:00' });
+  const CD = await cfgD('admin');
+  check('configuração: recepção → 403; turnos fora de ordem → 400; criada; outra ativa → 409', HD.status === 201 && (await cfgD('recepcao')).status === 403 && fora.status === 400
+    && CD.status === 201 && cod(await cfgD('admin')) === 'REGRA_EXISTENTE', { HD: HD.body?.erro ?? HD.status, CD: CD.body });
+  const depoisD = await busca('41001095-TC', DD, D1.id);
+  const MD12 = await marcaTok(t12!, D1.id);
+  check('segunda (escala seg-qua-sex, turno 2 das 11h, 4 h, margem 1 h): a busca tira 10h às 15h30; a marcação → 422; a terça fica livre', !!t12
+    && depoisD.length > 0 && depoisD.every((x) => hora(x) < '10:00' || hora(x) >= '16:00') && depoisD.some((x) => hora(x) === '09:30') && depoisD.some((x) => hora(x) === '16:00')
+    && MD12.codigo === 'DIALISE_NO_HORARIO' && (await busca('41001095-TC', weekday(300, [2]), D1.id)).some((x) => hora(x) === '12:00'), { horas: depoisD.map(hora), MD12: MD12.body });
+  const MD = await marcaTok(depoisD.find((x) => hora(x) === '08:00')?.slot_token, D1.id);
+  check('exame com contraste às 8h: aviso com a próxima sessão no mesmo dia, às 11h', MD.status === 201
+    && txt(MD).includes(`Paciente em hemodiálise (turno 2): exame com contraste iodado; combine com a nefrologia a sessão depois do exame (próxima sessão: segunda, ${DD.split('-').reverse().join('/')}, 11:00)`),
+    MD.body?.financeiro?.avisos ?? MD.body?.erro);
+  const PD = await call('recepcao', 'GET', '/api/v1/dialysis-exams?dias=60');
+  check('painel: o exame com contraste e a próxima sessão (o exame além do período fica fora)', PD.status === 200 && PD.body?.configuracao?.turno2 === '11:00'
+    && !PD.body.itens.some((x: any) => x.id === MD.id), PD.body?.resumo);
+  const travaD = await tentarAlterar([`UPDATE dialysis_exam_settings SET margin_minutes = 0 WHERE id = '${CD.body?.id}'`]);
+  check('o banco trava a configuração', travaD.every((x) => /só pode ser desativada/.test(x)), travaD);
+  await call('admin', 'POST', `/api/v1/dialysis-exam-settings/${CD.body?.id}/deactivate`, {});
+  await q1(`UPDATE dialysis_patients SET status = 'alta', closed_note = 'Fim do teste do lote 32', closed_by = 'e2e', closed_at = now() WHERE id = $1`, [HD.body?.id]);
+
+  // ---------------------------------------------------------------- termo do contraste (ADR-254)
+  section('98zzzzzzzzzj. Termo do contraste: validade, aviso na marcação, check-in, iodado e gadolínio');
+  const [T1, T2] = [await pac(6293), await pac(6294)];
+  todos.push(T1, T2);
+  const termo = (k: Parameters<typeof call>[0], pid: string, c: string) => call(k, 'POST', `/api/v1/patients/${pid}/contrast-consents`, { contraste: c, canal: 'papel', assinado_por: 'Próprio paciente' });
+  const semCfg = await termo('recepcao', T1.id, 'iodado');
+  const cfgT = (k: Parameters<typeof call>[0], m: number) => call(k, 'POST', '/api/v1/contrast-consent-settings', { validade_meses: m });
+  const CT = await cfgT('admin', 12);
+  check('termo sem configuração → 422; configuração: recepção → 403; criada; outra ativa → 409', cod(semCfg) === 'TERMO_NAO_CONFIGURADO'
+    && (await cfgT('recepcao', 12)).status === 403 && CT.status === 201 && cod(await cfgT('admin', 6)) === 'REGRA_EXISTENTE', CT.body);
+  const DT = weekday(310, [2]);
+  const MT1 = await marca('41001095-TC', DT, T1.id), MT2 = await marca('41101227-RM', DT, T2.id);
+  check('marcação com contraste: aviso do termo (iodado e gadolínio); check-in sem termo → 422', MT1.status === 201 && MT2.status === 201
+    && txt(MT1).includes('Termo do contraste iodado: o paciente assina na recepção') && txt(MT2).includes('Termo do gadolínio')
+    && cod(await ci(MT1.id)) === 'TERMO_CONTRASTE_PENDENTE', { MT1: MT1.body?.financeiro?.avisos ?? MT1.body?.erro, MT2: MT2.codigo });
+  const TT = await termo('recepcao', T1.id, 'iodado');
+  await termo('recepcao', T2.id, 'iodado');
+  await call('bot', 'POST', `/api/v1/appointments/${MT2.id}/mri-screening`, { telefone: T2.telefone, respostas: { marcapasso: false, neuroestimulador: false, implante_coclear: false,
+    clipe_aneurisma: false, metal_no_corpo: false, bomba_implantada: false, protese_recente: false } });
+  const ate = addD(today(), 0).slice(0, 4);
+  check('termo iodado: válido por 12 meses; check-in da TC liberado; o termo iodado não vale para a RM com gadolínio', TT.status === 201
+    && Number(TT.body?.valido_ate?.slice(0, 4)) === Number(ate) + 1 && (await ci(MT1.id)).body?.status === 'em_atendimento'
+    && (await ci(MT2.id)).body?.erro?.detalhes?.contraste === 'gadolinio', TT.body);
+  await termo('recepcao', T2.id, 'gadolinio');
+  const PT = await call('recepcao', 'GET', `/api/v1/contrast-consents?data=${DT}`);
+  const HT = await call('recepcao', 'GET', `/api/v1/patients/${T2.id}/contrast-consents`);
+  check('gadolínio assinado: check-in da RM liberado; painel e histórico', (await ci(MT2.id)).body?.status === 'em_atendimento'
+    && PT.body?.itens?.some((x: any) => x.id === MT2.id && x.contraste === 'gadolinio' && x.termo) && HT.body?.itens?.length === 2, { PT: PT.body?.resumo, HT: HT.body });
+  const travaT = await tentarAlterar([`UPDATE contrast_consents SET valid_until = '2099-01-01' WHERE id = '${TT.body?.id}'`]);
+  check('o banco trava o termo', travaT.every((x) => /não muda/.test(x)), travaT);
+  await call('admin', 'POST', `/api/v1/contrast-consent-settings/${CT.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- sala de captação do PET-CT (ADR-255)
+  section('98zzzzzzzzzk. Sala de captação do PET-CT: poltronas e repouso na busca e na marcação, painel');
+  const PET = '70000000-0000-4000-8000-000000000010';
+  await q1(`UPDATE procedures SET duration_minutes = 30, turnover_minutes = 0 WHERE id = $1`, [PET]);   // um tomógrafo rápido: a captação passa a limitar
+  const [U1, U2] = [await pac(6295), await pac(6296)];
+  todos.push(U1, U2);
+  const DU = weekday(350, [4]);
+  const t0730 = (await busca('41001060-PET', DU, U2.id)).find((x) => hora(x) === '07:30')?.slot_token;
+  const cfgU = (k: Parameters<typeof call>[0], n: number) => call(k, 'POST', '/api/v1/pet-uptake-settings', { poltronas: n, repouso_min: 60 });
+  const CU = await cfgU('admin', 1);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgU('recepcao', 1)).status === 403 && CU.status === 201
+    && cod(await cfgU('admin', 2)) === 'REGRA_EXISTENTE', CU.body);
+  const MU1 = await marca('41001060-PET', DU, U1.id);
+  const depoisU = await busca('41001060-PET', DU, U2.id);
+  const MU2 = await marcaTok(t0730!, U2.id);
+  check('1 poltrona, 60 min: depois do PET das 7h, a busca começa às 8h e as 7h30 → 409', MU1.status === 201 && !!t0730 && depoisU.length > 0
+    && depoisU.every((x) => hora(x) >= '08:00') && MU2.codigo === 'CAPTACAO_LOTADA', { MU1: MU1.codigo, horas: depoisU.map(hora), MU2: MU2.body });
+  const MU3 = await marcaTok(depoisU[0]?.slot_token, U2.id);
+  const PU = await call('recepcao', 'GET', `/api/v1/pet-uptake?data=${DU}`);
+  check('às 8h: marcado; painel com o pico de 1 poltrona', MU3.status === 201 && PU.body?.resumo?.pico_poltronas === 1 && PU.body.resumo.lotado === false
+    && PU.body.itens.some((x: any) => x.id === MU1.id), PU.body?.resumo);
+  const travaU = await tentarAlterar([`UPDATE pet_uptake_settings SET chairs = 5 WHERE id = '${CU.body?.id}'`]);
+  check('o banco trava a configuração', travaU.every((x) => /só pode ser desativada/.test(x)), travaU);
+  await call('admin', 'POST', `/api/v1/pet-uptake-settings/${CU.body?.id}/deactivate`, {});
+  await q1(`UPDATE procedures SET duration_minutes = 90, turnover_minutes = 15 WHERE id = $1`, [PET]);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 32' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('patient_oxygen','room','dialysis_exam_setting','contrast_consent_setting','contrast_consent','pet_uptake_setting')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['patient_oxygen', 'dialysis_exam_settings', 'contrast_consent_settings', 'contrast_consents', 'pet_uptake_settings']);
+  check('auditoria (oxigênio, diálise, termo, captação) e isolamento (RLS)', ['patient_oxygen:criacao', 'patient_oxygen:desativacao', 'room:ponto_oxigenio',
+    'dialysis_exam_setting:criacao', 'dialysis_exam_setting:desativacao', 'contrast_consent_setting:criacao', 'contrast_consent_setting:desativacao', 'contrast_consent:assinatura',
+    'pet_uptake_setting:criacao', 'pet_uptake_setting:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

@@ -193,6 +193,10 @@ import * as clf from '../services/claustrofobia.js';
 import * as ntp from '../services/neutropenia.js';
 import * as ppt from '../services/pesoPet.js';
 import * as qpt from '../services/quimioPet.js';
+import * as oxg from '../services/oxigenio.js';
+import * as dlx from '../services/dialiseExame.js';
+import * as tcx from '../services/termoContraste.js';
+import * as cpt from '../services/captacaoPet.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4810,6 +4814,88 @@ api.post('/chemo-pet-settings/:id/deactivate', allow('admin'), h(async (req, res
 api.get('/chemo-pet', allow(...STAFF), h(async (req, res) => {
   const q = qpt.painelSchema.parse(req.query);
   res.json(await tx(req, (db) => qpt.painel(db, req.ctx, q)));
+}));
+
+// ── Oxigênio no exame (ADR-252) ──
+api.get('/oxygen-patients', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => oxg.pacientes(db)));
+}));
+api.post('/oxygen-patients', allow(...STAFF), h(async (req, res) => {
+  const b = oxg.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => oxg.marcar(db, req.ctx, b)));
+}));
+api.post('/oxygen-patients/:id/deactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oxg.desmarcar(db, req.ctx, id)));
+}));
+api.put('/oxygen-rooms/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = oxg.salaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => oxg.definirSala(db, req.ctx, id, b)));
+}));
+api.get('/oxygen', allow(...STAFF), h(async (req, res) => {
+  const q = oxg.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => oxg.painel(db, req.ctx, q)));
+}));
+
+// ── Paciente em diálise (ADR-253) ──
+api.get('/dialysis-exam-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dlx.configs(db)));
+}));
+api.post('/dialysis-exam-settings', allow('admin'), h(async (req, res) => {
+  const b = dlx.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dlx.criarConfig(db, req.ctx, b)));
+}));
+api.post('/dialysis-exam-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dlx.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/dialysis-exams', allow(...STAFF), h(async (req, res) => {
+  const q = dlx.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => dlx.painel(db, req.ctx, q)));
+}));
+
+// ── Termo do contraste (ADR-254) ──
+api.get('/contrast-consent-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => tcx.configs(db)));
+}));
+api.post('/contrast-consent-settings', allow('admin'), h(async (req, res) => {
+  const b = tcx.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tcx.criarConfig(db, req.ctx, b)));
+}));
+api.post('/contrast-consent-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tcx.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/patients/:id/contrast-consents', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tcx.termoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tcx.registrar(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/contrast-consents', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tcx.historico(db, id)));
+}));
+api.get('/contrast-consents', allow(...STAFF), h(async (req, res) => {
+  const q = tcx.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => tcx.painel(db, req.ctx, q)));
+}));
+
+// ── Sala de captação do PET-CT (ADR-255) ──
+api.get('/pet-uptake-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cpt.configs(db)));
+}));
+api.post('/pet-uptake-settings', allow('admin'), h(async (req, res) => {
+  const b = cpt.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cpt.criarConfig(db, req.ctx, b)));
+}));
+api.post('/pet-uptake-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cpt.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/pet-uptake', allow(...STAFF), h(async (req, res) => {
+  const q = cpt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cpt.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

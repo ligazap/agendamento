@@ -412,6 +412,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Neutropenia no exame:** neutrófilos baixos no hemograma geram aviso e as medidas de precaução no check-in. Ver ADR-249.
 - **Peso no dia do PET-CT:** peso e altura medidos no check-in, com IMC e alerta de variação. Ver ADR-250.
 - **Quimioterapia antes do PET-CT:** intervalo mínimo desde a última sessão na busca e na marcação. Ver ADR-251.
+- **Oxigênio no exame:** paciente em oxigenoterapia só em sala com ponto de oxigênio, aviso do cilindro e painel. Ver ADR-252.
+- **Paciente em diálise:** horário da sessão fora da busca e da marcação; aviso do contraste com a próxima sessão. Ver ADR-253.
+- **Termo do contraste:** termo com validade, aviso na marcação e check-in bloqueado sem ele. Ver ADR-254.
+- **Sala de captação do PET:** poltronas e repouso do FDG na busca e na marcação. Ver ADR-255.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
