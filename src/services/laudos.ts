@@ -10,6 +10,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
+import * as duplaLeitura from './duplaLeitura.js';
 import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
 import { abrir as abrirConsultaResultado } from './consultaResultado.js';
@@ -158,6 +159,7 @@ export async function liberarLaudo(db: Db, ctx: Ctx, appointmentId: string, b: z
   await db.query(`SELECT 1 FROM appointments WHERE id = $1 FOR UPDATE`, [appointmentId]);
   const x = await carregar(db, ctx, appointmentId);
   if (!ABERTOS.includes(x.situacao)) throw new AppError(409, 'LAUDO_JA_LIBERADO', `O laudo já está ${x.situacao}`);
+  await duplaLeitura.exigirNaLiberacao(db, appointmentId);   // ADR-262
   const prof = await laudador(db, b.profissional_id);
   const critico = [b.achado_critico, b.achado_critico ? b.comunicado_a : null];
   if (x.report_id) {

@@ -8276,6 +8276,7 @@ async function main() {
     await secaoLote31(q1);
     await secaoLote32(q1);
     await secaoLote33(q1);
+    await secaoLote34(q1);
   }
 
 
@@ -14764,4 +14765,182 @@ async function secaoLote33(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (dose, extravasamento, prótese, sensor) e isolamento (RLS)', ['contrast_dose_setting:criacao', 'contrast_dose_setting:desativacao', 'contrast_dose:registro',
     'contrast_extravasation:registro', 'extravasation_followup:registro', 'breast_implant_setting:criacao', 'breast_implant_setting:desativacao', 'patient_breast_implant:criacao',
     'patient_breast_implant:desativacao', 'patient_glucose_device:criacao', 'patient_glucose_device:desativacao', 'glucose_device_check:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote34(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote34 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const tokDe = (sl: any[], h: string) => sl.find((x) => hora(x) === h)?.slot_token as string;
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const inv = async (codigo: string, n: number, lote: string) => {
+    const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === codigo)?.id;
+    await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: n, lote, validade: weekday(400) });
+  };
+  await inv('CTR-GADO15', 20, 'GD-LOTE34');
+  await inv('CTR-IOD100', 40, 'IOD-LOTE34');
+  const T1 = '10000000-0000-4000-8000-000000000001';
+
+  // ---------------------------------------------------------------- controle de qualidade (ADR-260)
+  section('98zzzzzzzzzp. Controle de qualidade do equipamento: teste do dia no check-in, reprovado fora da busca, painel');
+  const US_EQ = '41000000-0000-4000-8000-000000000004';
+  const exigeQ = (k: Parameters<typeof call>[0], v: boolean) => call(k, 'PUT', `/api/v1/qc-equipments/${US_EQ}`, { exige_qc: v });
+  const teste = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/equipments/${US_EQ}/qc`, b);
+  const semExigir = await teste({ resultado: 'aprovado' });
+  const EQ = await exigeQ('admin', true);
+  check('teste em equipamento não marcado → 422; recepção não marca (403); admin marca o ultrassom', cod(semExigir) === 'QC_NAO_EXIGIDO'
+    && (await exigeQ('recepcao', true)).status === 403 && EQ.body?.exige_qc === true, EQ.body);
+  const Q1 = await pac(6810);
+  todos.push(Q1);
+  const DQ = weekday(360, [2]), DQ2 = weekday(367, [2]);
+  const MQ = await marca('40901122-US', DQ, Q1.id);
+  const ciSem = await st(MQ.id, 'em_atendimento');
+  const repSemObs = await teste({ resultado: 'reprovado' });
+  const REP = await teste({ resultado: 'reprovado', observacao: 'Artefato na sonda convexa' });
+  const ciRep = await st(MQ.id, 'em_atendimento');
+  const APR = await teste({ resultado: 'aprovado', observacao: 'Sonda trocada' });
+  check('check-in sem teste → 422; reprovado sem observação → 400; reprovado → 422; novo teste aprovado libera', MQ.status === 201 && cod(ciSem) === 'QC_PENDENTE'
+    && repSemObs.status === 400 && REP.status === 201 && cod(ciRep) === 'QC_REPROVADO' && APR.status === 201
+    && (await st(MQ.id, 'em_atendimento')).body?.status === 'em_atendimento', { ciSem: ciSem.body, ciRep: ciRep.body });
+  const tokQ = (await busca('40901122-US', DQ2))[0]?.slot_token;
+  await q1(`INSERT INTO equipment_qc_tests (tenant_id, equipment_id, test_date, result, notes, recorded_by) VALUES ($1,$2,$3,'reprovado','Tubo com falha','e2e')`, [T1, US_EQ, DQ2]);
+  const MQ2 = await marcaTok(tokQ, Q1.id);
+  check('reprovado no dia: a busca não oferece o ultrassom e a marcação → 409; outro dia segue livre', !!tokQ && (await busca('40901122-US', DQ2)).length === 0
+    && MQ2.codigo === 'EQUIPAMENTO_REPROVADO_QC' && (await busca('40901122-US', weekday(368, [3]))).length > 0, MQ2.body);
+  const PQ = await call('recepcao', 'GET', '/api/v1/qc');
+  check('painel de hoje: o último teste aprovado e os dois testes', PQ.status === 200 && PQ.body?.itens?.find((e: any) => e.id === US_EQ)?.ultimo?.resultado === 'aprovado'
+    && PQ.body.itens.find((e: any) => e.id === US_EQ)?.testes === 2, PQ.body?.resumo);
+  const travaQ = await tentarAlterar([`UPDATE equipment_qc_tests SET result = 'aprovado' WHERE id = '${REP.body?.id}'`]);
+  check('o banco trava o teste', travaQ.every((x) => /não muda/.test(x)), travaQ);
+  await exigeQ('admin', false);
+
+  // ---------------------------------------------------------------- achado incidental (ADR-261)
+  section('98zzzzzzzzzq. Achado incidental: seguimento recomendado, fechamento automático na marcação, vencidos');
+  const [A1, A2] = [await pac(6811), await pac(6812)];
+  todos.push(A1, A2);
+  const RM_ID = '70000000-0000-4000-8000-000000000012';
+  const MA = await marca('41001095-TC', weekday(361, [3]), A1.id);
+  const achado = (id: string, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/appointments/${id}/incidental-findings`,
+    { descricao: 'Nódulo mamário de 8 mm na TC', recomendacao: 'Ressonância das mamas em 6 meses', procedimento_id: RM_ID, prazo_meses: 6, radiologista: 'Dra. Paula Rocha', ...b });
+  const antesA = await achado(MA.id);
+  await st(MA.id, 'em_atendimento'); await st(MA.id, 'realizado');
+  const F1 = await achado(MA.id);
+  const prot = (await q1(`SELECT protocol FROM appointments WHERE id = $1`, [MA.id]))[0]?.protocol;
+  const F2 = await call('recepcao', 'POST', '/api/v1/incidental-findings', { protocolo: prot, descricao: 'Cisto renal simples à esquerda',
+    recomendacao: 'Ultrassom de rins em 12 meses', prazo_meses: 12, radiologista: 'Dra. Paula Rocha' });
+  check('antes do exame realizado → 422; achado com o seguimento em 6 meses; outro pelo protocolo', cod(antesA) === 'EXAME_NAO_REALIZADO' && F1.status === 201
+    && F1.body?.prazo > weekday(150) && F2.status === 201, { MA: MA.body, antesA: antesA.body, F1: F1.body });
+  const MB = await marca('40901122-US', weekday(362, [4]), A2.id);
+  const invalido = await call('recepcao', 'POST', `/api/v1/incidental-findings/${F2.body?.id}/close`, { situacao: 'marcado', agendamento_id: MB.id });
+  const DISP = await call('recepcao', 'POST', `/api/v1/incidental-findings/${F2.body?.id}/close`, { situacao: 'dispensado', motivo: 'Seguimento feito no serviço de nefrologia' });
+  check('marcado com agendamento de outro paciente → 422; dispensado com o motivo; de novo → 409', cod(invalido) === 'SEGUIMENTO_INVALIDO' && DISP.status === 200
+    && cod(await call('recepcao', 'POST', `/api/v1/incidental-findings/${F2.body?.id}/close`, { situacao: 'dispensado', motivo: 'Outra vez o mesmo motivo' })) === 'ACHADO_FECHADO', invalido.body);
+  await q1(`UPDATE financial_records SET status = 'particular_pago' WHERE appointment_id = $1`, [MA.id]);   // TC paga: sem pendência financeira
+  const MR = await marca('41101227-RM', weekday(380, [3]), A1.id);
+  const LT = await call('recepcao', 'GET', '/api/v1/incidental-findings?situacao=todos');
+  check('marcar a ressonância recomendada fecha o seguimento, com aviso', MR.status === 201 && txt(MR).includes('Seguimento de achado incidental marcado: Nódulo mamário de 8 mm na TC')
+    && LT.body?.itens?.find((f: any) => f.id === F1.body?.id)?.fechamento?.agendamento?.id === MR.id, MR.body?.financeiro?.avisos ?? MR.body?.erro);
+  await q1(`INSERT INTO incidental_findings (tenant_id, appointment_id, patient_id, description, recommendation, due_date, radiologist, recorded_by)
+            VALUES ($1,$2,$3,'Nódulo hepático de 1 cm','TC de abdome em 3 meses', current_date - 5, 'Dra. Paula Rocha', 'e2e')`, [T1, MA.id, A1.id]);
+  const LV = await call('recepcao', 'GET', '/api/v1/incidental-findings?situacao=vencidos');
+  check('vencidos: o seguimento com prazo passado', LV.body?.itens?.some((f: any) => f.descricao === 'Nódulo hepático de 1 cm' && f.vencido) && LV.body.resumo.vencidos >= 1, LV.body?.resumo);
+  const travaA = await tentarAlterar([`UPDATE incidental_findings SET description = 'Outro achado' WHERE id = '${F1.body?.id}'`]);
+  check('o banco trava o achado', travaA.every((x) => /só o fechamento muda/.test(x)), travaA);
+
+  // ---------------------------------------------------------------- dupla leitura (ADR-262)
+  section('98zzzzzzzzzr. Dupla leitura: duas leituras ou o consenso antes da liberação do laudo');
+  const MAMO_ID = '70000000-0000-4000-8000-000000000014';
+  const exigeL = (k: Parameters<typeof call>[0], v: boolean) => call(k, 'PUT', `/api/v1/double-reading-procedures/${MAMO_ID}`, { exige_dupla_leitura: v });
+  const EL = await exigeL('admin', true);
+  check('recepção não marca (403); admin marca a mamografia', (await exigeL('recepcao', true)).status === 403 && EL.body?.exige_dupla_leitura === true, EL.body);
+  const [L1, L2] = [await pac(6813), await pac(6814)];
+  todos.push(L1, L2);
+  const DL = weekday(363, [1]);
+  const [ML1, ML2] = [await marca('40808041-MAMO', DL, L1.id), await marca('40808041-MAMO', DL, L2.id)];
+  const ler = (id: string, leitor: string, c: string, consenso = false) => call('recepcao', 'POST', `/api/v1/appointments/${id}/readings`, { leitor, categoria: c, consenso });
+  const libera = (id: string) => call('recepcao', 'POST', `/api/v1/reports/${id}/release`, {});
+  const antesL = await ler(ML1.id, 'Dra. Ana Lima', 'birads_1');
+  for (const id of [ML1.id, ML2.id]) { await st(id, 'em_atendimento'); await st(id, 'realizado'); }
+  const R1 = await ler(ML1.id, 'Dra. Ana Lima', 'birads_1');
+  const rep = await ler(ML1.id, 'dra. ana lima', 'birads_2');
+  const lib0 = await libera(ML1.id);
+  const R2 = await ler(ML1.id, 'Dr. Bruno Reis', 'birads_2');
+  const lib1 = await libera(ML1.id);
+  check('antes do exame → 422; 1ª leitura; o mesmo leitor → 409; liberar com uma → 422; 2ª discordante; liberar → 422', cod(antesL) === 'EXAME_NAO_REALIZADO'
+    && R1.status === 201 && R1.body?.situacao === 'pendente' && cod(rep) === 'LEITOR_REPETIDO' && cod(lib0) === 'DUPLA_LEITURA_PENDENTE'
+    && R2.body?.situacao === 'discordante' && cod(lib1) === 'DUPLA_LEITURA_DISCORDANTE', { R1: R1.body, lib0: lib0.body, R2: R2.body, lib1: lib1.body });
+  const C = await ler(ML1.id, 'Dr. Carlos Souza', 'birads_2', true);
+  const terc = await ler(ML1.id, 'Dr. Carlos Souza', 'birads_2');
+  const lib2 = await libera(ML1.id);
+  check('consenso BI-RADS 2; outra leitura → 409; laudo liberado; leitura depois → 409', C.status === 201 && C.body?.situacao === 'consenso' && C.body.categoria === 'birads_2'
+    && cod(terc) === 'LEITURAS_COMPLETAS' && lib2.status === 200 && cod(await ler(ML1.id, 'Dra. Eva Dias', 'birads_1')) === 'LAUDO_JA_LIBERADO', { C: C.body, lib2: lib2.body?.erro ?? lib2.status });
+  await ler(ML2.id, 'Dra. Ana Lima', 'birads_1');
+  const R4 = await ler(ML2.id, 'Dr. Bruno Reis', 'birads_1');
+  const PL = await call('recepcao', 'GET', '/api/v1/double-readings');
+  check('concordantes: liberado direto; consenso sem discordância → 422; painel; ultrassom → 422', R4.body?.situacao === 'concordante'
+    && cod(await ler(ML2.id, 'Dr. Carlos Souza', 'birads_1', true)) === 'CONSENSO_SEM_DISCORDANCIA'
+    && PL.body?.itens?.some((i: any) => i.id === ML2.id && i.situacao === 'concordante') && !PL.body.itens.some((i: any) => i.id === ML1.id)
+    && cod(await ler(MQ.id, 'Dra. Ana Lima', 'birads_1')) === 'DUPLA_LEITURA_NAO_EXIGIDA' && (await libera(ML2.id)).status === 200, PL.body?.resumo);
+  const travaL = await tentarAlterar([`UPDATE report_readings SET category = 'birads_5' WHERE id = '${R1.body?.id}'`]);
+  check('o banco trava a leitura', travaL.every((x) => /não muda/.test(x)), travaL);
+  await exigeL('admin', false);
+
+  // ---------------------------------------------------------------- marcapasso na RM (ADR-263)
+  section('98zzzzzzzzzs. Marcapasso na RM: só em período com a cardiologia, na busca e na marcação, aviso, painel');
+  const [M1, M2, M3] = [await pac(6815), await pac(6816), await pac(6817)];
+  todos.push(M1, M2, M3);
+  const dispo = (pid: string) => call('recepcao', 'POST', '/api/v1/cardiac-device-patients', { paciente_id: pid, dispositivo: 'marcapasso', modelo: 'Medtronic Azure MRI' });
+  const D1 = await dispo(M1.id);
+  const D3 = await dispo(M3.id);
+  check('pacientes marcados; de novo → 409', D1.status === 201 && D3.status === 201 && cod(await dispo(M1.id)) === 'DISPOSITIVO_EXISTENTE', D1.body);
+  const DR = weekday(364, [3]);
+  const livresR = await busca('41101227-RM', DR, M2.id);
+  const [t0845, t1015] = [tokDe(livresR, '08:45'), tokDe(livresR, '10:15')];
+  const semSessao = await busca('41101227-RM', DR, M1.id);
+  const sessao = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/cardiac-device-sessions',
+    { data: DR, inicio: '08:00', fim: '10:00', responsavel: 'Dr. Rui Cardio', capacidade: 1, ...b });
+  const S1 = await sessao('admin');
+  check('sem período a busca fica vazia; recepção não cria (403); período 8h às 10h; sobreposto → 409', semSessao.length === 0 && (await sessao('recepcao')).status === 403
+    && S1.status === 201 && cod(await sessao('admin', { inicio: '09:00', fim: '11:00' })) === 'SESSAO_SOBREPOSTA', S1.body);
+  const comSessao = await busca('41101227-RM', DR, M1.id);
+  const fora = await marcaTok(t1015, M1.id);
+  const MM1 = await marcaTok(tokDe(comSessao, '08:00'), M1.id);
+  check('com o período: só 8h, 8h45 e 9h30; 10h15 → 422; marcado às 8h com o aviso', comSessao.map(hora).join(',') === '08:00,08:45,09:30'
+    && fora.codigo === 'MARCAPASSO_SEM_CARDIOLOGIA' && MM1.status === 201 && txt(MM1).includes('Marcapasso RM-condicional (Medtronic Azure MRI): a cardiologia programa'),
+    { horas: comSessao.map(hora), fora: fora.body, MM1: MM1.body?.financeiro?.avisos ?? MM1.body?.erro });
+  const MM3 = await marcaTok(t0845, M3.id);
+  const can = await call('admin', 'POST', `/api/v1/cardiac-device-sessions/${S1.body?.id}/cancel`, {});
+  const PM = await call('recepcao', 'GET', `/api/v1/cardiac-devices?data=${DR}`);
+  check('período lotado: a busca do outro paciente fica vazia e a marcação → 409; cancelar com exame → 409; painel', (await busca('41101227-RM', DR, M3.id)).length === 0
+    && MM3.codigo === 'MARCAPASSO_LOTADO' && cod(can) === 'SESSAO_COM_AGENDAMENTOS' && PM.body?.itens?.[0]?.ocupadas === 1 && PM.body.itens[0].exames[0]?.id === MM1.id
+    && (await busca('41101227-RM', DR, M2.id)).some((x) => hora(x) === '10:15'), { MM3: MM3.body, PM: PM.body?.resumo });
+  const travaM = await tentarAlterar([`UPDATE cardiac_device_sessions SET capacity = 5 WHERE id = '${S1.body?.id}'`, `UPDATE patient_cardiac_devices SET model = 'Outro' WHERE id = '${D1.body?.id}'`]);
+  check('o banco trava o período e o cadastro', /só pode ser cancelado/.test(travaM[0]) && /só pode ser desativada/.test(travaM[1]), travaM);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${MM1.id}/cancel`, { motivo: 'Fim do teste do lote 34' }, idem());
+  const can2 = await call('admin', 'POST', `/api/v1/cardiac-device-sessions/${S1.body?.id}/cancel`, {});
+  check('sem exames, o período é cancelado', can2.body?.ativa === false, can2.body);
+  for (const d of [D1, D3]) await call('recepcao', 'POST', `/api/v1/cardiac-device-patients/${d.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 34' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('equipment','equipment_qc_test','incidental_finding','procedure',
+    'report_reading','patient_cardiac_device','cardiac_device_session')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['equipment_qc_tests', 'incidental_findings', 'report_readings', 'patient_cardiac_devices', 'cardiac_device_sessions']);
+  check('auditoria (qualidade, achado, leitura, marcapasso) e isolamento (RLS)', ['equipment:exige_qc', 'equipment_qc_test:registro', 'incidental_finding:registro',
+    'incidental_finding:fechamento', 'procedure:exige_dupla_leitura', 'report_reading:registro', 'patient_cardiac_device:criacao', 'patient_cardiac_device:desativacao',
+    'cardiac_device_session:criacao', 'cardiac_device_session:cancelamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

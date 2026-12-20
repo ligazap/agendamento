@@ -420,6 +420,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Extravasamento do contraste:** registro, retorno da enfermagem em 24 h e aviso no próximo exame. Ver ADR-257.
 - **Prótese mamária na mamografia:** minutos extras no mamógrafo na busca e na marcação. Ver ADR-258.
 - **Sensor de glicose:** aviso para retirar antes de RM, TC e PET-CT e conferência no check-in. Ver ADR-259.
+- **Controle de qualidade do equipamento:** teste diário no check-in; reprovado sai da busca e da marcação no dia. Ver ADR-260.
+- **Achado incidental:** seguimento recomendado com prazo, fechamento automático na marcação e lista de vencidos. Ver ADR-261.
+- **Dupla leitura:** duas leituras concordantes ou o consenso antes da liberação do laudo. Ver ADR-262.
+- **Marcapasso na RM:** dispositivo RM-condicional só em período com a cardiologia, na busca e na marcação. Ver ADR-263.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
