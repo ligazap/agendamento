@@ -189,6 +189,10 @@ import * as chg from '../services/horarioChegada.js';
 import * as vpt from '../services/vacinaPet.js';
 import * as plq from '../services/plaquetas.js';
 import * as rfm from '../services/radiofarmaco.js';
+import * as clf from '../services/claustrofobia.js';
+import * as ntp from '../services/neutropenia.js';
+import * as ppt from '../services/pesoPet.js';
+import * as qpt from '../services/quimioPet.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4723,6 +4727,89 @@ api.post('/radiopharm-deliveries/:id/cancel', allow('admin'), h(async (req, res)
 api.get('/radiopharm-deliveries', allow(...STAFF), h(async (req, res) => {
   const q = rfm.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => rfm.painel(db, req.ctx, q)));
+}));
+
+// ── Claustrofobia na RM (ADR-248) ──
+api.get('/claustrophobia-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => clf.configs(db)));
+}));
+api.post('/claustrophobia-settings', allow('admin'), h(async (req, res) => {
+  const b = clf.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => clf.criarConfig(db, req.ctx, b)));
+}));
+api.post('/claustrophobia-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => clf.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/claustrophobia', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = clf.condutaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => clf.registrar(db, req.ctx, id, b)));
+}));
+api.get('/claustrophobia', allow(...STAFF), h(async (req, res) => {
+  const q = clf.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => clf.painel(db, req.ctx, q)));
+}));
+
+// ── Neutropenia no exame (ADR-249) ──
+api.get('/neutropenia-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ntp.configs(db)));
+}));
+api.post('/neutropenia-settings', allow('admin'), h(async (req, res) => {
+  const b = ntp.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ntp.criarConfig(db, req.ctx, b)));
+}));
+api.post('/neutropenia-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ntp.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/neutropenia', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ntp.cienciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ntp.registrar(db, req.ctx, id, b)));
+}));
+api.get('/neutropenia', allow(...STAFF), h(async (req, res) => {
+  const q = ntp.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ntp.painel(db, req.ctx, q)));
+}));
+
+// ── Peso no dia do PET-CT (ADR-250) ──
+api.get('/pet-weight-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ppt.configs(db)));
+}));
+api.post('/pet-weight-settings', allow('admin'), h(async (req, res) => {
+  const b = ppt.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ppt.criarConfig(db, req.ctx, b)));
+}));
+api.post('/pet-weight-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ppt.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/pet-weight', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ppt.medidaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ppt.medir(db, req.ctx, id, b)));
+}));
+api.get('/pet-weight', allow(...STAFF), h(async (req, res) => {
+  const q = ppt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ppt.painel(db, req.ctx, q)));
+}));
+
+// ── Quimioterapia antes do PET-CT (ADR-251) ──
+api.get('/chemo-pet-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => qpt.configs(db)));
+}));
+api.post('/chemo-pet-settings', allow('admin'), h(async (req, res) => {
+  const b = qpt.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => qpt.criarConfig(db, req.ctx, b)));
+}));
+api.post('/chemo-pet-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => qpt.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/chemo-pet', allow(...STAFF), h(async (req, res) => {
+  const q = qpt.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => qpt.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

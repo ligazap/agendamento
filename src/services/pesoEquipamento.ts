@@ -20,7 +20,8 @@ const PESOS = (p: string) => `(
   SELECT weight_kg AS peso, weight_recorded_at AS em, 'informado' AS fonte FROM patients_data WHERE id = ${p} AND weight_kg IS NOT NULL
   UNION ALL SELECT weight_kg, assessed_at, 'nutricao' FROM nutrition_assessments WHERE patient_id = ${p}
   UNION ALL SELECT weight_kg, created_at, 'quimioterapia' FROM chemo_prescriptions WHERE patient_id = ${p}
-  UNION ALL SELECT weight_kg, measured_at, 'enfermagem' FROM vital_signs WHERE patient_id = ${p} AND weight_kg IS NOT NULL)`;
+  UNION ALL SELECT weight_kg, measured_at, 'enfermagem' FROM vital_signs WHERE patient_id = ${p} AND weight_kg IS NOT NULL
+  UNION ALL SELECT weight_kg, measured_at, 'pet_ct' FROM pet_weight_measurements WHERE patient_id = ${p})`;  // ADR-250
 const PESO = (p: string) => `(SELECT x.peso FROM ${PESOS(p)} x ORDER BY x.em DESC NULLS LAST LIMIT 1)`;
 
 /** Condição da busca de horários, para o filtro único (filtroBusca). Usa c(equipment_id) e $3 (paciente ou nulo). */

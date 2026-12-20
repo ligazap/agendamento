@@ -408,6 +408,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Vacina antes do PET-CT:** vacina recente avisada na marcação e ciência com o braço da injeção no check-in. Ver ADR-245.
 - **Plaquetas antes da biópsia:** hemograma na validade e acima do mínimo no check-in, ou a liberação médica. Ver ADR-246.
 - **Entrega do radiofármaco:** PET-CT só na janela de uma entrega com dose livre; a busca respeita. Ver ADR-247.
+- **Claustrofobia na RM:** conduta combinada exigida no check-in e aviso na próxima RM. Ver ADR-248.
+- **Neutropenia no exame:** neutrófilos baixos no hemograma geram aviso e as medidas de precaução no check-in. Ver ADR-249.
+- **Peso no dia do PET-CT:** peso e altura medidos no check-in, com IMC e alerta de variação. Ver ADR-250.
+- **Quimioterapia antes do PET-CT:** intervalo mínimo desde a última sessão na busca e na marcação. Ver ADR-251.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

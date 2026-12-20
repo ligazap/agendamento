@@ -23,6 +23,7 @@ import * as sedacao from './sedacao.js';
 import * as recuperacao from './recuperacao.js';
 import * as ordemExames from './ordemExames.js';
 import * as radiofarmaco from './radiofarmaco.js';
+import * as quimioPet from './quimioPet.js';
 
 export async function filtrar<T extends { room_id: string; start_at: Date; equipment_id: string | null }>(db: Db, ctx: Ctx, a: { patientId: string | null; preparoId: string | null; procedureId: string }, slots: T[]): Promise<T[]> {
   if (!slots.length) return slots;
@@ -32,7 +33,7 @@ export async function filtrar<T extends { room_id: string; start_at: Date; equip
       WHERE ${precaucaoSala.CONDICAO_BUSCA} OR ${latexSala.CONDICAO_BUSCA} OR ${jejumHorario.CONDICAO_BUSCA} OR ${pesoEquipamento.CONDICAO_BUSCA}
          OR ${jejumDiabetico.CONDICAO_BUSCA} OR ${salaEspera.CONDICAO_BUSCA} OR ${sedacao.CONDICAO_BUSCA}
          OR ${recuperacao.CONDICAO_BUSCA} OR ${ordemExames.CONDICAO_BUSCA}
-         OR ${radiofarmaco.CONDICAO_BUSCA}`,
+         OR ${radiofarmaco.CONDICAO_BUSCA} OR ${quimioPet.CONDICAO_BUSCA}`,
     [slots.map((s) => s.room_id), slots.map((s) => s.start_at), a.patientId, ctx.timezone, a.preparoId, slots.map((s) => s.equipment_id), a.procedureId]);
   if (!rows.length) return slots;
   const fora = new Set(rows.map((r: any) => Number(r.i) - 1));
