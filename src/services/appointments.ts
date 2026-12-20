@@ -66,6 +66,10 @@ import * as claustrofobia from './claustrofobia.js';
 import * as neutropenia from './neutropenia.js';
 import * as pesoPet from './pesoPet.js';
 import * as quimioPet from './quimioPet.js';
+import * as oxigenio from './oxigenio.js';
+import * as dialiseExame from './dialiseExame.js';
+import * as termoContraste from './termoContraste.js';
+import * as captacaoPet from './captacaoPet.js';
 import * as gestacaoRad from './gestacaoRadiacao.js';
 import * as pesoEquip from './pesoEquipamento.js';
 
@@ -296,6 +300,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   await recuperacao.verificar(db, { procedureId: slot.procedure.id, end: slot.end, ignoreId: opts.ignoreId });
   await radiofarmaco.verificar(db, { procedureId: slot.procedure.id, start: slot.start, ignoreId: opts.ignoreId });   // ADR-247
   await quimioPet.verificar(db, ctx, { patientId: patient.id, procedureId: slot.procedure.id, start: slot.start });   // ADR-251
+  await oxigenio.verificar(db, { patientId: patient.id, roomId: slot.roomId });   // ADR-252
+  await dialiseExame.verificar(db, ctx, { patientId: patient.id, procedureId: slot.procedure.id, start: slot.start });   // ADR-253
+  await captacaoPet.verificar(db, { procedureId: slot.procedure.id, start: slot.start, ignoreId: opts.ignoreId });   // ADR-255
   // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
   if (!isEncaixe) {
     const rec = { tipo: p.appointment_type, professionalId: slot.professionalId, roomId: slot.roomId, equipmentId: slot.equipmentId,
@@ -410,7 +417,10 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     await plaquetas.aoMarcar(db, { procedureId: p.id }),   // ADR-246
     await claustrofobia.aoMarcar(db, { appointmentId: ap.id, patientId: patient.id, modalidade: p.exam_modality }),   // ADR-248
     await neutropenia.aoMarcar(db, { patientId: patient.id, tipo: p.appointment_type }),   // ADR-249
-    await quimioPet.aoMarcar(db, ctx, { patientId: patient.id, tipo: p.appointment_type, start: slot.start })]) if (av) cov.avisos.push(av);   // ADR-251
+    await quimioPet.aoMarcar(db, ctx, { patientId: patient.id, tipo: p.appointment_type, start: slot.start }),   // ADR-251
+    await oxigenio.aoMarcar(db, { patientId: patient.id }),   // ADR-252
+    await dialiseExame.aoMarcar(db, ctx, { patientId: patient.id, preparoId: p.preparo_id, modalidade: p.exam_modality, start: slot.start }),   // ADR-253
+    await termoContraste.aoMarcar(db, ctx, ap.id)]) if (av) cov.avisos.push(av);   // ADR-254
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -812,6 +822,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     await claustrofobia.exigirNoCheckin(db, id);       // ADR-248
     await neutropenia.exigirNoCheckin(db, id);         // ADR-249
     await pesoPet.exigirNoCheckin(db, id);             // ADR-250
+    await termoContraste.exigirNoCheckin(db, ctx.timezone, id);   // ADR-254
   }
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');

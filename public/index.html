@@ -195,6 +195,10 @@
           <button data-tab="neutropenia">Neutropenia no exame</button>
           <button data-tab="pesopet">Peso no dia do PET-CT</button>
           <button data-tab="quimiopet">Quimioterapia antes do PET-CT</button>
+          <button data-tab="oxigenio">Oxigênio no exame</button>
+          <button data-tab="dialiseexame">Paciente em diálise</button>
+          <button data-tab="termocontraste">Termo do contraste</button>
+          <button data-tab="captacaopet">Sala de captação do PET</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3290,6 +3294,52 @@
         <div id="xjConfig"></div>
         <div id="xjResumo" class="ld-resumo"></div>
         <div id="xjList"></div>
+      </section>
+      <section id="tab-oxigenio" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="voData">
+          <button id="voRefresh">Atualizar</button>
+          <button id="voMarcar">Marcar paciente</button>
+          <button id="voSalas">Salas com oxigênio</button>
+        </div>
+        <p class="muted small">Paciente em oxigenoterapia só é marcado em sala com ponto de oxigênio (vale quando o hospital marca ao menos uma sala); a busca não oferece as outras e a marcação avisa o fluxo e o cilindro de transporte.</p>
+        <div id="voResumo" class="ld-resumo"></div>
+        <div id="voList"></div>
+        <div id="voPacientes"></div>
+        <div id="voSalaList"></div>
+      </section>
+      <section id="tab-dialiseexame" class="tab" hidden>
+        <div class="toolbar">
+          <select id="vhDias"><option value="7">Próximos 7 dias</option><option value="14" selected>Próximos 14 dias</option><option value="30">Próximos 30 dias</option></select>
+          <button id="vhRefresh">Atualizar</button>
+          <button id="vhNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Paciente do programa de hemodiálise: nos dias da escala, a busca e a marcação não aceitam exame que cruze o turno dele (com a margem). Exame com contraste avisa a próxima sessão para a nefrologia.</p>
+        <div id="vhConfig"></div>
+        <div id="vhResumo" class="ld-resumo"></div>
+        <div id="vhList"></div>
+      </section>
+      <section id="tab-termocontraste" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="vtData">
+          <button id="vtRefresh">Atualizar</button>
+          <button id="vtNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Exame com contraste (iodado ou gadolínio) exige o termo de consentimento assinado e válido na data do exame: a marcação avisa e o check-in fica bloqueado sem ele.</p>
+        <div id="vtConfig"></div>
+        <div id="vtResumo" class="ld-resumo"></div>
+        <div id="vtList"></div>
+      </section>
+      <section id="tab-captacaopet" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="vuData">
+          <button id="vuRefresh">Atualizar</button>
+          <button id="vuNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Cada PET-CT ocupa uma poltrona da sala de captação do início ao fim do repouso depois da injeção. A busca não oferece e a marcação recusa o horário sem poltrona livre.</p>
+        <div id="vuConfig"></div>
+        <div id="vuResumo" class="ld-resumo"></div>
+        <div id="vuList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
