@@ -185,6 +185,10 @@ import * as amt from '../services/amamentacao.js';
 import * as rcp from '../services/recuperacao.js';
 import * as oex from '../services/ordemExames.js';
 import * as avd from '../services/acessoVenoso.js';
+import * as chg from '../services/horarioChegada.js';
+import * as vpt from '../services/vacinaPet.js';
+import * as plq from '../services/plaquetas.js';
+import * as rfm from '../services/radiofarmaco.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -471,10 +475,12 @@ api.get('/appointments/:id/preparo', allow(...BOT_AND_STAFF), h(async (req, res)
       const cpfOk = o.cpf && _internal.cpf === o.cpf.replace(/\D/g, '');
       if (!phoneOk && !cpfOk) throw new AppError(403, 'ACESSO_NEGADO', 'Agendamento não pertence ao paciente desta conversa');
     }
+    const chegada = await chg.chegada(db, req.ctx, dto.id);   // ADR-244
+    const base = dto.preparo?.texto_whatsapp ?? (chegada ? 'Este atendimento não exige preparo especial.' : 'Este atendimento não exige preparo especial. Chegue com 15 minutos de antecedência.');
     return {
       agendamento_id: dto.id, protocolo: dto.protocolo, procedimento: dto.procedimento.nome,
-      inicio_local: dto.inicio_local, local: dto.local, preparo: dto.preparo,
-      mensagem_whatsapp: dto.preparo?.texto_whatsapp ?? 'Este atendimento não exige preparo especial. Chegue com 15 minutos de antecedência.',
+      inicio_local: dto.inicio_local, local: dto.local, preparo: dto.preparo, chegada,
+      mensagem_whatsapp: chegada ? `${base}\nChegue às ${chegada.hora_local} (${chegada.minutos_antes} min antes: ${chegada.motivo}).` : base,
     };
   }));
 }));
@@ -4631,6 +4637,92 @@ api.post('/appointments/:id/iv-access', allow(...STAFF), h(async (req, res) => {
 api.get('/patients/:id/iv-access', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => avd.historico(db, id)));
+}));
+
+// ── Horário de chegada (ADR-244) ──
+api.get('/arrival-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => chg.regras(db)));
+}));
+api.post('/arrival-rules', allow('admin'), h(async (req, res) => {
+  const b = chg.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => chg.criar(db, req.ctx, b)));
+}));
+api.post('/arrival-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => chg.desativar(db, req.ctx, id)));
+}));
+api.get('/arrivals', allow(...STAFF), h(async (req, res) => {
+  const q = chg.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => chg.painel(db, req.ctx, q)));
+}));
+
+// ── Vacina antes do PET-CT (ADR-245) ──
+api.get('/pet-vaccine-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => vpt.configs(db)));
+}));
+api.post('/pet-vaccine-settings', allow('admin'), h(async (req, res) => {
+  const b = vpt.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vpt.criarConfig(db, req.ctx, b)));
+}));
+api.post('/pet-vaccine-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => vpt.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/pet-vaccine', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = vpt.cienciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vpt.registrarCiencia(db, req.ctx, id, b)));
+}));
+api.get('/pet-vaccine', allow(...STAFF), h(async (req, res) => {
+  const q = vpt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => vpt.painel(db, req.ctx, q)));
+}));
+
+// ── Plaquetas antes da biópsia (ADR-246) ──
+api.get('/platelet-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => plq.configs(db)));
+}));
+api.post('/platelet-settings', allow('admin'), h(async (req, res) => {
+  const b = plq.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => plq.criarConfig(db, req.ctx, b)));
+}));
+api.post('/platelet-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => plq.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/platelet-release', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = plq.liberarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => plq.liberar(db, req.ctx, id, b)));
+}));
+api.get('/platelets', allow(...STAFF), h(async (req, res) => {
+  const q = plq.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => plq.painel(db, req.ctx, q)));
+}));
+
+// ── Entrega do radiofármaco (ADR-247) ──
+api.get('/radiopharm-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rfm.configs(db)));
+}));
+api.post('/radiopharm-settings', allow('admin'), h(async (req, res) => {
+  const b = rfm.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rfm.criarConfig(db, req.ctx, b)));
+}));
+api.post('/radiopharm-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rfm.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/radiopharm-deliveries', allow('admin'), h(async (req, res) => {
+  const b = rfm.entregaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rfm.criarEntrega(db, req.ctx, b)));
+}));
+api.post('/radiopharm-deliveries/:id/cancel', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rfm.cancelarEntrega(db, req.ctx, id)));
+}));
+api.get('/radiopharm-deliveries', allow(...STAFF), h(async (req, res) => {
+  const q = rfm.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rfm.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

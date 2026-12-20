@@ -8272,6 +8272,7 @@ async function main() {
     await secaoLote27(q1);
     await secaoLote28(q1);
     await secaoLote29(q1);
+    await secaoLote30(q1);
   }
 
 
@@ -14139,4 +14140,163 @@ async function secaoLote29(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (amamentação, recuperação, ordem, acesso venoso) e isolamento (RLS)', ['breastfeeding_rule:criacao', 'breastfeeding_rule:desativacao', 'breastfeeding_check:resposta',
     'sedation_recovery_setting:criacao', 'sedation_recovery_setting:desativacao', 'exam_order_rule:criacao', 'exam_order_rule:desativacao', 'difficult_iv_access:criacao',
     'difficult_iv_access:desativacao', 'iv_access_setting:criacao', 'iv_access_setting:desativacao', 'iv_access_record:registro', 'procedure:exige_puncao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote30(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote30 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone, prontuario: (await q1(`SELECT medical_record FROM patients WHERE id = $1`, [id]))[0]?.medical_record as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const ci = (id: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: 'em_atendimento' });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const FDG = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'RF-FDG18F')?.id;
+  await call('farmacia', 'POST', `/api/v1/inventory/${FDG}/entries`, { quantidade: 6, lote: 'FDG-LOTE30', validade: weekday(400) });
+
+  // ---------------------------------------------------------------- horário de chegada (ADR-244)
+  section('98zzzzzzzzz. Horário de chegada: regra por procedimento, aviso na marcação, preparo do bot, painel');
+  const US = (await call('recepcao', 'GET', '/api/v1/arrival-rules')).body?.procedimentos?.find((x: any) => x.codigo === '40901122-US')?.id;
+  const regraH = (k: Parameters<typeof call>[0], m: number) => call(k, 'POST', '/api/v1/arrival-rules', { procedimento_id: US, minutos_antes: m, motivo: 'beber água e encher a bexiga' });
+  const RH = await regraH('admin', 45);
+  check('regra: recepção → 403; criada; outra no mesmo procedimento → 409', (await regraH('recepcao', 45)).status === 403 && RH.status === 201
+    && cod(await regraH('admin', 30)) === 'REGRA_EXISTENTE', RH.body);
+  const H1 = await pac(6270);
+  todos.push(H1);
+  const DH = weekday(290, [2]);
+  const sH = (await busca('40901122-US', DH, H1.id))[0];
+  const MH = await marcaTok(sH?.slot_token, H1.id);
+  const [hh, mm] = hora(sH).split(':').map(Number);
+  const esperado = `${String(Math.floor((hh * 60 + mm - 45) / 60)).padStart(2, '0')}:${String((hh * 60 + mm - 45) % 60).padStart(2, '0')}`;
+  check('marcação: aviso com a hora de chegada (45 min antes)', MH.status === 201 && txt(MH).includes(`Chegada: ${esperado} (45 min antes: beber água e encher a bexiga)`),
+    { esperado, avisos: MH.body?.financeiro?.avisos ?? MH.body?.erro });
+  const PR = await call('bot', 'GET', `/api/v1/appointments/${MH.id}/preparo?telefone=${encodeURIComponent(H1.telefone)}`);
+  check('preparo do bot: a chegada e a mensagem com a hora', PR.status === 200 && PR.body?.chegada?.hora_local === esperado && PR.body.chegada.minutos_antes === 45
+    && PR.body.mensagem_whatsapp.includes(`Chegue às ${esperado} (45 min antes: beber água e encher a bexiga)`), PR.body);
+  const PH = await call('recepcao', 'GET', `/api/v1/arrivals?data=${DH}`);
+  check('painel do dia: a chegada do paciente', PH.status === 200 && PH.body?.itens?.some((x: any) => x.id === MH.id && x.minutos_antes === 45
+    && new Date(x.chegada).getTime() === new Date(x.inicio).getTime() - 45 * 60_000), PH.body?.resumo);
+  const travaH = await tentarAlterar([`UPDATE arrival_rules SET minutes_before = 10 WHERE id = '${RH.body?.id}'`]);
+  check('o banco trava a regra', travaH.every((x) => /só pode ser desativada/.test(x)), travaH);
+  await call('admin', 'POST', `/api/v1/arrival-rules/${RH.body?.id}/deactivate`, {});
+  const PR2 = await call('bot', 'GET', `/api/v1/appointments/${MH.id}/preparo?telefone=${encodeURIComponent(H1.telefone)}`);
+  check('desativada: o preparo volta sem a chegada', PR2.body?.chegada === null && !PR2.body?.mensagem_whatsapp?.includes('Chegue às'), PR2.body);
+
+  // ---------------------------------------------------------------- vacina antes do PET-CT (ADR-245)
+  section('98zzzzzzzzza. Vacina antes do PET-CT: janela, aviso na marcação, ciência no check-in, painel');
+  const cfgV = (k: Parameters<typeof call>[0], d: number) => call(k, 'POST', '/api/v1/pet-vaccine-settings', { janela_dias: d });
+  const CV = await cfgV('admin', 42);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgV('recepcao', 42)).status === 403 && CV.status === 201
+    && cod(await cfgV('admin', 30)) === 'REGRA_EXISTENTE', CV.body);
+  const [VA, VB] = [await pac(6271), await pac(6272)];
+  todos.push(VA, VB);
+  const FLU = (await q1(`SELECT id FROM vaccines WHERE name LIKE 'Influenza%' LIMIT 1`))[0]?.id;
+  const LF = await call('farmacia', 'POST', '/api/v1/immunization/lots', { vacina_id: FLU, lote: 'FLU-LOTE30', fabricante: 'Butantan', validade: weekday(200), doses: 5 });
+  const AP = await call('recepcao', 'POST', '/api/v1/immunization/applications', { prontuario: VA.prontuario, vacina_id: FLU, lote_id: LF.body?.id, local: 'Deltoide esquerdo',
+    profissional_id: '30000000-0000-4000-8000-000000000006' });
+  const DVp = weekday(8);
+  const MVA = await marca('41001060-PET', DVp, VA.id), MVB = await marca('41001060-PET', DVp, VB.id);
+  check('vacinado: aviso na marcação; o outro, não; check-in sem a ciência → 422', AP.status === 201 && MVA.status === 201 && MVB.status === 201
+    && txt(MVA).includes('Vacina recente antes do PET-CT: Influenza') && txt(MVA).includes('Deltoide esquerdo') && !txt(MVB).includes('Vacina recente')
+    && cod(await ci(MVA.id)) === 'VACINA_RECENTE_PENDENTE', { AP: AP.body?.erro ?? AP.status, MVA: MVA.body?.financeiro?.avisos ?? MVA.body?.erro, MVB: MVB.codigo });
+  const ack = (id: string) => call('recepcao', 'POST', `/api/v1/appointments/${id}/pet-vaccine`, { braco_injecao: 'direito', observacao: 'Vacina no deltoide esquerdo' });
+  const KV = await ack(MVA.id);
+  check('ciência: registrada (braço direito); de novo → 409; sem vacina → 422; check-in liberado', KV.status === 201 && KV.body?.braco_injecao === 'direito'
+    && cod(await ack(MVA.id)) === 'VACINA_JA_REGISTRADA' && cod(await ack(MVB.id)) === 'VACINA_NAO_EXIGIDA' && (await ci(MVA.id)).body?.status === 'em_atendimento'
+    && (await ci(MVB.id)).body?.status === 'em_atendimento', KV.body);
+  const PVp = await call('recepcao', 'GET', `/api/v1/pet-vaccine?data=${DVp}`);
+  check('painel do dia: o vacinado com a ciência; o outro fora', PVp.status === 200 && PVp.body?.itens?.some((x: any) => x.id === MVA.id && x.ciencia?.braco === 'direito'
+    && x.vacinas?.[0]?.vacina?.startsWith('Influenza')) && !PVp.body.itens.some((x: any) => x.id === MVB.id), PVp.body?.resumo);
+  const travaV = await tentarAlterar([`UPDATE pet_vaccine_acks SET injection_arm = 'esquerdo' WHERE id = '${KV.body?.id}'`, `UPDATE pet_vaccine_settings SET window_days = 10 WHERE id = '${CV.body?.id}'`]);
+  check('o banco trava a ciência e a configuração', /não muda/.test(travaV[0] ?? '') && /só pode ser desativada/.test(travaV[1] ?? ''), travaV);
+  await call('admin', 'POST', `/api/v1/pet-vaccine-settings/${CV.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- plaquetas antes da biópsia (ADR-246)
+  section('98zzzzzzzzzb. Plaquetas antes da biópsia: hemograma na validade, mínimo, liberação médica, painel');
+  const BIO = (await call('recepcao', 'GET', '/api/v1/bleeding-risk-procedures')).body?.itens?.find((x: any) => x.codigo === '40809030-BIO');
+  await call('admin', 'POST', `/api/v1/bleeding-risk-procedures/${BIO?.id}`, { risco_sangramento: true });
+  const cfgP = (k: Parameters<typeof call>[0], m: number) => call(k, 'POST', '/api/v1/platelet-settings', { minimo: m, validade_dias: 30 });
+  const CP = await cfgP('admin', 50000);
+  check('configuração: recepção → 403; criada; outra ativa → 409', (await cfgP('recepcao', 50000)).status === 403 && CP.status === 201
+    && cod(await cfgP('admin', 80000)) === 'REGRA_EXISTENTE', CP.body);
+  const [P1, P2] = [await pac(6273), await pac(6274)];
+  todos.push(P1, P2);
+  const DP = weekday(10, [2, 4]);   // a validade de 30 dias cobre o hemograma de hoje
+  const MP1 = await marca('40809030-BIO', DP, P1.id), MP2 = await marca('40809030-BIO', DP, P2.id);
+  for (const m of [MP1, MP2]) await call('recepcao', 'POST', `/api/v1/appointments/${m.id}/anticoagulation`, { usa: false });
+  check('biópsia marcada com o aviso das plaquetas; check-in sem hemograma → 422', MP1.status === 201 && MP2.status === 201
+    && txt(MP1).includes('Plaquetas: traga o hemograma liberado até 30 dia(s) antes; o procedimento exige no mínimo 50.000/mm³')
+    && cod(await ci(MP1.id)) === 'PLAQUETAS_PENDENTE', { MP1: MP1.body?.financeiro?.avisos ?? MP1.body?.erro, MP2: MP2.codigo });
+  const hemo = async (pr: string, v: number) => {
+    const o = await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: pr, solicitante_id: ANA, exames: ['HEMOGRAMA'], prioridade: 'rotina' });
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/collect`, {});
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/results`, { valores: { HB: 13, HT: 40, LEUC: 7000, NEUT: 4000, LINF: 2000, PLAQ: v } });
+    return (await call('farmacia', 'POST', `/api/v1/lab/orders/${o.body?.id}/release`, {})).body?.situacao;
+  };
+  const H1s = await hemo(P1.prontuario, 30000), H2s = await hemo(P2.prontuario, 180000);
+  const baixa = await ci(MP1.id);
+  check('30 mil liberado: check-in → 422 com o valor; 180 mil: check-in liberado', H1s === 'liberado' && H2s === 'liberado' && cod(baixa) === 'PLAQUETAS_BAIXAS'
+    && baixa.body?.erro?.detalhes?.plaquetas === 30000 && (await ci(MP2.id)).body?.status === 'em_atendimento', baixa.body);
+  const lib = (k: Parameters<typeof call>[0], id: string) => call(k, 'POST', `/api/v1/appointments/${id}/platelet-release`, { medico: 'Dra. Ana Souza CRM 12345', motivo: 'Transfusão de plaquetas antes do procedimento' });
+  const LP = await lib('admin', MP1.id);
+  const PP = await call('recepcao', 'GET', `/api/v1/platelets?data=${DP}`);
+  check('liberação médica: recepção → 403; admin libera; de novo → 409; plaquetas no mínimo → 422; check-in liberado', (await lib('recepcao', MP1.id)).status === 403
+    && LP.status === 201 && LP.body?.plaquetas === 30000 && cod(await lib('admin', MP1.id)) === 'PLAQUETAS_JA_LIBERADAS' && cod(await lib('admin', MP2.id)) === 'LIBERACAO_INVALIDA'
+    && (await ci(MP1.id)).body?.status === 'em_atendimento', LP.body);
+  check('painel do dia: liberado e ok', PP.status === 200 && PP.body?.itens?.some((x: any) => x.id === MP1.id && x.situacao === 'liberado' && x.plaquetas?.valor === 30000)
+    && PP.body.itens.some((x: any) => x.id === MP2.id && x.situacao === 'ok'), PP.body?.resumo);
+  const travaP = await tentarAlterar([`UPDATE platelet_releases SET reason = 'outro motivo qualquer' WHERE id = '${LP.body?.id}'`, `UPDATE platelet_settings SET min_count = 20000 WHERE id = '${CP.body?.id}'`]);
+  check('o banco trava a liberação e a configuração', /não muda/.test(travaP[0] ?? '') && /só pode ser desativada/.test(travaP[1] ?? ''), travaP);
+  await call('admin', 'POST', `/api/v1/platelet-settings/${CP.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/bleeding-risk-procedures/${BIO?.id}`, { risco_sangramento: false });
+
+  // ---------------------------------------------------------------- entrega do radiofármaco (ADR-247)
+  section('98zzzzzzzzzc. Entrega do radiofármaco: horas de uso, doses, busca e marcação, cancelamento');
+  const [R1, R2, R3] = [await pac(6275), await pac(6276), await pac(6277)];
+  todos.push(R1, R2, R3);
+  const DR = weekday(310, [3]);
+  const antes = await busca('41001060-PET', DR, R2.id);
+  const t08 = antes.find((x) => hora(x) === '09:30')?.slot_token, t11 = antes.find((x) => hora(x) === '11:00')?.slot_token;
+  const cfgR = (k: Parameters<typeof call>[0], hs: number) => call(k, 'POST', '/api/v1/radiopharm-settings', { horas_uso: hs });
+  const CR = await cfgR('admin', 3);
+  const ent = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/radiopharm-deliveries', { data: DR, hora: '07:00', doses: 1, fornecedor: 'Radiofarmácia Central' });
+  const ER = await ent('admin');
+  check('configuração e entrega: recepção → 403; criadas; repetidas → 409', (await cfgR('recepcao', 3)).status === 403 && (await ent('recepcao')).status === 403
+    && CR.status === 201 && ER.status === 201 && cod(await cfgR('admin', 4)) === 'REGRA_EXISTENTE' && cod(await ent('admin')) === 'ENTREGA_EXISTENTE', { CR: CR.body, ER: ER.body });
+  const depois = await busca('41001060-PET', DR, R1.id);
+  check('a busca só oferece o horário dentro das 3 h da entrega', !!t08 && !!t11 && depois.length > 0 && depois.every((x) => hora(x) >= '07:00' && hora(x) < '10:00'),
+    depois.map(hora));
+  const MR1 = await marcaTok(depois[0]?.slot_token, R1.id);
+  const MR2 = await marcaTok(t08!, R2.id), MR3 = await marcaTok(t11!, R3.id);
+  check('a dose: marcada; sem dose livre → 409; fora da janela → 422; a busca fica vazia', MR1.status === 201 && MR2.codigo === 'RADIOFARMACO_ESGOTADO'
+    && MR3.codigo === 'RADIOFARMACO_SEM_ENTREGA' && (await busca('41001060-PET', DR, R2.id)).length === 0, { MR1: MR1.codigo, MR2: MR2.codigo, MR3: MR3.codigo });
+  const PR3 = await call('recepcao', 'GET', `/api/v1/radiopharm-deliveries?data=${DR}`);
+  const canc = () => call('admin', 'POST', `/api/v1/radiopharm-deliveries/${ER.body?.id}/cancel`, {});
+  check('painel do dia: 1 de 1 dose usada; cancelar com exame → 409', PR3.status === 200 && PR3.body?.itens?.some((x: any) => x.id === ER.body?.id && x.usadas === 1 && x.livres === 0
+    && x.exames?.[0]?.id === MR1.id) && cod(await canc()) === 'ENTREGA_COM_AGENDAMENTOS', PR3.body);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${MR1.id}/cancel`, { motivo: 'Fim do teste do radiofármaco' }, idem());
+  const CE = await canc();
+  const travaR = await tentarAlterar([`UPDATE radiopharm_deliveries SET doses = 9 WHERE id = '${ER.body?.id}'`, `UPDATE radiopharm_settings SET usable_hours = 9 WHERE id = '${CR.body?.id}'`]);
+  check('sem exame: cancelada; o banco trava a entrega e a configuração', CE.body?.ativa === false && /só é cancelada/.test(travaR[0] ?? '') && /só pode ser desativada/.test(travaR[1] ?? ''), { CE: CE.body, travaR });
+  await call('admin', 'POST', `/api/v1/radiopharm-settings/${CR.body?.id}/deactivate`, {});
+  check('desativada: a busca volta a ter a grade toda', (await busca('41001060-PET', DR, R2.id)).some((x: any) => hora(x) >= '11:00'));
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 30' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('arrival_rule','pet_vaccine_setting','pet_vaccine_ack','platelet_setting','platelet_release','radiopharm_setting','radiopharm_delivery')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['arrival_rules', 'pet_vaccine_settings', 'pet_vaccine_acks', 'platelet_settings', 'platelet_releases', 'radiopharm_settings', 'radiopharm_deliveries']);
+  check('auditoria (chegada, vacina, plaquetas, radiofármaco) e isolamento (RLS)', ['arrival_rule:criacao', 'arrival_rule:desativacao', 'pet_vaccine_setting:criacao',
+    'pet_vaccine_setting:desativacao', 'pet_vaccine_ack:ciencia', 'platelet_setting:criacao', 'platelet_setting:desativacao', 'platelet_release:liberacao',
+    'radiopharm_setting:criacao', 'radiopharm_setting:desativacao', 'radiopharm_delivery:criacao', 'radiopharm_delivery:cancelamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
