@@ -312,7 +312,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -13172,6 +13172,158 @@ document.querySelector('#tab-sintomasresp').onclick = run(async (ev) => {
     { name: 'obs', label: 'Observação (obrigatória na liberação: médico e motivo)' }]);
   if (!f) return;
   await api('POST', `/respiratory-screenings/${bt.dataset.ztCond}/conduct`, { conduta: f.c, ...(f.obs ? { observacao: f.obs } : {}) }); toast('Conduta registrada'); loadRespScreen();
+});
+
+// ------------------------------------------------------------------ amamentação no exame (ADR-240)
+const ZB_SIT = { pendente: ['pendente', 'sem resposta'], amamenta: ['cancelado', 'amamenta'], nao_amamenta: ['confirmado', 'não amamenta'] };
+const loadBreastfeeding = run(async () => {
+  if (!$('#zbData').value) $('#zbData').value = today();
+  const r = await api('GET', `/breastfeeding-checks?data=${$('#zbData').value}`);
+  $('#zbResumo').innerHTML = `<div><b>${r.resumo.total}</b><span>exames com a pergunta</span></div><div class="${r.resumo.pendentes ? 'err' : ''}"><b>${r.resumo.pendentes}</b><span>sem resposta</span></div><div><b>${r.resumo.amamentam}</b><span>amamentam</span></div>`;
+  $('#zbList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.agendamento.inicio)}<div class="sub">${esc(i.agendamento.exame)} · ${esc(i.agendamento.protocolo)}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
+    ['Interrupção', (i) => `${esc(i.prazo)}${i.retomar_em ? `<div class="sub">voltar a amamentar: ${quando(i.retomar_em)}</div>` : ''}`],
+    ['Situação', (i) => `${bdg(...ZB_SIT[i.situacao])}${i.resposta ? `<div class="sub">${esc(i.resposta.canal)}</div>` : ''}`],
+    ['', (i) => i.situacao === 'pendente' && ['agendado', 'confirmado'].includes(i.agendamento.status) ? `<button class="small primary" data-zb-resp="${i.agendamento.id}">Registrar resposta</button>` : '']], r.itens)
+    : '<p class="muted">Nenhum exame com a pergunta neste dia.</p>';
+});
+const loadBreastfeedingRules = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  const r = await api('GET', '/breastfeeding-rules');
+  $('#zbRegraList').innerHTML = '<h3>Regras por exame</h3>' + (r.itens.length ? table([['Exame', (x) => `${esc(x.procedimento)}<div class="sub">${esc(x.codigo)}</div>`],
+    ['Interrupção', (x) => `${esc(x.prazo)}${x.orientacao ? `<div class="sub">${esc(x.orientacao)}</div>` : ''}`],
+    ['', (x) => x.ativa ? (adm ? `<button class="small" data-zb-off="${x.id}">Desativar</button>` : bdg('confirmado', 'ativa')) : bdg('cancelado', 'desativada')]], r.itens) : '<p class="muted">Nenhuma regra.</p>');
+});
+$('#zbRefresh').onclick = () => loadBreastfeeding();
+$('#zbData').onchange = () => loadBreastfeeding();
+$('#zbRegras').onclick = () => loadBreastfeedingRules();
+$('#zbNova').onclick = run(async () => {
+  const r = await api('GET', '/breastfeeding-rules');
+  const f = await ask('Interrupção da amamentação', '', [{ name: 'proc', label: 'Exame', options: r.procedimentos.map((p) => [p.id, `${p.nome} (${p.codigo})`]) },
+    { name: 'horas', label: 'Horas de interrupção', type: 'number', value: '12', required: true }, { name: 'orient', label: 'Orientação (opcional)' }]);
+  if (!f) return;
+  await api('POST', '/breastfeeding-rules', { procedimento_id: f.proc, horas: Number(f.horas), ...(f.orient ? { orientacao: f.orient } : {}) }); toast('Regra criada'); loadBreastfeedingRules();
+});
+document.querySelector('#tab-amamentacao').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zb-resp],[data-zb-off]'); if (!bt) return;
+  if (bt.dataset.zbOff) { await api('POST', `/breastfeeding-rules/${bt.dataset.zbOff}/deactivate`, {}); toast('Regra desativada'); return loadBreastfeedingRules(); }
+  const f = await ask('Amamentação', '', [{ name: 'am', label: 'A paciente está amamentando?', options: [['nao', 'Não'], ['sim', 'Sim']] }]);
+  if (!f) return;
+  const r = await api('POST', `/appointments/${bt.dataset.zbResp}/breastfeeding`, { amamenta: f.am === 'sim' });
+  toast(r.situacao === 'amamenta' ? `Orientar: interromper ${r.horas} h` : 'Resposta registrada'); loadBreastfeeding();
+});
+
+// ------------------------------------------------------------------ recuperação pós-sedação (ADR-241)
+const loadRecovery = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  if (!$('#zcData').value) $('#zcData').value = today();
+  const [r, c] = await Promise.all([api('GET', `/sedation-recovery?data=${$('#zcData').value}`), api('GET', '/sedation-recovery-settings')]);
+  const ativa = c.itens.find((x) => x.ativa);
+  $('#zcConfig').innerHTML = `<p class="small">${ativa ? `Ativa: <b>${ativa.leitos} leito(s)</b>, recuperação padrão de ${ativa.minutos_padrao} min${adm ? ` <button class="small" data-zc-off="${ativa.id}">Desativar</button>` : ''}` : '<span class="muted">Nenhuma configuração ativa: a regra não vale.</span>'}</p>`;
+  $('#zcResumo').innerHTML = `<div><b>${r.resumo.exames}</b><span>exames sedados</span></div><div class="${r.resumo.lotado ? 'err' : ''}"><b>${r.resumo.pico_leitos}${r.leitos ? ` de ${r.leitos}` : ''}</b><span>pico de leitos</span></div>`;
+  $('#zcList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
+    ['Recuperação', (i) => `${quando(i.recuperacao.de)} até ${quando(i.recuperacao.ate)}<div class="sub">${i.recuperacao.minutos} min</div>`]], r.itens)
+    : '<p class="muted">Nenhum exame sedado neste dia.</p>';
+});
+$('#zcRefresh').onclick = () => loadRecovery();
+$('#zcData').onchange = () => loadRecovery();
+$('#zcNova').onclick = run(async () => {
+  const f = await ask('Recuperação pós-sedação', '<p class="small">Se houver uma ativa, desative-a antes.</p>', [{ name: 'leitos', label: 'Leitos (1 a 50)', type: 'number', value: '3', required: true },
+    { name: 'min', label: 'Recuperação padrão em minutos (15 a 240)', type: 'number', value: '60', required: true }]);
+  if (!f) return;
+  await api('POST', '/sedation-recovery-settings', { leitos: Number(f.leitos), minutos_padrao: Number(f.min) }); toast('Configuração criada'); loadRecovery();
+});
+document.querySelector('#tab-recuperacao').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zc-off]'); if (!bt) return;
+  await api('POST', `/sedation-recovery-settings/${bt.dataset.zcOff}/deactivate`, {}); toast('Configuração desativada'); loadRecovery();
+});
+
+// ------------------------------------------------------------------ ordem dos exames no dia (ADR-242)
+let zoProcs = [];
+const loadExamOrder = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  if (!$('#zoData').value) $('#zoData').value = today();
+  const [g, r] = await Promise.all([api('GET', '/exam-order-rules'), api('GET', `/exam-order?data=${$('#zoData').value}`)]);
+  zoProcs = g.procedimentos;
+  const ativas = g.itens.filter((x) => x.ativa);
+  $('#zoRegras').innerHTML = ativas.length ? table([['Primeiro', (x) => esc(x.primeiro.nome)], ['Depois', (x) => esc(x.depois.nome)], ['Motivo', (x) => esc(x.motivo)],
+    ['Modo', (x) => x.modo === 'bloquear' ? bdg('cancelado', 'bloqueia') : bdg('pendente', 'avisa')],
+    ['', (x) => adm ? `<button class="small" data-zo-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted">Nenhuma regra ativa.</p>';
+  $('#zoResumo').innerHTML = `<div class="${r.resumo.fora_de_ordem ? 'err' : ''}"><b>${r.resumo.fora_de_ordem}</b><span>pares fora de ordem no dia</span></div>`;
+  $('#zoList').innerHTML = r.itens.length ? table([['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
+    ['Marcado antes', (i) => `${quando(i.marcado_antes.inicio)} ${esc(i.marcado_antes.exame)}<div class="sub">${esc(i.marcado_antes.protocolo)}</div>`],
+    ['Deveria ser o primeiro', (i) => `${quando(i.deveria_ser_primeiro.inicio)} ${esc(i.deveria_ser_primeiro.exame)}<div class="sub">${esc(i.deveria_ser_primeiro.protocolo)}</div>`],
+    ['Motivo', (i) => esc(i.motivo)]], r.itens) : '<p class="muted">Nenhum exame fora de ordem neste dia.</p>';
+});
+$('#zoRefresh').onclick = () => loadExamOrder();
+$('#zoData').onchange = () => loadExamOrder();
+$('#zoNova').onclick = run(async () => {
+  if (!zoProcs.length) zoProcs = (await api('GET', '/exam-order-rules')).procedimentos;
+  const ops = zoProcs.map((p) => [p.id, `${p.nome} (${p.codigo})`]);
+  const f = await ask('Ordem dos exames no dia', '', [{ name: 'a', label: 'Primeiro', options: ops }, { name: 'b', label: 'Depois', options: ops, value: ops[1]?.[0] },
+    { name: 'modo', label: 'Modo', options: [['avisar', 'Avisar'], ['bloquear', 'Bloquear']] }, { name: 'motivo', label: 'Motivo', required: true }]);
+  if (!f) return;
+  await api('POST', '/exam-order-rules', { primeiro_id: f.a, depois_id: f.b, modo: f.modo, motivo: f.motivo }); toast('Regra criada'); loadExamOrder();
+});
+document.querySelector('#tab-ordemexames').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zo-off]'); if (!bt) return;
+  await api('POST', `/exam-order-rules/${bt.dataset.zoOff}/deactivate`, {}); toast('Regra desativada'); loadExamOrder();
+});
+
+// ------------------------------------------------------------------ acesso venoso difícil (ADR-243)
+const ZV_DISP = [['periferico', 'Periférico'], ['port_a_cath', 'Port-a-cath'], ['picc', 'PICC'], ['tunelizado', 'Cateter tunelizado']];
+const zvAcesso = (u) => u ? `${esc(ZV_DISP.find((d) => d[0] === u.dispositivo)?.[1] ?? u.dispositivo)} · ${esc(u.local)}${u.calibre ? ` ${esc(u.calibre)}` : ''}${u.guiado_por_ultrassom ? ' · US' : ''}` : '<span class="muted">sem histórico</span>';
+const loadIvAccess = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  if (!$('#zvData').value) $('#zvData').value = today();
+  const [r, pc] = await Promise.all([api('GET', `/difficult-iv-access/day?data=${$('#zvData').value}`), api('GET', '/difficult-iv-access')]);
+  $('#zvCfg').innerHTML = `<p class="small">${pc.config ? `Chegada antecipada: <b>${pc.config.minutos_antes} min</b>${adm ? ` <button class="small" data-zv-cfgoff="${pc.config.id}">Desativar</button>` : ''}` : '<span class="muted">Sem chegada antecipada configurada.</span>'}</p>`;
+  $('#zvResumo').innerHTML = `<div><b>${r.resumo.exames}</b><span>exames com punção de pacientes marcados</span></div><div class="${r.resumo.sem_registro ? 'err' : ''}"><b>${r.resumo.sem_registro}</b><span>atendidos sem registro do acesso</span></div>`;
+  $('#zvList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)} · ${esc(i.status)}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.motivo)}</div>`],
+    ['Último acesso que deu certo', (i) => `${zvAcesso(i.ultimo_acesso)}${i.cateter ? `<div class="sub">cateter ativo: ${esc(i.cateter.tipo)} (${esc(i.cateter.local)})</div>` : ''}`],
+    ['', (i) => i.registrado ? bdg('confirmado', 'registrado') : `<button class="small primary" data-zv-reg="${i.id}">Registrar acesso</button>`]], r.itens)
+    : '<p class="muted">Nenhum exame com punção de paciente marcado neste dia.</p>';
+  $('#zvPacientes').innerHTML = '<h3>Pacientes marcados</h3>' + (pc.itens.length ? table([['Paciente', (d) => `${esc(d.paciente.nome)}<div class="sub">${esc(d.paciente.prontuario)}</div>`],
+    ['Motivo', (d) => esc(d.motivo)], ['Último acesso', (d) => zvAcesso(d.ultimo_acesso)],
+    ['', (d) => `<button class="small" data-zv-off="${d.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted">Nenhum paciente marcado.</p>');
+});
+const loadIvProcs = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  const r = await api('GET', '/iv-procedures');
+  $('#zvProcList').innerHTML = '<h3>Exames</h3>' + table([['Exame', (p) => `${esc(p.nome)}<div class="sub">${esc(p.codigo)}</div>`],
+    ['Com punção', (p) => p.exige_puncao ? bdg('pendente', 'sim') : '<span class="muted">não</span>'],
+    ['', (p) => adm ? `<button class="small" data-zv-proc="${p.id}" data-v="${p.exige_puncao ? '0' : '1'}">${p.exige_puncao ? 'Tirar' : 'Marcar'}</button>` : '']], r.itens);
+});
+$('#zvRefresh').onclick = () => loadIvAccess();
+$('#zvData').onchange = () => loadIvAccess();
+$('#zvProcs').onclick = () => loadIvProcs();
+$('#zvMarcar').onclick = run(async () => {
+  const f = await ask('Acesso venoso difícil', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'motivo', label: 'Motivo (ex.: veias finas após quimioterapia)', required: true }]);
+  if (!f) return;
+  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  if (!p) return toast('Paciente não encontrado');
+  await api('POST', '/difficult-iv-access', { paciente_id: p.id, motivo: f.motivo }); toast('Paciente marcado'); loadIvAccess();
+});
+$('#zvConfig').onclick = run(async () => {
+  const f = await ask('Chegada antecipada', '<p class="small">Se houver uma ativa, desative-a antes.</p>', [{ name: 'min', label: 'Minutos antes (5 a 60)', type: 'number', value: '30', required: true }]);
+  if (!f) return;
+  await api('POST', '/iv-access-settings', { minutos_antes: Number(f.min) }); toast('Configuração criada'); loadIvAccess();
+});
+document.querySelector('#tab-acessovenoso').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zv-reg],[data-zv-off],[data-zv-cfgoff],[data-zv-proc]'); if (!bt) return;
+  if (bt.dataset.zvProc) { await api('PUT', `/iv-procedures/${bt.dataset.zvProc}`, { exige_puncao: bt.dataset.v === '1' }); toast('Exame atualizado'); return loadIvProcs(); }
+  if (bt.dataset.zvOff) { await api('POST', `/difficult-iv-access/${bt.dataset.zvOff}/deactivate`, {}); toast('Paciente desmarcado'); return loadIvAccess(); }
+  if (bt.dataset.zvCfgoff) { await api('POST', `/iv-access-settings/${bt.dataset.zvCfgoff}/deactivate`, {}); toast('Configuração desativada'); return loadIvAccess(); }
+  const f = await ask('Acesso venoso do exame', '', [{ name: 'disp', label: 'Dispositivo', options: ZV_DISP }, { name: 'local', label: 'Local (ex.: dorso da mão esquerda)', required: true },
+    { name: 'cal', label: 'Calibre (opcional, ex.: 22G)' }, { name: 'tent', label: 'Tentativas', type: 'number', value: '1', required: true },
+    { name: 'ok', label: 'Deu certo?', options: [['sim', 'Sim'], ['nao', 'Não']] }, { name: 'us', label: 'Guiado por ultrassom?', options: [['nao', 'Não'], ['sim', 'Sim']] },
+    { name: 'obs', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  await api('POST', `/appointments/${bt.dataset.zvReg}/iv-access`, { dispositivo: f.disp, local: f.local, ...(f.cal ? { calibre: f.cal } : {}), tentativas: Number(f.tent),
+    sucesso: f.ok === 'sim', guiado_por_ultrassom: f.us === 'sim', ...(f.obs ? { observacao: f.obs } : {}) });
+  toast('Acesso registrado'); loadIvAccess();
 });
 
 // ------------------------------------------------------------------ previsão de demanda (ADR-196)

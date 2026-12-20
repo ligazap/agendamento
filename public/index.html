@@ -183,6 +183,10 @@
           <button data-tab="glicemiapet">Glicemia do PET-CT</button>
           <button data-tab="sedacao">Sedação no exame</button>
           <button data-tab="sintomasresp">Sintomas respiratórios</button>
+          <button data-tab="amamentacao">Amamentação no exame</button>
+          <button data-tab="recuperacao">Recuperação pós-sedação</button>
+          <button data-tab="ordemexames">Ordem dos exames no dia</button>
+          <button data-tab="acessovenoso">Acesso venoso difícil</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3140,6 +3144,55 @@
         <p class="muted small">Sintomas respiratórios respondidos pelo bot ou na recepção (febre, tosse, coriza ou dor de garganta, falta de ar, contato com caso). Paciente com sintomas: o check-in exige a conduta (máscara e isolamento, remarcar, ou liberação médica pelo admin).</p>
         <div id="ztResumo" class="ld-resumo"></div>
         <div id="ztList"></div>
+      </section>
+      <section id="tab-amamentacao" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zbData">
+          <button id="zbRefresh">Atualizar</button>
+          <button id="zbRegras">Regras por exame</button>
+          <button id="zbNova">Nova regra</button>
+        </div>
+        <p class="muted small">Exames que pedem interrupção da amamentação (radiofármaco, contraste): a marcação avisa e o check-in pede a resposta (amamenta ou não). Quem amamenta recebe a orientação e a hora em que pode voltar.</p>
+        <div id="zbResumo" class="ld-resumo"></div>
+        <div id="zbList"></div>
+        <div id="zbRegraList"></div>
+      </section>
+      <section id="tab-recuperacao" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zcData">
+          <button id="zcRefresh">Atualizar</button>
+          <button id="zcNova">Nova configuração</button>
+        </div>
+        <p class="muted small">Leitos de recuperação depois do exame sedado: cada exame ocupa um leito do fim do exame até o fim da recuperação (o tempo de RPA do procedimento ou o padrão). A busca não oferece e a marcação recusa o horário sem leito livre.</p>
+        <div id="zcConfig"></div>
+        <div id="zcResumo" class="ld-resumo"></div>
+        <div id="zcList"></div>
+      </section>
+      <section id="tab-ordemexames" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zoData">
+          <button id="zoRefresh">Atualizar</button>
+          <button id="zoNova">Nova regra</button>
+        </div>
+        <p class="muted small">Qual exame vem antes no mesmo dia (ex.: ultrassom antes da tomografia com contraste). No modo bloquear, a busca e a marcação não aceitam a ordem errada; no modo avisar, a marcação segue com o aviso.</p>
+        <div id="zoRegras"></div>
+        <div id="zoResumo" class="ld-resumo"></div>
+        <div id="zoList"></div>
+      </section>
+      <section id="tab-acessovenoso" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zvData">
+          <button id="zvRefresh">Atualizar</button>
+          <button id="zvMarcar">Marcar paciente</button>
+          <button id="zvConfig">Chegada antecipada</button>
+          <button id="zvProcs">Exames com punção</button>
+        </div>
+        <p class="muted small">Paciente com acesso venoso difícil em exame com punção: a marcação avisa (chegar antes, enfermagem, o último acesso que deu certo e o cateter ativo) e a enfermagem registra o acesso usado.</p>
+        <div id="zvCfg"></div>
+        <div id="zvResumo" class="ld-resumo"></div>
+        <div id="zvList"></div>
+        <div id="zvPacientes"></div>
+        <div id="zvProcList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
