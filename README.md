@@ -400,6 +400,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Glicemia antes do PET-CT:** medição na chegada; acima do limite, o check-in espera a liberação médica. Ver ADR-237.
 - **Sedação no exame:** exame sedado só nos períodos com anestesista escalado e vaga, na busca e na marcação. Ver ADR-238.
 - **Sintomas respiratórios:** triagem pelo bot ou na recepção e conduta antes do check-in. Ver ADR-239.
+- **Amamentação no exame:** pergunta na marcação, orientação e hora de retomada; o check-in pede a resposta. Ver ADR-240.
+- **Recuperação pós-sedação:** leitos de recuperação depois do exame sedado, na busca e na marcação. Ver ADR-241.
+- **Ordem dos exames no dia:** qual exame vem antes no mesmo dia, avisando ou bloqueando. Ver ADR-242.
+- **Acesso venoso difícil:** paciente marcado, chegada antecipada e registro do acesso que deu certo. Ver ADR-243.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

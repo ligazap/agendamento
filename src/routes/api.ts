@@ -181,6 +181,10 @@ import * as smd from '../services/suspensaoMedicamentos.js';
 import * as gpt from '../services/glicemiaPet.js';
 import * as sed from '../services/sedacao.js';
 import * as srs from '../services/sintomasRespiratorios.js';
+import * as amt from '../services/amamentacao.js';
+import * as rcp from '../services/recuperacao.js';
+import * as oex from '../services/ordemExames.js';
+import * as avd from '../services/acessoVenoso.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -4529,6 +4533,104 @@ api.post('/respiratory-screenings/:id/conduct', allow(...STAFF), h(async (req, r
   const id = uuidParam(req);
   const b = srs.condutaSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => srs.registrarConduta(db, req.ctx, id, b)));
+}));
+
+// ── Amamentação no exame (ADR-240) ──
+api.get('/breastfeeding-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => amt.regras(db)));
+}));
+api.post('/breastfeeding-rules', allow('admin'), h(async (req, res) => {
+  const b = amt.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => amt.criar(db, req.ctx, b)));
+}));
+api.post('/breastfeeding-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => amt.desativar(db, req.ctx, id)));
+}));
+api.get('/breastfeeding-checks', allow(...STAFF), h(async (req, res) => {
+  const q = amt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => amt.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/breastfeeding', allow(...BOT_AND_STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = amt.respostaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => amt.responder(db, req.ctx, id, b)));
+}));
+
+// ── Recuperação pós-sedação (ADR-241) ──
+api.get('/sedation-recovery', allow(...STAFF), h(async (req, res) => {
+  const q = rcp.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rcp.painel(db, req.ctx, q)));
+}));
+api.get('/sedation-recovery-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rcp.configs(db)));
+}));
+api.post('/sedation-recovery-settings', allow('admin'), h(async (req, res) => {
+  const b = rcp.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rcp.criarConfig(db, req.ctx, b)));
+}));
+api.post('/sedation-recovery-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rcp.desativarConfig(db, req.ctx, id)));
+}));
+
+// ── Ordem dos exames no dia (ADR-242) ──
+api.get('/exam-order-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => oex.regras(db)));
+}));
+api.post('/exam-order-rules', allow('admin'), h(async (req, res) => {
+  const b = oex.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => oex.criar(db, req.ctx, b)));
+}));
+api.post('/exam-order-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oex.desativar(db, req.ctx, id)));
+}));
+api.get('/exam-order', allow(...STAFF), h(async (req, res) => {
+  const q = oex.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => oex.painel(db, req.ctx, q)));
+}));
+
+// ── Acesso venoso difícil (ADR-243) ──
+api.get('/difficult-iv-access', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => avd.pacientes(db)));
+}));
+api.post('/difficult-iv-access', allow(...STAFF), h(async (req, res) => {
+  const b = avd.marcarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => avd.marcar(db, req.ctx, b)));
+}));
+api.post('/difficult-iv-access/:id/deactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => avd.desmarcar(db, req.ctx, id)));
+}));
+api.get('/difficult-iv-access/day', allow(...STAFF), h(async (req, res) => {
+  const q = avd.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => avd.painel(db, req.ctx, q)));
+}));
+api.post('/iv-access-settings', allow('admin'), h(async (req, res) => {
+  const b = avd.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => avd.criarConfig(db, req.ctx, b)));
+}));
+api.post('/iv-access-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => avd.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/iv-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => avd.procedimentos(db)));
+}));
+api.put('/iv-procedures/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = avd.exigeSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => avd.definir(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/iv-access', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = avd.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => avd.registrar(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/iv-access', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => avd.historico(db, id)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

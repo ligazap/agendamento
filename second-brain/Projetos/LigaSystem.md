@@ -52,7 +52,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [[ADR-006 Infraestrutura 100% gratuita]]
 
 ## Ordem das próximas etapas (combinada em 16/12/2026)
-1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239).
+1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239; amamentação, recuperação, ordem dos exames e acesso venoso, ADR-240 a 243).
 2. LigaZap: assinar os eventos pendentes (itens "LigaZap:" abaixo, mais confirmação de preparo e valor crítico do lote 22).
 3. Melhorias gerais e o visual.
 
@@ -407,6 +407,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Glicemia antes do PET-CT → [[ADR-237 Glicemia antes do PET-CT]]
 - [x] Sedação no exame → [[ADR-238 Sedação no exame]]
 - [x] Sintomas respiratórios → [[ADR-239 Sintomas respiratórios]]
+- [x] Amamentação no exame → [[ADR-240 Amamentação no exame]]
+- [x] Recuperação pós-sedação → [[ADR-241 Recuperação pós-sedação]]
+- [x] Ordem dos exames no dia → [[ADR-242 Ordem dos exames no dia]]
+- [x] Acesso venoso difícil → [[ADR-243 Acesso venoso difícil]]
+- [ ] Produção: aplicar a migration 205; cadastrar com a medicina nuclear as horas de interrupção da amamentação; definir os leitos de recuperação; cadastrar a ordem dos exames; marcar os exames com punção e a chegada antecipada; LigaZap: perguntar a amamentação na confirmação
 - [ ] Produção: aplicar a migration 204; cadastrar com a equipe clínica os remédios a suspender por preparo e o limite da glicemia do PET-CT; marcar os exames com sedação e escalar os períodos dos anestesistas; LigaZap: perguntar os sintomas respiratórios na confirmação
 - [ ] Produção: aplicar a migration 203; recarregar o catálogo do laboratório (inclui o INR); marcar os procedimentos com risco de sangramento; definir com a equipe clínica a hora-limite do diabético e o limite de radiação; cadastrar as salas de espera
 - [ ] Produção: aplicar a migration 202, cadastrar o limite de peso de cada mesa e validar o questionário da RM com a radiologia; no LigaZap, o bot fazer as perguntas da RM
