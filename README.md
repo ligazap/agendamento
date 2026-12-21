@@ -428,6 +428,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Isolamento pós-iodoterapia:** nenhuma marcação nos dias de isolamento depois da dose de iodo-131; lista os agendamentos para remarcar. Ver ADR-265.
 - **Data da menstruação:** janela do ciclo por procedimento e a DUM da paciente, na busca e na marcação. Ver ADR-266.
 - **Tatuagem recente na RM:** ressonância só depois dos dias mínimos da tatuagem; aviso nas antigas. Ver ADR-267.
+- **Cafeína antes do estresse:** horas sem cafeína por procedimento, aviso na marcação e conferência obrigatória no check-in. Ver ADR-268.
+- **Radiologista no contraste:** exame com contraste só dentro de um plantão de radiologista, na busca e na marcação. Ver ADR-269.
+- **Exame interrompido:** cancela sem faturamento e deixa a remarcação pendente, fechada na nova marcação. Ver ADR-270.
+- **Repetição de imagem:** imagens repetidas por exame e a taxa por equipamento, técnico e motivo, com meta. Ver ADR-271.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

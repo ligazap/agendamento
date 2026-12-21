@@ -8278,6 +8278,7 @@ async function main() {
     await secaoLote33(q1);
     await secaoLote34(q1);
     await secaoLote35(q1);
+    await secaoLote36(q1);
   }
 
 
@@ -15086,4 +15087,152 @@ async function secaoLote35(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (bário, iodoterapia, janela do ciclo, tatuagem) e isolamento (RLS)', ['procedure:usa_bario', 'barium_setting:criacao', 'barium_setting:desativacao',
     'radioiodine_dose:registro', 'radioiodine_dose:cancelamento', 'menstrual_window_rule:criacao', 'menstrual_window_rule:desativacao', 'patient_menstrual_date:registro',
     'tattoo_setting:criacao', 'patient_tattoo:criacao', 'patient_tattoo:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote36(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote36 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const mais = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const todos: { id: string }[] = [];
+  const inv = async (codigo: string, n: number, lote: string) => {
+    const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === codigo)?.id;
+    await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: n, lote, validade: weekday(450) });
+  };
+  await inv('CTR-IOD100', 40, 'IOD-LOTE36');
+  const US_ID = '70000000-0000-4000-8000-000000000013';
+
+  // ---------------------------------------------------------------- cafeína antes do estresse (ADR-268)
+  section('98zzzzzzzzzx. Cafeína antes do estresse: aviso na marcação, conferência e trava no check-in');
+  const horas = (k: Parameters<typeof call>[0], h: number | null) => call(k, 'PUT', `/api/v1/caffeine-procedures/${US_ID}`, { horas: h });
+  const HP = await horas('admin', 24);
+  check('recepção não define (403); admin define 24 h sem cafeína no exame', (await horas('recepcao', 24)).status === 403 && HP.body?.horas_sem_cafeina === 24, HP.body);
+  const C1 = await pac(6830);
+  todos.push(C1);
+  const DC = weekday(391, [2]);
+  const MC = await marca('40901122-US', DC, C1.id);
+  const conf = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${MC.id}/caffeine-check`, b);
+  const ciSem = await st(MC.id, 'em_atendimento');
+  const futuro = await conf({ data: mais(today(), 1), hora: '00:00' });
+  const REC = await conf({ data: today(), hora: '00:00' });
+  const ciRec = await st(MC.id, 'em_atendimento');
+  check('marcado com o aviso; check-in sem conferência → 422; horário futuro → 422; cafeína de hoje: recente e o check-in → 422', MC.status === 201
+    && txt(MC).includes('Sem cafeína por 24 h antes do exame') && cod(ciSem) === 'CAFEINA_NAO_CONFERIDA' && cod(futuro) === 'HORARIO_FUTURO'
+    && REC.status === 201 && REC.body?.liberada === false && cod(ciRec) === 'CAFEINA_RECENTE', { MC: MC.body?.financeiro?.avisos ?? MC.body?.erro, ciSem: ciSem.body, REC: REC.body, ciRec: ciRec.body });
+  const LIB = await conf({ nao_consumiu: true });
+  const PC = await call('recepcao', 'GET', `/api/v1/caffeine-checks?data=${DC}`);
+  const ciOk = await st(MC.id, 'em_atendimento');
+  check('não consumiu: liberada; painel; check-in liberado', LIB.body?.liberada === true && PC.body?.itens?.find((i: any) => i.id === MC.id)?.situacao === 'liberada'
+    && ciOk.body?.status === 'em_atendimento', { PC: PC.body?.resumo, ciOk: ciOk.body?.erro });
+  const travaC = await tentarAlterar([`UPDATE caffeine_checks SET released = true WHERE id = '${REC.body?.id}'`]);
+  check('o banco trava a conferência', travaC.every((x) => /não muda/.test(x)), travaC);
+  await horas('admin', null);
+
+  // ---------------------------------------------------------------- radiologista no contraste (ADR-269)
+  section('98zzzzzzzzzy. Radiologista no contraste: exame com contraste só em plantão, na busca e na marcação');
+  const [S1, S2] = [await pac(6831), await pac(6832)];
+  todos.push(S1, S2);
+  const DS = weekday(392, [3]);
+  const tok10 = (await busca('41001095-TC', DS)).find((x) => hora(x) === '10:00')?.slot_token;
+  const cfgR = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/contrast-supervision-settings', { modalidades: ['tomografia'] });
+  const CR = await cfgR('admin');
+  check('recepção não configura (403); tomografia com contraste exige radiologista; de novo → 409', (await cfgR('recepcao')).status === 403 && CR.status === 201
+    && cod(await cfgR('admin')) === 'REGRA_EXISTENTE', CR.body);
+  const semPlantao = await busca('41001095-TC', DS, S1.id);
+  const plantao = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/radiologist-shifts',
+    { data: DS, inicio: '08:00', fim: '10:00', radiologista: 'Dra. Lia Prado', ...b });
+  const P1 = await plantao('admin');
+  check('sem plantão a busca da TC fica vazia (o ultrassom não); recepção não cria (403); plantão 8h às 10h; sobreposto → 409', semPlantao.length === 0
+    && (await busca('40901122-US', DS, S1.id)).length > 0 && (await plantao('recepcao')).status === 403 && P1.status === 201
+    && cod(await plantao('admin', { inicio: '09:00', fim: '11:00' })) === 'PLANTAO_SOBREPOSTO', P1.body);
+  const comPlantao = await busca('41001095-TC', DS, S1.id);
+  const fora = await marcaTok(tok10, S2.id);
+  const MS = await marcaTok(comPlantao.find((x) => hora(x) === '08:00')?.slot_token, S1.id);
+  const canc = await call('admin', 'POST', `/api/v1/radiologist-shifts/${P1.body?.id}/cancel`, {});
+  const PS = await call('recepcao', 'GET', `/api/v1/radiologist-shifts?data=${DS}`);
+  check('com o plantão: só horários que terminam até 10h; 10h → 422; marcado às 8h; cancelar com exame → 409; painel', comPlantao.length > 0
+    && comPlantao.every((x) => hora(x) < '10:00') && fora.codigo === 'SEM_RADIOLOGISTA' && MS.status === 201 && cod(canc) === 'PLANTAO_COM_EXAMES'
+    && PS.body?.itens?.[0]?.exames === 1 && PS.body.resumo.sem_cobertura === 0, { horas: comPlantao.map(hora), fora: fora.body, MS: MS.body?.erro, PS: PS.body?.resumo });
+  const travaR = await tentarAlterar([`UPDATE radiologist_shifts SET radiologist = 'Outro nome' WHERE id = '${P1.body?.id}'`]);
+  check('o banco trava o plantão', travaR.every((x) => /só pode ser cancelado/.test(x)), travaR);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${MS.id}/cancel`, { motivo: 'Fim do teste do lote 36' }, idem());
+  const canc2 = await call('admin', 'POST', `/api/v1/radiologist-shifts/${P1.body?.id}/cancel`, {});
+  check('sem exames, o plantão é cancelado', canc2.body?.ativa === false, canc2.body);
+  await call('admin', 'POST', `/api/v1/contrast-supervision-settings/${CR.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- exame interrompido (ADR-270)
+  section('98zzzzzzzzzz. Exame interrompido: cancela sem faturamento, remarcação pendente fechada na marcação ou dispensada');
+  const [E1, E2] = [await pac(6833), await pac(6834)];
+  todos.push(E1, E2);
+  const DE = weekday(393, [1]);
+  const [ME1, ME2] = [await marca('40808041-MAMO', DE, E1.id), await marca('40808041-MAMO', DE, E2.id)];
+  const interromper = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/interruption`, b);
+  const antesI = await interromper(ME1.id, { motivo: 'claustrofobia' });
+  for (const id of [ME1.id, ME2.id]) await st(id, 'em_atendimento');
+  const semObs = await interromper(ME1.id, { motivo: 'outro' });
+  const I1 = await interromper(ME1.id, { motivo: 'claustrofobia', observacao: 'Pânico ao posicionar' });
+  const stI = (await q1(`SELECT a.status::text AS s, f.status AS fin FROM appointments a LEFT JOIN financial_records f ON f.appointment_id = a.id WHERE a.id = $1`, [ME1.id]))[0];
+  check('antes do atendimento → 422; outro sem observação → 400; registrado: agendamento e financeiro cancelados; de novo → 422', cod(antesI) === 'EXAME_NAO_EM_ATENDIMENTO'
+    && semObs.status === 400 && I1.status === 201 && stI?.s === 'cancelado' && (!stI.fin || stI.fin === 'cancelado')
+    && cod(await interromper(ME1.id, { motivo: 'movimento' })) === 'EXAME_NAO_EM_ATENDIMENTO', { antesI: antesI.body, I1: I1.body, stI });
+  const PE = await call('recepcao', 'GET', '/api/v1/exam-interruptions');
+  const RE = await marca('40808041-MAMO', mais(DE, 7), E1.id);
+  const PE2 = await call('recepcao', 'GET', '/api/v1/exam-interruptions?situacao=todas');
+  check('pendente no painel; remarcar o mesmo exame fecha a pendência, com aviso', PE.body?.itens?.some((i: any) => i.id === I1.body?.id && i.situacao === 'pendente')
+    && PE.body.resumo.por_motivo.some((m: any) => m.motivo === 'claustrofobia') && RE.status === 201 && txt(RE).includes('Remarcação do exame interrompido (claustrofobia)')
+    && PE2.body?.itens?.find((i: any) => i.id === I1.body?.id)?.fechamento?.agendamento?.id === RE.id, { RE: RE.body?.financeiro?.avisos ?? RE.body?.erro });
+  const I2 = await interromper(ME2.id, { motivo: 'falha_equipamento' });
+  const DI = await call('recepcao', 'POST', `/api/v1/exam-interruptions/${I2.body?.id}/dismiss`, { motivo: 'Paciente fará o exame em outro serviço' });
+  check('dispensada com o motivo; de novo → 409', I2.status === 201 && DI.body?.situacao === 'dispensado'
+    && cod(await call('recepcao', 'POST', `/api/v1/exam-interruptions/${I2.body?.id}/dismiss`, { motivo: 'Outra vez o mesmo motivo' })) === 'INTERRUPCAO_FECHADA', DI.body);
+  const travaE = await tentarAlterar([`UPDATE exam_interruptions SET reason = 'movimento' WHERE id = '${I1.body?.id}'`]);
+  check('o banco trava a interrupção', travaE.every((x) => /só o fechamento muda/.test(x)), travaE);
+
+  // ---------------------------------------------------------------- repetição de imagem (ADR-271)
+  section('98zzzzzzzzzza. Repetição de imagem: registro por exame, meta e taxa por equipamento, técnico e motivo');
+  const R1 = await pac(6835);
+  todos.push(R1);
+  const MR = await marca('40901122-US', weekday(394, [4]), R1.id);
+  const rep = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${MR.id}/retakes`, { tecnico: 'Téc. Ana Lopes', ...b });
+  const antesR = await rep({ motivo: 'posicionamento', imagens: 2 });
+  await st(MR.id, 'em_atendimento');
+  const semObsR = await rep({ motivo: 'outro', imagens: 1 });
+  const metaR = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/retake-settings', { meta_percentual: 5 });
+  const MT = await metaR('admin');
+  const RP1 = await rep({ motivo: 'posicionamento', imagens: 2 });
+  const RP2 = await rep({ motivo: 'movimento', imagens: 1 });
+  const PR = await call('recepcao', 'GET', '/api/v1/image-retakes?dias=30');
+  const eqUs = PR.body?.equipamentos?.find((e: any) => e.id === '41000000-0000-4000-8000-000000000004');
+  check('antes do exame → 422; outro sem observação → 400; meta (recepção 403, de novo 409); duas repetições; painel por equipamento, técnico e motivo',
+    cod(antesR) === 'EXAME_NAO_REALIZADO' && semObsR.status === 400 && (await metaR('recepcao')).status === 403 && MT.status === 201 && cod(await metaR('admin')) === 'REGRA_EXISTENTE'
+    && RP1.status === 201 && RP2.status === 201 && PR.body?.meta_percentual === 5 && eqUs?.com_repeticao >= 1 && eqUs.imagens >= 3 && eqUs.taxa > 0
+    && PR.body.tecnicos.some((t: any) => t.tecnico === 'Téc. Ana Lopes' && t.imagens === 3) && PR.body.motivos.some((m: any) => m.motivo === 'posicionamento'),
+    { antesR: antesR.body, eqUs, tec: PR.body?.tecnicos });
+  const travaU = await tentarAlterar([`UPDATE image_retakes SET images = 9 WHERE id = '${RP1.body?.id}'`]);
+  check('o banco trava a repetição', travaU.every((x) => /não muda/.test(x)), travaU);
+  await call('admin', 'POST', `/api/v1/retake-settings/${MT.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 36' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('procedure','caffeine_check','contrast_supervision_setting',
+    'radiologist_shift','exam_interruption','retake_setting','image_retake')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['caffeine_checks', 'contrast_supervision_settings', 'radiologist_shifts', 'exam_interruptions', 'retake_settings', 'image_retakes']);
+  check('auditoria (cafeína, radiologista, interrupção, repetição) e isolamento (RLS)', ['procedure:horas_sem_cafeina', 'caffeine_check:registro',
+    'contrast_supervision_setting:criacao', 'contrast_supervision_setting:desativacao', 'radiologist_shift:criacao', 'radiologist_shift:cancelamento',
+    'exam_interruption:registro', 'exam_interruption:remarcacao', 'exam_interruption:dispensa', 'retake_setting:criacao', 'retake_setting:desativacao',
+    'image_retake:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
