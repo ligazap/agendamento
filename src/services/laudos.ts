@@ -16,6 +16,8 @@ import { enqueue } from './outbox.js';
 import { abrir as abrirConsultaResultado } from './consultaResultado.js';
 import { URGENCIA } from './laudoUrgente.js';
 import { ATRIBUIDO, laudadorNoInicio } from './distribuicaoLaudos.js';
+import { RETIFICACOES } from './retificacaoLaudo.js';
+import { ABERTA as EXAME_ANTERIOR, exigirNoLaudo as exigirExameAnterior } from './exameAnterior.js';
 
 /** Prazo padrão em dias úteis após o exame; o hospital ajusta em tenants.settings.report_sla_days. */
 export const PRAZO_PADRAO: Record<string, number> = {
@@ -67,7 +69,8 @@ const SELECT = `
          r.id AS report_id, coalesce(r.status, 'pendente') AS situacao, r.started_at, r.released_at, r.released_by,
          r.critical, r.critical_notified_to, r.critical_notified_at, r.delivered_at, r.delivery_channel, r.delivered_to, r.notes,
          lau.id AS laudador_id, lau.name AS laudador,
-         ${URGENCIA('a.id')} AS urgencia, ${ATRIBUIDO('a.id')} AS atribuido
+         ${URGENCIA('a.id')} AS urgencia, ${ATRIBUIDO('a.id')} AS atribuido,
+         ${RETIFICACOES('a.id')} AS retificacoes, ${EXAME_ANTERIOR('a.id')} AS exame_anterior
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms rm ON rm.id = a.room_id
     LEFT JOIN professionals sol ON sol.id = a.professional_id
@@ -94,6 +97,8 @@ function visao(x: any, ctx: Ctx, hoje: string) {
     urgencia: x.urgencia ? { id: x.urgencia.id, motivo: x.urgencia.motivo, horas: x.urgencia.horas, prazo_em: x.urgencia.prazo_em,
       atrasado: aberto ? Date.now() > Date.parse(x.urgencia.prazo_em) : !!x.released_at && Date.parse(x.released_at) > Date.parse(x.urgencia.prazo_em) } : null,   // ADR-272
     atribuido_a: x.atribuido ?? null,   // ADR-273
+    retificacoes: x.retificacoes ?? 0,   // ADR-276
+    aguardando_exame_anterior: x.exame_anterior ?? null,   // ADR-277
   };
 }
 
@@ -155,6 +160,7 @@ export async function iniciarLaudo(db: Db, ctx: Ctx, appointmentId: string, b: z
   await db.query(`SELECT 1 FROM appointments WHERE id = $1 FOR UPDATE`, [appointmentId]);
   const x = await carregar(db, ctx, appointmentId);
   if (x.situacao !== 'pendente') throw new AppError(409, 'LAUDO_JA_INICIADO', `O laudo já está ${x.situacao.replace('_', ' ')}`);
+  await exigirExameAnterior(db, appointmentId);   // ADR-277
   const prof = await laudador(db, await laudadorNoInicio(db, appointmentId, b.profissional_id));   // ADR-273
   await db.query(`INSERT INTO exam_reports (tenant_id, appointment_id, status, reporting_professional_id, started_at, created_by)
                   VALUES ($1,$2,'em_laudo',$3,now(),$4)`, [ctx.tenantId, appointmentId, prof, ator(ctx)]);
@@ -167,6 +173,7 @@ export async function liberarLaudo(db: Db, ctx: Ctx, appointmentId: string, b: z
   const x = await carregar(db, ctx, appointmentId);
   if (!ABERTOS.includes(x.situacao)) throw new AppError(409, 'LAUDO_JA_LIBERADO', `O laudo já está ${x.situacao}`);
   await duplaLeitura.exigirNaLiberacao(db, appointmentId);   // ADR-262
+  await exigirExameAnterior(db, appointmentId);   // ADR-277
   const prof = await laudador(db, b.profissional_id);
   const critico = [b.achado_critico, b.achado_critico ? b.comunicado_a : null];
   if (x.report_id) {

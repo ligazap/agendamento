@@ -217,6 +217,10 @@ import * as lur from '../services/laudoUrgente.js';
 import * as dsl from '../services/distribuicaoLaudos.js';
 import * as jcr from '../services/jejumCrianca.js';
 import * as vpd from '../services/validadePedido.js';
+import * as rtl from '../services/retificacaoLaudo.js';
+import * as exa from '../services/exameAnterior.js';
+import * as cpi from '../services/copiaImagens.js';
+import * as rvp from '../services/revisaoPares.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -5347,6 +5351,88 @@ api.post('/appointments/:id/medical-request', allow(...STAFF), h(async (req, res
 api.get('/medical-requests', allow(...STAFF), h(async (req, res) => {
   const q = vpd.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => vpd.painel(db, req.ctx, q)));
+}));
+
+// ── Retificação de laudo (ADR-276) ──
+api.post('/reports/:id/amendments', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rtl.retificacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rtl.retificar(db, req.ctx, id, b)));
+}));
+api.get('/reports/:id/amendments', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rtl.listar(db, id)));
+}));
+api.get('/report-amendments', allow(...STAFF), h(async (req, res) => {
+  const q = rtl.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rtl.painel(db, q)));
+}));
+
+// ── Exame anterior (ADR-277) ──
+api.post('/appointments/:id/prior-exam', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exa.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exa.registrar(db, req.ctx, id, b)));
+}));
+api.post('/prior-exams/:id/receive', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exa.recebimentoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => exa.receber(db, req.ctx, id, b)));
+}));
+api.post('/prior-exams/:id/dismiss', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exa.dispensaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => exa.dispensar(db, req.ctx, id, b)));
+}));
+api.get('/prior-exams', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => exa.painel(db, req.ctx)));
+}));
+
+// ── Cópia de imagens (ADR-278) ──
+api.post('/appointments/:id/image-copies', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cpi.pedidoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cpi.solicitar(db, req.ctx, id, b)));
+}));
+api.post('/image-copies/:id/deliver', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cpi.entregaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cpi.entregar(db, req.ctx, id, b)));
+}));
+api.post('/image-copies/:id/cancel', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cpi.cancelamentoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cpi.cancelar(db, req.ctx, id, b)));
+}));
+api.get('/image-copies', allow(...STAFF), h(async (req, res) => {
+  const q = cpi.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => cpi.painel(db, req.ctx, q)));
+}));
+
+// ── Revisão por pares (ADR-279) ──
+api.get('/peer-review-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rvp.configs(db)));
+}));
+api.post('/peer-review-settings', allow('admin'), h(async (req, res) => {
+  const b = rvp.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rvp.criarConfig(db, req.ctx, b)));
+}));
+api.post('/peer-review-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rvp.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/peer-reviews/sample', allow(...STAFF), h(async (req, res) => {
+  const q = rvp.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rvp.amostra(db, q)));
+}));
+api.post('/reports/:id/peer-review', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rvp.revisaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rvp.revisar(db, req.ctx, id, b)));
+}));
+api.get('/peer-reviews', allow(...STAFF), h(async (req, res) => {
+  const q = rvp.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rvp.painel(db, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

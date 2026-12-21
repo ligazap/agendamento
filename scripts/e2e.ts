@@ -8280,6 +8280,7 @@ async function main() {
     await secaoLote35(q1);
     await secaoLote36(q1);
     await secaoLote37(q1);
+    await secaoLote38(q1);
   }
 
 
@@ -15392,4 +15393,146 @@ async function secaoLote37(q1: (sql: string, params?: unknown[]) => Promise<any[
     'radiologist_competency:criacao', 'radiologist_competency:desativacao', 'report_assignment:distribuicao', 'report_assignment:reatribuicao',
     'pediatric_fasting_setting:criacao', 'pediatric_fasting_setting:desativacao', 'request_validity_setting:criacao', 'request_validity_setting:desativacao',
     'appointment_request:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote38(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote38 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const mais = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const todos: { id: string }[] = [];
+  const realiza = async (dia: string, pid: string) => {
+    const m = await marca('40901122-US', dia, pid);
+    await st(m.id, 'em_atendimento');
+    const r = await st(m.id, 'realizado');
+    return { ...m, realizado: r.body?.status === 'realizado', erro: r.body?.erro };
+  };
+  const inicia = (id: string, prof?: string) => call('recepcao', 'POST', `/api/v1/reports/${id}/start`, prof ? { profissional_id: prof } : {});
+  const libera = (id: string) => call('recepcao', 'POST', `/api/v1/reports/${id}/release`, {});
+  const [ANA, BRUNO, CARLA] = ['001', '002', '003'].map((n) => `30000000-0000-4000-8000-000000000${n}`);
+
+  // ---------------------------------------------------------------- retificação de laudo (ADR-276)
+  section('98zzzzzzzzzzf. Retificação de laudo: adendo ao laudo liberado, significativa com a comunicação, painel por radiologista');
+  const R1 = await pac(6850);
+  todos.push(R1);
+  const DR = weekday(401, [1]);
+  const MR = await realiza(DR, R1.id);
+  await inicia(MR.id, ANA);
+  const ret = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/reports/${MR.id}/amendments`,
+    { categoria: 'lateralidade', descricao: 'Lado corrigido de direito para esquerdo', profissional_id: ANA, significativa: false, ...b });
+  const emLaudo = await ret({});
+  await libera(MR.id);
+  const semCom = await ret({ significativa: true });
+  const A1 = await ret({});
+  const A2 = await ret({ categoria: 'achado_omitido', descricao: 'Nódulo de 8 mm no lobo direito não descrito', significativa: true, comunicado_a: 'Dr. Paulo Reis, por telefone' });
+  check('em laudo → 422; significativa sem a comunicação → 400; duas retificações', MR.realizado && cod(emLaudo) === 'LAUDO_NAO_LIBERADO' && semCom.status === 400
+    && A1.status === 201 && A2.status === 201, { MR: MR.erro, emLaudo: emLaudo.body, A2: A2.body });
+  const LR = await call('recepcao', 'GET', `/api/v1/reports/${MR.id}/amendments`);
+  const FL = await call('recepcao', 'GET', `/api/v1/reports?situacao=liberados&de=${DR}&ate=${DR}`);
+  const PR = await call('recepcao', 'GET', '/api/v1/report-amendments?dias=90');
+  const ana = PR.body?.radiologistas?.find((r: any) => r.id === ANA);
+  check('lista do laudo; a fila mostra 2 retificações; painel por radiologista e categoria', LR.body?.itens?.length === 2 && LR.body.itens[1].significativa === true
+    && FL.body?.laudos?.find((l: any) => l.agendamento_id === MR.id)?.retificacoes === 2 && PR.body?.resumo?.significativas >= 1 && ana?.retificados >= 1
+    && PR.body.categorias.some((c: any) => c.categoria === 'lateralidade'), { ana, res: PR.body?.resumo });
+  const travaR = await tentarAlterar([`UPDATE report_amendments SET significant = false WHERE id = '${A2.body?.id}'`]);
+  check('o banco trava a retificação', travaR.every((x) => /não muda/.test(x)), travaR);
+
+  // ---------------------------------------------------------------- exame anterior (ADR-277)
+  section('98zzzzzzzzzzg. Exame anterior: o laudo aguarda até o recebimento ou a dispensa');
+  const E1 = await pac(6851);
+  todos.push(E1);
+  const ME = await realiza(weekday(402, [2]), E1.id);
+  const reg = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/appointments/${ME.id}/prior-exam`,
+    { descricao: 'TC de abdome de 2025 em outro serviço', prazo: mais(today(), 7), ...b });
+  const longe = await reg({ prazo: mais(today(), 40) });
+  const X1 = await reg();
+  const iniTrava = await inicia(ME.id, CARLA);
+  const FA = await call('recepcao', 'GET', '/api/v1/reports?situacao=abertos');
+  check('prazo além de 30 dias → 422; registrado; de novo → 409; o laudo não começa (409) e a fila mostra a pendência', cod(longe) === 'PRAZO_INVALIDO' && X1.status === 201
+    && cod(await reg()) === 'PENDENCIA_EXISTENTE' && cod(iniTrava) === 'AGUARDANDO_EXAME_ANTERIOR'
+    && FA.body?.laudos?.find((l: any) => l.agendamento_id === ME.id)?.aguardando_exame_anterior?.id === X1.body?.id, { X1: X1.body, iniTrava: iniTrava.body });
+  const REC = await call('recepcao', 'POST', `/api/v1/prior-exams/${X1.body?.id}/receive`, { observacao: 'CD entregue na recepção' });
+  const ini = await inicia(ME.id, CARLA);
+  check('recebido; de novo → 409; o laudo começa', REC.body?.situacao === 'recebido' && ini.status === 200
+    && cod(await call('recepcao', 'POST', `/api/v1/prior-exams/${X1.body?.id}/receive`, {})) === 'PENDENCIA_FECHADA', { REC: REC.body, ini: ini.body?.erro });
+  const X2 = await reg({ descricao: 'RM de 2024 para comparação' });
+  const libTrava = await libera(ME.id);
+  const semMot = await call('recepcao', 'POST', `/api/v1/prior-exams/${X2.body?.id}/dismiss`, {});
+  const DI = await call('recepcao', 'POST', `/api/v1/prior-exams/${X2.body?.id}/dismiss`, { motivo: 'Paciente não encontrou o exame' });
+  const lib = await libera(ME.id);
+  const PE = await call('recepcao', 'GET', '/api/v1/prior-exams');
+  check('em laudo: nova pendência trava a liberação (409); dispensa sem motivo → 400; dispensada, liberado; depois de liberado → 409; painel', X2.status === 201
+    && cod(libTrava) === 'AGUARDANDO_EXAME_ANTERIOR' && semMot.status === 400 && DI.body?.situacao === 'dispensado' && lib.status === 200
+    && cod(await reg()) === 'LAUDO_JA_LIBERADO' && PE.body?.resumo?.recebidos_30d >= 1 && PE.body.resumo.dispensados_30d >= 1, { libTrava: libTrava.body, lib: lib.body?.erro, PE: PE.body?.resumo });
+  const travaE = await tentarAlterar([`UPDATE prior_exam_requests SET description = 'Outro exame' WHERE id = '${X1.body?.id}'`,
+    `UPDATE prior_exam_requests SET closed_status = 'dispensado', closed_detail = 'Mudança' WHERE id = '${X1.body?.id}'`]);
+  check('o banco trava a pendência (só o fechamento, uma vez)', travaE.every((x) => /só o fechamento muda/.test(x)), travaE);
+
+  // ---------------------------------------------------------------- cópia de imagens (ADR-278)
+  section('98zzzzzzzzzzh. Cópia de imagens: pedido do exame realizado, prazo em dias úteis, entrega e cancelamento');
+  const C1 = await pac(6852);
+  todos.push(C1);
+  const DC = weekday(403, [3]);
+  const MC = await marca('40901122-US', DC, C1.id);
+  const ped = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/appointments/${MC.id}/image-copies`, { midia: 'pendrive', solicitante: 'O próprio paciente', taxa: 30, prazo_dias: 2, ...b });
+  const antes = await ped();
+  await st(MC.id, 'em_atendimento');
+  await st(MC.id, 'realizado');
+  const P1 = await ped();
+  let esp = today(); for (let n = 0; n < 2;) { esp = mais(esp, 1); const w = new Date(`${esp}T12:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) n++; }
+  const ENT = await call('recepcao', 'POST', `/api/v1/image-copies/${P1.body?.id}/deliver`, { entregue_a: 'Maria Lote38, RG 1234567' });
+  check('antes do exame → 422; pedido com prazo de 2 dias úteis; entregue; de novo → 409', cod(antes) === 'EXAME_NAO_REALIZADO' && P1.status === 201 && P1.body?.prazo === esp
+    && ENT.body?.situacao === 'entregue' && cod(await call('recepcao', 'POST', `/api/v1/image-copies/${P1.body?.id}/deliver`, { entregue_a: 'Outra pessoa' })) === 'PEDIDO_FECHADO',
+    { P1: P1.body, esp });
+  const P2 = await ped({ midia: 'link', taxa: 0 });
+  const CA = await call('recepcao', 'POST', `/api/v1/image-copies/${P2.body?.id}/cancel`, { motivo: 'Paciente desistiu' });
+  const PC = await call('recepcao', 'GET', '/api/v1/image-copies?dias=30');
+  check('taxa acima de 1.000 → 400; cancelado; painel com as taxas entregues', (await ped({ taxa: 1500 })).status === 400 && CA.body?.situacao === 'cancelado'
+    && PC.body?.resumo?.entregues >= 1 && PC.body.resumo.taxas_entregues >= 30 && PC.body.itens.some((i: any) => i.id === P2.body?.id && i.situacao === 'cancelado'), PC.body?.resumo);
+  const travaC = await tentarAlterar([`UPDATE image_copy_requests SET fee = 0 WHERE id = '${P1.body?.id}'`]);
+  check('o banco trava o pedido', travaC.every((x) => /só o fechamento muda/.test(x)), travaC);
+
+  // ---------------------------------------------------------------- revisão por pares (ADR-279)
+  section('98zzzzzzzzzzi. Revisão por pares: amostra estável, nota por outro radiologista, discordância contra a meta');
+  const cfg = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/peer-review-settings', { amostra_percentual: 10, meta_percentual: 5, ...b });
+  const grande = await cfg('admin', { amostra_percentual: 25 });
+  const CF = await cfg('admin');
+  check('recepção não configura (403); amostra de 25% → 400; 10% com meta 5%; de novo → 409', (await cfg('recepcao')).status === 403 && grande.status === 400 && CF.status === 201
+    && cod(await cfg('admin')) === 'CONFIGURACAO_EXISTENTE', CF.body);
+  const rev = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/reports/${id}/peer-review`, b);
+  const mesmo = await rev(MR.id, { revisor_id: ANA, nota: 1 });
+  const semC = await rev(MR.id, { revisor_id: BRUNO, nota: 2 });
+  const V1 = await rev(MR.id, { revisor_id: BRUNO, nota: 3, comentario: 'Nódulo pulmonar não descrito na primeira leitura' });
+  const V2 = await rev(ME.id, { revisor_id: BRUNO, nota: 1 });
+  check('quem laudou não revisa (422); nota 2 sem comentário → 400; nota 3 e nota 1; de novo → 409', cod(mesmo) === 'MESMO_MEDICO' && semC.status === 400
+    && V1.status === 201 && V1.body?.laudador_id === ANA && V2.status === 201 && cod(await rev(MR.id, { revisor_id: CARLA, nota: 1 })) === 'JA_REVISADO', { V1: V1.body, V2: V2.body });
+  const PV = await call('recepcao', 'GET', '/api/v1/peer-reviews?dias=90');
+  const AM = await call('recepcao', 'GET', '/api/v1/peer-reviews/sample?dias=90');
+  const anaV = PV.body?.radiologistas?.find((r: any) => r.id === ANA);
+  check('painel: a discordância da Dra. Ana acima da meta; a amostra não traz os já revisados', anaV?.notas?.[3] >= 1 && anaV.acima_da_meta === true
+    && PV.body.discordancias.some((d: any) => d.agendamento_id === MR.id && d.nota === 3) && AM.body?.amostra_percentual === 10
+    && !AM.body.itens.some((i: any) => [MR.id, ME.id].includes(i.id)), { anaV, am: AM.body?.itens?.length });
+  const travaV = await tentarAlterar([`UPDATE peer_reviews SET score = 1 WHERE id = '${V1.body?.id}'`, `UPDATE peer_review_settings SET sample_percent = 20 WHERE id = '${CF.body?.id}'`]);
+  check('o banco trava a revisão e a configuração', /não muda/.test(travaV[0]) && /só pode ser desativada/.test(travaV[1]), travaV);
+  await call('admin', 'POST', `/api/v1/peer-review-settings/${CF.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 38' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('report_amendment','prior_exam_request','image_copy_request',
+    'peer_review_setting','peer_review')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['report_amendments', 'prior_exam_requests', 'image_copy_requests', 'peer_review_settings', 'peer_reviews']);
+  check('auditoria (retificação, exame anterior, cópia, revisão) e isolamento (RLS)', ['report_amendment:retificacao', 'prior_exam_request:registro',
+    'prior_exam_request:recebimento', 'prior_exam_request:dispensa', 'image_copy_request:solicitacao', 'image_copy_request:entrega', 'image_copy_request:cancelamento',
+    'peer_review_setting:criacao', 'peer_review_setting:desativacao', 'peer_review:revisao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

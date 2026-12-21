@@ -436,6 +436,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Distribuição de laudos:** competência por modalidade, distribuição pela menor carga, reatribuição com motivo e início pelo atribuído. Ver ADR-273.
 - **Jejum da criança:** exame em jejum da criança só até a hora-limite, na busca e na marcação. Ver ADR-274.
 - **Validade do pedido médico:** validade geral ou por convênio, registro do pedido e trava no check-in. Ver ADR-275.
+- **Retificação de laudo:** adendo ao laudo liberado, com a comunicação da correção significativa e a taxa por radiologista. Ver ADR-276.
+- **Exame anterior:** o laudo aguarda o exame trazido para comparação até o recebimento ou a dispensa. Ver ADR-277.
+- **Cópia de imagens:** pedido de CD, pendrive ou link, com prazo, taxa e entrega registrada. Ver ADR-278.
+- **Revisão por pares:** amostra dos laudos liberados revisada por outro radiologista, com a taxa de discordância contra a meta. Ver ADR-279.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
