@@ -448,6 +448,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Correlação radiopatológica:** BI-RADS 4/5 acompanhados até a biópsia, concordância e VPP por radiologista. Ver ADR-285.
 - **Lateralidade do exame:** lado informado e conferido com o paciente antes do check-in, com registro de divergência. Ver ADR-286.
 - **Lote do contraste:** pacientes que receberam cada lote, recolhimento com descarte do saldo e contato dos expostos. Ver ADR-287.
+- **Reação ao contraste:** reação registrada no exame vira alergia no prontuário; painel com a taxa por mil exames. Ver ADR-288.
+- **Densidade mamária:** densidade da mamografia e o aviso ao paciente com mama densa. Ver ADR-289.
+- **Habilitação do técnico:** habilitação por modalidade com validade e o técnico de cada exame, exigido no realizado. Ver ADR-290.
+- **Preparo intestinal:** prescrição, conferência na chegada e check-in bloqueado no preparo inadequado. Ver ADR-291.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
