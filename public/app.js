@@ -14514,7 +14514,7 @@ $('#ygRefresh').onclick = () => loadPeerReviews();
 $('#ygDias').onchange = () => loadPeerReviews();
 $('#ygConfigurar').onclick = run(async () => {
   const f = await ask('Revisão por pares', '', [{ name: 'am', label: 'Amostra dos laudos liberados (%, 1 a 20)', type: 'number', value: '5', required: true },
-    { name: 'meta', label: 'Meta de discordância (%, até)', type: 'number', value: '5', required: true }]);
+    { name: 'meta', label: 'Meta de discordância (%, até)', type: 'number', step: 'any', value: '5', required: true }]);
   if (!f) return;
   await api('POST', '/peer-review-settings', { amostra_percentual: Number(f.am), meta_percentual: Number(String(f.meta).replace(',', '.')) }); toast('Configuração criada'); loadPeerReviews();
 });
@@ -14557,7 +14557,7 @@ $('#yjRefresh').onclick = () => loadExamDoses();
 $('#yjDias').onchange = () => loadExamDoses();
 $('#yjNivel').onclick = run(async () => {
   const f = await ask('Nível de referência de dose', '', [{ name: 'proc', label: 'Procedimento', options: yjProcs.map((p) => [p.id, `${p.nome} (${p.codigo})`]) },
-    { name: 'met', label: 'Métrica', options: YJ_MET }, { name: 'v', label: 'Nível', type: 'number', required: true }]);
+    { name: 'met', label: 'Métrica', options: YJ_MET }, { name: 'v', label: 'Nível', type: 'number', step: 'any', required: true }]);
   if (!f) return;
   await api('POST', '/dose-reference-levels', { procedimento_id: f.proc, metrica: f.met, valor: Number(String(f.v).replace(',', '.')) }); toast('Nível criado'); loadExamDoses();
 });
@@ -14565,7 +14565,7 @@ document.querySelector('#tab-doseexame').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-yj-reg],[data-yj-off]'); if (!bt) return;
   if (bt.dataset.yjOff) await api('POST', `/dose-reference-levels/${bt.dataset.yjOff}/deactivate`, {});
   else {
-    const f = await ask('Dose do exame', '', [{ name: 'met', label: 'Métrica', options: YJ_MET }, { name: 'v', label: 'Valor', type: 'number', required: true },
+    const f = await ask('Dose do exame', '', [{ name: 'met', label: 'Métrica', options: YJ_MET }, { name: 'v', label: 'Valor', type: 'number', step: 'any', required: true },
       { name: 'just', label: 'Justificativa (obrigatória acima do nível)' }]);
     if (!f) return;
     const r = await api('POST', `/appointments/${bt.dataset.yjReg}/doses`, { metrica: f.met, valor: Number(String(f.v).replace(',', '.')), ...(f.just ? { justificativa: f.just } : {}) });
@@ -14593,14 +14593,14 @@ $('#ynRefresh').onclick = () => loadDosimetry();
 $('#ynAno').onchange = () => loadDosimetry();
 $('#ynLeitura').onclick = run(async () => {
   const f = await ask('Leitura do dosímetro', '', [{ name: 'trab', label: 'Trabalhador', required: true }, { name: 'func', label: 'Função', value: 'Técnico de radiologia', required: true },
-    { name: 'mes', label: 'Mês (AAAA-MM)', value: today().slice(0, 7), required: true }, { name: 'dose', label: 'Dose (mSv)', type: 'number', required: true }]);
+    { name: 'mes', label: 'Mês (AAAA-MM)', value: today().slice(0, 7), required: true }, { name: 'dose', label: 'Dose (mSv)', type: 'number', step: 'any', required: true }]);
   if (!f) return;
   const r = await api('POST', '/dosimeter-readings', { trabalhador: f.trab, funcao: f.func, mes: f.mes, dose_msv: Number(String(f.dose).replace(',', '.')) });
   toast(r.alerta ?? 'Leitura registrada'); loadDosimetry();
 });
 $('#ynConfigurar').onclick = run(async () => {
-  const f = await ask('Dosimetria', '', [{ name: 'lim', label: 'Limite anual (mSv)', type: 'number', value: '20', required: true },
-    { name: 'inv', label: 'Nível de investigação mensal (mSv)', type: 'number', value: '1', required: true }]);
+  const f = await ask('Dosimetria', '', [{ name: 'lim', label: 'Limite anual (mSv)', type: 'number', step: 'any', value: '20', required: true },
+    { name: 'inv', label: 'Nível de investigação mensal (mSv)', type: 'number', step: 'any', value: '1', required: true }]);
   if (!f) return;
   await api('POST', '/dosimetry-settings', { limite_anual_msv: Number(String(f.lim).replace(',', '.')), investigacao_msv: Number(String(f.inv).replace(',', '.')) }); toast('Configuração criada'); loadDosimetry();
 });

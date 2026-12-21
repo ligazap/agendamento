@@ -440,6 +440,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Exame anterior:** o laudo aguarda o exame trazido para comparação até o recebimento ou a dispensa. Ver ADR-277.
 - **Cópia de imagens:** pedido de CD, pendrive ou link, com prazo, taxa e entrega registrada. Ver ADR-278.
 - **Revisão por pares:** amostra dos laudos liberados revisada por outro radiologista, com a taxa de discordância contra a meta. Ver ADR-279.
+- **Dose do exame:** dose por exame comparada ao nível de referência (DRL) do procedimento, com justificativa acima dele e o painel de medianas. Ver ADR-280.
+- **Dosímetro da equipe:** leituras mensais por trabalhador, soma do ano, nível de investigação e limite anual. Ver ADR-281.
+- **Hidratação no contraste:** filtração abaixo do corte exige o protocolo de hidratação antes do check-in. Ver ADR-282.
+- **Tempo de laudo:** meta por modalidade, mediana e P90 por modalidade e radiologista, laudos abertos fora da meta. Ver ADR-283.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
