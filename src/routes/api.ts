@@ -205,6 +205,10 @@ import * as cqe from '../services/controleQualidade.js';
 import * as aci from '../services/achadoIncidental.js';
 import * as dlt from '../services/duplaLeitura.js';
 import * as mrm from '../services/marcapassoRm.js';
+import * as btc from '../services/barioTc.js';
+import * as iod from '../services/iodoterapia.js';
+import * as jmn from '../services/janelaMenstrual.js';
+import * as ttr from '../services/tatuagemRm.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -5093,6 +5097,89 @@ api.post('/cardiac-device-sessions/:id/cancel', allow('admin'), h(async (req, re
 api.get('/cardiac-devices', allow(...STAFF), h(async (req, res) => {
   const q = mrm.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => mrm.painel(db, req.ctx, q)));
+}));
+
+// ── Bário antes da TC (ADR-264) ──
+api.get('/barium-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => btc.configs(db)));
+}));
+api.post('/barium-settings', allow('admin'), h(async (req, res) => {
+  const b = btc.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => btc.criarConfig(db, req.ctx, b)));
+}));
+api.post('/barium-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => btc.desativarConfig(db, req.ctx, id)));
+}));
+api.put('/barium-procedures/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = btc.usaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => btc.definirProcedimento(db, req.ctx, id, b)));
+}));
+api.get('/barium', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => btc.painel(db, req.ctx)));
+}));
+
+// ── Isolamento pós-iodoterapia (ADR-265) ──
+api.post('/radioiodine-doses', allow(...STAFF), h(async (req, res) => {
+  const b = iod.doseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => iod.registrar(db, req.ctx, b)));
+}));
+api.post('/radioiodine-doses/:id/cancel', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = iod.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => iod.cancelar(db, req.ctx, id, b)));
+}));
+api.get('/radioiodine-doses', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => iod.painel(db, req.ctx)));
+}));
+
+// ── Data da menstruação (ADR-266) ──
+api.get('/menstrual-window-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jmn.regras(db)));
+}));
+api.post('/menstrual-window-rules', allow('admin'), h(async (req, res) => {
+  const b = jmn.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => jmn.criarRegra(db, req.ctx, b)));
+}));
+api.post('/menstrual-window-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => jmn.desativarRegra(db, req.ctx, id)));
+}));
+api.post('/menstrual-dates', allow(...STAFF), h(async (req, res) => {
+  const b = jmn.dumSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => jmn.registrarDum(db, req.ctx, b)));
+}));
+api.get('/menstrual-windows', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jmn.painel(db, req.ctx)));
+}));
+
+// ── Tatuagem recente na RM (ADR-267) ──
+api.get('/tattoo-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ttr.configs(db)));
+}));
+api.post('/tattoo-settings', allow('admin'), h(async (req, res) => {
+  const b = ttr.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ttr.criarConfig(db, req.ctx, b)));
+}));
+api.post('/tattoo-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ttr.desativarConfig(db, req.ctx, id)));
+}));
+api.get('/tattoo-patients', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ttr.pacientes(db)));
+}));
+api.post('/tattoo-patients', allow(...STAFF), h(async (req, res) => {
+  const b = ttr.tatuagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ttr.registrar(db, req.ctx, b)));
+}));
+api.post('/tattoo-patients/:id/deactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ttr.desativar(db, req.ctx, id)));
+}));
+api.get('/tattoos', allow(...STAFF), h(async (req, res) => {
+  const q = ttr.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ttr.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

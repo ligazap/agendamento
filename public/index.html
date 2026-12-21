@@ -207,6 +207,10 @@
           <button data-tab="achadoincidental">Achado incidental</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
+          <button data-tab="bariotc">Bário antes da TC</button>
+          <button data-tab="iodoterapia">Isolamento pós-iodoterapia</button>
+          <button data-tab="janelamenstrual">Data da menstruação</button>
+          <button data-tab="tatuagemrm">Tatuagem recente na RM</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3437,6 +3441,50 @@
         <div id="ymResumo" class="ld-resumo"></div>
         <div id="ymList"></div>
         <div id="ymPacientes"></div>
+      </section>
+      <section id="tab-bariotc" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xbRefresh">Atualizar</button>
+          <button id="xbConfigurar">Configurar</button>
+        </div>
+        <p class="muted small">O bário atrapalha a imagem: a tomografia (e as outras modalidades configuradas) só depois dos dias de espera; o exame afetado vem antes do exame com bário. Vale na busca e na marcação.</p>
+        <div id="xbConfig"></div>
+        <div id="xbResumo" class="ld-resumo"></div>
+        <div id="xbList"></div>
+        <div id="xbProcs"></div>
+      </section>
+      <section id="tab-iodoterapia" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xoRefresh">Atualizar</button>
+          <button id="xoNovo">Registrar dose</button>
+        </div>
+        <p class="muted small">Depois da dose de iodo-131, o paciente fica em isolamento: nenhuma marcação no período, na busca e na marcação. Os agendamentos já marcados no período aparecem para remarcar.</p>
+        <div id="xoResumo" class="ld-resumo"></div>
+        <div id="xoList"></div>
+      </section>
+      <section id="tab-janelamenstrual" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xmRefresh">Atualizar</button>
+          <button id="xmDum">Registrar DUM</button>
+          <button id="xmRegra">Nova janela</button>
+        </div>
+        <p class="muted small">Procedimentos que dependem do ciclo (ex.: histerossalpingografia do 7º ao 12º dia): sem a data da última menstruação, ou fora da janela, a marcação recusa; a busca só oferece os dias da janela.</p>
+        <div id="xmResumo" class="ld-resumo"></div>
+        <div id="xmList"></div>
+        <div id="xmRegras"></div>
+      </section>
+      <section id="tab-tatuagemrm" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xtData">
+          <button id="xtRefresh">Atualizar</button>
+          <button id="xtNovo">Registrar tatuagem</button>
+          <button id="xtConfigurar">Configurar</button>
+        </div>
+        <p class="muted small">Tatuagem ou maquiagem definitiva recente: a ressonância só depois dos dias mínimos, na busca e na marcação. Tatuagem antiga: aviso para o técnico.</p>
+        <div id="xtConfig"></div>
+        <div id="xtResumo" class="ld-resumo"></div>
+        <div id="xtList"></div>
+        <div id="xtPacientes"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
