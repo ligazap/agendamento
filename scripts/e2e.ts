@@ -8281,6 +8281,7 @@ async function main() {
     await secaoLote36(q1);
     await secaoLote37(q1);
     await secaoLote38(q1);
+    await secaoLote39(q1);
   }
 
 
@@ -13699,7 +13700,7 @@ async function secaoLote27(q1: (sql: string, params?: unknown[]) => Promise<any[
   const RB = await call('admin', 'POST', `/api/v1/bleeding-risk-procedures/${BIO?.id}`, { risco_sangramento: true });
   check('risco de sangramento: recepção → 403; admin marca a biópsia', (await call('recepcao', 'POST', `/api/v1/bleeding-risk-procedures/${BIO?.id}`, { risco_sangramento: true })).status === 403
     && RB.body?.risco_sangramento === true, RB.body);
-  const DK = weekday(4, [2, 4]);   // perto: o INR vale até 7 dias antes
+  const DK = weekday(2, [2, 4]);   // perto: o INR vale até 7 dias antes (no máximo 6 dias à frente)
   const [K1, K2, K3] = await Promise.all([6242, 6243, 6244].map((i) => pac(i)));
   const MK1 = await marca('40809030-BIO', DK, K1.id), MK2 = await marca('40809030-BIO', DK, K2.id), MK3 = await marca('40809030-BIO', DK, K3.id);
   check('biópsia marcada com o aviso; check-in sem o registro → 422', MK1.status === 201 && MK2.status === 201 && MK3.status === 201
@@ -14738,7 +14739,11 @@ async function secaoLote33(q1: (sql: string, params?: unknown[]) => Promise<any[
   const MG = await marcarG();
   check('paciente marcado; de novo → 409', MG.status === 201 && cod(await marcarG()) === 'SENSOR_EXISTENTE', MG.body);
   const DG = weekday(340, [4]);
-  const [GR, GT, GU] = [await marca('41101227-RM', DG, G1.id), await marca('41001095-TC', weekday(341, [5]), G1.id), await marca('40901122-US', DG, G1.id)];
+  const ctr = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'CTR-IOD100')?.id;
+  await call('farmacia', 'POST', `/api/v1/inventory/${ctr}/entries`, { quantidade: 40, lote: 'IOD-SENSOR', validade: weekday(450) });   // contraste válido na TC daqui a ~11 meses (o lote semente vence antes)
+  const GR = await marca('41101227-RM', DG, G1.id);
+  const GT = await marca('41001095-TC', weekday(341, [5]), G1.id);
+  const GU = await marca('40901122-US', DG, G1.id);
   check('ressonância e tomografia com o aviso; ultrassom sem', GR.status === 201 && GT.status === 201 && GU.status === 201
     && txt(GR).includes('Dispositivo de glicose (sensor de glicose e bomba de insulina): retire antes do exame') && txt(GT).includes('Dispositivo de glicose') && !txt(GU).includes('Dispositivo de glicose'),
     { GR: GR.body?.financeiro?.avisos ?? GR.body?.erro, GT: GT.codigo, GU: GU.codigo });
@@ -15535,4 +15540,139 @@ async function secaoLote38(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (retificação, exame anterior, cópia, revisão) e isolamento (RLS)', ['report_amendment:retificacao', 'prior_exam_request:registro',
     'prior_exam_request:recebimento', 'prior_exam_request:dispensa', 'image_copy_request:solicitacao', 'image_copy_request:entrega', 'image_copy_request:cancelamento',
     'peer_review_setting:criacao', 'peer_review_setting:desativacao', 'peer_review:revisao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote39(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote39 ${i}` })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const TC_ID = '70000000-0000-4000-8000-000000000011';
+  const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'CTR-IOD100')?.id;
+  await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: 20, lote: 'IOD-LOTE39', validade: weekday(450) });
+
+  // ---------------------------------------------------------------- hidratação antes do contraste (ADR-282)
+  section('98zzzzzzzzzzj. Hidratação no contraste: filtração abaixo do corte exige o protocolo no check-in');
+  const CR = await call('admin', 'POST', '/api/v1/contrast-renal-settings', { tfg_minima: 15, validade_dias: 30 });
+  const cfgH = (k: Parameters<typeof call>[0], v: number) => call(k, 'POST', '/api/v1/contrast-hydration-settings', { tfg_abaixo_de: v });
+  const alto = await cfgH('admin', 70);
+  const CH = await cfgH('admin', 45);
+  check('recepção não configura (403); 70 → 400; corte 45; de novo → 409', CR.status === 201 && (await cfgH('recepcao', 45)).status === 403 && alto.status === 400
+    && CH.status === 201 && cod(await cfgH('admin', 50)) === 'CONFIGURACAO_EXISTENTE', { CR: CR.body, CH: CH.body });
+  const H1 = await pac(6860);
+  todos.push(H1);
+  const o = await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: H1.prontuario, solicitante_id: ANA, exames: ['CREATININA'], prioridade: 'rotina' });
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/collect`, {});
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${o.body?.id}/results`, { valores: { CREAT: 2.0 } });
+  await call('farmacia', 'POST', `/api/v1/lab/orders/${o.body?.id}/release`, {});
+  let MH: any = null, DH = '';
+  for (let n = 14; n < 26 && !(MH?.status === 201); n++) { DH = weekday(n); MH = await marca('41001095-TC', DH, H1.id); }
+  const ciSem = await st(MH.id, 'em_atendimento');
+  const hid = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${MH.id}/hydration`, { medico: 'Dra. Ana Souza', ...b });
+  const semVol = await hid({ protocolo: 'oral' });
+  const semObs = await hid({ protocolo: 'dispensada' });
+  const HR = await hid({ protocolo: 'soro_fisiologico_iv', volume_ml: 1000 });
+  const PH = await call('recepcao', 'GET', `/api/v1/contrast-hydrations?data=${DH}`);
+  const ciOk = await st(MH.id, 'em_atendimento');
+  check('aviso na marcação; check-in sem hidratação → 422; sem volume e dispensa sem motivo → 400; registrada; painel; check-in liberado', MH.status === 201
+    && txt(MH).includes('Hidratação antes do contraste') && cod(ciSem) === 'HIDRATACAO_PENDENTE' && semVol.status === 400 && semObs.status === 400 && HR.status === 201
+    && PH.body?.itens?.find((i: any) => i.id === MH.id)?.pendente === false && ciOk.body?.status === 'em_atendimento',
+    { MH: MH.body?.financeiro?.avisos ?? MH.body?.erro, ciSem: ciSem.body, ciOk: ciOk.body?.erro });
+  const travaH = await tentarAlterar([`UPDATE contrast_hydrations SET volume_ml = 500 WHERE id = '${HR.body?.id}'`]);
+  check('o banco trava a hidratação', travaH.every((x) => /não muda/.test(x)), travaH);
+  await call('admin', 'POST', `/api/v1/contrast-hydration-settings/${CH.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/contrast-renal-settings/${CR.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- dose do exame (ADR-280)
+  section('98zzzzzzzzzzk. Dose do exame: nível de referência por procedimento, justificativa acima dele e o painel');
+  const nivel = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/dose-reference-levels', { procedimento_id: TC_ID, metrica: 'dlp', valor: 600, ...b });
+  const NV = await nivel('admin');
+  check('recepção não cria (403); DLP 600 na TC; de novo → 409', (await nivel('recepcao')).status === 403 && NV.status === 201 && cod(await nivel('admin')) === 'REGRA_EXISTENTE', NV.body);
+  const D1 = await pac(6861);
+  todos.push(D1);
+  const MD = await marca('40901122-US', weekday(404, [1]), D1.id);
+  const dose = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/doses`, b);
+  const agend = await dose(MD.id, { metrica: 'agd', valor: 1.2 });
+  const semJ = await dose(MH.id, { metrica: 'dlp', valor: 900 });
+  const DA = await dose(MH.id, { metrica: 'dlp', valor: 900, justificativa: 'Paciente obeso, protocolo com kV maior' });
+  const DB = await dose(MH.id, { metrica: 'ctdi_vol', valor: 12.5 });
+  const PD = await call('recepcao', 'GET', '/api/v1/exam-doses?dias=30');
+  const g = PD.body?.grupos?.find((x: any) => x.procedimento.id === TC_ID && x.metrica === 'dlp');
+  check('exame agendado → 422; acima sem justificativa → 422; acima justificado; sem nível; de novo → 409; painel', cod(agend) === 'EXAME_NAO_ATENDIDO'
+    && cod(semJ) === 'JUSTIFICATIVA_OBRIGATORIA' && DA.body?.acima_da_referencia === true && DB.status === 201 && DB.body?.referencia === null
+    && cod(await dose(MH.id, { metrica: 'dlp', valor: 500 })) === 'DOSE_JA_REGISTRADA' && g?.acima >= 1 && g.referencia === 600
+    && PD.body.acima.some((d: any) => d.agendamento_id === MH.id), { semJ: semJ.body, DA: DA.body, g });
+  const travaD = await tentarAlterar([`UPDATE exam_doses SET value = 100 WHERE id = '${DA.body?.id}'`, `UPDATE dose_reference_levels SET reference_value = 1000 WHERE id = '${NV.body?.id}'`]);
+  check('o banco trava a dose e o nível', /não muda/.test(travaD[0]) && /só pode ser desativada/.test(travaD[1]), travaD);
+  await call('admin', 'POST', `/api/v1/dose-reference-levels/${NV.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- dosímetro da equipe (ADR-281)
+  section('98zzzzzzzzzzl. Dosímetro da equipe: leituras mensais, nível de investigação e limite anual');
+  const cfgD = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/dosimetry-settings', { limite_anual_msv: 20, investigacao_msv: 1 });
+  const CD = await cfgD('admin');
+  check('recepção não configura (403); 20 mSv e investigação 1 mSv; de novo → 409', (await cfgD('recepcao')).status === 403 && CD.status === 201
+    && cod(await cfgD('admin')) === 'CONFIGURACAO_EXISTENTE', CD.body);
+  const ano = Number(today().slice(0, 4)) - 1;
+  const ler = (trab: string, mes: string, dose_msv: number) => call('admin', 'POST', '/api/v1/dosimeter-readings', { trabalhador: trab, funcao: 'Técnico de radiologia', mes, dose_msv });
+  const L1 = await ler('Téc. Carlos Lote39', `${ano}-01`, 0.4);
+  const dup = await ler('téc. carlos lote39 ', `${ano}-01`, 0.3);
+  const fut = await ler('Téc. Carlos Lote39', `${ano + 2}-01`, 0.3);
+  const L2 = await ler('Téc. Carlos Lote39', `${ano}-02`, 1.5);
+  const L3 = [await ler('Téc. Bia Lote39', `${ano}-01`, 8), await ler('Téc. Bia Lote39', `${ano}-02`, 8), await ler('Téc. Bia Lote39', `${ano}-03`, 8)];
+  check('leitura normal; mesmo mês (nome em outra caixa) → 409; mês futuro → 422; acima da investigação: alerta; soma acima do limite anual', L1.status === 201
+    && L1.body?.alerta === null && cod(dup) === 'LEITURA_EXISTENTE' && cod(fut) === 'MES_FUTURO' && L2.body?.investigar === true
+    && L3[1].body?.acima_do_limite_anual === false && L3[2].body?.acima_do_limite_anual === true && /acima do limite/.test(L3[2].body?.alerta ?? ''), { L2: L2.body, L3: L3[2].body });
+  const PN = await call('admin', 'GET', `/api/v1/dosimeter-readings?ano=${ano}`);
+  const bia = PN.body?.itens?.find((i: any) => i.trabalhador === 'Téc. Bia Lote39');
+  check('painel do ano: soma e percentual do limite; recepção não vê (403)', bia?.soma_msv === 24 && bia.acima_do_limite === true && bia.percentual_limite === 120
+    && PN.body.itens.find((i: any) => i.trabalhador === 'Téc. Carlos Lote39')?.meses_acima_investigacao === 1
+    && (await call('recepcao', 'GET', `/api/v1/dosimeter-readings?ano=${ano}`)).status === 403, { bia, res: PN.body?.resumo });
+  const travaN = await tentarAlterar([`UPDATE dosimeter_readings SET dose_msv = 0 WHERE id = '${L1.body?.id}'`]);
+  check('o banco trava a leitura', travaN.every((x) => /não muda/.test(x)), travaN);
+  await call('admin', 'POST', `/api/v1/dosimetry-settings/${CD.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- tempo de laudo (ADR-283)
+  section('98zzzzzzzzzzm. Tempo de laudo: meta por modalidade, mediana e P90 por modalidade e radiologista; GET /reports/:id');
+  const meta = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/report-tat-targets', { modalidade: 'ultrassom', horas: 24, ...b });
+  const MT = await meta('admin');
+  check('recepção não cria (403); 0 h → 400; ultrassom 24 h; de novo → 409', (await meta('recepcao')).status === 403 && (await meta('admin', { horas: 0 })).status === 400
+    && MT.status === 201 && cod(await meta('admin')) === 'REGRA_EXISTENTE', MT.body);
+  const T1 = await pac(6862);
+  todos.push(T1);
+  const MTx = await marca('40901122-US', weekday(405, [2]), T1.id);
+  await st(MTx.id, 'em_atendimento');
+  await st(MTx.id, 'realizado');
+  await call('recepcao', 'POST', `/api/v1/reports/${MTx.id}/start`, { profissional_id: ANA });
+  const LB = await call('recepcao', 'POST', `/api/v1/reports/${MTx.id}/release`, {});
+  const GR = await call('recepcao', 'GET', `/api/v1/reports/${MTx.id}`);
+  const PT = await call('recepcao', 'GET', '/api/v1/report-tat?dias=7');
+  const us = PT.body?.modalidades?.find((m: any) => m.modalidade === 'ultrassom');
+  check('GET /reports/:id responde o laudo; painel: ultrassom com a meta e na meta; por radiologista', LB.status === 200 && GR.status === 200 && GR.body?.agendamento_id === MTx.id
+    && us?.meta_horas === 24 && us.laudos >= 1 && us.na_meta >= 1 && PT.body.radiologistas.some((r: any) => r.id === ANA) && typeof PT.body.urgentes?.laudos === 'number',
+    { GR: GR.status, us });
+  const travaT = await tentarAlterar([`UPDATE report_tat_targets SET target_hours = 48 WHERE id = '${MT.body?.id}'`]);
+  check('o banco trava a meta', travaT.every((x) => /só pode ser desativada/.test(x)), travaT);
+  await call('admin', 'POST', `/api/v1/report-tat-targets/${MT.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 39' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('dose_reference_level','exam_dose','dosimetry_setting',
+    'dosimeter_reading','contrast_hydration_setting','contrast_hydration','report_tat_target')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['dose_reference_levels', 'exam_doses', 'dosimetry_settings', 'dosimeter_readings', 'contrast_hydration_settings', 'contrast_hydrations', 'report_tat_targets']);
+  check('auditoria (dose, dosímetro, hidratação, tempo de laudo) e isolamento (RLS)', ['dose_reference_level:criacao', 'dose_reference_level:desativacao', 'exam_dose:registro',
+    'dosimetry_setting:criacao', 'dosimetry_setting:desativacao', 'dosimeter_reading:registro', 'contrast_hydration_setting:criacao', 'contrast_hydration_setting:desativacao',
+    'contrast_hydration:registro', 'report_tat_target:criacao', 'report_tat_target:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
