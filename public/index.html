@@ -218,6 +218,9 @@
           <button data-tab="tempolaudo">Tempo de laudo</button>
           <button data-tab="correlacaoradpat">Correlação radiopatológica</button>
           <button data-tab="lotecontraste">Lote do contraste</button>
+          <button data-tab="reacaocontraste">Reação ao contraste</button>
+          <button data-tab="densidademamaria">Densidade mamária</button>
+          <button data-tab="tecnicohabilitado">Habilitação do técnico</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -231,6 +234,7 @@
           <button data-tab="hidratacaocontraste">Hidratação no contraste</button>
           <button data-tab="protocoloexame">Protocolo do exame</button>
           <button data-tab="lateralidade">Lateralidade do exame</button>
+          <button data-tab="preparointestinal">Preparo intestinal</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3730,6 +3734,51 @@
         <div id="ziRecalls"></div>
         <div id="ziLotes"></div>
         <div id="ziExames"></div>
+      </section>
+      <section id="tab-reacaocontraste" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zjDias"><option value="30">30 dias</option><option value="90" selected>90 dias</option><option value="365">12 meses</option></select>
+          <button id="zjRefresh">Atualizar</button>
+          <button id="zjNova">Registrar reação</button>
+        </div>
+        <p class="muted small">Reação ao contraste no exame: gravidade, sintomas, tratamento e desfecho. A reação vira alergia a contraste no prontuário.</p>
+        <div id="zjResumo" class="ld-resumo"></div>
+        <div id="zjList"></div>
+      </section>
+      <section id="tab-densidademamaria" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zlDias"><option value="30">30 dias</option><option value="90" selected>90 dias</option><option value="365">12 meses</option></select>
+          <button id="zlRefresh">Atualizar</button>
+          <button id="zlNova">Registrar densidade</button>
+        </div>
+        <p class="muted small">Densidade da mamografia (BI-RADS a a d). Mamas densas (c ou d) pedem o aviso ao paciente.</p>
+        <div id="zlResumo" class="ld-resumo"></div>
+        <div id="zlDist"></div>
+        <div id="zlPend"></div>
+        <div id="zlList"></div>
+      </section>
+      <section id="tab-tecnicohabilitado" class="tab" hidden>
+        <div class="toolbar">
+          <button id="znRefresh">Atualizar</button>
+          <button id="znNovo">Novo técnico</button>
+          <button id="znExame">Técnico do exame</button>
+          <button id="znConfigurar">Configurar</button>
+        </div>
+        <p class="muted small">Técnicos habilitados por modalidade com a validade. Nas modalidades configuradas, o exame só fica realizado com o técnico habilitado registrado.</p>
+        <div id="znConfig"></div>
+        <div id="znResumo" class="ld-resumo"></div>
+        <div id="znList"></div>
+      </section>
+      <section id="tab-preparointestinal" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zqData">
+          <button id="zqRefresh">Atualizar</button>
+          <button id="zqProc">Exigir no procedimento</button>
+        </div>
+        <p class="muted small">Prescrição do preparo intestinal registrada antes do exame e conferida na chegada; preparo inadequado bloqueia o check-in.</p>
+        <div id="zqResumo" class="ld-resumo"></div>
+        <div id="zqList"></div>
+        <div id="zqProcs"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

@@ -228,6 +228,10 @@ import * as prx from '../services/protocoloExame.js';
 import * as crp from '../services/correlacaoRadpat.js';
 import * as ltr from '../services/lateralidade.js';
 import * as lct from '../services/loteContraste.js';
+import * as rcx from '../services/reacaoContraste.js';
+import * as dms from '../services/densidadeMamaria.js';
+import * as tch from '../services/tecnicoHabilitado.js';
+import * as pin from '../services/preparoIntestinal.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -5609,6 +5613,92 @@ api.post('/contrast-lot-recalls/:id/contacts', allow(...STAFF), h(async (req, re
   const id = uuidParam(req);
   const b = lct.contatoSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => lct.contato(db, req.ctx, id, b)));
+}));
+
+// ── Reação ao contraste (ADR-288) ──
+api.post('/appointments/:id/contrast-reaction', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rcx.reacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rcx.registrar(db, req.ctx, id, b)));
+}));
+api.get('/contrast-reactions', allow(...STAFF), h(async (req, res) => {
+  const q = rcx.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rcx.painel(db, q)));
+}));
+
+// ── Densidade mamária (ADR-289) ──
+api.post('/appointments/:id/breast-density', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dms.densidadeSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dms.registrar(db, req.ctx, id, b)));
+}));
+api.post('/breast-density/:id/notice', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dms.avisoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dms.avisar(db, req.ctx, id, b)));
+}));
+api.get('/breast-density', allow(...STAFF), h(async (req, res) => {
+  const q = dms.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => dms.painel(db, req.ctx, q)));
+}));
+
+// ── Habilitação do técnico (ADR-290) ──
+api.get('/technologists', allow(...STAFF), h(async (req, res) => {
+  const q = tch.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => tch.painel(db, req.ctx, q)));
+}));
+api.post('/technologists', allow('admin'), h(async (req, res) => {
+  const b = tch.tecnicoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tch.criarTecnico(db, req.ctx, b)));
+}));
+api.post('/technologists/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tch.desativarTecnico(db, req.ctx, id)));
+}));
+api.post('/technologists/:id/qualifications', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tch.habilitacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tch.habilitar(db, req.ctx, id, b)));
+}));
+api.post('/technologist-settings', allow('admin'), h(async (req, res) => {
+  const b = tch.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tch.criarConfig(db, req.ctx, b)));
+}));
+api.post('/technologist-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tch.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/technologist', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tch.exameSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tch.registrarNoExame(db, req.ctx, id, b)));
+}));
+
+// ── Preparo intestinal (ADR-291) ──
+api.get('/bowel-prep-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pin.procedimentos(db)));
+}));
+api.post('/bowel-prep-procedures', allow('admin'), h(async (req, res) => {
+  const b = pin.procSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pin.marcarProcedimento(db, req.ctx, b)));
+}));
+api.post('/bowel-prep-procedures/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pin.desativarProcedimento(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/bowel-prep', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pin.prescricaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pin.prescrever(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/bowel-prep/check', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pin.conferenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pin.conferir(db, req.ctx, id, b)));
+}));
+api.get('/bowel-preps', allow(...STAFF), h(async (req, res) => {
+  const q = pin.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pin.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

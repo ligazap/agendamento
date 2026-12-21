@@ -84,6 +84,8 @@ import * as validadePedido from './validadePedido.js';
 import * as hidratacao from './hidratacaoContraste.js';
 import * as protocoloExame from './protocoloExame.js';
 import * as lateralidade from './lateralidade.js';
+import * as preparoIntestinal from './preparoIntestinal.js';
+import * as tecnicoHabilitado from './tecnicoHabilitado.js';
 import * as tatuagemRm from './tatuagemRm.js';
 import * as cafeinaEstresse from './cafeinaEstresse.js';
 import * as radiologistaContraste from './radiologistaContraste.js';
@@ -463,7 +465,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     await jejumCrianca.aoMarcar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start }),   // ADR-274
     await validadePedido.aoMarcar(db, { tipo: p.appointment_type, insurerId: cov.tipo_pagamento === 'convenio' ? cov.convenio?.id ?? null : null }),   // ADR-275
     await protocoloExame.aoMarcar(db, { modalidade: p.exam_modality }),   // ADR-284
-    await lateralidade.aoMarcar(db, { procedureId: p.id })]) if (av) cov.avisos.push(av);   // ADR-286
+    await lateralidade.aoMarcar(db, { procedureId: p.id }),   // ADR-286
+    await preparoIntestinal.aoMarcar(db, { procedureId: p.id })]) if (av) cov.avisos.push(av);   // ADR-291
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -873,6 +876,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     await validadePedido.exigirNoCheckin(db, ctx, id);    // ADR-275
     await protocoloExame.exigirNoCheckin(db, id);    // ADR-284
     await lateralidade.exigirNoCheckin(db, id);      // ADR-286
+    await preparoIntestinal.exigirNoCheckin(db, id); // ADR-291
   }
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
@@ -892,6 +896,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}));
     return { ...publicView(out), fila_espera_notificados: r.notified, taxa };
   }
+  if (b.status === 'realizado') await tecnicoHabilitado.exigirNoRealizado(db, id);   // técnico habilitado (ADR-290)
   await setStatus(db, id, b.status);
   if (b.status === 'realizado') {
     await settle(db, ctx, id, 'baixa');
