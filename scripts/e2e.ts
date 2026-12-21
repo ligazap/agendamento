@@ -8277,6 +8277,7 @@ async function main() {
     await secaoLote32(q1);
     await secaoLote33(q1);
     await secaoLote34(q1);
+    await secaoLote35(q1);
   }
 
 
@@ -14943,4 +14944,146 @@ async function secaoLote34(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (qualidade, achado, leitura, marcapasso) e isolamento (RLS)', ['equipment:exige_qc', 'equipment_qc_test:registro', 'incidental_finding:registro',
     'incidental_finding:fechamento', 'procedure:exige_dupla_leitura', 'report_reading:registro', 'patient_cardiac_device:criacao', 'patient_cardiac_device:desativacao',
     'cardiac_device_session:criacao', 'cardiac_device_session:cancelamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote35(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote35 ${i}` })).body?.id as string;
+    return { id, telefone: np.telefone };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const mais = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const todos: { id: string }[] = [];
+  const inv = async (codigo: string, n: number, lote: string) => {
+    const id = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === codigo)?.id;
+    await call('farmacia', 'POST', `/api/v1/inventory/${id}/entries`, { quantidade: n, lote, validade: weekday(450) });
+  };
+  await inv('CTR-GADO15', 20, 'GD-LOTE35');
+  await inv('CTR-IOD100', 40, 'IOD-LOTE35');
+  const T1 = '10000000-0000-4000-8000-000000000001';
+
+  // ---------------------------------------------------------------- bário antes da TC (ADR-264)
+  section('98zzzzzzzzzt. Bário antes da TC: espera depois do exame com bário, nos dois sentidos, na busca e na marcação');
+  const US_ID = '70000000-0000-4000-8000-000000000013';
+  const usaB = (k: Parameters<typeof call>[0], v: boolean) => call(k, 'PUT', `/api/v1/barium-procedures/${US_ID}`, { usa_bario: v });
+  const cfgB = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/barium-settings', { dias_espera: 3, modalidades: ['tomografia'] });
+  const UB = await usaB('admin', true);
+  const CB = await cfgB('admin');
+  check('recepção não marca nem configura (403); admin marca o exame com bário e configura 3 dias para a tomografia; de novo → 409', (await usaB('recepcao', true)).status === 403
+    && (await cfgB('recepcao')).status === 403 && UB.body?.usa_bario === true && CB.status === 201 && cod(await cfgB('admin')) === 'REGRA_EXISTENTE', { UB: UB.body, CB: CB.body });
+  const [B1, B2] = [await pac(6820), await pac(6821)];
+  todos.push(B1, B2);
+  const DB = weekday(382, [2]);
+  const MB1 = await marca('40901122-US', DB, B1.id);
+  const tokTc = (await busca('41001095-TC', mais(DB, 1), B2.id))[0]?.slot_token;
+  const bloq = await marcaTok(tokTc, B1.id);
+  const depois = await marca('41001095-TC', mais(DB, 8), B1.id);
+  check('exame com bário com o aviso; TC no dia seguinte: fora da busca e → 409; TC depois da espera marcada', MB1.status === 201 && txt(MB1).includes('Contraste de bário: tomografia só 3 dia(s) depois')
+    && !!tokTc && (await busca('41001095-TC', mais(DB, 1), B1.id)).length === 0 && bloq.codigo === 'BARIO_RECENTE' && depois.status === 201,
+    { MB1: MB1.body?.financeiro?.avisos ?? MB1.body?.erro, bloq: bloq.body, depois: depois.body?.erro });
+  const W2 = weekday(389, [3]);
+  const TC2 = await marca('41001095-TC', W2, B2.id);
+  const tokUs = (await busca('40901122-US', mais(W2, -1)))[0]?.slot_token;
+  const antes = await marcaTok(tokUs, B2.id);
+  const PB = await call('recepcao', 'GET', '/api/v1/barium');
+  check('com a TC marcada, o exame com bário na véspera: fora da busca e → 409; painel com a configuração', TC2.status === 201 && (await busca('40901122-US', mais(W2, -1), B2.id)).length === 0
+    && antes.codigo === 'BARIO_ANTES_DO_EXAME' && PB.status === 200 && PB.body?.config?.dias_espera === 3, { TC2: TC2.body?.erro, antes: antes.body, PB: PB.body?.config });
+  const travaB = await tentarAlterar([`UPDATE barium_settings SET wait_days = 5 WHERE id = '${CB.body?.id}'`]);
+  check('o banco trava a configuração', travaB.every((x) => /só pode ser desativada/.test(x)), travaB);
+  await call('admin', 'POST', `/api/v1/barium-settings/${CB.body?.id}/deactivate`, {});
+  await usaB('admin', false);
+
+  // ---------------------------------------------------------------- isolamento pós-iodoterapia (ADR-265)
+  section('98zzzzzzzzzu. Isolamento pós-iodoterapia: nada marcado no isolamento, agendamentos para remarcar, cancelamento');
+  const [I1, I2] = [await pac(6822), await pac(6823)];
+  todos.push(I1, I2);
+  const DI = weekday(383, [4]);
+  const MI1 = await marca('40901122-US', DI, I1.id);
+  const dose = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/radioiodine-doses', { paciente_id: I1.id, data: mais(DI, -1), atividade_mci: 100, dias_isolamento: 7, ...b });
+  const DO = await dose();
+  check('dose registrada: isolamento até o 7º dia e o exame já marcado para remarcar; outra no período → 409', MI1.status === 201 && DO.status === 201
+    && DO.body?.isolamento_ate === mais(DI, 5) && DO.body.agendamentos_para_remarcar?.[0]?.id === MI1.id && cod(await dose({ data: mais(DI, 2) })) === 'DOSE_EXISTENTE', DO.body);
+  const tokI = (await busca('40901122-US', mais(DI, 1), I2.id))[0]?.slot_token;
+  const bloqI = await marcaTok(tokI, I1.id);
+  const livreI = await marca('40901122-US', mais(DI, 7), I1.id);
+  const PI = await call('recepcao', 'GET', '/api/v1/radioiodine-doses');
+  check('no isolamento: fora da busca e → 409; depois dele, marcado; painel com o exame para remarcar', !!tokI && (await busca('40901122-US', mais(DI, 1), I1.id)).length === 0
+    && bloqI.codigo === 'ISOLAMENTO_IODOTERAPIA' && livreI.status === 201 && PI.body?.itens?.find((d: any) => d.id === DO.body?.id)?.agendamentos_para_remarcar?.length === 1
+    && PI.body.resumo.para_remarcar >= 1, { bloqI: bloqI.body, livreI: livreI.body?.erro, PI: PI.body?.resumo });
+  const semMotivo = await call('recepcao', 'POST', `/api/v1/radioiodine-doses/${DO.body?.id}/cancel`, {});
+  const CI = await call('recepcao', 'POST', `/api/v1/radioiodine-doses/${DO.body?.id}/cancel`, { motivo: 'Dose registrada no paciente errado' });
+  check('cancelar sem motivo → 400; cancelado, o isolamento sai da busca', semMotivo.status === 400 && CI.body?.ativa === false
+    && (await busca('40901122-US', mais(DI, 1), I1.id)).length > 0, CI.body);
+  const travaI = await tentarAlterar([`UPDATE radioiodine_doses SET activity_mci = 10 WHERE id = '${DO.body?.id}'`]);
+  check('o banco trava a dose', travaI.every((x) => /só pode ser cancelado/.test(x)), travaI);
+
+  // ---------------------------------------------------------------- data da menstruação (ADR-266)
+  section('98zzzzzzzzzv. Data da menstruação: janela do ciclo por procedimento, DUM, na busca e na marcação');
+  const MAMO_ID = '70000000-0000-4000-8000-000000000014';
+  const regra = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/menstrual-window-rules', { procedimento_id: MAMO_ID, dia_inicio: 7, dia_fim: 12 });
+  const RJ = await regra('admin');
+  check('recepção não cria (403); janela do 7º ao 12º dia; de novo → 409', (await regra('recepcao')).status === 403 && RJ.status === 201 && cod(await regra('admin')) === 'REGRA_EXISTENTE', RJ.body);
+  const [J1, J2] = [await pac(6824), await pac(6825)];
+  todos.push(J1, J2);
+  const DJ = weekday(384, [1]);
+  const semDum = await marca('40808041-MAMO', DJ, J1.id);
+  const dum = (d: string) => call('recepcao', 'POST', '/api/v1/menstrual-dates', { paciente_id: J1.id, data: d });
+  const futura = await dum(mais(today(), 2));
+  const DU = await dum(mais(today(), -3));
+  check('sem DUM → 422; DUM futura → 422; DUM registrada', semDum.codigo === 'DUM_NAO_INFORMADA' && cod(futura) === 'DUM_INVALIDA' && DU.status === 201, { semDum: semDum.body, futura: futura.body });
+  await q1(`INSERT INTO patient_menstrual_dates (tenant_id, patient_id, last_period, recorded_by) VALUES ($1,$2,$3,'e2e')`, [T1, J1.id, mais(DJ, -9)]);
+  const tokJ = (await busca('40808041-MAMO', mais(DJ, 7), J2.id))[0]?.slot_token;
+  const foraJ = await marcaTok(tokJ, J1.id);
+  const MJ = await marca('40808041-MAMO', DJ, J1.id);
+  const PJ = await call('recepcao', 'GET', '/api/v1/menstrual-windows');
+  check('no 17º dia: fora da busca e → 409 com a janela; no 10º dia marcado com o aviso; painel', !!tokJ && (await busca('40808041-MAMO', mais(DJ, 7), J1.id)).length === 0
+    && foraJ.codigo === 'FORA_DA_JANELA_MENSTRUAL' && foraJ.body?.erro?.detalhes?.janela?.de === mais(DJ, -3) && MJ.status === 201
+    && txt(MJ).includes('Janela do ciclo: o exame cai no 10º dia') && PJ.status === 200, { foraJ: foraJ.body, MJ: MJ.body?.financeiro?.avisos ?? MJ.body?.erro });
+  const travaJ = await tentarAlterar([`UPDATE patient_menstrual_dates SET last_period = current_date WHERE id = '${DU.body?.id}'`, `UPDATE menstrual_window_rules SET day_to = 14 WHERE id = '${RJ.body?.id}'`]);
+  check('o banco trava a DUM e a janela', /não muda/.test(travaJ[0]) && /só pode ser desativada/.test(travaJ[1]), travaJ);
+  await call('admin', 'POST', `/api/v1/menstrual-window-rules/${RJ.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- tatuagem recente na RM (ADR-267)
+  section('98zzzzzzzzzw. Tatuagem recente na RM: dias mínimos, na busca e na marcação, aviso, painel');
+  const cfgT = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/tattoo-settings', { dias_minimos: 30 });
+  const CT = await cfgT('admin');
+  check('recepção não configura (403); 30 dias; de novo → 409', (await cfgT('recepcao')).status === 403 && CT.status === 201 && cod(await cfgT('admin')) === 'REGRA_EXISTENTE', CT.body);
+  const [U1, U2] = [await pac(6826), await pac(6827)];
+  todos.push(U1, U2);
+  const tat = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/tattoo-patients', { paciente_id: U1.id, tipo: 'tatuagem', regiao: 'antebraço direito', ...b });
+  const futuraT = await tat({ data: mais(today(), 1) });
+  const TT = await tat({ data: today() });
+  check('tatuagem futura → 422; registrada', cod(futuraT) === 'DATA_FUTURA' && TT.status === 201, TT.body);
+  const DR = weekday(385, [3]);
+  await q1(`INSERT INTO patient_tattoos (tenant_id, patient_id, kind, region, done_on, created_by) VALUES ($1,$2,'maquiagem_definitiva','sobrancelhas',$3,'e2e')`, [T1, U1.id, mais(DR, -10)]);
+  const tokT = (await busca('41101227-RM', DR, U2.id))[0]?.slot_token;
+  const bloqT = await marcaTok(tokT, U1.id);
+  const MT = await marca('41101227-RM', mais(DR, 21), U1.id);
+  const PT = await call('recepcao', 'GET', `/api/v1/tattoos?data=${mais(DR, 21)}`);
+  check('tatuagem de 10 dias: fora da busca e → 409; depois dos 30 dias marcado com o aviso; painel do dia', !!tokT && (await busca('41101227-RM', DR, U1.id)).length === 0
+    && bloqT.codigo === 'TATUAGEM_RECENTE' && bloqT.body?.erro?.detalhes?.liberada_em === mais(DR, 20) && MT.status === 201 && txt(MT).includes('avisar o técnico')
+    && PT.body?.itens?.some((i: any) => i.id === MT.id && i.tatuagens.length === 2), { bloqT: bloqT.body, MT: MT.body?.financeiro?.avisos ?? MT.body?.erro, PT: PT.body?.resumo });
+  const travaT = await tentarAlterar([`UPDATE patient_tattoos SET region = 'outra' WHERE id = '${TT.body?.id}'`]);
+  check('o banco trava o registro', travaT.every((x) => /só pode ser desativada/.test(x)), travaT);
+  await call('recepcao', 'POST', `/api/v1/tattoo-patients/${TT.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/tattoo-settings/${CT.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 35' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('procedure','barium_setting','radioiodine_dose',
+    'menstrual_window_rule','patient_menstrual_date','tattoo_setting','patient_tattoo')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['barium_settings', 'radioiodine_doses', 'menstrual_window_rules', 'patient_menstrual_dates', 'tattoo_settings', 'patient_tattoos']);
+  check('auditoria (bário, iodoterapia, janela do ciclo, tatuagem) e isolamento (RLS)', ['procedure:usa_bario', 'barium_setting:criacao', 'barium_setting:desativacao',
+    'radioiodine_dose:registro', 'radioiodine_dose:cancelamento', 'menstrual_window_rule:criacao', 'menstrual_window_rule:desativacao', 'patient_menstrual_date:registro',
+    'tattoo_setting:criacao', 'patient_tattoo:criacao', 'patient_tattoo:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

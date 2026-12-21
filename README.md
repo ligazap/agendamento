@@ -424,6 +424,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Achado incidental:** seguimento recomendado com prazo, fechamento automático na marcação e lista de vencidos. Ver ADR-261.
 - **Dupla leitura:** duas leituras concordantes ou o consenso antes da liberação do laudo. Ver ADR-262.
 - **Marcapasso na RM:** dispositivo RM-condicional só em período com a cardiologia, na busca e na marcação. Ver ADR-263.
+- **Bário antes da TC:** dias de espera entre o exame com bário e a tomografia (ou outra modalidade configurada), nos dois sentidos, na busca e na marcação. Ver ADR-264.
+- **Isolamento pós-iodoterapia:** nenhuma marcação nos dias de isolamento depois da dose de iodo-131; lista os agendamentos para remarcar. Ver ADR-265.
+- **Data da menstruação:** janela do ciclo por procedimento e a DUM da paciente, na busca e na marcação. Ver ADR-266.
+- **Tatuagem recente na RM:** ressonância só depois dos dias mínimos da tatuagem; aviso nas antigas. Ver ADR-267.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
