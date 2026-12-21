@@ -312,7 +312,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -14670,6 +14670,166 @@ document.querySelector('#tab-hidratacaocontraste').onclick = run(async (ev) => {
     await api('POST', `/appointments/${bt.dataset.yuReg}/hydration`, { protocolo: f.prot, ...(f.prot !== 'dispensada' && f.vol ? { volume_ml: Number(f.vol) } : {}), medico: f.med, ...(f.obs ? { observacao: f.obs } : {}) });
   }
   toast('Atualizado'); loadHydrations();
+});
+
+// ------------------------------------------------------------------ protocolo do exame (ADR-284)
+const ZA_CTR = [['sem', 'Sem contraste'], ['com', 'Com contraste'], ['sem_e_com', 'Sem e com contraste']];
+const zaMedicos = () => (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico');
+const loadProtocols = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  const [r, g] = await Promise.all([api('GET', `/exam-protocols?dias=${$('#zaDias').value}`), api('GET', '/exam-protocol-rules')]);
+  const ativas = g.itens.filter((x) => x.ativa);
+  $('#zaRegras').innerHTML = `<p class="small">${ativas.length ? `Exigido em: ${ativas.map((x) => `<b>${esc(ywNome(x.modalidade))}</b>${adm ? ` <button class="small" data-za-off="${x.id}">Desativar</button>` : ''}`).join(' · ')}`
+    : '<span class="muted">Nenhuma modalidade exige o protocolo.</span>'}</p>`;
+  $('#zaResumo').innerHTML = `<div><b>${r.resumo.exames}</b><span>exames</span></div><div class="${r.resumo.a_protocolar ? 'err' : ''}"><b>${r.resumo.a_protocolar}</b><span>a protocolar</span></div>`;
+  $('#zaList').innerHTML = r.itens.length ? table([['Data', (i) => `${esc(dataHora(i.inicio))}<div class="sub">${esc(i.exame)}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
+    ['Protocolo', (i) => i.protocolo ? `${bdg('confirmado', i.protocolo.contraste_nome)}<div class="sub">${esc(i.protocolo.protocolo)} · ${esc(i.protocolo.radiologista)}</div>` : bdg('pendente', 'a protocolar')],
+    ['', (i) => `<button class="small${i.pendente ? ' primary' : ''}" data-za-reg="${i.id}">${i.pendente ? 'Protocolar' : 'Rever'}</button>`]], r.itens)
+    : '<p class="muted">Nenhum exame a protocolar no período.</p>';
+});
+$('#zaRefresh').onclick = () => loadProtocols();
+$('#zaDias').onchange = () => loadProtocols();
+$('#zaRegra').onclick = run(async () => {
+  const f = await ask('Exigir o protocolo', '', [{ name: 'mod', label: 'Modalidade', options: YW_MOD.filter(([k]) => k !== 'outros') }]);
+  if (!f) return;
+  await api('POST', '/exam-protocol-rules', { modalidade: f.mod }); toast('Regra criada'); loadProtocols();
+});
+document.querySelector('#tab-protocoloexame').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-za-reg],[data-za-off]'); if (!bt) return;
+  if (bt.dataset.zaOff) await api('POST', `/exam-protocol-rules/${bt.dataset.zaOff}/deactivate`, {});
+  else {
+    const f = await ask('Protocolo do exame', '', [{ name: 'ctr', label: 'Contraste', options: ZA_CTR }, { name: 'prot', label: 'Protocolo (fases, sequências)', required: true },
+      { name: 'rad', label: 'Radiologista', options: zaMedicos().map((p) => [p.id, p.nome]) }, { name: 'obs', label: 'Observação' }]);
+    if (!f) return;
+    await api('POST', `/appointments/${bt.dataset.zaReg}/protocol`, { contraste: f.ctr, protocolo: f.prot, radiologista_id: f.rad, ...(f.obs ? { observacao: f.obs } : {}) });
+  }
+  toast('Atualizado'); loadProtocols();
+});
+
+// ------------------------------------------------------------------ lateralidade do exame (ADR-286)
+const ZH_LADO = [['direita', 'Direito'], ['esquerda', 'Esquerdo'], ['bilateral', 'Bilateral']];
+const zhNome = (l) => (ZH_LADO.find(([k]) => k === l) ?? [l, l])[1];
+const ZH_SIT = { sem_lado: ['pendente', 'sem lado'], a_conferir: ['pendente', 'a conferir'], conferido: ['confirmado', 'conferido'], divergente: ['cancelado', 'divergente'] };
+let zhProcs = [];
+const loadLaterality = run(async () => {
+  const adm = state.me?.papel === 'admin';
+  if (!$('#zhData').value) $('#zhData').value = today();
+  const [r, g] = await Promise.all([api('GET', `/exam-lateralities?data=${$('#zhData').value}`), api('GET', '/laterality-procedures')]);
+  zhProcs = g.procedimentos;
+  $('#zhResumo').innerHTML = `<div><b>${r.resumo.exames}</b><span>exames com lado</span></div><div class="${r.resumo.sem_lado + r.resumo.a_conferir ? 'err' : ''}"><b>${r.resumo.sem_lado + r.resumo.a_conferir}</b><span>pendentes</span></div>`
+    + `<div class="${r.resumo.divergencias_periodo ? 'err' : ''}"><b>${r.resumo.divergencias_periodo}</b><span>divergências em ${r.dias} dias</span></div>`;
+  const ab = (i) => ['agendado', 'confirmado'].includes(i.status);
+  $('#zhList').innerHTML = r.itens.length ? table([['Horário', (i) => `${hhmm(i.inicio)}<div class="sub">${esc(i.exame)}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
+    ['Lado', (i) => i.lado ? `<b>${esc(zhNome(i.lado.lado))}</b>${i.lado.motivo ? `<div class="sub">corrigido: ${esc(i.lado.motivo)}</div>` : ''}` : '—'],
+    ['Situação', (i) => bdg(...ZH_SIT[i.situacao])],
+    ['', (i) => ab(i) ? `<button class="small" data-zh-lado="${i.id}">${i.lado ? 'Corrigir' : 'Informar'}</button>${i.lado ? ` <button class="small primary" data-zh-conf="${i.id}" data-lado="${i.lado.lado}">Conferir</button>` : ''}` : '']], r.itens)
+    : '<p class="muted">Nenhum exame com lado neste dia.</p>';
+  $('#zhDiv').innerHTML = r.divergencias.length ? '<h3>Divergências</h3>' + table([['Exame', (d) => `${esc(d.exame)}<div class="sub">${esc(dataHora(d.em))}</div>`], ['Paciente', (d) => esc(d.paciente.nome)],
+    ['Informado × conferido', (d) => `${esc(zhNome(d.informado))} × ${bdg('cancelado', zhNome(d.conferido))}`], ['Observação', (d) => esc(d.observacao)]], r.divergencias) : '';
+  const ativos = g.itens.filter((x) => x.ativo);
+  $('#zhProcs').innerHTML = '<h3>Procedimentos que exigem o lado</h3>' + (ativos.length ? table([['Procedimento', (x) => `${esc(x.procedimento.nome)}<div class="sub">${esc(x.procedimento.codigo)}</div>`],
+    ['', (x) => adm ? `<button class="small" data-zh-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted">Nenhum.</p>');
+});
+$('#zhRefresh').onclick = () => loadLaterality();
+$('#zhData').onchange = () => loadLaterality();
+$('#zhProc').onclick = run(async () => {
+  const f = await ask('Exigir o lado', '', [{ name: 'proc', label: 'Procedimento', options: zhProcs.map((p) => [p.id, `${p.nome} (${p.codigo})`]) }]);
+  if (!f) return;
+  await api('POST', '/laterality-procedures', { procedimento_id: f.proc }); toast('Procedimento marcado'); loadLaterality();
+});
+document.querySelector('#tab-lateralidade').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zh-lado],[data-zh-conf],[data-zh-off]'); if (!bt) return;
+  if (bt.dataset.zhOff) await api('POST', `/laterality-procedures/${bt.dataset.zhOff}/deactivate`, {});
+  else if (bt.dataset.zhLado) {
+    const f = await ask('Lado do exame', '', [{ name: 'lado', label: 'Lado', options: ZH_LADO }, { name: 'mot', label: 'Motivo (obrigatório na correção)' }]);
+    if (!f) return;
+    await api('POST', `/appointments/${bt.dataset.zhLado}/laterality`, { lado: f.lado, ...(f.mot ? { motivo: f.mot } : {}) });
+  } else {
+    const f = await ask('Conferência do lado (time-out)', `Informado: ${zhNome(bt.dataset.lado)}. Confira com o paciente e o pedido.`,
+      [{ name: 'lado', label: 'Lado conferido', options: ZH_LADO, value: bt.dataset.lado }, { name: 'obs', label: 'Observação (obrigatória se divergente)' }]);
+    if (!f) return;
+    const r = await api('POST', `/appointments/${bt.dataset.zhConf}/laterality/check`, { lado_conferido: f.lado, ...(f.obs ? { observacao: f.obs } : {}) });
+    if (!r.confere) { toast('Divergência registrada: corrija o lado'); loadLaterality(); return; }
+  }
+  toast('Atualizado'); loadLaterality();
+});
+
+// ------------------------------------------------------------------ correlação radiopatológica (ADR-285)
+const ZF_RES = [['maligno', 'Maligno'], ['alto_risco', 'Alto risco (lesão precursora)'], ['benigno', 'Benigno'], ['insuficiente', 'Amostra insuficiente']];
+const zfBir = (c) => c === 'birads_5' ? 'BI-RADS 5' : 'BI-RADS 4';
+const loadRadPath = run(async () => {
+  const r = await api('GET', `/radpath?dias=${$('#zfDias').value}`);
+  const pct = (v) => v === null ? '—' : `${numBR(v)}%`;
+  $('#zfResumo').innerHTML = `<div><b>${r.resumo.casos}</b><span>casos</span></div><div><b>${r.resumo.com_resultado}</b><span>com resultado</span></div><div><b>${pct(r.resumo.vpp)}</b><span>VPP</span></div>`
+    + `<div class="${r.resumo.discordantes ? 'err' : ''}"><b>${r.resumo.discordantes}</b><span>discordantes</span></div><div class="${r.resumo.atrasados ? 'err' : ''}"><b>${r.resumo.atrasados}</b><span>sem resultado há mais de ${r.prazo} dias</span></div>`;
+  $('#zfRads').innerHTML = r.radiologistas.length ? '<h3>Por radiologista</h3>' + table([['Radiologista', (g) => esc(g.radiologista?.nome ?? '—')], ['Casos', (g) => g.casos],
+    ['Com resultado', (g) => g.com_resultado], ['Positivos', (g) => g.positivos], ['VPP', (g) => pct(g.vpp)], ['Discordantes', (g) => g.discordantes ? bdg('cancelado', g.discordantes) : 0]], r.radiologistas) : '';
+  const lin = [['Caso', (i) => `<b>${zfBir(i.categoria)}</b><div class="sub">${esc(i.exame)} · ${esc(dataHora(i.inicio))}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`]];
+  $('#zfAtrasados').innerHTML = r.atrasados.length ? '<h3>Sem resultado além do prazo</h3>' + table([...lin, ['Aberto', (i) => bdg('cancelado', `${i.dias_aberto} dias`)],
+    ['', (i) => `<button class="small primary" data-zf-res="${i.id}" data-cat="${i.categoria}">Resultado</button>`]], r.atrasados) : '';
+  $('#zfDisc').innerHTML = r.discordantes.length ? '<h3>Discordantes</h3>' + table([...lin, ['Resultado', (i) => `${bdg('cancelado', i.resultado.nome)}<div class="sub">${esc(i.resultado.conduta ?? '')}</div>`]], r.discordantes) : '';
+  $('#zfList').innerHTML = r.itens.length ? '<h3>Casos</h3>' + table([...lin, ['Radiologista', (i) => esc(i.radiologista?.nome ?? '—')],
+    ['Resultado', (i) => i.resultado ? `${bdg(i.resultado.concordante ? 'confirmado' : 'cancelado', i.resultado.nome)}<div class="sub">biópsia ${esc(i.resultado.data_biopsia)}</div>` : bdg('pendente', 'aguardando')],
+    ['', (i) => i.resultado ? '' : `<button class="small" data-zf-res="${i.id}" data-cat="${i.categoria}">Resultado</button>`]], r.itens) : '<p class="muted">Nenhum caso no período.</p>';
+});
+$('#zfRefresh').onclick = () => loadRadPath();
+$('#zfDias').onchange = () => loadRadPath();
+$('#zfAbrir').onclick = run(async () => {
+  const f = await ask('Abrir caso', 'Exame com o laudo liberado (id do agendamento, na aba Laudos).', [{ name: 'ag', label: 'Agendamento (id)', required: true },
+    { name: 'cat', label: 'Categoria', options: [['birads_4', 'BI-RADS 4'], ['birads_5', 'BI-RADS 5']] }, { name: 'obs', label: 'Observação' }]);
+  if (!f) return;
+  await api('POST', `/appointments/${f.ag.trim()}/radpath`, { categoria: f.cat, ...(f.obs ? { observacao: f.obs } : {}) }); toast('Caso aberto'); loadRadPath();
+});
+document.querySelector('#tab-correlacaoradpat').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zf-res]'); if (!bt) return;
+  const f = await ask('Resultado da biópsia', zfBir(bt.dataset.cat), [{ name: 'data', label: 'Data da biópsia', type: 'date', value: today(), required: true },
+    { name: 'res', label: 'Resultado', options: ZF_RES }, { name: 'obs', label: 'Observação (conduta, obrigatória se discordante)' }]);
+  if (!f) return;
+  const r = await api('POST', `/radpath-cases/${bt.dataset.zfRes}/result`, { data_biopsia: f.data, resultado: f.res, ...(f.obs ? { observacao: f.obs } : {}) });
+  toast(r.concordante ? 'Resultado registrado' : 'Resultado discordante registrado'); loadRadPath();
+});
+
+// ------------------------------------------------------------------ lote do contraste (ADR-287)
+const ZI_DESF = [['sem_reacao', 'Sem reação'], ['reacao_leve', 'Reação leve'], ['reacao_grave', 'Reação grave'], ['nao_localizado', 'Não localizado']];
+const loadContrastLots = run(async () => {
+  const pode = ['farmacia', 'admin'].includes(state.me?.papel);
+  const r = await api('GET', `/contrast-lots?dias=${$('#ziDias').value}`);
+  $('#ziRecalls').innerHTML = r.recolhimentos.length ? '<h3>Recolhimentos</h3>' + table([['Lote', (x) => `<b>${esc(x.lote ?? '—')}</b><div class="sub">${esc(x.item)}</div>`],
+    ['Motivo', (x) => `${esc(x.motivo)}<div class="sub">${esc(dataHora(x.em))} · ${esc(x.por)}</div>`],
+    ['Expostos', (x) => `${x.expostos}<div class="sub">${x.contatados} contatado(s)</div>`],
+    ['Situação', (x) => `${x.pendentes ? bdg('pendente', `${x.pendentes} a contatar`) : bdg('confirmado', 'contatos feitos')}${x.reacoes_graves ? ` ${bdg('cancelado', `${x.reacoes_graves} reação grave`)}` : ''}`],
+    ['', (x) => `<button class="small" data-zi-ver="${x.lote_id}">Pacientes</button>`]], r.recolhimentos) : '';
+  $('#ziLotes').innerHTML = r.lotes.length ? '<h3>Lotes de contraste</h3>' + table([['Lote', (l) => `<b>${esc(l.lote ?? '—')}</b><div class="sub">${esc(l.item)}${l.validade ? ` · validade ${esc(l.validade)}` : ''}</div>`],
+    ['Saldo', (l) => `${numBR(l.saldo)} ${esc(l.unidade)}`], ['Uso no período', (l) => `${l.exames} exame(s)<div class="sub">${numBR(l.usado)} ${esc(l.unidade)}</div>`],
+    ['', (l) => `<button class="small" data-zi-ver="${l.id}">Pacientes</button>${l.recolhido ? ` ${bdg('cancelado', 'recolhido')}` : pode ? ` <button class="small" data-zi-rec="${l.id}" data-lote="${esc(l.lote ?? '')}">Recolher</button>` : ''}`]], r.lotes)
+    : '<p class="muted">Nenhum lote de contraste.</p>';
+});
+const ziVer = async (id) => {
+  const r = await api('GET', `/contrast-lots/${id}/exams`);
+  $('#ziExames').innerHTML = `<h3>Pacientes que receberam o lote ${esc(r.lote.lote ?? '')}</h3>` + (r.itens.length ? table([['Exame', (i) => `${esc(i.exame)}<div class="sub">${esc(dataHora(i.inicio))}</div>`],
+    ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Quantidade', (i) => numBR(i.quantidade)],
+    ['Contato', (i) => i.contato ? bdg(i.contato.desfecho === 'reacao_grave' ? 'cancelado' : 'confirmado', i.contato.desfecho_nome) : r.recolhimento ? `<button class="small primary" data-zi-cont="${r.recolhimento.id}" data-ag="${i.agendamento_id}">Registrar</button>` : '—']], r.itens)
+    : '<p class="muted">Nenhum exame recebeu este lote.</p>');
+  $('#ziExames').dataset.lote = id;
+};
+$('#ziRefresh').onclick = () => loadContrastLots();
+$('#ziDias').onchange = () => loadContrastLots();
+document.querySelector('#tab-lotecontraste').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-zi-ver],[data-zi-rec],[data-zi-cont]'); if (!bt) return;
+  if (bt.dataset.ziVer) return ziVer(bt.dataset.ziVer);
+  if (bt.dataset.ziRec) {
+    const f = await ask('Recolher o lote', `Lote ${esc(bt.dataset.lote)}: o saldo é descartado e os pacientes expostos ficam listados para o contato.`, [{ name: 'mot', label: 'Motivo', required: true }]);
+    if (!f) return;
+    const r = await api('POST', `/contrast-lots/${bt.dataset.ziRec}/recall`, { motivo: f.mot });
+    toast(`Lote recolhido: ${r.expostos.length} paciente(s) expostos`); await loadContrastLots(); return ziVer(bt.dataset.ziRec);
+  }
+  const f = await ask('Contato do paciente exposto', '', [{ name: 'des', label: 'Desfecho', options: ZI_DESF }, { name: 'obs', label: 'Observação (obrigatória na reação grave)' }]);
+  if (!f) return;
+  await api('POST', `/contrast-lot-recalls/${bt.dataset.ziCont}/contacts`, { agendamento_id: bt.dataset.ag, desfecho: f.des, ...(f.obs ? { observacao: f.obs } : {}) });
+  toast('Contato registrado'); await loadContrastLots(); return ziVer($('#ziExames').dataset.lote);
 });
 
 // ------------------------------------------------------------------ previsão de demanda (ADR-196)

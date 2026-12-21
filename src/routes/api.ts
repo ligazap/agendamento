@@ -224,6 +224,10 @@ import * as rvp from '../services/revisaoPares.js';
 import * as drl from '../services/doseExame.js';
 import * as dsm from '../services/dosimetro.js';
 import * as hid from '../services/hidratacaoContraste.js';
+import * as prx from '../services/protocoloExame.js';
+import * as crp from '../services/correlacaoRadpat.js';
+import * as ltr from '../services/lateralidade.js';
+import * as lct from '../services/loteContraste.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -5520,6 +5524,91 @@ api.post('/report-tat-targets/:id/deactivate', allow('admin'), h(async (req, res
 api.get('/report-tat', allow(...STAFF), h(async (req, res) => {
   const q = tml.periodoSchema.parse(req.query);
   res.json(await tx(req, (db) => tml.painel(db, q)));
+}));
+
+// ── Protocolo do exame (ADR-284) ──
+api.get('/exam-protocol-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => prx.regras(db)));
+}));
+api.post('/exam-protocol-rules', allow('admin'), h(async (req, res) => {
+  const b = prx.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => prx.criarRegra(db, req.ctx, b)));
+}));
+api.post('/exam-protocol-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => prx.desativarRegra(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/protocol', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = prx.protocoloSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => prx.registrar(db, req.ctx, id, b)));
+}));
+api.get('/exam-protocols', allow(...STAFF), h(async (req, res) => {
+  const q = prx.filaSchema.parse(req.query);
+  res.json(await tx(req, (db) => prx.fila(db, req.ctx, q)));
+}));
+
+// ── Correlação radiopatológica (ADR-285) ──
+api.post('/appointments/:id/radpath', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = crp.casoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => crp.abrir(db, req.ctx, id, b)));
+}));
+api.post('/radpath-cases/:id/result', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = crp.resultadoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => crp.resultado(db, req.ctx, id, b)));
+}));
+api.get('/radpath', allow(...STAFF), h(async (req, res) => {
+  const q = crp.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => crp.painel(db, req.ctx, q)));
+}));
+
+// ── Lateralidade do exame (ADR-286) ──
+api.get('/laterality-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ltr.procedimentos(db)));
+}));
+api.post('/laterality-procedures', allow('admin'), h(async (req, res) => {
+  const b = ltr.procSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ltr.marcarProcedimento(db, req.ctx, b)));
+}));
+api.post('/laterality-procedures/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ltr.desativarProcedimento(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/laterality', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ltr.ladoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ltr.informar(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/laterality/check', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ltr.conferenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ltr.conferir(db, req.ctx, id, b)));
+}));
+api.get('/exam-lateralities', allow(...STAFF), h(async (req, res) => {
+  const q = ltr.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => ltr.painel(db, req.ctx, q)));
+}));
+
+// ── Lote do contraste (ADR-287) ──
+api.get('/contrast-lots', allow(...STAFF), h(async (req, res) => {
+  const q = lct.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => lct.painel(db, q)));
+}));
+api.get('/contrast-lots/:id/exams', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lct.exames(db, id)));
+}));
+api.post('/contrast-lots/:id/recall', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lct.recolhimentoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lct.recolher(db, req.ctx, id, b)));
+}));
+api.post('/contrast-lot-recalls/:id/contacts', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lct.contatoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lct.contato(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
