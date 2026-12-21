@@ -13700,7 +13700,7 @@ async function secaoLote27(q1: (sql: string, params?: unknown[]) => Promise<any[
   const RB = await call('admin', 'POST', `/api/v1/bleeding-risk-procedures/${BIO?.id}`, { risco_sangramento: true });
   check('risco de sangramento: recepção → 403; admin marca a biópsia', (await call('recepcao', 'POST', `/api/v1/bleeding-risk-procedures/${BIO?.id}`, { risco_sangramento: true })).status === 403
     && RB.body?.risco_sangramento === true, RB.body);
-  const DK = weekday(4, [2, 4]);   // perto: o INR vale até 7 dias antes
+  const DK = weekday(2, [2, 4]);   // perto: o INR vale até 7 dias antes (no máximo 6 dias à frente)
   const [K1, K2, K3] = await Promise.all([6242, 6243, 6244].map((i) => pac(i)));
   const MK1 = await marca('40809030-BIO', DK, K1.id), MK2 = await marca('40809030-BIO', DK, K2.id), MK3 = await marca('40809030-BIO', DK, K3.id);
   check('biópsia marcada com o aviso; check-in sem o registro → 422', MK1.status === 201 && MK2.status === 201 && MK3.status === 201
@@ -14739,7 +14739,11 @@ async function secaoLote33(q1: (sql: string, params?: unknown[]) => Promise<any[
   const MG = await marcarG();
   check('paciente marcado; de novo → 409', MG.status === 201 && cod(await marcarG()) === 'SENSOR_EXISTENTE', MG.body);
   const DG = weekday(340, [4]);
-  const [GR, GT, GU] = [await marca('41101227-RM', DG, G1.id), await marca('41001095-TC', weekday(341, [5]), G1.id), await marca('40901122-US', DG, G1.id)];
+  const ctr = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'CTR-IOD100')?.id;
+  await call('farmacia', 'POST', `/api/v1/inventory/${ctr}/entries`, { quantidade: 40, lote: 'IOD-SENSOR', validade: weekday(450) });   // contraste válido na TC daqui a ~11 meses (o lote semente vence antes)
+  const GR = await marca('41101227-RM', DG, G1.id);
+  const GT = await marca('41001095-TC', weekday(341, [5]), G1.id);
+  const GU = await marca('40901122-US', DG, G1.id);
   check('ressonância e tomografia com o aviso; ultrassom sem', GR.status === 201 && GT.status === 201 && GU.status === 201
     && txt(GR).includes('Dispositivo de glicose (sensor de glicose e bomba de insulina): retire antes do exame') && txt(GT).includes('Dispositivo de glicose') && !txt(GU).includes('Dispositivo de glicose'),
     { GR: GR.body?.financeiro?.avisos ?? GR.body?.erro, GT: GT.codigo, GU: GU.codigo });
