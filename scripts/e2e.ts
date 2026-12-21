@@ -8279,6 +8279,7 @@ async function main() {
     await secaoLote34(q1);
     await secaoLote35(q1);
     await secaoLote36(q1);
+    await secaoLote37(q1);
   }
 
 
@@ -15235,4 +15236,160 @@ async function secaoLote36(q1: (sql: string, params?: unknown[]) => Promise<any[
     'contrast_supervision_setting:criacao', 'contrast_supervision_setting:desativacao', 'radiologist_shift:criacao', 'radiologist_shift:cancelamento',
     'exam_interruption:registro', 'exam_interruption:remarcacao', 'exam_interruption:dispensa', 'retake_setting:criacao', 'retake_setting:desativacao',
     'image_retake:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote37(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number, nasc?: string) => {
+    const np = newPatient(i);
+    const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...np, nome: `Paciente Lote37 ${i}`, ...(nasc ? { data_nascimento: nasc } : {}) })).body?.id as string;
+    return { id, telefone: np.telefone };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marcaTok = async (tok: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: tok, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, codigo: r.body?.erro?.codigo as string | undefined, body: r.body };
+  };
+  const marca = async (codigo: string, dia: string, pid: string) => marcaTok((await busca(codigo, dia, pid))[0]?.slot_token, pid);
+  const hora = (x: any) => String(x.inicio_local).slice(-5);
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const realiza = async (codigo: string, dia: string, pid: string) => {
+    const m = await marca(codigo, dia, pid);
+    await st(m.id, 'em_atendimento');
+    const r = await st(m.id, 'realizado');
+    return { ...m, realizado: r.body?.status === 'realizado', erro: r.body?.erro };
+  };
+  const [ANA, BRUNO, CARLA, DIEGO] = ['001', '002', '003', '004'].map((n) => `30000000-0000-4000-8000-000000000${n}`);
+
+  // ---------------------------------------------------------------- laudo urgente (ADR-272)
+  section('98zzzzzzzzzzb. Laudo urgente: prazo em horas pelo motivo, primeiro na fila de laudos, painel e cancelamento');
+  const [U1, U2] = [await pac(6840), await pac(6841)];
+  todos.push(U1, U2);
+  const MU1 = await marca('40901122-US', weekday(395, [1]), U1.id);
+  const urg = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/report-urgency`, b);
+  const semObs = await urg(MU1.id, { motivo: 'outro' });
+  const UR1 = await urg(MU1.id, { motivo: 'pronto_atendimento' });
+  check('outro sem observação → 400; pronto atendimento: 4 h do fim do exame; de novo → 409', semObs.status === 400 && UR1.status === 201 && UR1.body?.horas === 4
+    && cod(await urg(MU1.id, { motivo: 'internado' })) === 'URGENCIA_EXISTENTE', UR1.body);
+  await st(MU1.id, 'em_atendimento');
+  await st(MU1.id, 'realizado');
+  const LA = await call('recepcao', 'GET', '/api/v1/reports?situacao=abertos');
+  const pos = (LA.body?.laudos ?? []).findIndex((l: any) => l.agendamento_id === MU1.id);
+  const PU = await call('recepcao', 'GET', '/api/v1/report-urgencies');
+  const itU = PU.body?.itens?.find((i: any) => i.id === UR1.body?.id);
+  check('na fila de laudos vem entre os urgentes do topo, com o prazo; no painel, pendente', pos >= 0 && LA.body.laudos.slice(0, pos + 1).every((l: any) => l.urgencia)
+    && LA.body.laudos[pos].urgencia.horas === 4 && itU?.situacao === 'pendente' && itU.motivo === 'pronto_atendimento' && PU.body.resumo.abertos >= 1, { pos, itU });
+  const LB = await call('recepcao', 'POST', `/api/v1/reports/${MU1.id}/release`, {});
+  const PU2 = await call('recepcao', 'GET', '/api/v1/report-urgencies');
+  const itU2 = PU2.body?.itens?.find((i: any) => i.id === UR1.body?.id);
+  check('liberado: no painel dos 7 dias, dentro do prazo; marcar depois de liberado → 409', LB.status === 200 && !!itU2?.liberado_em && itU2.no_prazo === true
+    && cod(await urg(MU1.id, { motivo: 'internado' })) === 'LAUDO_JA_LIBERADO', { LB: LB.body?.erro, itU2 });
+  const MU2 = await marca('40901122-US', weekday(396, [2]), U2.id);
+  const UR2 = await urg(MU2.id, { motivo: 'outro', observacao: 'Pedido do cirurgião', horas: 12 });
+  const CU = await call('recepcao', 'POST', `/api/v1/report-urgencies/${UR2.body?.id}/cancel`, { motivo: 'Cirurgia adiada' });
+  check('outro com observação e 12 h; cancelada com o motivo; urgência de novo depois de cancelar', UR2.body?.horas === 12 && CU.body?.ativa === false
+    && (await urg(MU2.id, { motivo: 'suspeita_grave' })).status === 201, { UR2: UR2.body, CU: CU.body });
+  const travaU = await tentarAlterar([`UPDATE report_urgencies SET deadline_hours = 72 WHERE id = '${UR1.body?.id}'`]);
+  check('o banco trava a urgência', travaU.every((x) => /só pode ser cancelado/.test(x)), travaU);
+
+  // ---------------------------------------------------------------- distribuição de laudos (ADR-273)
+  section('98zzzzzzzzzzc. Distribuição de laudos: competência por modalidade, menor carga, reatribuição e início pelo atribuído');
+  const comp = (k: Parameters<typeof call>[0], prof: string, mod = 'ultrassom') => call(k, 'POST', '/api/v1/radiologist-competencies', { profissional_id: prof, modalidade: mod });
+  const CB = await comp('admin', BRUNO);
+  const CC = await comp('admin', CARLA);
+  check('recepção não cadastra (403); Bruno e Carla laudam ultrassom; de novo → 409', (await comp('recepcao', DIEGO)).status === 403 && CB.status === 201 && CC.status === 201
+    && cod(await comp('admin', BRUNO)) === 'COMPETENCIA_EXISTENTE', CB.body);
+  const [D1, D2] = [await pac(6842), await pac(6843)];
+  todos.push(D1, D2);
+  const RD1 = await realiza('40901122-US', weekday(397, [3]), D1.id);
+  const RD2 = await realiza('40901122-US', weekday(398, [4]), D2.id);
+  const DS = await call('recepcao', 'POST', '/api/v1/report-assignments/distribute', {});
+  const at1 = DS.body?.atribuidos?.find((x: any) => x.agendamento_id === RD1.id)?.profissional_id;
+  const PD = await call('recepcao', 'GET', '/api/v1/report-assignments');
+  const carga = (id: string) => { const r = PD.body?.radiologistas?.find((x: any) => x.id === id); return r ? r.pendentes + r.em_laudo : -1; };
+  check('realizados; distribuídos para quem lauda ultrassom, com a carga equilibrada (diferença até 1)', RD1.realizado && RD2.realizado && [BRUNO, CARLA].includes(at1)
+    && Math.abs(carga(BRUNO) - carga(CARLA)) <= 1 && !PD.body?.sem_atribuicao?.some((s: any) => s.modalidade === 'ultrassom'), { RD1: RD1.erro, at1, rads: PD.body?.radiologistas });
+  const outro = at1 === BRUNO ? CARLA : BRUNO;
+  const atr = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/reports/${RD1.id}/assign`, b);
+  const semComp = await atr({ profissional_id: DIEGO });
+  const semMot = await atr({ profissional_id: outro });
+  const RA = await atr({ profissional_id: outro, motivo: 'Férias do radiologista' });
+  check('sem competência → 422; reatribuir sem motivo → 422; com motivo → 201', cod(semComp) === 'SEM_COMPETENCIA' && cod(semMot) === 'MOTIVO_OBRIGATORIO'
+    && RA.status === 201 && RA.body?.anterior === at1, { semComp: semComp.body, RA: RA.body });
+  const iniOutro = await call('recepcao', 'POST', `/api/v1/reports/${RD1.id}/start`, { profissional_id: at1 });
+  const INI = await call('recepcao', 'POST', `/api/v1/reports/${RD1.id}/start`, {});
+  check('iniciar por outro médico → 409; sem médico: o laudo começa pelo atribuído', cod(iniOutro) === 'LAUDO_ATRIBUIDO_A_OUTRO' && INI.body?.laudador?.id === outro
+    && INI.body?.atribuido_a?.id === outro, { iniOutro: iniOutro.body, INI: INI.body?.laudador ?? INI.body?.erro });
+  const travaD = await tentarAlterar([`UPDATE report_assignments SET professional_id = '${DIEGO}' WHERE appointment_id = '${RD1.id}'`,
+    `UPDATE radiologist_competencies SET modality = 'tomografia' WHERE id = '${CB.body?.id}'`]);
+  check('o banco trava a atribuição e a competência', /não muda/.test(travaD[0]) && /só pode ser desativada/.test(travaD[1]), travaD);
+  for (const c of [CB, CC]) await call('admin', 'POST', `/api/v1/radiologist-competencies/${c.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- jejum da criança (ADR-274)
+  section('98zzzzzzzzzzd. Jejum da criança: exame em jejum cedo abaixo da idade, na busca e na marcação');
+  const cfg = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', '/api/v1/pediatric-fasting-settings', { idade_maxima: 12, hora_limite: '09:00', ...b });
+  const tarde = await cfg('admin', { hora_limite: '15:00' });
+  const CJ = await cfg('admin');
+  check('recepção não configura (403); 15:00 → 400; abaixo de 12 anos até 09:00; de novo → 409', (await cfg('recepcao')).status === 403 && tarde.status === 400 && CJ.status === 201
+    && cod(await cfg('admin')) === 'CONFIGURACAO_EXISTENTE', CJ.body);
+  const nasc = `${Number(today().slice(0, 4)) - 6}-03-10`;
+  const [K1, A1] = [await pac(6844, nasc), await pac(6845)];
+  todos.push(K1, A1);
+  const DJ = weekday(399, [5]);
+  const [bk, ba] = [await busca('40901122-US', DJ, K1.id), await busca('40901122-US', DJ, A1.id)];
+  const tok10 = ba.find((x) => hora(x) >= '10:00')?.slot_token;
+  const fora = await marcaTok(tok10, K1.id);
+  const MK = await marcaTok(bk[0]?.slot_token, K1.id);
+  const PJ = await call('recepcao', 'GET', '/api/v1/pediatric-fasting');
+  check('a busca da criança só até 09:00 (a do adulto passa); 10h → 422; marcada cedo com o aviso; painel', bk.length > 0 && bk.every((x) => hora(x) <= '09:00')
+    && ba.some((x) => hora(x) > '09:00') && fora.codigo === 'JEJUM_CRIANCA_HORARIO' && MK.status === 201 && /Jejum da criança \([67] ano\(s\)\)/.test(txt(MK))
+    && PJ.body?.configuracao?.idade_maxima === 12, { k: bk.map(hora), fora: fora.body, MK: MK.body?.financeiro?.avisos ?? MK.body?.erro });
+  const travaJ = await tentarAlterar([`UPDATE pediatric_fasting_settings SET latest_start = '13:00' WHERE id = '${CJ.body?.id}'`]);
+  check('o banco trava a configuração', travaJ.every((x) => /só pode ser desativada/.test(x)), travaJ);
+  await call('admin', 'POST', `/api/v1/pediatric-fasting-settings/${CJ.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- validade do pedido médico (ADR-275)
+  section('98zzzzzzzzzze. Validade do pedido médico: geral ou por convênio, registro do pedido e trava no check-in');
+  const regra = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/request-validity-settings', b);
+  const conv = (await q1(`SELECT id FROM insurers WHERE tenant_id = '10000000-0000-4000-8000-000000000001' AND active ORDER BY name LIMIT 1`))[0]?.id;
+  const VG = await regra('admin', { dias: 30 });
+  const VC = await regra('admin', { convenio_id: conv, dias: 60 });
+  check('recepção não cria (403); geral 30 dias e do convênio 60; de novo → 409', (await regra('recepcao', { dias: 30 })).status === 403 && VG.status === 201 && VC.status === 201
+    && cod(await regra('admin', { dias: 45 })) === 'REGRA_EXISTENTE' && cod(await regra('admin', { convenio_id: conv, dias: 90 })) === 'REGRA_EXISTENTE', { VG: VG.body, VC: VC.body });
+  const [V1, V2] = [await pac(6846), await pac(6847)];
+  todos.push(V1, V2);
+  const MV1 = await marca('40901122-US', weekday(400, [1]), V1.id);
+  const pedido = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${id}/medical-request`, { medico: 'Dr. Paulo Reis', ...b });
+  const ciSem = await st(MV1.id, 'em_atendimento');
+  const fut = await pedido(MV1.id, { emitido_em: weekday(3) });
+  const PV1 = await pedido(MV1.id, { emitido_em: today() });
+  const ciVenc = await st(MV1.id, 'em_atendimento');
+  check('aviso na marcação; check-in sem pedido → 422; emissão futura → 422; pedido de hoje vencido no dia do exame → 422', MV1.status === 201 && txt(MV1).includes('Pedido médico: vale 30 dias')
+    && cod(ciSem) === 'PEDIDO_NAO_REGISTRADO' && cod(fut) === 'DATA_FUTURA' && PV1.body?.situacao === 'vencido' && cod(ciVenc) === 'PEDIDO_VENCIDO',
+    { MV1: MV1.body?.financeiro?.avisos ?? MV1.body?.erro, PV1: PV1.body, ciVenc: ciVenc.body });
+  let MV2: any = null, DV = '';
+  for (let n = 21; n < 45 && !(MV2?.status === 201); n++) { DV = weekday(n); MV2 = await marca('40901122-US', DV, V2.id); }
+  const PV2 = await pedido(MV2.id, { emitido_em: today() });
+  const PP = await call('recepcao', 'GET', `/api/v1/medical-requests?data=${DV}`);
+  const ciOk = await st(MV2.id, 'em_atendimento');
+  check('exame em até 30 dias: pedido válido, painel do dia e check-in liberado', PV2.body?.situacao === 'valido'
+    && PP.body?.itens?.find((i: any) => i.id === MV2.id)?.pedido?.medico === 'Dr. Paulo Reis' && ciOk.body?.status === 'em_atendimento', { PV2: PV2.body, ciOk: ciOk.body?.erro });
+  const travaV = await tentarAlterar([`UPDATE appointment_requests SET issued_on = '2020-01-01' WHERE id = '${PV1.body?.id}'`,
+    `UPDATE request_validity_settings SET validity_days = 365 WHERE id = '${VG.body?.id}'`]);
+  check('o banco trava o pedido e a validade', /não muda/.test(travaV[0]) && /só pode ser desativada/.test(travaV[1]), travaV);
+  for (const v of [VG, VC]) await call('admin', 'POST', `/api/v1/request-validity-settings/${v.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 37' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('report_urgency','radiologist_competency','report_assignment',
+    'pediatric_fasting_setting','request_validity_setting','appointment_request')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['report_urgencies', 'radiologist_competencies', 'report_assignments', 'pediatric_fasting_settings', 'request_validity_settings', 'appointment_requests']);
+  check('auditoria (urgência, distribuição, jejum da criança, pedido) e isolamento (RLS)', ['report_urgency:criacao', 'report_urgency:cancelamento',
+    'radiologist_competency:criacao', 'radiologist_competency:desativacao', 'report_assignment:distribuicao', 'report_assignment:reatribuicao',
+    'pediatric_fasting_setting:criacao', 'pediatric_fasting_setting:desativacao', 'request_validity_setting:criacao', 'request_validity_setting:desativacao',
+    'appointment_request:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

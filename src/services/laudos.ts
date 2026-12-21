@@ -14,6 +14,8 @@ import * as duplaLeitura from './duplaLeitura.js';
 import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
 import { abrir as abrirConsultaResultado } from './consultaResultado.js';
+import { URGENCIA } from './laudoUrgente.js';
+import { ATRIBUIDO, laudadorNoInicio } from './distribuicaoLaudos.js';
 
 /** Prazo padrão em dias úteis após o exame; o hospital ajusta em tenants.settings.report_sla_days. */
 export const PRAZO_PADRAO: Record<string, number> = {
@@ -64,7 +66,8 @@ const SELECT = `
          sol.name AS solicitante,
          r.id AS report_id, coalesce(r.status, 'pendente') AS situacao, r.started_at, r.released_at, r.released_by,
          r.critical, r.critical_notified_to, r.critical_notified_at, r.delivered_at, r.delivery_channel, r.delivered_to, r.notes,
-         lau.id AS laudador_id, lau.name AS laudador
+         lau.id AS laudador_id, lau.name AS laudador,
+         ${URGENCIA('a.id')} AS urgencia, ${ATRIBUIDO('a.id')} AS atribuido
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms rm ON rm.id = a.room_id
     LEFT JOIN professionals sol ON sol.id = a.professional_id
@@ -88,6 +91,9 @@ function visao(x: any, ctx: Ctx, hoje: string) {
     achado_critico: x.critical ? { comunicado_a: x.critical_notified_to, em: fmtLocal(x.critical_notified_at, ctx.timezone) } : null,
     entrega: x.delivered_at ? { em: fmtLocal(x.delivered_at, ctx.timezone), canal: x.delivery_channel, retirado_por: x.delivered_to } : null,
     observacao: x.notes,
+    urgencia: x.urgencia ? { id: x.urgencia.id, motivo: x.urgencia.motivo, horas: x.urgencia.horas, prazo_em: x.urgencia.prazo_em,
+      atrasado: aberto ? Date.now() > Date.parse(x.urgencia.prazo_em) : !!x.released_at && Date.parse(x.released_at) > Date.parse(x.urgencia.prazo_em) } : null,   // ADR-272
+    atribuido_a: x.atribuido ?? null,   // ADR-273
   };
 }
 
@@ -109,7 +115,8 @@ export async function listarLaudos(db: Db, ctx: Ctx, q: z.infer<typeof listaLaud
      ORDER BY a.start_at LIMIT 500`, [ctx.timezone, de, ate, q.modalidade ?? null]);
   let laudos = rows.map((x: any) => visao(x, ctx, hoje));
   if (q.situacao === 'atrasados') laudos = laudos.filter((l) => l.atrasado);
-  if (abertos) laudos.sort((a, b) => a.prazo.localeCompare(b.prazo) || a.exame.inicio_local.localeCompare(b.exame.inicio_local));
+  if (abertos) laudos.sort((a, b) => Number(!!b.urgencia) - Number(!!a.urgencia)
+    || (a.urgencia && b.urgencia ? String(a.urgencia.prazo_em).localeCompare(String(b.urgencia.prazo_em)) : 0) || a.prazo.localeCompare(b.prazo) || a.exame.inicio_local.localeCompare(b.exame.inicio_local));
   const resumo = { pendentes: 0, em_laudo: 0, atrasados: 0 };
   if (abertos) {
     const { rows: all } = await db.query(`${SELECT} AND a.status = 'realizado' AND coalesce(r.status, 'pendente') IN ('pendente','em_laudo')
@@ -148,7 +155,7 @@ export async function iniciarLaudo(db: Db, ctx: Ctx, appointmentId: string, b: z
   await db.query(`SELECT 1 FROM appointments WHERE id = $1 FOR UPDATE`, [appointmentId]);
   const x = await carregar(db, ctx, appointmentId);
   if (x.situacao !== 'pendente') throw new AppError(409, 'LAUDO_JA_INICIADO', `O laudo já está ${x.situacao.replace('_', ' ')}`);
-  const prof = await laudador(db, b.profissional_id);
+  const prof = await laudador(db, await laudadorNoInicio(db, appointmentId, b.profissional_id));   // ADR-273
   await db.query(`INSERT INTO exam_reports (tenant_id, appointment_id, status, reporting_professional_id, started_at, created_by)
                   VALUES ($1,$2,'em_laudo',$3,now(),$4)`, [ctx.tenantId, appointmentId, prof, ator(ctx)]);
   await audit(db, ctx, { entity: 'exam_report', entityId: appointmentId, action: 'inicio_laudo', oldStatus: 'pendente', newStatus: 'em_laudo' });
