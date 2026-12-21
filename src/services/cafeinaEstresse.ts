@@ -54,7 +54,7 @@ export async function conferir(db: Db, ctx: Ctx, appointmentId: string, b: z.inf
   const { rows: [k] } = await db.query(
     `WITH u AS (SELECT CASE WHEN $3::text IS NULL THEN NULL ELSE ($3::timestamp AT TIME ZONE $5) END AS t)
      INSERT INTO caffeine_checks (tenant_id, appointment_id, last_intake_at, required_hours, released, recorded_by)
-     SELECT $1, $2, u.t, $4, (u.t IS NULL OR now() - u.t >= make_interval(hours => $4)), $6 FROM u
+     SELECT $1, $2, u.t, $4::int, (u.t IS NULL OR now() - u.t >= make_interval(hours => $4::int)), $6 FROM u
       WHERE u.t IS NULL OR u.t <= now()
      RETURNING id, last_intake_at, released, (now() - last_intake_at) AS desde`,
     [ctx.tenantId, appointmentId, ultima, a.horas, ctx.timezone, ator(ctx)]);
