@@ -40,13 +40,14 @@ export async function abrir(db: Db, ctx: Ctx, appointmentId: string, b: z.infer<
 
 export async function resultado(db: Db, ctx: Ctx, caseId: string, b: z.infer<typeof resultadoSchema>) {
   const { rows: [c] } = await db.query(
-    `SELECT c.id, c.category, (a.start_at AT TIME ZONE $2)::date::text AS dia FROM radpath_cases c JOIN appointments a ON a.id = c.appointment_id WHERE c.id = $1 FOR UPDATE OF c`,
+    `SELECT c.id, c.category, least((a.start_at AT TIME ZONE $2)::date, (c.recorded_at AT TIME ZONE $2)::date)::text AS dia
+       FROM radpath_cases c JOIN appointments a ON a.id = c.appointment_id WHERE c.id = $1 FOR UPDATE OF c`,
     [caseId, ctx.timezone]);
   if (!c) throw notFound('Caso');
   const { rows: [dup] } = await db.query(`SELECT id FROM radpath_results WHERE case_id = $1`, [caseId]);
   if (dup) throw new AppError(409, 'RESULTADO_EXISTENTE', 'Este caso já tem o resultado', { id: dup.id });
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
-  if (b.data_biopsia > hoje || b.data_biopsia < c.dia) throw new AppError(422, 'DATA_INVALIDA', `A biópsia é entre o exame (${c.dia}) e hoje`);
+  if (b.data_biopsia > hoje || b.data_biopsia < c.dia) throw new AppError(422, 'DATA_INVALIDA', `A data da biópsia vai de ${c.dia} (o exame ou a abertura do caso) até hoje`);
   const ok = concorda(c.category, b.resultado);
   if (!ok && !b.observacao) throw new AppError(422, 'CONDUTA_OBRIGATORIA', 'Resultado discordante: informe a conduta (repetir a biópsia, cirurgia) na observação');
   const { rows: [r] } = await db.query(

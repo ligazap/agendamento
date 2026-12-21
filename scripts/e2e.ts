@@ -8282,6 +8282,7 @@ async function main() {
     await secaoLote37(q1);
     await secaoLote38(q1);
     await secaoLote39(q1);
+    await secaoLote40(q1);
   }
 
 
@@ -15675,4 +15676,163 @@ async function secaoLote39(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (dose, dosímetro, hidratação, tempo de laudo) e isolamento (RLS)', ['dose_reference_level:criacao', 'dose_reference_level:desativacao', 'exam_dose:registro',
     'dosimetry_setting:criacao', 'dosimetry_setting:desativacao', 'dosimeter_reading:registro', 'contrast_hydration_setting:criacao', 'contrast_hydration_setting:desativacao',
     'contrast_hydration:registro', 'report_tat_target:criacao', 'report_tat_target:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote40(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote40 ${i}` })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const ANA = '30000000-0000-4000-8000-000000000001';
+  const MAMO_ID = '70000000-0000-4000-8000-000000000014';
+  // contraste: um lote que vence antes dos outros, para a baixa (FEFO) sair dele
+  const ctr = (await call('farmacia', 'GET', '/api/v1/inventory')).body?.itens?.find((i: any) => i.codigo === 'CTR-IOD100')?.id;
+  const ENT = await call('farmacia', 'POST', `/api/v1/inventory/${ctr}/entries`, { quantidade: 2, lote: 'IOD-LOTE40', validade: weekday(35) });
+  const LOTE = ENT.body?.lote_id as string;
+
+  // ---------------------------------------------------------------- protocolo do exame (ADR-284)
+  section('98zzzzzzzzzzn. Protocolo do exame: regra por modalidade, fila a protocolar, check-in bloqueado sem o protocolo');
+  const regra = (k: Parameters<typeof call>[0], m: string) => call(k, 'POST', '/api/v1/exam-protocol-rules', { modalidade: m });
+  const RG = await regra('admin', 'tomografia');
+  check('recepção não cria (403); "outros" → 400; tomografia; de novo → 409', (await regra('recepcao', 'tomografia')).status === 403 && (await regra('admin', 'outros')).status === 400
+    && RG.status === 201 && cod(await regra('admin', 'tomografia')) === 'REGRA_EXISTENTE', RG.body);
+  const P1 = await pac(6870);
+  todos.push(P1);
+  let MT: any = null;
+  for (let n = 3; n < 16 && !(MT?.status === 201); n++) MT = await marca('41001095-TC', weekday(n), P1.id);
+  const MU = await marca('40901122-US', weekday(406, [1]), P1.id);
+  const F1 = await call('recepcao', 'GET', '/api/v1/exam-protocols?dias=30');
+  const ciSem = await st(MT.id, 'em_atendimento');
+  const prot = (ap: string, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/protocol`, { contraste: 'sem_e_com', protocolo: 'Tórax e abdome: fase sem, arterial e portal', radiologista_id: ANA, ...b });
+  const semRad = await prot(MT.id, { radiologista_id: crypto.randomUUID() });
+  const doUs = await prot(MU.id);
+  const PR1 = await prot(MT.id, { contraste: 'com' });
+  const PR2 = await prot(MT.id, { observacao: 'Acrescentar fase tardia' });
+  const F2 = await call('recepcao', 'GET', '/api/v1/exam-protocols?dias=30');
+  const it2 = F2.body?.itens?.find((i: any) => i.id === MT.id);
+  check('aviso na marcação; fila a protocolar; check-in → 422; radiologista inexistente → 404; ultrassom → 422; protocolado e revisto (vale o último)', MT.status === 201
+    && txt(MT).includes('Protocolo do exame') && !txt(MU).includes('Protocolo do exame') && F1.body?.itens?.find((i: any) => i.id === MT.id)?.pendente === true
+    && cod(ciSem) === 'PROTOCOLO_PENDENTE' && semRad.status === 404 && cod(doUs) === 'MODALIDADE_SEM_PROTOCOLO' && PR1.status === 201 && PR2.status === 201
+    && it2?.pendente === false && it2.protocolo.contraste === 'sem_e_com' && it2.protocolo.observacao === 'Acrescentar fase tardia' && it2.protocolo.radiologista === F2.body?.itens?.find((i: any) => i.id === MT.id)?.protocolo?.radiologista,
+    { MT: MT.body?.financeiro?.avisos ?? MT.body?.erro, ciSem: ciSem.body, doUs: doUs.body, it2 });
+  const ciOk = await st(MT.id, 'em_atendimento');
+  const rev = await prot(MT.id);
+  check('check-in liberado; em atendimento não protocola mais (409)', ciOk.body?.status === 'em_atendimento' && cod(rev) === 'AGENDAMENTO_INVALIDO', { ciOk: ciOk.body?.erro, rev: rev.body });
+  const travaP = await tentarAlterar([`UPDATE exam_protocols SET protocol = 'outro' WHERE id = '${PR1.body?.id}'`, `UPDATE exam_protocol_rules SET modality = 'ressonancia' WHERE id = '${RG.body?.id}'`]);
+  check('o banco trava o protocolo e a regra', /não muda/.test(travaP[0]) && /só pode ser desativada/.test(travaP[1]), travaP);
+  await call('admin', 'POST', `/api/v1/exam-protocol-rules/${RG.body?.id}/deactivate`, {});
+  const rl = await st(MT.id, 'realizado');
+
+  // ---------------------------------------------------------------- lateralidade do exame (ADR-286)
+  section('98zzzzzzzzzzo. Lateralidade do exame: lado informado, conferência (time-out), divergência e correção');
+  const proc = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/laterality-procedures', { procedimento_id: MAMO_ID });
+  const LP = await proc('admin');
+  check('recepção não marca (403); mamografia exige o lado; de novo → 409', (await proc('recepcao')).status === 403 && LP.status === 201 && cod(await proc('admin')) === 'REGRA_EXISTENTE', LP.body);
+  const DM = weekday(407, [2]);
+  const P2 = await pac(6871);   // outro paciente: a TC realizada deixou P1 com a conta particular em aberto
+  todos.push(P2);
+  const MM = await marca('40808041-MAMO', DM, P2.id);
+  const lado = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/laterality`, b);
+  const conf = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/laterality/check`, b);
+  const c0 = await st(MM.id, 'em_atendimento');
+  const naoExige = await lado(MU.id, { lado: 'direita' });
+  const L1 = await lado(MM.id, { lado: 'esquerda' });
+  const semMot = await lado(MM.id, { lado: 'direita' });
+  const c1 = await st(MM.id, 'em_atendimento');
+  const semObs = await conf(MM.id, { lado_conferido: 'direita' });
+  const K1 = await conf(MM.id, { lado_conferido: 'direita', observacao: 'Pedido médico indica mama direita' });
+  const c2 = await st(MM.id, 'em_atendimento');
+  check('aviso na marcação; sem lado → 422; procedimento sem a regra → 422; informado; correção sem motivo → 422; não conferido → 422; divergente sem observação → 422; divergência → 422 no check-in',
+    MM.status === 201 && txt(MM).includes('Lateralidade') && cod(c0) === 'LATERALIDADE_PENDENTE' && cod(naoExige) === 'SEM_LATERALIDADE' && L1.status === 201
+    && cod(semMot) === 'MOTIVO_OBRIGATORIO' && cod(c1) === 'LATERALIDADE_NAO_CONFERIDA' && cod(semObs) === 'OBSERVACAO_OBRIGATORIA' && K1.body?.confere === false
+    && cod(c2) === 'LADO_DIVERGENTE', { MM: MM.body?.financeiro?.avisos ?? MM.body?.erro, c0: c0.body, c2: c2.body });
+  const L2 = await lado(MM.id, { lado: 'direita', motivo: 'Conferido com o pedido: mama direita' });
+  const mesmo = await lado(MM.id, { lado: 'direita', motivo: 'De novo o mesmo lado' });
+  const c3 = await st(MM.id, 'em_atendimento');
+  const K2 = await conf(MM.id, { lado_conferido: 'direita' });
+  const PL = await call('recepcao', 'GET', `/api/v1/exam-lateralities?data=${DM}`);
+  const c4 = await st(MM.id, 'em_atendimento');
+  const ip = PL.body?.itens?.find((i: any) => i.id === MM.id);
+  check('corrigido com o motivo; mesmo lado → 409; a correção pede nova conferência; conferido; painel do dia e a divergência; check-in liberado', L2.body?.correcao === true
+    && cod(mesmo) === 'MESMO_LADO' && cod(c3) === 'LATERALIDADE_NAO_CONFERIDA' && K2.body?.confere === true && ip?.situacao === 'conferido' && ip.lado.lado === 'direita'
+    && PL.body.divergencias.some((d: any) => d.agendamento_id === MM.id && d.informado === 'esquerda' && d.conferido === 'direita') && c4.body?.status === 'em_atendimento',
+    { L2: L2.body, ip, c4: c4.body?.erro });
+  const travaL = await tentarAlterar([`UPDATE exam_lateralities SET side = 'bilateral' WHERE id = '${L1.body?.id}'`, `UPDATE exam_laterality_checks SET matches = true WHERE id = '${K1.body?.id}'`]);
+  check('o banco trava o lado e a conferência', travaL.every((x) => /não muda/.test(x)), travaL);
+  await call('admin', 'POST', `/api/v1/laterality-procedures/${LP.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- correlação radiopatológica (ADR-285)
+  section('98zzzzzzzzzzp. Correlação radiopatológica: BI-RADS 4/5 até o resultado da biópsia, concordância e VPP');
+  await st(MM.id, 'realizado');
+  const caso = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/radpath`, b);
+  const semLaudo = await caso(MM.id, { categoria: 'birads_5' });
+  await call('recepcao', 'POST', `/api/v1/reports/${MM.id}/start`, { profissional_id: ANA });
+  const emLaudo = await caso(MM.id, { categoria: 'birads_5' });
+  await call('recepcao', 'POST', `/api/v1/reports/${MM.id}/release`, {});
+  await call('recepcao', 'POST', `/api/v1/reports/${MT.id}/start`, { profissional_id: ANA });
+  await call('recepcao', 'POST', `/api/v1/reports/${MT.id}/release`, {});
+  const b3 = await caso(MM.id, { categoria: 'birads_3' });
+  const C5 = await caso(MM.id, { categoria: 'birads_5', observacao: 'Nódulo espiculado' });
+  const C4 = await caso(MT.id, { categoria: 'birads_4' });
+  check('sem laudo → 404; laudo em andamento → 422; BI-RADS 3 → 400; casos abertos; de novo → 409', semLaudo.status === 404 && cod(emLaudo) === 'LAUDO_NAO_LIBERADO' && b3.status === 400
+    && C5.status === 201 && C4.status === 201 && cod(await caso(MM.id, { categoria: 'birads_4' })) === 'CASO_EXISTENTE', { emLaudo: emLaudo.body, C5: C5.body });
+  const res = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/radpath-cases/${id}/result`, { data_biopsia: today(), ...b });
+  const fut = await res(C5.body?.id, { data_biopsia: weekday(3), resultado: 'maligno' });
+  const semConduta = await res(C5.body?.id, { resultado: 'benigno' });
+  const R5 = await res(C5.body?.id, { resultado: 'benigno', observacao: 'Discordante: repetir a biópsia a vácuo' });
+  const R4 = await res(C4.body?.id, { resultado: 'maligno' });
+  const PR = await call('recepcao', 'GET', '/api/v1/radpath?dias=365');
+  const ana = PR.body?.radiologistas?.find((g: any) => g.radiologista?.id === ANA);
+  check('biópsia no futuro → 422; BI-RADS 5 benigno sem conduta → 422; discordante com a conduta; BI-RADS 4 maligno concordante; de novo → 409; painel: VPP 50% e o discordante',
+    cod(fut) === 'DATA_INVALIDA' && cod(semConduta) === 'CONDUTA_OBRIGATORIA' && R5.body?.concordante === false && R4.body?.concordante === true
+    && cod(await res(C4.body?.id, { resultado: 'benigno' })) === 'RESULTADO_EXISTENTE' && ana?.casos === 2 && ana.positivos === 1 && ana.vpp === 50 && ana.discordantes === 1
+    && PR.body.discordantes.some((d: any) => d.id === C5.body?.id), { R5: R5.body, ana, res: PR.body?.resumo });
+  const travaR = await tentarAlterar([`UPDATE radpath_cases SET category = 'birads_4' WHERE id = '${C5.body?.id}'`, `UPDATE radpath_results SET result = 'maligno' WHERE id = '${R5.body?.id}'`]);
+  check('o banco trava o caso e o resultado', travaR.every((x) => /não muda/.test(x)), travaR);
+
+  // ---------------------------------------------------------------- lote do contraste (ADR-287)
+  section('98zzzzzzzzzzq. Lote do contraste: pacientes que receberam o lote, recolhimento e contato dos expostos');
+  const PLc = await call('recepcao', 'GET', '/api/v1/contrast-lots?dias=30');
+  const lt = PLc.body?.lotes?.find((l: any) => l.id === LOTE);
+  const EX = await call('recepcao', 'GET', `/api/v1/contrast-lots/${LOTE}/exams`);
+  const outro = (await q1(`SELECT l.id FROM inventory_lots l JOIN inventory_items i ON i.id = l.inventory_item_id WHERE i.category <> 'contraste' AND l.tenant_id = '10000000-0000-4000-8000-000000000001' LIMIT 1`))[0]?.id;
+  check('exame realizado: a baixa saiu do lote; o lote lista o paciente; lote que não é contraste → 422', rl.body?.status === 'realizado' && lt?.exames === 1 && lt.saldo === 1
+    && EX.body?.itens?.some((i: any) => i.agendamento_id === MT.id && i.paciente.prontuario === P1.prontuario) && cod(await call('recepcao', 'GET', `/api/v1/contrast-lots/${outro}/exams`)) === 'NAO_E_CONTRASTE',
+    { lt, EX: EX.body?.itens });
+  const rec = (k: Parameters<typeof call>[0]) => call(k, 'POST', `/api/v1/contrast-lots/${LOTE}/recall`, { motivo: 'Alerta sanitário do fabricante' });
+  const RC = await rec('farmacia');
+  const contato = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/contrast-lot-recalls/${RC.body?.id}/contacts`, b);
+  const naoExp = await contato({ agendamento_id: MM.id, desfecho: 'sem_reacao' });
+  const grave = await contato({ agendamento_id: MT.id, desfecho: 'reacao_grave' });
+  const CT = await contato({ agendamento_id: MT.id, desfecho: 'sem_reacao', observacao: 'Contato por telefone' });
+  const PL2 = await call('recepcao', 'GET', '/api/v1/contrast-lots?dias=30');
+  const rc2 = PL2.body?.recolhimentos?.find((x: any) => x.id === RC.body?.id);
+  check('recepção não recolhe (403); recolhido: saldo descartado e o exposto listado; de novo → 409; não exposto → 422; reação grave sem observação → 400; contato; de novo → 409; painel',
+    (await rec('recepcao')).status === 403 && RC.status === 201 && RC.body?.descartado === 1 && RC.body.expostos.some((e: any) => e.agendamento_id === MT.id)
+    && cod(await rec('admin')) === 'RECOLHIMENTO_EXISTENTE' && cod(naoExp) === 'NAO_EXPOSTO' && grave.status === 400 && CT.status === 201
+    && cod(await contato({ agendamento_id: MT.id, desfecho: 'nao_localizado' })) === 'CONTATO_EXISTENTE' && rc2?.expostos === 1 && rc2.contatados === 1 && rc2.pendentes === 0
+    && PL2.body.lotes.find((l: any) => l.id === LOTE)?.saldo === 0 && PL2.body.lotes.find((l: any) => l.id === LOTE)?.recolhido === true, { RC: RC.body, rc2 });
+  const travaC = await tentarAlterar([`UPDATE contrast_lot_recalls SET reason = 'outro motivo' WHERE id = '${RC.body?.id}'`, `UPDATE contrast_lot_recall_contacts SET outcome = 'reacao_leve' WHERE id = '${CT.body?.id}'`]);
+  check('o banco trava o recolhimento e o contato', travaC.every((x) => /não muda/.test(x)), travaC);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 40' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('exam_protocol_rule','exam_protocol','radpath_case','radpath_result',
+    'laterality_procedure','exam_laterality','exam_laterality_check','contrast_lot_recall','contrast_lot_recall_contact')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['exam_protocol_rules', 'exam_protocols', 'radpath_cases', 'radpath_results', 'laterality_procedures', 'exam_lateralities',
+    'exam_laterality_checks', 'contrast_lot_recalls', 'contrast_lot_recall_contacts']);
+  check('auditoria (protocolo, correlação, lateralidade, lote) e isolamento (RLS)', ['exam_protocol_rule:criacao', 'exam_protocol_rule:desativacao', 'exam_protocol:registro',
+    'radpath_case:abertura', 'radpath_result:registro', 'laterality_procedure:criacao', 'laterality_procedure:desativacao', 'exam_laterality:registro', 'exam_laterality:correcao',
+    'exam_laterality_check:conferencia', 'exam_laterality_check:divergencia', 'contrast_lot_recall:recolhimento', 'contrast_lot_recall_contact:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

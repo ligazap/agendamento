@@ -444,6 +444,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Dosímetro da equipe:** leituras mensais por trabalhador, soma do ano, nível de investigação e limite anual. Ver ADR-281.
 - **Hidratação no contraste:** filtração abaixo do corte exige o protocolo de hidratação antes do check-in. Ver ADR-282.
 - **Tempo de laudo:** meta por modalidade, mediana e P90 por modalidade e radiologista, laudos abertos fora da meta. Ver ADR-283.
+- **Protocolo do exame:** o radiologista define contraste e fases antes do dia; fila a protocolar e check-in bloqueado sem o protocolo. Ver ADR-284.
+- **Correlação radiopatológica:** BI-RADS 4/5 acompanhados até a biópsia, concordância e VPP por radiologista. Ver ADR-285.
+- **Lateralidade do exame:** lado informado e conferido com o paciente antes do check-in, com registro de divergência. Ver ADR-286.
+- **Lote do contraste:** pacientes que receberam cada lote, recolhimento com descarte do saldo e contato dos expostos. Ver ADR-287.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
