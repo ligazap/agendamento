@@ -221,6 +221,10 @@ import * as rtl from '../services/retificacaoLaudo.js';
 import * as exa from '../services/exameAnterior.js';
 import * as cpi from '../services/copiaImagens.js';
 import * as rvp from '../services/revisaoPares.js';
+import * as drl from '../services/doseExame.js';
+import * as dsm from '../services/dosimetro.js';
+import * as hid from '../services/hidratacaoContraste.js';
+import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -733,7 +737,8 @@ api.patch('/surgeries/:id/rpa', allow('recepcao'), h(async (req, res) => {
   res.json(await tx(req, (db) => enviarRpa(db, req.ctx, id)));
 }));
 
-api.get('/reports/:tipo', allow(...STAFF), h(async (req, res) => {
+// só nomes (agenda, faltas...): o id de um laudo (uuid) segue para GET /reports/:id
+api.get('/reports/:tipo([a-z_]+)', allow(...STAFF), h(async (req, res) => {
   const q = relatorioSchema.parse(req.query);
   const out = await tx(req, (db) => relatorioCsv(db, req.ctx, String(req.params.tipo), q));
   res.set('content-type', 'text/csv; charset=utf-8')
@@ -5433,6 +5438,88 @@ api.post('/reports/:id/peer-review', allow(...STAFF), h(async (req, res) => {
 api.get('/peer-reviews', allow(...STAFF), h(async (req, res) => {
   const q = rvp.periodoSchema.parse(req.query);
   res.json(await tx(req, (db) => rvp.painel(db, q)));
+}));
+
+// ── Dose do exame e nível de referência (ADR-280) ──
+api.get('/dose-reference-levels', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => drl.niveis(db)));
+}));
+api.post('/dose-reference-levels', allow('admin'), h(async (req, res) => {
+  const b = drl.nivelSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => drl.criarNivel(db, req.ctx, b)));
+}));
+api.post('/dose-reference-levels/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => drl.desativarNivel(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/doses', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = drl.doseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => drl.registrar(db, req.ctx, id, b)));
+}));
+api.get('/exam-doses', allow(...STAFF), h(async (req, res) => {
+  const q = drl.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => drl.painel(db, q)));
+}));
+
+// ── Dosímetro da equipe (ADR-281) ──
+api.get('/dosimetry-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dsm.configs(db)));
+}));
+api.post('/dosimetry-settings', allow('admin'), h(async (req, res) => {
+  const b = dsm.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsm.criarConfig(db, req.ctx, b)));
+}));
+api.post('/dosimetry-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dsm.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/dosimeter-readings', allow('admin'), h(async (req, res) => {
+  const b = dsm.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsm.registrar(db, req.ctx, b)));
+}));
+api.get('/dosimeter-readings', allow('admin'), h(async (req, res) => {
+  const q = dsm.anoSchema.parse(req.query);
+  res.json(await tx(req, (db) => dsm.painel(db, req.ctx, q)));
+}));
+
+// ── Hidratação antes do contraste (ADR-282) ──
+api.get('/contrast-hydration-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => hid.configs(db)));
+}));
+api.post('/contrast-hydration-settings', allow('admin'), h(async (req, res) => {
+  const b = hid.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => hid.criarConfig(db, req.ctx, b)));
+}));
+api.post('/contrast-hydration-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => hid.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/hydration', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = hid.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => hid.registrar(db, req.ctx, id, b)));
+}));
+api.get('/contrast-hydrations', allow(...STAFF), h(async (req, res) => {
+  const q = hid.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => hid.painel(db, req.ctx, q)));
+}));
+
+// ── Tempo de laudo (ADR-283) ──
+api.get('/report-tat-targets', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => tml.metas(db)));
+}));
+api.post('/report-tat-targets', allow('admin'), h(async (req, res) => {
+  const b = tml.metaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tml.criarMeta(db, req.ctx, b)));
+}));
+api.post('/report-tat-targets/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tml.desativarMeta(db, req.ctx, id)));
+}));
+api.get('/report-tat', allow(...STAFF), h(async (req, res) => {
+  const q = tml.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => tml.painel(db, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

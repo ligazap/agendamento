@@ -81,6 +81,7 @@ import * as iodoterapia from './iodoterapia.js';
 import * as janelaMenstrual from './janelaMenstrual.js';
 import * as jejumCrianca from './jejumCrianca.js';
 import * as validadePedido from './validadePedido.js';
+import * as hidratacao from './hidratacaoContraste.js';
 import * as tatuagemRm from './tatuagemRm.js';
 import * as cafeinaEstresse from './cafeinaEstresse.js';
 import * as radiologistaContraste from './radiologistaContraste.js';
@@ -422,6 +423,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // Função renal antes do contraste (ADR-226): apto ou marcado com pendência (o check-in bloqueia).
   const renal = await contrasteRenal.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, preparoId: p.preparo_id, start: slot.start });
   if (renal) cov.avisos.push(renal);
+  const hid = renal ? await hidratacao.aoMarcar(db, ap.id) : null;   // ADR-282
+  if (hid) cov.avisos.push(hid);
   // Segurança dos exames (ADR-228 a 231): peso da mesa, alergia a contraste, questionário da ressonância, gestação.
   for (const av of [await pesoEquip.verificar(db, { patientId: patient.id, equipmentId: slot.equipmentId }),
     await alergiaContraste.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, preparoId: p.preparo_id }),
@@ -843,6 +846,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
   if (b.status === 'em_atendimento') await acompanhante.exigirNoCheckin(db, id);   // acompanhante obrigatório (ADR-212)
   if (b.status === 'em_atendimento') await preparoConf.exigirNoCheckin(db, id);    // preparo confirmado (ADR-214)
   if (b.status === 'em_atendimento') await contrasteRenal.exigirNoCheckin(db, id); // função renal antes do contraste (ADR-226)
+  if (b.status === 'em_atendimento') await hidratacao.exigirNoCheckin(db, id);     // hidratação antes do contraste (ADR-282)
   if (b.status === 'em_atendimento') {                                              // segurança dos exames (ADR-228 a 230)
     await alergiaContraste.exigirNoCheckin(db, id);
     await segurancaRm.exigirNoCheckin(db, id);
