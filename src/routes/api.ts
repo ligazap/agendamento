@@ -209,6 +209,10 @@ import * as btc from '../services/barioTc.js';
 import * as iod from '../services/iodoterapia.js';
 import * as jmn from '../services/janelaMenstrual.js';
 import * as ttr from '../services/tatuagemRm.js';
+import * as caf from '../services/cafeinaEstresse.js';
+import * as rdc from '../services/radiologistaContraste.js';
+import * as ein from '../services/exameInterrompido.js';
+import * as rpi from '../services/repeticaoImagem.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -5180,6 +5184,88 @@ api.post('/tattoo-patients/:id/deactivate', allow(...STAFF), h(async (req, res) 
 api.get('/tattoos', allow(...STAFF), h(async (req, res) => {
   const q = ttr.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => ttr.painel(db, req.ctx, q)));
+}));
+
+// ── Cafeína antes do estresse (ADR-268) ──
+api.get('/caffeine-procedures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => caf.procedimentos(db)));
+}));
+api.put('/caffeine-procedures/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = caf.horasSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => caf.definir(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/caffeine-check', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = caf.conferenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => caf.conferir(db, req.ctx, id, b)));
+}));
+api.get('/caffeine-checks', allow(...STAFF), h(async (req, res) => {
+  const q = caf.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => caf.painel(db, req.ctx, q)));
+}));
+
+// ── Radiologista no contraste (ADR-269) ──
+api.get('/contrast-supervision-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rdc.configs(db)));
+}));
+api.post('/contrast-supervision-settings', allow('admin'), h(async (req, res) => {
+  const b = rdc.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rdc.criarConfig(db, req.ctx, b)));
+}));
+api.post('/contrast-supervision-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rdc.desativarConfig(db, req.ctx, id)));
+}));
+api.post('/radiologist-shifts', allow('admin'), h(async (req, res) => {
+  const b = rdc.plantaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rdc.criarPlantao(db, req.ctx, b)));
+}));
+api.post('/radiologist-shifts/:id/cancel', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rdc.cancelarPlantao(db, req.ctx, id)));
+}));
+api.get('/radiologist-shifts', allow(...STAFF), h(async (req, res) => {
+  const q = rdc.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rdc.painel(db, req.ctx, q)));
+}));
+
+// ── Exame interrompido (ADR-270) ──
+api.post('/appointments/:id/interruption', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ein.registroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ein.registrar(db, req.ctx, id, b)));
+}));
+api.post('/exam-interruptions/:id/dismiss', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ein.dispensaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ein.dispensar(db, req.ctx, id, b)));
+}));
+api.get('/exam-interruptions', allow(...STAFF), h(async (req, res) => {
+  const q = ein.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => ein.painel(db, q)));
+}));
+
+// ── Repetição de imagem (ADR-271) ──
+api.get('/retake-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rpi.metas(db)));
+}));
+api.post('/retake-settings', allow('admin'), h(async (req, res) => {
+  const b = rpi.metaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rpi.criarMeta(db, req.ctx, b)));
+}));
+api.post('/retake-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rpi.desativarMeta(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/retakes', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rpi.repeticaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rpi.registrar(db, req.ctx, id, b)));
+}));
+api.get('/image-retakes', allow(...STAFF), h(async (req, res) => {
+  const q = rpi.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => rpi.painel(db, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
