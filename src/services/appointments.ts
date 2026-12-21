@@ -79,6 +79,8 @@ import * as marcapassoRm from './marcapassoRm.js';
 import * as barioTc from './barioTc.js';
 import * as iodoterapia from './iodoterapia.js';
 import * as janelaMenstrual from './janelaMenstrual.js';
+import * as jejumCrianca from './jejumCrianca.js';
+import * as validadePedido from './validadePedido.js';
 import * as tatuagemRm from './tatuagemRm.js';
 import * as cafeinaEstresse from './cafeinaEstresse.js';
 import * as radiologistaContraste from './radiologistaContraste.js';
@@ -324,6 +326,7 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   await janelaMenstrual.verificar(db, ctx, { patientId: patient.id, procedureId: slot.procedure.id, start: slot.start });   // ADR-266
   await tatuagemRm.verificar(db, ctx, { patientId: patient.id, procedureId: slot.procedure.id, start: slot.start });   // ADR-267
   await radiologistaContraste.verificar(db, { procedureId: slot.procedure.id, start: slot.start });   // ADR-269
+  await jejumCrianca.verificar(db, ctx, { patientId: patient.id, procedureId: slot.procedure.id, start: slot.start });   // ADR-274
   // Reserva temporária de vaga (ADR-155): outro paciente não agenda num horário reservado; o encaixe não é afetado.
   if (!isEncaixe) {
     const rec = { tipo: p.appointment_type, professionalId: slot.professionalId, roomId: slot.roomId, equipmentId: slot.equipmentId,
@@ -451,7 +454,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     await janelaMenstrual.aoMarcar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start }),   // ADR-266
     await tatuagemRm.aoMarcar(db, { patientId: patient.id, modalidade: p.exam_modality }),   // ADR-267
     await cafeinaEstresse.aoMarcar(db, { procedureId: p.id }),   // ADR-268
-    await exameInterrompido.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, procedureId: p.id })]) if (av) cov.avisos.push(av);   // ADR-270
+    await exameInterrompido.aoMarcar(db, ctx, { appointmentId: ap.id, patientId: patient.id, procedureId: p.id }),   // ADR-270
+    await jejumCrianca.aoMarcar(db, ctx, { patientId: patient.id, procedureId: p.id, start: slot.start }),   // ADR-274
+    await validadePedido.aoMarcar(db, { tipo: p.appointment_type, insurerId: cov.tipo_pagamento === 'convenio' ? cov.convenio?.id ?? null : null })]) if (av) cov.avisos.push(av);   // ADR-275
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -857,6 +862,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     await sensorGlicose.exigirNoCheckin(db, id);       // ADR-259
     await controleQualidade.exigirNoCheckin(db, ctx.timezone, id);   // ADR-260
     await cafeinaEstresse.exigirNoCheckin(db, id);    // ADR-268
+    await validadePedido.exigirNoCheckin(db, ctx, id);    // ADR-275
   }
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');

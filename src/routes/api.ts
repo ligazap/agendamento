@@ -213,6 +213,10 @@ import * as caf from '../services/cafeinaEstresse.js';
 import * as rdc from '../services/radiologistaContraste.js';
 import * as ein from '../services/exameInterrompido.js';
 import * as rpi from '../services/repeticaoImagem.js';
+import * as lur from '../services/laudoUrgente.js';
+import * as dsl from '../services/distribuicaoLaudos.js';
+import * as jcr from '../services/jejumCrianca.js';
+import * as vpd from '../services/validadePedido.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
 import * as agp from '../services/agendaProfissional.js';
@@ -5266,6 +5270,83 @@ api.post('/appointments/:id/retakes', allow(...STAFF), h(async (req, res) => {
 api.get('/image-retakes', allow(...STAFF), h(async (req, res) => {
   const q = rpi.painelSchema.parse(req.query);
   res.json(await tx(req, (db) => rpi.painel(db, q)));
+}));
+
+// ── Laudo urgente (ADR-272) ──
+api.post('/appointments/:id/report-urgency', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lur.urgenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lur.marcar(db, req.ctx, id, b)));
+}));
+api.post('/report-urgencies/:id/cancel', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lur.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lur.cancelar(db, req.ctx, id, b)));
+}));
+api.get('/report-urgencies', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lur.painel(db)));
+}));
+
+// ── Distribuição de laudos (ADR-273) ──
+api.get('/radiologist-competencies', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dsl.competencias(db)));
+}));
+api.post('/radiologist-competencies', allow('admin'), h(async (req, res) => {
+  const b = dsl.competenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsl.criarCompetencia(db, req.ctx, b)));
+}));
+api.post('/radiologist-competencies/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => dsl.desativarCompetencia(db, req.ctx, id)));
+}));
+api.post('/report-assignments/distribute', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dsl.distribuir(db, req.ctx)));
+}));
+api.post('/reports/:id/assign', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dsl.atribuirSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dsl.atribuir(db, req.ctx, id, b)));
+}));
+api.get('/report-assignments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dsl.painel(db)));
+}));
+
+// ── Jejum da criança (ADR-274) ──
+api.get('/pediatric-fasting-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jcr.configuracao(db)));
+}));
+api.post('/pediatric-fasting-settings', allow('admin'), h(async (req, res) => {
+  const b = jcr.configSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => jcr.configurar(db, req.ctx, b)));
+}));
+api.post('/pediatric-fasting-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => jcr.desativar(db, req.ctx, id)));
+}));
+api.get('/pediatric-fasting', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => jcr.painel(db, req.ctx)));
+}));
+
+// ── Validade do pedido médico (ADR-275) ──
+api.get('/request-validity-settings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => vpd.regras(db)));
+}));
+api.post('/request-validity-settings', allow('admin'), h(async (req, res) => {
+  const b = vpd.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vpd.criarRegra(db, req.ctx, b)));
+}));
+api.post('/request-validity-settings/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => vpd.desativarRegra(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/medical-request', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = vpd.pedidoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vpd.registrarPedido(db, req.ctx, id, b)));
+}));
+api.get('/medical-requests', allow(...STAFF), h(async (req, res) => {
+  const q = vpd.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => vpd.painel(db, req.ctx, q)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

@@ -33,6 +33,7 @@ import * as marcapassoRm from './marcapassoRm.js';
 import * as barioTc from './barioTc.js';
 import * as iodoterapia from './iodoterapia.js';
 import * as janelaMenstrual from './janelaMenstrual.js';
+import * as jejumCrianca from './jejumCrianca.js';
 import * as tatuagemRm from './tatuagemRm.js';
 import * as radiologistaContraste from './radiologistaContraste.js';
 
@@ -48,7 +49,7 @@ export async function filtrar<T extends { room_id: string; start_at: Date; equip
          OR ${oxigenio.CONDICAO_BUSCA} OR ${dialiseExame.CONDICAO_BUSCA} OR ${captacaoPet.CONDICAO_BUSCA}
          OR ${proteseMamaria.CONDICAO_BUSCA} OR ${controleQualidade.CONDICAO_BUSCA} OR ${marcapassoRm.CONDICAO_BUSCA}
          OR ${barioTc.CONDICAO_BUSCA} OR ${iodoterapia.CONDICAO_BUSCA} OR ${janelaMenstrual.CONDICAO_BUSCA} OR ${tatuagemRm.CONDICAO_BUSCA}
-         OR ${radiologistaContraste.CONDICAO_BUSCA}`,
+         OR ${radiologistaContraste.CONDICAO_BUSCA} OR ${jejumCrianca.CONDICAO_BUSCA}`,
     [slots.map((s) => s.room_id), slots.map((s) => s.start_at), a.patientId, ctx.timezone, a.preparoId, slots.map((s) => s.equipment_id), a.procedureId]);
   if (!rows.length) return slots;
   const fora = new Set(rows.map((r: any) => Number(r.i) - 1));

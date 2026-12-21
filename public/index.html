@@ -207,6 +207,8 @@
           <button data-tab="achadoincidental">Achado incidental</button>
           <button data-tab="exameinterrompido">Exame interrompido</button>
           <button data-tab="repeticaoimagem">Repetição de imagem</button>
+          <button data-tab="laudourgente">Laudo urgente</button>
+          <button data-tab="distribuicaolaudos">Distribuição de laudos</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -215,6 +217,8 @@
           <button data-tab="tatuagemrm">Tatuagem recente na RM</button>
           <button data-tab="cafeinaestresse">Cafeína antes do estresse</button>
           <button data-tab="radiologistacontraste">Radiologista no contraste</button>
+          <button data-tab="jejumcrianca">Jejum da criança</button>
+          <button data-tab="validadepedido">Validade do pedido médico</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3535,6 +3539,48 @@
         <div id="xuHoje"></div>
         <div id="xuEquip"></div>
         <div id="xuOutros"></div>
+      </section>
+      <section id="tab-laudourgente" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xvRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Exame urgente (internado, pronto atendimento, suspeita grave, pré-operatório): prazo do laudo em horas a partir do fim do exame; vem primeiro na fila de laudos.</p>
+        <div id="xvResumo" class="ld-resumo"></div>
+        <div id="xvList"></div>
+        <div id="xvHoje"></div>
+      </section>
+      <section id="tab-distribuicaolaudos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xyRefresh">Atualizar</button>
+          <button id="xyDistribuir" class="primary">Distribuir</button>
+          <button id="xyCompetencia">Nova competência</button>
+        </div>
+        <p class="muted small">Cada exame com laudo pendente vai para o radiologista da modalidade com a menor carga aberta (urgentes primeiro). O laudo começa pelo médico atribuído.</p>
+        <div id="xyResumo" class="ld-resumo"></div>
+        <div id="xyRads"></div>
+        <div id="xyFila"></div>
+        <div id="xyComp"></div>
+      </section>
+      <section id="tab-jejumcrianca" class="tab" hidden>
+        <div class="toolbar">
+          <button id="xzRefresh">Atualizar</button>
+          <button id="xzConfigurar">Configurar</button>
+        </div>
+        <p class="muted small">Criança em jejum faz o exame cedo: abaixo da idade configurada, o exame com preparo de jejum só começa até a hora-limite (busca e marcação).</p>
+        <div id="xzConfig"></div>
+        <div id="xzResumo" class="ld-resumo"></div>
+        <div id="xzList"></div>
+      </section>
+      <section id="tab-validadepedido" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="xdData">
+          <button id="xdRefresh">Atualizar</button>
+          <button id="xdRegra">Nova validade</button>
+        </div>
+        <p class="muted small">Pedido médico com validade (geral ou por convênio): o check-in do exame exige o pedido registrado e dentro da validade na data do exame.</p>
+        <div id="xdRegras"></div>
+        <div id="xdResumo" class="ld-resumo"></div>
+        <div id="xdList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
