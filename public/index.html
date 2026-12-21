@@ -216,6 +216,8 @@
           <button data-tab="doseexame">Dose do exame</button>
           <button data-tab="dosimetro">Dosímetro da equipe</button>
           <button data-tab="tempolaudo">Tempo de laudo</button>
+          <button data-tab="correlacaoradpat">Correlação radiopatológica</button>
+          <button data-tab="lotecontraste">Lote do contraste</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -227,6 +229,8 @@
           <button data-tab="jejumcrianca">Jejum da criança</button>
           <button data-tab="validadepedido">Validade do pedido médico</button>
           <button data-tab="hidratacaocontraste">Hidratação no contraste</button>
+          <button data-tab="protocoloexame">Protocolo do exame</button>
+          <button data-tab="lateralidade">Lateralidade do exame</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3680,6 +3684,52 @@
         <div id="yuConfig"></div>
         <div id="yuResumo" class="ld-resumo"></div>
         <div id="yuList"></div>
+      </section>
+      <section id="tab-protocoloexame" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zaDias"><option value="3">Próximos 3 dias</option><option value="7" selected>Próximos 7 dias</option><option value="15">Próximos 15 dias</option><option value="30">Próximos 30 dias</option></select>
+          <button id="zaRefresh">Atualizar</button>
+          <button id="zaRegra">Exigir na modalidade</button>
+        </div>
+        <p class="muted small">O radiologista define o protocolo (contraste, fases, sequências) antes do dia; sem ele, o check-in do exame fica bloqueado.</p>
+        <div id="zaRegras"></div>
+        <div id="zaResumo" class="ld-resumo"></div>
+        <div id="zaList"></div>
+      </section>
+      <section id="tab-lateralidade" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="zhData">
+          <button id="zhRefresh">Atualizar</button>
+          <button id="zhProc">Exigir no procedimento</button>
+        </div>
+        <p class="muted small">Lado do exame (direito, esquerdo ou bilateral) informado na marcação e conferido com o paciente e o pedido antes do check-in.</p>
+        <div id="zhResumo" class="ld-resumo"></div>
+        <div id="zhList"></div>
+        <div id="zhDiv"></div>
+        <div id="zhProcs"></div>
+      </section>
+      <section id="tab-correlacaoradpat" class="tab" hidden>
+        <div class="toolbar">
+          <select id="zfDias"><option value="90">90 dias</option><option value="180">180 dias</option><option value="365" selected>12 meses</option><option value="730">24 meses</option></select>
+          <button id="zfRefresh">Atualizar</button>
+          <button id="zfAbrir">Abrir caso (BI-RADS 4/5)</button>
+        </div>
+        <p class="muted small">BI-RADS 4 e 5 acompanhados até o resultado da biópsia: concordância e valor preditivo positivo por radiologista.</p>
+        <div id="zfResumo" class="ld-resumo"></div>
+        <div id="zfRads"></div>
+        <div id="zfAtrasados"></div>
+        <div id="zfDisc"></div>
+        <div id="zfList"></div>
+      </section>
+      <section id="tab-lotecontraste" class="tab" hidden>
+        <div class="toolbar">
+          <select id="ziDias"><option value="30">30 dias</option><option value="90" selected>90 dias</option><option value="365">12 meses</option></select>
+          <button id="ziRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Lote do contraste usado em cada exame (baixa no exame realizado), pacientes que receberam o lote e o recolhimento com o contato dos expostos.</p>
+        <div id="ziRecalls"></div>
+        <div id="ziLotes"></div>
+        <div id="ziExames"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
