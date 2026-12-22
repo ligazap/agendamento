@@ -1,5 +1,5 @@
 -- =====================================================================================
--- 229 · Respostas do WhatsApp aos convites (ADR-347)
+-- 229 · Respostas do WhatsApp aos convites (ADR-348)
 --  - whatsapp_replies: a resposta do paciente a um convite do hospital (rastreamento, reativação, mutirão, valor crítico,
 --    encaixe recusado e laudo pronto), trazida pelo LigaZap (operação pedidoConversa, tipo resposta).
 --  - A equipe trata na aba Respostas do WhatsApp e encerra com uma nota.

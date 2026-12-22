@@ -169,6 +169,7 @@ import * as ppc from '../services/preparoConfirmado.js';
 import * as pcs from '../services/precaucaoSala.js';
 import * as jjh from '../services/jejumHorario.js';
 import * as crn from '../services/contrasteRenal.js';
+import * as lcl from '../services/limitesClinicos.js';
 import * as ltx from '../services/latexSala.js';
 import * as acx from '../services/alergiaContraste.js';
 import * as srm from '../services/segurancaRm.js';
@@ -3289,7 +3290,7 @@ api.post('/fit-in-requests', allow('api_bot_whatsapp', 'recepcao', 'admin'), h(a
   const b = pec.pedidoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => pec.criar(db, req.ctx, b)));
 }));
-// Respostas do WhatsApp aos convites (ADR-347)
+// Respostas do WhatsApp aos convites (ADR-348)
 api.get('/whatsapp-replies', allow(...STAFF), h(async (req, res) => {
   const q = rwz.listaSchema.parse(req.query);
   res.json(await tx(req, (db) => rwz.lista(db, req.ctx, q)));
@@ -4368,6 +4369,19 @@ api.post('/fasting-cutoffs', allow('admin'), h(async (req, res) => {
 api.post('/fasting-cutoffs/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => jjh.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- limites clínicos numa aba só (ADR-347)
+api.get('/clinical-limits', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lcl.listar(db)));
+}));
+api.post('/clinical-limits/:chave', allow('admin'), h(async (req, res) => {
+  const b = lcl.salvarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lcl.salvar(db, req.ctx, String(req.params.chave), b)));
+}));
+api.post('/clinical-limits/:chave/deactivate', allow('admin'), h(async (req, res) => {
+  const b = z.object({ motivo: z.string().trim().min(3).max(300).optional() }).strict().parse(req.body ?? {});
+  res.json(await tx(req, (db) => lcl.desativar(db, req.ctx, String(req.params.chave), b.motivo)));
 }));
 
 // ---------------------------------------------------------------- função renal antes do contraste (ADR-226)

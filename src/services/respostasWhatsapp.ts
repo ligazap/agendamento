@@ -1,5 +1,5 @@
 /**
- * Respostas do WhatsApp aos convites do hospital (ADR-347).
+ * Respostas do WhatsApp aos convites do hospital (ADR-348).
  *  - Convites que pedem "responda esta mensagem" (rastreamento, reativação, mutirão, valor crítico, encaixe recusado e laudo
  *    pronto): o LigaZap leva a resposta do paciente pela operação pedidoConversa (tipo resposta, com o assunto e a referência
  *    do convite). Ela fica aqui para a equipe tratar, com o paciente do número (o titular, se houver um só).

@@ -5,7 +5,7 @@ data: 2026-12-22
 projeto: "[[LigaSystem]]"
 tags: [adr, ligazap, whatsapp, conversa]
 ---
-# ADR-347: Respostas do WhatsApp aos convites
+# ADR-348: Respostas do WhatsApp aos convites
 
 ## Contexto
 Seis avisos do hospital pedem ao paciente "responda esta mensagem":

@@ -6,7 +6,7 @@
  *      indicacao — o paciente informa um código de indicação: atribui o atendimento particular mais recente (ADR-120);
  *      faltoso   — a resposta à mensagem de falta (appointment.no_show) entra na busca ativa (ADR-106) como contato pelo WhatsApp;
  *      resposta  — a resposta a um convite (rastreamento, reativação, mutirão, valor crítico, encaixe recusado, laudo) fica na
- *                  aba Respostas do WhatsApp (ADR-347), com o assunto e a referência do convite.
+ *                  aba Respostas do WhatsApp (ADR-348), com o assunto e a referência do convite.
  *  - Nunca falha por regra de negócio: devolve o resultado e a mensagem pronta para o paciente. Erro só para falha técnica
  *    (o conector tenta de novo) e 400 para parâmetros inválidos (o conector não repete).
  *  - Sem dado clínico na mensagem: o portal pede a data de nascimento; a indicação e a falta só confirmam o registro.

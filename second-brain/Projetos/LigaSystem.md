@@ -527,9 +527,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Fase LigaZap, etapa 1: pedidos da conversa (portal, indicação e falta) → ADR-345
 - [x] Assinatura do LigaZap com todos os eventos (`*`): appointment.no_show já chega
 - [x] Integração sem passos manuais: configuração lida pelo LigaZap e banco do LigaZap aplicado pelo CI → ADR-346
+- [x] Limites clínicos numa aba só: valor em vigor, alterar com histórico e desligar → ADR-347
 - [x] Segredo SUPABASE_ACCESS_TOKEN no repositório do LigaZap; banco do LigaZap aplicado pelo CI (22/12/2026)
 - [x] Campo Operações com lerConfiguracao colado no LigaZap (22/12/2026)
-- [x] Fase LigaZap, etapa 2: respostas aos convites (aba Respostas do WhatsApp, migration 229) → ADR-347
+- [x] Fase LigaZap, etapa 2: respostas aos convites (aba Respostas do WhatsApp, migration 229) → ADR-348
 - [ ] Produção: aplicar a migration 229
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
