@@ -274,6 +274,12 @@ import * as npt from '../services/nutricaoParenteral.js';
 import * as tpa from '../services/tempoPortaAgulha.js';
 import * as mte from '../services/morteEncefalica.js';
 import * as ncp from '../services/notificacaoCompulsoria.js';
+import * as cmo from '../services/comissaoObitos.js';
+import * as rvx from '../services/revisaoProntuarios.js';
+import * as crd from '../services/credenciamento.js';
+import * as edc from '../services/educacaoContinuada.js';
+import * as soc from '../services/saudeOcupacional.js';
+import * as abx from '../services/acidenteBiologico.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -6425,6 +6431,98 @@ api.post('/compulsory-notifications/:id/notify', allow(...STAFF), h(async (req, 
   const id = uuidParam(req);
   const b = ncp.notificacaoSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => ncp.notificar(db, req.ctx, id, b)));
+}));
+
+// ── Comissão de óbitos (ADR-334) ──
+api.get('/death-reviews', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cmo.painel(db)));
+}));
+api.post('/patient-deaths/:id/review', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cmo.revisaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cmo.revisar(db, req.ctx, id, b)));
+}));
+
+// ── Revisão de prontuários (ADR-335) ──
+api.get('/record-reviews', allow(...STAFF), h(async (req, res) => {
+  const q = rvx.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rvx.painel(db, q)));
+}));
+api.post('/record-reviews', allow('admin'), h(async (req, res) => {
+  const b = rvx.revisaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rvx.revisar(db, req.ctx, b)));
+}));
+
+// ── Credenciamento do corpo clínico (ADR-336) ──
+api.get('/credentials', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => crd.painel(db)));
+}));
+api.post('/credentials', allow('admin'), h(async (req, res) => {
+  const b = crd.credSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => crd.credenciar(db, req.ctx, b)));
+}));
+api.post('/credentials/:id/suspend', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = crd.suspensaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => crd.suspender(db, req.ctx, id, b)));
+}));
+
+// ── Colaboradores e educação continuada (ADR-337) ──
+api.get('/staff-members', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => edc.colaboradores(db)));
+}));
+api.post('/staff-members', allow('admin'), h(async (req, res) => {
+  const b = edc.colaboradorSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => edc.cadastrar(db, req.ctx, b)));
+}));
+api.post('/staff-members/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = edc.desligamentoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => edc.desligar(db, req.ctx, id, b)));
+}));
+api.get('/education', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => edc.painel(db)));
+}));
+api.post('/education', allow('admin'), h(async (req, res) => {
+  const b = edc.treinoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => edc.treinar(db, req.ctx, b)));
+}));
+api.post('/education/:id/attendance', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = edc.presencaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => edc.presenca(db, req.ctx, id, b)));
+}));
+
+// ── Saúde ocupacional (ADR-338) ──
+api.get('/occupational-health', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => soc.painel(db, req.ctx)));
+}));
+api.post('/occupational-exams', allow('admin'), h(async (req, res) => {
+  const b = soc.asoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => soc.aso(db, req.ctx, b)));
+}));
+api.post('/staff-vaccinations', allow('admin'), h(async (req, res) => {
+  const b = soc.vacinaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => soc.vacinar(db, req.ctx, b)));
+}));
+
+// ── Acidente com material biológico (ADR-339) ──
+api.get('/biological-exposures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => abx.painel(db, req.ctx)));
+}));
+api.post('/biological-exposures', allow(...STAFF), h(async (req, res) => {
+  const b = abx.acidenteSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => abx.registrar(db, req.ctx, b)));
+}));
+api.post('/biological-exposures/:id/pep', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = abx.pepSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => abx.pep(db, req.ctx, id, b)));
+}));
+api.post('/biological-exposures/:id/followups', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = abx.seguimentoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => abx.seguimento(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

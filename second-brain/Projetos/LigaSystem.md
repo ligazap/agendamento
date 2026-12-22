@@ -52,7 +52,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [[ADR-006 Infraestrutura 100% gratuita]]
 
 ## Ordem das próximas etapas (combinada em 16/12/2026)
-1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239; amamentação, recuperação, ordem dos exames e acesso venoso, ADR-240 a 243; chegada, vacina, plaquetas e radiofármaco, ADR-244 a 247; claustrofobia, neutropenia, peso e quimioterapia antes do PET-CT, ADR-248 a 251; oxigênio, diálise, termo do contraste e captação do PET, ADR-252 a 255; dose e extravasamento do contraste, prótese mamária e sensor de glicose, ADR-256 a 259; controle de qualidade, achado incidental, dupla leitura e marcapasso na RM, ADR-260 a 263; bário, iodoterapia, menstruação e tatuagem, ADR-264 a 267; cafeína, radiologista no contraste, exame interrompido e repetição de imagem, ADR-268 a 271; laudo urgente, distribuição de laudos, jejum da criança e validade do pedido, ADR-272 a 275; retificação, exame anterior, cópia de imagens e revisão por pares, ADR-276 a 279; dose do exame, dosímetro, hidratação no contraste e tempo de laudo, ADR-280 a 283; protocolo, correlação radiopatológica, lateralidade e lote do contraste, ADR-284 a 287; reação ao contraste, densidade mamária, técnico habilitado e preparo intestinal, ADR-288 a 291; transdutor, hélio, aventais de chumbo e rejeito radioativo, ADR-292 a 295; angio-TC coronária, acompanhante na RM, gerador de tecnécio e QC do ativímetro, ADR-296 a 299; contaminação, levantamento radiométrico, fontes seladas e trabalhadora gestante, ADR-300 a 303; pureza radioquímica, geladeira, monitor de mãos e pés e aquecedor de contraste, ADR-304 a 307; preparo da iodoterapia, dose administrada, dose pediátrica e treinamento em radioproteção, ADR-308 a 311; Lu-177, alta radiológica, simulado de emergência e autorizações CNEN, ADR-312 a 315; contenção, resíduos, água da hemodiálise, gases, gerador e potabilidade, ADR-316 a 321; cirurgia segura, balanço hídrico, Glasgow, NEWS2, cateter vesical e aprazamento, ADR-322 a 327; hemoculturas, ventilação mecânica, nutrição parenteral, AVC e infarto, morte encefálica e notificação compulsória, ADR-328 a 333; daqui em diante lotes de 6 módulos, até a lista de módulos restantes).
+1. Módulos do LigaSystem: seguir com os lotes da agenda até concluir (lote de 19/12: jejum, contraste e látex, ADR-225 a 227; segurança dos exames, ADR-228 a 231; diabético, anticoagulante, radiação e sala de espera, ADR-232 a 235; lote de 20/12: medicamentos, glicemia do PET-CT, sedação e sintomas respiratórios, ADR-236 a 239; amamentação, recuperação, ordem dos exames e acesso venoso, ADR-240 a 243; chegada, vacina, plaquetas e radiofármaco, ADR-244 a 247; claustrofobia, neutropenia, peso e quimioterapia antes do PET-CT, ADR-248 a 251; oxigênio, diálise, termo do contraste e captação do PET, ADR-252 a 255; dose e extravasamento do contraste, prótese mamária e sensor de glicose, ADR-256 a 259; controle de qualidade, achado incidental, dupla leitura e marcapasso na RM, ADR-260 a 263; bário, iodoterapia, menstruação e tatuagem, ADR-264 a 267; cafeína, radiologista no contraste, exame interrompido e repetição de imagem, ADR-268 a 271; laudo urgente, distribuição de laudos, jejum da criança e validade do pedido, ADR-272 a 275; retificação, exame anterior, cópia de imagens e revisão por pares, ADR-276 a 279; dose do exame, dosímetro, hidratação no contraste e tempo de laudo, ADR-280 a 283; protocolo, correlação radiopatológica, lateralidade e lote do contraste, ADR-284 a 287; reação ao contraste, densidade mamária, técnico habilitado e preparo intestinal, ADR-288 a 291; transdutor, hélio, aventais de chumbo e rejeito radioativo, ADR-292 a 295; angio-TC coronária, acompanhante na RM, gerador de tecnécio e QC do ativímetro, ADR-296 a 299; contaminação, levantamento radiométrico, fontes seladas e trabalhadora gestante, ADR-300 a 303; pureza radioquímica, geladeira, monitor de mãos e pés e aquecedor de contraste, ADR-304 a 307; preparo da iodoterapia, dose administrada, dose pediátrica e treinamento em radioproteção, ADR-308 a 311; Lu-177, alta radiológica, simulado de emergência e autorizações CNEN, ADR-312 a 315; contenção, resíduos, água da hemodiálise, gases, gerador e potabilidade, ADR-316 a 321; cirurgia segura, balanço hídrico, Glasgow, NEWS2, cateter vesical e aprazamento, ADR-322 a 327; hemoculturas, ventilação mecânica, nutrição parenteral, AVC e infarto, morte encefálica e notificação compulsória, ADR-328 a 333; comissão de óbitos, revisão de prontuários, credenciamento, educação continuada, saúde ocupacional e acidente com material biológico, ADR-334 a 339; daqui em diante lotes de 6 módulos, até a lista de módulos restantes).
 2. LigaZap: assinar os eventos pendentes (itens "LigaZap:" abaixo, mais confirmação de preparo e valor crítico do lote 22).
 3. Melhorias gerais e o visual.
 
@@ -516,10 +516,13 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Produção: migration 225 aplicada (cirurgia segura, balanço, Glasgow, NEWS2, sonda e aprazamento)
 - [ ] Treinar a enfermagem no NEWS2 e no aprazamento
 - [x] Hemoculturas, ventilação mecânica, nutrição parenteral, AVC e infarto, morte encefálica e notificação compulsória → ADR-328 a 333
-- [ ] Produção: aplicar a migration 226; validar com a CCIH a lista de agravos e com a farmácia os limites da parenteral
+- [x] Produção: migration 226 aplicada (hemoculturas, ventilação, parenteral, porta-agulha, morte encefálica e notificação)
+- [ ] Validar com a CCIH a lista de agravos e com a farmácia os limites da parenteral
+- [x] Comissão de óbitos, revisão de prontuários, credenciamento, educação continuada, saúde ocupacional e acidente biológico → ADR-334 a 339
+- [ ] Produção: aplicar a migration 227; cadastrar os colaboradores e credenciar o corpo clínico
 
-### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 18 criados; saldo informado a cada 20)
-Lacunas conferidas no código em 22/12/2026; 11 módulos até concluir, depois LigaZap e o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
+### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 24 criados; saldo informado a cada 20, o último aos 24: faltam 5)
+Lacunas conferidas no código em 22/12/2026; 5 módulos até concluir, depois LigaZap e o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
 - [x] Checklist de cirurgia segura (OMS)
 - [x] Balanço hídrico
 - [x] Escala de Glasgow e avaliação neurológica
@@ -527,12 +530,12 @@ Lacunas conferidas no código em 22/12/2026; 11 módulos até concluir, depois L
 - [x] Hemoculturas (tempo e contaminação)
 - [x] Ventilação mecânica (bundle de pneumonia)
 - [x] Notificação compulsória (SINAN)
-- [ ] Comissão de óbitos
-- [ ] Comissão de revisão de prontuários
-- [ ] Credenciamento do corpo clínico
-- [ ] Educação continuada
-- [ ] Saúde ocupacional (ASO e vacinas da equipe)
-- [ ] Acidente com material biológico
+- [x] Comissão de óbitos
+- [x] Comissão de revisão de prontuários
+- [x] Credenciamento do corpo clínico
+- [x] Educação continuada
+- [x] Saúde ocupacional (ASO e vacinas da equipe)
+- [x] Acidente com material biológico
 - [ ] PMOC (climatização)
 - [ ] Controle de pragas
 - [ ] Extintores e brigada

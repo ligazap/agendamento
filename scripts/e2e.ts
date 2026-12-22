@@ -8293,6 +8293,7 @@ async function main() {
     await secaoLote48(q1);
     await secaoLote49(q1);
     await secaoLote50(q1);
+    await secaoLote51(q1);
   }
 
 
@@ -17250,4 +17251,179 @@ async function secaoLote50(q1: (sql: string, params?: unknown[]) => Promise<any[
     'time_critical_case:angioplastia', 'time_critical_case:sem_reperfusao', 'brain_death_protocol:abertura', 'brain_death_step:exame_1', 'brain_death_step:conclusao',
     'brain_death_step:notificacao_central', 'brain_death_step:interrupcao', 'compulsory_notification:suspeita', 'compulsory_notification:notificacao_fora_do_prazo',
     'compulsory_notification:notificacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote51(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote51 ${i}` })).body;
+    return { id: r?.id as string, pr: r?.prontuario as string };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const T1 = '10000000-0000-4000-8000-000000000001';
+
+  // ---------------------------------------------------------------- comissão de óbitos (ADR-334)
+  section('98zzzzzzzzzzzzl. Comissão de óbitos: revisão em 30 dias, classificação, fatores e recomendações');
+  const O1 = await pac(6943); const O2 = await pac(6944);
+  const D1 = await call('recepcao', 'POST', '/api/v1/patient-deaths', { prontuario: O1.pr, data_obito: dia(-40), fonte: 'hospital' });
+  const D2 = await call('recepcao', 'POST', '/api/v1/patient-deaths', { prontuario: O2.pr, data_obito: dia(-5), fonte: 'hospital' });
+  const PO0 = await call('recepcao', 'GET', '/api/v1/death-reviews');
+  const oit = (r: any, id: string) => r.body?.itens?.find((i: any) => i.id === id);
+  const rev = (id: string, b: Record<string, unknown>, papel: 'admin' | 'recepcao' = 'admin') => call(papel, 'POST', `/api/v1/patient-deaths/${id}/review`,
+    { classificacao: 'inevitavel', fatores: ['doenca_avancada'], conclusao: 'Neoplasia avançada sem resposta ao tratamento', reuniao: today(), ...b });
+  const recep = await rev(D1.body?.id, {}, 'recepcao');
+  const semRec = await rev(D1.body?.id, { classificacao: 'evitavel', fatores: ['atraso_diagnostico'] });
+  const antes = await rev(D2.body?.id, { reuniao: dia(-10) });
+  const R1 = await rev(D1.body?.id, { classificacao: 'possivelmente_evitavel', fatores: ['atraso_tratamento', 'falha_comunicacao'], recomendacoes: 'Revisar o fluxo de vaga de UTI e a passagem de plantão' });
+  const R1b = await rev(D1.body?.id, {});
+  const R2 = await rev(D2.body?.id, {});
+  const PO1 = await call('recepcao', 'GET', '/api/v1/death-reviews');
+  check('óbito de 40 dias sem revisão = atrasado; recepção não revisa (403); evitável sem recomendações → 422; reunião antes do óbito → 400; revisão uma vez (409); fora e dentro do prazo; contagem por fator',
+    oit(PO0, D1.body?.id)?.atrasada === true && oit(PO0, D2.body?.id)?.atrasada === false && recep.status === 403 && cod(semRec) === 'RECOMENDACOES_OBRIGATORIAS' && antes.status === 400
+    && R1.body?.no_prazo === false && cod(R1b) === 'OBITO_REVISADO' && R2.body?.no_prazo === true && oit(PO1, D1.body?.id)?.classificacao === 'possivelmente_evitavel'
+    && PO1.body?.por_fator?.falha_comunicacao >= 1, { r1: R1.body, po: PO1.body?.resumo });
+  const travaO = await tentarAlterar([`UPDATE death_reviews SET classification = 'inevitavel' WHERE id = '${R1.body?.id}'`,
+    `INSERT INTO death_reviews (tenant_id, death_id, classification, conclusion, meeting_on, reviewed_by) VALUES ('${T1}', '${D2.body?.id}', 'evitavel', 'Conclusão qualquer do teste', current_date, 'x')`]);
+  check('o banco trava a revisão e exige as recomendações', /não muda/.test(travaO[0]) && /check/i.test(travaO[1]), travaO);
+
+  // ---------------------------------------------------------------- revisão de prontuários (ADR-335)
+  section('98zzzzzzzzzzzzm. Revisão de prontuários: conformidade por item e por profissional');
+  const RP = await pac(6945);
+  const [prof] = await q1(`SELECT id, name FROM professionals WHERE tenant_id = $1 AND active ORDER BY name LIMIT 1`, [T1]);
+  const todos = { identificacao: 'conforme', anamnese: 'conforme', evolucao: 'conforme', prescricao: 'conforme', consentimento: 'nao_se_aplica', resultados: 'conforme', sumario_alta: 'nao_se_aplica', assinatura: 'conforme' };
+  const rv = (b: Record<string, unknown>) => call('admin', 'POST', '/api/v1/record-reviews', { paciente_id: RP.id, profissional_id: prof?.id, itens: todos, ...b });
+  const V1 = await rv({});
+  const semObs = await rv({ itens: { ...todos, evolucao: 'nao_conforme', assinatura: 'nao_conforme' } });
+  const V2 = await rv({ itens: { ...todos, evolucao: 'nao_conforme', assinatura: 'nao_conforme' }, observacao: 'Evolução sem registro em 2 dias; orientado o residente' });
+  const faltaItem = await rv({ itens: { identificacao: 'conforme' } });
+  const nenhum = await rv({ itens: Object.fromEntries(Object.keys(todos).map((k) => [k, 'nao_se_aplica'])) });
+  const PR = await call('recepcao', 'GET', '/api/v1/record-reviews?dias=30');
+  const item = (id: string) => PR.body?.por_item?.find((i: any) => i.id === id);
+  check('100% conforme; não conformidade sem observação → 422 com as falhas; 4 de 6 = 66,7%; item faltando → 400; nada aplicável → 422; painel por item e profissional',
+    V1.body?.conformidade === 100 && cod(semObs) === 'OBSERVACAO_OBRIGATORIA' && semObs.body?.erro?.detalhes?.falhas?.length === 2 && V2.body?.conformidade === 66.7
+    && faltaItem.status === 400 && cod(nenhum) === 'SEM_ITENS_APLICAVEIS' && item('evolucao')?.conformidade < 100 && item('identificacao')?.conformidade === 100
+    && PR.body?.por_profissional?.some((p: any) => p.nome === prof?.name) && PR.body?.resumo?.com_falha >= 1, { v2: V2.body, item: item('evolucao') });
+  const travaR = await tentarAlterar([`UPDATE record_reviews SET compliance = 100 WHERE id = '${V2.body?.id}'`,
+    `INSERT INTO record_reviews (tenant_id, patient_id, items, compliance, reviewed_on, reviewed_by) VALUES ('${T1}', '${RP.id}', '{}', 50, current_date, 'x')`]);
+  check('o banco trava a revisão e exige a observação abaixo de 100%', /não muda/.test(travaR[0]) && /check/i.test(travaR[1]), travaR);
+
+  // ---------------------------------------------------------------- credenciamento (ADR-336)
+  section('98zzzzzzzzzzzzn. Credenciamento do corpo clínico: documentos, 2 anos de validade, renovação e suspensão');
+  const DOCS = { diploma: true, registro_conselho: true, certidao_etica: true, curriculo: true, especialidade: true };
+  const cr = (b: Record<string, unknown>, papel: 'admin' | 'recepcao' = 'admin') => call(papel, 'POST', '/api/v1/credentials',
+    { profissional_id: prof?.id, conselho: 'crm-sp 123456', especialidade: 'Oncologia clínica', rqe: '4321', privilegios: ['consulta', 'quimioterapia'], documentos: DOCS, ...b });
+  const semDoc = await cr({ documentos: { ...DOCS, certidao_etica: false } });
+  const formato = await cr({ conselho: 'CRM 123' });
+  const naoAdm = await cr({}, 'recepcao');
+  const C1 = await cr({ data: dia(-700) });
+  const PC0 = await call('recepcao', 'GET', '/api/v1/credentials');
+  const cit = (r: any) => r.body?.itens?.find((i: any) => i.profissional_id === prof?.id);
+  check('documento faltando → 422 com a lista; conselho fora do formato → 400; só admin (403); credenciado há 700 dias = a vencer em 30',
+    cod(semDoc) === 'DOCUMENTOS_PENDENTES' && semDoc.body?.erro?.detalhes?.faltam?.[0] === 'Certidão ético-profissional' && formato.status === 400 && naoAdm.status === 403
+    && C1.status === 201 && C1.body?.validade === dia(30) && cit(PC0)?.situacao === 'a_vencer' && cit(PC0)?.conselho === 'CRM-SP 123456', cit(PC0));
+  const C2 = await cr({ privilegios: ['consulta', 'quimioterapia', 'procedimento'] });
+  const PC1 = await call('recepcao', 'GET', '/api/v1/credentials');
+  const susOld = await call('admin', 'POST', `/api/v1/credentials/${C1.body?.id}/suspend`, { motivo: 'Teste de suspensão' });
+  const SU = await call('admin', 'POST', `/api/v1/credentials/${C2.body?.id}/suspend`, { motivo: 'Afastado pela comissão de ética' });
+  const PC2 = await call('recepcao', 'GET', '/api/v1/credentials');
+  check('renovação desativa o anterior (credenciado, 3 privilégios); o anterior já inativo (409); suspensão deixa sem credenciamento',
+    C2.body?.renovacao === true && cit(PC1)?.situacao === 'credenciado' && cit(PC1)?.privilegios?.length === 3 && cod(susOld) === 'CREDENCIAMENTO_INATIVO' && SU.body?.ativo === false
+    && cit(PC2)?.situacao === 'sem_credenciamento', cit(PC2));
+  const travaC = await tentarAlterar([`UPDATE clinical_credentials SET privileges = '{cirurgia}' WHERE id = '${C2.body?.id}'`,
+    `INSERT INTO clinical_credentials (tenant_id, professional_id, council_number, specialty, privileges, granted_on, expires_on, created_by) VALUES ('${T1}', '${prof?.id}', 'CRM-SP 1234', 'Clínica', '{consulta}', current_date, current_date + 3650, 'x')`]);
+  check('o banco trava o credenciamento e confere a validade', /só pode ser desativada/.test(travaC[0]) && /check/i.test(travaC[1]), travaC);
+
+  // ---------------------------------------------------------------- educação continuada (ADR-337)
+  section('98zzzzzzzzzzzzo. Colaboradores e educação continuada: presença, horas em 12 meses e a meta');
+  const col = (n: string, f = 'Técnico de enfermagem') => call('admin', 'POST', '/api/v1/staff-members', { nome: n, funcao: f, setor: 'UTI', admissao: dia(-400) });
+  const A = await col('Colaborador L51 Ana'); const B = await col('Colaborador L51 Bruno', 'Enfermeiro');
+  const dup = await col('colaborador l51 ana');
+  const E1 = await call('admin', 'POST', '/api/v1/education', { tema: 'Higienização das mãos', instrutor: 'Enf. CCIH', horas: 12, participantes: [A.body?.id, B.body?.id], data: dia(-10) });
+  const E2 = await call('admin', 'POST', '/api/v1/education', { tema: 'Suporte básico de vida', instrutor: 'Dr. Emergência', horas: 10, participantes: [A.body?.id] });
+  const rep = await call('admin', 'POST', `/api/v1/education/${E2.body?.id}/attendance`, { participantes: [A.body?.id] });
+  const add = await call('admin', 'POST', `/api/v1/education/${E2.body?.id}/attendance`, { participantes: [B.body?.id] });
+  const fut = await call('admin', 'POST', '/api/v1/education', { tema: 'Futuro', instrutor: 'Alguém', horas: 1, data: dia(2) });
+  const C = await col('Colaborador L51 Carla');
+  const DES = await call('admin', 'POST', `/api/v1/staff-members/${C.body?.id}/deactivate`, { motivo: 'Pedido de demissão' });
+  const desl = await call('admin', 'POST', `/api/v1/education/${E2.body?.id}/attendance`, { participantes: [C.body?.id] });
+  const PE = await call('recepcao', 'GET', '/api/v1/education');
+  const eit = (id: string) => PE.body?.colaboradores?.find((c: any) => c.id === id);
+  check('nome duplicado → 409; treinamentos com presença; presença repetida → 409; adicionar depois; data futura → 400; desligado não participa (422) e sai do painel; Ana 22 h na meta, Bruno 22 h',
+    A.status === 201 && cod(dup) === 'COLABORADOR_EXISTE' && E1.body?.presentes === 2 && E2.body?.presentes === 1 && cod(rep) === 'PRESENCA_REGISTRADA' && add.body?.adicionados === 1
+    && fut.status === 400 && DES.body?.ativo === false && cod(desl) === 'COLABORADOR_INVALIDO' && !eit(C.body?.id) && eit(A.body?.id)?.horas === 22 && eit(A.body?.id)?.abaixo_meta === false
+    && PE.body?.treinamentos?.find((t: any) => t.id === E2.body?.id)?.presentes === 2, { a: eit(A.body?.id), r: PE.body?.resumo });
+  const travaE = await tentarAlterar([`UPDATE education_sessions SET hours = 40 WHERE id = '${E1.body?.id}'`, `UPDATE staff_members SET sector = 'CC' WHERE id = '${A.body?.id}'`]);
+  check('o banco trava o treinamento e o cadastro (só desliga)', /não muda/.test(travaE[0]) && /só pode ser desativada/.test(travaE[1]), travaE);
+
+  // ---------------------------------------------------------------- saúde ocupacional (ADR-338)
+  section('98zzzzzzzzzzzzp. Saúde ocupacional: ASO anual, restrição e o esquema de vacinas da equipe');
+  const aso = (b: Record<string, unknown>) => call('admin', 'POST', '/api/v1/occupational-exams', { colaborador_id: A.body?.id, tipo: 'periodico', data: dia(-350), resultado: 'apto', medico: 'Dr. Trabalho', ...b });
+  const AS1 = await aso({ tipo: 'admissional', data: dia(-400) });
+  const semRes = await aso({ resultado: 'apto_restricao' });
+  const AS2 = await aso({ resultado: 'apto_restricao', restricao: 'Sem carga acima de 10 kg' });
+  const ASB = await call('admin', 'POST', '/api/v1/occupational-exams', { colaborador_id: B.body?.id, tipo: 'periodico', data: dia(-20), resultado: 'inapto', medico: 'Dr. Trabalho' });
+  const vac = (b: Record<string, unknown>) => call('admin', 'POST', '/api/v1/staff-vaccinations', { colaborador_id: A.body?.id, ...b });
+  const pula = await vac({ vacina: 'hepatite_b', dose: 2, data: dia(-300) });
+  const HB = [await vac({ vacina: 'hepatite_b', dose: 1, data: dia(-390) }), await vac({ vacina: 'hepatite_b', dose: 2, data: dia(-360) }), await vac({ vacina: 'hepatite_b', dose: 3, data: dia(-210) })];
+  const hb4 = await vac({ vacina: 'hepatite_b', dose: 4, data: dia(-10) });
+  const hbRep = await vac({ vacina: 'hepatite_b', dose: 3, data: dia(-5) });
+  await vac({ vacina: 'dt', dose: 1, data: dia(-1000) }); await vac({ vacina: 'triplice_viral', dose: 1, data: dia(-390) }); await vac({ vacina: 'triplice_viral', dose: 2, data: dia(-300) });
+  await vac({ vacina: 'covid', dose: 1, data: dia(-100) }); const FLU = await vac({ vacina: 'influenza', dose: 1, data: dia(-400) });
+  const PS0 = await call('recepcao', 'GET', '/api/v1/occupational-health');
+  const sit = (r: any, id: string) => r.body?.itens?.find((i: any) => i.id === id);
+  check('ASO com o próximo em 1 ano; restrição exigida; o último periódico vence em 15 dias (a vencer); inapto gera alerta; dose pulada → 422; 4ª dose da hepatite B → 400; dose repetida → 409; influenza vencida pendente',
+    AS1.body?.proximo === dia(-35) && semRes.status === 400 && AS2.body?.proximo === dia(15) && /inapto/.test(ASB.body?.alerta) && cod(pula) === 'DOSE_ANTERIOR' && HB.every((x) => x.status === 201)
+    && hb4.status === 400 && cod(hbRep) === 'DOSE_REGISTRADA' && FLU.status === 201 && sit(PS0, A.body?.id)?.aso === 'a_vencer' && sit(PS0, A.body?.id)?.ultimo_aso?.restricao
+    && JSON.stringify(sit(PS0, A.body?.id)?.vacinas_pendentes) === JSON.stringify(['Influenza']) && sit(PS0, B.body?.id)?.vacinas_pendentes?.length === 5, sit(PS0, A.body?.id));
+  await vac({ vacina: 'influenza', dose: 1, data: dia(-3) });
+  const PS1 = await call('recepcao', 'GET', '/api/v1/occupational-health');
+  check('com a influenza do ano, a vacinação fica completa', sit(PS1, A.body?.id)?.vacinas_pendentes?.length === 0 && PS1.body?.resumo?.aso_a_vencer >= 1, sit(PS1, A.body?.id));
+  const travaS = await tentarAlterar([`UPDATE occupational_exams SET result = 'apto' WHERE id = '${ASB.body?.id}'`,
+    `INSERT INTO occupational_exams (tenant_id, staff_id, kind, done_on, result, physician, next_due, recorded_by) VALUES ('${T1}', '${A.body?.id}', 'periodico', current_date, 'apto', 'Dr. X', current_date + 730, 'x')`]);
+  check('o banco trava o ASO e confere o vencimento', /não muda/.test(travaS[0]) && /check/i.test(travaS[1]), travaS);
+
+  // ---------------------------------------------------------------- acidente com material biológico (ADR-339)
+  section('98zzzzzzzzzzzzq. Acidente com material biológico: risco, PEP em até 72 h e o acompanhamento sorológico');
+  const FONTE = await pac(6946);
+  const ac = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/biological-exposures', { colaborador_id: B.body?.id, exposicao: 'percutanea', material: 'sangue',
+    descricao: 'Picada de agulha ao descartar', fonte_hiv: 'desconhecido', fonte_hbv: 'negativo', fonte_hcv: 'negativo', cat_emitida: true, ...b });
+  const X1 = await ac({ ocorrido_em: new Date(Date.now() - 3 * 3600000).toISOString(), paciente_fonte_id: FONTE.id });
+  const X2 = await ac({ ocorrido_em: new Date(Date.now() - 50 * 86400000).toISOString(), fonte_hiv: 'negativo', cat_emitida: false });
+  const X3 = await ac({ ocorrido_em: new Date(Date.now() - 3600000).toISOString(), exposicao: 'pele_integra' });
+  const X4 = await ac({ ocorrido_em: new Date(Date.now() - 80 * 3600000).toISOString() });
+  const futA = await ac({ ocorrido_em: new Date(Date.now() + 3600000).toISOString() });
+  check('percutânea com fonte HIV desconhecida: risco e PEP recomendada; fonte negativa: risco sem PEP e aviso da CAT; pele íntegra: sem risco; horário futuro → 400',
+    X1.body?.risco === true && X1.body?.pep_recomendada === true && X2.body?.risco === true && X2.body?.pep_recomendada === false && X2.body?.avisos?.some((a: string) => /CAT/.test(a))
+    && X3.body?.risco === false && futA.status === 400, { x1: X1.body, x2: X2.body });
+  const P1 = await call('recepcao', 'POST', `/api/v1/biological-exposures/${X1.body?.id}/pep`, { iniciada: true });
+  const P1b = await call('recepcao', 'POST', `/api/v1/biological-exposures/${X1.body?.id}/pep`, { iniciada: false });
+  const P3 = await call('recepcao', 'POST', `/api/v1/biological-exposures/${X3.body?.id}/pep`, { iniciada: true });
+  const P4 = await call('recepcao', 'POST', `/api/v1/biological-exposures/${X4.body?.id}/pep`, { iniciada: true });
+  const P4b = await call('recepcao', 'POST', `/api/v1/biological-exposures/${X4.body?.id}/pep`, { iniciada: false });
+  check('PEP iniciada após 3 h com aviso; uma vez (409); sem risco → 422; depois de 72 h → FORA_DA_JANELA; recusa registrada',
+    P1.body?.iniciada === true && /2 h/.test(P1.body?.aviso) && cod(P1b) === 'PEP_REGISTRADA' && cod(P3) === 'SEM_RISCO' && cod(P4) === 'FORA_DA_JANELA' && P4b.body?.iniciada === false, { p1: P1.body, p4: P4.body });
+  const seg = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/biological-exposures/${id}/followups`, { soroconversao: false, ...b });
+  const S1 = await seg(X2.body?.id, { marco: '6_semanas' });
+  const S1b = await seg(X2.body?.id, { marco: '6_semanas' });
+  const cedo = await seg(X2.body?.id, { marco: '3_meses' });
+  const semObsS = await seg(X1.body?.id, { marco: '6_semanas', soroconversao: true });
+  const PA = await call('recepcao', 'GET', '/api/v1/biological-exposures');
+  const ait = (id: string) => PA.body?.itens?.find((i: any) => i.id === id);
+  check('6 semanas registradas, uma vez (409); 3 meses antes da data → 422; soroconversão sem observação → 422; painel com a próxima etapa (3 meses) e o acidente sem risco encerrado',
+    S1.status === 201 && cod(S1b) === 'ETAPA_REGISTRADA' && cod(cedo) === 'ANTECIPADO' && cod(semObsS) === 'OBSERVACAO_OBRIGATORIA' && ait(X2.body?.id)?.proximo === '3_meses'
+    && ait(X3.body?.id)?.encerrado === true && ait(X1.body?.id)?.pep === 'iniciada' && PA.body?.resumo?.sem_cat >= 1, ait(X2.body?.id));
+  const travaA = await tentarAlterar([`UPDATE biological_exposures SET pep_declined = true, pep_started_at = NULL WHERE id = '${X1.body?.id}'`,
+    `UPDATE exposure_followups SET seroconversion = true WHERE id = '${S1.body?.id}'`,
+    `INSERT INTO biological_exposures (tenant_id, staff_id, occurred_at, exposure, material, description, source_hiv, source_hbv, source_hcv, risk, pep_recommended, cat_issued, created_by) VALUES ('${T1}', '${B.body?.id}', now(), 'pele_integra', 'sangue', 'Teste de risco', 'positivo', 'negativo', 'negativo', true, true, true, 'x')`]);
+  check('o banco trava a PEP e o acompanhamento e confere o risco', /completado/.test(travaA[0]) && /não muda/.test(travaA[1]) && /check/i.test(travaA[2]), travaA);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('death_review','record_review','clinical_credential','staff_member','education_session',
+    'occupational_exam','staff_vaccination','biological_exposure','exposure_followup')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['death_reviews', 'record_reviews', 'clinical_credentials', 'staff_members', 'education_sessions', 'education_attendance', 'occupational_exams',
+    'staff_vaccinations', 'biological_exposures', 'exposure_followups']);
+  check('auditoria (óbitos, prontuários, credenciamento, educação, saúde ocupacional, acidentes) e isolamento (RLS)', ['death_review:revisao_possivelmente_evitavel', 'death_review:revisao_inevitavel',
+    'record_review:revisao_conforme', 'record_review:revisao_nao_conforme', 'clinical_credential:credenciamento', 'clinical_credential:renovacao', 'clinical_credential:suspensao',
+    'staff_member:cadastro', 'staff_member:desligamento', 'education_session:treinamento', 'education_session:presenca', 'occupational_exam:aso_admissional', 'occupational_exam:aso_periodico',
+    'staff_vaccination:vacina', 'biological_exposure:acidente_com_risco', 'biological_exposure:acidente_sem_risco', 'biological_exposure:pep_iniciada', 'biological_exposure:pep_recusada',
+    'exposure_followup:seguimento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

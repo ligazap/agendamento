@@ -340,6 +340,12 @@
         <button data-tab="gases">Gases medicinais</button>
         <button data-tab="gerador">Grupo gerador</button>
         <button data-tab="potabilidade">Potabilidade da água</button>
+        <button data-tab="educacao">Educação continuada</button>
+        <button data-tab="saudeocupacional">Saúde ocupacional</button>
+        <button data-tab="acidentebiologico">Acidente com material biológico</button>
+        <button data-tab="comissaoobitos">Comissão de óbitos</button>
+        <button data-tab="revisaoprontuarios">Revisão de prontuários</button>
+        <button data-tab="credenciamento">Credenciamento do corpo clínico</button>
         <button data-tab="cirurgico">Centro cirúrgico</button>
         <button data-tab="radioterapia">Radioterapia</button>
         <button data-tab="leitos">Leitos</button>
@@ -4232,6 +4238,63 @@
         <p class="muted small">Notificação compulsória: imediata em 24 horas, semanal em 7 dias, com o número do SINAN.</p>
         <div id="ufResumo" class="ld-resumo"></div>
         <div id="ufList"></div>
+      </section>
+      <section id="tab-comissaoobitos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="taRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Cada óbito registrado é revisado pela comissão em até 30 dias: classificação, fatores contribuintes e recomendações.</p>
+        <div id="taResumo" class="ld-resumo"></div>
+        <div id="taList"></div>
+      </section>
+      <section id="tab-revisaoprontuarios" class="tab" hidden>
+        <div class="toolbar">
+          <select id="tbDias"><option value="30">30 dias</option><option value="90" selected>90 dias</option><option value="365">12 meses</option></select>
+          <button id="tbRefresh">Atualizar</button>
+          <button id="tbNova">Revisar prontuário</button>
+        </div>
+        <p class="muted small">Auditoria por amostragem: conformidade de cada item e por profissional.</p>
+        <div id="tbResumo" class="ld-resumo"></div>
+        <div id="tbItensTab"></div>
+        <div id="tbList"></div>
+      </section>
+      <section id="tab-credenciamento" class="tab" hidden>
+        <div class="toolbar">
+          <button id="tcRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Credenciamento por 2 anos com os documentos conferidos e os privilégios de cada profissional.</p>
+        <div id="tcResumo" class="ld-resumo"></div>
+        <div id="tcList"></div>
+      </section>
+      <section id="tab-educacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="tdRefresh">Atualizar</button>
+          <button id="tdColab">Novo colaborador</button>
+          <button id="tdNovo">Novo treinamento</button>
+        </div>
+        <p class="muted small">Treinamentos com a presença e as horas de cada colaborador em 12 meses (meta de 20 horas).</p>
+        <div id="tdResumo" class="ld-resumo"></div>
+        <div id="tdTreinos"></div>
+        <div id="tdList"></div>
+      </section>
+      <section id="tab-saudeocupacional" class="tab" hidden>
+        <div class="toolbar">
+          <button id="teRefresh">Atualizar</button>
+          <button id="teAso">Registrar ASO</button>
+          <button id="teVacina">Registrar vacina</button>
+        </div>
+        <p class="muted small">NR-7 e NR-32: ASO anual e as vacinas da equipe (hepatite B, dT, tríplice viral, influenza e covid).</p>
+        <div id="teResumo" class="ld-resumo"></div>
+        <div id="teList"></div>
+      </section>
+      <section id="tab-acidentebiologico" class="tab" hidden>
+        <div class="toolbar">
+          <button id="tfRefresh">Atualizar</button>
+          <button id="tfNovo">Registrar acidente</button>
+        </div>
+        <p class="muted small">Risco e PEP calculados pela exposição e pela fonte; acompanhamento com 6 semanas, 3 e 6 meses.</p>
+        <div id="tfResumo" class="ld-resumo"></div>
+        <div id="tfList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

@@ -494,6 +494,12 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **AVC e infarto:** tempos porta-exame e porta-agulha, janela da trombólise e metas. Ver ADR-331.
 - **Morte encefálica e doação:** pré-requisitos, exames com intervalo, conclusão e notificação à central. Ver ADR-332.
 - **Notificação compulsória:** prazo imediato ou semanal e o número do SINAN. Ver ADR-333.
+- **Comissão de óbitos:** revisão em 30 dias com classificação, fatores e recomendações. Ver ADR-334.
+- **Revisão de prontuários:** conformidade por item e por profissional. Ver ADR-335.
+- **Credenciamento do corpo clínico:** documentos, privilégios, validade de 2 anos e suspensão. Ver ADR-336.
+- **Educação continuada:** colaboradores, treinamentos, presença e horas em 12 meses. Ver ADR-337.
+- **Saúde ocupacional:** ASO anual e as vacinas da equipe. Ver ADR-338.
+- **Acidente com material biológico:** risco, PEP em até 72 h e acompanhamento sorológico. Ver ADR-339.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
