@@ -95,6 +95,7 @@
         <button data-tab="retornos">Retornos</button>
         <button data-tab="chamada">Chamada</button>
         <button data-tab="sintomas">Sintomas</button>
+        <button data-tab="contencao">Contenção mecânica</button>
         <button data-tab="faltosos">Faltosos</button>
         <button data-tab="confirmacao">Confirmação ativa</button>
         <button data-tab="remarcacao">Remarcação em lote</button>
@@ -322,6 +323,11 @@
         <button data-tab="patologia">Anatomia patológica</button>
         <button data-tab="sangue">Agência transfusional</button>
         <button data-tab="manutencao">Manutenção</button>
+        <button data-tab="residuos">Resíduos de saúde</button>
+        <button data-tab="aguahd">Água da hemodiálise</button>
+        <button data-tab="gases">Gases medicinais</button>
+        <button data-tab="gerador">Grupo gerador</button>
+        <button data-tab="potabilidade">Potabilidade da água</button>
         <button data-tab="cirurgico">Centro cirúrgico</button>
         <button data-tab="radioterapia">Radioterapia</button>
         <button data-tab="leitos">Leitos</button>
@@ -4045,6 +4051,64 @@
         <div id="vkResumo" class="ld-resumo"></div>
         <div id="vkFalta"></div>
         <div id="vkList"></div>
+      </section>
+      <section id="tab-contencao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vmRefresh">Atualizar</button>
+          <button id="vmNovo">Nova contenção</button>
+        </div>
+        <p class="muted small">Contenção prescrita vale 24 horas; reavalie pele, perfusão e a necessidade a cada 2 horas.</p>
+        <div id="vmResumo" class="ld-resumo"></div>
+        <div id="vmList"></div>
+      </section>
+      <section id="tab-residuos" class="tab" hidden>
+        <div class="toolbar">
+          <select id="vqDias"><option value="30">30 dias</option><option value="7">7 dias</option><option value="90">90 dias</option><option value="365">1 ano</option></select>
+          <button id="vqRefresh">Atualizar</button>
+          <button id="vqPesar">Pesagem</button>
+          <button id="vqColeta">Coleta (MTR)</button>
+        </div>
+        <p class="muted small">PGRSS: pesagem por grupo (A infectante, B químico, D comum, E perfurocortante) e setor, e as coletas com o manifesto.</p>
+        <div id="vqResumo" class="ld-resumo"></div>
+        <div id="vqSetores"></div>
+        <div id="vqList"></div>
+      </section>
+      <section id="tab-aguahd" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vvRefresh">Atualizar</button>
+          <button id="vvNova">Nova análise</button>
+        </div>
+        <p class="muted small">Água tratada da hemodiálise: bactérias e endotoxina mensais, cloro total diário.</p>
+        <div id="vvResumo" class="ld-resumo"></div>
+        <div id="vvList"></div>
+      </section>
+      <section id="tab-gases" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vwRefresh">Atualizar</button>
+          <button id="vwNova">Inspeção</button>
+        </div>
+        <p class="muted small">Inspeção diária da central: tanque de oxigênio líquido, cilindros reserva, pressão das redes e alarmes.</p>
+        <div id="vwResumo" class="ld-resumo"></div>
+        <div id="vwAlertas"></div>
+        <div id="vwList"></div>
+      </section>
+      <section id="tab-gerador" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vxRefresh">Atualizar</button>
+          <button id="vxNovo">Novo gerador</button>
+        </div>
+        <p class="muted small">Teste semanal sem carga e mensal com carga (transferência até 10 segundos).</p>
+        <div id="vxResumo" class="ld-resumo"></div>
+        <div id="vxList"></div>
+      </section>
+      <section id="tab-potabilidade" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vyRefresh">Atualizar</button>
+          <button id="vyNovo">Novo reservatório</button>
+        </div>
+        <p class="muted small">Caixas d'água e cisternas: limpeza semestral e análise mensal (cloro livre e coliformes).</p>
+        <div id="vyResumo" class="ld-resumo"></div>
+        <div id="vyList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

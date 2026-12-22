@@ -256,6 +256,12 @@ import * as luc from '../services/lutecio.js';
 import * as alr from '../services/altaRadiologica.js';
 import * as sim from '../services/simuladoEmergencia.js';
 import * as cnn from '../services/autorizacoesCnen.js';
+import * as ctc from '../services/contencao.js';
+import * as rss from '../services/residuos.js';
+import * as ahd from '../services/aguaHemodialise.js';
+import * as gmd from '../services/gasesMedicinais.js';
+import * as ger from '../services/grupoGerador.js';
+import * as pot from '../services/potabilidade.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -6138,6 +6144,98 @@ api.post('/cnen-licenses/:id/renew', allow('admin'), h(async (req, res) => {
 api.post('/cnen-licenses/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => cnn.desativar(db, req.ctx, id)));
+}));
+
+// ── Contenção mecânica (ADR-316) ──
+api.get('/restraints', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ctc.painel(db)));
+}));
+api.post('/restraints', allow(...STAFF), h(async (req, res) => {
+  const b = ctc.contencaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ctc.iniciar(db, req.ctx, b)));
+}));
+api.post('/restraints/:id/checks', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ctc.reavaliacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ctc.reavaliar(db, req.ctx, id, b)));
+}));
+api.post('/restraints/:id/end', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ctc.encerrarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ctc.encerrar(db, req.ctx, id, b)));
+}));
+
+// ── Resíduos de saúde (ADR-317) ──
+api.get('/waste', allow(...STAFF), h(async (req, res) => {
+  const q = rss.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rss.painel(db, req.ctx, q)));
+}));
+api.post('/waste/weighings', allow(...STAFF), h(async (req, res) => {
+  const b = rss.pesagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rss.pesar(db, req.ctx, b)));
+}));
+api.post('/waste/collections', allow('admin'), h(async (req, res) => {
+  const b = rss.coletaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rss.coletar(db, req.ctx, b)));
+}));
+
+// ── Água da hemodiálise (ADR-318) ──
+api.get('/dialysis-water', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ahd.painel(db, req.ctx)));
+}));
+api.post('/dialysis-water', allow(...STAFF), h(async (req, res) => {
+  const b = ahd.analiseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ahd.registrar(db, req.ctx, b)));
+}));
+
+// ── Gases medicinais (ADR-319) ──
+api.get('/medical-gases', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => gmd.painel(db, req.ctx)));
+}));
+api.post('/medical-gases', allow(...STAFF), h(async (req, res) => {
+  const b = gmd.inspecaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gmd.inspecionar(db, req.ctx, b)));
+}));
+
+// ── Grupo gerador (ADR-320) ──
+api.get('/generators', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ger.painel(db, req.ctx)));
+}));
+api.post('/generators', allow('admin'), h(async (req, res) => {
+  const b = ger.geradorSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ger.criar(db, req.ctx, b)));
+}));
+api.post('/generators/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ger.desativar(db, req.ctx, id)));
+}));
+api.post('/generators/:id/tests', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ger.testeSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ger.testar(db, req.ctx, id, b)));
+}));
+
+// ── Potabilidade da água (ADR-321) ──
+api.get('/water-reservoirs', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pot.painel(db, req.ctx)));
+}));
+api.post('/water-reservoirs', allow('admin'), h(async (req, res) => {
+  const b = pot.reservatorioSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pot.criar(db, req.ctx, b)));
+}));
+api.post('/water-reservoirs/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pot.desativar(db, req.ctx, id)));
+}));
+api.post('/water-reservoirs/:id/cleanings', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pot.limpezaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pot.limpar(db, req.ctx, id, b)));
+}));
+api.post('/water-reservoirs/:id/analyses', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pot.analiseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pot.analisar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

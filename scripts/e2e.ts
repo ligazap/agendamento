@@ -8290,6 +8290,7 @@ async function main() {
     await secaoLote45(q1);
     await secaoLote46(q1);
     await secaoLote47(q1);
+    await secaoLote48(q1);
   }
 
 
@@ -16724,4 +16725,155 @@ async function secaoLote47(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (Lu-177, alta, simulado, CNEN) e isolamento (RLS)', ['lu177_cycle:registro', 'lu177_cycle:cancelamento', 'discharge_limit:criacao', 'discharge_limit:substituicao',
     'radiological_discharge:alta', 'radiological_discharge:retencao', 'emergency_drill:registro', 'drill_action:criacao', 'drill_action:conclusao', 'cnen_license:criacao',
     'cnen_license:renovacao', 'cnen_license:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote48(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote48 ${i}` })).body;
+    return { id: r?.id as string };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const T1 = '10000000-0000-4000-8000-000000000001';
+
+  // ---------------------------------------------------------------- contenção mecânica (ADR-316)
+  section('98zzzzzzzzzzzt. Contenção mecânica: prescrição de 24 h, reavaliação a cada 2 h e o encerramento');
+  const P1 = await pac(6923);
+  const P2 = await pac(6924);
+  const C1 = await call('recepcao', 'POST', '/api/v1/restraints', { paciente_id: P1.id, motivo: 'agitacao_risco_queda', membros: 'Punhos', prescrito_por: 'Dr. Plantonista L48' });
+  const dup = await call('recepcao', 'POST', '/api/v1/restraints', { paciente_id: P1.id, motivo: 'agressividade', membros: 'Tornozelos', prescrito_por: 'Dr. Plantonista L48' });
+  const semObs = await call('recepcao', 'POST', `/api/v1/restraints/${C1.body?.id}/checks`, { pele_ok: false, perfusao_ok: true, ainda_necessaria: true });
+  const R1 = await call('recepcao', 'POST', `/api/v1/restraints/${C1.body?.id}/checks`, { pele_ok: true, perfusao_ok: true, ainda_necessaria: false });
+  const [velha] = await q1(`INSERT INTO restraints (tenant_id, patient_id, reason, limbs, prescriber, started_at, expires_at, created_by)
+    VALUES ($1, $2, 'retirada_dispositivos', 'Punhos', 'Dr. Plantão L48', now() - interval '25 hours', now() + interval '-1 hour', 'e2e') RETURNING id`, [T1, P2.id]);
+  const PC = await call('recepcao', 'GET', '/api/v1/restraints');
+  const c1 = PC.body?.itens?.find((i: any) => i.id === C1.body?.id);
+  const cv = PC.body?.itens?.find((i: any) => i.id === velha.id);
+  check('registra a contenção (24 h); segunda ativa → 409; pele alterada sem observação → 422; reavaliação avisa que não é mais necessária; painel com a atrasada e a vencida',
+    C1.status === 201 && cod(dup) === 'CONTENCAO_ATIVA' && cod(semObs) === 'OBSERVACAO_OBRIGATORIA' && R1.body?.alertas?.some((a: string) => /não é mais necessária/.test(a))
+    && c1?.atrasada === false && c1.ultima_reavaliacao?.pele_ok === true && cv?.atrasada === true && cv.vencida === true && PC.body.resumo.vencidas >= 1, { c1, cv, R1: R1.body });
+  const F1 = await call('recepcao', 'POST', `/api/v1/restraints/${C1.body?.id}/end`, { motivo: 'retirada' });
+  const F2 = await call('recepcao', 'POST', `/api/v1/restraints/${C1.body?.id}/end`, { motivo: 'retirada' });
+  const posFim = await call('recepcao', 'POST', `/api/v1/restraints/${C1.body?.id}/checks`, { pele_ok: true, perfusao_ok: true, ainda_necessaria: false });
+  const travaC = await tentarAlterar([`UPDATE restraints SET limbs = 'Quatro membros' WHERE id = '${velha.id}'`, `UPDATE restraints SET ended_at = NULL, ended_by = NULL, end_reason = NULL WHERE id = '${C1.body?.id}'`,
+    `UPDATE restraint_checks SET skin_ok = false WHERE id = '${R1.body?.id}'`]);
+  await call('recepcao', 'POST', `/api/v1/restraints/${velha.id}/end`, { motivo: 'renovacao' });
+  const nova = await call('recepcao', 'POST', '/api/v1/restraints', { paciente_id: P1.id, motivo: 'outro', membros: 'Punhos', prescrito_por: 'Dr. Plantonista L48' });
+  check('encerra uma vez (409 na segunda); encerrada não recebe reavaliação; o banco trava a prescrição, a reabertura e a reavaliação; depois do encerramento nova prescrição',
+    F1.body?.ativa === false && cod(F2) === 'CONTENCAO_ENCERRADA' && cod(posFim) === 'CONTENCAO_ENCERRADA' && /só pode ser encerrada/.test(travaC[0]) && /só pode ser encerrada/.test(travaC[1])
+    && /não muda/.test(travaC[2]) && nova.status === 201, travaC);
+  await call('recepcao', 'POST', `/api/v1/restraints/${nova.body?.id}/end`, { motivo: 'retirada' });
+
+  // ---------------------------------------------------------------- resíduos de saúde (ADR-317)
+  section('98zzzzzzzzzzzu. Resíduos de saúde: pesagem por grupo e setor, coleta com MTR e o aguardando coleta');
+  const pesa = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/waste/weighings', { setor: 'Quimioterapia L48', grupo: 'A', peso_kg: 12.5, ...b });
+  const W = [await pesa({ data: dia(-3) }), await pesa({ grupo: 'E', peso_kg: 3.2, data: dia(-2) }), await pesa({ setor: 'Laboratório L48', grupo: 'B', peso_kg: 4 }), await pesa({ grupo: 'D', peso_kg: 30 })];
+  const futuro = await pesa({ data: dia(2) });
+  const PR = await call('recepcao', 'GET', '/api/v1/waste?dias=7');
+  const col = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/waste/collections', { empresa: 'Coleta Ambiental L48', mtr: 'MTR-L48-001', grupos: ['A', 'E'], peso_kg: 15.7, data: dia(-1), ...b });
+  const naoAdm = await col('recepcao', {});
+  const K1 = await col('admin', {});
+  const repetido = await col('admin', { mtr: 'mtr-l48-001' });
+  const PR2 = await call('recepcao', 'GET', '/api/v1/waste?dias=7');
+  const ag = (r: any, g: string) => r.body?.aguardando_coleta?.find((x: any) => x.grupo === g)?.kg;
+  const setor = PR.body?.por_setor?.find((s: any) => s.setor === 'Quimioterapia L48');
+  check('pesagens por grupo; data futura → 400; painel por setor; recepção não registra coleta (403); MTR repetido → 409; a coleta de A e E zera o aguardando (B continua)',
+    W.every((w) => w.status === 201) && futuro.status === 400 && setor?.A >= 12.5 && setor?.E >= 3.2 && setor?.D >= 30 && ag(PR, 'A') >= 12.5 && naoAdm.status === 403 && K1.status === 201
+    && cod(repetido) === 'MTR_EXISTENTE' && ag(PR2, 'A') === 0 && ag(PR2, 'E') === 0 && ag(PR2, 'B') >= 4 && PR2.body?.coletas?.some((c: any) => c.mtr === 'MTR-L48-001'),
+    { setor, ag1: PR.body?.aguardando_coleta, ag2: PR2.body?.aguardando_coleta });
+  const travaR = await tentarAlterar([`UPDATE waste_weighings SET weight_kg = 1 WHERE id = '${W[0].body?.id}'`, `UPDATE waste_collections SET weight_kg = 1 WHERE id = '${K1.body?.id}'`]);
+  check('o banco trava a pesagem e a coleta', travaR.every((m) => /não muda/.test(m)), travaR);
+
+  // ---------------------------------------------------------------- água da hemodiálise (ADR-318)
+  section('98zzzzzzzzzzzv. Água da hemodiálise: bactérias, endotoxina e cloro com nível de ação e limite');
+  const PA0 = await call('recepcao', 'GET', '/api/v1/dialysis-water');
+  const an = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/dialysis-water', { ponto: 'loop', ...b });
+  const A1 = await an({ tipo: 'bacterias', valor: 20, data: dia(-40) });
+  const alertaSem = await an({ tipo: 'endotoxina', valor: 0.15 });
+  const A2 = await an({ tipo: 'endotoxina', valor: 0.15, acao: 'Desinfecção do loop programada' });
+  const A3 = await an({ tipo: 'cloro_total', valor: 0.3, acao: 'Troca do filtro de carvão e nova coleta' });
+  const PA = await call('recepcao', 'GET', '/api/v1/dialysis-water');
+  const sit = (r: any, t: string) => r.body?.situacoes?.find((s: any) => s.tipo === t)?.situacao;
+  const A4 = await an({ tipo: 'cloro_total', valor: 0.05 });
+  const A5 = await an({ tipo: 'bacterias', valor: 10, ponto: 'pos_osmose' });
+  const PA2 = await call('recepcao', 'GET', '/api/v1/dialysis-water');
+  check('sem análises tudo vencido; bactérias de 40 dias = vencida; endotoxina no nível de ação exige a ação (422) e fica em alerta; cloro 0,3 reprovado; novas conformes deixam em dia',
+    PA0.body?.situacoes?.length === 3 && A1.body?.resultado === 'conforme' && cod(alertaSem) === 'ACAO_OBRIGATORIA' && A2.body?.resultado === 'alerta' && A3.body?.resultado === 'reprovado'
+    && /reprovada/.test(A3.body.alerta ?? '') && sit(PA, 'bacterias') === 'vencida' && sit(PA, 'cloro_total') === 'reprovada' && sit(PA, 'endotoxina') === 'em_dia'
+    && A4.body?.resultado === 'conforme' && A5.status === 201 && PA2.body?.resumo?.vencidas === 0 && PA2.body.resumo.reprovadas === 0, { PA: PA.body?.situacoes, PA2: PA2.body?.resumo });
+  const travaH = await tentarAlterar([`UPDATE dialysis_water_tests SET value = 1 WHERE id = '${A3.body?.id}'`,
+    `INSERT INTO dialysis_water_tests (tenant_id, kind, point, value, limit_value, result, collected_on, recorded_by) VALUES ('${T1}', 'bacterias', 'loop', 500, 100, 'conforme', '${dia(0)}', 'x')`]);
+  check('o banco trava a análise e recusa o resultado incoerente com o limite', /não muda/.test(travaH[0]) && /check/i.test(travaH[1]), travaH);
+
+  // ---------------------------------------------------------------- gases medicinais (ADR-319)
+  section('98zzzzzzzzzzzw. Gases medicinais: inspeção diária da central e o abastecimento');
+  const ins = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/medical-gases', { tanque_pct: 70, cilindros_reserva: 6, pressao_ok: true, alarmes_ok: true, ...b });
+  const baixo = await ins({ tanque_pct: 25 });
+  const semObsG = await ins({ alarmes_ok: false });
+  const G1 = await ins({ tanque_pct: 25, cilindros_reserva: 1, abastecimento_pedido: true });
+  const PG = await call('recepcao', 'GET', '/api/v1/medical-gases');
+  const G2 = await ins({});
+  const PG2 = await call('recepcao', 'GET', '/api/v1/medical-gases');
+  check('tanque em 25% sem pedido → 422; alarme com problema sem observação → 422; com pedido registra os alertas; painel com a de hoje e os alertas; normal limpa os alertas',
+    cod(baixo) === 'ABASTECIMENTO_OBRIGATORIO' && cod(semObsG) === 'OBSERVACAO_OBRIGATORIA' && G1.body?.alertas?.length === 2 && PG.body?.situacao === 'inspecionada_hoje'
+    && PG.body.alertas.length === 2 && G2.body?.alertas?.length === 0 && PG2.body?.alertas?.length === 0 && PG2.body.ultima?.id === G2.body?.id, { G1: G1.body, PG: PG.body?.alertas });
+  const travaG = await tentarAlterar([`UPDATE medical_gas_inspections SET o2_tank_pct = 90 WHERE id = '${G1.body?.id}'`,
+    `INSERT INTO medical_gas_inspections (tenant_id, o2_tank_pct, reserve_cylinders, pressure_ok, alarms_ok, refill_requested, recorded_by) VALUES ('${T1}', 10, 5, true, true, false, 'x')`]);
+  check('o banco trava a inspeção e recusa tanque baixo sem pedido', /não muda/.test(travaG[0]) && /check/i.test(travaG[1]), travaG);
+
+  // ---------------------------------------------------------------- grupo gerador (ADR-320)
+  section('98zzzzzzzzzzzx. Grupo gerador: teste semanal sem carga e mensal com carga');
+  const GE = await call('admin', 'POST', '/api/v1/generators', { nome: 'Gerador principal L48', potencia_kva: 450 });
+  const naoAdmG = await call('recepcao', 'POST', '/api/v1/generators', { nome: 'Gerador X L48', potencia_kva: 100 });
+  const dupG = await call('admin', 'POST', '/api/v1/generators', { nome: 'gerador principal l48', potencia_kva: 300 });
+  const tst = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/generators/${GE.body?.id}/tests`, { duracao_min: 30, combustivel_pct: 80, ...b });
+  const PGe0 = await call('recepcao', 'GET', '/api/v1/generators');
+  const semTransf = await tst({ tipo: 'com_carga' });
+  const lento = await tst({ tipo: 'com_carga', transferencia_s: 14 });
+  const T1g = await tst({ tipo: 'sem_carga', data: dia(-1) });
+  const T2g = await tst({ tipo: 'com_carga', transferencia_s: 14, observacao: 'Chave de transferência lenta, chamado aberto', combustivel_pct: 40 });
+  const PGe = await call('recepcao', 'GET', '/api/v1/generators');
+  const T3g = await tst({ tipo: 'com_carga', transferencia_s: 8 });
+  const PGe2 = await call('recepcao', 'GET', '/api/v1/generators');
+  const ge = (r: any) => r.body?.itens?.find((i: any) => i.id === GE.body?.id);
+  const tt = (r: any, k: string) => ge(r)?.testes?.find((t: any) => t.tipo === k)?.situacao;
+  check('admin cadastra (recepção 403, repetido 409); sem testes vencido; com carga sem transferência → 400; 14 s sem observação → 422; reprovado com observação e alerta de combustível; 8 s aprova',
+    GE.status === 201 && naoAdmG.status === 403 && cod(dupG) === 'GERADOR_EXISTENTE' && tt(PGe0, 'sem_carga') === 'vencido' && semTransf.status === 400 && cod(lento) === 'OBSERVACAO_OBRIGATORIA'
+    && T1g.body?.aprovado === true && T2g.body?.aprovado === false && T2g.body.alerta_combustivel === true && tt(PGe, 'com_carga') === 'reprovado' && ge(PGe)?.apto === false
+    && T3g.body?.aprovado === true && ge(PGe2)?.apto === true, { ge: ge(PGe) });
+  const travaGe = await tentarAlterar([`UPDATE generator_tests SET ok = true WHERE id = '${T2g.body?.id}'`, `UPDATE generators SET power_kva = 10 WHERE id = '${GE.body?.id}'`]);
+  await call('admin', 'POST', `/api/v1/generators/${GE.body?.id}/deactivate`, {});
+  const inativo = await tst({ tipo: 'sem_carga' });
+  check('o banco trava o teste e o gerador; desativado não recebe teste (422)', /não muda/.test(travaGe[0]) && /só pode ser desativada/.test(travaGe[1]) && cod(inativo) === 'GERADOR_INATIVO', travaGe);
+
+  // ---------------------------------------------------------------- potabilidade da água (ADR-321)
+  section('98zzzzzzzzzzzy. Potabilidade da água: limpeza semestral e análise mensal dos reservatórios');
+  const RV = await call('admin', 'POST', '/api/v1/water-reservoirs', { nome: 'Caixa d\'água bloco A L48', capacidade_l: 20000 });
+  const naoAdmR = await call('recepcao', 'POST', '/api/v1/water-reservoirs', { nome: 'Cisterna L48', capacidade_l: 50000 });
+  const PP0 = await call('recepcao', 'GET', '/api/v1/water-reservoirs');
+  const rv = (r: any) => r.body?.itens?.find((i: any) => i.id === RV.body?.id);
+  const L1 = await call('recepcao', 'POST', `/api/v1/water-reservoirs/${RV.body?.id}/cleanings`, { empresa: 'Limpeza Hídrica L48', data: dia(-200) });
+  const ruimSem = await call('recepcao', 'POST', `/api/v1/water-reservoirs/${RV.body?.id}/analyses`, { cloro_livre: 0.1, coliformes_presentes: false });
+  const AN1 = await call('recepcao', 'POST', `/api/v1/water-reservoirs/${RV.body?.id}/analyses`, { cloro_livre: 0.6, coliformes_presentes: true, observacao: 'Supercloração e nova coleta em 48 h' });
+  const PP = await call('recepcao', 'GET', '/api/v1/water-reservoirs');
+  await call('recepcao', 'POST', `/api/v1/water-reservoirs/${RV.body?.id}/cleanings`, { empresa: 'Limpeza Hídrica L48' });
+  const AN2 = await call('recepcao', 'POST', `/api/v1/water-reservoirs/${RV.body?.id}/analyses`, { cloro_livre: 0.8, coliformes_presentes: false });
+  const PP2 = await call('recepcao', 'GET', '/api/v1/water-reservoirs');
+  check('admin cadastra (recepção 403); sem registros pendente; limpeza de 200 dias vencida; cloro 0,1 sem observação → 422; coliformes = fora do padrão; nova limpeza e análise potável deixam em dia',
+    RV.status === 201 && naoAdmR.status === 403 && rv(PP0)?.limpeza?.situacao === 'vencida' && L1.status === 201 && cod(ruimSem) === 'OBSERVACAO_OBRIGATORIA' && AN1.body?.potavel === false
+    && rv(PP)?.limpeza?.situacao === 'vencida' && rv(PP)?.analise?.situacao === 'fora_do_padrao' && AN2.body?.potavel === true && rv(PP2)?.limpeza?.situacao === 'em_dia'
+    && rv(PP2)?.analise?.situacao === 'em_dia', { pp: rv(PP), pp2: rv(PP2) });
+  const travaP = await tentarAlterar([`UPDATE reservoir_events SET ok = true WHERE id = '${AN1.body?.id}'`,
+    `INSERT INTO reservoir_events (tenant_id, reservoir_id, kind, done_on, free_chlorine, coliforms_present, ok, recorded_by) VALUES ('${T1}', '${RV.body?.id}', 'analise', '${dia(0)}', 0.5, true, true, 'x')`]);
+  check('o banco trava o registro e recusa a água com coliformes marcada como potável', /não muda/.test(travaP[0]) && /check/i.test(travaP[1]), travaP);
+  await call('admin', 'POST', `/api/v1/water-reservoirs/${RV.body?.id}/deactivate`, {});
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('restraint','restraint_check','waste_weighing','waste_collection','dialysis_water_test',
+    'medical_gas_inspection','generator','generator_test','water_reservoir','reservoir_event')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['restraints', 'restraint_checks', 'waste_weighings', 'waste_collections', 'dialysis_water_tests', 'medical_gas_inspections', 'generators', 'generator_tests',
+    'water_reservoirs', 'reservoir_events']);
+  check('auditoria (contenção, resíduos, água, gases, gerador, potabilidade) e isolamento (RLS)', ['restraint:inicio', 'restraint:encerramento', 'restraint_check:reavaliacao', 'waste_weighing:registro',
+    'waste_collection:coleta', 'dialysis_water_test:conforme', 'dialysis_water_test:alerta', 'dialysis_water_test:reprovado', 'medical_gas_inspection:inspecao', 'medical_gas_inspection:inspecao_com_alerta',
+    'generator:criacao', 'generator:desativacao', 'generator_test:aprovado', 'generator_test:reprovado', 'water_reservoir:criacao', 'water_reservoir:desativacao', 'reservoir_event:limpeza',
+    'reservoir_event:analise', 'reservoir_event:analise_fora_do_padrao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
