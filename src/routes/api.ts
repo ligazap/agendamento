@@ -232,6 +232,10 @@ import * as rcx from '../services/reacaoContraste.js';
 import * as dms from '../services/densidadeMamaria.js';
 import * as tch from '../services/tecnicoHabilitado.js';
 import * as pin from '../services/preparoIntestinal.js';
+import * as tdt from '../services/transdutor.js';
+import * as hel from '../services/helioRm.js';
+import * as epr from '../services/epiRadiologico.js';
+import * as rjr from '../services/rejeitoRadioativo.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -5699,6 +5703,90 @@ api.post('/appointments/:id/bowel-prep/check', allow(...STAFF), h(async (req, re
 api.get('/bowel-preps', allow(...STAFF), h(async (req, res) => {
   const q = pin.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => pin.painel(db, req.ctx, q)));
+}));
+
+// ── Desinfecção do transdutor (ADR-292) ──
+api.get('/ultrasound-probes', allow(...STAFF), h(async (req, res) => {
+  const q = tdt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => tdt.painel(db, req.ctx, q)));
+}));
+api.post('/ultrasound-probes', allow('admin'), h(async (req, res) => {
+  const b = tdt.transdutorSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tdt.criarTransdutor(db, req.ctx, b)));
+}));
+api.post('/ultrasound-probes/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tdt.desativarTransdutor(db, req.ctx, id)));
+}));
+api.post('/ultrasound-probes/:id/disinfections', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tdt.desinfeccaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tdt.desinfetar(db, req.ctx, id, b)));
+}));
+api.post('/endocavitary-procedures', allow('admin'), h(async (req, res) => {
+  const b = tdt.procSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tdt.marcarProcedimento(db, req.ctx, b)));
+}));
+api.post('/endocavitary-procedures/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tdt.desativarProcedimento(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/probe', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tdt.usoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tdt.usarNoExame(db, req.ctx, id, b)));
+}));
+
+// ── Hélio da ressonância (ADR-293) ──
+api.get('/mri-helium', allow(...STAFF), h(async (req, res) => {
+  const q = hel.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => hel.painel(db, q)));
+}));
+api.post('/mri-helium-limits', allow('admin'), h(async (req, res) => {
+  const b = hel.limiteSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => hel.criarLimite(db, req.ctx, b)));
+}));
+api.post('/mri-helium-limits/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => hel.desativarLimite(db, req.ctx, id)));
+}));
+api.post('/equipments/:id/helium-readings', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = hel.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => hel.registrar(db, req.ctx, id, b)));
+}));
+
+// ── Aventais de chumbo (ADR-294) ──
+api.get('/radiation-ppe', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => epr.painel(db, req.ctx)));
+}));
+api.post('/radiation-ppe', allow('admin'), h(async (req, res) => {
+  const b = epr.epiSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => epr.criar(db, req.ctx, b)));
+}));
+api.post('/radiation-ppe/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => epr.desativar(db, req.ctx, id)));
+}));
+api.post('/radiation-ppe/:id/inspections', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = epr.inspecaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => epr.inspecionar(db, req.ctx, id, b)));
+}));
+
+// ── Rejeito radioativo (ADR-295) ──
+api.get('/radioactive-waste', allow(...STAFF), h(async (req, res) => {
+  const q = rjr.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rjr.painel(db, q)));
+}));
+api.post('/radioactive-waste', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = rjr.rejeitoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rjr.registrar(db, req.ctx, b)));
+}));
+api.post('/radioactive-waste/:id/release', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rjr.liberacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => rjr.liberar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
