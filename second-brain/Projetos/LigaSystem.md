@@ -232,7 +232,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] LigaZap: assinar o evento `appointment.telehealth` e enviar a `mensagem_whatsapp` (link da teleconsulta) ao paciente
 - [ ] Em produção, definir o servidor de vídeo (meet.jit.si pede login Google/GitHub do moderador; avaliar Jitsi próprio) e revisar o termo de teleconsulta com o jurídico; conferir `PUBLIC_BASE_URL` no Render
 - [x] Portal do paciente: link pessoal sem senha com data de nascimento, agendamentos e preparo, confirmar e cancelar, laudos, financeiro, consentimentos e pedidos LGPD → [[ADR-090 Portal do paciente]]
-- [ ] LigaZap: assinar o evento `patient.portal` e oferecer o portal na conversa ("meus agendamentos", "meus dados") chamando `POST /api/v1/portal/links` com o telefone
+- [x] LigaZap: o portal na conversa ("meus agendamentos", "meus dados") pela operação `pedidoConversa` → [[ADR-345 Pedidos da conversa do WhatsApp]]
 - [ ] Em produção, completar a data de nascimento dos pacientes (o portal exige) e divulgar o portal na recepção
 - [x] Assinatura eletrônica: modelos com versão, documento congelado com SHA-256, link com data de nascimento ou portal, assinatura e recusa com evidências, comprovante → [[ADR-091 Assinatura eletrônica]]
 - [ ] Em produção, o admin cadastra os modelos (revisar TCLE e contrato com o jurídico) e o LigaZap assina o evento `document.signature_requested`
@@ -241,7 +241,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Em produção, o financeiro importa o relatório de vendas de cada maquininha (semanal); se um layout não for reconhecido, acrescentar o título da coluna aos sinônimos
 - [x] Comissões de equipe e parceiros: comissionados com código de indicação, regras com vigência, atribuição pela recepção ou pelo bot, apuração com título (parceiro) ou folha (funcionário), estorno e cancelamento → [[ADR-093 Comissões]]
 - [ ] Em produção, o admin cadastra os comissionados e as regras (contrato com cada parceiro; política de comissão da equipe validada pelo RH/contador)
-- [ ] LigaZap: quando o paciente informar um código de indicação na conversa, chamar `POST /api/v1/comissoes/atribuicoes` com o protocolo e o `codigo_indicacao`
+- [x] LigaZap: o código de indicação informado na conversa vai ao atendimento particular pela operação `pedidoConversa` → [[ADR-345 Pedidos da conversa do WhatsApp]]
 - [x] Orçamento particular: procedimentos e itens livres, desconto com limite, link com data de nascimento, aceite com evidências, recusa, conversão em agendamento com rateio na conta → [[ADR-094 Orçamento particular]]
 - [ ] LigaZap: assinar o evento `quote.sent` e enviar a `mensagem_whatsapp` (link do orçamento) ao paciente
 - [ ] Em produção, conferir o preço particular dos procedimentos (Cadastro) antes do primeiro orçamento; avaliar mostrar os orçamentos em aberto no portal do paciente
@@ -267,7 +267,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Diário de sintomas: relato pelo portal ou telefone, alarme por regra (febre após a quimio), fila da equipe com prazo e conduta → [[ADR-105 Diário de sintomas]]
 - [ ] Em produção, validar as regras de alarme e os prazos (1 h e 24 h) com a enfermagem/oncologia antes de divulgar; definir quem vigia a aba Sintomas fora do horário; avaliar com o LigaZap o aviso do alerta urgente ao plantão
 - [x] Busca ativa de faltosos: fila por prioridade (quimio, radio, primeira consulta), tentativas, desfecho, remarcação automática e portal → [[ADR-106 Busca ativa de faltosos]]
-- [ ] Em produção, definir quem cuida da aba Faltosos e o roteiro da ligação; combinar com o LigaZap a mensagem ao faltoso (evento appointment.no_show)
+- [ ] Em produção, definir quem cuida da aba Faltosos e o roteiro da ligação; assinar o evento appointment.no_show no LigaZap (a mensagem e a resposta já estão prontas, ADR-345)
 - [x] Reunião multidisciplinar: pauta, quórum, conduta com divergência, execução acompanhada, ata e linha do tempo → [[ADR-107 Reunião multidisciplinar]]
 - [ ] Em produção, cadastrar as reuniões fixas (por tipo de tumor) e definir quem secretaria; conferir a especialidade dos médicos no cadastro (o quórum usa)
 - [x] Estadiamento e RHC: ficha por tumor primário (CID-O-3, TNM, ECOG, 1º tratamento), fechamento, indicadores e CSV → [[ADR-108 Estadiamento e RHC]]
@@ -522,7 +522,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Produção: migration 227 aplicada (comissões, credenciamento, educação, saúde ocupacional e acidentes)
 - [ ] Cadastrar os colaboradores e credenciar o corpo clínico
 - [x] PMOC, controle de pragas, extintores e brigada, plano de alta e transporte interno → ADR-340 a 344 (fim da lista de módulos)
-- [ ] Produção: aplicar a migration 228; cadastrar os aparelhos de ar e os extintores
+- [x] Produção: migration 228 aplicada (PMOC, pragas, extintores, plano de alta e transporte interno)
+- [ ] Cadastrar os aparelhos de ar e os extintores
+- [x] Fase LigaZap, etapa 1: pedidos da conversa (portal, indicação e falta) → ADR-345
+- [ ] Produção: aplicar o SQL do LigaZap, colar a configuração nova do conector e assinar appointment.no_show
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

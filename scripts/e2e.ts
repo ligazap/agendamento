@@ -17631,10 +17631,11 @@ async function secaoConversaWhatsapp(q1: (sql: string, params?: unknown[]) => Pr
   const semF = await cv({ tipo: 'faltoso', telefone: P4.telefone, texto: 'Oi' });
   await call('recepcao', 'PATCH', `/api/v1/appointments/${c4.ag.body?.id}/status`, { status: 'faltou', motivo: 'Não compareceu' });
   const fa = await cv({ tipo: 'faltoso', telefone: P4.telefone, texto: 'Desculpe, tive um imprevisto. Quero remarcar.' });
+  const ev = await q1(`SELECT payload->>'mensagem_whatsapp' AS m FROM webhook_outbox WHERE event_type = 'appointment.no_show' AND payload->>'id' = $1`, [c4.ag.body?.id]);
   const BA = await call('recepcao', 'GET', `/api/v1/no-shows/${c4.ag.body?.id}`);
   const ac = await q1(`SELECT channel, result, notes FROM no_show_actions WHERE appointment_id = $1`, [c4.ag.body?.id]);
   check('falta: sem falta recente agradece; a resposta entra na busca ativa como contato pelo WhatsApp, com o texto, e a falta fica em contato',
     c4.ag.status === 201 && semF.body?.resultado === 'sem_falta' && fa.body?.resultado === 'registrada' && fa.body?.protocolo === c4.ag.body?.protocolo && fa.body?.situacao === 'em_contato'
     && /remarcar/.test(fa.body?.mensagem_whatsapp) && ac.length === 1 && ac[0].channel === 'whatsapp' && ac[0].result === 'contato' && /imprevisto/.test(ac[0].notes)
-    && BA.body?.situacao === 'em_contato', [fa.body, ac]);
+    && BA.body?.situacao === 'em_contato' && ev.every((e: any) => /Sentimos a sua falta/.test(e.m) && /Responda aqui para remarcar/.test(e.m)), [fa.body, ac, ev]);
 }
