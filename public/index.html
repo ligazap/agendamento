@@ -106,6 +106,8 @@
         <button data-tab="parenteral">Nutrição parenteral</button>
         <button data-tab="portaagulha">AVC e infarto</button>
         <button data-tab="morteencefalica">Morte encefálica</button>
+        <button data-tab="planoalta">Plano de alta</button>
+        <button data-tab="transporteinterno">Transporte interno</button>
         <button data-tab="faltosos">Faltosos</button>
         <button data-tab="confirmacao">Confirmação ativa</button>
         <button data-tab="remarcacao">Remarcação em lote</button>
@@ -346,6 +348,9 @@
         <button data-tab="comissaoobitos">Comissão de óbitos</button>
         <button data-tab="revisaoprontuarios">Revisão de prontuários</button>
         <button data-tab="credenciamento">Credenciamento do corpo clínico</button>
+        <button data-tab="pmoc">PMOC (climatização)</button>
+        <button data-tab="pragas">Controle de pragas</button>
+        <button data-tab="extintores">Extintores e brigada</button>
         <button data-tab="cirurgico">Centro cirúrgico</button>
         <button data-tab="radioterapia">Radioterapia</button>
         <button data-tab="leitos">Leitos</button>
@@ -4295,6 +4300,57 @@
         <p class="muted small">Risco e PEP calculados pela exposição e pela fonte; acompanhamento com 6 semanas, 3 e 6 meses.</p>
         <div id="tfResumo" class="ld-resumo"></div>
         <div id="tfList"></div>
+      </section>
+      <section id="tab-pmoc" class="tab" hidden>
+        <div class="toolbar">
+          <button id="saRefresh">Atualizar</button>
+          <button id="saNovo">Novo aparelho</button>
+        </div>
+        <p class="muted small">Lei 13.589/2018: filtro a cada 30 dias na área crítica (90 nas demais), preventiva e análise do ar semestrais.</p>
+        <div id="saResumo" class="ld-resumo"></div>
+        <div id="saList"></div>
+      </section>
+      <section id="tab-pragas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="seRefresh">Atualizar</button>
+          <button id="seServico">Serviço da empresa</button>
+          <button id="seAvistamento">Avistamento</button>
+        </div>
+        <p class="muted small">Certificado da empresa controladora e os avistamentos até a resolução.</p>
+        <div id="seResumo" class="ld-resumo"></div>
+        <div id="seList"></div>
+      </section>
+      <section id="tab-extintores" class="tab" hidden>
+        <div class="toolbar">
+          <button id="sfRefresh">Atualizar</button>
+          <button id="sfNovo">Novo extintor</button>
+          <button id="sfTreino">Treinar brigadista</button>
+          <button id="sfSimulado">Simulado</button>
+        </div>
+        <p class="muted small">Inspeção mensal, recarga anual e teste hidrostático a cada 5 anos; brigada treinada no ano e simulado anual.</p>
+        <div id="sfResumo" class="ld-resumo"></div>
+        <div id="sfList"></div>
+        <div id="sfBrigada"></div>
+      </section>
+      <section id="tab-planoalta" class="tab" hidden>
+        <div class="toolbar">
+          <button id="sgRefresh">Atualizar</button>
+          <button id="sgNovo">Novo plano</button>
+        </div>
+        <p class="muted small">Necessidades da alta planejadas desde a internação; alta com pendência exige o motivo.</p>
+        <div id="sgResumo" class="ld-resumo"></div>
+        <div id="sgList"></div>
+        <div id="sgAltas"></div>
+      </section>
+      <section id="tab-transporteinterno" class="tab" hidden>
+        <div class="toolbar">
+          <button id="shRefresh">Atualizar</button>
+          <button id="shNovo">Pedir transporte</button>
+        </div>
+        <p class="muted small">Pedido, saída com o maqueiro e chegada; meta de espera: urgente 15 min, rotina 30 min.</p>
+        <div id="shResumo" class="ld-resumo"></div>
+        <div id="shList"></div>
+        <div id="shHoje"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
