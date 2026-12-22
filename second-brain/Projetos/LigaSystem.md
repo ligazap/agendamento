@@ -516,7 +516,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [ ] Produção: aplicar a migration 225; treinar a enfermagem no NEWS2 e no aprazamento
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 12 criados; saldo informado a cada 20)
-Lacunas conferidas no código em 22/12/2026; 18 módulos até concluir, depois LigaZap e o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
+Lacunas conferidas no código em 22/12/2026; 17 módulos até concluir, depois LigaZap e o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
 - [x] Checklist de cirurgia segura (OMS)
 - [x] Balanço hídrico
 - [x] Escala de Glasgow e avaliação neurológica

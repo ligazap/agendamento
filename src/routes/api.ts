@@ -268,6 +268,12 @@ import * as gla from '../services/glasgow.js';
 import * as nws from '../services/news.js';
 import * as svd from '../services/sondaVesical.js';
 import * as apz from '../services/aprazamento.js';
+import * as hmc from '../services/hemoculturas.js';
+import * as vmc from '../services/ventilacao.js';
+import * as npt from '../services/nutricaoParenteral.js';
+import * as tpa from '../services/tempoPortaAgulha.js';
+import * as mte from '../services/morteEncefalica.js';
+import * as ncp from '../services/notificacaoCompulsoria.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -6320,6 +6326,105 @@ api.post('/med-orders/:id/administrations', allow(...STAFF), h(async (req, res) 
   const id = uuidParam(req);
   const b = apz.checagemSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => apz.checar(db, req.ctx, id, b)));
+}));
+
+// ── Hemoculturas (ADR-328) ──
+api.get('/blood-cultures', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => hmc.painel(db)));
+}));
+api.post('/blood-cultures', allow(...STAFF), h(async (req, res) => {
+  const b = hmc.coletaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => hmc.coletar(db, req.ctx, b)));
+}));
+api.post('/blood-cultures/:id/result', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = hmc.resultadoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => hmc.resultar(db, req.ctx, id, b)));
+}));
+
+// ── Ventilação mecânica (ADR-329) ──
+api.get('/ventilations', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => vmc.painel(db, req.ctx)));
+}));
+api.post('/ventilations', allow(...STAFF), h(async (req, res) => {
+  const b = vmc.inicioSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vmc.iniciar(db, req.ctx, b)));
+}));
+api.post('/ventilations/:id/checks', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = vmc.checagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => vmc.checar(db, req.ctx, id, b)));
+}));
+api.post('/ventilations/:id/end', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = vmc.fimSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => vmc.encerrar(db, req.ctx, id, b)));
+}));
+
+// ── Nutrição parenteral (ADR-330) ──
+api.get('/parenteral', allow(...STAFF), h(async (req, res) => {
+  const q = npt.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => npt.painel(db, req.ctx, q)));
+}));
+api.post('/parenteral', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = npt.prescricaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => npt.prescrever(db, req.ctx, b)));
+}));
+api.post('/parenteral/:id/validate', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => npt.validar(db, req.ctx, id)));
+}));
+api.post('/parenteral/:id/glucose', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = npt.glicemiaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => npt.glicemia(db, req.ctx, id, b)));
+}));
+
+// ── AVC e infarto: porta-agulha (ADR-331) ──
+api.get('/time-critical', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => tpa.painel(db)));
+}));
+api.post('/time-critical', allow(...STAFF), h(async (req, res) => {
+  const b = tpa.casoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tpa.abrir(db, req.ctx, b)));
+}));
+api.post('/time-critical/:id/exam', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tpa.exameSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => tpa.exame(db, req.ctx, id, b)));
+}));
+api.post('/time-critical/:id/treatment', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tpa.tratamentoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => tpa.tratar(db, req.ctx, id, b)));
+}));
+
+// ── Morte encefálica e doação (ADR-332) ──
+api.get('/brain-death', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => mte.painel(db)));
+}));
+api.post('/brain-death', allow(...STAFF), h(async (req, res) => {
+  const b = mte.aberturaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => mte.abrir(db, req.ctx, b)));
+}));
+api.post('/brain-death/:id/steps', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = mte.etapaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => mte.etapa(db, req.ctx, id, b)));
+}));
+
+// ── Notificação compulsória (ADR-333) ──
+api.get('/compulsory-notifications', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => ncp.painel(db)));
+}));
+api.post('/compulsory-notifications', allow(...STAFF), h(async (req, res) => {
+  const b = ncp.suspeitaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ncp.registrar(db, req.ctx, b)));
+}));
+api.post('/compulsory-notifications/:id/notify', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ncp.notificacaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => ncp.notificar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

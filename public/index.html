@@ -102,6 +102,10 @@
         <button data-tab="news">NEWS2</button>
         <button data-tab="sondavesical">Cateter vesical</button>
         <button data-tab="aprazamento">Aprazamento da medicação</button>
+        <button data-tab="ventilacao">Ventilação mecânica</button>
+        <button data-tab="parenteral">Nutrição parenteral</button>
+        <button data-tab="portaagulha">AVC e infarto</button>
+        <button data-tab="morteencefalica">Morte encefálica</button>
         <button data-tab="faltosos">Faltosos</button>
         <button data-tab="confirmacao">Confirmação ativa</button>
         <button data-tab="remarcacao">Remarcação em lote</button>
@@ -321,6 +325,8 @@
         <button data-tab="enfermagem">Enfermagem</button>
         <button data-tab="laboratorio">Laboratório</button>
         <button data-tab="ccih">CCIH</button>
+        <button data-tab="hemocultura">Hemoculturas</button>
+        <button data-tab="notificacao">Notificação compulsória</button>
         <button data-tab="imunizacao">Imunização</button>
         <button data-tab="nutricao">Nutrição</button>
         <button data-tab="prontuario">Prontuário</button>
@@ -4171,6 +4177,61 @@
         <p class="muted small">Horários do dia por prescrição; checagem até 60 minutos antes; alta vigilância com dupla checagem.</p>
         <div id="vzResumo" class="ld-resumo"></div>
         <div id="vzList"></div>
+      </section>
+      <section id="tab-hemocultura" class="tab" hidden>
+        <div class="toolbar">
+          <button id="uaRefresh">Atualizar</button>
+          <button id="uaNova">Nova coleta</button>
+        </div>
+        <p class="muted small">Dois pares antes do antibiótico; contaminação abaixo de 3%; pendentes e positivos recentes.</p>
+        <div id="uaResumo" class="ld-resumo"></div>
+        <div id="uaList"></div>
+      </section>
+      <section id="tab-ventilacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ubRefresh">Atualizar</button>
+          <button id="ubNova">Nova ventilação</button>
+        </div>
+        <p class="muted small">Bundle diário de pneumonia: cabeceira, despertar da sedação, higiene oral, cuff de 20 a 30 cmH₂O e desmame.</p>
+        <div id="ubResumo" class="ld-resumo"></div>
+        <div id="ubList"></div>
+      </section>
+      <section id="tab-parenteral" class="tab" hidden>
+        <div class="toolbar">
+          <input id="ucData" type="date">
+          <button id="ucRefresh">Atualizar</button>
+          <button id="ucNova">Nova prescrição</button>
+        </div>
+        <p class="muted small">Calorias e TIG calculadas; validação farmacêutica antes da bolsa; glicemia capilar durante a infusão.</p>
+        <div id="ucResumo" class="ld-resumo"></div>
+        <div id="ucList"></div>
+      </section>
+      <section id="tab-portaagulha" class="tab" hidden>
+        <div class="toolbar">
+          <button id="udRefresh">Atualizar</button>
+          <button id="udNovo">Abrir caso</button>
+        </div>
+        <p class="muted small">AVC: porta-TC 25 min e porta-agulha 60. IAM com supra: porta-ECG 10, porta-agulha 30 e porta-balão 90.</p>
+        <div id="udResumo" class="ld-resumo"></div>
+        <div id="udList"></div>
+      </section>
+      <section id="tab-morteencefalica" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ueRefresh">Atualizar</button>
+          <button id="ueNovo">Abrir protocolo</button>
+        </div>
+        <p class="muted small">Resolução CFM 2.173/2017: dois exames clínicos por médicos diferentes, apneia e exame complementar; notificação obrigatória à central.</p>
+        <div id="ueResumo" class="ld-resumo"></div>
+        <div id="ueList"></div>
+      </section>
+      <section id="tab-notificacao" class="tab" hidden>
+        <div class="toolbar">
+          <button id="ufRefresh">Atualizar</button>
+          <button id="ufNova">Caso suspeito</button>
+        </div>
+        <p class="muted small">Notificação compulsória: imediata em 24 horas, semanal em 7 dias, com o número do SINAN.</p>
+        <div id="ufResumo" class="ld-resumo"></div>
+        <div id="ufList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
