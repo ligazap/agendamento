@@ -8284,6 +8284,7 @@ async function main() {
     await secaoLote39(q1);
     await secaoLote40(q1);
     await secaoLote41(q1);
+    await secaoLote42(q1);
   }
 
 
@@ -15984,4 +15985,150 @@ async function secaoLote41(q1: (sql: string, params?: unknown[]) => Promise<any[
     'breast_density_notice:registro', 'technologist_setting:criacao', 'technologist_setting:desativacao', 'technologist:criacao', 'technologist:desativacao',
     'technologist_qualification:criacao', 'technologist_qualification:renovacao', 'exam_technologist:registro', 'bowel_prep_procedure:criacao', 'bowel_prep_procedure:desativacao',
     'bowel_prep:registro', 'bowel_prep_check:conferencia'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote42(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote42 ${i}` })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const US_ID = '70000000-0000-4000-8000-000000000013';
+  const RM_EQ = '41000000-0000-4000-8000-000000000003';
+  const TC_EQ = '41000000-0000-4000-8000-000000000002';
+  const diasAtras = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------- desinfecção do transdutor (ADR-292)
+  section('98zzzzzzzzzzv. Desinfecção do transdutor: desinfecção de alto nível por exame, rastreio e o check-in bloqueado sem ela');
+  const tr = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/ultrasound-probes', b);
+  const T1 = await tr('admin', { nome: 'Endocavitário E8C', serie: 'SN-L42-001', tipo: 'endocavitario' });
+  const T2 = await tr('admin', { nome: 'Linear L12', serie: 'SN-L42-002', tipo: 'superficie' });
+  const RG = await call('admin', 'POST', '/api/v1/endocavitary-procedures', { procedimento_id: US_ID });
+  check('recepção não cadastra (403); transdutores; série repetida → 409; procedimento marcado', (await tr('recepcao', { nome: 'X transdutor', serie: 'SN-X', tipo: 'superficie' })).status === 403
+    && T1.status === 201 && T2.status === 201 && cod(await tr('admin', { nome: 'Outro', serie: ' sn-l42-001', tipo: 'superficie' })) === 'SERIE_EXISTENTE' && RG.status === 201, { T1: T1.body, RG: RG.body });
+  const [P1, P2] = [await pac(6890), await pac(6891)];
+  todos.push(P1, P2);
+  const DU = weekday(412, [1]);
+  const [M1, M2] = [await marca('40901122-US', DU, P1.id), await marca('40901122-US', DU, P2.id)];
+  const uso = (ap: string, t: string) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/probe`, { transdutor_id: t });
+  const des = (t: string, b: Record<string, unknown> = { metodo: 'peroxido_hidrogenio', lote_solucao: 'PH-2612' }) => call('recepcao', 'POST', `/api/v1/ultrasound-probes/${t}/disinfections`, b);
+  const c0 = await st(M1.id, 'em_atendimento');
+  const sup = await uso(M1.id, T2.body?.id);
+  const semDes = await uso(M1.id, T1.body?.id);
+  const D1 = await des(T1.body?.id);
+  const U1 = await uso(M1.id, T1.body?.id);
+  const c1 = await st(M1.id, 'em_atendimento');
+  check('aviso na marcação; check-in sem transdutor → 422; superfície → 422; sem desinfecção → 422; desinfetado e registrado; check-in liberado',
+    M1.status === 201 && txt(M1).includes('Transdutor endocavitário') && cod(c0) === 'TRANSDUTOR_PENDENTE' && cod(sup) === 'NAO_E_ENDOCAVITARIO'
+    && cod(semDes) === 'TRANSDUTOR_NAO_DESINFETADO' && D1.status === 201 && U1.status === 201 && U1.body?.desinfeccao_id === D1.body?.id && c1.body?.status === 'em_atendimento',
+    { M1: M1.body?.financeiro?.avisos ?? M1.body?.erro, c0: c0.body, U1: U1.body, c1: c1.body?.erro });
+  const reuso = await uso(M2.id, T1.body?.id);
+  const metInv = await des(T1.body?.id, { metodo: 'alcool' });
+  const D2 = await des(T1.body?.id, { metodo: 'ortoftalaldeido' });
+  const U2 = await uso(M2.id, T1.body?.id);
+  const PT = await call('recepcao', 'GET', '/api/v1/ultrasound-probes');
+  const t1 = PT.body?.itens?.find((t: any) => t.id === T1.body?.id);
+  check('desinfecção vale um exame (reuso → 422); método inválido → 400; nova desinfecção libera; de novo no exame → 409; painel com o rastreio e aguardando desinfecção',
+    cod(reuso) === 'TRANSDUTOR_NAO_DESINFETADO' && metInv.status === 400 && D2.status === 201 && U2.body?.desinfeccao_id === D2.body?.id
+    && cod(await uso(M2.id, T1.body?.id)) === 'TRANSDUTOR_JA_REGISTRADO' && t1?.situacao === 'aguardando_desinfeccao' && t1.usos.length === 2
+    && t1.usos.some((u: any) => u.agendamento_id === M1.id && u.metodo === 'peroxido_hidrogenio'), { reuso: reuso.body, t1 });
+  const travaU = await tentarAlterar([`UPDATE probe_disinfections SET method = 'ultravioleta' WHERE id = '${D1.body?.id}'`, `UPDATE exam_probe_uses SET probe_id = '${T2.body?.id}' WHERE id = '${U1.body?.id}'`,
+    `UPDATE ultrasound_probes SET serial = 'X' WHERE id = '${T1.body?.id}'`]);
+  check('o banco trava a desinfecção, o uso e o transdutor', /não muda/.test(travaU[0]) && /não muda/.test(travaU[1]) && /só pode ser desativada/.test(travaU[2]), travaU);
+  await call('admin', 'POST', `/api/v1/endocavitary-procedures/${RG.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/ultrasound-probes/${T2.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- hélio da ressonância (ADR-293)
+  section('98zzzzzzzzzzw. Hélio da ressonância: limite por magneto, leituras e os alertas');
+  const lim = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/mri-helium-limits', b);
+  const naoRm = await lim('admin', { equipamento_id: TC_EQ, nivel_minimo: 60 });
+  const L1 = await lim('admin', { equipamento_id: RM_EQ, nivel_minimo: 60, pressao_maxima: 4 });
+  const H0 = await call('recepcao', 'GET', '/api/v1/mri-helium');
+  check('tomógrafo → 422; recepção não define (403); limite; de novo → 409; sem leitura vira alerta', cod(naoRm) === 'NAO_E_RESSONANCIA'
+    && (await lim('recepcao', { equipamento_id: RM_EQ, nivel_minimo: 50 })).status === 403 && L1.status === 201 && cod(await lim('admin', { equipamento_id: RM_EQ, nivel_minimo: 50 })) === 'LIMITE_EXISTENTE'
+    && H0.body?.itens?.find((e: any) => e.id === RM_EQ)?.alertas?.includes('sem leitura no período'), { naoRm: naoRm.body, H0: H0.body?.itens });
+  const ler = (eq: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/equipments/${eq}/helium-readings`, b);
+  const R1 = await ler(RM_EQ, { nivel: 72.5, pressao: 3.6, compressor_ok: true });
+  const compSem = await ler(RM_EQ, { nivel: 72, compressor_ok: false });
+  const lerTc = await ler(TC_EQ, { nivel: 72, compressor_ok: true });
+  const R2 = await ler(RM_EQ, { nivel: 58.4, pressao: 4.3, compressor_ok: false, observacao: 'Compressor em manutenção corretiva' });
+  const H1 = await call('recepcao', 'GET', '/api/v1/mri-helium');
+  const rm = H1.body?.itens?.find((e: any) => e.id === RM_EQ);
+  check('leitura normal sem alerta; compressor desligado sem observação → 400; tomógrafo → 422; abaixo do mínimo, pressão alta e compressor → 3 alertas; painel com a última',
+    R1.status === 201 && R1.body?.alertas?.length === 0 && compSem.status === 400 && cod(lerTc) === 'NAO_E_RESSONANCIA' && R2.body?.alertas?.length === 3
+    && rm?.ultima?.nivel === 58.4 && rm.alertas.length === 3 && rm.leituras.length === 2 && H1.body.resumo.com_alerta >= 1, { R2: R2.body, rm });
+  const travaH = await tentarAlterar([`UPDATE mri_helium_readings SET level_pct = 90 WHERE id = '${R2.body?.id}'`, `UPDATE mri_helium_limits SET min_level_pct = 10 WHERE id = '${L1.body?.id}'`]);
+  check('o banco trava a leitura e o limite', /não muda/.test(travaH[0]) && /só pode ser desativada/.test(travaH[1]), travaH);
+  await call('admin', 'POST', `/api/v1/mri-helium-limits/${L1.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- aventais de chumbo (ADR-294)
+  section('98zzzzzzzzzzx. Aventais de chumbo: inventário, inspeção anual e a retirada do reprovado');
+  const epi = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/radiation-ppe', b);
+  const E1 = await epi('admin', { codigo: 'AV-L42', tipo: 'avental', equivalencia_mm: 0.5, local: 'Sala de tomografia' });
+  const E2 = await epi('admin', { codigo: 'TI-L42', tipo: 'protetor_tireoide', equivalencia_mm: 0.35 });
+  const sit = async (id: string) => ((await call('recepcao', 'GET', '/api/v1/radiation-ppe')).body?.itens ?? []).find((e: any) => e.id === id)?.situacao;
+  const s0 = await sit(E1.body?.id);
+  check('recepção não cadastra (403); EPIs; código repetido → 409; sem inspeção = vencido', (await epi('recepcao', { codigo: 'X-1', tipo: 'luva', equivalencia_mm: 0.25 })).status === 403
+    && E1.status === 201 && E2.status === 201 && cod(await epi('admin', { codigo: 'av-l42', tipo: 'saiote', equivalencia_mm: 0.5 })) === 'CODIGO_EXISTENTE' && s0 === 'vencido', { E1: E1.body, s0 });
+  const insp = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/radiation-ppe/${id}/inspections`, b);
+  const futura = await insp(E1.body?.id, { metodo: 'fluoroscopia', resultado: 'aprovado', data: weekday(5) });
+  const I1 = await insp(E1.body?.id, { metodo: 'fluoroscopia', resultado: 'aprovado', data: diasAtras(340) });
+  const s1 = await sit(E1.body?.id);
+  const I2 = await insp(E1.body?.id, { metodo: 'visual_tatil', resultado: 'aprovado' });
+  const s2 = await sit(E1.body?.id);
+  const repSem = await insp(E2.body?.id, { metodo: 'radiografia', resultado: 'reprovado' });
+  const I3 = await insp(E2.body?.id, { metodo: 'radiografia', resultado: 'reprovado', observacao: 'Fissura na camada de chumbo na dobra' });
+  const PE = await call('recepcao', 'GET', '/api/v1/radiation-ppe');
+  check('data futura → 400; inspeção há 340 dias = a vencer; hoje = em dia; reprovado sem observação → 400; reprovado retira de uso; inspecionar retirado → 422',
+    futura.status === 400 && I1.status === 201 && s1 === 'a_vencer' && I2.status === 201 && s2 === 'em_dia' && repSem.status === 400 && I3.body?.retirado === true
+    && PE.body?.retirados?.some((e: any) => e.id === E2.body?.id) && !PE.body.itens.some((e: any) => e.id === E2.body?.id)
+    && cod(await insp(E2.body?.id, { metodo: 'visual_tatil', resultado: 'aprovado' })) === 'EPI_INATIVO', { futura: futura.body, s1, s2, I3: I3.body });
+  const travaE = await tentarAlterar([`UPDATE radiation_ppe_inspections SET result = 'aprovado' WHERE id = '${I3.body?.id}'`, `UPDATE radiation_ppe SET lead_equiv_mm = 1 WHERE id = '${E1.body?.id}'`]);
+  check('o banco trava a inspeção e o EPI', /não muda/.test(travaE[0]) && /só pode ser desativada/.test(travaE[1]), travaE);
+
+  // ---------------------------------------------------------------- rejeito radioativo (ADR-295)
+  section('98zzzzzzzzzzy. Rejeito radioativo: decaimento por 10 meias-vidas e a liberação abaixo do fundo');
+  const rej = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/radioactive-waste', b);
+  const antes = new Date(Date.now() - 12 * 3600000).toISOString();
+  const W1 = await rej('farmacia', { radionuclideo: 'ga68', tipo: 'seringa', recipiente: 'Blindagem GA-L42', taxa_inicial: 25, armazenado_em: antes });
+  const W2 = await rej('farmacia', { radionuclideo: 'f18', tipo: 'frasco', recipiente: 'Blindagem F18-L42', taxa_inicial: 80 });
+  const fut = await rej('farmacia', { radionuclideo: 'f18', tipo: 'frasco', recipiente: 'X-L42', taxa_inicial: 10, armazenado_em: new Date(Date.now() + 3 * 3600000).toISOString() });
+  const prevW1 = new Date(W1.body?.liberacao_prevista).getTime() - new Date(antes).getTime();
+  check('recepção não registra (403); armazenamento futuro → 400; Ga-68 libera em 11,3 h; F-18 em 18,3 h', (await rej('recepcao', { radionuclideo: 'f18', tipo: 'frasco', recipiente: 'X-L42', taxa_inicial: 10 })).status === 403
+    && fut.status === 400 && W1.status === 201 && Math.abs(prevW1 - 11.3 * 3600000) < 1000 && W2.status === 201
+    && Math.abs(new Date(W2.body?.liberacao_prevista).getTime() - new Date(W2.body?.armazenado_em).getTime() - 18.3 * 3600000) < 1000, { W1: W1.body, W2: W2.body });
+  const lib = (id: string, b: Record<string, unknown>) => call('farmacia', 'POST', `/api/v1/radioactive-waste/${id}/release`, b);
+  const cedo = await lib(W2.body?.id, { medida: 0.1, fundo: 0.15, destino: 'comum' });
+  const acima = await lib(W1.body?.id, { medida: 0.3, fundo: 0.15, destino: 'comum' });
+  const LB = await lib(W1.body?.id, { medida: 0.12, fundo: 0.15, destino: 'perfurocortante' });
+  const PW = await call('recepcao', 'GET', '/api/v1/radioactive-waste');
+  const w1 = PW.body?.itens?.find((w: any) => w.id === W1.body?.id);
+  const w2 = PW.body?.itens?.find((w: any) => w.id === W2.body?.id);
+  check('antes de 10 meias-vidas → 422; acima do fundo → 422; liberado; de novo → 409; painel (liberado e em decaimento com a taxa estimada)', cod(cedo) === 'DECAIMENTO_INCOMPLETO'
+    && cod(acima) === 'ACIMA_DO_FUNDO' && LB.status === 201 && cod(await lib(W1.body?.id, { medida: 0.1, fundo: 0.15, destino: 'comum' })) === 'REJEITO_JA_LIBERADO'
+    && w1?.situacao === 'liberado' && w1.liberacao?.destino === 'perfurocortante' && w2?.situacao === 'em_decaimento' && w2.taxa_estimada <= 80 && w2.taxa_estimada > 0,
+    { cedo: cedo.body, acima: acima.body, w1, w2 });
+  const travaW = await tentarAlterar([`UPDATE radioactive_waste SET release_after = now() WHERE id = '${W2.body?.id}'`, `UPDATE radioactive_waste_releases SET destination = 'comum' WHERE id = '${LB.body?.id}'`]);
+  check('o banco trava o rejeito e a liberação', travaW.every((x) => /não muda/.test(x)), travaW);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 42' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('ultrasound_probe','endocavitary_procedure','probe_disinfection','exam_probe_use',
+    'mri_helium_limit','mri_helium_reading','radiation_ppe','radiation_ppe_inspection','radioactive_waste','radioactive_waste_release')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['ultrasound_probes', 'endocavitary_procedures', 'probe_disinfections', 'exam_probe_uses', 'mri_helium_limits', 'mri_helium_readings',
+    'radiation_ppe', 'radiation_ppe_inspections', 'radioactive_waste', 'radioactive_waste_releases']);
+  check('auditoria (transdutor, hélio, EPI, rejeito) e isolamento (RLS)', ['ultrasound_probe:criacao', 'ultrasound_probe:desativacao', 'endocavitary_procedure:criacao',
+    'endocavitary_procedure:desativacao', 'probe_disinfection:registro', 'exam_probe_use:registro', 'mri_helium_limit:criacao', 'mri_helium_limit:desativacao',
+    'mri_helium_reading:registro', 'radiation_ppe:criacao', 'radiation_ppe:retirada', 'radiation_ppe_inspection:registro', 'radioactive_waste:registro',
+    'radioactive_waste_release:liberacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

@@ -15064,6 +15064,7 @@ document.querySelector('#tab-helio').onclick = run(async (ev) => {
 
 // ------------------------------------------------------------------ aventais de chumbo (ADR-294)
 const ZX_TIPO = [['avental', 'Avental'], ['saiote', 'Saiote'], ['protetor_tireoide', 'Protetor de tireoide'], ['oculos', 'Óculos plumbífero'], ['luva', 'Luva plumbífera'], ['protetor_gonadas', 'Protetor de gônadas']];
+const ZX_MET = { visual_tatil: 'Visual e tátil', fluoroscopia: 'Fluoroscopia', radiografia: 'Radiografia' };
 const ZX_SIT = { em_dia: ['confirmado', 'em dia'], a_vencer: ['pendente', 'a vencer'], vencido: ['cancelado', 'vencido'] };
 const loadRadPpe = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -15071,7 +15072,7 @@ const loadRadPpe = run(async () => {
   $('#zxResumo').innerHTML = `<div><b>${r.resumo.em_uso}</b><span>em uso</span></div><div class="${r.resumo.vencidos ? 'err' : ''}"><b>${r.resumo.vencidos}</b><span>inspeção vencida</span></div>`
     + `<div><b>${r.resumo.a_vencer}</b><span>a vencer (30 dias)</span></div><div><b>${r.resumo.retirados}</b><span>retirados</span></div>`;
   $('#zxList').innerHTML = r.itens.length ? table([['EPI', (e) => `${esc(e.codigo)} · ${esc(e.tipo_nome)}<div class="sub">${numBR(e.equivalencia_mm)} mm Pb${e.local ? ` · ${esc(e.local)}` : ''}</div>`],
-    ['Última inspeção', (e) => e.ultima_inspecao ? `${esc(e.ultima_inspecao.data)}<div class="sub">${esc(e.ultima_inspecao.metodo)}</div>` : '—'],
+    ['Última inspeção', (e) => e.ultima_inspecao ? `${esc(e.ultima_inspecao.data)}<div class="sub">${esc(ZX_MET[e.ultima_inspecao.metodo] ?? e.ultima_inspecao.metodo)}</div>` : '—'],
     ['Próxima', (e) => `${bdg(...ZX_SIT[e.situacao])}${e.proxima ? `<div class="sub">${esc(e.proxima)}</div>` : ''}`],
     ['', (e) => `<button class="small primary" data-zx-insp="${e.id}">Inspecionar</button>${adm ? ` <button class="small" data-zx-off="${e.id}">Desativar</button>` : ''}`]], r.itens)
     : '<p class="muted">Nenhum EPI em uso.</p>';

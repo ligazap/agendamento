@@ -45,9 +45,10 @@ export async function desativarLimite(db: Db, ctx: Ctx, id: string) {
   return { id, ativo: false };
 }
 
+const br = (n: number) => n.toLocaleString('pt-BR');
 const alertas = (r: { nivel: number; pressao: number | null; compressor_ok: boolean }, l?: { min: number; max: number | null }) => [
-  ...(l && r.nivel < l.min ? [`nível ${r.nivel}% abaixo do mínimo de ${l.min}%`] : []),
-  ...(l && l.max !== null && r.pressao !== null && r.pressao > l.max ? [`pressão ${r.pressao} psi acima de ${l.max} psi`] : []),
+  ...(l && r.nivel < l.min ? [`nível ${br(r.nivel)}% abaixo do mínimo de ${br(l.min)}%`] : []),
+  ...(l && l.max !== null && r.pressao !== null && r.pressao > l.max ? [`pressão ${br(r.pressao)} psi acima de ${br(l.max)} psi`] : []),
   ...(!r.compressor_ok ? ['compressor desligado'] : [])];
 
 async function limite(db: Db, equipmentId: string) {
