@@ -488,6 +488,12 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **NEWS2:** escore de alerta precoce com o risco, a conduta e a próxima aferição. Ver ADR-325.
 - **Cateter vesical:** bundle diário de prevenção de infecção urinária e a retirada. Ver ADR-326.
 - **Aprazamento da medicação:** horários, checagem, atraso e dupla checagem da alta vigilância. Ver ADR-327.
+- **Hemoculturas:** coleta com 2 pares antes do antibiótico, resultado e taxa de contaminação. Ver ADR-328.
+- **Ventilação mecânica:** bundle diário de pneumonia, dias de ventilação e conformidade. Ver ADR-329.
+- **Nutrição parenteral:** calorias, TIG, osmolaridade, validação farmacêutica e glicemia. Ver ADR-330.
+- **AVC e infarto:** tempos porta-exame e porta-agulha, janela da trombólise e metas. Ver ADR-331.
+- **Morte encefálica e doação:** pré-requisitos, exames com intervalo, conclusão e notificação à central. Ver ADR-332.
+- **Notificação compulsória:** prazo imediato ou semanal e o número do SINAN. Ver ADR-333.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
