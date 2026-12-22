@@ -8287,6 +8287,7 @@ async function main() {
     await secaoLote42(q1);
     await secaoLote43(q1);
     await secaoLote44(q1);
+    await secaoLote45(q1);
   }
 
 
@@ -16379,4 +16380,105 @@ async function secaoLote44(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (contaminação, levantamento, fontes, gestante) e isolamento (RLS)', ['radiation_spill:registro', 'spill_wipe_test:descontaminacao', 'spill_wipe_test:liberacao',
     'survey_point:criacao', 'survey_point:desativacao', 'survey_measurement:registro', 'sealed_source:criacao', 'sealed_source:retirada', 'sealed_source_leak_test:registro',
     'pregnant_worker:declaracao', 'pregnant_worker:encerramento', 'pregnant_worker_dose:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote45(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const cod = (r: any) => r.body?.erro?.codigo;
+
+  // ---------------------------------------------------------------- pureza radioquímica (ADR-304)
+  section('98zzzzzzzzzzzh. Pureza radioquímica: cromatografia por lote e o mínimo do kit');
+  const pt = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/radiochemical-purity', { metodo: 'itlc', ...b });
+  const P1 = await pt('farmacia', { kit: 'mdp', lote: 'MDP-L45-01', pureza_pct: 97.5 });
+  const P2 = await pt('farmacia', { kit: 'mibi', lote: 'MIBI-L45-01', pureza_pct: 88 });
+  const semMin = await pt('farmacia', { kit: 'outro', lote: 'OUT-L45-01', pureza_pct: 99 });
+  const P3 = await pt('admin', { kit: 'outro', lote: 'OUT-L45-01', pureza_pct: 91, minimo_pct: 90 });
+  const lote = async (l: string) => (await call('recepcao', 'GET', `/api/v1/radiochemical-purity/batch?lote=${encodeURIComponent(l)}`)).body;
+  const [c1, c2, c3] = [await lote('mdp-l45-01'), await lote('MIBI-L45-01'), await lote('NADA-L45')];
+  const PP = await call('recepcao', 'GET', '/api/v1/radiochemical-purity?dias=1');
+  check('recepção não testa (403); MDP 97,5% aprovado; MIBI 88% (mínimo 90) reprovado; "outro" sem mínimo → 400; lote repetido → 409; consulta liberado/reprovado/sem teste',
+    (await pt('recepcao', { kit: 'mdp', lote: 'X-L45', pureza_pct: 99 })).status === 403 && P1.body?.resultado === 'aprovado' && P2.body?.resultado === 'reprovado'
+    && /não use/.test(P2.body?.alerta ?? '') && semMin.status === 400 && P3.body?.minimo_pct === 90 && cod(await pt('farmacia', { kit: 'mdp', lote: 'mibi-l45-01 ', pureza_pct: 99 })) === 'LOTE_TESTADO'
+    && c1?.liberado === true && c2?.situacao === 'reprovado' && c2.liberado === false && c3?.situacao === 'sem_teste' && c3.liberado === false
+    && PP.body?.por_kit?.some((k: any) => k.kit === 'mibi' && k.reprovados >= 1), { P2: P2.body, c1, c2 });
+  const travaP = await tentarAlterar([`UPDATE radiochemical_purity_tests SET purity_pct = 99 WHERE id = '${P2.body?.id}'`]);
+  check('o banco trava a cromatografia', /não muda/.test(travaP[0]), travaP);
+
+  // ---------------------------------------------------------------- temperatura da geladeira (ADR-305)
+  section('98zzzzzzzzzzzi. Temperatura da geladeira: faixa, excursão com conduta e leitura pendente');
+  const gl = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/fridges', b);
+  const G1 = await gl('admin', { nome: 'Geladeira da farmácia L45', conteudo: 'medicamentos' });
+  const faixaInv = await gl('admin', { nome: 'Geladeira invertida L45', conteudo: 'vacinas', min_c: 8, max_c: 2 });
+  const sitG = async () => ((await call('recepcao', 'GET', '/api/v1/fridges')).body?.itens ?? []).find((g: any) => g.id === G1.body?.id);
+  const g0 = await sitG();
+  const ler = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/fridges/${G1.body?.id}/readings`, b);
+  const L1 = await ler({ temp_c: 5.2 });
+  const g1 = await sitG();
+  const semCond = await ler({ temp_c: 11 });
+  const L2 = await ler({ temp_c: 11, conduta: 'Porta encostada; fechada e medicamentos avaliados pela farmácia' });
+  const g2 = await sitG();
+  check('recepção não cadastra (403); faixa invertida → 400; padrão 2 a 8 °C; sem leitura = pendente; 5,2 °C em dia; 11 °C sem conduta → 422; com conduta = excursão no painel',
+    (await gl('recepcao', { nome: 'X geladeira', conteudo: 'contraste' })).status === 403 && faixaInv.status === 400 && G1.body?.min_c === 2 && G1.body.max_c === 8
+    && g0?.situacao === 'pendente' && L1.body?.na_faixa === true && g1?.situacao === 'em_dia' && cod(semCond) === 'CONDUTA_OBRIGATORIA' && L2.body?.na_faixa === false
+    && g2?.situacao === 'excursao' && g2.excursoes_7d.length === 1 && cod(await gl('admin', { nome: 'geladeira da farmácia l45', conteudo: 'vacinas' })) === 'GELADEIRA_EXISTENTE', { g2 });
+  const travaG = await tentarAlterar([`UPDATE fridge_readings SET temp_c = 5 WHERE id = '${L2.body?.id}'`, `UPDATE fridges SET max_c = 12 WHERE id = '${G1.body?.id}'`]);
+  check('o banco trava a leitura e o refrigerador', /não muda/.test(travaG[0]) && /só pode ser desativada/.test(travaG[1]), travaG);
+  await call('admin', 'POST', `/api/v1/fridges/${G1.body?.id}/deactivate`, {});
+  check('desativado não recebe leitura (422)', cod(await ler({ temp_c: 5 })) === 'GELADEIRA_INATIVA');
+
+  // ---------------------------------------------------------------- monitor de mãos e pés (ADR-306)
+  section('98zzzzzzzzzzzj. Monitor de mãos e pés: contaminação acima de 2 vezes o fundo e descontaminação');
+  const mp = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/hand-foot-checks', { trabalhador: 'Técnico Mãos L45', fundo_cps: 10, ...b });
+  const M1 = await mp({ maos_cps: 15, pes_cps: 12 });
+  const M2 = await mp({ maos_cps: 45, pes_cps: 12 });
+  const semDesc = await mp({ maos_cps: 12, pes_cps: 12 });
+  const PM = await call('recepcao', 'GET', '/api/v1/hand-foot-checks?dias=1');
+  const M3 = await mp({ maos_cps: 12, pes_cps: 11, descontaminacao: 'Lavagem das mãos com água e sabão neutro' });
+  const PM2 = await call('recepcao', 'GET', '/api/v1/hand-foot-checks?dias=1');
+  check('15 cps (fundo 10) liberado; 45 nas mãos contaminado com alerta; próxima sem descontaminação → 422; pendente no painel; com descontaminação liberado e sai dos pendentes',
+    M1.body?.contaminado === false && M2.body?.contaminado === true && /mãos/.test(M2.body?.alerta ?? '') && cod(semDesc) === 'DESCONTAMINACAO_OBRIGATORIA'
+    && PM.body?.pendentes?.some((i: any) => i.id === M2.body?.id) && M3.body?.liberado === true && !PM2.body?.pendentes?.some((i: any) => i.trabalhador === 'Técnico Mãos L45'),
+    { M2: M2.body, semDesc: semDesc.body });
+  const travaM = await tentarAlterar([`UPDATE hand_foot_checks SET contaminated = false, hands_cps = 0 WHERE id = '${M2.body?.id}'`]);
+  check('o banco trava a leitura', /não muda/.test(travaM[0]), travaM);
+
+  // ---------------------------------------------------------------- aquecedor de contraste (ADR-307)
+  section('98zzzzzzzzzzzk. Aquecedor de contraste: estufa de 35 a 40 °C e o prazo do frasco aquecido');
+  const est = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/contrast-warmers', b);
+  const E1 = await est('admin', { nome: 'Estufa da TC L45', prazo_dias: 30 });
+  const sitE = async () => ((await call('recepcao', 'GET', '/api/v1/contrast-warmers')).body?.itens ?? []).find((e: any) => e.id === E1.body?.id);
+  const e0 = await sitE();
+  const lerE = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/contrast-warmers/${E1.body?.id}/readings`, b);
+  const R1 = await lerE({ temp_c: 37 });
+  const e1 = await sitE();
+  const foraSem = await lerE({ temp_c: 42 });
+  const R2 = await lerE({ temp_c: 42, conduta: 'Termostato ajustado e frascos avaliados' });
+  const R3 = await lerE({ temp_c: 37.5 });
+  check('recepção não cadastra (403); sem leitura = pendente; 37 °C em dia; 42 °C sem conduta → 422; com conduta registrada; nome repetido → 409',
+    (await est('recepcao', { nome: 'X estufa', prazo_dias: 10 })).status === 403 && e0?.situacao === 'leitura_pendente' && R1.body?.na_faixa === true && e1?.situacao === 'em_dia'
+    && cod(foraSem) === 'CONDUTA_OBRIGATORIA' && R2.body?.na_faixa === false && R3.status === 201 && cod(await est('admin', { nome: 'estufa da tc l45', prazo_dias: 5 })) === 'ESTUFA_EXISTENTE', { e1 });
+  const F1 = await call('recepcao', 'POST', `/api/v1/contrast-warmers/${E1.body?.id}/bottles`, { produto: 'Iohexol 350', lote: 'IOX-L45', quantidade: 6 });
+  const [{ id: F2 }] = await q1(`INSERT INTO contrast_warmer_bottles (tenant_id, warmer_id, product, batch, quantity, placed_by, placed_at)
+    VALUES ($1,$2,'Iopamidol 300','IOP-L45',4,'e2e', now() - interval '40 days') RETURNING id`, [T1, E1.body?.id]);
+  const e2 = await sitE();
+  const rm = (id: string, motivo: string) => call('recepcao', 'POST', `/api/v1/contrast-warmer-bottles/${id}/remove`, { motivo });
+  const usoVenc = await rm(F2, 'uso');
+  const desc = await rm(F2, 'descarte_prazo');
+  const desatCom = await call('admin', 'POST', `/api/v1/contrast-warmers/${E1.body?.id}/deactivate`, {});
+  const uso = await rm(F1.body?.id, 'uso');
+  check('frascos na estufa (10, 1 lote vencido); usar o vencido → 422; descartar ok; retirar de novo → 409; desativar com frascos → 422; usar o do prazo ok',
+    F1.status === 201 && e2?.frascos?.length === 2 && e2.frascos.find((f: any) => f.id === F2)?.vencido === true && cod(usoVenc) === 'PRAZO_VENCIDO' && desc.status === 200
+    && cod(await rm(F2, 'descarte_outro')) === 'FRASCO_RETIRADO' && cod(desatCom) === 'FRASCOS_NA_ESTUFA' && uso.body?.motivo === 'uso', { e2, usoVenc: usoVenc.body });
+  const travaE = await tentarAlterar([`UPDATE contrast_warmer_bottles SET removed_reason = 'uso' WHERE id = '${F2}'`, `UPDATE contrast_warmer_readings SET temp_c = 37 WHERE id = '${R2.body?.id}'`,
+    `UPDATE contrast_warmers SET max_days = 90 WHERE id = '${E1.body?.id}'`]);
+  check('o banco trava o frasco retirado, a leitura e a estufa', /só pode ser retirado/.test(travaE[0]) && /não muda/.test(travaE[1]) && /só pode ser desativada/.test(travaE[2]), travaE);
+  check('estufa vazia é desativada', (await call('admin', 'POST', `/api/v1/contrast-warmers/${E1.body?.id}/deactivate`, {})).body?.ativo === false);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('radiochemical_purity_test','fridge','fridge_reading','hand_foot_check',
+    'contrast_warmer','contrast_warmer_reading','contrast_warmer_bottle')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['radiochemical_purity_tests', 'fridges', 'fridge_readings', 'hand_foot_checks', 'contrast_warmers', 'contrast_warmer_readings', 'contrast_warmer_bottles']);
+  check('auditoria (pureza, geladeira, mãos e pés, aquecedor) e isolamento (RLS)', ['radiochemical_purity_test:aprovado', 'radiochemical_purity_test:reprovado', 'fridge:criacao',
+    'fridge:desativacao', 'fridge_reading:registro', 'fridge_reading:excursao', 'hand_foot_check:contaminacao', 'hand_foot_check:liberacao', 'contrast_warmer:criacao',
+    'contrast_warmer:desativacao', 'contrast_warmer_reading:fora_da_faixa', 'contrast_warmer_bottle:entrada', 'contrast_warmer_bottle:descarte', 'contrast_warmer_bottle:retirada_uso']
+    .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
