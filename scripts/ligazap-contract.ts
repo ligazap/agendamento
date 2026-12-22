@@ -166,6 +166,11 @@ async function main() {
     try { await chamar('responderOferta', { tipo: 'sobreaviso', id: crypto.randomUUID(), resposta: 'aceitar', telefone: '+5584977776666' }); } catch (e: any) { ofErr = e; }
     check('responderOferta: sobreaviso sem slot_token → 400 (o LigaZap não repete)', ofErr?.status === 400, ofErr?.message);
 
+    console.log('\n▶ Configuração automática (ADR-346)');
+    const lc = await chamar('lerConfiguracao', {});
+    check('lerConfiguracao: devolve as operações no formato do campo Operações, com ela mesma e pedidoConversa', lc.status === 200
+      && typeof lc.json?.operacoes === 'object' && !!lc.json.operacoes.lerConfiguracao && !!lc.json.operacoes.pedidoConversa, Object.keys(lc.json?.operacoes ?? {}));
+
     console.log('\n▶ Pedidos da conversa (ADR-345)');
     const cv1 = await chamar('pedidoConversa', { tipo: 'portal', telefone: '+5584900001111', cpf: null, codigo: null, texto: null });
     check('pedidoConversa: número desconhecido responde 200 com o resultado e a mensagem ao paciente', cv1.status === 200
