@@ -168,6 +168,7 @@ import * as ppc from '../services/preparoConfirmado.js';
 import * as pcs from '../services/precaucaoSala.js';
 import * as jjh from '../services/jejumHorario.js';
 import * as crn from '../services/contrasteRenal.js';
+import * as lcl from '../services/limitesClinicos.js';
 import * as ltx from '../services/latexSala.js';
 import * as acx from '../services/alergiaContraste.js';
 import * as srm from '../services/segurancaRm.js';
@@ -4358,6 +4359,19 @@ api.post('/fasting-cutoffs', allow('admin'), h(async (req, res) => {
 api.post('/fasting-cutoffs/:id/deactivate', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => jjh.desativar(db, req.ctx, id)));
+}));
+
+// ---------------------------------------------------------------- limites clínicos numa aba só (ADR-347)
+api.get('/clinical-limits', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lcl.listar(db)));
+}));
+api.post('/clinical-limits/:chave', allow('admin'), h(async (req, res) => {
+  const b = lcl.salvarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => lcl.salvar(db, req.ctx, String(req.params.chave), b)));
+}));
+api.post('/clinical-limits/:chave/deactivate', allow('admin'), h(async (req, res) => {
+  const b = z.object({ motivo: z.string().trim().min(3).max(300).optional() }).strict().parse(req.body ?? {});
+  res.json(await tx(req, (db) => lcl.desativar(db, req.ctx, String(req.params.chave), b.motivo)));
 }));
 
 // ---------------------------------------------------------------- função renal antes do contraste (ADR-226)
