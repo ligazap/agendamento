@@ -8285,6 +8285,7 @@ async function main() {
     await secaoLote40(q1);
     await secaoLote41(q1);
     await secaoLote42(q1);
+    await secaoLote43(q1);
   }
 
 
@@ -16131,4 +16132,136 @@ async function secaoLote42(q1: (sql: string, params?: unknown[]) => Promise<any[
     'endocavitary_procedure:desativacao', 'probe_disinfection:registro', 'exam_probe_use:registro', 'mri_helium_limit:criacao', 'mri_helium_limit:desativacao',
     'mri_helium_reading:registro', 'radiation_ppe:criacao', 'radiation_ppe:retirada', 'radiation_ppe_inspection:registro', 'radioactive_waste:registro',
     'radioactive_waste_release:liberacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote43(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote43 ${i}` })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const TC_ID = '70000000-0000-4000-8000-000000000011';
+  const diasAtras = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------- angio-TC coronária (ADR-296)
+  section('98zzzzzzzzzzz. Angio-TC coronária: FC alvo, betabloqueador e o check-in bloqueado acima do alvo');
+  const regra = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/coronary-cta-rules', b);
+  const alvoInv = await regra('admin', { procedimento_id: TC_ID, fc_alvo: 90 });
+  const RG = await regra('admin', { procedimento_id: TC_ID });
+  check('recepção não cria (403); alvo fora de 50 a 80 → 400; regra com alvo padrão 65; de novo → 409', (await regra('recepcao', { procedimento_id: TC_ID })).status === 403
+    && alvoInv.status === 400 && RG.status === 201 && RG.body?.fc_alvo === 65 && cod(await regra('admin', { procedimento_id: TC_ID, fc_alvo: 60 })) === 'REGRA_EXISTENTE', RG.body);
+  const [P1, P2] = [await pac(6900), await pac(6901)];
+  todos.push(P1, P2);
+  const DT = weekday(413, [2]);
+  const MT = await marca('41001095-TC', DT, P1.id);
+  const MU = await marca('40901122-US', DT, P2.id);
+  const fc = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/heart-rate`, b);
+  const c0 = await st(MT.id, 'em_atendimento');
+  const doseSem = await fc(MT.id, { fc: 78, betabloqueador: 'nenhum', dose_mg: 50 });
+  const F1 = await fc(MT.id, { fc: 78, betabloqueador: 'nenhum' });
+  const c1 = await st(MT.id, 'em_atendimento');
+  const naoCor = await fc(MU.id, { fc: 70, betabloqueador: 'nenhum' });
+  check('aviso na marcação; sem aferição → 422; dose sem betabloqueador → 400; FC 78 acima do alvo → 422 no check-in; exame sem a regra → 422',
+    MT.status === 201 && txt(MT).includes('Angio-TC coronária') && cod(c0) === 'FC_PENDENTE' && doseSem.status === 400 && F1.body?.libera === false
+    && cod(c1) === 'FC_ACIMA_DO_ALVO' && cod(naoCor) === 'NAO_E_ANGIO_CORONARIA', { MT: MT.body?.financeiro?.avisos ?? MT.body?.erro, c0: c0.body, c1: c1.body, naoCor: naoCor.body });
+  const F2 = await fc(MT.id, { fc: 70, betabloqueador: 'metoprolol_oral', dose_mg: 50, observacao: 'Metoprolol 50 mg VO uma hora antes' });
+  const PC = await call('recepcao', 'GET', `/api/v1/coronary-cta?data=${DT}`);
+  const c2 = await st(MT.id, 'em_atendimento');
+  check('com betabloqueador libera; painel do dia; check-in', F2.body?.libera === true && F2.body.situacao === 'acima_com_betabloqueador'
+    && PC.body?.itens?.find((i: any) => i.id === MT.id)?.ultima?.fc === 70 && c2.body?.status === 'em_atendimento', { F2: F2.body, c2: c2.body?.erro });
+  const travaC = await tentarAlterar([`UPDATE coronary_hr_checks SET heart_rate = 60 WHERE id = '${F1.body?.id}'`, `UPDATE coronary_cta_procedures SET target_hr = 80 WHERE id = '${RG.body?.id}'`]);
+  check('o banco trava a aferição e a regra', /não muda/.test(travaC[0]) && /só pode ser desativada/.test(travaC[1]), travaC);
+  await call('admin', 'POST', `/api/v1/coronary-cta-rules/${RG.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- acompanhante na RM (ADR-297)
+  section('98zzzzzzzzzzza. Acompanhante na RM: triagem de quem entra na sala do magneto');
+  const P3 = await pac(6902);
+  todos.push(P3);
+  const DR = weekday(414, [3]);
+  const MR = await marca('41101227-RM', DR, P3.id);
+  const tri = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/mri-companion`,
+    { nome: 'Maria Acompanhante', parentesco: 'mãe', marcapasso: false, implante: false, fragmento_metalico: false, gestacao: false, retirou_objetos: true, ...b });
+  const naoRm = await tri(MU.id, {});
+  const semObj = await tri(MR.id, { retirou_objetos: false });
+  const A1 = await tri(MR.id, {});
+  const A2 = await tri(MR.id, { nome: 'João Acompanhante', parentesco: 'pai', marcapasso: true });
+  const PA = await call('recepcao', 'GET', `/api/v1/mri-companions?data=${DR}`);
+  const it = PA.body?.itens?.find((i: any) => i.id === MR.id);
+  check('ultrassom → 422; sem retirar objetos → 422; sem risco = liberado; marcapasso = impedido; painel do dia com os dois', MR.status === 201 && cod(naoRm) === 'NAO_E_RESSONANCIA'
+    && cod(semObj) === 'RETIRE_OBJETOS' && A1.body?.resultado === 'liberado' && A2.body?.resultado === 'impedido' && A2.body.riscos?.[0]?.includes('marcapasso')
+    && it?.acompanhantes?.length === 2 && PA.body.resumo.impedidos >= 1, { MR: MR.body?.erro, A2: A2.body, it });
+  const travaA = await tentarAlterar([`UPDATE mri_companion_screenings SET result = 'liberado' WHERE id = '${A2.body?.id}'`]);
+  check('o banco trava a triagem', travaA.every((x) => /não muda/.test(x)), travaA);
+
+  // ---------------------------------------------------------------- QC do ativímetro (ADR-299)
+  section('98zzzzzzzzzzzb. QC do ativímetro: testes com periodicidade, aptidão e o reprovado');
+  const atv = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/dose-calibrators', b);
+  const AT1 = await atv('admin', { nome: 'Ativímetro CRC-55', serie: 'SN-AT-L43' });
+  const AT2 = await atv('admin', { nome: 'Ativímetro reserva', serie: 'SN-AT2-L43' });
+  const apto = async (id: string) => ((await call('recepcao', 'GET', '/api/v1/dose-calibrators')).body?.itens ?? []).find((a: any) => a.id === id);
+  const a0 = await apto(AT1.body?.id);
+  check('recepção não cadastra (403); ativímetros; série repetida → 409; sem testes = não apto e tudo vencido', (await atv('recepcao', { nome: 'Outro X', serie: 'SN-X' })).status === 403
+    && AT1.status === 201 && AT2.status === 201 && cod(await atv('admin', { nome: 'Outro', serie: 'sn-at-l43' })) === 'SERIE_EXISTENTE' && a0?.apto === false
+    && a0.testes.every((t: any) => t.situacao === 'vencido'), a0);
+  const teste = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', `/api/v1/dose-calibrators/${AT1.body?.id}/tests`, b);
+  const futuro = await teste('farmacia', { tipo: 'constancia', resultado: 'aprovado', data: weekday(3) });
+  const repSem = await teste('farmacia', { tipo: 'exatidao', resultado: 'reprovado' });
+  const T1 = await teste('farmacia', { tipo: 'constancia', resultado: 'aprovado', desvio_pct: 1.2 });
+  const T2 = await teste('farmacia', { tipo: 'linearidade', resultado: 'aprovado', data: diasAtras(100) });
+  const T3 = await teste('farmacia', { tipo: 'exatidao', resultado: 'aprovado', desvio_pct: -2.5, data: diasAtras(100) });
+  const T4 = await teste('farmacia', { tipo: 'geometria', resultado: 'aprovado' });
+  const a1 = await apto(AT1.body?.id);
+  const T5 = await teste('farmacia', { tipo: 'linearidade', resultado: 'aprovado' });
+  const a2 = await apto(AT1.body?.id);
+  check('recepção não testa (403); data futura → 400; reprovado sem observação → 400; linearidade de 100 dias vencida, exatidão em dia; com a linearidade de hoje fica apto',
+    (await teste('recepcao', { tipo: 'constancia', resultado: 'aprovado' })).status === 403 && futuro.status === 400 && repSem.status === 400
+    && [T1, T2, T3, T4, T5].every((t) => t.status === 201) && a1?.testes?.find((t: any) => t.tipo === 'linearidade')?.situacao === 'vencido'
+    && a1.testes.find((t: any) => t.tipo === 'exatidao')?.situacao === 'em_dia' && a1.apto === false && a2?.apto === true, { a1: a1?.testes, a2: a2?.apto });
+
+  // ---------------------------------------------------------------- gerador de tecnécio (ADR-298)
+  section('98zzzzzzzzzzzc. Gerador de tecnécio: eluição com o ativímetro do dia e o teste de molibdênio');
+  const ger = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/tc-generators', b);
+  const calib = new Date(Date.now() - 24 * 3600000).toISOString();
+  const vencido = await ger('farmacia', { lote: 'MO-OLD-L43', fabricante: 'IPEN', atividade_mci: 1000, calibrado_em: calib, validade: diasAtras(1) });
+  const G1 = await ger('farmacia', { lote: 'MO-L43', fabricante: 'IPEN', atividade_mci: 1000, calibrado_em: calib, validade: weekday(10) });
+  check('recepção não cadastra (403); vencido → 422; gerador; lote repetido → 409', (await ger('recepcao', { lote: 'X-L43', fabricante: 'IPEN', atividade_mci: 1, calibrado_em: calib, validade: weekday(10) })).status === 403
+    && cod(vencido) === 'GERADOR_VENCIDO' && G1.status === 201 && cod(await ger('farmacia', { lote: 'mo-l43', fabricante: 'Outro', atividade_mci: 1, calibrado_em: calib, validade: weekday(10) })) === 'LOTE_EXISTENTE', G1.body);
+  const elu = (b: Record<string, unknown>) => call('farmacia', 'POST', `/api/v1/tc-generators/${G1.body?.id}/elutions`, { ativimetro_id: AT1.body?.id, atividade_mci: 400, mo99_uci: 20, volume_ml: 10, alumina_ok: true, ...b });
+  const semQc = await elu({ ativimetro_id: AT2.body?.id });
+  const E1 = await elu({});
+  const E2 = await elu({ mo99_uci: 80 });
+  const E3 = await elu({ alumina_ok: false });
+  const PG = await call('recepcao', 'GET', '/api/v1/tc-generators');
+  const g1 = PG.body?.itens?.find((g: any) => g.id === G1.body?.id);
+  check('ativímetro sem a constância do dia → 422; eluato liberado (40 mCi/mL); molibdênio 0,2 µCi/mCi bloqueia; alumina bloqueia; painel com o Mo-99 estimado (66 h)',
+    cod(semQc) === 'ATIVIMETRO_SEM_QC' && E1.body?.liberado === true && E1.body.concentracao_mci_ml === 40 && E2.body?.liberado === false && /molibdênio/.test(E2.body.motivos?.[0] ?? '')
+    && E3.body?.liberado === false && E3.body.motivos?.[0] === 'alumina fora do limite' && PG.body?.resumo?.bloqueadas >= 2 && g1?.mo99_estimado_mci > 770 && g1.mo99_estimado_mci < 785,
+    { semQc: semQc.body, E2: E2.body, g1 });
+  const T6 = await teste('farmacia', { tipo: 'exatidao', resultado: 'reprovado', desvio_pct: 7.5, observacao: 'Desvio acima de 5% com a fonte de Cs-137' });
+  const a3 = await apto(AT1.body?.id);
+  const travaG = await tentarAlterar([`UPDATE tc_elutions SET released = true WHERE id = '${E2.body?.id}'`, `UPDATE dose_calibrator_tests SET result = 'aprovado' WHERE id = '${T6.body?.id}'`,
+    `UPDATE tc_generators SET calibrated_mci = 5 WHERE id = '${G1.body?.id}'`]);
+  check('exatidão reprovada tira a aptidão; o banco trava a eluição, o teste e o gerador', a3?.apto === false && a3.testes.find((t: any) => t.tipo === 'exatidao')?.situacao === 'reprovado'
+    && /não muda/.test(travaG[0]) && /não muda/.test(travaG[1]) && /só pode ser desativada/.test(travaG[2]), { a3: a3?.testes, travaG });
+  await call('farmacia', 'POST', `/api/v1/tc-generators/${G1.body?.id}/deactivate`, {});
+  await call('admin', 'POST', `/api/v1/dose-calibrators/${AT2.body?.id}/deactivate`, {});
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 43' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('coronary_cta_procedure','coronary_hr_check','mri_companion_screening',
+    'dose_calibrator','dose_calibrator_test','tc_generator','tc_elution')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['coronary_cta_procedures', 'coronary_hr_checks', 'mri_companion_screenings', 'tc_generators', 'dose_calibrators', 'dose_calibrator_tests', 'tc_elutions']);
+  check('auditoria (coronária, acompanhante, gerador, ativímetro) e isolamento (RLS)', ['coronary_cta_procedure:criacao', 'coronary_cta_procedure:desativacao', 'coronary_hr_check:afericao',
+    'mri_companion_screening:triagem', 'dose_calibrator:criacao', 'dose_calibrator:desativacao', 'dose_calibrator_test:registro', 'tc_generator:criacao', 'tc_generator:desativacao',
+    'tc_elution:liberacao', 'tc_elution:bloqueio'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
