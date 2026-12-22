@@ -899,7 +899,11 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     const taxa = await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
       start: new Date(dto.inicio), financeiro: finAntes, tipo: 'falta' });
     const out = await getAppointment(db, ctx, id);
-    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}));
+    // mensagem da falta (ADR-345): a resposta do paciente vai para a busca ativa pelo LigaZap
+    const nomeF = String(out.paciente?.nome ?? '').split(' ')[0];
+    const msgFalta = [`Olá${nomeF ? `, ${nomeF}` : ''}! Sentimos a sua falta em ${out.procedimento?.nome} (${out.inicio_local}, protocolo ${out.protocolo}).`,
+      ...(taxa?.mensagem ? [taxa.mensagem] : []), 'Responda aqui para remarcar ou contar o que aconteceu.'].join('\n');
+    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, { ...(taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}), mensagem_whatsapp: msgFalta }));
     return { ...publicView(out), fila_espera_notificados: r.notified, taxa };
   }
   if (b.status === 'realizado') await tecnicoHabilitado.exigirNoRealizado(db, id);   // técnico habilitado (ADR-290)

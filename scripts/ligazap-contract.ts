@@ -165,6 +165,16 @@ async function main() {
     let ofErr: any;
     try { await chamar('responderOferta', { tipo: 'sobreaviso', id: crypto.randomUUID(), resposta: 'aceitar', telefone: '+5584977776666' }); } catch (e: any) { ofErr = e; }
     check('responderOferta: sobreaviso sem slot_token → 400 (o LigaZap não repete)', ofErr?.status === 400, ofErr?.message);
+
+    console.log('\n▶ Pedidos da conversa (ADR-345)');
+    const cv1 = await chamar('pedidoConversa', { tipo: 'portal', telefone: '+5584900001111', cpf: null, codigo: null, texto: null });
+    check('pedidoConversa: número desconhecido responde 200 com o resultado e a mensagem ao paciente', cv1.status === 200
+      && cv1.json?.resultado === 'nao_encontrado' && typeof cv1.json?.mensagem_whatsapp === 'string', cv1.json);
+    const cv2 = await chamar('pedidoConversa', { tipo: 'faltoso', telefone: '+5584977776666', texto: 'Quero remarcar' });
+    check('pedidoConversa: resposta sem falta recente agradece', cv2.json?.resultado === 'sem_falta', cv2.json);
+    let cvErr: any;
+    try { await chamar('pedidoConversa', { tipo: 'indicacao', telefone: '+5584977776666', codigo: null }); } catch (e: any) { cvErr = e; }
+    check('pedidoConversa: indicação sem código → 400 (o LigaZap não repete)', cvErr?.status === 400, cvErr?.message);
   } finally {
     server.close();
     await pool.end();
