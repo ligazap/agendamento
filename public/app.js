@@ -312,7 +312,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
   ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
 // ------------------------------------------------------------------ agenda do dia
@@ -16516,6 +16516,202 @@ document.querySelector('#tab-acidentebiologico').onclick = run(async (ev) => {
   if (!f) return;
   const r = await api('POST', `/biological-exposures/${bt.dataset.tfSeg}/followups`, { marco: bt.dataset.tfMarco, data: f.d, soroconversao: f.s === 'sim', ...(f.o ? { observacao: f.o } : {}) });
   toast(r.alerta ?? 'Acompanhamento registrado'); loadExposures();
+});
+
+// ------------------------------------------------------------------ PMOC: climatização (ADR-340)
+const SIT_ROT = { em_dia: ['confirmado', 'em dia'], a_vencer: ['pendente', 'a vencer'], vencida: ['cancelado', 'vencida'], nunca: ['cancelado', 'nunca feita'] };
+const rotinasHtml = (rs) => rs.map((r) => `<div class="small">${esc(r.nome)}: ${bdg(...SIT_ROT[r.situacao])}${r.proxima ? ` <span class="sub">${esc(diaBR(r.proxima))}</span>` : ''}</div>`).join('');
+const loadHvac = run(async () => {
+  const r = await api('GET', '/hvac'); const admin = state.me?.papel === 'admin';
+  $('#saResumo').innerHTML = `<div><b>${r.resumo.aparelhos}</b><span>aparelhos</span></div><div class="${r.resumo.pendentes ? 'err' : ''}"><b>${r.resumo.pendentes}</b><span>com pendência</span></div>`
+    + `<div><b>${r.resumo.rotinas_vencidas}</b><span>rotinas vencidas</span></div><div class="${r.resumo.ar_nao_conforme ? 'err' : ''}"><b>${r.resumo.ar_nao_conforme}</b><span>ar fora do padrão</span></div>`;
+  $('#saList').innerHTML = r.itens.length ? table([['Aparelho', (u) => `${esc(u.codigo)} · ${esc(u.local)}<div class="sub">${esc(u.tipo)} · ${u.capacidade_btu.toLocaleString('pt-BR')} BTU/h${u.area_critica ? ' · área crítica' : ''}</div>`],
+    ['Rotinas', (u) => rotinasHtml(u.rotinas)],
+    ['Última análise', (u) => u.ultima_analise ? `<span class="${u.ultima_analise.conforming ? '' : 'err'}">CO2 ${u.ultima_analise.co2_ppm} · fungos ${u.ultima_analise.fungi_ufc}</span><div class="sub">${esc(diaBR(u.ultima_analise.data))}</div>` : '—'],
+    ['', (u) => `<button class="small primary" data-sa-srv="${u.id}">Serviço</button>${admin ? ` <button class="small" data-sa-des="${u.id}">Desativar</button>` : ''}`]], r.itens)
+    : '<p class="muted">Nenhum aparelho cadastrado.</p>';
+});
+$('#saRefresh').onclick = () => loadHvac();
+$('#saNovo').onclick = run(async () => {
+  const f = await ask('Aparelho de climatização', '', [{ name: 'c', label: 'Código', required: true }, { name: 'l', label: 'Local', required: true },
+    { name: 't', label: 'Tipo', options: [['split', 'Split'], ['central', 'Central'], ['fan_coil', 'Fan coil'], ['self', 'Self contained'], ['janela', 'Janela']] },
+    { name: 'b', label: 'Capacidade (BTU/h)', type: 'number', required: true }, { name: 'cr', label: 'Área crítica', options: [['nao', 'Não'], ['sim', 'Sim (CC, UTI, isolamento)']] }]);
+  if (!f) return;
+  await api('POST', '/hvac', { codigo: f.c, local: f.l, tipo: f.t, capacidade_btu: Number(f.b), area_critica: f.cr === 'sim' }); toast('Aparelho cadastrado'); loadHvac();
+});
+document.querySelector('#tab-pmoc').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-sa-srv],[data-sa-des]'); if (!bt) return;
+  if (bt.dataset.saDes) {
+    const f = await ask('Desativar aparelho', '', [{ name: 'm', label: 'Motivo', required: true }]); if (!f) return;
+    await api('POST', `/hvac/${bt.dataset.saDes}/deactivate`, { motivo: f.m }); toast('Aparelho desativado'); loadHvac(); return;
+  }
+  const f = await ask('Serviço de climatização', 'Na análise do ar: CO2 até 1.000 ppm e fungos até 750 UFC/m³.', [{ name: 't', label: 'Serviço', options: [['limpeza_filtro', 'Limpeza do filtro'], ['preventiva', 'Preventiva'], ['analise_ar', 'Análise do ar'], ['corretiva', 'Corretiva']] },
+    { name: 'd', label: 'Data', type: 'date', value: today(), required: true }, { name: 'tec', label: 'Técnico', required: true }, { name: 'co2', label: 'CO2 (ppm, só análise)', type: 'number' },
+    { name: 'fu', label: 'Fungos (UFC/m³, só análise)', type: 'number' }, { name: 'o', label: 'Observação' }]);
+  if (!f) return;
+  const r = await api('POST', `/hvac/${bt.dataset.saSrv}/services`, { tipo: f.t, data: f.d, tecnico: f.tec, ...(f.co2 ? { co2_ppm: Number(f.co2) } : {}), ...(f.fu ? { fungos_ufc: Number(f.fu) } : {}),
+    ...(f.o ? { observacao: f.o } : {}) });
+  toast(r.conforme ? 'Serviço registrado' : 'Ar fora do padrão registrado'); loadHvac();
+});
+
+// ------------------------------------------------------------------ controle de pragas (ADR-341)
+const SE_CERT = { vigente: ['confirmado', 'vigente'], a_vencer: ['pendente', 'a vencer'], vencido: ['cancelado', 'vencido'] };
+let sePragas = {};
+const loadPests = run(async () => {
+  const r = await api('GET', '/pest-control'); sePragas = r.pragas; const c = r.certificado;
+  $('#seResumo').innerHTML = `<div class="${!c || c.situacao !== 'vigente' ? 'err' : ''}"><b>${c ? bdg(...SE_CERT[c.situacao]) : 'sem certificado'}</b><span>${c ? `${esc(c.empresa)} · até ${esc(diaBR(c.validade))}` : 'registre o serviço da empresa'}</span></div>`
+    + `<div class="${r.resumo.abertos ? 'err' : ''}"><b>${r.resumo.abertos}</b><span>avistamentos abertos (${r.resumo.criticos_abertos} em área crítica)</span></div>`;
+  $('#seList').innerHTML = r.itens.length ? table([['Avistamento', (s) => `${esc(s.praga_nome)} · ${esc(s.area)}${s.critico ? ' ' + bdg('cancelado', 'área crítica') : ''}<div class="sub">${esc(dataHora(s.em))}${s.descricao ? ` · ${esc(s.descricao)}` : ''}</div>`],
+    ['Situação', (s) => s.resolvido ? `resolvido<div class="sub">${esc(s.acao)}</div>` : `aberto há ${s.dias_aberto} dia(s)`],
+    ['', (s) => s.resolvido ? '' : `<button class="small primary" data-se-res="${s.id}">Resolver</button>`]], r.itens)
+    : '<p class="muted">Nenhum avistamento em 90 dias.</p>';
+});
+$('#seRefresh').onclick = () => loadPests();
+$('#seServico').onclick = run(async () => {
+  const f = await ask('Serviço da empresa controladora', '', [{ name: 'e', label: 'Empresa', required: true }, { name: 'l', label: 'Licença sanitária', required: true },
+    { name: 'd', label: 'Data', type: 'date', value: today(), required: true }, { name: 'v', label: 'Validade do certificado (dias, até 180)', type: 'number', value: '90', required: true },
+    { name: 'a', label: 'Áreas tratadas (separe por vírgula)', required: true }, { name: 'p', label: 'Produtos', required: true }]);
+  if (!f) return;
+  const r = await api('POST', '/pest-control/services', { empresa: f.e, licenca: f.l, data: f.d, validade_dias: Number(f.v), areas: f.a.split(',').map((x) => x.trim()).filter(Boolean), produtos: f.p });
+  toast(`Certificado até ${diaBR(r.validade)}`); loadPests();
+});
+$('#seAvistamento').onclick = run(async () => {
+  const f = await ask('Avistamento de praga', '', [{ name: 'a', label: 'Área', required: true }, { name: 'p', label: 'Praga', options: Object.entries(sePragas) }, { name: 'd', label: 'Descrição' }]);
+  if (!f) return;
+  const r = await api('POST', '/pest-control/sightings', { area: f.a, praga: f.p, ...(f.d ? { descricao: f.d } : {}) }); toast(r.alerta ?? 'Avistamento registrado'); loadPests();
+});
+document.querySelector('#tab-pragas').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-se-res]'); if (!bt) return;
+  const f = await ask('Resolver avistamento', '', [{ name: 'a', label: 'Ação tomada', required: true }]); if (!f) return;
+  await api('POST', `/pest-control/sightings/${bt.dataset.seRes}/resolve`, { acao: f.a }); toast('Avistamento resolvido'); loadPests();
+});
+
+// ------------------------------------------------------------------ extintores e brigada (ADR-342)
+let sfAgentes = {};
+const loadFireSafety = run(async () => {
+  const r = await api('GET', '/fire-safety'); sfAgentes = r.agentes; const admin = state.me?.papel === 'admin'; const s = r.ultimo_simulado;
+  $('#sfResumo').innerHTML = `<div><b>${r.resumo.extintores}</b><span>extintores</span></div><div class="${r.resumo.extintores_pendentes ? 'err' : ''}"><b>${r.resumo.extintores_pendentes}</b><span>com pendência</span></div>`
+    + `<div><b>${r.resumo.brigadistas_em_dia}</b><span>brigadistas em dia (${r.resumo.brigadistas_vencidos} vencidos)</span></div>`
+    + `<div class="${r.resumo.simulado_vencido ? 'err' : ''}"><b>${s ? esc(diaBR(s.data)) : '—'}</b><span>último simulado${s ? ` · ${s.evacuacao_min} min` : ''}</span></div>`;
+  $('#sfList').innerHTML = r.extintores.length ? table([['Extintor', (e) => `${esc(e.codigo)} · ${esc(e.local)}<div class="sub">${esc(e.agente_nome)} · ${e.capacidade_kg} kg</div>`],
+    ['Rotinas', (e) => rotinasHtml(e.rotinas) + (e.ultima_inspecao_conforme === false ? '<div class="err small">última inspeção com falha</div>' : '')],
+    ['', (e) => `<button class="small primary" data-sf-srv="${e.id}">Serviço</button>${admin ? ` <button class="small" data-sf-des="${e.id}">Desativar</button>` : ''}`]], r.extintores)
+    : '<p class="muted">Nenhum extintor cadastrado.</p>';
+  $('#sfBrigada').innerHTML = r.brigadistas.length ? table([['Brigadista', (b) => `${esc(b.nome)}<div class="sub">${esc(b.setor)} · ${esc(b.nivel)}</div>`],
+    ['Treinamento', (b) => `${b.em_dia ? bdg('confirmado', 'em dia') : bdg('cancelado', 'vencido')}<div class="sub">até ${esc(diaBR(b.validade))}</div>`]], r.brigadistas)
+    : '<p class="muted">Nenhum brigadista treinado.</p>';
+});
+$('#sfRefresh').onclick = () => loadFireSafety();
+$('#sfNovo').onclick = run(async () => {
+  const f = await ask('Extintor', '', [{ name: 'c', label: 'Código', required: true }, { name: 'l', label: 'Local', required: true }, { name: 'a', label: 'Agente', options: Object.entries(sfAgentes) },
+    { name: 'k', label: 'Capacidade (kg)', type: 'number', step: 'any', required: true }]);
+  if (!f) return;
+  await api('POST', '/extinguishers', { codigo: f.c, local: f.l, agente: f.a, capacidade_kg: Number(f.k) }); toast('Extintor cadastrado'); loadFireSafety();
+});
+$('#sfTreino').onclick = run(async () => {
+  const c = await tColab('Treinamento de brigada'); if (!c) return;
+  const f = await ask('Treinamento de brigada', esc(c.nome), [{ name: 'd', label: 'Data', type: 'date', value: today(), required: true }, { name: 'h', label: 'Carga horária (h)', type: 'number', value: '8', required: true },
+    { name: 'n', label: 'Nível', options: [['basico', 'Básico'], ['intermediario', 'Intermediário'], ['avancado', 'Avançado']] }]);
+  if (!f) return;
+  const r = await api('POST', '/brigade-trainings', { colaborador_id: c.id, data: f.d, horas: Number(f.h), nivel: f.n }); toast(`Válido até ${diaBR(r.validade)}`); loadFireSafety();
+});
+$('#sfSimulado').onclick = run(async () => {
+  const f = await ask('Simulado de abandono', '', [{ name: 'd', label: 'Data', type: 'date', value: today(), required: true }, { name: 'c', label: 'Cenário', required: true },
+    { name: 'p', label: 'Participantes', type: 'number', required: true }, { name: 'm', label: 'Tempo de evacuação (min)', type: 'number', step: 'any', required: true }, { name: 'a', label: 'Achados' }]);
+  if (!f) return;
+  await api('POST', '/fire-drills', { data: f.d, cenario: f.c, participantes: Number(f.p), evacuacao_min: Number(f.m), ...(f.a ? { achados: f.a } : {}) }); toast('Simulado registrado'); loadFireSafety();
+});
+document.querySelector('#tab-extintores').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-sf-srv],[data-sf-des]'); if (!bt) return;
+  if (bt.dataset.sfDes) {
+    const f = await ask('Desativar extintor', '', [{ name: 'm', label: 'Motivo', required: true }]); if (!f) return;
+    await api('POST', `/extinguishers/${bt.dataset.sfDes}/deactivate`, { motivo: f.m }); toast('Extintor desativado'); loadFireSafety(); return;
+  }
+  const f = await ask('Serviço do extintor', 'Na inspeção, marque os itens conformes.', [{ name: 't', label: 'Serviço', options: [['inspecao', 'Inspeção mensal'], ['recarga', 'Recarga'], ['teste_hidrostatico', 'Teste hidrostático']] },
+    { name: 'd', label: 'Data', type: 'date', value: today(), required: true },
+    { name: 'it', label: 'Itens (inspeção)', type: 'checks', value: ['lacre', 'manometro', 'sinalizacao', 'acesso'], options: [['lacre', 'Lacre'], ['manometro', 'Manômetro'], ['sinalizacao', 'Sinalização'], ['acesso', 'Acesso livre']] },
+    { name: 'o', label: 'Observação' }]);
+  if (!f) return;
+  const r = await api('POST', `/extinguishers/${bt.dataset.sfSrv}/services`, { tipo: f.t, data: f.d, ...(f.t === 'inspecao' ? { itens: Object.fromEntries(['lacre', 'manometro', 'sinalizacao', 'acesso'].map((k) => [k, f.it.includes(k)])) } : {}),
+    ...(f.o ? { observacao: f.o } : {}) });
+  toast(r.conforme ? 'Serviço registrado' : 'Falha registrada'); loadFireSafety();
+});
+
+// ------------------------------------------------------------------ plano de alta hospitalar (ADR-343)
+let sgNec = {};
+const loadDischargePlans = run(async () => {
+  const r = await api('GET', '/discharge-plans'); sgNec = r.necessidades; const pc = (v) => (v == null ? '—' : `${v}%`);
+  $('#sgResumo').innerHTML = `<div><b>${r.resumo.abertos}</b><span>planos abertos</span></div><div class="${r.resumo.atrasados ? 'err' : ''}"><b>${r.resumo.atrasados}</b><span>além da alta prevista</span></div>`
+    + `<div><b>${pc(r.resumo.alta_na_previsao_pct)}</b><span>altas na previsão (30 dias)</span></div><div><b>${pc(r.resumo.plano_completo_pct)}</b><span>altas com plano completo</span></div>`;
+  $('#sgList').innerHTML = r.abertos.length ? table([['Paciente', (p) => `${esc(p.paciente)}<div class="sub">internado em ${esc(diaBR(p.internacao))} · alta prevista ${esc(diaBR(p.alta_prevista))}</div>`],
+    ['Progresso', (p) => `${p.progresso}%${p.dias_alem_previsao ? ` <span class="err small">+${p.dias_alem_previsao} dia(s)</span>` : ''}<div class="sub">${p.pendentes.map((n) => esc(sgNec[n])).join(', ') || 'pronto'}</div>`],
+    ['', (p) => `${p.pendentes.length ? `<button class="small" data-sg-item="${p.id}">Concluir item</button> ` : ''}<button class="small primary" data-sg-alta="${p.id}">Alta</button>`]], r.abertos)
+    : '<p class="muted">Nenhum plano de alta aberto.</p>';
+  $('#sgAltas').innerHTML = r.altas.length ? table([['Alta', (p) => `${esc(p.paciente)}<div class="sub">${esc(dataHora(p.alta_em))}</div>`],
+    ['Plano', (p) => p.pendentes.length ? `${p.pendentes.length} pendente(s)<div class="sub">${esc(p.motivo_pendencia ?? '')}</div>` : 'completo'],
+    ['Previsão', (p) => (p.dias_alem_previsao ? `+${p.dias_alem_previsao} dia(s)` : 'no prazo')]], r.altas) : '';
+});
+$('#sgRefresh').onclick = () => loadDischargePlans();
+$('#sgNovo').onclick = run(async () => {
+  const p = await wwPaciente(); if (!p) return;
+  const f = await ask('Plano de alta', esc(p.name), [{ name: 'i', label: 'Internação', type: 'date', value: today(), required: true }, { name: 'a', label: 'Alta prevista', type: 'date', value: today(), required: true },
+    { name: 'n', label: 'Necessidades', type: 'checks', options: Object.entries(sgNec) }]);
+  if (!f) return;
+  await api('POST', '/discharge-plans', { paciente_id: p.id, internacao: f.i, alta_prevista: f.a, necessidades: f.n }); toast('Plano de alta aberto'); loadDischargePlans();
+});
+document.querySelector('#tab-planoalta').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-sg-item],[data-sg-alta]'); if (!bt) return;
+  const r0 = await api('GET', '/discharge-plans');
+  const pl = r0.abertos.find((x) => x.id === (bt.dataset.sgItem ?? bt.dataset.sgAlta)); if (!pl) return;
+  if (bt.dataset.sgItem) {
+    const f = await ask('Concluir item', esc(pl.paciente), [{ name: 'i', label: 'Item', options: pl.pendentes.map((n) => [n, sgNec[n]]) }, { name: 'o', label: 'Observação' }]);
+    if (!f) return;
+    const r = await api('POST', `/discharge-plans/${pl.id}/items`, { item: f.i, ...(f.o ? { observacao: f.o } : {}) }); toast(r.pronto ? 'Plano completo: paciente pronto para a alta' : `${r.concluidos}/${r.total}`); loadDischargePlans(); return;
+  }
+  const f = await ask('Alta', pl.pendentes.length ? `Pendentes: ${pl.pendentes.map((n) => esc(sgNec[n])).join(', ')}` : 'Plano completo.',
+    pl.pendentes.length ? [{ name: 'm', label: 'Motivo da alta com pendência', required: true }] : []);
+  if (!f) return;
+  await api('POST', `/discharge-plans/${pl.id}/discharge`, f.m ? { motivo_pendencia: f.m } : {}); toast('Alta registrada'); loadDischargePlans();
+});
+
+// ------------------------------------------------------------------ transporte interno (ADR-344)
+const SH_SIT = { aguardando: ['pendente', 'aguardando'], em_transito: ['confirmado', 'em trânsito'], concluido: ['confirmado', 'concluído'], cancelado: ['cancelado', 'cancelado'] };
+const loadInternalTransports = run(async () => {
+  const r = await api('GET', '/internal-transports');
+  $('#shResumo').innerHTML = `<div class="${r.resumo.atrasados ? 'err' : ''}"><b>${r.resumo.aguardando}</b><span>aguardando (${r.resumo.atrasados} atrasados)</span></div><div><b>${r.resumo.em_transito}</b><span>em trânsito</span></div>`
+    + `<div><b>${r.resumo.espera_media_min ?? '—'}</b><span>espera média (min)</span></div><div><b>${r.resumo.na_meta_pct == null ? '—' : `${r.resumo.na_meta_pct}%`}</b><span>na meta (urgente ${r.metas.urgente}, rotina ${r.metas.rotina} min)</span></div>`;
+  const linha = (t) => `${esc(t.paciente)}<div class="sub">${esc(t.origem)} → ${esc(t.destino)} · ${esc(t.motivo)} · ${esc(t.meio)}${t.acompanhante ? ` · ${esc(t.acompanhante)}` : ''}</div>`;
+  $('#shList').innerHTML = r.abertos.length ? table([['Paciente', linha], ['Prioridade', (t) => `${t.prioridade === 'urgente' ? bdg('cancelado', 'urgente') : 'rotina'}<div class="sub">risco ${esc(t.risco)}</div>`],
+    ['Situação', (t) => `${bdg(...SH_SIT[t.situacao])}<div class="sub ${t.atrasado ? 'err' : ''}">${t.situacao === 'aguardando' ? `há ${t.espera_min} min` : esc(t.maqueiro ?? '')}</div>`],
+    ['', (t) => `${t.situacao === 'aguardando' ? `<button class="small primary" data-sh-sai="${t.id}">Saída</button>` : `<button class="small primary" data-sh-che="${t.id}">Chegada</button>`} <button class="small" data-sh-can="${t.id}">Cancelar</button>`]], r.abertos)
+    : '<p class="muted">Nenhum transporte em andamento.</p>';
+  $('#shHoje').innerHTML = r.hoje.length ? table([['Hoje', linha], ['Situação', (t) => bdg(...SH_SIT[t.situacao])], ['Espera', (t) => (t.espera_min == null ? '—' : `${t.espera_min} min`)],
+    ['Deslocamento', (t) => (t.deslocamento_min == null ? '—' : `${t.deslocamento_min} min`)]], r.hoje) : '';
+});
+$('#shRefresh').onclick = () => loadInternalTransports();
+$('#shNovo').onclick = run(async () => {
+  const p = await wwPaciente(); if (!p) return;
+  const f = await ask('Transporte interno', `${esc(p.name)} · risco médio exige acompanhante; alto, enfermeiro ou médico.`, [{ name: 'o', label: 'Origem', required: true }, { name: 'd', label: 'Destino', required: true },
+    { name: 'm', label: 'Motivo', options: [['exame', 'Exame'], ['cirurgia', 'Cirurgia'], ['transferencia_leito', 'Transferência de leito'], ['uti', 'UTI'], ['alta', 'Alta'], ['outro', 'Outro']] },
+    { name: 'p', label: 'Prioridade', options: [['rotina', 'Rotina'], ['urgente', 'Urgente']] }, { name: 'r', label: 'Risco', options: [['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']] },
+    { name: 'me', label: 'Meio', options: [['cadeira', 'Cadeira'], ['maca', 'Maca'], ['leito', 'Leito'], ['deambulando', 'Deambulando']] },
+    { name: 'a', label: 'Acompanhante', options: [['', '—'], ['tecnico', 'Técnico'], ['enfermeiro', 'Enfermeiro'], ['medico', 'Médico']] }]);
+  if (!f) return;
+  await api('POST', '/internal-transports', { paciente_id: p.id, origem: f.o, destino: f.d, motivo: f.m, prioridade: f.p, risco: f.r, meio: f.me, ...(f.a ? { acompanhante: f.a } : {}) });
+  toast('Transporte solicitado'); loadInternalTransports();
+});
+document.querySelector('#tab-transporteinterno').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-sh-sai],[data-sh-che],[data-sh-can]'); if (!bt) return;
+  if (bt.dataset.shSai) {
+    const f = await ask('Saída', '', [{ name: 'm', label: 'Maqueiro', required: true }]); if (!f) return;
+    const r = await api('POST', `/internal-transports/${bt.dataset.shSai}/start`, { maqueiro: f.m }); toast(`Espera de ${r.espera_min} min${r.na_meta ? '' : ' (fora da meta)'}`);
+  } else if (bt.dataset.shChe) {
+    const r = await api('POST', `/internal-transports/${bt.dataset.shChe}/arrive`, {}); toast(`Chegou: ${r.total_min} min no total`);
+  } else {
+    const f = await ask('Cancelar transporte', '', [{ name: 'm', label: 'Motivo', required: true }]); if (!f) return;
+    await api('POST', `/internal-transports/${bt.dataset.shCan}/cancel`, { motivo: f.m }); toast('Transporte cancelado');
+  }
+  loadInternalTransports();
 });
 
 // ------------------------------------------------------------------ previsão de demanda (ADR-196)

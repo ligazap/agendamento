@@ -8294,6 +8294,7 @@ async function main() {
     await secaoLote49(q1);
     await secaoLote50(q1);
     await secaoLote51(q1);
+    await secaoLote52(q1);
   }
 
 
@@ -17426,4 +17427,168 @@ async function secaoLote51(q1: (sql: string, params?: unknown[]) => Promise<any[
     'staff_member:cadastro', 'staff_member:desligamento', 'education_session:treinamento', 'education_session:presenca', 'occupational_exam:aso_admissional', 'occupational_exam:aso_periodico',
     'staff_vaccination:vacina', 'biological_exposure:acidente_com_risco', 'biological_exposure:acidente_sem_risco', 'biological_exposure:pep_iniciada', 'biological_exposure:pep_recusada',
     'exposure_followup:seguimento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote52 ${i}` })).body;
+    return { id: r?.id as string };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const T1 = '10000000-0000-4000-8000-000000000001';
+
+  // ---------------------------------------------------------------- PMOC (ADR-340)
+  section('98zzzzzzzzzzzzr. PMOC: aparelhos, limpeza de filtro, preventiva e análise do ar com os limites');
+  const ap = (b: Record<string, unknown>) => call('admin', 'POST', '/api/v1/hvac', { local: 'UTI adulto', tipo: 'split', capacidade_btu: 24000, area_critica: true, ...b });
+  const U1 = await ap({ codigo: 'ac-l52-01' }); const U2 = await ap({ codigo: 'AC-L52-02', local: 'Recepção', area_critica: false });
+  const dup = await ap({ codigo: 'AC-L52-01' });
+  const srv = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/hvac/${id}/services`, { tecnico: 'Téc. Clima L52', ...b });
+  const F1 = await srv(U1.body?.id, { tipo: 'limpeza_filtro', data: dia(-35) });
+  const F2 = await srv(U2.body?.id, { tipo: 'limpeza_filtro', data: dia(-35) });
+  const semMed = await srv(U1.body?.id, { tipo: 'analise_ar' });
+  const ruim = await srv(U1.body?.id, { tipo: 'analise_ar', co2_ppm: 1300, fungos_ufc: 400 });
+  const A1 = await srv(U1.body?.id, { tipo: 'analise_ar', co2_ppm: 1300, fungos_ufc: 400, observacao: 'Ajustada a renovação de ar' });
+  const corr = await srv(U2.body?.id, { tipo: 'corretiva' });
+  const PM = await call('recepcao', 'GET', '/api/v1/hvac');
+  const uit = (id: string) => PM.body?.itens?.find((i: any) => i.id === id);
+  const rot = (id: string, k: string) => uit(id)?.rotinas?.find((r: any) => r.id === k)?.situacao;
+  check('código único (409); filtro de 35 dias vencido na área crítica (30) e em dia na recepção (90); análise sem medidas → 400; CO2 acima de 1.000 sem observação → 422; ar não conforme no painel; corretiva exige a descrição',
+    U1.status === 201 && cod(dup) === 'CODIGO_EXISTE' && F1.status === 201 && F2.status === 201 && rot(U1.body?.id, 'limpeza_filtro') === 'vencida' && rot(U2.body?.id, 'limpeza_filtro') === 'em_dia'
+    && rot(U2.body?.id, 'preventiva') === 'nunca' && semMed.status === 400 && cod(ruim) === 'OBSERVACAO_OBRIGATORIA' && A1.body?.conforme === false && uit(U1.body?.id)?.ultima_analise?.conforming === false
+    && corr.status === 400 && PM.body?.resumo?.ar_nao_conforme >= 1, uit(U1.body?.id));
+  const DS = await call('admin', 'POST', `/api/v1/hvac/${U2.body?.id}/deactivate`, { motivo: 'Aparelho substituído' });
+  const posDes = await srv(U2.body?.id, { tipo: 'preventiva' });
+  const travaP = await tentarAlterar([`UPDATE hvac_services SET conforming = true WHERE id = '${A1.body?.id}'`, `UPDATE hvac_units SET location = 'CC' WHERE id = '${U1.body?.id}'`,
+    `INSERT INTO hvac_services (tenant_id, unit_id, kind, done_on, technician, co2_ppm, fungi_ufc, conforming, recorded_by) VALUES ('${T1}', '${U1.body?.id}', 'analise_ar', current_date, 'Téc', 2000, 10, true, 'x')`]);
+  check('desativado não recebe serviço (422); o banco trava o serviço e o aparelho e confere os limites do ar',
+    DS.body?.ativo === false && cod(posDes) === 'APARELHO_INATIVO' && /não muda/.test(travaP[0]) && /só pode ser desativada/.test(travaP[1]) && /check/i.test(travaP[2]), travaP);
+
+  // ---------------------------------------------------------------- controle de pragas (ADR-341)
+  section('98zzzzzzzzzzzzs. Controle de pragas: certificado da empresa e avistamentos até a resolução');
+  const SV = await call('admin', 'POST', '/api/v1/pest-control/services', { empresa: 'Dedetizadora L52', licenca: 'LS-2026-001', data: dia(-80), validade_dias: 90,
+    areas: ['Cozinha', 'Almoxarifado', 'Cozinha'], produtos: 'Gel inseticida e iscas raticidas' });
+  const longo = await call('admin', 'POST', '/api/v1/pest-control/services', { empresa: 'X Ltda', licenca: 'LS-1', data: dia(-1), validade_dias: 365, areas: ['Tudo'], produtos: 'Vários' });
+  const PP0 = await call('recepcao', 'GET', '/api/v1/pest-control');
+  const AV1 = await call('recepcao', 'POST', '/api/v1/pest-control/sightings', { area: 'Cozinha central', praga: 'barata', descricao: 'Próximo ao ralo' });
+  const AV2 = await call('recepcao', 'POST', '/api/v1/pest-control/sightings', { area: 'Estacionamento', praga: 'pombo' });
+  const fut = await call('recepcao', 'POST', '/api/v1/pest-control/sightings', { area: 'Jardim', praga: 'formiga', em: new Date(Date.now() + 3600000).toISOString() });
+  const RS = await call('recepcao', 'POST', `/api/v1/pest-control/sightings/${AV1.body?.id}/resolve`, { acao: 'Aplicação de gel pela empresa' });
+  const RS2 = await call('recepcao', 'POST', `/api/v1/pest-control/sightings/${AV1.body?.id}/resolve`, { acao: 'De novo' });
+  const PP1 = await call('recepcao', 'GET', '/api/v1/pest-control');
+  check('certificado de 90 dias feito há 80 = a vencer; validade acima de 180 → 400; barata na cozinha alerta (área crítica), pombo não; horário futuro → 400; resolvido uma vez (409); 1 aberto',
+    SV.body?.validade === dia(10) && longo.status === 400 && PP0.body?.certificado?.situacao === 'a_vencer' && PP0.body?.certificado?.areas?.length === 2 && AV1.body?.critico === true
+    && /empresa/.test(AV1.body?.alerta) && AV2.body?.critico === false && fut.status === 400 && RS.body?.resolvido === true && cod(RS2) === 'AVISTAMENTO_RESOLVIDO'
+    && PP1.body?.itens?.find((i: any) => i.id === AV2.body?.id)?.resolvido === false && PP1.body?.por_praga_90d?.Barata >= 1, PP1.body?.resumo);
+  const travaG = await tentarAlterar([`UPDATE pest_sightings SET resolution = 'outra' WHERE id = '${AV1.body?.id}'`, `UPDATE pest_services SET valid_until = valid_until + 30 WHERE id = '${SV.body?.id}'`]);
+  check('o banco trava a resolução e o certificado', /completado/.test(travaG[0]) && /não muda/.test(travaG[1]), travaG);
+
+  // ---------------------------------------------------------------- extintores e brigada (ADR-342)
+  section('98zzzzzzzzzzzzt. Extintores e brigada: inspeção mensal, recarga, teste hidrostático, treinamento e simulado');
+  const EX = await call('admin', 'POST', '/api/v1/extinguishers', { codigo: 'ext-l52-01', local: 'Corredor da UTI', agente: 'pqs_abc', capacidade_kg: 6 });
+  const es = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/extinguishers/${EX.body?.id}/services`, b);
+  const OK4 = { lacre: true, manometro: true, sinalizacao: true, acesso: true };
+  const semItens = await es({ tipo: 'inspecao' });
+  const falha = await es({ tipo: 'inspecao', itens: { ...OK4, acesso: false } });
+  const I1 = await es({ tipo: 'inspecao', itens: { ...OK4, acesso: false }, observacao: 'Maca bloqueando: desobstruído' });
+  const RC = await es({ tipo: 'recarga', data: dia(-370) });
+  const TH = await es({ tipo: 'teste_hidrostatico', data: dia(-400) });
+  const PF0 = await call('recepcao', 'GET', '/api/v1/fire-safety');
+  const ext = PF0.body?.extintores?.find((e: any) => e.id === EX.body?.id);
+  const r0 = (k: string) => ext?.rotinas?.find((r: any) => r.id === k)?.situacao;
+  check('inspeção sem itens → 400; falha sem observação → 422 com a lista; inspeção em dia mas com falha; recarga de 370 dias vencida; teste hidrostático em dia',
+    EX.status === 201 && semItens.status === 400 && cod(falha) === 'OBSERVACAO_OBRIGATORIA' && falha.body?.erro?.detalhes?.falhas?.[0] === 'acesso' && I1.body?.conforme === false
+    && RC.status === 201 && TH.status === 201 && r0('inspecao') === 'em_dia' && ext?.ultima_inspecao_conforme === false && r0('recarga') === 'vencida' && r0('teste_hidrostatico') === 'em_dia' && ext?.pendente === true, ext);
+  const col = async (n: string) => (await call('admin', 'POST', '/api/v1/staff-members', { nome: n, funcao: 'Brigadista', setor: 'Segurança', admissao: dia(-500) })).body?.id;
+  const BA = await col('Brigadista L52 Alfa'); const BB = await col('Brigadista L52 Beta');
+  const TA = await call('admin', 'POST', '/api/v1/brigade-trainings', { colaborador_id: BA, data: dia(-30), horas: 16, nivel: 'intermediario' });
+  await call('admin', 'POST', '/api/v1/brigade-trainings', { colaborador_id: BB, data: dia(-400), horas: 8, nivel: 'basico' });
+  const curto = await call('admin', 'POST', '/api/v1/brigade-trainings', { colaborador_id: BA, data: dia(-1), horas: 2, nivel: 'basico' });
+  const PF1 = await call('recepcao', 'GET', '/api/v1/fire-safety');
+  const SI = await call('admin', 'POST', '/api/v1/fire-drills', { data: dia(-10), cenario: 'Incêndio na cozinha', participantes: 85, evacuacao_min: 7.5, achados: 'Porta corta-fogo travada no 2º andar' });
+  const PF2 = await call('recepcao', 'GET', '/api/v1/fire-safety');
+  const bit = (id: string) => PF1.body?.brigadistas?.find((b: any) => b.colaborador_id === id);
+  check('treinamento vale 1 ano; carga abaixo de 4 h → 400; Beta (400 dias) vencido e listado primeiro; simulado vencido antes e em dia depois',
+    TA.body?.validade === dia(335) && curto.status === 400 && bit(BA)?.em_dia === true && bit(BB)?.em_dia === false && PF1.body?.resumo?.simulado_vencido === (PF0.body?.ultimo_simulado == null || PF1.body?.resumo?.simulado_vencido)
+    && SI.status === 201 && PF2.body?.resumo?.simulado_vencido === false && PF2.body?.ultimo_simulado?.evacuacao_min === 7.5, { b: PF1.body?.brigadistas?.slice(0, 2), s: PF2.body?.ultimo_simulado });
+  const travaX = await tentarAlterar([`UPDATE extinguisher_services SET conforming = true WHERE id = '${I1.body?.id}'`, `UPDATE fire_extinguishers SET agent = 'co2' WHERE id = '${EX.body?.id}'`,
+    `INSERT INTO brigade_trainings (tenant_id, staff_id, trained_on, hours, level, valid_until, recorded_by) VALUES ('${T1}', '${BA}', current_date, 8, 'basico', current_date + 730, 'x')`]);
+  check('o banco trava a inspeção e o extintor e confere a validade do treinamento', /não muda/.test(travaX[0]) && /só pode ser desativada/.test(travaX[1]) && /check/i.test(travaX[2]), travaX);
+
+  // ---------------------------------------------------------------- plano de alta (ADR-343)
+  section('98zzzzzzzzzzzzu. Plano de alta: necessidades desde a internação, progresso e a alta com pendência');
+  const PA = await pac(6947); const PB = await pac(6948);
+  const ab = (p: string, b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/discharge-plans', { paciente_id: p, internacao: dia(-6), alta_prevista: dia(-2), ...b });
+  const PL = await ab(PA.id, { necessidades: ['receitas', 'retorno_agendado', 'transporte'] });
+  const PL2 = await ab(PA.id, { necessidades: ['receitas'] });
+  const inv = await ab(PB.id, { necessidades: ['receitas'], alta_prevista: dia(-8) });
+  const PLB = await ab(PB.id, { necessidades: ['orientacao_medicamentos'], alta_prevista: dia(2) });
+  const it = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/discharge-plans/${id}/items`, b);
+  const I1p = await it(PL.body?.id, { item: 'receitas' });
+  const I1r = await it(PL.body?.id, { item: 'receitas' });
+  const fora = await it(PL.body?.id, { item: 'home_care' });
+  const PD0 = await call('recepcao', 'GET', '/api/v1/discharge-plans');
+  const pit = (id: string) => PD0.body?.abertos?.find((p: any) => p.id === id);
+  check('plano aberto; o segundo → 409; alta prevista antes da internação → 400; item concluído uma vez (409); fora do plano → 422; progresso 33% e 2 dias além da previsão (atrasados primeiro)',
+    PL.status === 201 && cod(PL2) === 'PLANO_ABERTO' && inv.status === 400 && I1p.body?.concluidos === 1 && cod(I1r) === 'ITEM_CONCLUIDO' && cod(fora) === 'ITEM_FORA_DO_PLANO'
+    && pit(PL.body?.id)?.progresso === 33 && pit(PL.body?.id)?.dias_alem_previsao === 2 && pit(PLB.body?.id)?.dias_alem_previsao === 0
+    && PD0.body?.abertos?.findIndex((p: any) => p.id === PL.body?.id) < PD0.body?.abertos?.findIndex((p: any) => p.id === PLB.body?.id), pit(PL.body?.id));
+  const semMot = await call('recepcao', 'POST', `/api/v1/discharge-plans/${PL.body?.id}/discharge`, {});
+  const AL = await call('recepcao', 'POST', `/api/v1/discharge-plans/${PL.body?.id}/discharge`, { motivo_pendencia: 'Família leva o paciente; retorno marcado por telefone' });
+  const AL2 = await call('recepcao', 'POST', `/api/v1/discharge-plans/${PL.body?.id}/discharge`, {});
+  const posAlta = await it(PL.body?.id, { item: 'transporte' });
+  const B1 = await it(PLB.body?.id, { item: 'orientacao_medicamentos' });
+  const ALB = await call('recepcao', 'POST', `/api/v1/discharge-plans/${PLB.body?.id}/discharge`, {});
+  const PD1 = await call('recepcao', 'GET', '/api/v1/discharge-plans');
+  check('alta com pendência sem motivo → 422 com a lista; com motivo, 2 dias além; uma vez (409); sem item depois; plano completo: alta na previsão; indicadores de 30 dias',
+    cod(semMot) === 'ITENS_PENDENTES' && semMot.body?.erro?.detalhes?.faltam?.length === 2 && AL.body?.pendencias === 2 && AL.body?.dias_alem_previsao === 2 && cod(AL2) === 'ALTA_REGISTRADA'
+    && cod(posAlta) === 'ALTA_REGISTRADA' && B1.body?.pronto === true && ALB.body?.pendencias === 0 && ALB.body?.dias_alem_previsao === 0
+    && PD1.body?.resumo?.altas_30d >= 2 && PD1.body?.resumo?.plano_completo_pct < 100, PD1.body?.resumo);
+  const travaA = await tentarAlterar([`UPDATE discharge_plans SET pending_reason = 'outro' WHERE id = '${PL.body?.id}'`, `UPDATE discharge_plan_items SET notes = 'x' WHERE id = '${I1p.body?.id}'`]);
+  check('o banco trava a alta e os itens', /completado/.test(travaA[0]) && /não muda/.test(travaA[1]), travaA);
+
+  // ---------------------------------------------------------------- transporte interno (ADR-344)
+  section('98zzzzzzzzzzzzv. Transporte interno: risco e acompanhante, saída, chegada e a meta de espera');
+  const TP = await pac(6949); const TQ = await pac(6950);
+  const pd = (p: string, b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/internal-transports',
+    { paciente_id: p, origem: 'UTI 1', destino: 'Tomografia', motivo: 'exame', prioridade: 'urgente', risco: 'baixo', meio: 'maca', ...b });
+  const altoSem = await pd(TP.id, { risco: 'alto', acompanhante: 'tecnico' });
+  const medioSem = await pd(TP.id, { risco: 'medio' });
+  const igual = await pd(TP.id, { destino: 'uti 1' });
+  const T1r = await pd(TP.id, { risco: 'alto', acompanhante: 'enfermeiro', meio: 'leito' });
+  const T1b = await pd(TP.id, {});
+  const cedo = await call('recepcao', 'POST', `/api/v1/internal-transports/${T1r.body?.id}/arrive`, {});
+  const SA = await call('recepcao', 'POST', `/api/v1/internal-transports/${T1r.body?.id}/start`, { maqueiro: 'Maqueiro L52' });
+  const SA2 = await call('recepcao', 'POST', `/api/v1/internal-transports/${T1r.body?.id}/start`, { maqueiro: 'Outro' });
+  const CH = await call('recepcao', 'POST', `/api/v1/internal-transports/${T1r.body?.id}/arrive`, {});
+  const canc = await call('recepcao', 'POST', `/api/v1/internal-transports/${T1r.body?.id}/cancel`, { motivo: 'Tarde demais' });
+  check('risco alto com técnico → 422; risco médio sem acompanhante → 422; origem igual ao destino → 400; um aberto por paciente (409); chegada antes da saída → 422; saída na meta e uma vez; chegada; concluído não cancela (409)',
+    cod(altoSem) === 'ACOMPANHANTE_OBRIGATORIO' && cod(medioSem) === 'ACOMPANHANTE_OBRIGATORIO' && igual.status === 400 && T1r.status === 201 && cod(T1b) === 'TRANSPORTE_ABERTO'
+    && cod(cedo) === 'SAIDA_PENDENTE' && SA.body?.na_meta === true && cod(SA2) === 'SAIDA_REGISTRADA' && CH.body?.total_min != null && cod(canc) === 'TRANSPORTE_CONCLUIDO', { sa: SA.body, ch: CH.body });
+  // pedido de rotina feito há 45 min (a espera real não cabe no teste)
+  const [t2] = await q1(`INSERT INTO internal_transports (tenant_id, patient_id, origin, destination, reason, priority, risk, mode, requested_by, requested_at)
+    VALUES ($1,$2,'Enfermaria 3','Centro cirúrgico','cirurgia','rotina','baixo','maca','e2e', now() - interval '45 minutes') RETURNING id`, [T1, TQ.id]);
+  const T2 = { body: { id: t2?.id as string } };
+  const PT = await call('recepcao', 'GET', '/api/v1/internal-transports');
+  const tit = PT.body?.abertos?.find((t: any) => t.id === T2.body?.id);
+  const CA = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/cancel`, { motivo: 'Cirurgia suspensa' });
+  const CA2 = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/start`, { maqueiro: 'Maqueiro L52' });
+  const PT2 = await call('recepcao', 'GET', '/api/v1/internal-transports');
+  check('rotina esperando 45 min = atrasada (meta 30) e primeira da lista; cancelado não sai (409); o dia registra o concluído e o cancelado com a espera média',
+    tit?.atrasado === true && tit?.espera_min >= 45 && PT.body?.abertos?.[0]?.id === T2.body?.id && CA.body?.cancelado === true && cod(CA2) === 'TRANSPORTE_CANCELADO'
+    && PT2.body?.hoje?.some((t: any) => t.id === T1r.body?.id && t.situacao === 'concluido') && PT2.body?.hoje?.some((t: any) => t.id === T2.body?.id && t.situacao === 'cancelado')
+    && PT2.body?.resumo?.espera_media_min != null, { tit, r: PT2.body?.resumo });
+  const travaT = await tentarAlterar([`UPDATE internal_transports SET porter = 'Outro' WHERE id = '${T1r.body?.id}'`,
+    `INSERT INTO internal_transports (tenant_id, patient_id, origin, destination, reason, priority, risk, mode, requested_by) VALUES ('${T1}', '${TQ.id}', 'A', 'B', 'exame', 'rotina', 'alto', 'maca', 'x')`]);
+  check('o banco trava o transporte e exige o acompanhante do risco alto', /completado/.test(travaT[0]) && /check/i.test(travaT[1]), travaT);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('hvac_unit','hvac_service','pest_service','pest_sighting','fire_extinguisher',
+    'extinguisher_service','brigade_training','fire_drill','discharge_plan','internal_transport')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['hvac_units', 'hvac_services', 'pest_services', 'pest_sightings', 'fire_extinguishers', 'extinguisher_services', 'brigade_trainings', 'fire_drills',
+    'discharge_plans', 'discharge_plan_items', 'internal_transports']);
+  check('auditoria (PMOC, pragas, extintores, brigada, plano de alta, transporte interno) e isolamento (RLS)', ['hvac_unit:cadastro', 'hvac_unit:desativacao', 'hvac_service:limpeza_filtro',
+    'hvac_service:analise_ar_nao_conforme', 'pest_service:servico', 'pest_sighting:avistamento_critico', 'pest_sighting:avistamento', 'pest_sighting:resolucao', 'fire_extinguisher:cadastro',
+    'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
+    'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
+    .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

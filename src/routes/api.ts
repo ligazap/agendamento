@@ -280,6 +280,11 @@ import * as crd from '../services/credenciamento.js';
 import * as edc from '../services/educacaoContinuada.js';
 import * as soc from '../services/saudeOcupacional.js';
 import * as abx from '../services/acidenteBiologico.js';
+import * as pmc from '../services/pmoc.js';
+import * as cpg from '../services/controlePragas.js';
+import * as exb from '../services/extintoresBrigada.js';
+import * as pla from '../services/planoAlta.js';
+import * as tin from '../services/transporteInterno.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -6523,6 +6528,112 @@ api.post('/biological-exposures/:id/followups', allow(...STAFF), h(async (req, r
   const id = uuidParam(req);
   const b = abx.seguimentoSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => abx.seguimento(db, req.ctx, id, b)));
+}));
+
+// ── PMOC: climatização (ADR-340) ──
+api.get('/hvac', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pmc.painel(db, req.ctx)));
+}));
+api.post('/hvac', allow('admin'), h(async (req, res) => {
+  const b = pmc.aparelhoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pmc.cadastrar(db, req.ctx, b)));
+}));
+api.post('/hvac/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pmc.desativarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => pmc.desativar(db, req.ctx, id, b)));
+}));
+api.post('/hvac/:id/services', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pmc.servicoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pmc.servico(db, req.ctx, id, b)));
+}));
+
+// ── Controle de pragas (ADR-341) ──
+api.get('/pest-control', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cpg.painel(db, req.ctx)));
+}));
+api.post('/pest-control/services', allow('admin'), h(async (req, res) => {
+  const b = cpg.servicoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cpg.servico(db, req.ctx, b)));
+}));
+api.post('/pest-control/sightings', allow(...STAFF), h(async (req, res) => {
+  const b = cpg.avistamentoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cpg.avistar(db, req.ctx, b)));
+}));
+api.post('/pest-control/sightings/:id/resolve', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cpg.resolucaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cpg.resolver(db, req.ctx, id, b)));
+}));
+
+// ── Extintores e brigada (ADR-342) ──
+api.get('/fire-safety', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => exb.painel(db, req.ctx)));
+}));
+api.post('/extinguishers', allow('admin'), h(async (req, res) => {
+  const b = exb.extintorSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exb.cadastrar(db, req.ctx, b)));
+}));
+api.post('/extinguishers/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exb.desativarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => exb.desativar(db, req.ctx, id, b)));
+}));
+api.post('/extinguishers/:id/services', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = exb.servicoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exb.servico(db, req.ctx, id, b)));
+}));
+api.post('/brigade-trainings', allow('admin'), h(async (req, res) => {
+  const b = exb.treinoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exb.treinar(db, req.ctx, b)));
+}));
+api.post('/fire-drills', allow('admin'), h(async (req, res) => {
+  const b = exb.simuladoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => exb.simulado(db, req.ctx, b)));
+}));
+
+// ── Plano de alta hospitalar (ADR-343) ──
+api.get('/discharge-plans', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => pla.painel(db, req.ctx)));
+}));
+api.post('/discharge-plans', allow(...STAFF), h(async (req, res) => {
+  const b = pla.planoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pla.abrir(db, req.ctx, b)));
+}));
+api.post('/discharge-plans/:id/items', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pla.itemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pla.concluirItem(db, req.ctx, id, b)));
+}));
+api.post('/discharge-plans/:id/discharge', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = pla.altaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => pla.alta(db, req.ctx, id, b)));
+}));
+
+// ── Transporte interno (ADR-344) ──
+api.get('/internal-transports', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => tin.painel(db, req.ctx)));
+}));
+api.post('/internal-transports', allow(...STAFF), h(async (req, res) => {
+  const b = tin.pedidoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tin.pedir(db, req.ctx, b)));
+}));
+api.post('/internal-transports/:id/start', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tin.saidaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => tin.sair(db, req.ctx, id, b)));
+}));
+api.post('/internal-transports/:id/arrive', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tin.chegar(db, req.ctx, id)));
+}));
+api.post('/internal-transports/:id/cancel', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tin.cancelaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => tin.cancelar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
