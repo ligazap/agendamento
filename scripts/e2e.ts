@@ -8286,6 +8286,7 @@ async function main() {
     await secaoLote41(q1);
     await secaoLote42(q1);
     await secaoLote43(q1);
+    await secaoLote44(q1);
   }
 
 
@@ -16264,4 +16265,118 @@ async function secaoLote43(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (coronária, acompanhante, gerador, ativímetro) e isolamento (RLS)', ['coronary_cta_procedure:criacao', 'coronary_cta_procedure:desativacao', 'coronary_hr_check:afericao',
     'mri_companion_screening:triagem', 'dose_calibrator:criacao', 'dose_calibrator:desativacao', 'dose_calibrator_test:registro', 'tc_generator:criacao', 'tc_generator:desativacao',
     'tc_elution:liberacao', 'tc_elution:bloqueio'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote44(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const diasAtras = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------- contaminação radioativa (ADR-300)
+  section('98zzzzzzzzzzzd. Contaminação radioativa: interdição, descontaminação e o esfregaço que libera a área');
+  const oc = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/radiation-spills', { local: 'Sala quente L44', radionuclideo: 'tc99m', tipo: 'derramamento',
+    descricao: 'Queda de seringa com Tc-99m sobre a bancada', ...b });
+  const rnInv = await oc({ radionuclideo: 'u235' });
+  const S1 = await oc({});
+  const esf = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/radiation-spills/${S1.body?.id}/wipe-tests`, b);
+  const W1 = await esf({ acao: 'Papel absorvente e água com detergente', medida_bqcm2: 12 });
+  const W2 = await esf({ acao: 'Segunda limpeza com descontaminante', medida_bqcm2: 2.5 });
+  const PS = await call('recepcao', 'GET', '/api/v1/radiation-spills');
+  const s1 = PS.body?.itens?.find((i: any) => i.id === S1.body?.id);
+  check('radionuclídeo inválido → 400; ocorrência interditada; 12 Bq/cm² segue interditada; 2,5 libera; depois → 409; painel com 2 esfregaços',
+    rnInv.status === 400 && S1.body?.situacao === 'interditada' && W1.body?.liberada === false && W2.body?.liberada === true
+    && cod(await esf({ acao: 'Outra limpeza', medida_bqcm2: 1 })) === 'AREA_LIBERADA' && s1?.situacao === 'liberada' && s1.testes === 2, { W1: W1.body, s1 });
+  const travaS = await tentarAlterar([`UPDATE radiation_spills SET location = 'X' WHERE id = '${S1.body?.id}'`, `UPDATE spill_wipe_tests SET measured_bqcm2 = 0 WHERE id = '${W1.body?.id}'`]);
+  check('o banco trava a ocorrência e o esfregaço', travaS.every((x) => /não muda/.test(x)), travaS);
+
+  // ---------------------------------------------------------------- levantamento radiométrico (ADR-301)
+  section('98zzzzzzzzzzze. Levantamento radiométrico: pontos por classe de área, limite e periodicidade');
+  const pt = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/survey-points', b);
+  const PT1 = await pt('admin', { nome: 'Corredor da sala quente L44', classe: 'livre', periodicidade_dias: 30 });
+  const PT2 = await pt('admin', { nome: 'Sala de injeção L44', classe: 'controlada', periodicidade_dias: 30 });
+  const sit = async (id: string) => ((await call('recepcao', 'GET', '/api/v1/survey-points')).body?.itens ?? []).find((p: any) => p.id === id);
+  const s0 = await sit(PT1.body?.id);
+  check('recepção não cadastra (403); pontos; nome repetido → 409; sem medição = vencido', (await pt('recepcao', { nome: 'X ponto', classe: 'livre', periodicidade_dias: 30 })).status === 403
+    && PT1.status === 201 && PT2.status === 201 && PT1.body?.limite_usvh === 0.5 && cod(await pt('admin', { nome: 'corredor da sala quente l44 ', classe: 'livre', periodicidade_dias: 60 })) === 'PONTO_EXISTENTE'
+    && s0?.situacao === 'vencido', s0);
+  const med = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/survey-points/${id}/measurements`, { instrumento: 'Geiger GM-L44', ...b });
+  const M1 = await med(PT1.body?.id, { taxa_usvh: 0.3 });
+  const s1p = await sit(PT1.body?.id);
+  const futura = await med(PT1.body?.id, { taxa_usvh: 0.3, data: weekday(3) });
+  const semCond = await med(PT1.body?.id, { taxa_usvh: 0.8 });
+  const M2 = await med(PT1.body?.id, { taxa_usvh: 0.8, observacao: 'Blindagem do castelo reposicionada e área sinalizada' });
+  const M3 = await med(PT2.body?.id, { taxa_usvh: 4, data: diasAtras(40) });
+  const [s2p, s3p] = [await sit(PT1.body?.id), await sit(PT2.body?.id)];
+  check('0,3 µSv/h em dia; data futura → 400; 0,8 na área livre sem conduta → 422; com conduta = acima do limite; controlada há 40 dias (a cada 30) = vencido',
+    M1.body?.acima === false && s1p?.situacao === 'em_dia' && futura.status === 400 && cod(semCond) === 'CONDUTA_OBRIGATORIA' && M2.body?.acima === true
+    && s2p?.situacao === 'acima_do_limite' && M3.body?.acima === false && s3p?.situacao === 'vencido', { s1p, s2p, s3p, semCond: semCond.body });
+  const travaL = await tentarAlterar([`UPDATE survey_measurements SET rate_usvh = 0.1 WHERE id = '${M2.body?.id}'`, `UPDATE survey_points SET area_class = 'controlada' WHERE id = '${PT1.body?.id}'`]);
+  check('o banco trava a medição e o ponto', /não muda/.test(travaL[0]) && /só pode ser desativada/.test(travaL[1]), travaL);
+  await call('admin', 'POST', `/api/v1/survey-points/${PT2.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- fontes seladas (ADR-302)
+  section('98zzzzzzzzzzzf. Fontes seladas: atividade pelo decaimento e o teste de fuga semestral');
+  const fonte = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/sealed-sources', { serie: 'SR-L44', local: 'Cofre da radiofarmácia', ...b });
+  const F1 = await fonte('admin', { codigo: 'CS-L44', radionuclideo: 'cs137', atividade_mbq: 1000, data_referencia: diasAtras(3650) });
+  const F2 = await fonte('admin', { codigo: 'CO-L44', radionuclideo: 'co57', atividade_mbq: 400, data_referencia: diasAtras(272) });
+  const PF0 = await call('recepcao', 'GET', '/api/v1/sealed-sources');
+  const f1 = PF0.body?.itens?.find((f: any) => f.id === F1.body?.id);
+  const f2 = PF0.body?.itens?.find((f: any) => f.id === F2.body?.id);
+  check('recepção não cadastra (403); fontes; código repetido → 409; Cs-137 de 10 anos ≈ 795 MBq; Co-57 de uma meia-vida ≈ 200 MBq; sem teste = vencido',
+    (await fonte('recepcao', { codigo: 'X-L44', radionuclideo: 'na22', atividade_mbq: 1, data_referencia: diasAtras(1) })).status === 403 && F1.status === 201 && F2.status === 201
+    && cod(await fonte('admin', { codigo: 'cs-l44', radionuclideo: 'cs137', atividade_mbq: 1, data_referencia: diasAtras(1) })) === 'CODIGO_EXISTENTE'
+    && f1?.atividade_atual_mbq > 790 && f1.atividade_atual_mbq < 800 && f2?.atividade_atual_mbq > 198 && f2.atividade_atual_mbq < 202 && f1.situacao === 'vencido', { f1, f2 });
+  const fuga = (k: Parameters<typeof call>[0], id: string, b: Record<string, unknown>) => call(k, 'POST', `/api/v1/sealed-sources/${id}/leak-tests`, b);
+  const futuraF = await fuga('farmacia', F1.body?.id, { medida_bq: 10, data: weekday(3) });
+  const L1 = await fuga('farmacia', F1.body?.id, { medida_bq: 50 });
+  const L2 = await fuga('farmacia', F2.body?.id, { medida_bq: 20, data: diasAtras(170) });
+  const PF1 = await call('recepcao', 'GET', '/api/v1/sealed-sources');
+  const L3 = await fuga('farmacia', F2.body?.id, { medida_bq: 500 });
+  const PF2 = await call('recepcao', 'GET', '/api/v1/sealed-sources');
+  check('recepção não testa (403); data futura → 400; 50 Bq aprovado = em dia; teste há 170 dias = a vencer; 500 Bq reprovado retira a fonte; testar retirada → 422',
+    (await fuga('recepcao', F1.body?.id, { medida_bq: 1 })).status === 403 && futuraF.status === 400 && L1.body?.resultado === 'aprovado'
+    && PF1.body?.itens?.find((f: any) => f.id === F1.body?.id)?.situacao === 'em_dia' && L2.status === 201 && PF1.body.itens.find((f: any) => f.id === F2.body?.id)?.situacao === 'a_vencer'
+    && L3.body?.retirada === true && PF2.body?.retiradas?.some((f: any) => f.id === F2.body?.id) && cod(await fuga('farmacia', F2.body?.id, { medida_bq: 1 })) === 'FONTE_INATIVA',
+    { L3: L3.body, PF1: PF1.body?.resumo });
+  const travaF = await tentarAlterar([`UPDATE sealed_source_leak_tests SET result = 'aprovado' WHERE id = '${L3.body?.id}'`, `UPDATE sealed_sources SET activity_mbq = 1 WHERE id = '${F1.body?.id}'`]);
+  check('o banco trava o teste de fuga e a fonte', /não muda/.test(travaF[0]) && /só pode ser desativada/.test(travaF[1]), travaF);
+
+  // ---------------------------------------------------------------- trabalhadora gestante (ADR-303)
+  section('98zzzzzzzzzzzg. Trabalhadora gestante: dosímetro abdominal e o limite de 1 mSv ao feto');
+  const decl = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/pregnant-workers', { funcao: 'Técnica de medicina nuclear', dosimetro: 'ABD-L44', ...b });
+  const D0 = diasAtras(40);
+  const partoLonge = await decl('admin', { nome: 'Carla Gestante L44', declarada_em: D0, parto_previsto: weekday(400) });
+  const G1 = await decl('admin', { nome: 'Carla Gestante L44', declarada_em: D0, parto_previsto: weekday(200) });
+  const G2 = await decl('admin', { nome: 'Beatriz Gestante L44', declarada_em: D0, parto_previsto: weekday(180) });
+  check('recepção não declara nem vê (403); parto além de 300 dias → 400; declaradas; mesma trabalhadora ativa → 409',
+    (await decl('recepcao', { nome: 'X Gestante', declarada_em: D0, parto_previsto: weekday(100) })).status === 403 && (await call('recepcao', 'GET', '/api/v1/pregnant-workers')).status === 403
+    && partoLonge.status === 400 && G1.status === 201 && G2.status === 201 && cod(await decl('admin', { nome: 'carla gestante l44', declarada_em: D0, parto_previsto: weekday(200) })) === 'GESTACAO_ATIVA',
+    { partoLonge: partoLonge.body, G1: G1.body });
+  const dose = (id: string, b: Record<string, unknown>) => call('admin', 'POST', `/api/v1/pregnant-workers/${id}/doses`, b);
+  const mesDecl = D0.slice(0, 7);
+  const mesAtual = today().slice(0, 7);
+  const proximo = weekday(40).slice(0, 7);
+  const antes = diasAtras(80).slice(0, 7);
+  const R1 = await dose(G1.body?.id, { mes: mesDecl, dose_msv: 0.3 });
+  const R2 = await dose(G1.body?.id, { mes: mesAtual, dose_msv: 0.3 });
+  const futuroM = await dose(G1.body?.id, { mes: proximo, dose_msv: 0.1 });
+  const antesM = await dose(G1.body?.id, { mes: antes, dose_msv: 0.1 });
+  const R3 = await dose(G2.body?.id, { mes: mesAtual, dose_msv: 1.2 });
+  const PG = await call('admin', 'GET', '/api/v1/pregnant-workers');
+  const g1 = PG.body?.itens?.find((g: any) => g.id === G1.body?.id);
+  check('0,3 dentro; soma 0,6 em investigação; mês futuro e anterior à declaração → 422; mês repetido → 409; 1,2 mSv excedido com o alerta; painel com a soma',
+    R1.body?.situacao === 'dentro' && R2.body?.situacao === 'investigacao' && R2.body.soma_msv === 0.6 && cod(futuroM) === 'MES_INVALIDO' && cod(antesM) === 'MES_INVALIDO'
+    && cod(await dose(G1.body?.id, { mes: mesAtual, dose_msv: 0.1 })) === 'LEITURA_EXISTENTE' && R3.body?.situacao === 'excedido' && /afastar/.test(R3.body.alerta ?? '')
+    && g1?.soma_msv === 0.6 && g1.percentual_limite === 60 && !g1.meses_sem_leitura.includes(mesDecl) && PG.body.resumo.excedido >= 1, { R2: R2.body, g1 });
+  await call('admin', 'POST', `/api/v1/pregnant-workers/${G1.body?.id}/close`, {});
+  const enc = await dose(G1.body?.id, { mes: mesAtual, dose_msv: 0.1 });
+  const travaG = await tentarAlterar([`UPDATE pregnant_worker_doses SET dose_msv = 0 WHERE id = '${R3.body?.id}'`, `UPDATE pregnant_workers SET due_date = due_date + 1 WHERE id = '${G2.body?.id}'`]);
+  check('encerrada não recebe leitura (422); o banco trava a leitura e a declaração', cod(enc) === 'GESTACAO_ENCERRADA' && /não muda/.test(travaG[0]) && /só pode ser desativada/.test(travaG[1]), travaG);
+  await call('admin', 'POST', `/api/v1/pregnant-workers/${G2.body?.id}/close`, {});
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('radiation_spill','spill_wipe_test','survey_point','survey_measurement',
+    'sealed_source','sealed_source_leak_test','pregnant_worker','pregnant_worker_dose')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['radiation_spills', 'spill_wipe_tests', 'survey_points', 'survey_measurements', 'sealed_sources', 'sealed_source_leak_tests', 'pregnant_workers', 'pregnant_worker_doses']);
+  check('auditoria (contaminação, levantamento, fontes, gestante) e isolamento (RLS)', ['radiation_spill:registro', 'spill_wipe_test:descontaminacao', 'spill_wipe_test:liberacao',
+    'survey_point:criacao', 'survey_point:desativacao', 'survey_measurement:registro', 'sealed_source:criacao', 'sealed_source:retirada', 'sealed_source_leak_test:registro',
+    'pregnant_worker:declaracao', 'pregnant_worker:encerramento', 'pregnant_worker_dose:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

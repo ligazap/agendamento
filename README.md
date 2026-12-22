@@ -460,6 +460,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Acompanhante na RM:** triagem de segurança de quem entra na sala do magneto. Ver ADR-297.
 - **Gerador de tecnécio:** eluições com o teste de molibdênio e alumina; eluato fora do limite bloqueado. Ver ADR-298.
 - **QC do ativímetro:** constância, linearidade, exatidão e geometria com periodicidade e aptidão. Ver ADR-299.
+- **Contaminação radioativa:** área interditada até o esfregaço em até 3 Bq/cm². Ver ADR-300.
+- **Levantamento radiométrico:** pontos por classe de área com limite, periodicidade e conduta. Ver ADR-301.
+- **Fontes seladas:** inventário com a atividade pelo decaimento e teste de fuga semestral. Ver ADR-302.
+- **Trabalhadora gestante:** dosímetro abdominal e limite de 1 mSv ao feto (só admin). Ver ADR-303.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
