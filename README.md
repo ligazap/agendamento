@@ -500,6 +500,11 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Educação continuada:** colaboradores, treinamentos, presença e horas em 12 meses. Ver ADR-337.
 - **Saúde ocupacional:** ASO anual e as vacinas da equipe. Ver ADR-338.
 - **Acidente com material biológico:** risco, PEP em até 72 h e acompanhamento sorológico. Ver ADR-339.
+- **PMOC (climatização):** filtros, preventiva e análise do ar com os limites da Anvisa. Ver ADR-340.
+- **Controle de pragas:** certificado da empresa e avistamentos até a resolução. Ver ADR-341.
+- **Extintores e brigada:** inspeção, recarga, teste hidrostático, treinamento e simulado. Ver ADR-342.
+- **Plano de alta hospitalar:** necessidades desde a internação e alta com pendência justificada. Ver ADR-343.
+- **Transporte interno:** risco e acompanhante, saída, chegada e meta de espera. Ver ADR-344.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

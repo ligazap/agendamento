@@ -17565,10 +17565,10 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('risco alto com técnico → 422; risco médio sem acompanhante → 422; origem igual ao destino → 400; um aberto por paciente (409); chegada antes da saída → 422; saída na meta e uma vez; chegada; concluído não cancela (409)',
     cod(altoSem) === 'ACOMPANHANTE_OBRIGATORIO' && cod(medioSem) === 'ACOMPANHANTE_OBRIGATORIO' && igual.status === 400 && T1r.status === 201 && cod(T1b) === 'TRANSPORTE_ABERTO'
     && cod(cedo) === 'SAIDA_PENDENTE' && SA.body?.na_meta === true && cod(SA2) === 'SAIDA_REGISTRADA' && CH.body?.total_min != null && cod(canc) === 'TRANSPORTE_CONCLUIDO', { sa: SA.body, ch: CH.body });
-  const T2 = await pd(TQ.id, { prioridade: 'rotina', destino: 'Centro cirúrgico', motivo: 'cirurgia' });
-  await q1(`ALTER TABLE internal_transports DISABLE TRIGGER internal_transports_guarda`);
-  await q1(`UPDATE internal_transports SET requested_at = now() - interval '45 minutes' WHERE id = $1`, [T2.body?.id]);
-  await q1(`ALTER TABLE internal_transports ENABLE TRIGGER internal_transports_guarda`);
+  // pedido de rotina feito há 45 min (a espera real não cabe no teste)
+  const [t2] = await q1(`INSERT INTO internal_transports (tenant_id, patient_id, origin, destination, reason, priority, risk, mode, requested_by, requested_at)
+    VALUES ($1,$2,'Enfermaria 3','Centro cirúrgico','cirurgia','rotina','baixo','maca','e2e', now() - interval '45 minutes') RETURNING id`, [T1, TQ.id]);
+  const T2 = { body: { id: t2?.id as string } };
   const PT = await call('recepcao', 'GET', '/api/v1/internal-transports');
   const tit = PT.body?.abertos?.find((t: any) => t.id === T2.body?.id);
   const CA = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/cancel`, { motivo: 'Cirurgia suspensa' });
