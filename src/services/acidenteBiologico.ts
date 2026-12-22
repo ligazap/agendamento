@@ -72,11 +72,11 @@ export async function seguimento(db: Db, ctx: Ctx, id: string, b: z.infer<typeof
   const { rows: [a] } = await db.query(`SELECT id, risk, (occurred_at AT TIME ZONE $2)::date::text AS dia FROM biological_exposures WHERE id = $1`, [id, ctx.timezone]);
   if (!a) throw notFound('Acidente');
   if (!a.risk) throw new AppError(422, 'SEM_RISCO', 'Exposição sem risco: não há acompanhamento sorológico');
+  if (b.soroconversao && !b.observacao) throw new AppError(422, 'OBSERVACAO_OBRIGATORIA', 'Soroconversão: descreva o resultado e o encaminhamento');
   const dia = b.data ?? hoje(ctx);
   const devido = new Date(Date.parse(a.dia) + MARCOS[b.marco].dias * 86400000).toISOString().slice(0, 10);
   if (dia > hoje(ctx)) throw new AppError(400, 'VALIDACAO', 'A data não pode ser futura');
   if (dia < new Date(Date.parse(devido) - 7 * 86400000).toISOString().slice(0, 10)) throw new AppError(422, 'ANTECIPADO', `O acompanhamento de ${MARCOS[b.marco].nome} é a partir de ${devido}`);
-  if (b.soroconversao && !b.observacao) throw new AppError(422, 'OBSERVACAO_OBRIGATORIA', 'Soroconversão: descreva o resultado e o encaminhamento');
   const { rows: [dup] } = await db.query(`SELECT id FROM exposure_followups WHERE exposure_id = $1 AND milestone = $2`, [id, b.marco]);
   if (dup) throw new AppError(409, 'ETAPA_REGISTRADA', `O acompanhamento de ${MARCOS[b.marco].nome} já foi registrado`);
   const { rows: [r] } = await db.query(
