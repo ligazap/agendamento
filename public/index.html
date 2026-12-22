@@ -96,6 +96,12 @@
         <button data-tab="chamada">Chamada</button>
         <button data-tab="sintomas">Sintomas</button>
         <button data-tab="contencao">Contenção mecânica</button>
+        <button data-tab="cirurgiasegura">Cirurgia segura</button>
+        <button data-tab="balancohidrico">Balanço hídrico</button>
+        <button data-tab="glasgow">Escala de Glasgow</button>
+        <button data-tab="news">NEWS2</button>
+        <button data-tab="sondavesical">Cateter vesical</button>
+        <button data-tab="aprazamento">Aprazamento da medicação</button>
         <button data-tab="faltosos">Faltosos</button>
         <button data-tab="confirmacao">Confirmação ativa</button>
         <button data-tab="remarcacao">Remarcação em lote</button>
@@ -4109,6 +4115,62 @@
         <p class="muted small">Caixas d'água e cisternas: limpeza semestral e análise mensal (cloro livre e coliformes).</p>
         <div id="vyResumo" class="ld-resumo"></div>
         <div id="vyList"></div>
+      </section>
+      <section id="tab-cirurgiasegura" class="tab" hidden>
+        <div class="toolbar">
+          <input id="uqData" type="date">
+          <button id="uqRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Checklist da OMS em três fases, na ordem: antes da indução, antes da incisão e antes da saída da sala.</p>
+        <div id="uqResumo" class="ld-resumo"></div>
+        <div id="uqList"></div>
+      </section>
+      <section id="tab-balancohidrico" class="tab" hidden>
+        <div class="toolbar">
+          <input id="uwData" type="date">
+          <button id="uwRefresh">Atualizar</button>
+          <button id="uwNovo">Lançar</button>
+        </div>
+        <p class="muted small">Entradas e saídas no período de 24 horas a partir das 7h; alerta de saldo acima de 1.500 mL e diurese abaixo de 400 mL.</p>
+        <div id="uwInfo"></div>
+        <div id="uwList"></div>
+      </section>
+      <section id="tab-glasgow" class="tab" hidden>
+        <div class="toolbar">
+          <button id="uxRefresh">Atualizar</button>
+          <button id="uxNova">Nova avaliação</button>
+        </div>
+        <p class="muted small">Glasgow ≤ 8, queda de 2 pontos, anisocoria ou pupilas sem reação: acione o médico.</p>
+        <div id="uxResumo" class="ld-resumo"></div>
+        <div id="uxList"></div>
+      </section>
+      <section id="tab-news" class="tab" hidden>
+        <div class="toolbar">
+          <button id="uyRefresh">Atualizar</button>
+          <button id="uyNova">Nova aferição</button>
+        </div>
+        <p class="muted small">Escore de alerta precoce (NEWS2): o risco define a conduta e a próxima aferição.</p>
+        <div id="uyResumo" class="ld-resumo"></div>
+        <div id="uyList"></div>
+      </section>
+      <section id="tab-sondavesical" class="tab" hidden>
+        <div class="toolbar">
+          <button id="uzRefresh">Atualizar</button>
+          <button id="uzNova">Nova sonda</button>
+        </div>
+        <p class="muted small">Bundle diário de prevenção de infecção urinária e a retirada assim que não houver indicação.</p>
+        <div id="uzResumo" class="ld-resumo"></div>
+        <div id="uzList"></div>
+      </section>
+      <section id="tab-aprazamento" class="tab" hidden>
+        <div class="toolbar">
+          <input id="vzData" type="date">
+          <button id="vzRefresh">Atualizar</button>
+          <button id="vzNova">Nova prescrição</button>
+        </div>
+        <p class="muted small">Horários do dia por prescrição; checagem até 60 minutos antes; alta vigilância com dupla checagem.</p>
+        <div id="vzResumo" class="ld-resumo"></div>
+        <div id="vzList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
