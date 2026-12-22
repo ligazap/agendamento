@@ -8289,6 +8289,7 @@ async function main() {
     await secaoLote44(q1);
     await secaoLote45(q1);
     await secaoLote46(q1);
+    await secaoLote47(q1);
   }
 
 
@@ -16608,4 +16609,119 @@ async function secaoLote46(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (preparo, dose administrada, pediátrica, treinamento) e isolamento (RLS)', ['iodine_prep_rule:criacao', 'iodine_prep_rule:desativacao', 'iodine_therapy_prep:conferencia',
     'administered_dose:registro_fora_da_faixa', 'pediatric_dose_prescription:prescricao', 'radiation_worker:criacao', 'radiation_worker:desativacao', 'radiation_training:registro']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote47(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote47 ${i}` })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------- terapia com Lu-177 (ADR-312)
+  section('98zzzzzzzzzzzp. Terapia com Lu-177: exames pré-ciclo, intervalo mínimo e número de ciclos');
+  const P1 = await pac(6920);
+  const P2 = await pac(6921);
+  const ciclo = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/lu177-cycles', { paciente_id: P1.id, agente: 'psma', atividade_gbq: 7.4,
+    plaquetas_mil: 180, neutrofilos_mil: 3.2, hemoglobina: 12.1, tfg: 65, ...b, exames_em: b.exames_em ?? dia(((b.dn as number) ?? 0) - 2), data: dia((b.dn as number) ?? 0), dn: undefined });
+  const ruim = await ciclo('farmacia', { dn: -100, plaquetas_mil: 60, hemoglobina: 7.5 });
+  const examesVelhos = await ciclo('farmacia', { dn: -100, exames_em: dia(-120) });
+  const C1 = await ciclo('farmacia', { dn: -100 });
+  const C2 = await ciclo('farmacia', { dn: -50, tfg: 35 });
+  const cedo = await ciclo('farmacia', { dn: -20 });
+  const futuro = await ciclo('farmacia', { dn: 3 });
+  const C3 = await ciclo('admin', { dn: 0 });
+  check('recepção não registra (403); plaquetas 60 e Hb 7,5 → 422 com os 2 itens; exames de 20 dias antes → 422; 1º e 2º ciclos (PSMA aceita TFG 35); 30 dias depois → 422; futuro → 400; 3º após 50 dias',
+    (await ciclo('recepcao', { dn: -100 })).status === 403 && cod(ruim) === 'CRITERIO_NAO_ATENDIDO' && ruim.body?.erro?.detalhes?.falhas?.length === 2
+    && cod(examesVelhos) === 'EXAMES_FORA_DO_PRAZO' && C1.body?.ciclo === 1 && C2.body?.ciclo === 2 && cod(cedo) === 'INTERVALO_MINIMO' && futuro.status === 400
+    && C3.body?.ciclo === 3 && C3.body.proximo_a_partir_de === dia(42), { ruim: ruim.body, cedo: cedo.body, C3: C3.body });
+  const dot = (b: Record<string, unknown>) => ciclo('farmacia', { paciente_id: P2.id, agente: 'dotatate', ...b });
+  const tfgDot = await dot({ dn: -240, tfg: 35 });
+  const D = [await dot({ dn: -240 }), await dot({ dn: -180 }), await dot({ dn: -120 }), await dot({ dn: -60 })];
+  const quinto = await dot({ dn: 0 });
+  const PL = await call('recepcao', 'GET', '/api/v1/lu177-cycles');
+  const p1 = PL.body?.itens?.find((i: any) => i.paciente_id === P1.id);
+  const p2 = PL.body?.itens?.find((i: any) => i.paciente_id === P2.id);
+  check('DOTATATE com TFG 35 → 422; 4 ciclos a cada 8 semanas; o 5º → 422 CICLOS_ESGOTADOS; painel (PSMA em intervalo, DOTATATE concluído)',
+    cod(tfgDot) === 'CRITERIO_NAO_ATENDIDO' && D.every((x, i) => x.body?.ciclo === i + 1) && cod(quinto) === 'CICLOS_ESGOTADOS' && p1?.ciclos === 3 && p1.situacao === 'em_intervalo'
+    && p2?.situacao === 'concluido' && p2.proximo_a_partir_de === null, { p1, p2 });
+  const cancMeio = await call('farmacia', 'POST', `/api/v1/lu177-cycles/${C2.body?.id}/cancel`, { motivo: 'Registro errado no teste' });
+  const canc = await call('farmacia', 'POST', `/api/v1/lu177-cycles/${C3.body?.id}/cancel`, { motivo: 'Registro errado no teste' });
+  const travaL = await tentarAlterar([`UPDATE lu177_cycles SET activity_gbq = 5 WHERE id = '${C1.body?.id}'`,
+    `INSERT INTO lu177_cycles (tenant_id, patient_id, agent, cycle_no, administered_on, activity_gbq, platelets_k, neutrophils_k, hemoglobin, egfr, labs_on, created_by)
+     VALUES ('10000000-0000-4000-8000-000000000001', '${P2.id}', 'psma', 1, '${dia(0)}', 7.4, 50, 3, 12, 60, '${dia(0)}', 'x')`]);
+  check('cancelar ciclo do meio → 422; o último cancela; o banco trava o ciclo e recusa plaquetas abaixo de 75 mil',
+    cod(cancMeio) === 'NAO_E_O_ULTIMO' && canc.body?.ativo === false && /só pode ser desativada/.test(travaL[0]) && /check/i.test(travaL[1]), travaL);
+
+  // ---------------------------------------------------------------- alta radiológica (ADR-313)
+  section('98zzzzzzzzzzzq. Alta radiológica: taxa a 1 m, limite do serviço e as orientações');
+  const P3 = await pac(6922);
+  const med = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/radiological-discharges', { paciente_id: P3.id, radionuclideo: 'i131', orientacoes_entregues: true, ...b });
+  const semLim = await med({ radionuclideo: 'y90', taxa_1m_usvh: 5 });
+  const L1 = await call('admin', 'POST', '/api/v1/discharge-limits', { radionuclideo: 'i131', limite_usvh: 30 });
+  const L2 = await call('admin', 'POST', '/api/v1/discharge-limits', { radionuclideo: 'i131', limite_usvh: 25 });
+  const M1 = await med({ taxa_1m_usvh: 48 });
+  const PA = await call('recepcao', 'GET', '/api/v1/radiological-discharges');
+  const semOri = await med({ taxa_1m_usvh: 18, orientacoes_entregues: false });
+  const M2 = await med({ taxa_1m_usvh: 18 });
+  const PA2 = await call('recepcao', 'GET', '/api/v1/radiological-discharges');
+  check('recepção não define limite (403); sem limite → 422; novo limite substitui (25); 48 µSv/h retido e aguardando; liberado sem orientações → 422; 18 libera e sai dos aguardando',
+    (await call('recepcao', 'POST', '/api/v1/discharge-limits', { radionuclideo: 'i131', limite_usvh: 30 })).status === 403 && cod(semLim) === 'SEM_LIMITE' && L2.body?.substituiu === L1.body?.id
+    && M1.body?.liberado === false && M1.body.limite_usvh === 25 && /isolamento/.test(M1.body.alerta ?? '') && PA.body?.aguardando?.some((m: any) => m.id === M1.body?.id)
+    && cod(semOri) === 'ORIENTACOES_PENDENTES' && M2.body?.liberado === true && !PA2.body?.aguardando?.some((m: any) => m.paciente_id === P3.id)
+    && PA2.body?.limites?.find((l: any) => l.radionuclideo === 'i131')?.limite_usvh === 25, { M1: M1.body, PA2: PA2.body?.resumo });
+  const travaA = await tentarAlterar([`UPDATE radiological_discharges SET released = true WHERE id = '${M1.body?.id}'`, `UPDATE discharge_limits SET limit_usvh = 100 WHERE id = '${L2.body?.id}'`]);
+  check('o banco trava a medição e o limite', /não muda/.test(travaA[0]) && /só pode ser desativada/.test(travaA[1]), travaA);
+
+  // ---------------------------------------------------------------- simulado de emergência (ADR-314)
+  section('98zzzzzzzzzzzr. Simulado de emergência radiológica: periodicidade e ações corretivas');
+  const simu = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/emergency-drills', { cenario: 'derramamento', participantes: 8,
+    coordenador: 'Supervisor de radioproteção L47', achados: 'Kit de descontaminação incompleto e sinalização demorada', ...b });
+  const fut = await simu('admin', { data: dia(5) });
+  const S1 = await simu('admin', { data: dia(-5), acoes: [{ descricao: 'Repor o kit de descontaminação', responsavel: 'Radiofarmácia', prazo: dia(-1) },
+    { descricao: 'Treinar a sinalização da área', responsavel: 'Supervisor', prazo: dia(30) }] });
+  const AC = await call('admin', 'POST', `/api/v1/emergency-drills/${S1.body?.id}/actions`, { descricao: 'Revisar o plano de emergência', responsavel: 'Física médica', prazo: dia(60) });
+  const PS = await call('recepcao', 'GET', '/api/v1/emergency-drills');
+  const s1 = PS.body?.itens?.find((i: any) => i.id === S1.body?.id);
+  const ok1 = await call('recepcao', 'POST', `/api/v1/drill-actions/${S1.body?.acoes_ids?.[0]}/done`, {});
+  const PS2 = await call('recepcao', 'GET', '/api/v1/emergency-drills');
+  check('recepção não registra (403); data futura → 400; simulado com 2 ações e mais 1; em dia; ação vencida contada; concluída sai das vencidas; concluir de novo → 409',
+    (await simu('recepcao', { data: dia(-1) })).status === 403 && fut.status === 400 && S1.body?.acoes_ids?.length === 2 && AC.status === 201 && s1?.acoes?.length === 3
+    && PS.body?.situacao === 'em_dia' && PS.body.ultimo_simulado === dia(-5) && PS.body.resumo.acoes_vencidas >= 1 && ok1.body?.concluida === true
+    && PS2.body?.resumo?.acoes_vencidas === PS.body.resumo.acoes_vencidas - 1 && cod(await call('recepcao', 'POST', `/api/v1/drill-actions/${S1.body?.acoes_ids?.[0]}/done`, {})) === 'ACAO_CONCLUIDA',
+    { PS: PS.body?.resumo, PS2: PS2.body?.resumo });
+  const travaS = await tentarAlterar([`UPDATE emergency_drills SET participants = 50 WHERE id = '${S1.body?.id}'`, `UPDATE drill_actions SET due_on = due_on + 30 WHERE id = '${AC.body?.id}'`,
+    `UPDATE drill_actions SET done_at = NULL, done_by = NULL WHERE id = '${S1.body?.acoes_ids?.[0]}'`]);
+  check('o banco trava o simulado, o prazo da ação e a conclusão', /não muda/.test(travaS[0]) && /só pode ser concluída/.test(travaS[1]) && /só pode ser concluída/.test(travaS[2]), travaS);
+
+  // ---------------------------------------------------------------- autorizações CNEN (ADR-315)
+  section('98zzzzzzzzzzzs. Autorizações CNEN: validade, a vencer, renovação e os obrigatórios');
+  const doc = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/cnen-licenses', { titular: 'Clínica de Medicina Nuclear L47', emitida_em: dia(-300), ...b });
+  const A1 = await doc('admin', { tipo: 'autorizacao_operacao', numero: 'AO-L47-01', validade: dia(60) });
+  const invertida = await doc('admin', { tipo: 'licenca_sanitaria', numero: 'LS-L47', validade: dia(-400) });
+  const PC = await call('recepcao', 'GET', '/api/v1/cnen-licenses');
+  const a1 = PC.body?.itens?.find((i: any) => i.id === A1.body?.id);
+  const S = await doc('admin', { tipo: 'supervisor_protecao', numero: 'SPR-L47', titular: 'Física Médica L47', validade: dia(-3) });
+  const PC2 = await call('recepcao', 'GET', '/api/v1/cnen-licenses');
+  const antes = await call('admin', 'POST', `/api/v1/cnen-licenses/${S.body?.id}/renew`, { numero: 'SPR-L47-B', emitida_em: dia(-10), validade: dia(-5) });
+  const R = await call('admin', 'POST', `/api/v1/cnen-licenses/${S.body?.id}/renew`, { numero: 'SPR-L47-B', emitida_em: dia(-1), validade: dia(1460) });
+  const PC3 = await call('recepcao', 'GET', '/api/v1/cnen-licenses');
+  check('recepção não cadastra (403); validade antes da emissão → 400; 60 dias = a vencer; supervisor vencido conta como faltando; repetido → 409; renovação antes da atual → 422; renovada substitui e resolve',
+    (await doc('recepcao', { tipo: 'licenca_sanitaria', numero: 'X-L47', validade: dia(10) })).status === 403 && invertida.status === 400 && a1?.situacao === 'a_vencer'
+    && PC.body?.faltando?.some((f: any) => f.tipo === 'supervisor_protecao') && PC2.body?.itens?.find((i: any) => i.id === S.body?.id)?.situacao === 'vencida'
+    && PC2.body.faltando.some((f: any) => f.tipo === 'supervisor_protecao') && cod(await doc('admin', { tipo: 'autorizacao_operacao', numero: 'ao-l47-01', validade: dia(90) })) === 'DOCUMENTO_EXISTENTE'
+    && cod(antes) === 'VALIDADE_ANTERIOR' && R.body?.renova === S.body?.id && PC3.body?.faltando?.length === 0 && !PC3.body.itens.some((i: any) => i.id === S.body?.id)
+    && cod(await call('admin', 'POST', `/api/v1/cnen-licenses/${S.body?.id}/renew`, { numero: 'Z-L47', emitida_em: dia(0), validade: dia(2000) })) === 'DOCUMENTO_INATIVO',
+    { PC3: PC3.body?.resumo, antes: antes.body });
+  const travaC = await tentarAlterar([`UPDATE cnen_licenses SET valid_until = valid_until + 365 WHERE id = '${A1.body?.id}'`]);
+  check('o banco trava o documento', /só pode ser desativada/.test(travaC[0]), travaC);
+  for (const d of [A1, R]) await call('admin', 'POST', `/api/v1/cnen-licenses/${d.body?.id}/deactivate`, {});
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('lu177_cycle','discharge_limit','radiological_discharge','emergency_drill',
+    'drill_action','cnen_license')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['lu177_cycles', 'discharge_limits', 'radiological_discharges', 'emergency_drills', 'drill_actions', 'cnen_licenses']);
+  check('auditoria (Lu-177, alta, simulado, CNEN) e isolamento (RLS)', ['lu177_cycle:registro', 'lu177_cycle:cancelamento', 'discharge_limit:criacao', 'discharge_limit:substituicao',
+    'radiological_discharge:alta', 'radiological_discharge:retencao', 'emergency_drill:registro', 'drill_action:criacao', 'drill_action:conclusao', 'cnen_license:criacao',
+    'cnen_license:renovacao', 'cnen_license:desativacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
