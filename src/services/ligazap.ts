@@ -452,7 +452,7 @@ export function connectorConfig(baseUrl: string) {
       // ADR-345: pedidos da conversa (link do portal, código de indicação, resposta à mensagem de falta)
       pedidoConversa: {
         metodo: 'POST', caminho: '/conversa',
-        corpo: { tipo: '{{tipo}}', telefone: '{{telefone}}', cpf: '{{cpf}}', codigo: '{{codigo}}', texto: '{{texto}}' },
+        corpo: { tipo: '{{tipo}}', telefone: '{{telefone}}', cpf: '{{cpf}}', codigo: '{{codigo}}', texto: '{{texto}}', assunto: '{{assunto}}', referencia: '{{referencia}}' },
       },
     },
   };

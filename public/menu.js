@@ -13,7 +13,7 @@ const ICONE_GRUPO = {
 /** Áreas do menu, na ordem em que aparecem. Uma aba fora desta lista cai em "Outras telas". */
 export const GRUPOS = [
   ['atendimento', 'Atendimento', ['agenda', 'novo', 'pacientes', 'fila', 'chamada', 'confirmacao', 'precheckin', 'preconsulta', 'checkout',
-    'semhora', 'filavirtual', 'pedidosencaixe', 'reservas', 'remarcacao', 'retornos', 'faltosos', 'ligacoes', 'avisoatraso', 'acompanhante',
+    'semhora', 'filavirtual', 'pedidosencaixe', 'respostaszap', 'reservas', 'remarcacao', 'retornos', 'faltosos', 'ligacoes', 'avisoatraso', 'acompanhante',
     'responsaveis', 'familia', 'convites', 'visitas', 'sac', 'transporte', 'teleconsulta', 'portal', 'agendaprof', 'calendario', 'mapaocupacao',
     'sobreaviso', 'trocahorario', 'cedervaga', 'antecipacao', 'consultaresultado', 'valorcritico', 'posalta', 'internacao', 'interconsulta',
     'segundaopiniao', 'prazoclinico', 'preparoconf', 'alergiacontraste', 'segurancarm', 'gestacaorad', 'anticoagulante', 'radiacaoacum', 'suspensaomed', 'glicemiapet', 'sintomasresp', 'amamentacao', 'acessovenoso', 'vacinapet', 'plaquetas', 'claustrofobia', 'neutropenia', 'pesopet', 'oxigenio', 'dialiseexame', 'termocontraste', 'dosecontraste', 'extravasamento', 'sensorglicose', 'marcapassorm', 'bariotc', 'iodoterapia', 'janelamenstrual', 'tatuagemrm', 'cafeinaestresse', 'radiologistacontraste', 'jejumcrianca', 'validadepedido', 'hidratacaocontraste', 'protocoloexame', 'lateralidade', 'preparointestinal', 'angiocoronaria', 'acompanhanterm', 'posprocedimento', 'obitos', 'reativacao', 'mutirao', 'grupos', 'series', 'filacirurgica']],
