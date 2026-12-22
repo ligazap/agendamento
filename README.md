@@ -476,6 +476,12 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Alta radiológica:** taxa a 1 m abaixo do limite do serviço e orientações entregues. Ver ADR-313.
 - **Simulado de emergência:** simulado anual do plano de emergência e as ações corretivas. Ver ADR-314.
 - **Autorizações CNEN:** autorização, supervisor e licenças com validade e renovação. Ver ADR-315.
+- **Contenção mecânica:** prescrição de 24 horas, reavaliação a cada 2 horas e o encerramento. Ver ADR-316.
+- **Resíduos de saúde:** pesagem por grupo e setor (PGRSS) e as coletas com o MTR. Ver ADR-317.
+- **Água da hemodiálise:** bactérias, endotoxina e cloro com nível de ação e limite. Ver ADR-318.
+- **Gases medicinais:** inspeção diária da central de oxigênio e o abastecimento. Ver ADR-319.
+- **Grupo gerador:** testes semanais sem carga e mensais com carga. Ver ADR-320.
+- **Potabilidade da água:** limpeza semestral e análise mensal dos reservatórios. Ver ADR-321.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
