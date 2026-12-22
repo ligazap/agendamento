@@ -85,6 +85,7 @@ import * as hidratacao from './hidratacaoContraste.js';
 import * as protocoloExame from './protocoloExame.js';
 import * as lateralidade from './lateralidade.js';
 import * as preparoIntestinal from './preparoIntestinal.js';
+import * as transdutor from './transdutor.js';
 import * as tecnicoHabilitado from './tecnicoHabilitado.js';
 import * as tatuagemRm from './tatuagemRm.js';
 import * as cafeinaEstresse from './cafeinaEstresse.js';
@@ -466,7 +467,8 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     await validadePedido.aoMarcar(db, { tipo: p.appointment_type, insurerId: cov.tipo_pagamento === 'convenio' ? cov.convenio?.id ?? null : null }),   // ADR-275
     await protocoloExame.aoMarcar(db, { modalidade: p.exam_modality }),   // ADR-284
     await lateralidade.aoMarcar(db, { procedureId: p.id }),   // ADR-286
-    await preparoIntestinal.aoMarcar(db, { procedureId: p.id })]) if (av) cov.avisos.push(av);   // ADR-291
+    await preparoIntestinal.aoMarcar(db, { procedureId: p.id }),   // ADR-291
+    await transdutor.aoMarcar(db, { procedureId: p.id })]) if (av) cov.avisos.push(av);   // ADR-292
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
   const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
@@ -877,6 +879,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     await protocoloExame.exigirNoCheckin(db, id);    // ADR-284
     await lateralidade.exigirNoCheckin(db, id);      // ADR-286
     await preparoIntestinal.exigirNoCheckin(db, id); // ADR-291
+    await transdutor.exigirNoCheckin(db, id);        // ADR-292
   }
   if (b.status === 'em_atendimento' && dto.tipo === 'medicacao' && dto.validacao_farmaceutica !== 'validado')
     throw new AppError(422, 'VALIDACAO_FARMACEUTICA_PENDENTE', 'Infusão só pode iniciar após validação farmacêutica da prescrição.');
