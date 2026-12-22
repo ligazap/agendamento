@@ -225,6 +225,8 @@
           <button data-tab="helio">Hélio da ressonância</button>
           <button data-tab="epiradiologico">Aventais de chumbo</button>
           <button data-tab="rejeito">Rejeito radioativo</button>
+          <button data-tab="geradortc">Gerador de tecnécio</button>
+          <button data-tab="ativimetro">QC do ativímetro</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -239,6 +241,8 @@
           <button data-tab="protocoloexame">Protocolo do exame</button>
           <button data-tab="lateralidade">Lateralidade do exame</button>
           <button data-tab="preparointestinal">Preparo intestinal</button>
+          <button data-tab="angiocoronaria">Angio-TC coronária</button>
+          <button data-tab="acompanhanterm">Acompanhante na RM</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
@@ -3825,6 +3829,46 @@
         <p class="muted small">Rejeito da medicina nuclear em decaimento: liberação depois de 10 meias-vidas e com a medida não acima da radiação de fundo.</p>
         <div id="zyResumo" class="ld-resumo"></div>
         <div id="zyList"></div>
+      </section>
+      <section id="tab-angiocoronaria" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wbData">
+          <button id="wbRefresh">Atualizar</button>
+          <button id="wbRegra">FC alvo do procedimento</button>
+        </div>
+        <p class="muted small">Frequência cardíaca antes da angio-TC coronária. Acima do alvo sem betabloqueador, o check-in fica bloqueado.</p>
+        <div id="wbResumo" class="ld-resumo"></div>
+        <div id="wbList"></div>
+        <div id="wbRegras"></div>
+      </section>
+      <section id="tab-acompanhanterm" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wcData">
+          <button id="wcRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Triagem de segurança de quem entra na sala do magneto com o paciente. Com risco, o acompanhante fica fora da sala.</p>
+        <div id="wcResumo" class="ld-resumo"></div>
+        <div id="wcList"></div>
+      </section>
+      <section id="tab-geradortc" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wfDias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+          <button id="wfRefresh">Atualizar</button>
+          <button id="wfNovo">Novo gerador</button>
+        </div>
+        <p class="muted small">Eluições do gerador Mo-99/Tc-99m: molibdênio até 0,15 µCi/mCi e alumina adequada liberam o eluato. O ativímetro precisa da constância do dia.</p>
+        <div id="wfResumo" class="ld-resumo"></div>
+        <div id="wfList"></div>
+        <div id="wfElu"></div>
+      </section>
+      <section id="tab-ativimetro" class="tab" hidden>
+        <div class="toolbar">
+          <button id="whRefresh">Atualizar</button>
+          <button id="whNovo">Novo ativímetro</button>
+        </div>
+        <p class="muted small">Testes do calibrador de dose: constância diária, linearidade trimestral, exatidão semestral e geometria anual.</p>
+        <div id="whResumo" class="ld-resumo"></div>
+        <div id="whList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
