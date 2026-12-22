@@ -13228,7 +13228,8 @@ async function secaoLote22(q1: (sql: string, params?: unknown[]) => Promise<any[
   const f1 = M1.body?.consulta_valor_critico;
   check('comunicação do crítico abre a consulta com prazo de 72 h', M1.status === 200 && !!f1?.id && Math.abs(Date.parse(f1.prazo) - Date.now() - 72 * 3_600_000) < 600_000, M1.body?.consulta_valor_critico);
   const evV = (await eventos('lab.critical_followup')).find((p: any) => p.pendencia_id === f1?.id);
-  const { prazo: _p, ...evSemPrazo } = evV ?? {};
+  // o prazo e o id (uuid aleatório, pode conter "350") ficam fora da busca por exame ou valor
+  const { prazo: _p, pendencia_id: _pid, ...evSemPrazo } = evV ?? {};
   check('aviso neutro ao paciente: sem exame nem valor', evV?.paciente?.prontuario === V1.prontuario && evV.mensagem_whatsapp?.includes('consulta')
     && !/neutr|NEUT|350|crític|hemograma|laborat/i.test(JSON.stringify(evSemPrazo)), evV);
   const M1b = await com(r1);
