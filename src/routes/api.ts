@@ -236,6 +236,10 @@ import * as tdt from '../services/transdutor.js';
 import * as hel from '../services/helioRm.js';
 import * as epr from '../services/epiRadiologico.js';
 import * as rjr from '../services/rejeitoRadioativo.js';
+import * as acr from '../services/angioCoronaria.js';
+import * as arm from '../services/acompanhanteRm.js';
+import * as gtc from '../services/geradorTecnecio.js';
+import * as atv from '../services/ativimetro.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -5787,6 +5791,76 @@ api.post('/radioactive-waste/:id/release', allow('farmacia', 'admin'), h(async (
   const id = uuidParam(req);
   const b = rjr.liberacaoSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => rjr.liberar(db, req.ctx, id, b)));
+}));
+
+// ── Angio-TC coronária (ADR-296) ──
+api.get('/coronary-cta-rules', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => acr.regras(db)));
+}));
+api.post('/coronary-cta-rules', allow('admin'), h(async (req, res) => {
+  const b = acr.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => acr.criarRegra(db, req.ctx, b)));
+}));
+api.post('/coronary-cta-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => acr.desativarRegra(db, req.ctx, id)));
+}));
+api.post('/appointments/:id/heart-rate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = acr.afericaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => acr.aferir(db, req.ctx, id, b)));
+}));
+api.get('/coronary-cta', allow(...STAFF), h(async (req, res) => {
+  const q = acr.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => acr.painel(db, req.ctx, q)));
+}));
+
+// ── Acompanhante na RM (ADR-297) ──
+api.post('/appointments/:id/mri-companion', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = arm.triagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => arm.triar(db, req.ctx, id, b)));
+}));
+api.get('/mri-companions', allow(...STAFF), h(async (req, res) => {
+  const q = arm.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => arm.painel(db, req.ctx, q)));
+}));
+
+// ── Gerador de tecnécio (ADR-298) ──
+api.get('/tc-generators', allow(...STAFF), h(async (req, res) => {
+  const q = gtc.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => gtc.painel(db, req.ctx, q)));
+}));
+api.post('/tc-generators', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = gtc.geradorSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gtc.criar(db, req.ctx, b)));
+}));
+api.post('/tc-generators/:id/deactivate', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => gtc.desativar(db, req.ctx, id)));
+}));
+api.post('/tc-generators/:id/elutions', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gtc.eluicaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gtc.eluir(db, req.ctx, id, b)));
+}));
+
+// ── QC do ativímetro (ADR-299) ──
+api.get('/dose-calibrators', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => atv.painel(db, req.ctx)));
+}));
+api.post('/dose-calibrators', allow('admin'), h(async (req, res) => {
+  const b = atv.ativimetroSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => atv.criar(db, req.ctx, b)));
+}));
+api.post('/dose-calibrators/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => atv.desativar(db, req.ctx, id)));
+}));
+api.post('/dose-calibrators/:id/tests', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = atv.testeSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => atv.testar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

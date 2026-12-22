@@ -456,6 +456,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Hélio da ressonância:** leituras do nível e da pressão do magneto com alertas por limite. Ver ADR-293.
 - **Aventais de chumbo:** inventário dos EPIs plumbíferos, inspeção anual e retirada do reprovado. Ver ADR-294.
 - **Rejeito radioativo:** decaimento por 10 meias-vidas e liberação com a medida abaixo do fundo. Ver ADR-295.
+- **Angio-TC coronária:** FC alvo, betabloqueador e check-in bloqueado acima do alvo. Ver ADR-296.
+- **Acompanhante na RM:** triagem de segurança de quem entra na sala do magneto. Ver ADR-297.
+- **Gerador de tecnécio:** eluições com o teste de molibdênio e alumina; eluato fora do limite bloqueado. Ver ADR-298.
+- **QC do ativímetro:** constância, linearidade, exatidão e geometria com periodicidade e aptidão. Ver ADR-299.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
