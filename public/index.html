@@ -231,6 +231,10 @@
           <button data-tab="levantamento">Levantamento radiométrico</button>
           <button data-tab="fontesseladas">Fontes seladas</button>
           <button data-tab="gestante">Trabalhadora gestante</button>
+          <button data-tab="purezarq">Pureza radioquímica</button>
+          <button data-tab="geladeira">Temperatura da geladeira</button>
+          <button data-tab="maospes">Monitor de mãos e pés</button>
+          <button data-tab="aquecedor">Aquecedor de contraste</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -3911,6 +3915,48 @@
         <p class="muted small">Trabalhadora exposta gestante: dosímetro abdominal e o limite de 1 mSv ao feto até o parto. Dado sensível: só o admin vê.</p>
         <div id="woResumo" class="ld-resumo"></div>
         <div id="woList"></div>
+      </section>
+      <section id="tab-purezarq" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wqDias"><option value="1">hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
+          <button id="wqRefresh">Atualizar</button>
+          <button id="wqNovo">Registrar cromatografia</button>
+          <input id="wqLote" placeholder="Consultar lote" />
+          <button id="wqConsulta">Consultar</button>
+        </div>
+        <p class="muted small">Cromatografia do radiofármaco marcado: abaixo do mínimo do kit, o lote é reprovado e não pode ser usado.</p>
+        <div id="wqResumo" class="ld-resumo"></div>
+        <div id="wqKits"></div>
+        <div id="wqList"></div>
+      </section>
+      <section id="tab-geladeira" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wsRefresh">Atualizar</button>
+          <button id="wsNova">Novo refrigerador</button>
+        </div>
+        <p class="muted small">Leitura a cada 12 horas. Fora da faixa é excursão e exige a conduta.</p>
+        <div id="wsResumo" class="ld-resumo"></div>
+        <div id="wsList"></div>
+      </section>
+      <section id="tab-maospes" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wtDias"><option value="1">hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select>
+          <button id="wtRefresh">Atualizar</button>
+          <button id="wtNova">Registrar leitura</button>
+        </div>
+        <p class="muted small">Saída da sala quente: mãos ou pés acima de 2 vezes o fundo é contaminação; a próxima leitura exige a descontaminação.</p>
+        <div id="wtResumo" class="ld-resumo"></div>
+        <div id="wtPend"></div>
+        <div id="wtList"></div>
+      </section>
+      <section id="tab-aquecedor" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wuRefresh">Atualizar</button>
+          <button id="wuNova">Nova estufa</button>
+        </div>
+        <p class="muted small">Estufa do contraste entre 35 e 40 °C, leitura diária. Frasco além do prazo só sai para descarte.</p>
+        <div id="wuResumo" class="ld-resumo"></div>
+        <div id="wuList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

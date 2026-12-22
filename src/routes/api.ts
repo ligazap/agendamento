@@ -244,6 +244,10 @@ import * as ctm from '../services/contaminacao.js';
 import * as lvr from '../services/levantamentoRadiometrico.js';
 import * as fsl from '../services/fontesSeladas.js';
 import * as tgs from '../services/trabalhadoraGestante.js';
+import * as prq from '../services/purezaRadioquimica.js';
+import * as gel from '../services/geladeira.js';
+import * as mpe from '../services/maosPes.js';
+import * as aqc from '../services/aquecedorContraste.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -5934,6 +5938,76 @@ api.post('/pregnant-workers/:id/doses', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
   const b = tgs.leituraSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => tgs.registrarLeitura(db, req.ctx, id, b)));
+}));
+
+// ── Pureza radioquímica (ADR-304) ──
+api.get('/radiochemical-purity', allow(...STAFF), h(async (req, res) => {
+  const q = prq.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => prq.painel(db, q)));
+}));
+api.get('/radiochemical-purity/batch', allow(...STAFF), h(async (req, res) => {
+  const q = prq.loteSchema.parse(req.query);
+  res.json(await tx(req, (db) => prq.consultar(db, q)));
+}));
+api.post('/radiochemical-purity', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = prq.testeSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => prq.testar(db, req.ctx, b)));
+}));
+
+// ── Temperatura da geladeira (ADR-305) ──
+api.get('/fridges', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => gel.painel(db)));
+}));
+api.post('/fridges', allow('admin'), h(async (req, res) => {
+  const b = gel.geladeiraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gel.criar(db, req.ctx, b)));
+}));
+api.post('/fridges/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => gel.desativar(db, req.ctx, id)));
+}));
+api.post('/fridges/:id/readings', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = gel.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gel.ler(db, req.ctx, id, b)));
+}));
+
+// ── Monitor de mãos e pés (ADR-306) ──
+api.get('/hand-foot-checks', allow(...STAFF), h(async (req, res) => {
+  const q = mpe.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => mpe.painel(db, q)));
+}));
+api.post('/hand-foot-checks', allow(...STAFF), h(async (req, res) => {
+  const b = mpe.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => mpe.registrar(db, req.ctx, b)));
+}));
+
+// ── Aquecedor de contraste (ADR-307) ──
+api.get('/contrast-warmers', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => aqc.painel(db, req.ctx)));
+}));
+api.post('/contrast-warmers', allow('admin'), h(async (req, res) => {
+  const b = aqc.estufaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => aqc.criar(db, req.ctx, b)));
+}));
+api.post('/contrast-warmers/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => aqc.desativar(db, req.ctx, id)));
+}));
+api.post('/contrast-warmers/:id/readings', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aqc.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => aqc.ler(db, req.ctx, id, b)));
+}));
+api.post('/contrast-warmers/:id/bottles', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aqc.frascoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => aqc.colocar(db, req.ctx, id, b)));
+}));
+api.post('/contrast-warmer-bottles/:id/remove', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = aqc.retiradaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => aqc.retirar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
