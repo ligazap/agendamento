@@ -8292,6 +8292,7 @@ async function main() {
     await secaoLote47(q1);
     await secaoLote48(q1);
     await secaoLote49(q1);
+    await secaoLote50(q1);
   }
 
 
@@ -17040,4 +17041,213 @@ async function secaoLote49(q1: (sql: string, params?: unknown[]) => Promise<any[
     'fluid_balance_entry:entrada', 'fluid_balance_entry:saida', 'neuro_assessment:avaliacao', 'neuro_assessment:avaliacao_com_alerta', 'news_score:risco_baixo', 'news_score:risco_alto',
     'urinary_catheter:insercao', 'urinary_catheter:retirada', 'urinary_catheter_check:bundle_conforme', 'urinary_catheter_check:bundle_nao_conforme', 'med_order:prescricao', 'med_order:suspensao',
     'med_administration:administrado', 'med_administration:nao_administrado'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote50(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const pac = async (i: number, nasc?: string) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote50 ${i}`, ...(nasc ? { data_nascimento: nasc } : {}) })).body;
+    return { id: r?.id as string };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const minAtras = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+  const T1 = '10000000-0000-4000-8000-000000000001';
+
+  // ---------------------------------------------------------------- hemoculturas (ADR-328)
+  section('98zzzzzzzzzzzzf. Hemoculturas: coleta com 2 pares antes do antibiótico, resultado uma vez e a taxa de contaminação');
+  const H = await pac(6931);
+  const col = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/blood-cultures', { paciente_id: H.id, ...b });
+  const C1 = await col({ pares: 2, antes_antibiotico: true, coletada_em: minAtras(60 * 24 * 6) });
+  const C2 = await col({ pares: 1, antes_antibiotico: false });
+  const C3 = await col({ pares: 2, antes_antibiotico: true });
+  const futura = await col({ pares: 2, antes_antibiotico: true, coletada_em: new Date(Date.now() + 3600000).toISOString() });
+  const P0 = await call('recepcao', 'GET', '/api/v1/blood-cultures');
+  check('coleta registrada; 1 par ou após o antibiótico gera avisos; horário futuro → 400; a coleta de 6 dias sem laudo aparece atrasada',
+    C1.status === 201 && C1.body?.avisos?.length === 0 && C2.body?.avisos?.length === 2 && futura.status === 400
+    && P0.body?.itens?.find((i: any) => i.id === C1.body?.id)?.atrasada === true && P0.body?.itens?.find((i: any) => i.id === C3.body?.id)?.atrasada === false, P0.body?.itens?.slice(0, 3));
+  const res = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/blood-cultures/${id}/result`, b);
+  const semGerme = await res(C1.body?.id, { resultado: 'positivo' });
+  const R1 = await res(C1.body?.id, { resultado: 'positivo', germe: 'Staphylococcus aureus' });
+  const R1b = await res(C1.body?.id, { resultado: 'negativo' });
+  const R2 = await res(C2.body?.id, { resultado: 'contaminante', germe: 'Staphylococcus epidermidis' });
+  const R3 = await res(C3.body?.id, { resultado: 'negativo' });
+  const P1 = await call('recepcao', 'GET', '/api/v1/blood-cultures');
+  check('positivo sem germe → 422; positivo com alerta à CCIH; resultado uma vez (409); contaminação entra no indicador; o positivo segue no painel e o negativo sai',
+    cod(semGerme) === 'GERME_OBRIGATORIO' && /CCIH/.test(R1.body?.alerta) && cod(R1b) === 'RESULTADO_REGISTRADO' && R2.status === 200 && R3.status === 200
+    && P1.body?.indicadores?.contaminacao_pct > 0 && P1.body.itens.some((i: any) => i.id === C1.body?.id) && !P1.body.itens.some((i: any) => i.id === C3.body?.id), P1.body?.indicadores);
+  const travaH = await tentarAlterar([`UPDATE blood_cultures SET result = 'negativo', organism = NULL WHERE id = '${C1.body?.id}'`,
+    `INSERT INTO blood_cultures (tenant_id, patient_id, collected_at, sets, before_antibiotic, created_by, result, resulted_at, resulted_by) VALUES ('${T1}', '${H.id}', now(), 2, true, 'x', 'positivo', now(), 'x')`]);
+  check('o banco trava o resultado e exige o germe do positivo', /completado/.test(travaH[0]) && /check/i.test(travaH[1]), travaH);
+
+  // ---------------------------------------------------------------- ventilação mecânica (ADR-329)
+  section('98zzzzzzzzzzzzg. Ventilação mecânica: bundle diário de pneumonia e o fim da ventilação');
+  const V = await pac(6932);
+  const VI = await call('recepcao', 'POST', '/api/v1/ventilations', { paciente_id: V.id, via_aerea: 'tubo_orotraqueal', data: dia(-3) });
+  const VI2 = await call('recepcao', 'POST', '/api/v1/ventilations', { paciente_id: V.id, via_aerea: 'traqueostomia' });
+  const futuraV = await call('recepcao', 'POST', '/api/v1/ventilations', { paciente_id: (await pac(6933)).id, via_aerea: 'tubo_orotraqueal', data: dia(1) });
+  const PV0 = await call('recepcao', 'GET', '/api/v1/ventilations');
+  const vit = (r: any) => r.body?.itens?.find((i: any) => i.id === VI.body?.id);
+  check('início registrado; a segunda ventilação ativa → 409; data futura → 400; o painel mostra 3 dias e o bundle pendente hoje',
+    VI.status === 201 && cod(VI2) === 'VENTILACAO_ATIVA' && futuraV.status === 400 && vit(PV0)?.dias === 3 && vit(PV0)?.checada_hoje === false, vit(PV0));
+  const bundle = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/ventilations/${VI.body?.id}/checks`,
+    { cabeceira: true, despertar_sedacao: true, higiene_oral: true, pressao_cuff: 25, desmame_avaliado: true, ...b });
+  const K1 = await bundle({});
+  const semObs = await bundle({ pressao_cuff: 35 });
+  const K2 = await bundle({ pressao_cuff: 35, observacao: 'Cuff ajustado para 25 cmH2O' });
+  const PV1 = await call('recepcao', 'GET', '/api/v1/ventilations');
+  check('bundle completo conforme; cuff fora de 20–30 sem observação → 422; com observação, não conforme; checada hoje no painel',
+    K1.body?.conforme === true && cod(semObs) === 'OBSERVACAO_OBRIGATORIA' && K2.body?.conforme === false && vit(PV1)?.checada_hoje === true && PV1.body?.resumo?.conformidade_30d != null, vit(PV1));
+  const antes = await call('recepcao', 'POST', `/api/v1/ventilations/${VI.body?.id}/end`, { motivo: 'extubacao', data: dia(-5) });
+  const FV = await call('recepcao', 'POST', `/api/v1/ventilations/${VI.body?.id}/end`, { motivo: 'extubacao' });
+  const FV2 = await call('recepcao', 'POST', `/api/v1/ventilations/${VI.body?.id}/end`, { motivo: 'obito' });
+  const posFim = await bundle({});
+  check('fim antes do início → 400; extubação registrada uma vez (409); encerrada não recebe bundle (422)',
+    antes.status === 400 && FV.body?.ativa === false && cod(FV2) === 'VENTILACAO_ENCERRADA' && cod(posFim) === 'VENTILACAO_ENCERRADA', FV.body);
+  const travaV = await tentarAlterar([`UPDATE ventilations SET end_reason = 'obito' WHERE id = '${VI.body?.id}'`, `UPDATE vap_bundle_checks SET compliant = true WHERE id = '${K2.body?.id}'`,
+    `INSERT INTO vap_bundle_checks (tenant_id, ventilation_id, head_elevated, sedation_break, oral_care, cuff_pressure, weaning_assessed, compliant, recorded_by) VALUES ('${T1}', '${VI.body?.id}', true, true, true, 40, true, true, 'x')`]);
+  check('o banco trava o fim e a checagem e recusa a conformidade falsa', /completado/.test(travaV[0]) && /não muda/.test(travaV[1]) && /check/i.test(travaV[2]), travaV);
+
+  // ---------------------------------------------------------------- nutrição parenteral (ADR-330)
+  section('98zzzzzzzzzzzzh. Nutrição parenteral: calorias, TIG, osmolaridade, validação farmacêutica e a glicemia');
+  const N = await pac(6934);
+  const base = { paciente_id: N.id, via: 'central', peso_kg: 70, volume_ml: 2000, glicose_g: 250, aminoacidos_g: 100, lipideos_g: 50, horas: 24, osmolaridade: 1400, prescrito_por: 'Dr. Nutrólogo L50' };
+  const perif = await call('recepcao', 'POST', '/api/v1/parenteral', { ...base, via: 'periferica' });
+  const tigAlta = await call('recepcao', 'POST', '/api/v1/parenteral', { ...base, glicose_g: 400, horas: 12 });
+  const NP = await call('recepcao', 'POST', '/api/v1/parenteral', base);
+  const NP2 = await call('recepcao', 'POST', '/api/v1/parenteral', base);
+  const ontem = await call('recepcao', 'POST', '/api/v1/parenteral', { ...base, data: dia(-1) });
+  check('periférica acima de 900 mOsm/L → 422; TIG acima de 7 → 422; prescrição com 1.700 kcal e TIG 2,5; a segunda do dia → 409; dia passado → 400',
+    cod(perif) === 'OSMOLARIDADE_PERIFERICA' && cod(tigAlta) === 'TIG_ALTA' && NP.status === 201 && NP.body?.kcal === 1700 && NP.body?.tig === 2.5 && NP.body?.aviso === null
+    && cod(NP2) === 'PRESCRICAO_DO_DIA' && ontem.status === 400, { np: NP.body, tig: tigAlta.body });
+  const gli = (g: number) => call('recepcao', 'POST', `/api/v1/parenteral/${NP.body?.id}/glucose`, { glicemia: g });
+  const antesVal = await gli(150);
+  const valRec = await call('recepcao', 'POST', `/api/v1/parenteral/${NP.body?.id}/validate`, {});
+  const VAL = await call('farmacia', 'POST', `/api/v1/parenteral/${NP.body?.id}/validate`, {});
+  const VAL2 = await call('farmacia', 'POST', `/api/v1/parenteral/${NP.body?.id}/validate`, {});
+  const G1 = await gli(150); const G2 = await gli(240);
+  const PN = await call('recepcao', 'GET', '/api/v1/parenteral');
+  const nit = PN.body?.itens?.find((i: any) => i.id === NP.body?.id);
+  check('glicemia antes da validação → 422; recepção não valida (403); farmácia valida uma vez (409); glicemia de 240 alerta; painel com a última glicemia alterada',
+    cod(antesVal) === 'PRESCRICAO_NAO_VALIDADA' && valRec.status === 403 && VAL.body?.validada === true && cod(VAL2) === 'PRESCRICAO_VALIDADA' && G1.body?.alerta === null
+    && /Hiperglicemia/.test(G2.body?.alerta) && nit?.validada === true && nit?.ultima_glicemia?.alterada === true && PN.body?.resumo?.glicemia_alterada >= 1, nit);
+  const travaN = await tentarAlterar([`UPDATE parenteral_orders SET kcal = 1 WHERE id = '${NP.body?.id}'`, `UPDATE parenteral_glucose SET glucose_mgdl = 100 WHERE id = '${G2.body?.id}'`,
+    `INSERT INTO parenteral_orders (tenant_id, patient_id, route, weight_kg, volume_ml, glucose_g, amino_g, lipid_g, infusion_hours, osmolarity, kcal, gir, prescriber, infusion_on, created_by) VALUES ('${T1}', '${N.id}', 'periferica', 70, 1000, 50, 30, 20, 24, 1200, 500, 0.5, 'Dr. X', '${dia(3)}', 'x')`]);
+  check('o banco trava a prescrição e a glicemia e recusa a periférica concentrada', /completado/.test(travaN[0]) && /não muda/.test(travaN[1]) && /check/i.test(travaN[2]), travaN);
+
+  // ---------------------------------------------------------------- AVC e infarto (ADR-331)
+  section('98zzzzzzzzzzzzi. AVC e infarto: tempos porta-exame e porta-agulha, janela da trombólise e as metas');
+  const A = await pac(6935); const I = await pac(6936); const F = await pac(6937);
+  const AV = await call('recepcao', 'POST', '/api/v1/time-critical', { paciente_id: A.id, tipo: 'avc', chegada: minAtras(50), inicio_sintomas: minAtras(120) });
+  const tromboSemTc = await call('recepcao', 'POST', `/api/v1/time-critical/${AV.body?.id}/treatment`, { tratamento: 'trombolise' });
+  const angioAvc = await call('recepcao', 'POST', `/api/v1/time-critical/${AV.body?.id}/treatment`, { tratamento: 'angioplastia' });
+  const TC = await call('recepcao', 'POST', `/api/v1/time-critical/${AV.body?.id}/exam`, { em: minAtras(30) });
+  const TC2 = await call('recepcao', 'POST', `/api/v1/time-critical/${AV.body?.id}/exam`, {});
+  const TR = await call('recepcao', 'POST', `/api/v1/time-critical/${AV.body?.id}/treatment`, { tratamento: 'trombolise' });
+  const TR2 = await call('recepcao', 'POST', `/api/v1/time-critical/${AV.body?.id}/treatment`, { tratamento: 'nenhum', motivo: 'Teste repetido' });
+  check('AVC: trombólise antes da tomografia → 422; angioplastia → 400; porta-TC 20 min na meta; uma vez (409); porta-agulha 50 min na meta; tratamento uma vez (409)',
+    AV.status === 201 && cod(tromboSemTc) === 'TOMOGRAFIA_PENDENTE' && angioAvc.status === 400 && TC.body?.minutos === 20 && TC.body?.na_meta === true && cod(TC2) === 'EXAME_REGISTRADO'
+    && TR.body?.minutos === 50 && TR.body?.na_meta === true && cod(TR2) === 'TRATAMENTO_REGISTRADO', { tc: TC.body, tr: TR.body });
+  const FJ = await call('recepcao', 'POST', '/api/v1/time-critical', { paciente_id: F.id, tipo: 'avc', chegada: minAtras(60), inicio_sintomas: minAtras(330) });
+  await call('recepcao', 'POST', `/api/v1/time-critical/${FJ.body?.id}/exam`, {});
+  const fora = await call('recepcao', 'POST', `/api/v1/time-critical/${FJ.body?.id}/treatment`, { tratamento: 'trombolise' });
+  const semMotivo = await call('recepcao', 'POST', `/api/v1/time-critical/${FJ.body?.id}/treatment`, { tratamento: 'nenhum' });
+  const nenhum = await call('recepcao', 'POST', `/api/v1/time-critical/${FJ.body?.id}/treatment`, { tratamento: 'nenhum', motivo: 'Fora da janela terapêutica' });
+  const IM = await call('recepcao', 'POST', '/api/v1/time-critical', { paciente_id: I.id, tipo: 'iam_supra', chegada: minAtras(120) });
+  const ECG = await call('recepcao', 'POST', `/api/v1/time-critical/${IM.body?.id}/exam`, { em: minAtras(115) });
+  const ANG = await call('recepcao', 'POST', `/api/v1/time-critical/${IM.body?.id}/treatment`, { tratamento: 'angioplastia' });
+  const futuroC = await call('recepcao', 'POST', '/api/v1/time-critical', { paciente_id: I.id, tipo: 'iam_supra', chegada: new Date(Date.now() + 3600000).toISOString() });
+  const PT = await call('recepcao', 'GET', '/api/v1/time-critical');
+  check('AVC com 5,5 h → FORA_DA_JANELA; sem reperfusão exige o motivo; IAM: porta-ECG 5 min na meta, porta-balão 120 min fora da meta (90); chegada futura → 400; indicadores no painel',
+    cod(fora) === 'FORA_DA_JANELA' && cod(semMotivo) === 'MOTIVO_OBRIGATORIO' && nenhum.body?.tratamento === 'nenhum' && ECG.body?.minutos === 5 && ECG.body?.na_meta === true
+    && ANG.body?.minutos === 120 && ANG.body?.meta === 90 && ANG.body?.na_meta === false && futuroC.status === 400
+    && PT.body?.indicadores?.avc?.casos >= 2 && PT.body?.itens?.find((i: any) => i.id === IM.body?.id)?.tratamento_na_meta === false, { fora: fora.body, ind: PT.body?.indicadores });
+  const travaT = await tentarAlterar([`UPDATE time_critical_cases SET treatment_at = door_at WHERE id = '${AV.body?.id}'`,
+    `INSERT INTO time_critical_cases (tenant_id, patient_id, kind, door_at, created_by, treatment, treated_by) VALUES ('${T1}', '${A.id}', 'avc', now(), 'x', 'nenhum', 'x')`]);
+  check('o banco trava os tempos e exige o motivo sem reperfusão', /completado/.test(travaT[0]) && /check/i.test(travaT[1]), travaT);
+
+  // ---------------------------------------------------------------- morte encefálica (ADR-332)
+  section('98zzzzzzzzzzzzj. Morte encefálica: pré-requisitos, dois exames por médicos diferentes com o intervalo, conclusão e a notificação à central');
+  const M = await pac(6938);
+  const PRE = { lesao_conhecida: true, sem_confusores: true, temperatura: true, saturacao: true, pressao: true, observacao_6h: true };
+  const faltaPre = await call('recepcao', 'POST', '/api/v1/brain-death', { paciente_id: M.id, causa: 'TCE grave', pre_requisitos: { ...PRE, temperatura: false } });
+  const nasc = (d: number) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+  const RN = await call('recepcao', 'POST', '/api/v1/brain-death', { paciente_id: (await pac(6939, nasc(3))).id, causa: 'Asfixia perinatal', pre_requisitos: PRE });
+  const LAC = await call('recepcao', 'POST', '/api/v1/brain-death', { paciente_id: (await pac(6940, nasc(180))).id, causa: 'Afogamento', pre_requisitos: PRE });
+  const ME = await call('recepcao', 'POST', '/api/v1/brain-death', { paciente_id: M.id, causa: 'TCE grave', pre_requisitos: PRE });
+  const ME2 = await call('recepcao', 'POST', '/api/v1/brain-death', { paciente_id: M.id, causa: 'TCE grave', pre_requisitos: PRE });
+  check('falta de pré-requisito → 422 com a lista; recém-nascido de 3 dias → 422; lactente de 6 meses: intervalo 12 h; adulto: 1 h; o segundo protocolo aberto → 409',
+    cod(faltaPre) === 'PRE_REQUISITOS' && faltaPre.body?.erro?.detalhes?.faltam?.length === 1 && cod(RN) === 'IDADE_MINIMA' && LAC.body?.intervalo_minimo_h === 12
+    && ME.body?.intervalo_minimo_h === 1 && cod(ME2) === 'PROTOCOLO_ABERTO', { lac: LAC.body, me: ME.body });
+  const et = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/brain-death/${id}/steps`, b);
+  const E1 = await et(ME.body?.id, { etapa: 'exame_1', examinador: 'Dra. Neuro A' });
+  const cedo = await et(ME.body?.id, { etapa: 'exame_2', examinador: 'Dr. Intensivista B' });
+  const conclCedo = await et(ME.body?.id, { etapa: 'conclusao' });
+  const notCedo = await et(ME.body?.id, { etapa: 'notificacao_central' });
+  check('1º exame registrado; o 2º antes de 1 h → INTERVALO_MINIMO; conclusão sem as etapas → 422 com as faltantes; notificação antes da conclusão → 422',
+    E1.status === 201 && cod(cedo) === 'INTERVALO_MINIMO' && cod(conclCedo) === 'ETAPAS_PENDENTES' && conclCedo.body?.erro?.detalhes?.faltam?.length === 3 && cod(notCedo) === 'ETAPAS_PENDENTES', conclCedo.body);
+  // protocolo aberto há 3 h (o intervalo real não cabe no teste)
+  const M2 = await pac(6941);
+  const [pr] = await q1(`INSERT INTO brain_death_protocols (tenant_id, patient_id, cause, min_interval_hours, opened_by, opened_at) VALUES ($1,$2,'Hemorragia subaracnoidea',1,'e2e', now() - interval '3 hours') RETURNING id`, [T1, M2.id]);
+  const e1 = await et(pr.id, { etapa: 'exame_1', examinador: 'Dra. Neuro A', em: minAtras(150) });
+  const mesmo = await et(pr.id, { etapa: 'exame_2', examinador: 'dra. neuro a' });
+  const e2 = await et(pr.id, { etapa: 'exame_2', examinador: 'Dr. Intensivista B' });
+  const ap = await et(pr.id, { etapa: 'apneia' });
+  const semExame = await et(pr.id, { etapa: 'complementar' });
+  const cp = await et(pr.id, { etapa: 'complementar', detalhe: 'Doppler transcraniano sem fluxo' });
+  const PB0 = await call('recepcao', 'GET', '/api/v1/brain-death');
+  const CO = await et(pr.id, { etapa: 'conclusao' });
+  const CO2 = await et(pr.id, { etapa: 'conclusao' });
+  const PB1 = await call('recepcao', 'GET', '/api/v1/brain-death');
+  const semDoa = await et(pr.id, { etapa: 'entrevista_familiar' });
+  const NC = await et(pr.id, { etapa: 'notificacao_central', detalhe: 'Central estadual, protocolo 123' });
+  const EF = await et(pr.id, { etapa: 'entrevista_familiar', doacao_autorizada: true });
+  const interr = await et(pr.id, { etapa: 'interrupcao', detalhe: 'Teste' });
+  const PB2 = await call('recepcao', 'GET', '/api/v1/brain-death');
+  const bit = (r: any) => r.body?.itens?.find((i: any) => i.id === pr.id);
+  check('mesmo examinador → 422; 2º exame, apneia e complementar (com o exame); próxima = conclusão; conclusão com alerta, uma vez; confirmado sem notificar; entrevista exige a decisão; notificação e doação autorizada; não interrompe depois',
+    e1.status === 201 && cod(mesmo) === 'EXAMINADOR_DIFERENTE' && e2.status === 201 && ap.status === 201 && semExame.status === 400 && cp.status === 201 && bit(PB0)?.proxima === 'conclusao'
+    && /central de transplantes/.test(CO.body?.alerta) && cod(CO2) === 'ETAPA_REGISTRADA' && bit(PB1)?.situacao === 'confirmado' && bit(PB1)?.sem_notificacao === true && semDoa.status === 400
+    && NC.status === 201 && EF.body?.detalhe === 'doação autorizada' && cod(interr) === 'PROTOCOLO_CONCLUIDO' && bit(PB2)?.sem_notificacao === false && bit(PB2)?.proxima === null, bit(PB2));
+  const INT = await et(LAC.body?.id, { etapa: 'interrupcao', detalhe: 'Reflexo de tosse presente' });
+  const posInt = await et(LAC.body?.id, { etapa: 'exame_1', examinador: 'Dr. X' });
+  check('interrupção encerra o protocolo; nenhuma etapa depois (422)', INT.status === 201 && cod(posInt) === 'PROTOCOLO_INTERROMPIDO', posInt.body);
+  const travaM = await tentarAlterar([`UPDATE brain_death_steps SET examiner = 'Outro' WHERE id = '${e1.body?.id}'`, `UPDATE brain_death_protocols SET min_interval_hours = 24 WHERE id = '${pr.id}'`,
+    `INSERT INTO brain_death_steps (tenant_id, protocol_id, step, done_at, recorded_by) VALUES ('${T1}', '${LAC.body?.id}', 'exame_2', now(), 'x')`]);
+  check('o banco trava as etapas e o protocolo e exige o examinador', /não muda/.test(travaM[0]) && /não muda/.test(travaM[1]) && /check/i.test(travaM[2]), travaM);
+
+  // ---------------------------------------------------------------- notificação compulsória (ADR-333)
+  section('98zzzzzzzzzzzzk. Notificação compulsória: prazo imediato ou semanal, número do SINAN e o atraso');
+  const S = await pac(6942);
+  const sus = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/compulsory-notifications', { paciente_id: S.id, ...b });
+  const NI = await sus({ agravo: 'meningite', suspeita_em: minAtras(60 * 30) });
+  const NS = await sus({ agravo: 'dengue' });
+  const inval = await sus({ agravo: 'gripe_comum' });
+  const fut = await sus({ agravo: 'dengue', suspeita_em: new Date(Date.now() + 3600000).toISOString() });
+  const PC0 = await call('recepcao', 'GET', '/api/v1/compulsory-notifications');
+  const cit = (r: any, id: string) => r.body?.itens?.find((i: any) => i.id === id);
+  const h = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 3600000);
+  check('meningite: imediata, prazo de 24 h, atrasada; dengue: semanal, 7 dias; agravo fora da lista → 400; suspeita futura → 400',
+    NI.body?.imediata === true && h(NI.body?.suspeita_em, NI.body?.prazo) === 24 && NS.body?.imediata === false && h(NS.body?.suspeita_em ?? new Date().toISOString(), NS.body?.prazo) >= 167
+    && inval.status === 400 && fut.status === 400 && cit(PC0, NI.body?.id)?.atrasada === true && cit(PC0, NS.body?.id)?.atrasada === false && PC0.body?.resumo?.atrasadas >= 1, { ni: NI.body, ns: NS.body });
+  const NOT = await call('recepcao', 'POST', `/api/v1/compulsory-notifications/${NI.body?.id}/notify`, { numero_sinan: '1234567' });
+  const NOT2 = await call('recepcao', 'POST', `/api/v1/compulsory-notifications/${NI.body?.id}/notify`, { numero_sinan: '7654321' });
+  const NOT3 = await call('recepcao', 'POST', `/api/v1/compulsory-notifications/${NS.body?.id}/notify`, { numero_sinan: '2222222' });
+  const PC1 = await call('recepcao', 'GET', '/api/v1/compulsory-notifications');
+  check('notificada fora do prazo; uma vez (409); a semanal no prazo; o painel conta por agravo',
+    NOT.body?.fora_do_prazo === true && cod(NOT2) === 'JA_NOTIFICADA' && NOT3.body?.fora_do_prazo === false && cit(PC1, NI.body?.id)?.fora_do_prazo === true
+    && PC1.body?.por_agravo?.Meningite >= 1, cit(PC1, NI.body?.id));
+  const travaC = await tentarAlterar([`UPDATE compulsory_notifications SET sinan_number = '999' WHERE id = '${NI.body?.id}'`,
+    `INSERT INTO compulsory_notifications (tenant_id, patient_id, disease, immediate, suspected_at, due_at, created_by) VALUES ('${T1}', '${S.id}', 'sarampo', true, now(), now() + interval '7 days', 'x')`]);
+  check('o banco trava a notificação e confere o prazo', /completado/.test(travaC[0]) && /check/i.test(travaC[1]), travaC);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('blood_culture','ventilation','vap_bundle_check','parenteral_order','parenteral_glucose',
+    'time_critical_case','brain_death_protocol','brain_death_step','compulsory_notification')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['blood_cultures', 'ventilations', 'vap_bundle_checks', 'parenteral_orders', 'parenteral_glucose', 'time_critical_cases', 'brain_death_protocols',
+    'brain_death_steps', 'compulsory_notifications']);
+  check('auditoria (hemocultura, ventilação, parenteral, porta-agulha, morte encefálica, notificação) e isolamento (RLS)', ['blood_culture:coleta', 'blood_culture:resultado_positivo',
+    'blood_culture:resultado_contaminante', 'ventilation:inicio', 'ventilation:fim', 'vap_bundle_check:bundle_conforme', 'vap_bundle_check:bundle_nao_conforme', 'parenteral_order:prescricao',
+    'parenteral_order:validacao', 'parenteral_glucose:glicemia_alterada', 'time_critical_case:abertura', 'time_critical_case:exame', 'time_critical_case:trombolise',
+    'time_critical_case:angioplastia', 'time_critical_case:sem_reperfusao', 'brain_death_protocol:abertura', 'brain_death_step:exame_1', 'brain_death_step:conclusao',
+    'brain_death_step:notificacao_central', 'brain_death_step:interrupcao', 'compulsory_notification:suspeita', 'compulsory_notification:notificacao_fora_do_prazo',
+    'compulsory_notification:notificacao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
