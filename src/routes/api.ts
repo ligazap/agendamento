@@ -112,6 +112,7 @@ import * as acs from '../services/acesso.js';
 import * as prf from '../services/preferencias.js';
 import * as pec from '../services/pedidosEncaixe.js';
 import * as rwz from '../services/respostasWhatsapp.js';
+import * as meuDia from '../services/meuDia.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3289,6 +3290,10 @@ api.get('/fit-in-requests/:id', allow(...STAFF), h(async (req, res) => {
 api.post('/fit-in-requests', allow('api_bot_whatsapp', 'recepcao', 'admin'), h(async (req, res) => {
   const b = pec.pedidoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => pec.criar(db, req.ctx, b)));
+}));
+// Meu dia: pendências do perfil na tela inicial (ADR-349)
+api.get('/meu-dia', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => meuDia.painel(db, req.ctx)));
 }));
 // Respostas do WhatsApp aos convites (ADR-348)
 api.get('/whatsapp-replies', allow(...STAFF), h(async (req, res) => {

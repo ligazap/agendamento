@@ -532,6 +532,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Campo Operações com lerConfiguracao colado no LigaZap (22/12/2026)
 - [x] Fase LigaZap, etapa 2: respostas aos convites (aba Respostas do WhatsApp, migration 229) → ADR-348
 - [x] Migration 229 aplicada em produção (22/12/2026)
+- [x] Fase de melhorias e visual, entrega 1: padrão das telas, Meu dia, favoritos e recentes, tema escuro → ADR-349
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

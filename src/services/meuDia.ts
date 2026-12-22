@@ -1,0 +1,73 @@
+/**
+ * Meu dia (ADR-349): ao entrar, cada perfil vê as pendências que são dele, com atalho para a tela.
+ *  - Só contagens (nada de nome de paciente); o RLS limita ao hospital da sessão.
+ *  - Cada indicador diz o tom: "alerta" quando há algo vencido ou fora do prazo, "atencao" quando há fila, "ok" quando zerado.
+ */
+import type { Db } from '../db.js';
+import type { Ctx, Role } from '../middleware/auth.js';
+
+type Indicador = {
+  id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
+  sql: string; descricao: (n: number, extra: number) => string; alerta?: boolean;
+};
+
+// $1 = fuso do hospital. Cada consulta devolve (n, extra): extra é o "vencido" que torna o cartão um alerta.
+const INDICADORES: Indicador[] = [
+  { id: 'agenda_hoje', titulo: 'Agenda de hoje', aba: 'agenda', perfis: ['recepcao', 'admin'], icone: 'agenda',
+    sql: `SELECT count(*) FILTER (WHERE status::text IN ('agendado','confirmado','em_atendimento'))::int AS n,
+                 count(*) FILTER (WHERE status::text = 'agendado')::int AS extra
+            FROM appointments WHERE (start_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date`,
+    descricao: (n, e) => (n ? `${n} atendimento(s) hoje${e ? `, ${e} sem confirmação` : ''}` : 'Nenhum atendimento hoje') },
+  { id: 'respostas_whatsapp', titulo: 'Respostas do WhatsApp', aba: 'respostaszap', perfis: ['recepcao', 'admin'], icone: 'conversa', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE received_at < now() - interval '24 hours')::int AS extra
+            FROM whatsapp_replies WHERE status = 'pendente'`,
+    descricao: (n, e) => (n ? `${n} resposta(s) a tratar${e ? `, ${e} há mais de 24 h` : ''}` : 'Nenhuma resposta pendente') },
+  { id: 'encaixes', titulo: 'Pedidos de encaixe', aba: 'pedidosencaixe', perfis: ['recepcao', 'admin'], icone: 'relogio', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE desired_date < (now() AT TIME ZONE $1)::date)::int AS extra
+            FROM fit_in_requests WHERE status = 'pendente'`,
+    descricao: (n, e) => (n ? `${n} aguardando decisão${e ? `, ${e} com a data passada` : ''}` : 'Nenhum pedido aguardando') },
+  { id: 'valor_critico', titulo: 'Valores críticos', aba: 'valorcritico', perfis: ['recepcao', 'admin'], icone: 'alerta', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE due_at < now())::int AS extra
+            FROM critical_result_followups WHERE status = 'pendente'`,
+    descricao: (n, e) => (n ? `${n} consulta(s) a marcar${e ? `, ${e} fora do prazo` : ''}` : 'Nenhuma consulta pendente') },
+  { id: 'faltas', titulo: 'Faltas recentes', aba: 'faltosos', perfis: ['recepcao', 'admin'], icone: 'pessoa',
+    sql: `SELECT count(*)::int AS n, 0 AS extra FROM appointments
+           WHERE status::text = 'faltou' AND start_at > now() - interval '7 days'`,
+    descricao: (n) => (n ? `${n} falta(s) nos últimos 7 dias` : 'Nenhuma falta nos últimos 7 dias') },
+  { id: 'lista_espera', titulo: 'Lista de espera', aba: 'fila', perfis: ['recepcao', 'admin'], icone: 'fila',
+    sql: `SELECT count(*)::int AS n, 0 AS extra FROM waitlist WHERE status::text = 'aguardando'`,
+    descricao: (n) => (n ? `${n} paciente(s) aguardando vaga` : 'Ninguém aguardando') },
+  { id: 'estoque', titulo: 'Estoque abaixo do mínimo', aba: 'estoque', perfis: ['farmacia', 'admin'], icone: 'caixa', alerta: true,
+    sql: `SELECT count(*) FILTER (WHERE quantity_on_hand < min_stock)::int AS n,
+                 count(*) FILTER (WHERE quantity_on_hand = 0 AND min_stock > 0)::int AS extra
+            FROM inventory_items WHERE active`,
+    descricao: (n, e) => (n ? `${n} item(ns) abaixo do mínimo${e ? `, ${e} zerado(s)` : ''}` : 'Estoque acima do mínimo') },
+  { id: 'glosas', titulo: 'Glosas em aberto', aba: 'glosas', perfis: ['faturamento', 'admin'], icone: 'documento', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE appeal_deadline <= (now() AT TIME ZONE $1)::date + 5)::int AS extra
+            FROM claim_denials WHERE status = 'aberta'`,
+    descricao: (n, e) => (n ? `${n} glosa(s) em aberto${e ? `, ${e} com recurso vencendo em até 5 dias` : ''}` : 'Nenhuma glosa em aberto') },
+  { id: 'contas_pagar', titulo: 'Contas a pagar', aba: 'contas', perfis: ['faturamento', 'admin'], icone: 'moeda', alerta: true,
+    sql: `SELECT count(*) FILTER (WHERE due_date <= (now() AT TIME ZONE $1)::date + 3)::int AS n,
+                 count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $1)::date)::int AS extra
+            FROM payables WHERE status = 'aberto'`,
+    descricao: (n, e) => (n ? `${n} vencendo em até 3 dias${e ? `, ${e} vencida(s)` : ''}` : 'Nada vencendo nos próximos dias') },
+];
+
+export async function painel(db: Db, ctx: Ctx) {
+  const meus = INDICADORES.filter((i) => i.perfis.includes(ctx.role));
+  const indicadores = [];
+  for (const i of meus) {
+    const { rows: [r] } = await db.query(i.sql, i.sql.includes('$1') ? [ctx.timezone] : []);
+    const n = Number(r?.n ?? 0); const extra = Number(r?.extra ?? 0);
+    const tom = n === 0 ? 'ok' : i.alerta && extra > 0 ? 'alerta' : 'atencao';
+    indicadores.push({ id: i.id, titulo: i.titulo, aba: i.aba, icone: i.icone, total: n, destaque: extra, tom, descricao: i.descricao(n, extra) });
+  }
+  const hora = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hourCycle: 'h23', timeZone: ctx.timezone }).format(new Date()));
+  const saudacao = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+  return {
+    saudacao, nome: ctx.actorName, hospital: ctx.tenantName,
+    data: new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ctx.timezone }).format(new Date()),
+    alertas: indicadores.filter((i) => i.tom === 'alerta').length,
+    indicadores,
+  };
+}

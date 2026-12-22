@@ -8298,6 +8298,7 @@ async function main() {
     await secaoConversaWhatsapp(q1);
     await secaoLimitesClinicos(q1);
     await secaoRespostasWhatsapp(q1);
+    await secaoMeuDia(q1);
   }
 
 
@@ -17595,6 +17596,28 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzz. Meu dia: pendências de cada perfil na tela inicial (ADR-349)');
+  const md = (k: Parameters<typeof call>[0]) => call(k, 'GET', '/api/v1/meu-dia');
+  const ids = (r: any) => (r.body?.indicadores ?? []).map((i: any) => i.id);
+  const [R0, F, FT, A, B] = [await md('recepcao'), await md('farmacia'), await md('faturamento'), await md('admin'), await md('bot')];
+  const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
+  check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
+    R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
+    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 9 && B.status === 403
+    && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
+    && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
+
+  const antes = ind(R0, 'respostas_whatsapp')?.total ?? 0;
+  const novo = await call('bot', 'POST', '/api/v1/ligazap/conversa', { tipo: 'resposta', telefone: '+5584911114444', assunto: 'reativacao', texto: 'Quero voltar' });
+  await q1(`UPDATE whatsapp_replies SET received_at = now() - interval '30 hours' WHERE phone = '+5584911114444'`);
+  const R1 = await md('recepcao');
+  const rw = ind(R1, 'respostas_whatsapp');
+  check('contagem e tom: a resposta nova soma; há mais de 24 h vira alerta e o painel conta os alertas; sem nome de paciente',
+    novo.body?.resultado === 'registrada' && rw?.total === antes + 1 && rw?.destaque >= 1 && rw?.tom === 'alerta' && R1.body?.alertas >= 1
+    && /há mais de 24 h/.test(rw?.descricao) && !JSON.stringify(R1.body).includes('Quero voltar'), rw);
 }
 
 async function secaoRespostasWhatsapp(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

@@ -508,6 +508,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Pedidos da conversa do WhatsApp:** link do portal, código de indicação e resposta à falta pelo LigaZap. Ver ADR-345.
 - **Integração com o LigaZap sem passos manuais:** o LigaZap lê a configuração do conector sozinho. Ver ADR-346.
 - **Limites clínicos numa aba só:** os limites das regras da agenda com o valor em vigor, alteração com histórico e auditoria. Ver ADR-347.
+- **Padrão visual, Meu dia, favoritos e tema escuro:** cabeçalho em todas as telas, pendências do perfil na tela inicial, telas favoritas e recentes no menu e tema escuro. Ver ADR-349.
 - **Respostas do WhatsApp aos convites:** a resposta ao rastreamento, reativação, mutirão, valor crítico, encaixe recusado e laudo fica registrada para a equipe resolver. Ver ADR-348.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.

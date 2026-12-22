@@ -1,6 +1,8 @@
 // LigaSystem — Web UI (Recepção · Farmácia · Faturamento · Admin). Vanilla JS, consome /api/v1.
 import { initHub } from './hub.js';
 import { montarMenu } from './menu.js';
+import { aplicarTema, iniciarTelas } from './telas.js';
+aplicarTema();   // antes do login, sem piscar o tema errado (ADR-349)
 const $ = (s) => document.querySelector(s);
 montarMenu($('#tabs'), $('.topbar'));   // menu lateral por área (public/menu.js)
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -219,7 +221,7 @@ async function boot() {
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? ''}"]`);
   if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
-  if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); hubPronto = true; }
+  if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara }); hubPronto = true; }
 }
 
 // Campos das telas (filtros e formulários com id): guardados ao digitar, devolvidos ao recarregar a página.

@@ -19,6 +19,19 @@ export const ICONES = {
   chave: 'M7 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M11 12h10 M18 12v3 M21 12v2',
   sair: 'M9 4H5v16h4 M14 8l4 4-4 4 M18 12H9',
   cruz: 'M12 6v12 M6 12h12',
+  // Meu dia, favoritos e tema (ADR-349)
+  conversa: 'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',
+  relogio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2',
+  alerta: 'M12 3l10 18H2z M12 10v5 M12 18v.01',
+  pessoa: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4 21c1-4 4.5-6 8-6s7 2 8 6',
+  fila: 'M5 6h14 M5 12h14 M5 18h9 M18 16l2 2-2 2',
+  documento: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5',
+  moeda: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M9 15c.6.9 1.6 1.4 3 1.4 1.8 0 3-.8 3-2.1s-1.3-1.8-3-2.2-3-.9-3-2.2 1.2-2.1 3-2.1c1.3 0 2.3.5 2.8 1.3 M12 5.5v1.6 M12 16.4V18',
+  estrela: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.7l6.2-.9z',
+  lua: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+  sol: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',
+  historico: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4l3 2',
+  pulso: 'M3 12h4l2-6 4 12 2-6h6',
 };
 
 /** SVG decorativo (aria-hidden): o texto ao lado é que dá o nome. Cor = currentColor. */
