@@ -239,6 +239,10 @@
           <button data-tab="doseadm">Dose administrada</button>
           <button data-tab="dosepediatrica">Dose pediátrica</button>
           <button data-tab="treinamentorp">Treinamento em radioproteção</button>
+          <button data-tab="lutecio">Terapia com Lu-177</button>
+          <button data-tab="altarad">Alta radiológica</button>
+          <button data-tab="simulado">Simulado de emergência</button>
+          <button data-tab="cnen">Autorizações CNEN</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -4001,6 +4005,46 @@
         <p class="muted small">Treinamento anual da equipe exposta: vale 365 dias; a vencer nos últimos 30.</p>
         <div id="wzResumo" class="ld-resumo"></div>
         <div id="wzList"></div>
+      </section>
+      <section id="tab-lutecio" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vbRefresh">Atualizar</button>
+          <button id="vbNovo">Registrar ciclo</button>
+        </div>
+        <p class="muted small">PSMA: 6 ciclos a cada 6 semanas, filtração ≥ 30. DOTATATE: 4 ciclos a cada 8 semanas, filtração ≥ 40. Plaquetas ≥ 75 mil, neutrófilos ≥ 1.500, Hb ≥ 8 nos 14 dias antes.</p>
+        <div id="vbResumo" class="ld-resumo"></div>
+        <div id="vbList"></div>
+      </section>
+      <section id="tab-altarad" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vgRefresh">Atualizar</button>
+          <button id="vgMedir">Medir a 1 m</button>
+          <button id="vgLimite">Definir limite</button>
+        </div>
+        <p class="muted small">Alta liberada com a taxa a 1 m até o limite do serviço e as orientações entregues.</p>
+        <div id="vgLimites" class="muted small"></div>
+        <div id="vgResumo" class="ld-resumo"></div>
+        <div id="vgAguard"></div>
+        <div id="vgList"></div>
+      </section>
+      <section id="tab-simulado" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vjRefresh">Atualizar</button>
+          <button id="vjNovo">Registrar simulado</button>
+        </div>
+        <p class="muted small">Plano de emergência radiológica: um simulado a cada 365 dias, com as ações corretivas e o prazo.</p>
+        <div id="vjResumo" class="ld-resumo"></div>
+        <div id="vjList"></div>
+      </section>
+      <section id="tab-cnen" class="tab" hidden>
+        <div class="toolbar">
+          <button id="vkRefresh">Atualizar</button>
+          <button id="vkNovo">Novo documento</button>
+        </div>
+        <p class="muted small">Autorização de operação, supervisor de proteção radiológica, registro e licença sanitária: a vencer em 90 dias.</p>
+        <div id="vkResumo" class="ld-resumo"></div>
+        <div id="vkFalta"></div>
+        <div id="vkList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
