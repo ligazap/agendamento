@@ -240,6 +240,10 @@ import * as acr from '../services/angioCoronaria.js';
 import * as arm from '../services/acompanhanteRm.js';
 import * as gtc from '../services/geradorTecnecio.js';
 import * as atv from '../services/ativimetro.js';
+import * as ctm from '../services/contaminacao.js';
+import * as lvr from '../services/levantamentoRadiometrico.js';
+import * as fsl from '../services/fontesSeladas.js';
+import * as tgs from '../services/trabalhadoraGestante.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -5861,6 +5865,75 @@ api.post('/dose-calibrators/:id/tests', allow('farmacia', 'admin'), h(async (req
   const id = uuidParam(req);
   const b = atv.testeSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => atv.testar(db, req.ctx, id, b)));
+}));
+
+// ── Contaminação radioativa (ADR-300) ──
+api.get('/radiation-spills', allow(...STAFF), h(async (req, res) => {
+  const q = ctm.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => ctm.painel(db, q)));
+}));
+api.post('/radiation-spills', allow(...STAFF), h(async (req, res) => {
+  const b = ctm.ocorrenciaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ctm.registrar(db, req.ctx, b)));
+}));
+api.post('/radiation-spills/:id/wipe-tests', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ctm.esfregacoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => ctm.esfregaco(db, req.ctx, id, b)));
+}));
+
+// ── Levantamento radiométrico (ADR-301) ──
+api.get('/survey-points', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => lvr.painel(db, req.ctx)));
+}));
+api.post('/survey-points', allow('admin'), h(async (req, res) => {
+  const b = lvr.pontoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lvr.criarPonto(db, req.ctx, b)));
+}));
+api.post('/survey-points/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lvr.desativarPonto(db, req.ctx, id)));
+}));
+api.post('/survey-points/:id/measurements', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lvr.medicaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lvr.medir(db, req.ctx, id, b)));
+}));
+
+// ── Fontes seladas (ADR-302) ──
+api.get('/sealed-sources', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => fsl.painel(db, req.ctx)));
+}));
+api.post('/sealed-sources', allow('admin'), h(async (req, res) => {
+  const b = fsl.fonteSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => fsl.criar(db, req.ctx, b)));
+}));
+api.post('/sealed-sources/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => fsl.desativar(db, req.ctx, id)));
+}));
+api.post('/sealed-sources/:id/leak-tests', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fsl.fugaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => fsl.testarFuga(db, req.ctx, id, b)));
+}));
+
+// ── Trabalhadora gestante (ADR-303): dado sensível, só admin ──
+api.get('/pregnant-workers', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => tgs.painel(db, req.ctx)));
+}));
+api.post('/pregnant-workers', allow('admin'), h(async (req, res) => {
+  const b = tgs.declaracaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tgs.declarar(db, req.ctx, b)));
+}));
+api.post('/pregnant-workers/:id/close', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => tgs.encerrar(db, req.ctx, id)));
+}));
+api.post('/pregnant-workers/:id/doses', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = tgs.leituraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => tgs.registrarLeitura(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)

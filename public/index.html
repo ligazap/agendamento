@@ -227,6 +227,10 @@
           <button data-tab="rejeito">Rejeito radioativo</button>
           <button data-tab="geradortc">Gerador de tecnécio</button>
           <button data-tab="ativimetro">QC do ativímetro</button>
+          <button data-tab="contaminacao">Contaminação radioativa</button>
+          <button data-tab="levantamento">Levantamento radiométrico</button>
+          <button data-tab="fontesseladas">Fontes seladas</button>
+          <button data-tab="gestante">Trabalhadora gestante</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -3869,6 +3873,44 @@
         <p class="muted small">Testes do calibrador de dose: constância diária, linearidade trimestral, exatidão semestral e geometria anual.</p>
         <div id="whResumo" class="ld-resumo"></div>
         <div id="whList"></div>
+      </section>
+      <section id="tab-contaminacao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wkDias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+          <button id="wkRefresh">Atualizar</button>
+          <button id="wkNova">Registrar ocorrência</button>
+        </div>
+        <p class="muted small">Derramamento ou contaminação: a área fica interditada até o teste de esfregaço ficar em até 3 Bq/cm².</p>
+        <div id="wkResumo" class="ld-resumo"></div>
+        <div id="wkList"></div>
+      </section>
+      <section id="tab-levantamento" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wmRefresh">Atualizar</button>
+          <button id="wmNovo">Novo ponto</button>
+        </div>
+        <p class="muted small">Taxa de dose por ponto: controlada até 10, supervisionada até 3 e livre até 0,5 µSv/h. Acima do limite exige a conduta.</p>
+        <div id="wmResumo" class="ld-resumo"></div>
+        <div id="wmList"></div>
+      </section>
+      <section id="tab-fontesseladas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wnRefresh">Atualizar</button>
+          <button id="wnNova">Nova fonte</button>
+        </div>
+        <p class="muted small">Fontes de calibração com a atividade atual pelo decaimento e o teste de fuga semestral (até 185 Bq). Reprovada sai de uso.</p>
+        <div id="wnResumo" class="ld-resumo"></div>
+        <div id="wnList"></div>
+        <div id="wnRet"></div>
+      </section>
+      <section id="tab-gestante" class="tab" hidden>
+        <div class="toolbar">
+          <button id="woRefresh">Atualizar</button>
+          <button id="woNova">Declarar gestação</button>
+        </div>
+        <p class="muted small">Trabalhadora exposta gestante: dosímetro abdominal e o limite de 1 mSv ao feto até o parto. Dado sensível: só o admin vê.</p>
+        <div id="woResumo" class="ld-resumo"></div>
+        <div id="woList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">
