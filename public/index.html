@@ -235,6 +235,10 @@
           <button data-tab="geladeira">Temperatura da geladeira</button>
           <button data-tab="maospes">Monitor de mãos e pés</button>
           <button data-tab="aquecedor">Aquecedor de contraste</button>
+          <button data-tab="preparoiodo">Preparo da iodoterapia</button>
+          <button data-tab="doseadm">Dose administrada</button>
+          <button data-tab="dosepediatrica">Dose pediátrica</button>
+          <button data-tab="treinamentorp">Treinamento em radioproteção</button>
           <button data-tab="duplaleitura">Dupla leitura</button>
           <button data-tab="marcapassorm">Marcapasso na RM</button>
           <button data-tab="bariotc">Bário antes da TC</button>
@@ -3957,6 +3961,46 @@
         <p class="muted small">Estufa do contraste entre 35 e 40 °C, leitura diária. Frasco além do prazo só sai para descarte.</p>
         <div id="wuResumo" class="ld-resumo"></div>
         <div id="wuList"></div>
+      </section>
+      <section id="tab-preparoiodo" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wwRefresh">Atualizar</button>
+          <button id="wwNovo">Conferir preparo</button>
+          <button id="wwRegra">Regra</button>
+        </div>
+        <p class="muted small">Dieta pobre em iodo (14 dias), TSH elevado (suspensão de 28 dias com TSH ≥ 30, ou TSH recombinante) e beta-hCG negativo na mulher em idade fértil.</p>
+        <div id="wwRegraInfo" class="muted small"></div>
+        <div id="wwList"></div>
+      </section>
+      <section id="tab-doseadm" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="wxData" />
+          <button id="wxRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Atividade líquida = seringa − resíduo. Desvio acima de 10% da prescrita exige justificativa.</p>
+        <div id="wxResumo" class="ld-resumo"></div>
+        <div id="wxPend"></div>
+        <div id="wxList"></div>
+      </section>
+      <section id="tab-dosepediatrica" class="tab" hidden>
+        <div class="toolbar">
+          <select id="wyAgente"></select>
+          <input type="number" id="wyPeso" placeholder="Peso (kg)" step="any" min="0" />
+          <button id="wyCalc">Calcular</button>
+          <button id="wyNova">Prescrever</button>
+        </div>
+        <p class="muted small">Cartão de dosagem pediátrica da EANM (revisar com o médico nuclear). Acima de 68 kg, dose de adulto.</p>
+        <div id="wyCalcRes" class="ld-resumo"></div>
+        <div id="wyList"></div>
+      </section>
+      <section id="tab-treinamentorp" class="tab" hidden>
+        <div class="toolbar">
+          <button id="wzRefresh">Atualizar</button>
+          <button id="wzNova">Nova pessoa</button>
+        </div>
+        <p class="muted small">Treinamento anual da equipe exposta: vale 365 dias; a vencer nos últimos 30.</p>
+        <div id="wzResumo" class="ld-resumo"></div>
+        <div id="wzList"></div>
       </section>
       <section id="tab-valorcritico" class="tab" hidden>
         <div class="toolbar">

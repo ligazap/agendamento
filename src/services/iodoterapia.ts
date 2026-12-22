@@ -12,6 +12,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import * as preparoIodo from './preparoIodoterapia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const ATIVOS = `('agendado','confirmado','em_atendimento')`;
@@ -38,6 +39,7 @@ const DENTRO = `coalesce((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'proto
 export async function registrar(db: Db, ctx: Ctx, b: z.infer<typeof doseSchema>) {
   const { rows: [p] } = await db.query(`SELECT id FROM patients WHERE id = $1`, [b.paciente_id]);
   if (!p) throw notFound('Paciente');
+  await preparoIodo.exigirNaDose(db, { patientId: b.paciente_id, data: b.data }); // ADR-308
   const { rows: [dup] } = await db.query(
     `SELECT id FROM radioiodine_doses WHERE patient_id = $1 AND active AND $2::date BETWEEN administered_on AND administered_on + isolation_days - 1`, [b.paciente_id, b.data]);
   if (dup) throw new AppError(409, 'DOSE_EXISTENTE', 'O paciente já tem uma dose registrada nesse período de isolamento', { id: dup.id });
