@@ -89,7 +89,7 @@ export async function checar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof che
 
 export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
   const dia = q.data ?? new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
-  const { rows: [jan] } = await db.query(`SELECT ($1::date AT TIME ZONE $2) AS ini, (($1::date + 1) AT TIME ZONE $2) AS fim`, [dia, ctx.timezone]);
+  const { rows: [jan] } = await db.query(`SELECT ($1::date::timestamp AT TIME ZONE $2) AS ini, (($1::date + 1)::timestamp AT TIME ZONE $2) AS fim`, [dia, ctx.timezone]);
   const de = new Date(jan.ini); const ate = new Date(jan.fim);
   const { rows } = await db.query(
     `SELECT o.*, p.name AS paciente FROM med_orders o JOIN patients p ON p.id = o.patient_id

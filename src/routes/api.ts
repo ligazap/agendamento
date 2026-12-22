@@ -2703,7 +2703,7 @@ api.post('/khorana/:id/invalidate', allow('recepcao', 'admin'), h(async (req, re
 
 // ---------------------------------------------------------------- profilaxia com G-CSF (ADR-131)
 api.get('/gcsf', allow(...STAFF), h(async (req, res) => {
-  res.json(await tx(req, (db) => gla.painel(db)));
+  res.json(await tx(req, (db) => gcs.painel(db)));
 }));
 api.get('/gcsf/patient', allow(...STAFF), h(async (req, res) => {
   const q = gcs.pacienteSchema.parse(req.query);
@@ -2719,8 +2719,8 @@ api.put('/gcsf/protocols/:id/risk', allow('farmacia', 'admin'), h(async (req, re
   res.json(await tx(req, (db) => gcs.definirRiscoProtocolo(db, req.ctx, id, b)));
 }));
 api.post('/gcsf', allow('recepcao', 'admin'), h(async (req, res) => {
-  const b = gla.avaliacaoSchema.parse(req.body);
-  res.status(201).json(await tx(req, (db) => gla.avaliar(db, req.ctx, b)));
+  const b = gcs.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => gcs.avaliar(db, req.ctx, b)));
 }));
 api.post('/gcsf/:id/decision', allow('recepcao', 'admin'), h(async (req, res) => {
   const id = uuidParam(req);

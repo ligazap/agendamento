@@ -482,6 +482,12 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Gases medicinais:** inspeção diária da central de oxigênio e o abastecimento. Ver ADR-319.
 - **Grupo gerador:** testes semanais sem carga e mensais com carga. Ver ADR-320.
 - **Potabilidade da água:** limpeza semestral e análise mensal dos reservatórios. Ver ADR-321.
+- **Cirurgia segura:** checklist da OMS em três fases, na ordem e completo. Ver ADR-322.
+- **Balanço hídrico:** entradas e saídas, saldo do período e alertas. Ver ADR-323.
+- **Escala de Glasgow:** avaliação neurológica seriada com alerta de queda e pupilas. Ver ADR-324.
+- **NEWS2:** escore de alerta precoce com o risco, a conduta e a próxima aferição. Ver ADR-325.
+- **Cateter vesical:** bundle diário de prevenção de infecção urinária e a retirada. Ver ADR-326.
+- **Aprazamento da medicação:** horários, checagem, atraso e dupla checagem da alta vigilância. Ver ADR-327.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

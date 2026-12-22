@@ -8291,6 +8291,7 @@ async function main() {
     await secaoLote46(q1);
     await secaoLote47(q1);
     await secaoLote48(q1);
+    await secaoLote49(q1);
   }
 
 
@@ -16876,4 +16877,167 @@ async function secaoLote48(q1: (sql: string, params?: unknown[]) => Promise<any[
     'waste_collection:coleta', 'dialysis_water_test:conforme', 'dialysis_water_test:alerta', 'dialysis_water_test:reprovado', 'medical_gas_inspection:inspecao', 'medical_gas_inspection:inspecao_com_alerta',
     'generator:criacao', 'generator:desativacao', 'generator_test:aprovado', 'generator_test:reprovado', 'water_reservoir:criacao', 'water_reservoir:desativacao', 'reservoir_event:limpeza',
     'reservoir_event:analise', 'reservoir_event:analise_fora_do_padrao'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote49(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote49 ${i}` })).body;
+    return { id: r?.id as string };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const TZ = 'America/Sao_Paulo';
+
+  // ---------------------------------------------------------------- cirurgia segura (ADR-322)
+  section('98zzzzzzzzzzzz. Cirurgia segura: as três fases do checklist da OMS, na ordem e completas');
+  const [cir] = await q1(`SELECT s.id, (a.start_at AT TIME ZONE $2)::date::text AS dia FROM surgeries s JOIN appointments a ON a.id = s.appointment_id
+    WHERE s.tenant_id = $1 AND s.map_status <> 'suspenso' AND NOT EXISTS (SELECT 1 FROM safe_surgery_checks c WHERE c.surgery_id = s.id) ORDER BY a.start_at LIMIT 1`, [T1, TZ]);
+  const P0 = await call('recepcao', 'GET', `/api/v1/safe-surgery?data=${cir?.dia}`);
+  const fases = P0.body?.fases ?? {};
+  const ids = (f: string) => (fases[f]?.itens ?? []).map((i: any) => i.id);
+  const fase = (f: string, itens: string[]) => call('recepcao', 'POST', `/api/v1/surgeries/${cir?.id}/safe-surgery`, { fase: f, itens });
+  const foraOrdem = await fase('time_out', ids('time_out'));
+  const incompleta = await fase('sign_in', ids('sign_in').slice(0, 3));
+  const SI = await fase('sign_in', ids('sign_in'));
+  const repete = await fase('sign_in', ids('sign_in'));
+  const TO = await fase('time_out', ids('time_out'));
+  const P1 = await call('recepcao', 'GET', `/api/v1/safe-surgery?data=${cir?.dia}`);
+  const SO = await fase('sign_out', ids('sign_out'));
+  const P2 = await call('recepcao', 'GET', `/api/v1/safe-surgery?data=${cir?.dia}`);
+  const it = (r: any) => r.body?.itens?.find((i: any) => i.id === cir?.id);
+  check('a cirurgia do mapa aparece; time out antes do sign in → 422; itens faltando → 422 com a lista; sign in, repetido 409; time out; próxima = sign out; completo no fim',
+    !!it(P0) && it(P0).proxima === 'sign_in' && cod(foraOrdem) === 'FASE_ANTERIOR_PENDENTE' && cod(incompleta) === 'ITENS_PENDENTES' && incompleta.body?.erro?.detalhes?.faltam?.length === ids('sign_in').length - 3
+    && SI.status === 201 && cod(repete) === 'FASE_REGISTRADA' && TO.status === 201 && it(P1)?.proxima === 'sign_out' && SO.body?.completo === true && it(P2)?.completo === true && P2.body.resumo.completas >= 1,
+    { p0: it(P0), inc: incompleta.body });
+  const travaQ = await tentarAlterar([`UPDATE safe_surgery_checks SET notes = 'alterado' WHERE id = '${SI.body?.id}'`]);
+  check('o banco trava o checklist', /não muda/.test(travaQ[0]), travaQ);
+
+  // ---------------------------------------------------------------- balanço hídrico (ADR-323)
+  section('98zzzzzzzzzzzza. Balanço hídrico: entradas, saídas, saldo do período e os alertas');
+  const B = await pac(6925);
+  const lan = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/fluid-balance', { paciente_id: B.id, ...b });
+  const L = [await lan({ tipo: 'entrada', categoria: 'venosa', volume_ml: 1000 }), await lan({ tipo: 'entrada', categoria: 'oral', volume_ml: 900 }),
+    await lan({ tipo: 'saida', categoria: 'diurese', volume_ml: 200 })];
+  const trocada = await lan({ tipo: 'entrada', categoria: 'diurese', volume_ml: 100 });
+  const futuroB = await lan({ tipo: 'saida', categoria: 'dreno', volume_ml: 50, medido_em: new Date(Date.now() + 3600000).toISOString() });
+  const antigo = await lan({ tipo: 'saida', categoria: 'dreno', volume_ml: 50, medido_em: new Date(Date.now() - 50 * 3600000).toISOString() });
+  const PB = await call('recepcao', 'GET', `/api/v1/fluid-balance?paciente_id=${B.id}`);
+  const b1 = PB.body?.itens?.[0];
+  check('3 lançamentos; diurese como entrada → 400; horário futuro → 400; mais de 48 h → 422; saldo +1.700 com alerta e os lançamentos do paciente',
+    L.every((x) => x.status === 201) && trocada.status === 400 && futuroB.status === 400 && cod(antigo) === 'LANCAMENTO_ANTIGO' && b1?.entradas === 1900 && b1.saidas === 200 && b1.saldo === 1700
+    && b1.diurese === 200 && b1.alertas.some((a: string) => /saldo positivo/.test(a)) && PB.body.lancamentos.length === 3, b1);
+  const travaB = await tentarAlterar([`UPDATE fluid_balance_entries SET volume_ml = 10 WHERE id = '${L[0].body?.id}'`,
+    `INSERT INTO fluid_balance_entries (tenant_id, patient_id, direction, category, volume_ml, measured_at, recorded_by) VALUES ('${T1}', '${B.id}', 'entrada', 'diurese', 10, now(), 'x')`]);
+  check('o banco trava o lançamento e recusa a categoria trocada', /não muda/.test(travaB[0]) && /check/i.test(travaB[1]), travaB);
+
+  // ---------------------------------------------------------------- Glasgow (ADR-324)
+  section('98zzzzzzzzzzzzb. Escala de Glasgow: total, queda de pontos e pupilas');
+  const G = await pac(6926);
+  const av = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/neuro-assessments', { paciente_id: G.id, ocular: 4, verbal: 5, motora: 6, pupilas: 'isocoricas', fotorreagentes: true, ...b });
+  const G1 = await av({});
+  const G2 = await av({ ocular: 3, verbal: 4, motora: 5 });
+  const G3 = await av({ ocular: 2, verbal: 2, motora: 3, pupilas: 'anisocoricas' });
+  const invalida = await av({ motora: 7 });
+  const PGl = await call('recepcao', 'GET', '/api/v1/neuro-assessments');
+  const g = PGl.body?.itens?.find((i: any) => i.paciente_id === G.id);
+  check('15 sem alerta; 12 (queda de 3) alerta; 7 com anisocoria: via aérea, queda e anisocoria; motora 7 → 400; painel com o último e o anterior',
+    G1.body?.total === 15 && G1.body.alertas.length === 0 && G2.body?.total === 12 && G2.body.alertas.some((a: string) => /queda de 3/.test(a)) && G3.body?.total === 7
+    && G3.body.alertas.length === 3 && G3.body.acionar_medico === true && invalida.status === 400 && g?.total === 7 && g.anterior === 12 && g.alertas.length === 3, { g });
+  const travaGl = await tentarAlterar([`UPDATE neuro_assessments SET eye = 4 WHERE id = '${G3.body?.id}'`,
+    `INSERT INTO neuro_assessments (tenant_id, patient_id, eye, verbal, motor, pupils, pupils_reactive, recorded_by) VALUES ('${T1}', '${G.id}', 5, 5, 6, 'isocoricas', true, 'x')`]);
+  check('o banco trava a avaliação e recusa ocular 5', /não muda/.test(travaGl[0]) && /check/i.test(travaGl[1]), travaGl);
+
+  // ---------------------------------------------------------------- NEWS2 (ADR-325)
+  section('98zzzzzzzzzzzzc. NEWS2: pontos, risco, conduta e a próxima aferição');
+  const N = await pac(6927);
+  const N2 = await pac(6928);
+  const af = (b: Record<string, unknown>, p = N.id) => call('recepcao', 'POST', '/api/v1/news-scores', { paciente_id: p, fr: 16, spo2: 98, oxigenio: false, temperatura: 37, pas: 120, fc: 75, consciencia: 'A', ...b });
+  const n0 = await af({});
+  const n4 = await af({ fr: 22, spo2: 94, temperatura: 38.5 });
+  const nv = await af({ consciencia: 'V' });
+  const n8 = await af({ fr: 26, spo2: 90, oxigenio: true });
+  const min = (r: any) => Math.round((new Date(r.body?.proxima_afericao).getTime() - Date.now()) / 60000);
+  await q1(`INSERT INTO news_scores (tenant_id, patient_id, resp_rate, spo2, on_oxygen, temperature, systolic_bp, heart_rate, consciousness, score, risk, next_due_at, recorded_by, recorded_at)
+    VALUES ($1, $2, 18, 97, false, 36.8, 125, 80, 'A', 1, 'baixo', now() - interval '1 hour', 'e2e', now() - interval '5 hours')`, [T1, N2.id]);
+  const PN = await call('recepcao', 'GET', '/api/v1/news-scores');
+  const pn = (id: string) => PN.body?.itens?.find((i: any) => i.paciente_id === id);
+  check('normal = 0 (12 h); FR 22, SpO2 94 e 38,5 °C = 4 (4 h); só a consciência alterada = baixo-médio (1 h); FR 26, SpO2 90 e O2 = 8, alto (15 min); painel com o alto e a atrasada',
+    n0.body?.escore === 0 && min(n0) >= 715 && n4.body?.escore === 4 && n4.body.risco === 'baixo' && min(n4) >= 235 && min(n4) <= 241 && nv.body?.risco === 'baixo_medio' && min(nv) <= 61
+    && n8.body?.escore === 8 && n8.body.risco === 'alto' && /resposta rápida/.test(n8.body.conduta) && min(n8) <= 16 && pn(N.id)?.risco === 'alto' && pn(N2.id)?.atrasada === true
+    && PN.body?.resumo?.atrasadas >= 1, { n4: n4.body, n8: n8.body });
+  const travaN = await tentarAlterar([`UPDATE news_scores SET score = 0 WHERE id = '${n8.body?.id}'`,
+    `INSERT INTO news_scores (tenant_id, patient_id, resp_rate, spo2, on_oxygen, temperature, systolic_bp, heart_rate, consciousness, score, risk, next_due_at, recorded_by)
+     VALUES ('${T1}', '${N.id}', 16, 98, false, 37, 120, 75, 'A', 2, 'alto', now() + interval '15 minutes', 'x')`]);
+  check('o banco trava o escore e recusa risco alto com escore baixo', /não muda/.test(travaN[0]) && /check/i.test(travaN[1]), travaN);
+
+  // ---------------------------------------------------------------- cateter vesical (ADR-326)
+  section('98zzzzzzzzzzzzd. Cateter vesical: bundle diário, dias de uso e a retirada');
+  const S = await pac(6929);
+  const SV = await call('recepcao', 'POST', '/api/v1/urinary-catheters', { paciente_id: S.id, indicacao: 'retencao_urinaria', data: dia(-7), inserido_por: 'Enf. Plantão L49' });
+  const dupS = await call('recepcao', 'POST', '/api/v1/urinary-catheters', { paciente_id: S.id, indicacao: 'perioperatorio', inserido_por: 'Enf. Plantão L49' });
+  const chk = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/urinary-catheters/${SV.body?.id}/checks`, { ainda_indicada: true, sistema_fechado: true, bolsa_abaixo: true,
+    higiene_meato: true, fixacao: true, ...b });
+  const naoConfSem = await chk({ bolsa_abaixo: false });
+  const C1 = await chk({ bolsa_abaixo: false, observacao: 'Bolsa reposicionada abaixo da bexiga' });
+  const C2 = await chk({ ainda_indicada: false });
+  const PS = await call('recepcao', 'GET', '/api/v1/urinary-catheters');
+  const sv = PS.body?.itens?.find((i: any) => i.id === SV.body?.id);
+  const antesIns = await call('recepcao', 'POST', `/api/v1/urinary-catheters/${SV.body?.id}/remove`, { motivo: 'sem_indicacao', data: dia(-9) });
+  const RT = await call('recepcao', 'POST', `/api/v1/urinary-catheters/${SV.body?.id}/remove`, { motivo: 'sem_indicacao' });
+  const RT2 = await call('recepcao', 'POST', `/api/v1/urinary-catheters/${SV.body?.id}/remove`, { motivo: 'sem_indicacao' });
+  const posRet = await chk({});
+  check('sonda de 7 dias; segunda ativa → 409; item não conforme sem observação → 422; sem indicação avisa a retirada; painel com o alerta de dias e checada hoje; retirada antes da inserção → 400; retira uma vez; depois → 422',
+    SV.status === 201 && cod(dupS) === 'SONDA_ATIVA' && cod(naoConfSem) === 'OBSERVACAO_OBRIGATORIA' && C1.body?.conforme === false && C2.body?.conforme === true && /retire/.test(C2.body.alerta ?? '')
+    && sv?.dias === 7 && sv.checada_hoje === true && sv.alertas.some((a: string) => /7 dias/.test(a)) && PS.body.resumo.conformidade_30d != null && antesIns.status === 400 && RT.body?.ativa === false
+    && cod(RT2) === 'SONDA_RETIRADA' && cod(posRet) === 'SONDA_RETIRADA', { sv });
+  const travaS = await tentarAlterar([`UPDATE urinary_catheters SET removed_on = NULL, removed_by = NULL, removal_reason = NULL WHERE id = '${SV.body?.id}'`,
+    `UPDATE urinary_catheter_checks SET compliant = true, bag_below_bladder = true WHERE id = '${C1.body?.id}'`]);
+  check('o banco trava a retirada e a checagem', /só pode ser retirada/.test(travaS[0]) && /não muda/.test(travaS[1]), travaS);
+
+  // ---------------------------------------------------------------- aprazamento e checagem (ADR-327)
+  section('98zzzzzzzzzzzze. Aprazamento e checagem da medicação: horários, atraso, antecipação e dupla checagem');
+  const M = await pac(6930);
+  const t0 = new Date(Math.floor((Date.now() - 3 * 3600000) / 60000) * 60000);
+  const h = (k: number) => new Date(t0.getTime() + k * 2 * 3600000).toISOString();
+  const presc = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/med-orders', { paciente_id: M.id, medicamento: 'Heparina L49', dose: '5.000 UI', via: 'sc',
+    intervalo_h: 2, primeiro_horario: t0.toISOString(), dias: 1, alta_vigilancia: true, prescrito_por: 'Dr. Prescritor L49', ...b });
+  const O = await presc('farmacia', {});
+  const chec = (b: Record<string, unknown>, id = O.body?.id) => call('recepcao', 'POST', `/api/v1/med-orders/${id}/administrations`, { administrado: true, ...b });
+  const semDupla = await chec({ horario: h(0) });
+  const A0 = await chec({ horario: h(0), segunda_checagem: 'Enf. Segunda L49' });
+  const A0b = await chec({ horario: h(0), segunda_checagem: 'Enf. Segunda L49' });
+  const invalido = await chec({ horario: new Date(t0.getTime() + 30 * 60000).toISOString(), segunda_checagem: 'Enf. Segunda L49' });
+  const antecipado = await chec({ horario: h(3), segunda_checagem: 'Enf. Segunda L49' });
+  const semMotivo = await chec({ horario: h(1), administrado: false });
+  const A1 = await chec({ horario: h(1), administrado: false, motivo: 'Paciente em jejum para procedimento' });
+  const diaT0 = t0.toLocaleDateString('sv-SE', { timeZone: TZ });
+  const PM = await call('recepcao', 'GET', `/api/v1/med-schedule?data=${diaT0}&paciente_id=${M.id}`);
+  const hs = PM.body?.itens?.find((i: any) => i.id === O.body?.id)?.horarios ?? [];
+  const sitH = (k: number) => hs.find((x: any) => x.horario === h(k))?.situacao;
+  check('recepção não prescreve (403); 12 doses; alta vigilância sem dupla → 422; checagem 3 h depois = atrasada; repetida 409; fora do aprazamento 422; 3 h antes 422; não administrado exige motivo; painel do dia',
+    (await presc('recepcao', {})).status === 403 && O.body?.doses_previstas === 12 && cod(semDupla) === 'DUPLA_CHECAGEM' && A0.body?.atrasado === true && cod(A0b) === 'HORARIO_CHECADO'
+    && cod(invalido) === 'HORARIO_INVALIDO' && cod(antecipado) === 'ANTECIPADO' && cod(semMotivo) === 'MOTIVO_OBRIGATORIO' && A1.status === 201 && sitH(0) === 'administrado'
+    && (sitH(1) === undefined || sitH(1) === 'nao_administrado'), { hs: hs.slice(0, 4), A0: A0.body });
+  const O2 = await presc('farmacia', { medicamento: 'Dipirona L49', dose: '1 g', via: 'iv', intervalo_h: 24, alta_vigilancia: false, primeiro_horario: new Date(Math.floor((Date.now() - 2 * 3600000) / 60000) * 60000).toISOString() });
+  const d2 = new Date(Math.floor((Date.now() - 2 * 3600000) / 60000) * 60000);
+  const PM2 = await call('recepcao', 'GET', `/api/v1/med-schedule?data=${d2.toLocaleDateString('sv-SE', { timeZone: TZ })}&paciente_id=${M.id}`);
+  const SU = await call('farmacia', 'POST', `/api/v1/med-orders/${O.body?.id}/suspend`, { motivo: 'Troca para enoxaparina' });
+  const SU2 = await call('farmacia', 'POST', `/api/v1/med-orders/${O.body?.id}/suspend`, { motivo: 'Troca para enoxaparina' });
+  const posSusp = await chec({ horario: h(2), segunda_checagem: 'Enf. Segunda L49' });
+  check('dose de 2 h atrás sem checagem = atrasada; suspensa uma vez (409); suspensa não recebe checagem (422)',
+    PM2.body?.itens?.find((i: any) => i.id === O2.body?.id)?.horarios?.[0]?.situacao === 'atrasado' && SU.body?.ativa === false && cod(SU2) === 'PRESCRICAO_SUSPENSA' && cod(posSusp) === 'PRESCRICAO_SUSPENSA',
+    PM2.body?.itens);
+  const travaM = await tentarAlterar([`UPDATE med_orders SET dose = '10.000 UI' WHERE id = '${O2.body?.id}'`, `UPDATE med_administrations SET given = true WHERE id = '${A1.body?.id}'`,
+    `INSERT INTO med_administrations (tenant_id, order_id, scheduled_at, given, recorded_by) VALUES ('${T1}', '${O2.body?.id}', now(), false, 'x')`]);
+  check('o banco trava a prescrição e a checagem e recusa a não administração sem motivo', /só pode ser desativada/.test(travaM[0]) && /não muda/.test(travaM[1]) && /check/i.test(travaM[2]), travaM);
+  await call('farmacia', 'POST', `/api/v1/med-orders/${O2.body?.id}/suspend`, { motivo: 'Fim do teste' });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('safe_surgery_check','fluid_balance_entry','neuro_assessment','news_score',
+    'urinary_catheter','urinary_catheter_check','med_order','med_administration')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['safe_surgery_checks', 'fluid_balance_entries', 'neuro_assessments', 'news_scores', 'urinary_catheters', 'urinary_catheter_checks', 'med_orders', 'med_administrations']);
+  check('auditoria (cirurgia segura, balanço, Glasgow, NEWS2, sonda, medicação) e isolamento (RLS)', ['safe_surgery_check:sign_in', 'safe_surgery_check:time_out', 'safe_surgery_check:sign_out',
+    'fluid_balance_entry:entrada', 'fluid_balance_entry:saida', 'neuro_assessment:avaliacao', 'neuro_assessment:avaliacao_com_alerta', 'news_score:risco_baixo', 'news_score:risco_alto',
+    'urinary_catheter:insercao', 'urinary_catheter:retirada', 'urinary_catheter_check:bundle_conforme', 'urinary_catheter_check:bundle_nao_conforme', 'med_order:prescricao', 'med_order:suspensao',
+    'med_administration:administrado', 'med_administration:nao_administrado'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
