@@ -4,7 +4,9 @@
  *    telefone da conversa:
  *      portal    — "meus agendamentos", "meus dados", "portal": gera o link pessoal do portal (ADR-090) do titular do número;
  *      indicacao — o paciente informa um código de indicação: atribui o atendimento particular mais recente (ADR-120);
- *      faltoso   — a resposta à mensagem de falta (appointment.no_show) entra na busca ativa (ADR-106) como contato pelo WhatsApp.
+ *      faltoso   — a resposta à mensagem de falta (appointment.no_show) entra na busca ativa (ADR-106) como contato pelo WhatsApp;
+ *      resposta  — a resposta a um convite (rastreamento, reativação, mutirão, valor crítico, encaixe recusado, laudo) fica na
+ *                  aba Respostas do WhatsApp (ADR-348), com o assunto e a referência do convite.
  *  - Nunca falha por regra de negócio: devolve o resultado e a mensagem pronta para o paciente. Erro só para falha técnica
  *    (o conector tenta de novo) e 400 para parâmetros inválidos (o conector não repete).
  *  - Sem dado clínico na mensagem: o portal pede a data de nascimento; a indicação e a falta só confirmam o registro.
@@ -17,17 +19,21 @@ import { findPatients } from './patients.js';
 import * as portal from './portal.js';
 import * as comissoes from './comissoes.js';
 import * as buscaAtiva from './buscaAtiva.js';
+import * as respostas from './respostasWhatsapp.js';
 
 export const INDICACAO_DIAS = 30;
 export const FALTA_DIAS = 30;
 
 export const pedidoSchema = z.object({
-  tipo: z.enum(['portal', 'indicacao', 'faltoso']),
+  tipo: z.enum(['portal', 'indicacao', 'faltoso', 'resposta']),
   telefone: z.string().trim().min(8).max(30),
   cpf: z.string().trim().max(20).nullish().transform((v) => v || undefined),
   codigo: z.string().trim().max(30).nullish().transform((v) => v?.toUpperCase() || undefined),
   texto: z.string().trim().max(1000).nullish().transform((v) => v || undefined),
-}).strict().refine((b) => b.tipo !== 'indicacao' || !!b.codigo, { message: 'Informe o código de indicação', path: ['codigo'] });
+  assunto: respostas.assuntoSchema.optional(),
+  referencia: z.string().trim().max(100).nullish().transform((v) => v || undefined),
+}).strict().refine((b) => b.tipo !== 'indicacao' || !!b.codigo, { message: 'Informe o código de indicação', path: ['codigo'] })
+  .refine((b) => b.tipo !== 'resposta' || (!!b.assunto && !!b.texto), { message: 'Informe o assunto e o texto da resposta', path: ['assunto'] });
 type Pedido = z.infer<typeof pedidoSchema>;
 
 const RECEPCAO = 'A recepção vai falar com você.';
@@ -100,8 +106,16 @@ async function responderFalta(db: Db, ctx: Ctx, b: Pedido) {
   }
 }
 
+async function registrarResposta(db: Db, ctx: Ctx, b: Pedido) {
+  const r = await respostas.registrar(db, ctx, { assunto: b.assunto!, referencia: b.referencia, telefone: b.telefone, texto: b.texto! });
+  return { resultado: r.repetida ? 'complementada' : 'registrada', assunto: b.assunto, paciente_identificado: r.paciente_identificado,
+    mensagem_whatsapp: r.repetida ? null
+      : `Recebemos sua resposta sobre ${respostas.ASSUNTOS[b.assunto!]}. A equipe do hospital continua com você por aqui.` };
+}
+
 export async function pedido(db: Db, ctx: Ctx, b: Pedido, baseUrl: string) {
   const r = b.tipo === 'portal' ? await pedirPortal(db, ctx, b, baseUrl)
-    : b.tipo === 'indicacao' ? await registrarIndicacao(db, ctx, b) : await responderFalta(db, ctx, b);
+    : b.tipo === 'indicacao' ? await registrarIndicacao(db, ctx, b)
+      : b.tipo === 'resposta' ? await registrarResposta(db, ctx, b) : await responderFalta(db, ctx, b);
   return { tipo: b.tipo, ...r };
 }

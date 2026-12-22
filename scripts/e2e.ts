@@ -8297,6 +8297,7 @@ async function main() {
     await secaoLote52(q1);
     await secaoConversaWhatsapp(q1);
     await secaoLimitesClinicos(q1);
+    await secaoRespostasWhatsapp(q1);
   }
 
 
@@ -17594,6 +17595,45 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoRespostasWhatsapp(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzy. Respostas do WhatsApp aos convites (ADR-348)');
+  const cv = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'bot') => call(k, 'POST', '/api/v1/ligazap/conversa', b);
+  const P1 = newPatient(6961);
+  await call('recepcao', 'POST', '/api/v1/patients', { ...P1, nome: 'Paciente Resposta 6961' });
+  const CF = await call('bot', 'GET', '/api/v1/ligazap/configuracao');
+  const r1 = await cv({ tipo: 'resposta', telefone: P1.telefone, assunto: 'rastreamento', referencia: 'evt-1', texto: 'Quero agendar a mamografia' });
+  const r2 = await cv({ tipo: 'resposta', telefone: P1.telefone, assunto: 'rastreamento', texto: 'Pode ser de manhã' });
+  const r3 = await cv({ tipo: 'resposta', telefone: '+5584911113333', assunto: 'laudo', referencia: 'ag-9', texto: 'Podem mandar por e-mail?' });
+  const semAss = await cv({ tipo: 'resposta', telefone: P1.telefone, texto: 'Oi' });
+  const assRuim = await cv({ tipo: 'resposta', telefone: P1.telefone, assunto: 'outro', texto: 'Oi' });
+  const semTxt = await cv({ tipo: 'resposta', telefone: P1.telefone, assunto: 'mutirao' });
+  check('resposta: a configuração leva assunto e referência; registrada com o paciente do número; a segunda do mesmo assunto em 60 min complementa (sem mensagem nova ao paciente); número desconhecido fica sem paciente; sem assunto, assunto inválido ou sem texto → 400',
+    /\{\{assunto\}\}/.test(JSON.stringify(CF.body?.operacoes?.pedidoConversa ?? {})) && r1.status === 200 && r1.body?.resultado === 'registrada' && r1.body?.paciente_identificado === true
+    && /convite do rastreamento/.test(r1.body?.mensagem_whatsapp) && r2.body?.resultado === 'complementada' && r2.body?.mensagem_whatsapp == null
+    && r3.body?.resultado === 'registrada' && r3.body?.paciente_identificado === false && /laudo pronto/.test(r3.body?.mensagem_whatsapp)
+    && semAss.status === 400 && assRuim.status === 400 && semTxt.status === 400, [r1.body, r2.body, r3.body, semAss.body]);
+
+  const L = await call('recepcao', 'GET', '/api/v1/whatsapp-replies');
+  const minha = L.body?.respostas?.find((x: any) => x.paciente?.nome === 'Paciente Resposta 6961');
+  const bot = await call('bot', 'GET', '/api/v1/whatsapp-replies');
+  const curta = await call('recepcao', 'POST', `/api/v1/whatsapp-replies/${minha?.id}/resolve`, { nota: 'x' });
+  const ok = await call('recepcao', 'POST', `/api/v1/whatsapp-replies/${minha?.id}/resolve`, { nota: 'Agendada a mamografia para sexta' });
+  const de2 = await call('recepcao', 'POST', `/api/v1/whatsapp-replies/${minha?.id}/resolve`, { nota: 'De novo' });
+  const nf = await call('recepcao', 'POST', '/api/v1/whatsapp-replies/00000000-0000-4000-8000-000000000999/resolve', { nota: 'Nada aqui' });
+  const R = await call('recepcao', 'GET', '/api/v1/whatsapp-replies?situacao=resolvidas');
+  check('aba: pendentes com assunto, aba do módulo e as duas mensagens juntas; o agente não lista (403); nota curta → 400; resolvida com nota e autor; de novo → 409; inexistente → 404',
+    L.status === 200 && L.body?.contagem?.pendentes >= 2 && minha?.assunto === 'rastreamento' && minha?.aba === 'Rastreamento' && minha?.referencia === 'evt-1'
+    && /mamografia/.test(minha?.mensagem) && /manhã/.test(minha?.mensagem) && bot.status === 403 && curta.status === 400 && ok.status === 200
+    && de2.status === 409 && nf.status === 404 && R.body?.respostas?.some((x: any) => x.id === minha?.id && /sexta/.test(x.resolucao?.nota) && /recepcao/.test(x.resolucao?.por)), [minha, de2.body]);
+
+  const [rd] = await q1(`SELECT id FROM whatsapp_replies WHERE phone = '+5584911113333'`);
+  const trava = await tentarAlterar([`UPDATE whatsapp_replies SET status = 'resolvida' WHERE id = '${rd?.id}'`]);
+  check('o banco exige nota, autor e data para resolver', /check/i.test(trava[0]), trava);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'whatsapp_reply'`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['whatsapp_replies']);
+  check('auditoria (resposta e resolução) e isolamento (RLS)', ['whatsapp_reply:resposta_whatsapp', 'whatsapp_reply:resolver_resposta_whatsapp'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoConversaWhatsapp(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

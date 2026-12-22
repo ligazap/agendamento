@@ -180,6 +180,11 @@ async function main() {
     let cvErr: any;
     try { await chamar('pedidoConversa', { tipo: 'indicacao', telefone: '+5584977776666', codigo: null }); } catch (e: any) { cvErr = e; }
     check('pedidoConversa: indicação sem código → 400 (o LigaZap não repete)', cvErr?.status === 400, cvErr?.message);
+
+    console.log('\n▶ Respostas aos convites (ADR-348)');
+    const cv3 = await chamar('pedidoConversa', { tipo: 'resposta', telefone: '+5584977775555', assunto: 'laudo', referencia: 'ag-1', texto: 'Podem enviar por e-mail?', cpf: null, codigo: null });
+    check('pedidoConversa: resposta ao convite registrada, com a mensagem ao paciente', cv3.status === 200 && cv3.json?.resultado === 'registrada'
+      && typeof cv3.json?.mensagem_whatsapp === 'string', cv3.json);
   } finally {
     server.close();
     await pool.end();

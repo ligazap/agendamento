@@ -122,6 +122,7 @@
         <button data-tab="acesso">Acesso à agenda</button>
         <button data-tab="preferencias">Preferências</button>
         <button data-tab="pedidosencaixe">Pedidos de encaixe</button>
+        <button data-tab="respostaszap">Respostas do WhatsApp</button>
         <button data-tab="substituicao">Substituição</button>
         <button data-tab="reservas">Reservas de vaga</button>
         <button data-tab="calendario">Calendário do profissional</button>
@@ -2469,6 +2470,16 @@
         <p class="muted small">Pedido de encaixe: a recepção ou o bot do WhatsApp pede, o médico responsável (perfil administrador) aprova com o horário ou recusa. Na aprovação o encaixe entra na agenda; na recusa o paciente recebe o aviso pelo WhatsApp.</p>
         <div id="peResumo" class="ld-resumo"></div>
         <div id="peList"></div>
+      </section>
+
+      <section id="tab-respostaszap" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small">Situação <select id="rzStatus"><option value="pendentes">Pendentes</option><option value="resolvidas">Resolvidas</option><option value="todas">Todas</option></select></label>
+          <button id="rzRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Respostas do paciente aos convites enviados pelo WhatsApp (rastreamento, reativação, mutirão, valor crítico, encaixe recusado e laudo pronto). A conversa continua no LigaZap; aqui fica o registro: siga pela aba do assunto e resolva com uma nota.</p>
+        <div id="rzResumo" class="ld-resumo"></div>
+        <div id="rzList"></div>
       </section>
 
       <section id="tab-substituicao" class="tab" hidden>
