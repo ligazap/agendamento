@@ -472,6 +472,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Dose administrada:** seringa menos resíduo, desvio da prescrita e o QC do ativímetro. Ver ADR-309.
 - **Dose pediátrica:** cálculo pelo cartão da EANM com a atividade mínima. Ver ADR-310.
 - **Treinamento em radioproteção:** equipe exposta com treinamento anual e vencimentos. Ver ADR-311.
+- **Terapia com Lu-177:** ciclos de PSMA e DOTATATE com exames pré-ciclo, intervalo e máximo. Ver ADR-312.
+- **Alta radiológica:** taxa a 1 m abaixo do limite do serviço e orientações entregues. Ver ADR-313.
+- **Simulado de emergência:** simulado anual do plano de emergência e as ações corretivas. Ver ADR-314.
+- **Autorizações CNEN:** autorização, supervisor e licenças com validade e renovação. Ver ADR-315.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.

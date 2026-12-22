@@ -252,6 +252,10 @@ import * as pio from '../services/preparoIodoterapia.js';
 import * as dad from '../services/doseAdministrada.js';
 import * as dpd from '../services/dosePediatrica.js';
 import * as trr from '../services/treinamentoRadioprotecao.js';
+import * as luc from '../services/lutecio.js';
+import * as alr from '../services/altaRadiologica.js';
+import * as sim from '../services/simuladoEmergencia.js';
+import * as cnn from '../services/autorizacoesCnen.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -6071,6 +6075,69 @@ api.post('/radiation-workers/:id/trainings', allow('admin'), h(async (req, res) 
   const id = uuidParam(req);
   const b = trr.treinamentoSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => trr.treinar(db, req.ctx, id, b)));
+}));
+
+// ── Terapia com Lu-177 (ADR-312) ──
+api.get('/lu177-cycles', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => luc.painel(db, req.ctx)));
+}));
+api.post('/lu177-cycles', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = luc.cicloSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => luc.registrar(db, req.ctx, b)));
+}));
+api.post('/lu177-cycles/:id/cancel', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = luc.cancelarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => luc.cancelar(db, req.ctx, id, b)));
+}));
+
+// ── Alta radiológica (ADR-313) ──
+api.get('/radiological-discharges', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => alr.painel(db, req.ctx)));
+}));
+api.post('/radiological-discharges', allow(...STAFF), h(async (req, res) => {
+  const b = alr.medicaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => alr.medir(db, req.ctx, b)));
+}));
+api.post('/discharge-limits', allow('admin'), h(async (req, res) => {
+  const b = alr.limiteSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => alr.definirLimite(db, req.ctx, b)));
+}));
+
+// ── Simulado de emergência radiológica (ADR-314) ──
+api.get('/emergency-drills', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sim.painel(db, req.ctx)));
+}));
+api.post('/emergency-drills', allow('admin'), h(async (req, res) => {
+  const b = sim.simuladoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sim.registrar(db, req.ctx, b)));
+}));
+api.post('/emergency-drills/:id/actions', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = sim.acaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => sim.adicionarAcao(db, req.ctx, id, b)));
+}));
+api.post('/drill-actions/:id/done', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => sim.concluirAcao(db, req.ctx, id)));
+}));
+
+// ── Autorizações CNEN (ADR-315) ──
+api.get('/cnen-licenses', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => cnn.painel(db, req.ctx)));
+}));
+api.post('/cnen-licenses', allow('admin'), h(async (req, res) => {
+  const b = cnn.licencaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cnn.criar(db, req.ctx, b)));
+}));
+api.post('/cnen-licenses/:id/renew', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = cnn.renovacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => cnn.renovar(db, req.ctx, id, b)));
+}));
+api.post('/cnen-licenses/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cnn.desativar(db, req.ctx, id)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
