@@ -525,7 +525,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Produção: migration 228 aplicada (PMOC, pragas, extintores, plano de alta e transporte interno)
 - [ ] Cadastrar os aparelhos de ar e os extintores
 - [x] Fase LigaZap, etapa 1: pedidos da conversa (portal, indicação e falta) → ADR-345
-- [ ] Produção: aplicar o SQL do LigaZap, colar a configuração nova do conector e assinar appointment.no_show
+- [x] Assinatura do LigaZap com todos os eventos (`*`): appointment.no_show já chega
+- [x] Integração sem passos manuais: configuração lida pelo LigaZap e banco do LigaZap aplicado pelo CI → ADR-346
+- [ ] Produção (uma vez): segredo SUPABASE_ACCESS_TOKEN no repositório do LigaZap e colar a configuração com lerConfiguracao
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

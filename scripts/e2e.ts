@@ -17611,7 +17611,7 @@ async function secaoConversaWhatsapp(q1: (sql: string, params?: unknown[]) => Pr
   const rec = await cv({ tipo: 'portal', telefone: P1.telefone }, 'recepcao');
   const ruim = await cv({ tipo: 'outro', telefone: P1.telefone });
   check('portal: a operação pedidoConversa na configuração; link pessoal do titular (vale 7 dias, sem dado clínico); número desconhecido, número com dois pacientes (pede o CPF) e com o CPF; só o agente (403); tipo inválido → 400',
-    CF.body?.operacoes?.pedidoConversa?.caminho === '/conversa' && po1.status === 200 && po1.body?.resultado === 'enviado' && /\/portal\/l\//.test(po1.body?.mensagem_whatsapp)
+    CF.body?.operacoes?.pedidoConversa?.caminho === '/conversa' && CF.body?.operacoes?.lerConfiguracao?.caminho === '/configuracao' && po1.status === 200 && po1.body?.resultado === 'enviado' && /\/portal\/l\//.test(po1.body?.mensagem_whatsapp)
     && /data de nascimento/.test(po1.body?.mensagem_whatsapp) && poN.body?.resultado === 'nao_encontrado' && poV.body?.resultado === 'varios_pacientes' && /CPF/.test(poV.body?.mensagem_whatsapp)
     && poC.body?.resultado === 'enviado' && rec.status === 403 && ruim.status === 400 && /^VALIDACAO/.test(ruim.body?.mensagem), [po1.body, poV.body, ruim.body]);
 

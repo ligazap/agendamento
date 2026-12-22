@@ -447,6 +447,8 @@ export function connectorConfig(baseUrl: string) {
         metodo: 'POST', caminho: '/ofertas/responder',
         corpo: { tipo: '{{tipo}}', id: '{{id}}', resposta: '{{resposta}}', telefone: '{{telefone}}', slot_token: '{{slot_token}}' },
       },
+      // ADR-346: configuração automática (o LigaZap lê esta configuração de hora em hora e troca as operações)
+      lerConfiguracao: { metodo: 'GET', caminho: '/configuracao' },
       // ADR-345: pedidos da conversa (link do portal, código de indicação, resposta à mensagem de falta)
       pedidoConversa: {
         metodo: 'POST', caminho: '/conversa',

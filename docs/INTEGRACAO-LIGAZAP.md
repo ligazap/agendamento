@@ -28,7 +28,7 @@ Paciente ─WhatsApp─▶ LigaZap (assistente)  ── conector (https, Bearer)
 | `enviarPedido` | `POST /pedidos` | `201 { id }` (entra na fila de espera) |
 | `responderOferta` | `POST /ofertas/responder` | `200 { resultado, mensagem_whatsapp }`: resposta "1"/"2" às ofertas da fila, da antecipação e do sobreaviso (ADR-208) |
 | `pedidoConversa` | `POST /conversa` | `200 { resultado, mensagem_whatsapp }`: link do portal, código de indicação e resposta à falta pedidos na conversa (ADR-345) |
-| — | `GET /configuracao` | JSON pronto para colar no LigaZap |
+| `lerConfiguracao` | `GET /configuracao` | JSON pronto para colar no LigaZap; com esta operação salva, o LigaZap relê as operações de hora em hora (ADR-346) |
 
 (*) `listarGrade` exige a versão do LigaZap com essa operação (a grade passa a ser cadastrada **só no LigaSystem** e fica
 só leitura no LigaZap). Na versão anterior, o LigaZap recusa salvar com `listarGrade`: tire esse item do JSON e cadastre a grade nos dois.
