@@ -8296,6 +8296,7 @@ async function main() {
     await secaoLote51(q1);
     await secaoLote52(q1);
     await secaoConversaWhatsapp(q1);
+    await secaoLimitesClinicos(q1);
   }
 
 
@@ -17639,4 +17640,62 @@ async function secaoConversaWhatsapp(q1: (sql: string, params?: unknown[]) => Pr
     c4.ag.status === 201 && semF.body?.resultado === 'sem_falta' && fa.body?.resultado === 'registrada' && fa.body?.protocolo === c4.ag.body?.protocolo && fa.body?.situacao === 'em_contato'
     && /remarcar/.test(fa.body?.mensagem_whatsapp) && ac.length === 1 && ac[0].channel === 'whatsapp' && ac[0].result === 'contato' && /imprevisto/.test(ac[0].notes)
     && BA.body?.situacao === 'em_contato' && ev.every((e: any) => /Sentimos a sua falta/.test(e.m) && /Responda aqui para remarcar/.test(e.m)), [fa.body, ac, ev]);
+}
+
+async function secaoLimitesClinicos(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzx. Limites clínicos numa aba só: em vigor, alterar com histórico, desligar e a regra lendo o novo valor (ADR-347)');
+  const L = await call('recepcao', 'GET', '/api/v1/clinical-limits');
+  const renal = L.body?.itens?.find((i: any) => i.chave === 'funcao_renal');
+  check('lista: 26 limites em 8 áreas, com as faixas, a aba da regra e as outras abas; a recepção lê',
+    L.status === 200 && L.body?.itens?.length === 26 && L.body?.areas?.length === 8 && renal?.aba === 'contrasterenal'
+    && renal?.campos?.[0]?.min === 10 && renal?.campos?.[0]?.max === 90 && !('col' in (renal?.campos?.[0] ?? {})) && L.body?.outras_abas?.length >= 10, L.body?.resumo);
+
+  const antes = renal?.ativa;
+  const rec = await call('recepcao', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 35, validade_dias: 20 } });
+  const fora = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 5, validade_dias: 20 } });
+  const falta = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 35 } });
+  const extra = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 35, validade_dias: 20, outro: 1 } });
+  const inteiro = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 35, validade_dias: 20.5 } });
+  const nao = await call('admin', 'POST', '/api/v1/clinical-limits/nao_existe', { valores: {} });
+  check('validação: recepção → 403; fora da faixa, campo faltando, campo a mais, inteiro quebrado → 422; limite desconhecido → 404',
+    rec.status === 403 && fora.body?.erro?.codigo === 'FORA_DA_FAIXA' && falta.body?.erro?.codigo === 'CAMPO_OBRIGATORIO' && extra.body?.erro?.codigo === 'CAMPO_DESCONHECIDO'
+    && inteiro.body?.erro?.codigo === 'VALOR_INVALIDO' && nao.status === 404, [fora.body, falta.body]);
+
+  const A1 = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 35, validade_dias: 20 }, motivo: 'Revisão da equipe clínica' });
+  const igual = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 35, validade_dias: 20 } });
+  const CR = await call('recepcao', 'GET', '/api/v1/contrast-renal-settings');
+  const ativas = await q1(`SELECT count(*)::int AS n FROM contrast_renal_settings WHERE active`);
+  const L2 = await call('recepcao', 'GET', '/api/v1/clinical-limits');
+  const renal2 = L2.body?.itens?.find((i: any) => i.chave === 'funcao_renal');
+  check('alterar: desativa o anterior e cria o novo numa transação; a regra (aba da função renal) já lê 35 e 20 dias; iguais → 409; o anterior vai para o histórico',
+    A1.status === 200 && A1.body?.valores?.tfg_minima === 35 && (antes ? A1.body?.anteriores?.tfg_minima === antes.valores.tfg_minima : A1.body?.anteriores === null)
+    && igual.body?.erro?.codigo === 'SEM_MUDANCA' && ativas[0].n === 1 && CR.body?.itens?.find((x: any) => x.ativa)?.tfg_minima === 35
+    && renal2?.ativa?.valores?.validade_dias === 20 && (!antes || renal2?.historico?.[0]?.id === antes.id), [A1.body, renal2?.historico?.[0]]);
+
+  const hora = await call('admin', 'POST', '/api/v1/clinical-limits/jejum_diabetico', { valores: { hora_limite: '15:00' } });
+  const H1 = await call('admin', 'POST', '/api/v1/clinical-limits/jejum_crianca', { valores: { idade_abaixo_de: 6, hora_limite: '09:30' } });
+  const turnos = await call('admin', 'POST', '/api/v1/clinical-limits/dialise', { valores: { turno1: '12:00', turno2: '07:00', turno3: '17:00', margem_min: 30 } });
+  const modR = await call('admin', 'POST', '/api/v1/clinical-limits/bario', { valores: { dias_espera: 3, modalidades: ['raio-x'] } });
+  const M1 = await call('admin', 'POST', '/api/v1/clinical-limits/radiologista_contraste', { valores: { modalidades: ['ressonancia', 'tomografia'] } });
+  const D1 = await call('admin', 'POST', '/api/v1/clinical-limits/dose_contraste', { valores: { iodado_ml_kg: 1.5, iodado_teto_ml: 100, gadolinio_ml_kg: 0.2, gadolinio_teto_ml: 20 } });
+  const L3 = (await call('recepcao', 'GET', '/api/v1/clinical-limits')).body?.itens ?? [];
+  const pega = (k: string) => L3.find((i: any) => i.chave === k)?.ativa?.valores;
+  check('tipos: hora fora da faixa → 422; hora e idade; turnos fora de ordem → 422; modalidade desconhecida → 422; modalidades em ordem; decimais',
+    hora.body?.erro?.codigo === 'FORA_DA_FAIXA' && H1.status === 200 && pega('jejum_crianca')?.hora_limite === '09:30' && turnos.body?.erro?.codigo === 'VALOR_INVALIDO'
+    && modR.body?.erro?.codigo === 'VALOR_INVALIDO' && M1.status === 200 && pega('radiologista_contraste')?.modalidades?.join() === 'tomografia,ressonancia'
+    && D1.status === 200 && pega('dose_contraste')?.gadolinio_ml_kg === 0.2, [hora.body, turnos.body, pega('dose_contraste')]);
+
+  const off = await call('admin', 'POST', '/api/v1/clinical-limits/jejum_crianca/deactivate', { motivo: 'Teste' });
+  const off2 = await call('admin', 'POST', '/api/v1/clinical-limits/jejum_crianca/deactivate', {});
+  const L4 = (await call('recepcao', 'GET', '/api/v1/clinical-limits')).body?.itens ?? [];
+  check('desligar: sem limite em vigor a regra não vale; de novo = já desligada; o valor fica no histórico',
+    off.body?.ativa === false && off2.body?.ja_desativada === true && L4.find((i: any) => i.chave === 'jejum_crianca')?.ativa === null
+    && L4.find((i: any) => i.chave === 'jejum_crianca')?.historico?.[0]?.valores?.hora_limite === '09:30', off.body);
+
+  const A2 = await call('admin', 'POST', '/api/v1/clinical-limits/funcao_renal', { valores: { tfg_minima: 30, validade_dias: 30 } });
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'clinical_limit'`)).map((x: any) => x.action);
+  const motivo = await q1(`SELECT reason, diff->>'limite' AS l FROM audit_logs WHERE entity = 'clinical_limit' AND entity_id = $1`, [A1.body?.id]);
+  const rls = await linhasOutroTenant(['contrast_renal_settings', 'pediatric_fasting_settings', 'contrast_dose_settings']);
+  check('auditoria (criação, alteração, desativação, com o limite e o motivo) e isolamento (RLS)',
+    A2.body?.anteriores?.tfg_minima === 35 && ['alteracao', 'criacao', 'desativacao'].every((x) => aud.includes(x)) && motivo[0]?.reason === 'Revisão da equipe clínica' && motivo[0]?.l === 'funcao_renal' && rls === 0, { aud, rls });
 }

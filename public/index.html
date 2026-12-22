@@ -181,6 +181,7 @@
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
           <button data-tab="valorcritico">Consulta por valor crítico</button>
+          <button data-tab="limitesclinicos">Limites clínicos</button>
           <button data-tab="jejumhora">Hora-limite do jejum</button>
           <button data-tab="contrasterenal">Função renal e contraste</button>
           <button data-tab="latexsala">Látex na agenda</button>
@@ -3098,6 +3099,15 @@
         <div id="wjList"></div>
         <h3 class="mn-h">Preparos com jejum</h3>
         <div id="wjPreps"></div>
+      </section>
+      <section id="tab-limitesclinicos" class="tab" hidden>
+        <div class="toolbar">
+          <button id="lcRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Os limites clínicos das regras da agenda num lugar só. Sem limite em vigor, a regra não vale. Mudar um valor desativa o anterior e cria o novo (o histórico fica). Só o admin muda; os valores são definidos pela equipe clínica.</p>
+        <div id="lcResumo" class="ld-resumo"></div>
+        <div id="lcList"></div>
+        <div id="lcOutras"></div>
       </section>
       <section id="tab-contrasterenal" class="tab" hidden>
         <div class="toolbar">
