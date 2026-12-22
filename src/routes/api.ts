@@ -262,6 +262,12 @@ import * as ahd from '../services/aguaHemodialise.js';
 import * as gmd from '../services/gasesMedicinais.js';
 import * as ger from '../services/grupoGerador.js';
 import * as pot from '../services/potabilidade.js';
+import * as csg from '../services/cirurgiaSegura.js';
+import * as bhd from '../services/balancoHidrico.js';
+import * as gla from '../services/glasgow.js';
+import * as nws from '../services/news.js';
+import * as svd from '../services/sondaVesical.js';
+import * as apz from '../services/aprazamento.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -2697,7 +2703,7 @@ api.post('/khorana/:id/invalidate', allow('recepcao', 'admin'), h(async (req, re
 
 // ---------------------------------------------------------------- profilaxia com G-CSF (ADR-131)
 api.get('/gcsf', allow(...STAFF), h(async (req, res) => {
-  res.json(await tx(req, (db) => gcs.painel(db)));
+  res.json(await tx(req, (db) => gla.painel(db)));
 }));
 api.get('/gcsf/patient', allow(...STAFF), h(async (req, res) => {
   const q = gcs.pacienteSchema.parse(req.query);
@@ -2713,8 +2719,8 @@ api.put('/gcsf/protocols/:id/risk', allow('farmacia', 'admin'), h(async (req, re
   res.json(await tx(req, (db) => gcs.definirRiscoProtocolo(db, req.ctx, id, b)));
 }));
 api.post('/gcsf', allow('recepcao', 'admin'), h(async (req, res) => {
-  const b = gcs.avaliacaoSchema.parse(req.body);
-  res.status(201).json(await tx(req, (db) => gcs.avaliar(db, req.ctx, b)));
+  const b = gla.avaliacaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => gla.avaliar(db, req.ctx, b)));
 }));
 api.post('/gcsf/:id/decision', allow('recepcao', 'admin'), h(async (req, res) => {
   const id = uuidParam(req);
@@ -6236,6 +6242,84 @@ api.post('/water-reservoirs/:id/analyses', allow(...STAFF), h(async (req, res) =
   const id = uuidParam(req);
   const b = pot.analiseSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => pot.analisar(db, req.ctx, id, b)));
+}));
+
+// ── Cirurgia segura (ADR-322) ──
+api.get('/safe-surgery', allow(...STAFF), h(async (req, res) => {
+  const q = csg.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => csg.painel(db, req.ctx, q)));
+}));
+api.post('/surgeries/:id/safe-surgery', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = csg.faseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => csg.registrar(db, req.ctx, id, b)));
+}));
+
+// ── Balanço hídrico (ADR-323) ──
+api.get('/fluid-balance', allow(...STAFF), h(async (req, res) => {
+  const q = bhd.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => bhd.painel(db, req.ctx, q)));
+}));
+api.post('/fluid-balance', allow(...STAFF), h(async (req, res) => {
+  const b = bhd.lancamentoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => bhd.lancar(db, req.ctx, b)));
+}));
+
+// ── Glasgow (ADR-324) ──
+api.get('/neuro-assessments', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => gla.painel(db)));
+}));
+api.post('/neuro-assessments', allow(...STAFF), h(async (req, res) => {
+  const b = gla.avaliacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => gla.avaliar(db, req.ctx, b)));
+}));
+
+// ── NEWS2 (ADR-325) ──
+api.get('/news-scores', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => nws.painel(db)));
+}));
+api.post('/news-scores', allow(...STAFF), h(async (req, res) => {
+  const b = nws.afericaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => nws.aferir(db, req.ctx, b)));
+}));
+
+// ── Cateter vesical (ADR-326) ──
+api.get('/urinary-catheters', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => svd.painel(db, req.ctx)));
+}));
+api.post('/urinary-catheters', allow(...STAFF), h(async (req, res) => {
+  const b = svd.insercaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => svd.inserir(db, req.ctx, b)));
+}));
+api.post('/urinary-catheters/:id/checks', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = svd.checagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => svd.checar(db, req.ctx, id, b)));
+}));
+api.post('/urinary-catheters/:id/remove', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = svd.retiradaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => svd.retirar(db, req.ctx, id, b)));
+}));
+
+// ── Aprazamento e checagem da medicação (ADR-327) ──
+api.get('/med-schedule', allow(...STAFF), h(async (req, res) => {
+  const q = apz.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => apz.painel(db, req.ctx, q)));
+}));
+api.post('/med-orders', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = apz.prescricaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => apz.prescrever(db, req.ctx, b)));
+}));
+api.post('/med-orders/:id/suspend', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = apz.suspensaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => apz.suspender(db, req.ctx, id, b)));
+}));
+api.post('/med-orders/:id/administrations', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = apz.checagemSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => apz.checar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
