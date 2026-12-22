@@ -8288,6 +8288,7 @@ async function main() {
     await secaoLote43(q1);
     await secaoLote44(q1);
     await secaoLote45(q1);
+    await secaoLote46(q1);
   }
 
 
@@ -16480,5 +16481,131 @@ async function secaoLote45(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (pureza, geladeira, mãos e pés, aquecedor) e isolamento (RLS)', ['radiochemical_purity_test:aprovado', 'radiochemical_purity_test:reprovado', 'fridge:criacao',
     'fridge:desativacao', 'fridge_reading:registro', 'fridge_reading:excursao', 'hand_foot_check:contaminacao', 'hand_foot_check:liberacao', 'contrast_warmer:criacao',
     'contrast_warmer:desativacao', 'contrast_warmer_reading:fora_da_faixa', 'contrast_warmer_bottle:entrada', 'contrast_warmer_bottle:descarte', 'contrast_warmer_bottle:retirada_uso']
+    .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote46(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number, nasc = '1970-01-01') => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote46 ${i}`, data_nascimento: nasc })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const todos: { id: string }[] = [];
+  const mais = (d: string, n: number) => new Date(new Date(`${d}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------- preparo da iodoterapia (ADR-308)
+  section('98zzzzzzzzzzzl. Preparo da iodoterapia: dieta, TSH, beta-hCG e a dose exigindo o preparo');
+  const P1 = await pac(6910);
+  const DI = weekday(415);
+  const prep = (b: Record<string, unknown>) => call('recepcao', 'POST', '/api/v1/iodine-therapy-preps', { paciente_id: P1.id, data_prevista: DI, dieta_inicio: mais(DI, -15),
+    metodo_tsh: 'suspensao_levotiroxina', levotiroxina_suspensa_em: mais(DI, -30), tsh: 52, tsh_em: mais(DI, -2), idade_fertil: true, beta_hcg: 'negativo', beta_hcg_em: mais(DI, -1), ...b });
+  const dietaCurta = await prep({ dieta_inicio: mais(DI, -10) });
+  const tshBaixo = await prep({ tsh: 18, levotiroxina_suspensa_em: mais(DI, -20) });
+  const positivo = await prep({ beta_hcg: 'positivo' });
+  const semHcg = await prep({ beta_hcg: undefined, beta_hcg_em: undefined });
+  check('dieta de 10 dias, TSH 18 e suspensão de 20 dias → 422 com as pendências; beta-hCG positivo → 422; fértil sem beta-hCG → 422',
+    cod(dietaCurta) === 'PREPARO_INCOMPLETO' && /dieta/.test(dietaCurta.body?.erro?.mensagem ?? '') && cod(tshBaixo) === 'PREPARO_INCOMPLETO'
+    && tshBaixo.body?.erro?.detalhes?.pendencias?.length === 2 && cod(positivo) === 'BHCG_POSITIVO' && cod(semHcg) === 'PREPARO_INCOMPLETO', { tshBaixo: tshBaixo.body, semHcg: semHcg.body });
+  const RG = await call('admin', 'POST', '/api/v1/iodine-prep-rules', {});
+  const dose = (data: string) => call('recepcao', 'POST', '/api/v1/radioiodine-doses', { paciente_id: P1.id, data, atividade_mci: 100, dias_isolamento: 3 });
+  const semPrep = await dose(DI);
+  const OK1 = await prep({});
+  const P2 = await pac(6911);
+  const OK2 = await call('recepcao', 'POST', '/api/v1/iodine-therapy-preps', { paciente_id: P2.id, data_prevista: DI, dieta_inicio: mais(DI, -14), metodo_tsh: 'tsh_recombinante', idade_fertil: false });
+  const D1 = await dose(DI);
+  check('recepção não ativa a regra (403); com a regra, dose sem preparo → 422; preparo completo (suspensão e recombinante); repetido → 409; a dose passa',
+    (await call('recepcao', 'POST', '/api/v1/iodine-prep-rules', {})).status === 403 && RG.status === 201 && cod(semPrep) === 'PREPARO_IODOTERAPIA' && OK1.body?.apto === true
+    && OK2.status === 201 && cod(await prep({})) === 'PREPARO_EXISTENTE' && D1.status === 201
+    && cod(await call('admin', 'POST', '/api/v1/iodine-prep-rules', {})) === 'REGRA_EXISTENTE', { semPrep: semPrep.body, D1: D1.body });
+  if (D1.body?.id) await call('recepcao', 'POST', `/api/v1/radioiodine-doses/${D1.body.id}/cancel`, { motivo: 'Teste e2e do lote 46' });
+  await call('admin', 'POST', `/api/v1/iodine-prep-rules/${RG.body?.id}/deactivate`, {});
+  const travaI = await tentarAlterar([`UPDATE iodine_therapy_preps SET tsh_value = 10 WHERE id = '${OK1.body?.id}'`,
+    `INSERT INTO iodine_therapy_preps (tenant_id, patient_id, planned_on, diet_start, tsh_method, fertile, recorded_by) VALUES ('10000000-0000-4000-8000-000000000001', '${P1.id}', '${mais(DI, 1)}', '${mais(DI, -3)}', 'tsh_recombinante', false, 'x')`]);
+  check('o banco trava o preparo e recusa dieta curta', /não muda/.test(travaI[0]) && /check/i.test(travaI[1]), travaI);
+
+  // ---------------------------------------------------------------- dose administrada (ADR-309)
+  section('98zzzzzzzzzzzm. Dose administrada: seringa, resíduo, desvio da prescrita e o QC do ativímetro');
+  const P3 = await pac(6912);
+  const DA = weekday(416, [2]);
+  const M1 = await marca('41001095-TC', DA, P3.id); todos.push(M1);
+  const reg = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', `/api/v1/appointments/${M1.id}/administered-dose`, { radiofarmaco: 'F-18 FDG', prescrita_mbq: 370, ...b });
+  const naoIni = await reg('farmacia', { seringa_mbq: 380, residuo_mbq: 10 });
+  await st(M1.id, 'em_atendimento');
+  const AT = await call('admin', 'POST', '/api/v1/dose-calibrators', { nome: 'Ativímetro L46', serie: 'AT-L46' });
+  const semQc = await reg('farmacia', { seringa_mbq: 380, residuo_mbq: 10, ativimetro_id: AT.body?.id });
+  await call('farmacia', 'POST', `/api/v1/dose-calibrators/${AT.body?.id}/tests`, { tipo: 'constancia', resultado: 'aprovado' });
+  const semJust = await reg('farmacia', { seringa_mbq: 450, residuo_mbq: 20, ativimetro_id: AT.body?.id });
+  const residuoMaior = await reg('farmacia', { seringa_mbq: 10, residuo_mbq: 20 });
+  const D2 = await reg('farmacia', { seringa_mbq: 450, residuo_mbq: 20, ativimetro_id: AT.body?.id, justificativa: 'Atraso na injeção: dose calibrada para o horário original' });
+  const PD = await call('recepcao', 'GET', '/api/v1/administered-doses');
+  const d2 = PD.body?.itens?.find((i: any) => i.id === D2.body?.id);
+  check('recepção não registra (403); exame não iniciado → 422; ativímetro sem constância → 422; desvio de 16,2% sem justificativa → 422; resíduo maior → 400; com justificativa; repetido → 409; painel',
+    (await reg('recepcao', { seringa_mbq: 380 })).status === 403 && cod(naoIni) === 'ATENDIMENTO_NAO_INICIADO' && cod(semQc) === 'ATIVIMETRO_SEM_QC'
+    && cod(semJust) === 'JUSTIFICATIVA_OBRIGATORIA' && residuoMaior.status === 400 && D2.body?.liquida_mbq === 430 && D2.body?.desvio_pct === 16.2 && D2.body?.fora_da_faixa === true
+    && cod(await reg('farmacia', { seringa_mbq: 380, residuo_mbq: 10 })) === 'DOSE_REGISTRADA' && d2?.ativimetro === 'Ativímetro L46' && PD.body.resumo.fora_da_faixa >= 1,
+    { semJust: semJust.body, D2: D2.body });
+  const travaD = await tentarAlterar([`UPDATE administered_doses SET net_mbq = 370 WHERE id = '${D2.body?.id}'`]);
+  check('o banco trava a dose', /não muda/.test(travaD[0]), travaD);
+  await call('admin', 'POST', `/api/v1/dose-calibrators/${AT.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- dose pediátrica (ADR-310)
+  section('98zzzzzzzzzzzn. Dose pediátrica: cartão da EANM, atividade mínima e a prescrição justificada');
+  const calc = async (agente: string, peso: number) => call('recepcao', 'GET', `/api/v1/pediatric-doses/calc?agente=${agente}&peso_kg=${peso}`);
+  const [c20, c3, c25, adulto] = [await calc('mdp', 20), await calc('dmsa', 3), await calc('fdg', 25), await calc('mdp', 80)];
+  check('MDP 20 kg = 35 × 4,86 ≈ 170,1 MBq; DMSA 3 kg usa o mínimo de 18,5; FDG 25 kg usa a faixa de 24 kg (14 × 5,71 ≈ 79,9); 80 kg → dose de adulto (422)',
+    c20.body?.calculada_mbq === 170.1 && c20.body.classe === 'B' && c3.body?.calculada_mbq === 18.5 && c3.body.minimo_aplicado === true
+    && c25.body?.faixa_kg === 24 && c25.body.calculada_mbq === 79.9 && cod(adulto) === 'USE_DOSE_ADULTO', { c20: c20.body, c3: c3.body, c25: c25.body });
+  const C1 = await pac(6913, mais(today(), -8 * 365));
+  const A1 = await pac(6914, '1990-03-03');
+  const presc = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/pediatric-doses', { paciente_id: C1.id, agente: 'mdp', peso_kg: 20, ...b });
+  const R1 = await presc('farmacia', { prescrita_mbq: 175 });
+  const semJ = await presc('farmacia', { prescrita_mbq: 220 });
+  const R2 = await presc('admin', { prescrita_mbq: 220, justificativa: 'Equipamento antigo: protocolo do serviço com 25% a mais' });
+  const adultoP = await presc('farmacia', { paciente_id: A1.id, prescrita_mbq: 170 });
+  const LP = await call('recepcao', 'GET', '/api/v1/pediatric-doses');
+  check('recepção não prescreve (403); 175 MBq (≤ 10% da calculada) ok; 220 sem justificativa → 422; com justificativa ok; adulto → 422; lista',
+    (await presc('recepcao', { prescrita_mbq: 170 })).status === 403 && R1.status === 201 && R1.body?.idade < 18 && cod(semJ) === 'JUSTIFICATIVA_OBRIGATORIA' && R2.status === 201
+    && cod(adultoP) === 'NAO_PEDIATRICO' && LP.body?.itens?.some((i: any) => i.id === R2.body?.id && i.calculada_mbq === 170.1), { R1: R1.body, adultoP: adultoP.body });
+  const travaP = await tentarAlterar([`UPDATE pediatric_dose_prescriptions SET prescribed_mbq = 170 WHERE id = '${R2.body?.id}'`]);
+  check('o banco trava a prescrição', /não muda/.test(travaP[0]), travaP);
+
+  // ---------------------------------------------------------------- treinamento em radioproteção (ADR-311)
+  section('98zzzzzzzzzzzo. Treinamento em radioproteção: validade anual, a vencer e vencido');
+  const pes = (k: Parameters<typeof call>[0], b: Record<string, unknown>) => call(k, 'POST', '/api/v1/radiation-workers', b);
+  const W1 = await pes('admin', { nome: 'Ana Radioproteção L46', funcao: 'Biomédica' });
+  const W2 = await pes('admin', { nome: 'Bruno Radioproteção L46', funcao: 'Técnico de radiologia' });
+  const W3 = await pes('admin', { nome: 'Carla Radioproteção L46', funcao: 'Enfermeira' });
+  const tr = (k: Parameters<typeof call>[0], id: string, b: Record<string, unknown>) => call(k, 'POST', `/api/v1/radiation-workers/${id}/trainings`, { tema: 'Radioproteção anual', horas: 4, ...b });
+  const futuro = await tr('admin', W1.body?.id, { data: weekday(3) });
+  const T1 = await tr('admin', W1.body?.id, { data: mais(today(), -10) });
+  const T2 = await tr('admin', W2.body?.id, { data: mais(today(), -350) });
+  const T3 = await tr('admin', W3.body?.id, { data: mais(today(), -400) });
+  const PT = await call('recepcao', 'GET', '/api/v1/radiation-trainings');
+  const sit = (id: string) => PT.body?.itens?.find((i: any) => i.id === id)?.situacao;
+  check('recepção não cadastra nem registra (403); data futura → 400; nome repetido → 409; há 10 dias em dia; há 350 a vencer; há 400 vencido; validade de 365 dias',
+    (await pes('recepcao', { nome: 'X pessoa', funcao: 'X' })).status === 403 && (await tr('recepcao', W1.body?.id, { data: today() })).status === 403 && futuro.status === 400
+    && cod(await pes('admin', { nome: 'ana radioproteção l46', funcao: 'Outra' })) === 'PESSOA_EXISTENTE' && T1.body?.valido_ate === mais(mais(today(), -10), 365)
+    && sit(W1.body?.id) === 'em_dia' && sit(W2.body?.id) === 'a_vencer' && sit(W3.body?.id) === 'vencido' && T2.status === 201 && T3.status === 201, { PT: PT.body?.resumo });
+  for (const w of [W1, W2]) await call('admin', 'POST', `/api/v1/radiation-workers/${w.body?.id}/deactivate`, {});
+  const travaT = await tentarAlterar([`UPDATE radiation_trainings SET trained_on = trained_on + 30, valid_until = valid_until + 30 WHERE id = '${T3.body?.id}'`,
+    `UPDATE radiation_workers SET job_role = 'Outra' WHERE id = '${W3.body?.id}'`]);
+  check('desligada não recebe treinamento (422); o banco trava o treinamento e a pessoa', cod(await tr('admin', W1.body?.id, { data: today() })) === 'PESSOA_INATIVA'
+    && /não muda/.test(travaT[0]) && /só pode ser desativada/.test(travaT[1]), travaT);
+  await call('admin', 'POST', `/api/v1/radiation-workers/${W3.body?.id}/deactivate`, {});
+
+  for (const a of todos) if (a.id) { const s = await st(a.id, 'cancelado'); if (s.status >= 400) await st(a.id, 'realizado'); }
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('iodine_prep_rule','iodine_therapy_prep','administered_dose',
+    'pediatric_dose_prescription','radiation_worker','radiation_training')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['iodine_prep_rules', 'iodine_therapy_preps', 'administered_doses', 'pediatric_dose_prescriptions', 'radiation_workers', 'radiation_trainings']);
+  check('auditoria (preparo, dose administrada, pediátrica, treinamento) e isolamento (RLS)', ['iodine_prep_rule:criacao', 'iodine_prep_rule:desativacao', 'iodine_therapy_prep:conferencia',
+    'administered_dose:registro_fora_da_faixa', 'pediatric_dose_prescription:prescricao', 'radiation_worker:criacao', 'radiation_worker:desativacao', 'radiation_training:registro']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }

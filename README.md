@@ -468,6 +468,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Temperatura da geladeira:** leituras a cada 12 horas, excursão com conduta. Ver ADR-305.
 - **Monitor de mãos e pés:** contaminação acima de 2 vezes o fundo exige descontaminação. Ver ADR-306.
 - **Aquecedor de contraste:** estufa de 35 a 40 °C e prazo do frasco aquecido. Ver ADR-307.
+- **Preparo da iodoterapia:** dieta, TSH e beta-hCG conferidos; a dose de iodo-131 pode exigi-lo. Ver ADR-308.
+- **Dose administrada:** seringa menos resíduo, desvio da prescrita e o QC do ativímetro. Ver ADR-309.
+- **Dose pediátrica:** cálculo pelo cartão da EANM com a atividade mínima. Ver ADR-310.
+- **Treinamento em radioproteção:** equipe exposta com treinamento anual e vencimentos. Ver ADR-311.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
