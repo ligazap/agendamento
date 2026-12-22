@@ -14,6 +14,7 @@ import {
   listInsurers, listProfessionals, listSchedule, listSpecialties,
 } from '../services/ligazap.js';
 import { responder, responderSchema } from '../services/respostaOferta.js';
+import { pedido as pedidoConversa, pedidoSchema as pedidoConversaSchema } from '../services/conversaWhatsapp.js';
 
 const h = (fn: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -77,6 +78,13 @@ ligazap.post('/pedidos', h(async (req, res) => {
 ligazap.post('/ofertas/responder', h(async (req, res) => {
   const b = responderSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => responder(db, req.ctx, b)));
+}));
+
+// Pedidos da conversa: link do portal, código de indicação e resposta à mensagem de falta (ADR-345)
+ligazap.post('/conversa', h(async (req, res) => {
+  const b = pedidoConversaSchema.parse(req.body ?? {});
+  const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
+  res.json(await tx(req, (db) => pedidoConversa(db, req.ctx, b, base)));
 }));
 
 /**

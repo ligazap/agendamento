@@ -8295,6 +8295,7 @@ async function main() {
     await secaoLote50(q1);
     await secaoLote51(q1);
     await secaoLote52(q1);
+    await secaoConversaWhatsapp(q1);
   }
 
 
@@ -17591,4 +17592,49 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoConversaWhatsapp(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzw. Conversa do WhatsApp: link do portal, código de indicação e resposta à falta (ADR-345)');
+  const cv = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'bot') => call(k, 'POST', '/api/v1/ligazap/conversa', b);
+  const P1 = newPatient(6951), P2 = newPatient(6952), P4 = newPatient(6954);
+  await call('recepcao', 'POST', '/api/v1/patients', { ...P1, nome: 'Paciente Conversa 6951' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...P2, nome: 'Paciente Conversa 6952' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6953), telefone: P2.telefone, nome: 'Paciente Conversa 6953' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...P4, nome: 'Paciente Conversa 6954' });
+  const CF = await call('bot', 'GET', '/api/v1/ligazap/configuracao');
+  const po1 = await cv({ tipo: 'portal', telefone: P1.telefone, cpf: null, codigo: null, texto: null });
+  const poN = await cv({ tipo: 'portal', telefone: '+5584911112222' });
+  const poV = await cv({ tipo: 'portal', telefone: P2.telefone });
+  const poC = await cv({ tipo: 'portal', telefone: P2.telefone, cpf: newPatient(6953).cpf });
+  const rec = await cv({ tipo: 'portal', telefone: P1.telefone }, 'recepcao');
+  const ruim = await cv({ tipo: 'outro', telefone: P1.telefone });
+  check('portal: a operação pedidoConversa na configuração; link pessoal do titular (vale 7 dias, sem dado clínico); número desconhecido, número com dois pacientes (pede o CPF) e com o CPF; só o agente (403); tipo inválido → 400',
+    CF.body?.operacoes?.pedidoConversa?.caminho === '/conversa' && po1.status === 200 && po1.body?.resultado === 'enviado' && /\/portal\/l\//.test(po1.body?.mensagem_whatsapp)
+    && /data de nascimento/.test(po1.body?.mensagem_whatsapp) && poN.body?.resultado === 'nao_encontrado' && poV.body?.resultado === 'varios_pacientes' && /CPF/.test(poV.body?.mensagem_whatsapp)
+    && poC.body?.resultado === 'enviado' && rec.status === 403 && ruim.status === 400 && /^VALIDACAO/.test(ruim.body?.mensagem), [po1.body, poV.body, ruim.body]);
+
+  const CM = await call('admin', 'POST', '/api/v1/comissoes/comissionados', { nome: 'Parceiro Conversa L52', tipo: 'parceiro', codigo_indicacao: 'zap52' });
+  const semAt = await cv({ tipo: 'indicacao', telefone: P4.telefone, codigo: 'ZAP52' });
+  const c1 = await agendarConsulta(P1.cpf, 30, 34);
+  const inv = await cv({ tipo: 'indicacao', telefone: P1.telefone, codigo: 'NAOEXISTE' });
+  const ok1 = await cv({ tipo: 'indicacao', telefone: P1.telefone, codigo: 'zap52' });
+  const dup = await cv({ tipo: 'indicacao', telefone: P1.telefone, codigo: 'ZAP52' });
+  const semCod = await cv({ tipo: 'indicacao', telefone: P1.telefone });
+  const at = await q1(`SELECT t.source FROM commission_attributions t JOIN financial_records f ON f.id = t.financial_record_id JOIN appointments a ON a.id = f.appointment_id
+                        WHERE a.protocol = $1 AND t.removed_at IS NULL`, [c1.ag.body?.protocolo]);
+  check('indicação: sem atendimento particular; código inválido; registrada no atendimento mais próximo (origem indicação); repetida = já registrada; sem código → 400',
+    CM.status === 201 && c1.ag.status === 201 && semAt.body?.resultado === 'sem_atendimento' && inv.body?.resultado === 'codigo_invalido' && ok1.body?.resultado === 'registrada'
+    && ok1.body?.protocolo === c1.ag.body?.protocolo && dup.body?.resultado === 'ja_registrada' && semCod.status === 400 && at.length === 1 && at[0].source === 'indicacao', [semAt.body, inv.body, ok1.body, dup.body]);
+
+  const c4 = await agendarConsulta(P4.cpf, 30, 34);
+  const semF = await cv({ tipo: 'faltoso', telefone: P4.telefone, texto: 'Oi' });
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${c4.ag.body?.id}/status`, { status: 'faltou', motivo: 'Não compareceu' });
+  const fa = await cv({ tipo: 'faltoso', telefone: P4.telefone, texto: 'Desculpe, tive um imprevisto. Quero remarcar.' });
+  const BA = await call('recepcao', 'GET', `/api/v1/no-shows/${c4.ag.body?.id}`);
+  const ac = await q1(`SELECT channel, result, notes FROM no_show_actions WHERE appointment_id = $1`, [c4.ag.body?.id]);
+  check('falta: sem falta recente agradece; a resposta entra na busca ativa como contato pelo WhatsApp, com o texto, e a falta fica em contato',
+    c4.ag.status === 201 && semF.body?.resultado === 'sem_falta' && fa.body?.resultado === 'registrada' && fa.body?.protocolo === c4.ag.body?.protocolo && fa.body?.situacao === 'em_contato'
+    && /remarcar/.test(fa.body?.mensagem_whatsapp) && ac.length === 1 && ac[0].channel === 'whatsapp' && ac[0].result === 'contato' && /imprevisto/.test(ac[0].notes)
+    && BA.body?.situacao === 'em_contato', [fa.body, ac]);
 }
