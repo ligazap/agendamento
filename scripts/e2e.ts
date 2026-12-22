@@ -8283,6 +8283,7 @@ async function main() {
     await secaoLote38(q1);
     await secaoLote39(q1);
     await secaoLote40(q1);
+    await secaoLote41(q1);
   }
 
 
@@ -15835,4 +15836,152 @@ async function secaoLote40(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('auditoria (protocolo, correlação, lateralidade, lote) e isolamento (RLS)', ['exam_protocol_rule:criacao', 'exam_protocol_rule:desativacao', 'exam_protocol:registro',
     'radpath_case:abertura', 'radpath_result:registro', 'laterality_procedure:criacao', 'laterality_procedure:desativacao', 'exam_laterality:registro', 'exam_laterality:correcao',
     'exam_laterality_check:conferencia', 'exam_laterality_check:divergencia', 'contrast_lot_recall:recolhimento', 'contrast_lot_recall_contact:registro'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoLote41(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  const idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const pac = async (i: number) => {
+    const r = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Paciente Lote41 ${i}` })).body;
+    return { id: r?.id as string, prontuario: r?.prontuario as string };
+  };
+  const busca = async (codigo: string, dia: string, pid?: string) => ((await avail('recepcao', { tipo: 'exame',
+    procedimento_codigo: codigo, data_inicio: dia, data_fim: dia, limite: 40, max_por_dia: 40, ...(pid ? { paciente_id: pid } : {}) })).body?.resultados?.[0]?.slots ?? []) as any[];
+  const marca = async (codigo: string, dia: string, pid: string) => {
+    const r = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: (await busca(codigo, dia, pid))[0]?.slot_token, paciente: { id: pid }, aceita_particular: true }, idem());
+    return { id: r.body?.id as string, status: r.status, body: r.body };
+  };
+  const st = (id: string, s: string) => call('recepcao', 'PATCH', `/api/v1/appointments/${id}/status`, { status: s });
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const txt = (r: any) => JSON.stringify(r.body ?? '');
+  const todos: { id: string }[] = [];
+  const US_ID = '70000000-0000-4000-8000-000000000013';
+  const TC_ID = '70000000-0000-4000-8000-000000000011';
+
+  // ---------------------------------------------------------------- preparo intestinal (ADR-291)
+  section('98zzzzzzzzzzr. Preparo intestinal: prescrição, conferência na chegada e o check-in bloqueado no inadequado');
+  const regra = (k: Parameters<typeof call>[0]) => call(k, 'POST', '/api/v1/bowel-prep-procedures', { procedimento_id: US_ID });
+  const RG = await regra('admin');
+  check('recepção não marca (403); ultrassom exige o preparo; de novo → 409', (await regra('recepcao')).status === 403 && RG.status === 201 && cod(await regra('admin')) === 'REGRA_EXISTENTE', RG.body);
+  const P1 = await pac(6880);
+  todos.push(P1);
+  const DU = weekday(408, [1]);
+  const MU = await marca('40901122-US', DU, P1.id);
+  const presc = (ap: string, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/bowel-prep`, { esquema: 'peg', orientacoes: 'Dieta líquida sem resíduos na véspera; PEG 4 L às 18 h', prescritor: 'Dr. Bruno Lima', ...b });
+  const conf = (ap: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/bowel-prep/check`, b);
+  const c0 = await st(MU.id, 'em_atendimento');
+  const confSem = await conf(MU.id, { resultado: 'adequado' });
+  const esqInv = await presc(MU.id, { esquema: 'enema' });
+  const PZ = await presc(MU.id);
+  const c1 = await st(MU.id, 'em_atendimento');
+  const inadSem = await conf(MU.id, { resultado: 'inadequado' });
+  const K1 = await conf(MU.id, { resultado: 'inadequado', observacao: 'Efluente com resíduos sólidos' });
+  const c2 = await st(MU.id, 'em_atendimento');
+  check('aviso na marcação; sem prescrição → 422; conferir sem prescrição → 422; esquema inválido → 400; prescrito; não conferido → 422; inadequado sem observação → 400; inadequado bloqueia',
+    MU.status === 201 && txt(MU).includes('Preparo intestinal') && cod(c0) === 'PREPARO_INTESTINAL_PENDENTE' && cod(confSem) === 'PREPARO_INTESTINAL_PENDENTE' && esqInv.status === 400
+    && PZ.status === 201 && cod(c1) === 'PREPARO_NAO_CONFERIDO' && inadSem.status === 400 && K1.body?.libera === false && cod(c2) === 'PREPARO_INADEQUADO',
+    { MU: MU.body?.financeiro?.avisos ?? MU.body?.erro, c0: c0.body, c2: c2.body });
+  const K2 = await conf(MU.id, { resultado: 'parcial', observacao: 'Preparo complementar com bisacodil, melhora' });
+  const PB = await call('recepcao', 'GET', `/api/v1/bowel-preps?data=${DU}`);
+  const c3 = await st(MU.id, 'em_atendimento');
+  const MT0 = await marca('41001095-TC', weekday(409, [2]), P1.id);
+  const naoExige = await presc(MT0.id);
+  check('parcial libera; painel do dia; check-in; procedimento sem a regra → 422', K2.body?.libera === true && PB.body?.itens?.find((i: any) => i.id === MU.id)?.situacao === 'parcial'
+    && c3.body?.status === 'em_atendimento' && cod(naoExige) === 'SEM_PREPARO_INTESTINAL', { c3: c3.body?.erro, naoExige: naoExige.body });
+  const travaI = await tentarAlterar([`UPDATE bowel_preps SET regimen = 'manitol' WHERE id = '${PZ.body?.id}'`, `UPDATE bowel_prep_checks SET result = 'adequado' WHERE id = '${K1.body?.id}'`]);
+  check('o banco trava a prescrição e a conferência', travaI.every((x) => /não muda/.test(x)), travaI);
+  await call('admin', 'POST', `/api/v1/bowel-prep-procedures/${RG.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- habilitação do técnico (ADR-290)
+  section('98zzzzzzzzzzs. Habilitação do técnico: habilitação com validade, técnico do exame e o realizado bloqueado sem ele');
+  const cfg = (k: Parameters<typeof call>[0], m: string[]) => call(k, 'POST', '/api/v1/technologist-settings', { modalidades: m });
+  const CF = await cfg('admin', ['ultrassom']);
+  check('recepção não configura (403); sem modalidade → 400; ultrassom; de novo → 409', (await cfg('recepcao', ['ultrassom'])).status === 403 && (await cfg('admin', [])).status === 400
+    && CF.status === 201 && cod(await cfg('admin', ['tomografia'])) === 'CONFIGURACAO_EXISTENTE', CF.body);
+  const tec = (nome: string, registro: string) => call('admin', 'POST', '/api/v1/technologists', { nome, registro });
+  const T1 = await tec('Téc. Marina Lote41', 'CRTR-41001');
+  const T2 = await tec('Téc. Paulo Lote41', 'CRTR-41002');
+  const dupReg = await tec('Outro nome', 'crtr-41001 ');
+  const hab = (t: string, b: Record<string, unknown>) => call('admin', 'POST', `/api/v1/technologists/${t}/qualifications`, b);
+  const passada = await hab(T1.body?.id, { modalidade: 'ultrassom', validade: '2020-01-01' });
+  const H1 = await hab(T1.body?.id, { modalidade: 'ultrassom', validade: weekday(420) });
+  const H2 = await hab(T2.body?.id, { modalidade: 'tomografia', validade: weekday(420) });
+  const r0 = await st(MU.id, 'realizado');
+  const exTec = (t: string) => call('recepcao', 'POST', `/api/v1/appointments/${MU.id}/technologist`, { tecnico_id: t });
+  const naoHab = await exTec(T2.body?.id);
+  const ET = await exTec(T1.body?.id);
+  check('técnicos; registro repetido (sem caixa e espaço) → 409; validade passada → 422; realizado sem técnico → 422; técnico sem a modalidade → 422; registrado; de novo → 409',
+    T1.status === 201 && T2.status === 201 && cod(dupReg) === 'REGISTRO_EXISTENTE' && cod(passada) === 'VALIDADE_PASSADA' && H1.status === 201 && H2.status === 201
+    && cod(r0) === 'TECNICO_PENDENTE' && cod(naoHab) === 'TECNICO_NAO_HABILITADO' && ET.status === 201 && cod(await exTec(T1.body?.id)) === 'TECNICO_JA_REGISTRADO',
+    { r0: r0.body, naoHab: naoHab.body, ET: ET.body });
+  const r1 = await st(MU.id, 'realizado');
+  const H3 = await hab(T1.body?.id, { modalidade: 'ultrassom', validade: weekday(480) });
+  await call('admin', 'POST', `/api/v1/technologists/${T2.body?.id}/deactivate`, {});
+  const PT = await call('recepcao', 'GET', '/api/v1/technologists');
+  const t1 = PT.body?.itens?.find((t: any) => t.id === T1.body?.id);
+  check('realizado com o técnico; renovação troca a habilitação; desativado sai das habilitações; painel', r1.body?.status === 'realizado' && H3.body?.renovacao === true
+    && t1?.habilitacoes?.length === 1 && t1.habilitacoes[0].validade === weekday(480) && t1.exames === 1 && PT.body.itens.find((t: any) => t.id === T2.body?.id)?.ativo === false
+    && PT.body.itens.find((t: any) => t.id === T2.body?.id)?.habilitacoes.length === 0, { r1: r1.body?.erro, t1 });
+  const travaT = await tentarAlterar([`UPDATE technologists SET name = 'Outro' WHERE id = '${T1.body?.id}'`, `UPDATE exam_technologists SET technologist_id = '${T2.body?.id}' WHERE id = '${ET.body?.id}'`]);
+  check('o banco trava o técnico e o registro do exame', /só pode ser desativada/.test(travaT[0]) && /não muda/.test(travaT[1]), travaT);
+  await call('admin', 'POST', `/api/v1/technologist-settings/${CF.body?.id}/deactivate`, {});
+
+  // ---------------------------------------------------------------- reação ao contraste (ADR-288)
+  section('98zzzzzzzzzzt. Reação ao contraste: registro no exame, alergia no prontuário e o painel com a taxa');
+  const P2 = await pac(6881);
+  todos.push(P2);
+  let MT: any = null;
+  for (let n = 3; n < 16 && !(MT?.status === 201); n++) MT = await marca('41001095-TC', weekday(n), P2.id);
+  const reac = (ap: string, b: Record<string, unknown> = {}) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/contrast-reaction`,
+    { contraste: 'iodado', gravidade: 'moderada', sintomas: 'Urticária difusa e prurido', tratamento: 'Difenidramina IV e hidrocortisona', desfecho: 'observacao_prolongada', medico: 'Dra. Ana Souza', ...b });
+  const agend = await reac(MT.id);
+  await st(MT.id, 'em_atendimento');
+  const semTrat = await reac(MT.id, { tratamento: undefined });
+  const RX = await reac(MT.id);
+  const MT2 = await marca('41001095-TC', weekday(410, [3]), P2.id);
+  const alg = await q1(`SELECT substance, category, severity FROM patient_allergies WHERE patient_id = $1 AND status = 'ativa'`, [P2.id]);
+  check('exame agendado → 422; moderada sem tratamento → 400; registrada; de novo → 409; alergia a contraste no prontuário; a próxima TC pede a pré-medicação',
+    cod(agend) === 'EXAME_NAO_ATENDIDO' && semTrat.status === 400 && RX.status === 201 && RX.body?.alergia_criada === true && cod(await reac(MT.id)) === 'REACAO_JA_REGISTRADA'
+    && alg.some((a: any) => a.category === 'contraste' && a.substance === 'Contraste iodado' && a.severity === 'moderada') && MT2.status === 201 && txt(MT2).includes('Alergia a contraste'),
+    { agend: agend.body, RX: RX.body, alg, MT2: MT2.body?.financeiro?.avisos ?? MT2.body?.erro });
+  await st(MT.id, 'realizado');
+  const PR = await call('recepcao', 'GET', '/api/v1/contrast-reactions?dias=30');
+  check('painel: reação moderada, exames com contraste e a taxa por mil', PR.body?.resumo?.moderadas >= 1 && PR.body.resumo.exames_com_contraste >= 1 && PR.body.resumo.por_mil > 0
+    && PR.body.itens.some((i: any) => i.agendamento_id === MT.id && i.desfecho === 'observacao_prolongada'), PR.body?.resumo);
+  const travaR = await tentarAlterar([`UPDATE contrast_reactions SET severity = 'leve' WHERE id = '${RX.body?.id}'`]);
+  check('o banco trava a reação', travaR.every((x) => /não muda/.test(x)), travaR);
+
+  // ---------------------------------------------------------------- densidade mamária (ADR-289)
+  section('98zzzzzzzzzzu. Densidade mamária: densidade da mamografia e o aviso ao paciente com mama densa');
+  const [P3, P4] = [await pac(6882), await pac(6883)];
+  todos.push(P3, P4);
+  const DM = weekday(411, [4]);
+  const [M3, M4] = [await marca('40808041-MAMO', DM, P3.id), await marca('40808041-MAMO', DM, P4.id)];
+  const dens = (ap: string, c: string) => call('recepcao', 'POST', `/api/v1/appointments/${ap}/breast-density`, { categoria: c });
+  const agM = await dens(M3.id, 'd');
+  const naoMamo = await dens(MU.id, 'd');
+  for (const m of [M3, M4]) { await st(m.id, 'em_atendimento'); await st(m.id, 'realizado'); }
+  const D3 = await dens(M3.id, 'd');
+  const D4 = await dens(M4.id, 'b');
+  const av = (id: string, b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/breast-density/${id}/notice`, b);
+  const PD1 = await call('recepcao', 'GET', '/api/v1/breast-density?dias=30');
+  const AV = await av(D3.body?.id, { canal: 'portal', observacao: 'Orientada a discutir ultrassom complementar' });
+  const PD2 = await call('recepcao', 'GET', '/api/v1/breast-density?dias=30');
+  check('agendada → 422; não é mamografia → 422; densa (d) com aviso pendente; não densa (b) dispensa o aviso; de novo → 409; aviso; painel', cod(agM) === 'EXAME_NAO_REALIZADO'
+    && cod(naoMamo) === 'NAO_E_MAMOGRAFIA' && D3.body?.aviso_pendente === true && D4.body?.densa === false && cod(await dens(M3.id, 'c')) === 'DENSIDADE_JA_REGISTRADA'
+    && cod(await av(D4.body?.id, { canal: 'portal' })) === 'AVISO_DISPENSADO' && AV.status === 201 && cod(await av(D3.body?.id, { canal: 'whatsapp' })) === 'AVISO_JA_REGISTRADO'
+    && PD1.body?.pendentes?.some((i: any) => i.id === D3.body?.id) && !PD2.body?.pendentes?.some((i: any) => i.id === D3.body?.id) && PD2.body.resumo.densas >= 1
+    && PD2.body.distribuicao.find((d: any) => d.categoria === 'b')?.exames >= 1, { D3: D3.body, res: PD2.body?.resumo });
+  const travaD = await tentarAlterar([`UPDATE breast_density_records SET category = 'a' WHERE id = '${D3.body?.id}'`, `UPDATE breast_density_notices SET channel = 'impresso' WHERE id = '${AV.body?.id}'`]);
+  check('o banco trava a densidade e o aviso', travaD.every((x) => /não muda/.test(x)), travaD);
+
+  for (const a of (await q1(`SELECT id FROM appointments WHERE patient_id = ANY($1::uuid[]) AND status IN ('agendado','confirmado')`, [todos.map((x) => x.id)])))
+    await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/cancel`, { motivo: 'Fim do teste do lote 41' }, idem());
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('contrast_reaction','patient_allergy','breast_density_record','breast_density_notice',
+    'technologist_setting','technologist','technologist_qualification','exam_technologist','bowel_prep_procedure','bowel_prep','bowel_prep_check')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['contrast_reactions', 'breast_density_records', 'breast_density_notices', 'technologist_settings', 'technologists',
+    'technologist_qualifications', 'exam_technologists', 'bowel_prep_procedures', 'bowel_preps', 'bowel_prep_checks']);
+  check('auditoria (reação, densidade, técnico, preparo intestinal) e isolamento (RLS)', ['contrast_reaction:registro', 'patient_allergy:criacao', 'breast_density_record:registro',
+    'breast_density_notice:registro', 'technologist_setting:criacao', 'technologist_setting:desativacao', 'technologist:criacao', 'technologist:desativacao',
+    'technologist_qualification:criacao', 'technologist_qualification:renovacao', 'exam_technologist:registro', 'bowel_prep_procedure:criacao', 'bowel_prep_procedure:desativacao',
+    'bowel_prep:registro', 'bowel_prep_check:conferencia'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
