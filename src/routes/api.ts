@@ -244,7 +244,7 @@ import * as ctm from '../services/contaminacao.js';
 import * as lvr from '../services/levantamentoRadiometrico.js';
 import * as fsl from '../services/fontesSeladas.js';
 import * as tgs from '../services/trabalhadoraGestante.js';
-import * as prq from '../services/purezaRadioquimica.js';
+import * as pqr from '../services/purezaRadioquimica.js';
 import * as gel from '../services/geladeira.js';
 import * as mpe from '../services/maosPes.js';
 import * as aqc from '../services/aquecedorContraste.js';
@@ -5942,16 +5942,16 @@ api.post('/pregnant-workers/:id/doses', allow('admin'), h(async (req, res) => {
 
 // ── Pureza radioquímica (ADR-304) ──
 api.get('/radiochemical-purity', allow(...STAFF), h(async (req, res) => {
-  const q = prq.periodoSchema.parse(req.query);
-  res.json(await tx(req, (db) => prq.painel(db, q)));
+  const q = pqr.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => pqr.painel(db, q)));
 }));
 api.get('/radiochemical-purity/batch', allow(...STAFF), h(async (req, res) => {
-  const q = prq.loteSchema.parse(req.query);
-  res.json(await tx(req, (db) => prq.consultar(db, q)));
+  const q = pqr.loteSchema.parse(req.query);
+  res.json(await tx(req, (db) => pqr.consultar(db, q)));
 }));
 api.post('/radiochemical-purity', allow('farmacia', 'admin'), h(async (req, res) => {
-  const b = prq.testeSchema.parse(req.body ?? {});
-  res.status(201).json(await tx(req, (db) => prq.testar(db, req.ctx, b)));
+  const b = pqr.testeSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pqr.testar(db, req.ctx, b)));
 }));
 
 // ── Temperatura da geladeira (ADR-305) ──
