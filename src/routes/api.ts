@@ -248,6 +248,10 @@ import * as pqr from '../services/purezaRadioquimica.js';
 import * as gel from '../services/geladeira.js';
 import * as mpe from '../services/maosPes.js';
 import * as aqc from '../services/aquecedorContraste.js';
+import * as pio from '../services/preparoIodoterapia.js';
+import * as dad from '../services/doseAdministrada.js';
+import * as dpd from '../services/dosePediatrica.js';
+import * as trr from '../services/treinamentoRadioprotecao.js';
 import * as tml from '../services/tempoLaudo.js';
 import * as vcr from '../services/valorCritico.js';
 import * as sbv from '../services/sobreaviso.js';
@@ -6008,6 +6012,65 @@ api.post('/contrast-warmer-bottles/:id/remove', allow(...STAFF), h(async (req, r
   const id = uuidParam(req);
   const b = aqc.retiradaSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => aqc.retirar(db, req.ctx, id, b)));
+}));
+
+// ── Preparo da iodoterapia (ADR-308) ──
+api.get('/iodine-therapy-preps', allow(...STAFF), h(async (req, res) => {
+  const q = pio.consultaSchema.parse(req.query);
+  res.json(await tx(req, (db) => pio.listar(db, req.ctx, q)));
+}));
+api.post('/iodine-therapy-preps', allow(...STAFF), h(async (req, res) => {
+  const b = pio.preparoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pio.conferir(db, req.ctx, b)));
+}));
+api.post('/iodine-prep-rules', allow('admin'), h(async (req, res) => {
+  res.status(201).json(await tx(req, (db) => pio.ativarRegra(db, req.ctx)));
+}));
+api.post('/iodine-prep-rules/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pio.desativarRegra(db, req.ctx, id)));
+}));
+
+// ── Dose administrada (ADR-309) ──
+api.get('/administered-doses', allow(...STAFF), h(async (req, res) => {
+  const q = dad.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => dad.painel(db, req.ctx, q)));
+}));
+api.post('/appointments/:id/administered-dose', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = dad.doseSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dad.registrar(db, req.ctx, id, b)));
+}));
+
+// ── Dose pediátrica (ADR-310) ──
+api.get('/pediatric-doses', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => dpd.listar(db)));
+}));
+api.get('/pediatric-doses/calc', allow(...STAFF), h(async (req, res) => {
+  const q = dpd.calculoSchema.parse(req.query);
+  res.json(dpd.calcular(q));
+}));
+api.post('/pediatric-doses', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = dpd.prescricaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => dpd.prescrever(db, req.ctx, b)));
+}));
+
+// ── Treinamento em radioproteção (ADR-311) ──
+api.get('/radiation-trainings', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => trr.painel(db, req.ctx)));
+}));
+api.post('/radiation-workers', allow('admin'), h(async (req, res) => {
+  const b = trr.pessoaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => trr.criar(db, req.ctx, b)));
+}));
+api.post('/radiation-workers/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => trr.desativar(db, req.ctx, id)));
+}));
+api.post('/radiation-workers/:id/trainings', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = trr.treinamentoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => trr.treinar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- consulta por valor crítico (ADR-216)
