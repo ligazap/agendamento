@@ -464,6 +464,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Levantamento radiométrico:** pontos por classe de área com limite, periodicidade e conduta. Ver ADR-301.
 - **Fontes seladas:** inventário com a atividade pelo decaimento e teste de fuga semestral. Ver ADR-302.
 - **Trabalhadora gestante:** dosímetro abdominal e limite de 1 mSv ao feto (só admin). Ver ADR-303.
+- **Pureza radioquímica:** cromatografia por lote com o mínimo do kit; reprovado não é usado. Ver ADR-304.
+- **Temperatura da geladeira:** leituras a cada 12 horas, excursão com conduta. Ver ADR-305.
+- **Monitor de mãos e pés:** contaminação acima de 2 vezes o fundo exige descontaminação. Ver ADR-306.
+- **Aquecedor de contraste:** estufa de 35 a 40 °C e prazo do frasco aquecido. Ver ADR-307.
 - **Questionário pré-consulta:** o paciente responde pelo portal, nos 30 dias antes do agendamento, o motivo da consulta, os remédios, as alergias, as doenças e os hábitos; sem portal, a recepção responde com ele.
   - A lista do dia confere com o prontuário e alerta: alergia informada que não está registrada, "não sei" ou "não tenho" com alergia no prontuário.
   - Na revisão (recepção ou farmácia), as alergias novas vão ao prontuário com categoria e gravidade, ou fica registrado que o paciente nega alergias; revisado, o questionário trava. Ver ADR-100.
