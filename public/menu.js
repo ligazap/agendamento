@@ -29,7 +29,7 @@ export const GRUPOS = [
     'profilaxia', 'dessens']],
   ['sadt', 'SADT', ['laboratorio', 'laudos', 'controlequalidade', 'duplaleitura', 'achadoincidental', 'exameinterrompido', 'repeticaoimagem', 'laudourgente', 'distribuicaolaudos', 'retificacaolaudo', 'exameanterior', 'copiaimagens', 'revisaopares', 'doseexame', 'dosimetro', 'tempolaudo', 'correlacaoradpat', 'lotecontraste', 'reacaocontraste', 'densidademamaria', 'tecnicohabilitado', 'transdutor', 'helio', 'epiradiologico', 'rejeito', 'geradortc', 'ativimetro', 'contaminacao', 'levantamento', 'fontesseladas', 'gestante', 'purezarq', 'geladeira', 'maospes', 'aquecedor', 'preparoiodo', 'doseadm', 'dosepediatrica', 'treinamentorp', 'lutecio', 'altarad', 'simulado', 'cnen', 'patologia', 'sangue', 'radioterapia', 'hemodialise', 'transplantes', 'imunizacao']],
   ['hotelaria', 'Hotelaria', ['higienizacao', 'rouparia', 'nutricao', 'conforto']],
-  ['apoio', 'Apoio', ['same', 'ccih', 'hemocultura', 'notificacao', 'cme', 'sos', 'seguranca', 'manutencao', 'residuos', 'aguahd', 'gases', 'gerador', 'potabilidade', 'educacao', 'saudeocupacional', 'acidentebiologico', 'pmoc', 'pragas', 'extintores', 'lgpd', 'assinaturas']],
+  ['apoio', 'Apoio', ['equipe', 'same', 'ccih', 'hemocultura', 'notificacao', 'cme', 'sos', 'seguranca', 'manutencao', 'residuos', 'aguahd', 'gases', 'gerador', 'potabilidade', 'educacao', 'saudeocupacional', 'acidentebiologico', 'pmoc', 'pragas', 'extintores', 'lgpd', 'assinaturas']],
   ['suprimentos', 'Suprimentos', ['estoque', 'compras', 'licitacoes']],
   ['faturamento', 'Faturamento', ['fatpainel', 'financeiro', 'convenios', 'apac', 'aih', 'bpa', 'glosas', 'glanalise', 'contasaud', 'margem',
     'orcamentos', 'nfse']],

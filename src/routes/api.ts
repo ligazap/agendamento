@@ -114,6 +114,7 @@ import * as pec from '../services/pedidosEncaixe.js';
 import * as rwz from '../services/respostasWhatsapp.js';
 import * as meuDia from '../services/meuDia.js';
 import * as itf4 from '../services/interface4.js';
+import * as equipe from '../services/equipe.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3318,6 +3319,44 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 }));
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
+}));
+
+// Comunicação interna da equipe: mural, passagem de plantão e ramais (ADR-390 a 394)
+api.get('/mural', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => equipe.mural(db, req.ctx))); }));
+api.post('/mural', allow('admin'), h(async (req, res) => {
+  const b = equipe.comunicadoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => equipe.publicar(db, req.ctx, b)));
+}));
+api.post('/mural/:id/read', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => equipe.darCiencia(db, req.ctx, id))); }));
+api.get('/mural/:id/reads', allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => equipe.leituras(db, id))); }));
+api.post('/mural/:id/deactivate', allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => equipe.desativarComunicado(db, req.ctx, id))); }));
+api.get('/handoffs', allow(...STAFF), h(async (req, res) => {
+  const q = equipe.listaPassagensSchema.parse(req.query);
+  res.json(await tx(req, (db) => equipe.passagens(db, req.ctx, q)));
+}));
+api.post('/handoffs', allow(...STAFF), h(async (req, res) => {
+  const b = equipe.passagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => equipe.passarPlantao(db, req.ctx, b)));
+}));
+api.post('/handoffs/:id/ack', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = equipe.cienciaPlantaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => equipe.assumirPlantao(db, req.ctx, id, b)));
+}));
+api.post('/handoffs/:id/pending/:indice', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const indice = z.coerce.number().int().min(0).max(19).parse(req.params.indice); const b = equipe.pendenciaSchema.parse(req.body);
+  res.json(await tx(req, (db) => equipe.marcarPendencia(db, req.ctx, id, indice, b)));
+}));
+api.get('/phone-directory', allow(...STAFF), h(async (req, res) => {
+  const q = equipe.listaRamaisSchema.parse(req.query);
+  res.json(await tx(req, (db) => equipe.ramais(db, req.ctx, q)));
+}));
+api.post('/phone-directory', allow('admin'), h(async (req, res) => {
+  const b = equipe.ramalSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => equipe.criarRamal(db, req.ctx, b)));
+}));
+api.patch('/phone-directory/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = equipe.ramalPatchSchema.parse(req.body);
+  res.json(await tx(req, (db) => equipe.editarRamal(db, req.ctx, id, b)));
 }));
 
 // Leva 5 de interface (ADR-380 a 389)

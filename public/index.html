@@ -366,6 +366,7 @@
         <button data-tab="portal">Portal do paciente</button>
         <button data-tab="assinaturas">Assinaturas</button>
         <button data-tab="escala">Escala de plantão</button>
+        <button data-tab="equipe">Mural e plantão</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -666,6 +667,51 @@
       </section>
 
       <!-- RELATÓRIOS (CSV) -->
+      <section id="tab-equipe" class="tab" hidden>
+        <p class="muted small">Comunicação interna: comunicados da administração (com ciência), passagem de plantão da recepção, farmácia e faturamento, e os ramais. Não escreva dado de paciente no mural nem nos ramais.</p>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Mural da equipe</h3>
+            <form id="eqComForm" class="eq-form" data-so-admin hidden>
+              <input name="titulo" placeholder="Título do comunicado" required minlength="3" maxlength="120">
+              <textarea name="texto" rows="3" placeholder="Texto (sem dado de paciente)" required minlength="3" maxlength="4000"></textarea>
+              <div class="eq-linha">
+                <label class="inline">Prioridade <select name="prioridade"><option value="info">Informativo</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select></label>
+                <label class="inline">Vale por <select name="dias"><option>1</option><option>3</option><option selected>7</option><option>15</option><option>30</option><option>90</option></select> dia(s)</label>
+              </div>
+              <div class="eq-linha"><span class="muted small">Para (vazio = todos):</span>
+                <label class="inline"><input type="checkbox" name="papel" value="recepcao"> Recepção</label><label class="inline"><input type="checkbox" name="papel" value="farmacia"> Farmácia</label>
+                <label class="inline"><input type="checkbox" name="papel" value="faturamento"> Faturamento</label><label class="inline"><input type="checkbox" name="papel" value="admin"> Admin</label></div>
+              <button class="primary">Publicar</button>
+            </form>
+            <div id="eqMural"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Passagem de plantão</h3>
+            <form id="eqPassForm" class="eq-form">
+              <div class="eq-linha">
+                <label class="inline">Setor <select id="eqSetor"><option value="recepcao">Recepção</option><option value="farmacia">Farmácia</option><option value="faturamento">Faturamento</option></select></label>
+                <label class="inline">Turno <select name="turno" id="eqTurno"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option></select></label>
+              </div>
+              <textarea name="resumo" rows="3" placeholder="Resumo do turno: o que aconteceu e o que precisa de atenção" required minlength="10" maxlength="4000"></textarea>
+              <textarea name="pendencias" rows="2" placeholder="Pendências, uma por linha (até 20)"></textarea>
+              <button class="primary">Passar o plantão</button>
+            </form>
+            <label class="inline">Ver <select id="eqSetorVer"><option value="">Todos os setores</option><option value="recepcao">Recepção</option><option value="farmacia">Farmácia</option><option value="faturamento">Faturamento</option></select></label>
+            <div id="eqPassagens"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Ramais internos</h3>
+            <input type="search" id="eqRamBusca" placeholder="Buscar setor, nome ou ramal">
+            <form id="eqRamForm" class="eq-form eq-linha" data-so-admin hidden>
+              <input name="setor" placeholder="Setor" required minlength="2" maxlength="80"><input name="nome" placeholder="Nome ou função" required minlength="2" maxlength="120">
+              <input name="ramal" placeholder="Ramal" required pattern="[0-9#*+ \(\)\-]{2,20}"><input name="obs" placeholder="Observação" maxlength="200">
+              <button class="primary">Adicionar</button>
+            </form>
+            <div id="eqRamais"></div>
+          </div>
+        </div>
+      </section>
       <section id="tab-relatorios" class="tab" hidden>
         <div class="toolbar">
           <label class="inline">De <input type="date" id="repDe"></label>

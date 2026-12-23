@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-f', data: 'dezembro de 2026', titulo: 'Leva 6', itens: [
+    'Nova tela "Mural e plantão" (Apoio): comunicados da administração com ciência, passagem de plantão com pendências e ramais internos.',
+    'Comunicado urgente aparece numa faixa no topo até você dar ciência; o menu mostra quantos faltam ler.',
+    'Busca geral (Ctrl+K) encontra ramais; Enter copia o número.',
+    'Alt+1 a Alt+9 abrem as telas favoritas; F1 mostra a ajuda da tela aberta.'] },
   { versao: '2026-12-e', data: 'dezembro de 2026', titulo: 'Leva 5', itens: [
     'Agenda: "Horários de pico" (mapa de calor por dia da semana e hora) e o próximo atendimento do dia em destaque.',
     'Clique no protocolo para copiá-lo.',
