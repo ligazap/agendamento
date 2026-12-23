@@ -370,6 +370,7 @@
         <button data-tab="rotina">Rotina do setor</button>
         <button data-tab="servicos">Serviços internos</button>
         <button data-tab="gestaoadm">Gestão administrativa</button>
+        <button data-tab="docqual">Documentos e comissões</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -857,6 +858,38 @@
               <input type="search" id="gdAusSetor" placeholder="Filtrar por setor"></div>
             <div id="gdAusencias"></div>
           </div>
+        </div>
+      </section>
+      <section id="tab-docqual" class="tab" hidden>
+        <p class="muted small">Documentos da qualidade (POPs, protocolos, manuais e políticas) com versão, aprovação por um administrador diferente de quem escreveu, texto congelado e leitura confirmada pela equipe; reuniões das comissões com ata e encaminhamentos.</p>
+        <div id="qxResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Documentos da qualidade</h3>
+          <details class="qx-novo"><summary>Novo documento</summary>
+            <form id="qxDocForm" class="eq-form">
+              <div class="eq-linha"><select name="tipo"><option value="pop">POP</option><option value="protocolo">Protocolo</option><option value="manual">Manual</option><option value="politica">Política</option><option value="formulario">Formulário</option></select>
+                <input name="titulo" placeholder="Título (ex.: Higienização das mãos)" required minlength="3" maxlength="160"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+                <label class="inline">Revisar a cada <input name="revisao" type="number" min="6" max="60" value="24" style="max-width:70px"> meses</label></div>
+              <textarea name="texto" rows="8" placeholder="Objetivo, responsáveis, materiais, passo a passo, referências" required minlength="20" maxlength="50000"></textarea>
+              <button class="primary">Criar em rascunho</button>
+            </form>
+          </details>
+          <div class="eq-linha"><input type="search" id="qxBusca" placeholder="Buscar por código, título, setor ou texto">
+            <label class="inline">Ver <select id="qxSit"><option value="todos">Todos</option><option value="nao_lidos">Que ainda não li</option><option value="rascunhos">Com rascunho</option><option value="revisao">Revisão vencida ou próxima</option></select></label></div>
+          <div id="qxLeitor" class="qx-leitor" hidden></div>
+          <div id="qxDocs"></div>
+        </div>
+        <div class="card eq-bloco">
+          <h3>Reuniões das comissões</h3>
+          <form id="qxReuForm" class="eq-form">
+            <div class="eq-linha"><input name="comissao" placeholder="Comissão (ex.: CCIH, Óbitos, Prontuários)" required minlength="3" maxlength="80" list="qxComissoes"><input type="date" name="data" required></div>
+            <datalist id="qxComissoes"><option>CCIH</option><option>Comissão de óbitos</option><option>Comissão de revisão de prontuários</option><option>Núcleo de segurança do paciente</option><option>Comissão de farmácia e terapêutica</option><option>Comissão de ética de enfermagem</option></datalist>
+            <textarea name="pauta" rows="2" placeholder="Pauta" required minlength="5" maxlength="2000"></textarea>
+            <textarea name="participantes" rows="2" placeholder="Participantes (um por linha)" required></textarea>
+            <button class="primary">Registrar reunião</button>
+          </form>
+          <input type="search" id="qxComBusca" placeholder="Filtrar por comissão">
+          <div id="qxReunioes"></div>
         </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>
