@@ -8309,6 +8309,7 @@ async function main() {
     await secaoGestaoAdm(q1);
     await secaoQualidadeDocs(q1);
     await secaoEngajamento(q1);
+    await secaoFacilidades(q1);
   }
 
 
@@ -17608,6 +17609,78 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoFacilidades(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzz. Facilidades: estacionamento, armários e crachás (ADR-450 a 459)');
+  const F = '/api/v1/facilities';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  // estacionamento
+  const [V1, V2, Vd, Vr] = [await call('admin', 'POST', `${F}/parking/spots`, { codigo: 'a-12', tipo: 'equipe' }), await call('admin', 'POST', `${F}/parking/spots`, { codigo: 'P-01', tipo: 'pcd' }),
+    await call('admin', 'POST', `${F}/parking/spots`, { codigo: 'A-12', tipo: 'equipe' }), await call('recepcao', 'POST', `${F}/parking/spots`, { codigo: 'B-1', tipo: 'equipe' })];
+  const perm = { placa: 'abc-1d23', pessoa: 'Dra. Marta Lima', setor: 'Oncologia', veiculo: 'Onix prata', validade: dia(180) };
+  const [P1, Pd, Pv, Ppcd, Plong, Pf] = [await call('recepcao', 'POST', `${F}/parking/permits`, { ...perm, vaga_id: V1.body?.id }), await call('recepcao', 'POST', `${F}/parking/permits`, perm),
+    await call('recepcao', 'POST', `${F}/parking/permits`, { ...perm, placa: 'XYZ9A88', vaga_id: V1.body?.id }), await call('recepcao', 'POST', `${F}/parking/permits`, { ...perm, placa: 'XYZ9A88', vaga_id: V2.body?.id }),
+    await call('recepcao', 'POST', `${F}/parking/permits`, { ...perm, placa: 'XYZ9A88', validade: dia(400) }), await call('farmacia', 'POST', `${F}/parking/permits`, { ...perm, placa: 'XYZ9A88' })];
+  const P2 = await call('recepcao', 'POST', `${F}/parking/permits`, { ...perm, placa: 'QWE4R56', pessoa: 'Enf. Bruno', validade: dia(10) });
+  await q1(`UPDATE parking_permits SET valid_until = $2 WHERE id = $1`, [P2.body?.id, dia(-1)]);
+  const [C1, C2, C3, Cb] = [await call('farmacia', 'GET', `${F}/parking/plate/ABC1D23`), await call('farmacia', 'GET', `${F}/parking/plate/qwe-4r56`),
+    await call('farmacia', 'GET', `${F}/parking/plate/AAA0A00`), await call('bot', 'GET', `${F}/parking/plate/ABC1D23`)];
+  check('estacionamento: vaga com código único (o admin cria); placa normalizada e única; vaga fixa exclusiva e nunca a reservada (PCD); validade de até 1 ano; só admin e recepção autorizam; a portaria vê liberado, vencido ou sem autorização',
+    V1.status === 201 && Vd.body?.erro?.codigo === 'VAGA_EXISTENTE' && Vr.status === 403 && P1.status === 201 && P1.body?.placa === 'ABC1D23' && Pd.body?.erro?.codigo === 'PLACA_AUTORIZADA'
+    && Pv.body?.erro?.codigo === 'VAGA_OCUPADA' && Ppcd.body?.erro?.codigo === 'VAGA_RESERVADA' && Plong.body?.erro?.codigo === 'VALIDADE_LONGA' && Pf.status === 403
+    && C1.body?.autorizado === true && C1.body?.vaga === 'A-12' && C2.body?.autorizado === false && /vencida/.test(C2.body?.motivo) && C3.body?.autorizado === false && Cb.status === 403, { c1: C1.body, c2: C2.body });
+  const [Rv, Rv2, C4] = [await call('recepcao', 'POST', `${F}/parking/permits/${P1.body?.id}/revoke`, { motivo: 'Trocou de carro' }), await call('recepcao', 'POST', `${F}/parking/permits/${P1.body?.id}/revoke`, { motivo: 'de novo' }),
+    await call('recepcao', 'GET', `${F}/parking/plate/ABC1D23`)];
+  const Pn = await call('recepcao', 'POST', `${F}/parking/permits`, { ...perm, placa: 'ABC2E34', vaga_id: V1.body?.id });
+  check('revogar libera a placa e a vaga fixa (de novo 409)', Rv.status === 200 && Rv2.status === 409 && C4.body?.autorizado === false && Pn.status === 201, Pn.body);
+
+  // armários
+  const [A1, Ad] = [await call('admin', 'POST', `${F}/lockers`, { codigo: 'f-031', local: 'Vestiário feminino 2º andar' }), await call('admin', 'POST', `${F}/lockers`, { codigo: 'F-031', local: 'x x' })];
+  const A2 = await call('admin', 'POST', `${F}/lockers`, { codigo: 'F-032', local: 'Vestiário feminino 2º andar' });
+  const [T1, T2, T3, Tf] = [await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/assign`, { pessoa: 'Ana Souza', setor: 'Enfermagem' }),
+    await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/assign`, { pessoa: 'Bia Reis', setor: 'Enfermagem' }),
+    await call('recepcao', 'POST', `${F}/lockers/${A2.body?.id}/assign`, { pessoa: 'ana souza', setor: 'Enfermagem' }), await call('farmacia', 'POST', `${F}/lockers/${A2.body?.id}/assign`, { pessoa: 'Bia Reis', setor: 'x x' })];
+  const [Dv, Dv2, Tb, Ub, Uok, Ub2, Tok, L] = [await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/return`, { chave_devolvida: false }),
+    await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/return`, { chave_devolvida: true }), await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/assign`, { pessoa: 'Bia Reis', setor: 'Enfermagem' }),
+    await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/unblock`, { obs: 'segredo trocado' }), await call('admin', 'POST', `${F}/lockers/${A1.body?.id}/unblock`, { obs: 'Segredo trocado pela manutenção' }),
+    await call('admin', 'POST', `${F}/lockers/${A1.body?.id}/unblock`, { obs: 'de novo de novo' }), await call('recepcao', 'POST', `${F}/lockers/${A1.body?.id}/assign`, { pessoa: 'Bia Reis', setor: 'Enfermagem' }),
+    await call('farmacia', 'GET', `${F}/lockers?busca=bia`)];
+  const Hs = await call('farmacia', 'GET', `${F}/lockers/${A1.body?.id}/history`);
+  check('armários: código único; um titular por armário e um armário por pessoa (sem diferença de maiúsculas); devolução sem chave bloqueia até o admin registrar a troca do segredo; histórico',
+    A1.status === 201 && Ad.body?.erro?.codigo === 'ARMARIO_EXISTENTE' && T1.status === 201 && T2.body?.erro?.codigo === 'ARMARIO_OCUPADO' && T3.body?.erro?.codigo === 'PESSOA_COM_ARMARIO' && Tf.status === 403
+    && Dv.body?.bloqueado === true && Dv2.body?.erro?.codigo === 'ARMARIO_LIVRE' && Tb.body?.erro?.codigo === 'ARMARIO_BLOQUEADO' && Ub.status === 403 && Uok.status === 200 && Ub2.status === 409
+    && Tok.status === 201 && L.body?.armarios?.[0]?.titular === 'Bia Reis' && Hs.body?.historico?.length === 2 && Hs.body.historico[1].chave_devolvida === false, { l: L.body, hs: Hs.body });
+  const trava = await tentarAlterar([`INSERT INTO locker_assignments (tenant_id, locker_id, person, sector, assigned_by) VALUES ('10000000-0000-4000-8000-000000000001', '${A1.body?.id}', 'Outra Pessoa', 'X1', 'x')`]);
+
+  // crachás
+  const cra = { pessoa: 'Carla Mendes', setor: 'Farmácia', funcao: 'Farmacêutica', validade: dia(700) };
+  const [K1, Kd, Kp, Kl] = [await call('recepcao', 'POST', `${F}/badges`, cra), await call('recepcao', 'POST', `${F}/badges`, { ...cra, pessoa: 'carla mendes' }),
+    await call('recepcao', 'POST', `${F}/badges`, { ...cra, pessoa: 'Outro Nome', validade: hoje }), await call('recepcao', 'POST', `${F}/badges`, { ...cra, pessoa: 'Outro Nome', validade: dia(2000) })];
+  const [Q1, Bm, Bs, B2] = [await call('farmacia', 'GET', `${F}/badges/check/${K1.body?.codigo}`), await call('recepcao', 'POST', `${F}/badges/${K1.body?.id}/status`, { situacao: 'bloqueado', motivo: 'desligamento' }),
+    await call('recepcao', 'POST', `${F}/badges/${K1.body?.id}/status`, { situacao: 'devolvido', motivo: 'desligamento', segunda_via: true }),
+    await call('recepcao', 'POST', `${F}/badges/${K1.body?.id}/status`, { situacao: 'bloqueado', motivo: 'perda', obs: 'perdeu no ônibus', segunda_via: true })];
+  const [Q2, Q3, B3, Lc] = [await call('farmacia', 'GET', `${F}/badges/check/${K1.body?.codigo?.toLowerCase()}`), await call('farmacia', 'GET', `${F}/badges/check/${B2.body?.segunda_via?.codigo}`),
+    await call('recepcao', 'POST', `${F}/badges/${K1.body?.id}/status`, { situacao: 'devolvido', motivo: 'desligamento' }), await call('farmacia', 'GET', `${F}/badges?situacao=todos&busca=carla`)];
+  check('crachás: código CRA-NNNNNN; um ativo por pessoa; validade futura e de até 5 anos; bloqueio só por perda/roubo/dano, 2ª via só com bloqueio; a 2ª via aponta o anterior; a portaria vê o bloqueado como não liberado',
+    K1.status === 201 && /^CRA-\d{6}$/.test(K1.body?.codigo) && Kd.body?.erro?.codigo === 'CRACHA_ATIVO' && Kp.body?.erro?.codigo === 'VALIDADE_NO_PASSADO' && Kl.body?.erro?.codigo === 'VALIDADE_LONGA'
+    && Q1.body?.valido === true && Bm.body?.erro?.codigo === 'MOTIVO_INVALIDO' && Bs.body?.erro?.codigo === 'SEGUNDA_VIA_SO_COM_BLOQUEIO' && B2.status === 200 && B2.body?.segunda_via?.codigo !== K1.body?.codigo
+    && Q2.body?.valido === false && /bloqueado \(perda: perdeu no ônibus\)/.test(Q2.body?.motivo) && Q3.body?.valido === true && B3.body?.erro?.codigo === 'CRACHA_INATIVO'
+    && Lc.body?.crachas?.length === 2 && Lc.body.crachas.find((c: any) => c.codigo === B2.body?.segunda_via?.codigo)?.substitui === K1.body?.codigo, { q2: Q2.body, lc: Lc.body });
+  const Kv = await call('recepcao', 'POST', `${F}/badges`, { ...cra, pessoa: 'Diego Alves', validade: dia(30) });
+  await q1(`UPDATE staff_badges SET valid_until = $2 WHERE id = $1`, [Kv.body?.id, dia(-2)]);
+  const [Qv, Sm] = [await call('farmacia', 'GET', `${F}/badges/check/${Kv.body?.codigo}`), await call('farmacia', 'GET', `${F}/summary`)];
+  check('crachá vencido não libera; o resumo soma autorizações vencidas, armários bloqueados e crachás vencidos; o banco impede dois titulares no mesmo armário',
+    Qv.body?.valido === false && Qv.body?.motivo === 'Crachá vencido' && Sm.body?.autorizacoes_vencidas === 1 && Sm.body?.crachas_vencidos === 1 && Sm.body?.armarios_bloqueados === 0
+    && Sm.body?.atencao === 2 && /unique|duplicate|locker_assignments/i.test(trava[0]), { sm: Sm.body, trava });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('parking_spot','parking_permit','locker','staff_badge')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['parking_spots', 'parking_permits', 'lockers', 'locker_assignments', 'staff_badges']);
+  check('auditoria (vaga, autorização, revogação, consultas da portaria, armário, devolução, desbloqueio, crachá, bloqueio, 2ª via, devolução) e isolamento (RLS) das cinco tabelas',
+    ['parking_spot:criar_vaga', 'parking_permit:autorizar_veiculo', 'parking_permit:revogar_veiculo', 'parking_permit:consultar_placa', 'locker:criar_armario', 'locker:atribuir_armario',
+      'locker:devolver_armario', 'locker:desbloquear_armario', 'staff_badge:emitir_cracha', 'staff_badge:bloquear_cracha', 'staff_badge:emitir_segunda_via', 'staff_badge:consultar_cracha']
+      .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoEngajamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
