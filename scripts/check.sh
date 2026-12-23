@@ -8,6 +8,7 @@ LOG="${CHECK_LOG:-${TMPDIR:-/tmp}/ligasystem-check.log}"
 ok=1
 npm run -s typecheck > "$LOG.tsc" 2>&1 && echo "typecheck: ok" || { echo "typecheck: FALHOU"; head -20 "$LOG.tsc"; ok=0; }
 node --check public/app.js 2>&1 | head -5 && echo "app.js: ok"
+node scripts/check-navegacao.mjs || ok=0
 timeout "${E2E_TIMEOUT:-900}" npm run -s e2e > "$LOG" 2>&1
 echo "e2e: $(tail -1 "$LOG")"
 if grep -q "✘" "$LOG"; then ok=0; grep -n "✘" -A6 "$LOG" | head -60; fi

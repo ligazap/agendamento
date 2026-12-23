@@ -640,6 +640,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Empréstimos, devolução, atrasos e manutenção
   - [x] Resumo e contador
 - [x] Migration 239 aplicada em produção (23/12/2026)
+- [ ] Navegação por módulos e licenciamento (ADR-480), só interface:
+  - [x] Fonte única `public/navegacao.js` (menu, roda, Meu dia, busca, caminho, Relacionados, perfis e licenças)
+  - [x] Menu por seções, roda com 11 módulos, página do módulo, Meu dia em `#/meu-dia`
+  - [x] Licenças por plano e página "Módulo não contratado"
+  - [ ] Gravar `licenses.plano` de cada hospital e barrar na API as rotas fora do plano
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

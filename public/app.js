@@ -1,6 +1,6 @@
 // LigaSystem — Web UI (Recepção · Farmácia · Faturamento · Admin). Vanilla JS, consome /api/v1.
 import { initHub } from './hub.js';
-import { montarMenu } from './menu.js';
+import { montarMenu, atualizarMenu } from './menu.js';
 import { aplicarTema, iniciarTelas } from './telas.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
@@ -230,6 +230,7 @@ async function boot() {
   document.querySelectorAll('[data-apac-fat]').forEach((el) => { el.hidden = !isFat(); });
   document.querySelectorAll('[data-admin]').forEach((el) => { el.hidden = state.me.papel !== 'admin'; });
   document.querySelectorAll('[data-compras]').forEach((el) => { el.hidden = !['farmacia', 'admin'].includes(state.me.papel); });
+  atualizarMenu({ me: state.me, irPara });   // plano do hospital e menu por seção (ADR-480)
   $('#agDate').value = today();
   $('#ccDate').value = today(); $('#ltDate').value = today();
   $('#apComp').value = today().slice(0, 7);
@@ -240,7 +241,7 @@ async function boot() {
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
   fillNewForm(); restaurarCampos(); nvRefazListas();
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? telaInicial() ?? ''}"]`);   // tela inicial preferida (ADR-389)
-  if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
+  if (aba && !aba.hidden && !['inicio', 'modulo', 'naocontratado'].includes(aba.dataset.tab)) { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
@@ -303,6 +304,7 @@ let hubPronto = false;
 function irPara(ir) {
   const botao = document.querySelector(`#tabs button[data-tab="${ir?.tab}"]`);
   if (!botao) return toast('Esta tela ainda não existe no sistema', true);
+  if (botao.dataset.semPlano) { location.hash = `#/${ir.tab}`; return; }   // fora do plano: página "Módulo não contratado" (ADR-480)
   if (botao.hidden) return toast('Seu perfil não tem acesso a esta tela. Fale com o administrador do hospital.', true);
   if (ir.tab === 'agenda') $('#agType').value = ir.agType ?? '';
   if (ir.tab === 'financeiro') $('#finStatus').value = ir.finStatus ?? '';

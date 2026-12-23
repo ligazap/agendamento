@@ -180,8 +180,8 @@ async function lerCodigo() {
 const LS_TOUR = 'lsTourVisto';
 const PASSOS = [
   ['#plAbrir', 'Busca geral', 'Ache qualquer tela, paciente ou ação daqui (ou com Ctrl+K). Também lê o código da pulseira pela câmera.'],
-  ['#meuDia', 'Meu dia', 'As pendências do seu perfil, ao vivo. Clique num cartão para ir direto à tela. O botão "Modo painel" leva para a TV do posto.'],
-  ['#tabs .nav-group', 'Menu por áreas', 'As telas ficam agrupadas por área. Os números mostram o que está pendente em cada tela.'],
+  ['#tabs .nav-item[data-aba="meudia"]', 'Meu dia', 'As pendências do seu perfil, ao vivo. Clique num cartão para ir direto à tela. O botão "Modo painel" leva para a TV do posto.'],
+  ['#tabs .nav-secao[data-secao="clinico"]', 'Menu por seções', 'Atendimento, Clínico, Apoio e logística, Gestão financeira e Configurações. Um grupo aberto por vez; os números mostram o que está pendente.'],
   ['#prefsBtn', 'Preferências', 'Tamanho do texto, contraste, tema escuro, proteção de tela, notificações e ditado por voz.'],
   ['#conexao', 'Conexão', 'Mostra se o servidor está respondendo. Se cair, uma faixa avisa na tela.'],
   [null, 'Atalhos', 'Pressione ? a qualquer momento para ver os atalhos de teclado. Bom trabalho!'],
@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-o', data: 'dezembro de 2026', titulo: 'Navegação por módulos', itens: [
+    'Menu por seções: Início, Atendimento, Clínico, Apoio e logística, Gestão financeira e Configurações (só administrador), com um grupo aberto por vez.',
+    'Meu dia ganhou item e endereço próprios (#/meu-dia); os cartões mostram só o que o seu perfil e o plano do hospital liberam.',
+    'Roda com os 11 módulos (Oncologia ganhou o seu): o clique abre a página do módulo com as telas em cartões.',
+    'Caminho no topo de cada tela, bloco "Relacionados" e atalho "Configurar agenda" na Agenda.',
+    'Licenças: módulo fora do plano aparece com cadeado e não abre; a tela Licenças mostra o plano contratado.',
+  ] },
   { versao: '2026-12-n', data: 'dezembro de 2026', titulo: 'Leva 14', itens: [
     'Nova tela "Voluntários, refeitório e empréstimos" (Apoio).',
     'Refeitório: registro pelo crachá (uma refeição de cada por dia, no horário), refeição de terceiro autorizada e painel com previsão.',

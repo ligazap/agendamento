@@ -101,4 +101,28 @@
 .hub-dialog-btns button { min-height: 44px; padding: 0 1rem; border-radius: 8px; font-weight: 600; }
 .hub-dialog-btns .primary { background: var(--c2); border-color: var(--c2); color: #fff; }
 
+/* ------------------------------------------------------------ roda com 11 módulos: só nome e ícone (ADR-480) */
+button.hub-area { width: 19.5%; justify-content: center; gap: .7cqw; height: auto; margin: 0; padding: 0 2cqw; border: 0; font: inherit; color: #fff; cursor: pointer; }
+.hub-area .hub-ico { width: 3.6cqw; height: 3.6cqw; }
+.hub-nome { font-size: 2cqw; font-weight: 800; line-height: 1.15; text-align: center; }
+.hub-plano { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4cqw; font-size: 1.15cqw; font-weight: 600; line-height: 1.25; text-align: center; }
+.hub-plano:empty { display: none; }
+.hub-cadeado { width: 1.5cqw; height: 1.5cqw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hub-area:focus-visible { outline: .5cqw solid #f59e0b; outline-offset: .3cqw; }
+.hub-area.is-locked { background: radial-gradient(circle at 35% 25%, #78848e, #4b5762 72%); cursor: not-allowed; }
+.hub-area.is-locked:hover { transform: translate(-50%, -50%); }
+.hub-area.is-hit { box-shadow: 0 0 0 .45cqw #fff, 0 0 0 .95cqw #f59e0b, 0 .8cqw 2cqw rgb(5 45 75 / .28); }
+.hub-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.hub-tela { display: inline-flex; align-items: baseline; gap: .35rem; min-height: 30px; padding: .15rem .7rem; border: 1px solid var(--hub-line); border-radius: 999px; background: var(--hub-soft); color: var(--hub-ink); font-size: 13px; }
+.hub-tela small { color: var(--hub-muted); font-size: 11.5px; }
+.hub-tela:hover { border-color: var(--c1); }
+@container (max-width: 760px) {
+  button.hub-area { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+  .hub-area .hub-ico { width: 22px; height: 22px; }
+  .hub-nome { font-size: 17px; text-align: left; }
+  .hub-plano { flex-basis: 100%; justify-content: flex-start; font-size: 12px; }
+  .hub-cadeado { width: 14px; height: 14px; }
+  .hub-area.is-locked:hover { transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) { .hub-area { transition: none; } }
