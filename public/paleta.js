@@ -12,6 +12,9 @@ export const ATALHOS = [
   ['Alt + A', 'Ir para a agenda'],
   ['Alt + P', 'Ir para pacientes'],
   ['Alt + B', 'Bloquear a tela agora'],
+  ['Alt + 1…9', 'Abrir a 1ª a 9ª tela favorita'],
+  ['Alt + M', 'Modo foco (esconder o menu)'],
+  ['F1', 'Ajuda desta tela'],
   ['?', 'Ver estes atalhos'],
   ['Esc', 'Fechar janela ou busca'],
 ];
@@ -19,7 +22,7 @@ export const ATALHOS = [
 const digitando = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /** acoes: [{ id, titulo, icone, rodar }] — vêm do app (tema, preferências, bloquear, imprimir…). */
-export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, lerCodigo = null, abrirAgendamento = null }) {
+export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, lerCodigo = null, abrirAgendamento = null, buscasExtras = [] }) {
   if (document.getElementById('paleta')) return;
   const dlg = document.createElement('dialog');
   dlg.id = 'paleta'; dlg.className = 'paleta';
@@ -78,6 +81,9 @@ export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, l
             irPara({ tab: 'pacientes' }); const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario; c.form?.requestSubmit(); } } })), ...itens].slice(0, 16);
         desenhar();
       } catch { /* sem permissão ou sem rede: fica só com telas e ações */ }
+      for (const f of buscasExtras) {   // ramais e outras fontes (ADR-395)
+        try { const r = await f(termo); if (meu !== seq) return; if (r.length) { itens = [...itens, ...r].slice(0, 16); desenhar(); } } catch { /* */ }
+      }
     }, 220);
   };
 

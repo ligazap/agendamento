@@ -112,7 +112,7 @@ function semana(sem) {
 // ------------------------------------------------------------------ alertas ao vivo (ADR-352)
 const TITULO = document.title;
 function contadores(nav, d) {
-  nav.querySelectorAll('.nav-cont').forEach((x) => x.remove());
+  nav.querySelectorAll('.nav-cont:not(.eq-cont)').forEach((x) => x.remove());   // o do mural é do equipe.js (ADR-398)
   const pend = (d?.indicadores ?? []).filter((i) => i.tom !== 'ok' && i.total > 0);
   for (const i of pend) {
     const b = nav.querySelector(`.nav-group button[data-tab="${i.aba}"]`);

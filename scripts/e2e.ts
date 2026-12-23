@@ -8303,6 +8303,7 @@ async function main() {
     await secaoInterface3();
     await secaoInterface4(q1);
     await secaoInterface5(q1);
+    await secaoEquipe(q1);
   }
 
 
@@ -17602,6 +17603,72 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoEquipe(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzz. Mural da equipe, passagem de plantão e ramais (ADR-390 a 399)');
+  // mural
+  const [C1, Cf, Cx, Cr, Cb] = [
+    await call('admin', 'POST', '/api/v1/mural', { titulo: 'Simulado de incêndio', texto: 'Quinta às 10h, ponto de encontro no estacionamento.', prioridade: 'urgente', dias: 3 }),
+    await call('admin', 'POST', '/api/v1/mural', { titulo: 'Só farmácia', texto: 'Inventário do almoxarifado amanhã.', papeis: ['farmacia'] }),
+    await call('admin', 'POST', '/api/v1/mural', { titulo: 'x', texto: 'texto' }),
+    await call('recepcao', 'POST', '/api/v1/mural', { titulo: 'Tentativa', texto: 'não pode' }),
+    await call('admin', 'POST', '/api/v1/mural', { titulo: 'Validade longa', texto: 'abc', dias: 120 })];
+  const [Mr, Mf] = [await call('recepcao', 'GET', '/api/v1/mural'), await call('farmacia', 'GET', '/api/v1/mural')];
+  const urgR = Mr.body?.comunicados?.find((c: any) => c.id === C1.body?.id);
+  check('mural: o admin publica (título curto, validade acima de 90 dias → 400; a recepção 403); comunicado para a farmácia não aparece para a recepção; urgente vem primeiro e sem lido',
+    C1.status === 201 && Cf.status === 201 && Cx.status === 400 && Cr.status === 403 && Cb.status === 400
+    && urgR && !urgR.lido && Mr.body.comunicados[0].prioridade === 'urgente' && !Mr.body.comunicados.some((c: any) => c.id === Cf.body?.id)
+    && Mf.body?.comunicados?.some((c: any) => c.id === Cf.body?.id) && !('leituras' in urgR) && Mr.body.nao_lidos >= 1, { mr: Mr.body, cb: Cb.body });
+  const [L1, L2, Lx, Lb] = [await call('recepcao', 'POST', `/api/v1/mural/${C1.body?.id}/read`, {}), await call('recepcao', 'POST', `/api/v1/mural/${C1.body?.id}/read`, {}),
+    await call('recepcao', 'POST', `/api/v1/mural/${Cf.body?.id}/read`, {}), await call('bot', 'GET', '/api/v1/mural')];
+  const [Q, Qr] = [await call('admin', 'GET', `/api/v1/mural/${C1.body?.id}/reads`), await call('recepcao', 'GET', `/api/v1/mural/${C1.body?.id}/reads`)];
+  const Mr2 = await call('recepcao', 'GET', '/api/v1/mural');
+  const [D1, D2] = [await call('admin', 'POST', `/api/v1/mural/${Cf.body?.id}/deactivate`, {}), await call('admin', 'POST', `/api/v1/mural/${Cf.body?.id}/deactivate`, {})];
+  const Mf2 = await call('farmacia', 'GET', '/api/v1/mural');
+  check('ciência: uma vez por pessoa (a segunda não duplica); comunicado de outro público → 404; o admin vê quem leu; retirar some do mural e de novo → 409; o agente 403',
+    L1.body?.nova === true && L2.body?.nova === false && Lx.status === 404 && Lb.status === 403 && Q.body?.leituras?.length === 1 && /recepcao/.test(Q.body.leituras[0].papel) && Qr.status === 403
+    && Mr2.body?.comunicados?.find((c: any) => c.id === C1.body?.id)?.lido === true && D1.status === 200 && D2.status === 409
+    && !Mf2.body?.comunicados?.some((c: any) => c.id === Cf.body?.id), { q: Q.body, d2: D2.body });
+
+  // passagem de plantão
+  const pass = { setor: 'recepcao', turno: 'manha', resumo: 'Turno tranquilo; impressora da sala 2 sem toner.', pendencias: ['Ligar para a manutenção', 'Conferir malotes'] };
+  const [P1, Po, Pc, Pb] = [await call('recepcao', 'POST', '/api/v1/handoffs', pass), await call('recepcao', 'POST', '/api/v1/handoffs', { ...pass, setor: 'farmacia' }),
+    await call('recepcao', 'POST', '/api/v1/handoffs', { ...pass, resumo: 'curto' }), await call('bot', 'POST', '/api/v1/handoffs', pass)];
+  const [Lr, Lf, Lfr] = [await call('recepcao', 'GET', '/api/v1/handoffs'), await call('farmacia', 'GET', '/api/v1/handoffs'), await call('farmacia', 'GET', '/api/v1/handoffs?setor=recepcao')];
+  const minha = Lr.body?.passagens?.find((x: any) => x.id === P1.body?.id);
+  check('passagem de plantão: o setor registra com pendências; outro setor → 403; resumo curto 400; o agente 403; a farmácia não vê a da recepção',
+    P1.status === 201 && Po.status === 403 && Pc.status === 400 && Pb.status === 403 && minha?.minha === true && minha.pendencias.length === 2 && minha.ciencia === null
+    && !Lf.body?.passagens?.some((x: any) => x.id === P1.body?.id) && Lfr.status === 403, { minha, lfr: Lfr.body });
+  const [Pm, Pmf, Pmi] = [await call('recepcao', 'POST', `/api/v1/handoffs/${P1.body?.id}/pending/0`, { feito: true }),
+    await call('farmacia', 'POST', `/api/v1/handoffs/${P1.body?.id}/pending/1`, { feito: true }), await call('recepcao', 'POST', `/api/v1/handoffs/${P1.body?.id}/pending/5`, { feito: true })];
+  const [A1, Aa, A2] = [await call('recepcao', 'POST', `/api/v1/handoffs/${P1.body?.id}/ack`, {}), await call('admin', 'POST', `/api/v1/handoffs/${P1.body?.id}/ack`, { nota: 'Assumi às 13h' }),
+    await call('admin', 'POST', `/api/v1/handoffs/${P1.body?.id}/ack`, {})];
+  const La = (await call('admin', 'GET', '/api/v1/handoffs?setor=recepcao')).body?.passagens?.find((x: any) => x.id === P1.body?.id);
+  check('pendências e ciência: marcar feito registra quem; outro setor 403; índice inexistente 404; quem passou não assume a própria (409); outra pessoa assume com nota; de novo 409',
+    Pm.status === 200 && Pm.body?.pendencias?.[0]?.feito === true && /recepcao/.test(Pm.body.pendencias[0].por) && Pmf.status === 403 && Pmi.status === 404
+    && A1.status === 409 && Aa.status === 200 && A2.status === 409 && La?.ciencia?.nota === 'Assumi às 13h', { a1: A1.body, la: La });
+  const trava = await tentarAlterar([`UPDATE shift_handoffs SET ack_by = 'x', ack_by_id = created_by_id, ack_at = now() WHERE id = '${(await call('recepcao', 'POST', '/api/v1/handoffs', pass)).body?.id}'`]);
+  check('o banco impede que a mesma pessoa assuma a própria passagem', /check|violat/i.test(trava[0]), trava);
+
+  // ramais
+  const [R1, R2, Rx, Rr] = [await call('admin', 'POST', '/api/v1/phone-directory', { setor: 'Farmácia central', nome: 'Balcão da farmácia', ramal: '2145' }),
+    await call('admin', 'POST', '/api/v1/phone-directory', { setor: 'Manutenção', nome: 'Plantão', ramal: '(84) 2100-3300', obs: '24 h' }),
+    await call('admin', 'POST', '/api/v1/phone-directory', { setor: 'X', nome: 'Y', ramal: 'abc' }), await call('recepcao', 'POST', '/api/v1/phone-directory', { setor: 'Setor', nome: 'Nome', ramal: '123' })];
+  const [B1, Bp] = [await call('recepcao', 'GET', '/api/v1/phone-directory?busca=farm'), await call('recepcao', 'GET', '/api/v1/phone-directory?busca=100%25')];
+  const E1 = await call('admin', 'PATCH', `/api/v1/phone-directory/${R1.body?.id}`, { ativo: false });
+  const [B2, Ba, En] = [await call('recepcao', 'GET', '/api/v1/phone-directory?inativos=sim'), await call('admin', 'GET', '/api/v1/phone-directory?inativos=sim'),
+    await call('admin', 'PATCH', '/api/v1/phone-directory/00000000-0000-4000-8000-000000000000', { ramal: '123' })];
+  check('ramais: o admin cadastra (ramal inválido 400; a recepção 403); a busca acha por setor e trata % como texto; desativado some da equipe e continua para o admin; inexistente 404',
+    R1.status === 201 && R2.status === 201 && Rx.status === 400 && Rr.status === 403 && B1.body?.ramais?.length === 1 && B1.body.ramais[0].ramal === '2145'
+    && Bp.status === 200 && Bp.body.ramais.length === 0 && E1.status === 200 && !B2.body?.ramais?.some((r: any) => r.id === R1.body?.id)
+    && Ba.body?.ramais?.some((r: any) => r.id === R1.body?.id && r.ativo === false) && En.status === 404, { b1: B1.body, bp: Bp.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('staff_announcement','shift_handoff','phone_directory')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['staff_announcements', 'staff_announcement_reads', 'shift_handoffs', 'phone_directory']);
+  check('auditoria (comunicado, ciência, retirada, plantão, pendência, ramais) e isolamento (RLS) das quatro tabelas',
+    ['staff_announcement:publicar_comunicado', 'staff_announcement:ciencia_comunicado', 'staff_announcement:retirar_comunicado', 'shift_handoff:passar_plantao',
+      'shift_handoff:assumir_plantao', 'shift_handoff:pendencia_plantao', 'phone_directory:criar_ramal', 'phone_directory:editar_ramal'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoInterface5(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

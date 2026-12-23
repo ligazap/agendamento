@@ -511,3 +511,29 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .ex-situacao.atencao { background: var(--warn-bg); color: var(--warn); }
 @media print { .ex-pular, .ex-topo, .ex-relogio { display: none !important; } }
 .ex-janela p select { display: inline-block; width: auto; margin: 0 .2rem; padding: .15rem .4rem; }
+
+/* ============================================================ leva 6: mural, plantão e ramais (ADR-390 a ADR-399) */
+.eq-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1rem; align-items: start; }
+.eq-bloco h3 { margin-top: 0; }
+.eq-form { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .9rem; padding-bottom: .9rem; border-bottom: 1px dashed var(--line); }
+.eq-form[hidden] { display: none; }
+.eq-form input, .eq-form textarea, .eq-form select { margin: 0; }
+.eq-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.eq-form.eq-linha { flex-direction: row; } .eq-form.eq-linha input { flex: 1 1 120px; }
+.eq-com, .eq-pass { margin: .6rem 0; padding: .7rem .85rem; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; background: var(--card); }
+.eq-com header, .eq-pass header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; }
+.eq-com p, .eq-pass p { margin: .4rem 0; }
+.eq-com.prio-urgente { border-left-color: var(--err); } .eq-com.prio-importante { border-left-color: var(--warn); } .eq-com.prio-info { border-left-color: var(--accent); }
+.eq-com.lido { opacity: .72; }
+.eq-prio { padding: 0 .45rem; border-radius: 999px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; background: var(--surface-2); }
+.prio-urgente .eq-prio { background: var(--err); color: #fff; } .prio-importante .eq-prio { background: var(--warn-bg); color: var(--warn); }
+.eq-pass { border-left-color: var(--warn); } .eq-pass.assumida { border-left-color: var(--ok); }
+.eq-pend { list-style: none; margin: .3rem 0; padding: 0; } .eq-pend li { padding: .15rem 0; } .eq-pend .feito { text-decoration: line-through; color: var(--muted); }
+.eq-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .35rem; }
+.eq-urgente { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: .6rem; margin: 0 0 .8rem; padding: .6rem .9rem; border-radius: 10px;
+  background: var(--err); color: #fff; box-shadow: var(--shadow-2); }
+.eq-urgente .ico { width: 18px; height: 18px; flex: none; } .eq-urgente span { flex: 1; } .eq-urgente button { background: #fff; color: var(--err); border: 0; }
+@media print { .eq-form, .eq-urgente, .eq-acoes button { display: none !important; } }
+.eq-bloco { min-width: 0; overflow-x: auto; }
+.eq-pend label { display: flex; flex-direction: row; align-items: center; gap: .5rem; margin: 0; font-weight: 400; }
+.eq-pend input[type="checkbox"] { width: auto; margin: 0; flex: none; }
