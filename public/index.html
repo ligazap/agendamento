@@ -367,6 +367,7 @@
         <button data-tab="assinaturas">Assinaturas</button>
         <button data-tab="escala">Escala de plantão</button>
         <button data-tab="equipe">Mural e plantão</button>
+        <button data-tab="rotina">Rotina do setor</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -709,6 +710,52 @@
               <button class="primary">Adicionar</button>
             </form>
             <div id="eqRamais"></div>
+          </div>
+        </div>
+      </section>
+      <section id="tab-rotina" class="tab" hidden>
+        <p class="muted small">Rotina administrativa do setor: checklists de abertura e fechamento, livro de ocorrências (equipamento, estrutura, segurança, atendimento), achados e perdidos e chaves. Não registre dado clínico aqui.</p>
+        <div id="rtResumo" class="rt-resumo"></div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Checklists do dia</h3>
+            <form id="rtCkForm" class="eq-form" data-so-admin hidden>
+              <div class="eq-linha"><input name="setor" placeholder="Setor (ex.: Recepção central)" required minlength="2" maxlength="80">
+                <select name="momento"><option value="abertura">Abertura</option><option value="fechamento">Fechamento</option><option value="outro">Rotina</option></select></div>
+              <input name="nome" placeholder="Nome do checklist" required minlength="3" maxlength="120">
+              <textarea name="itens" rows="3" placeholder="Itens, um por linha (até 40). Ex.: Computadores ligados" required></textarea>
+              <button class="primary">Criar checklist</button>
+            </form>
+            <div id="rtChecklists"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Livro de ocorrências</h3>
+            <form id="rtOcForm" class="eq-form">
+              <div class="eq-linha"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+                <select name="categoria"><option value="equipamento">Equipamento</option><option value="estrutura">Estrutura</option><option value="seguranca">Segurança</option><option value="atendimento">Atendimento</option><option value="outro">Outro</option></select>
+                <select name="gravidade"><option value="baixa">Baixa</option><option value="media" selected>Média</option><option value="alta">Alta</option></select></div>
+              <textarea name="descricao" rows="2" placeholder="O que aconteceu (sem dado de paciente)" required minlength="10" maxlength="2000"></textarea>
+              <button class="primary">Registrar ocorrência</button>
+            </form>
+            <label class="inline">Ver <select id="rtOcSit"><option value="abertas">Abertas</option><option value="encerradas">Encerradas (60 dias)</option><option value="todas">Todas</option></select></label>
+            <div id="rtOcorrencias"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Achados e perdidos</h3>
+            <form id="rtAchForm" class="eq-form eq-linha">
+              <input name="descricao" placeholder="Item (ex.: guarda-chuva azul)" required minlength="3" maxlength="300"><input name="local" placeholder="Onde foi achado" required minlength="2" maxlength="120">
+              <button class="primary">Guardar</button>
+            </form>
+            <label class="inline">Ver <select id="rtAchSit"><option value="guardados">Guardados</option><option value="todos">Todos (180 dias)</option></select></label>
+            <div id="rtAchados"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Chaves</h3>
+            <form id="rtChForm" class="eq-form eq-linha" data-so-admin hidden>
+              <input name="chave" placeholder="Chave (ex.: Sala de reuniões)" required minlength="2" maxlength="80"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+              <button class="primary">Cadastrar</button>
+            </form>
+            <div id="rtChaves"></div>
           </div>
         </div>
       </section>
