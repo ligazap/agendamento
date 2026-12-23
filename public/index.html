@@ -379,6 +379,7 @@
         <button data-tab="facilidades">Estacionamento, armários e crachás</button>
         <button data-tab="pertences">Pertences, achados e uniformes</button>
         <button data-tab="voluntarios">Voluntários, refeitório e empréstimos</button>
+        <button data-tab="terceiros">Terceiros, obras e capelania</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -1065,6 +1066,52 @@
           <form id="vrItemForm" class="eq-form eq-linha" data-so-admin hidden><input name="codigo" placeholder="Código (ex.: CR-01)" required maxlength="12" style="max-width:150px"><select name="tipo" aria-label="Tipo"><option value="cadeira_rodas">Cadeira de rodas</option><option value="andador">Andador</option><option value="muleta">Muleta</option><option value="cobertor">Cobertor</option><option value="travesseiro">Travesseiro</option><option value="carregador">Carregador</option><option value="cadeira_acompanhante">Cadeira do acompanhante</option><option value="outro">Outro</option></select>
             <input name="descricao" placeholder="Descrição (opcional)" maxlength="120"><button>Cadastrar item</button></form>
           <div id="vrItens"></div>
+        </div>
+      </section>
+      <section id="tab-terceiros" class="tab" hidden>
+        <p class="muted small">Portaria de prestadores terceirizados (contrato, ASO e NR-32 em dia), obras com avaliação de risco de infecção (ICRA) e liberação da CCIH, e pedidos de visita da capelania com o consentimento do paciente.</p>
+        <div id="tcResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Portaria de terceirizados</h3>
+          <input id="tcBusca" type="search" placeholder="Buscar trabalhador, empresa ou final do documento" aria-label="Buscar trabalhador terceirizado" maxlength="60">
+          <div id="tcTrabalhadores"></div>
+          <div class="eq-grade">
+            <details class="qx-novo" data-so-opera hidden><summary>Cadastrar trabalhador</summary>
+              <form id="tcTrabForm" class="eq-form"><select name="empresa_id" aria-label="Empresa" required></select><input name="nome" placeholder="Nome completo" required minlength="3" maxlength="120">
+                <div class="eq-linha"><input name="doc_final" placeholder="4 finais do documento" required pattern="[0-9A-Za-z]{4}" maxlength="4" style="max-width:170px"><input name="funcao" placeholder="Função (ex.: eletricista)" required minlength="2" maxlength="60"></div>
+                <div class="eq-linha"><label class="inline">ASO até <input type="date" name="aso_ate" required></label><label class="inline">NR-32 até <input type="date" name="nr32_ate" required></label></div>
+                <button class="primary">Cadastrar</button></form></details>
+            <details class="qx-novo" data-so-admin hidden><summary>Empresas e contratos</summary>
+              <form id="tcEmpForm" class="eq-form"><input name="nome" placeholder="Razão social" required minlength="3" maxlength="120"><div class="eq-linha"><input name="cnpj" placeholder="CNPJ" required minlength="14" maxlength="18">
+                <select name="servico" aria-label="Serviço"><option value="limpeza">Limpeza</option><option value="manutencao">Manutenção</option><option value="obras">Obras</option><option value="seguranca">Segurança</option><option value="alimentacao">Alimentação</option><option value="engenharia_clinica">Engenharia clínica</option><option value="ti">TI</option><option value="outro">Outro</option></select></div>
+                <label class="inline">Contrato até <input type="date" name="contrato_ate" required></label><button class="primary">Cadastrar empresa</button></form>
+              <div id="tcEmpresas"></div></details>
+          </div>
+        </div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Obras e reformas (ICRA)</h3>
+            <details class="qx-novo" data-so-opera hidden><summary>Nova obra</summary>
+              <form id="tcObraForm" class="eq-form"><input name="titulo" placeholder="O que será feito (ex.: troca do forro do corredor)" required minlength="5" maxlength="120"><input name="local" placeholder="Local (ex.: 3º andar, ala B)" required minlength="2" maxlength="80">
+                <div class="eq-linha"><select name="tipo" aria-label="Tipo da obra"><option value="A">A · inspeção, sem abrir forro ou parede</option><option value="B">B · pequena, pouca poeira</option><option value="C">C · gera poeira, demolição</option><option value="D">D · grande demolição ou construção</option></select>
+                  <select name="grupo_risco" aria-label="Grupo de risco da área"><option value="baixo">Risco baixo (administrativo)</option><option value="medio">Risco médio (ambulatório, laboratório)</option><option value="alto">Risco alto (internação, emergência)</option><option value="altissimo">Risco altíssimo (UTI, centro cirúrgico, quimioterapia)</option></select></div>
+                <div id="tcIcra" class="tc-icra" aria-live="polite"></div>
+                <div class="eq-linha"><select name="empresa_id" aria-label="Empresa"></select><label class="inline">De <input type="date" name="inicio_previsto" required></label><label class="inline">até <input type="date" name="fim_previsto" required></label></div>
+                <button class="primary">Abrir obra</button></form></details>
+            <div id="tcObras"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Capelania <small id="tcCapInd" class="muted"></small></h3>
+            <details class="qx-novo"><summary>Pedir visita</summary>
+              <input id="tcPacBusca" type="search" placeholder="Paciente: nome ou prontuário" aria-label="Buscar paciente" maxlength="60"><div id="tcPacLista" class="eq-linha"></div><div id="tcPacEscolhido"></div>
+              <form id="tcCapForm" class="eq-form"><div class="eq-linha"><input name="local" placeholder="Onde está (leito, sala)" required minlength="2" maxlength="80"><input name="credo" placeholder="Credo ou religião (opcional)" maxlength="60"></div>
+                <div class="eq-linha"><select name="pedido_por" aria-label="Quem pediu"><option value="paciente">Pedido pelo paciente</option><option value="familiar">Pedido pela família</option><option value="equipe">Sugerido pela equipe</option></select>
+                  <select name="prioridade" aria-label="Prioridade"><option value="rotina">Rotina (até 24 h)</option><option value="urgente">Urgente, fim de vida (até 2 h)</option></select></div>
+                <label class="inline"><input type="checkbox" name="consentimento" required> O paciente (ou o responsável, se ele não puder responder) concorda com a visita</label>
+                <button class="primary">Pedir visita</button></form></details>
+            <div id="tcCapAbertos"></div>
+            <div id="tcCapRecentes"></div>
+          </div>
         </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>

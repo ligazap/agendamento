@@ -718,6 +718,15 @@ tr.pv-esquecido td { background: var(--warn-bg); }
 .pv-pessoa ul { margin: .35rem 0 0; padding-left: 1.1rem; } .pv-pessoa li { margin: .2rem 0; }
 .pv-pessoa li .eq-acoes { display: inline-flex; margin-left: .3rem; }
 
+/* ============================================================ leva 15: terceiros, obras (ICRA) e capelania (ADR-481 a ADR-490) */
+.tc-classe { display: inline-block; padding: 0 .45rem; border-radius: 6px; font-size: 12px; background: var(--line); color: var(--ink); }
+.tc-classe.cIII { background: var(--warn-bg); color: var(--warn); } .tc-classe.cIV { background: var(--err-bg); color: var(--err); }
+.tc-icra { margin: .2rem 0 .4rem; }
+.tc-obra { padding: .5rem .7rem; margin-bottom: .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.tc-obra.suspensa { border-color: var(--err); box-shadow: 0 0 0 1px var(--err) inset; }
+.tc-obra header { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.tc-obra p { margin: .25rem 0; } .tc-insp form { display: flex; flex-direction: column; gap: .25rem; }
+.sp-lista li.tc-atrasado { border-left: 3px solid var(--err); padding-left: .4rem; }
 /* ============================================================ leva 14: voluntariado, refeitório e empréstimos (ADR-470 a ADR-479) */
 .vr-refeicoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin: .7rem 0 .4rem; }
 .vr-ref { display: flex; flex-direction: column; gap: .1rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }

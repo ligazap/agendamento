@@ -123,6 +123,7 @@ import * as engajamento from '../services/engajamento.js';
 import * as facilidades from '../services/facilidades.js';
 import * as pertences from '../services/pertences.js';
 import * as voluntariado from '../services/voluntariado.js';
+import * as terceiros from '../services/terceiros.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3350,6 +3351,31 @@ api.post(`${VO}/loan-items/:id/lend`, allow(...STAFF), h(async (req, res) => { c
 api.post(`${VO}/loan-items/:id/return`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.devolverItemSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.devolverItem(db, req.ctx, id, b))); }));
 api.post(`${VO}/loan-items/:id/release`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.liberarSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.liberarItem(db, req.ctx, id, b))); }));
 api.get(`${VO}/loan-items/:id/history`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => voluntariado.historicoItem(db, id))); }));
+
+// ------------------------------------------------------------------ terceirizados, obras (ICRA) e capelania (ADR-481 a ADR-490)
+const TC = '/site-ops';
+const OPERA = ['admin', 'recepcao'] as const;
+api.get(`${TC}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => terceiros.resumo(db, req.ctx))); }));
+api.get(`${TC}/contractors`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => terceiros.terceiros(db, req.ctx))); }));
+api.post(`${TC}/companies`, allow('admin'), h(async (req, res) => { const b = terceiros.empresaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.cadastrarEmpresa(db, req.ctx, b))); }));
+api.post(`${TC}/companies/:id/contract`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.contratoSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.renovarContrato(db, req.ctx, id, b))); }));
+api.post(`${TC}/workers`, allow(...OPERA), h(async (req, res) => { const b = terceiros.trabalhadorSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.cadastrarTrabalhador(db, req.ctx, b))); }));
+api.post(`${TC}/workers/:id/documents`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.documentosSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.atualizarDocumentos(db, req.ctx, id, b))); }));
+api.post(`${TC}/workers/:id/deactivate`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.inativarSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.inativarTrabalhador(db, req.ctx, id, b))); }));
+api.post(`${TC}/workers/:id/enter`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.entradaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.registrarEntrada(db, req.ctx, id, b))); }));
+api.post(`${TC}/workers/:id/exit`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => terceiros.registrarSaida(db, req.ctx, id))); }));
+api.get(`${TC}/works`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => terceiros.obras(db, req.ctx))); }));
+api.get(`${TC}/works/icra`, allow(...STAFF), h(async (req, res) => {
+  const q = z.object({ tipo: z.enum(terceiros.TIPOS_OBRA), grupo_risco: z.enum(terceiros.GRUPOS_RISCO) }).parse(req.query); res.json(terceiros.classeIcra(q.tipo, q.grupo_risco)); }));
+api.post(`${TC}/works`, allow(...OPERA), h(async (req, res) => { const b = terceiros.obraSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.abrirObra(db, req.ctx, b))); }));
+api.post(`${TC}/works/:id/approve`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.notaSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.liberarObra(db, req.ctx, id, b))); }));
+api.post(`${TC}/works/:id/start`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => terceiros.iniciarObra(db, req.ctx, id))); }));
+api.post(`${TC}/works/:id/inspections`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.inspecaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.inspecionar(db, req.ctx, id, b))); }));
+api.post(`${TC}/works/:id/resume`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.notaSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.retomarObra(db, req.ctx, id, b))); }));
+api.post(`${TC}/works/:id/close`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.encerrarObraSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.encerrarObra(db, req.ctx, id, b))); }));
+api.get(`${TC}/chaplaincy`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => terceiros.capelania(db))); }));
+api.post(`${TC}/chaplaincy`, allow(...STAFF), h(async (req, res) => { const b = terceiros.pedidoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.pedirCapelania(db, req.ctx, b))); }));
+api.post(`${TC}/chaplaincy/:id/close`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.fecharPedidoSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.fecharPedido(db, req.ctx, id, b))); }));
 
 // Pertences do paciente, achados e perdidos e uniformes (ADR-460 a 469)
 const PV = '/belongings';
