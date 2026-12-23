@@ -17581,9 +17581,11 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
   const CA = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/cancel`, { motivo: 'Cirurgia suspensa' });
   const CA2 = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/start`, { maqueiro: 'Maqueiro L52' });
   const PT2 = await call('recepcao', 'GET', '/api/v1/internal-transports');
+  // entre 0h e 0h45 do fuso do hospital o pedido de 45 min atrás é de ontem e não entra no "hoje" (não é falha)
+  const [{ mesmo_dia }] = await q1(`SELECT ((now() - interval '45 minutes') AT TIME ZONE timezone)::date = (now() AT TIME ZONE timezone)::date AS mesmo_dia FROM tenants WHERE id = $1`, [T1]);
   check('rotina esperando 45 min = atrasada (meta 30) e primeira da lista; cancelado não sai (409); o dia registra o concluído e o cancelado com a espera média',
     tit?.atrasado === true && tit?.espera_min >= 45 && PT.body?.abertos?.[0]?.id === T2.body?.id && CA.body?.cancelado === true && cod(CA2) === 'TRANSPORTE_CANCELADO'
-    && PT2.body?.hoje?.some((t: any) => t.id === T1r.body?.id && t.situacao === 'concluido') && PT2.body?.hoje?.some((t: any) => t.id === T2.body?.id && t.situacao === 'cancelado')
+    && PT2.body?.hoje?.some((t: any) => t.id === T1r.body?.id && t.situacao === 'concluido') && (!mesmo_dia || PT2.body?.hoje?.some((t: any) => t.id === T2.body?.id && t.situacao === 'cancelado'))
     && PT2.body?.resumo?.espera_media_min != null, { tit, r: PT2.body?.resumo });
   const travaT = await tentarAlterar([`UPDATE internal_transports SET porter = 'Outro' WHERE id = '${T1r.body?.id}'`,
     `INSERT INTO internal_transports (tenant_id, patient_id, origin, destination, reason, priority, risk, mode, requested_by) VALUES ('${T1}', '${TQ.id}', 'A', 'B', 'exame', 'rotina', 'alto', 'maca', 'x')`]);
