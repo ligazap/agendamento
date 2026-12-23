@@ -371,6 +371,7 @@
         <button data-tab="servicos">Serviços internos</button>
         <button data-tab="gestaoadm">Gestão administrativa</button>
         <button data-tab="docqual">Documentos e comissões</button>
+        <button data-tab="engaja">Ideias e clima</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -890,6 +891,49 @@
           </form>
           <input type="search" id="qxComBusca" placeholder="Filtrar por comissão">
           <div id="qxReunioes"></div>
+        </div>
+      </section>
+      <section id="tab-engaja" class="tab" hidden>
+        <p class="muted small">Engajamento da equipe: banco de ideias de melhoria com votos e avaliação, mural de reconhecimento entre colegas e pesquisa de clima anônima (eNPS). O resultado da pesquisa só aparece com o número mínimo de respostas, e ninguém vê quem respondeu.</p>
+        <div id="egResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Pesquisa de clima</h3>
+          <div id="egResponder"></div>
+          <div data-so-admin hidden>
+            <form id="egPesqForm" class="eq-form eq-linha"><input name="titulo" placeholder="Título (ex.: Clima 1º semestre)" required minlength="5" maxlength="120">
+              <label class="inline">de <input type="date" name="abre" required></label><label class="inline">até <input type="date" name="fecha" required></label>
+              <label class="inline">mínimo <input type="number" name="minimo" min="3" max="20" value="5" style="max-width:64px"> respostas</label><button>Criar pesquisa</button></form>
+            <div id="egPesquisas"></div>
+            <div id="egResultado" class="qx-leitor" hidden></div>
+          </div>
+        </div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Banco de ideias</h3>
+            <details class="qx-novo"><summary>Enviar uma ideia</summary>
+              <form id="egIdeiaForm" class="eq-form">
+                <input name="titulo" placeholder="Ideia em uma frase" required minlength="5" maxlength="120">
+                <div class="eq-linha"><select name="categoria"><option value="seguranca_paciente">Segurança do paciente</option><option value="experiencia_paciente">Experiência do paciente</option><option value="eficiencia">Eficiência</option><option value="custos">Custos</option><option value="bem_estar">Bem-estar da equipe</option><option value="outro">Outro</option></select>
+                  <input name="setor" placeholder="Setor" required minlength="2" maxlength="80"></div>
+                <textarea name="descricao" rows="3" placeholder="Problema que resolve e como funcionaria" required minlength="20" maxlength="3000"></textarea>
+                <button class="primary">Enviar ideia</button>
+              </form>
+            </details>
+            <div class="eq-linha"><label class="inline">Ver <select id="egIdSit"><option value="abertas">Em aberto</option><option value="aprovadas">Aprovadas</option><option value="implantadas">Implantadas</option><option value="recusadas">Recusadas</option><option value="minhas">Minhas</option><option value="todas">Todas</option></select></label>
+              <label class="inline">Ordem <select id="egIdOrdem"><option value="votos">Mais votadas</option><option value="recentes">Mais recentes</option></select></label></div>
+            <div id="egIdeias"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Reconhecimento</h3>
+            <form id="egElogioForm" class="eq-form">
+              <div class="eq-linha"><input name="para" placeholder="Colega" required minlength="3" maxlength="120"><input name="setor" placeholder="Setor do colega" required minlength="2" maxlength="80">
+                <select name="valor"><option value="cuidado">Cuidado</option><option value="trabalho_em_equipe">Trabalho em equipe</option><option value="seguranca">Segurança</option><option value="inovacao">Inovação</option><option value="acolhimento">Acolhimento</option><option value="dedicacao">Dedicação</option></select></div>
+              <textarea name="mensagem" rows="2" placeholder="O que essa pessoa fez que merece reconhecimento?" required minlength="10" maxlength="500"></textarea>
+              <button class="primary">Publicar reconhecimento</button>
+            </form>
+            <p id="egDestaques" class="small"></p>
+            <div id="egMural" class="eg-mural"></div>
+          </div>
         </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>

@@ -8308,6 +8308,7 @@ async function main() {
     await secaoServicosInternos(q1);
     await secaoGestaoAdm(q1);
     await secaoQualidadeDocs(q1);
+    await secaoEngajamento(q1);
   }
 
 
@@ -17607,6 +17608,80 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoEngajamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzz. Engajamento: ideias, reconhecimento e pesquisa de clima anônima (ADR-440 a 449)');
+  const E = '/api/v1/engagement';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  // ideias
+  const ideia = { titulo: 'Checklist de alta impresso em letra grande', descricao: 'Pacientes idosos esquecem as orientações; um checklist em letra grande reduz retornos.', setor: 'Enfermagem', categoria: 'experiencia_paciente' };
+  const [I1, Ic, Ib] = [await call('recepcao', 'POST', `${E}/ideas`, ideia), await call('recepcao', 'POST', `${E}/ideas`, { ...ideia, descricao: 'curta' }), await call('bot', 'POST', `${E}/ideas`, ideia)];
+  const i1 = I1.body?.id;
+  const [Vp, V1, V1b, V2] = [await call('recepcao', 'POST', `${E}/ideas/${i1}/vote`, {}), await call('farmacia', 'POST', `${E}/ideas/${i1}/vote`, {}),
+    await call('farmacia', 'POST', `${E}/ideas/${i1}/vote`, {}), await call('faturamento', 'POST', `${E}/ideas/${i1}/vote`, {})];
+  const [Rr, Rs, Rimp, Ra, Ri, Rv, Rf] = [await call('recepcao', 'POST', `${E}/ideas/${i1}/review`, { situacao: 'aprovada', nota: 'ok ok' }),
+    await call('admin', 'POST', `${E}/ideas/${i1}/review`, { situacao: 'aprovada' }), await call('admin', 'POST', `${E}/ideas/${i1}/review`, { situacao: 'implantada', nota: 'Pulou etapa' }),
+    await call('admin', 'POST', `${E}/ideas/${i1}/review`, { situacao: 'aprovada', nota: 'Boa ideia; a gráfica imprime no próximo mês.' }),
+    await call('admin', 'POST', `${E}/ideas/${i1}/review`, { situacao: 'implantada', nota: 'Em uso desde a semana passada; retornos caíram.' }),
+    await call('admin', 'POST', `${E}/ideas/${i1}/vote`, {}), await call('recepcao', 'GET', `${E}/ideas?situacao=implantadas`)];
+  check('ideias: a equipe propõe (o agente 403); não vota na própria (409), uma vez (409); só o admin avalia, com parecer, na ordem (nova → aprovada → implantada); ideia avaliada não recebe voto',
+    I1.status === 201 && Ic.status === 400 && Ib.status === 403 && Vp.body?.erro?.codigo === 'PROPRIA_IDEIA' && V1.status === 200 && V1b.body?.erro?.codigo === 'VOTO_JA_REGISTRADO' && V2.status === 200
+    && Rr.status === 403 && Rs.body?.erro?.codigo === 'NOTA_OBRIGATORIA' && Rimp.body?.erro?.codigo === 'TRANSICAO_INVALIDA' && Ra.status === 200 && Ri.status === 200 && Rv.body?.erro?.codigo === 'VOTACAO_ENCERRADA'
+    && Rf.body?.ideias?.find((x: any) => x.id === i1)?.votos === 2 && Rf.body.ideias.find((x: any) => x.id === i1)?.minha === true && /retornos caíram/.test(Rf.body.ideias.find((x: any) => x.id === i1)?.resultado), Rf.body);
+
+  // reconhecimento
+  const [G1, Gp] = [await call('farmacia', 'POST', `${E}/recognitions`, { para: 'Enf. Bruno', setor: 'Quimioterapia', valor: 'cuidado', mensagem: 'Ficou com o paciente ansioso até a família chegar.' }),
+    await call('farmacia', 'POST', `${E}/recognitions/x/clap`, {})];
+  const g1 = G1.body?.id;
+  const [Aw, A1, A1b, Hr, H1] = [await call('farmacia', 'POST', `${E}/recognitions/${g1}/clap`, {}), await call('recepcao', 'POST', `${E}/recognitions/${g1}/clap`, {}),
+    await call('recepcao', 'POST', `${E}/recognitions/${g1}/clap`, {}), await call('recepcao', 'POST', `${E}/recognitions/${g1}/hide`, { motivo: 'teste teste' }),
+    await call('recepcao', 'GET', `${E}/recognitions`)];
+  check('reconhecimento: publicado no mural com destaque do mês; quem escreveu não aplaude; um aplauso por pessoa; só o admin oculta',
+    G1.status === 201 && Gp.status === 400 && Aw.body?.erro?.codigo === 'PROPRIO_RECONHECIMENTO' && A1.status === 200 && A1b.body?.erro?.codigo === 'APLAUSO_JA_REGISTRADO' && Hr.status === 403
+    && H1.body?.reconhecimentos?.find((r: any) => r.id === g1)?.aplausos === 1 && H1.body?.destaques_30_dias?.[0]?.nome === 'Enf. Bruno', H1.body);
+  const [Ho, Mrec, Madm, Ac] = [await call('admin', 'POST', `${E}/recognitions/${g1}/hide`, { motivo: 'Cita nome de paciente' }), await call('recepcao', 'GET', `${E}/recognitions`),
+    await call('admin', 'GET', `${E}/recognitions`), await call('faturamento', 'POST', `${E}/recognitions/${g1}/clap`, {})];
+  check('moderação: oculto some do mural da equipe, o admin ainda vê com o motivo, e não recebe aplauso',
+    Ho.status === 200 && !Mrec.body?.reconhecimentos?.some((r: any) => r.id === g1) && Madm.body?.reconhecimentos?.find((r: any) => r.id === g1)?.motivo_ocultar === 'Cita nome de paciente'
+    && Ac.status === 404, { ac: Ac.body });
+
+  // pesquisa de clima
+  const [P1, Pr, Pi, Pp] = [await call('admin', 'POST', `${E}/surveys`, { titulo: 'Clima de dezembro', abre: hoje, fecha: dia(14), grupo_minimo: 5 }),
+    await call('recepcao', 'POST', `${E}/surveys`, { titulo: 'Clima X', abre: hoje, fecha: dia(14) }), await call('admin', 'POST', `${E}/surveys`, { titulo: 'Clima Y', abre: hoje, fecha: dia(70) }),
+    await call('admin', 'POST', `${E}/surveys`, { titulo: 'Sobreposta', abre: dia(3), fecha: dia(5) })];
+  const p1 = P1.body?.id;
+  const resp = (quem: 'recepcao' | 'farmacia' | 'faturamento' | 'admin', p: string, enps: number, setor?: string, comentario?: string) =>
+    call(quem, 'POST', `${E}/surveys/${p}/answer`, { enps, notas: [4, 3, 5, 4, 2], ...(setor ? { setor } : {}), ...(comentario ? { comentario } : {}) });
+  const [R1, R1b] = [await resp('recepcao', p1, 9, 'Recepção'), await resp('recepcao', p1, 2, 'Recepção')];
+  const [L1] = [await call('recepcao', 'GET', `${E}/surveys`)];
+  await resp('farmacia', p1, 10); await resp('faturamento', p1, 5); await resp('admin', p1, 8);
+  const [Res1, Resr] = [await call('admin', 'GET', `${E}/surveys/${p1}/results`), await call('recepcao', 'GET', `${E}/surveys/${p1}/results`)];
+  const colunas = (await q1(`SELECT string_agg(column_name, ',' ORDER BY column_name) AS c FROM information_schema.columns WHERE table_name IN ('climate_answers','climate_participants')`))[0].c;
+  const trava = await tentarAlterar([`UPDATE climate_answers SET enps = 10 WHERE survey_id = '${p1}'`]);
+  check('pesquisa: só o admin cria; período de até 61 dias e sem sobreposição; resposta única (409); abaixo do mínimo o resultado não sai; a resposta não guarda quem nem a hora e não muda',
+    P1.status === 201 && Pr.status === 403 && Pi.body?.erro?.codigo === 'PERIODO_LONGO' && Pp.body?.erro?.codigo === 'PESQUISA_SOBREPOSTA' && R1.status === 201 && R1b.body?.erro?.codigo === 'JA_RESPONDEU'
+    && L1.body?.pesquisas?.find((p: any) => p.id === p1)?.respondi === true && Res1.body?.liberado === false && Res1.body?.respostas === 4 && Resr.status === 403
+    && !/author|by|reader|actor|respond|user|created_at/i.test(colunas.replace('participant_hash', '')) && /alterada/.test(trava[0]), { colunas, res1: Res1.body, trava });
+  const [Fe, Fe2, Rx] = [await call('admin', 'POST', `${E}/surveys/${p1}/close`, {}), await call('admin', 'POST', `${E}/surveys/${p1}/close`, {}), await resp('farmacia', p1, 7)];
+  const P2 = await call('admin', 'POST', `${E}/surveys`, { titulo: 'Clima de dezembro (repetida)', abre: hoje, fecha: dia(7), grupo_minimo: 3 });
+  const p2 = P2.body?.id;
+  const [Sa] = [await call('faturamento', 'GET', `${E}/summary`)];
+  await resp('recepcao', p2, 9, 'Enfermagem', 'Falta gente no plantão noturno.'); await resp('farmacia', p2, 10, 'enfermagem'); await resp('faturamento', p2, 5, 'Enfermagem ', 'Gosto da equipe.');
+  await resp('admin', p2, 6, 'Farmácia');
+  const [Res2, Sb] = [await call('admin', 'GET', `${E}/surveys/${p2}/results`), await call('faturamento', 'GET', `${E}/summary`)];
+  const g = Res2.body?.geral;
+  check('resultado liberado com o mínimo: eNPS = %promotores − %detratores (2 de 4 − 2 de 4 = 0), médias, setor só com o mínimo (Enfermagem 3; Farmácia 1 fica oculta), comentários; encerrar fecha a pesquisa; o resumo cobra quem não respondeu',
+    Fe.status === 200 && Fe2.status === 409 && Rx.body?.erro?.codigo === 'PESQUISA_FECHADA' && P2.status === 201 && Sa.body?.pesquisa_para_responder === 1 && Sb.body?.pesquisa_para_responder === 0
+    && Res2.body?.liberado === true && g?.respostas === 4 && g?.enps === 0 && g?.promotores === 2 && g?.detratores === 2 && g?.medias?.join() === '4,3,5,4,2'
+    && Res2.body.setores.length === 1 && Res2.body.setores[0].respostas === 3 && Res2.body.setores_ocultos === 1 && Res2.body.comentarios.length === 2, Res2.body);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('staff_idea','staff_recognition','climate_survey')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['staff_ideas', 'staff_idea_votes', 'staff_recognitions', 'staff_recognition_claps', 'climate_surveys', 'climate_participants', 'climate_answers']);
+  check('auditoria (ideia, avaliação, reconhecimento, moderação, pesquisa, quem viu o resultado; resposta não é auditada) e isolamento (RLS) das sete tabelas',
+    ['staff_idea:propor_ideia', 'staff_idea:avaliar_ideia', 'staff_recognition:reconhecer_colega', 'staff_recognition:ocultar_reconhecimento', 'climate_survey:criar_pesquisa_clima',
+      'climate_survey:encerrar_pesquisa_clima', 'climate_survey:ver_resultado_clima'].every((x) => aud.includes(x)) && !aud.some((x) => /responder|answer/.test(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoQualidadeDocs(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
