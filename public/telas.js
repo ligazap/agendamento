@@ -49,7 +49,9 @@ function cabecalho(sec, botao) {
   cab.className = 'tela-cab';
   cab.innerHTML = `<div class="tela-cab-txt"><span class="tela-area">${esc(GRUPO_DA_TAB.get(tab) ?? 'Liga System')}</span>
     <h1 class="tela-titulo">${esc(titulo)}</h1></div>
-    <button type="button" class="tela-fav" data-fav="${esc(tab)}" aria-pressed="false" title="Favoritar esta tela">${icone('estrela')}<span>Favoritar</span></button>`;
+    <div class="tela-acoes"><button type="button" class="tela-link" data-link="${esc(tab)}" title="Copiar o endereço desta tela">${icone('link')}<span>Copiar link</span></button>
+    <button type="button" class="tela-imprimir" title="Imprimir esta tela com o cabeçalho do hospital">${icone('impressora')}<span>Imprimir</span></button>
+    <button type="button" class="tela-fav" data-fav="${esc(tab)}" aria-pressed="false" title="Favoritar esta tela">${icone('estrela')}<span>Favoritar</span></button></div>`;
   if (desc) { desc.classList.add('tela-desc'); cab.querySelector('.tela-cab-txt').append(desc); }
   if (h2) h2.remove();
   sec.prepend(cab);
@@ -82,32 +84,69 @@ function atalhos(nav) {
 }
 
 // ------------------------------------------------------------------ Meu dia
-async function meuDia(api, alvo, irPara) {
+function meuDia(d, alvo, irPara) {
   if (!alvo) return;
-  let d;
-  try { d = await api('GET', '/meu-dia'); } catch { alvo.hidden = true; return; }
   if (!d?.indicadores?.length) { alvo.hidden = true; return; }
   alvo.hidden = false;
   const resumo = d.alertas ? `<span class="md-sinal alerta">${icone('alerta')}${d.alertas} ponto(s) pedem atenção agora</span>`
     : `<span class="md-sinal ok">${icone('pulso')}Tudo em dia</span>`;
   alvo.innerHTML = `<div class="md-topo"><div><span class="md-data">${esc(d.data)}</span>
-      <h1>${esc(d.saudacao)}, ${esc(String(d.nome).split(' (')[0])}</h1><p>${esc(d.hospital)} · Meu dia</p></div>${resumo}</div>
+      <h1>${esc(d.saudacao)}, ${esc(String(d.nome).split(' (')[0])}</h1><p>${esc(d.hospital)} · Meu dia · <span class="md-ao-vivo"><i></i>ao vivo, atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></p></div>${resumo}</div>
     <div class="md-cartoes">${d.indicadores.map((i) => `<button type="button" class="md-cartao tom-${esc(i.tom)}" data-ir="${esc(i.aba)}">
       <span class="md-ico">${icone(i.icone)}</span><span class="md-txt"><span class="md-tit">${esc(i.titulo)}</span>
       <b class="md-num">${Number(i.total)}</b><span class="md-desc">${esc(i.descricao)}</span></span></button>`).join('')}</div>`;
   alvo.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irPara({ tab: b.dataset.ir })));
 }
 
+// ------------------------------------------------------------------ alertas ao vivo (ADR-352)
+const TITULO = document.title;
+function contadores(nav, d) {
+  nav.querySelectorAll('.nav-cont').forEach((x) => x.remove());
+  const pend = (d?.indicadores ?? []).filter((i) => i.tom !== 'ok' && i.total > 0);
+  for (const i of pend) {
+    const b = nav.querySelector(`.nav-group button[data-tab="${i.aba}"]`);
+    if (!b) continue;
+    b.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)}" title="${esc(i.descricao)}" data-n="${i.total > 99 ? '99+' : Number(i.total)}"></span>`);
+    const sum = b.closest('details')?.querySelector('summary');
+    if (sum && !sum.querySelector('.nav-cont')) sum.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)} ponto" aria-hidden="true"></span>`);
+  }
+  const alertas = pend.filter((i) => i.tom === 'alerta').length;
+  document.title = alertas ? `(${alertas}) ${TITULO}` : TITULO;
+}
+
+// ------------------------------------------------------------------ impressão com cabeçalho do hospital (ADR-358)
+function prepararImpressao(getInfo) {
+  addEventListener('beforeprint', () => {
+    let c = document.getElementById('impCab');
+    if (!c) { c = document.createElement('div'); c.id = 'impCab'; c.className = 'imp-cab'; document.querySelector('main')?.prepend(c); }
+    const { hospital, usuario } = getInfo();
+    const sec = document.querySelector('main > .tab:not([hidden])');
+    c.innerHTML = `<b>${esc(hospital ?? 'Liga System')}</b><span>${esc(sec?.querySelector('.tela-titulo')?.textContent ?? 'Liga System')}</span>
+      <small>Impresso por ${esc(usuario ?? '—')} em ${new Date().toLocaleString('pt-BR')} · documento interno, contém dados protegidos pela LGPD</small>`;
+  });
+}
+
 /** Liga tudo depois do login. `api` é o helper de app.js; `irPara(tab)` abre uma tela. */
-export function iniciarTelas({ api, irPara }) {
+export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
   const nav = document.getElementById('tabs');
   const header = document.querySelector('.topbar');
   botaoTema(header);
-  const ativa = () => {
+  prepararImpressao(getInfo);
+  let ultimo = null;
+  const atualizar = async () => {
+    try { ultimo = await api('GET', '/meu-dia'); } catch { return; }
+    contadores(nav, ultimo);
+    if (nav.querySelector('button.nav-home.active')) meuDia(ultimo, document.getElementById('meuDia'), irPara);
+  };
+  setInterval(() => { if (document.visibilityState === 'visible' && !document.body.classList.contains('protegida')) atualizar(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar(); });
+  const ativa = (doHistorico = false) => {
     const b = nav.querySelector('.nav-group button.active, button.nav-home.active');
     if (!b) return;
     const tab = b.dataset.tab;
-    if (tab === 'inicio') { meuDia(api, document.getElementById('meuDia'), irPara); }
+    // endereço por tela (ADR-359): #/agenda abre a agenda; voltar e avançar do navegador funcionam
+    if (!doHistorico && location.hash !== `#/${tab}`) history.pushState({ tab }, '', `#/${tab}`);
+    if (tab === 'inicio') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); }
     else {
       const sec = document.getElementById(`tab-${tab}`);
       if (sec) cabecalho(sec, b);
@@ -115,7 +154,23 @@ export function iniciarTelas({ api, irPara }) {
     }
     atalhos(nav);
   };
-  nav.addEventListener('click', (ev) => { if (ev.target.closest('button[data-tab]')) setTimeout(ativa, 0); });
+  nav.addEventListener('click', (ev) => { if (ev.target.closest('button[data-tab]')) setTimeout(() => ativa(nav.dataset.doHistorico === '1'), 0); });
+  const pelaUrl = () => {
+    const t = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    const b = t && nav.querySelector(`button[data-tab="${CSS.escape(t)}"]`);
+    if (!b || b.hidden || b.classList.contains('active')) return false;
+    nav.dataset.doHistorico = '1'; b.click(); setTimeout(() => { delete nav.dataset.doHistorico; }, 0);
+    return true;
+  };
+  addEventListener('popstate', pelaUrl);
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest('.tela-imprimir')) { print(); return; }
+    const l = ev.target.closest('.tela-link');
+    if (!l) return;
+    const url = `${location.origin}${location.pathname}#/${l.dataset.link}`;
+    navigator.clipboard?.writeText(url).then(() => { l.querySelector('span').textContent = 'Link copiado'; setTimeout(() => { l.querySelector('span').textContent = 'Copiar link'; }, 2000); })
+      .catch(() => prompt('Copie o endereço da tela:', url));
+  });
   document.addEventListener('click', (ev) => {
     const f = ev.target.closest('.tela-fav');
     if (!f) return;
@@ -123,6 +178,6 @@ export function iniciarTelas({ api, irPara }) {
     gravar(LS_FAV, favs.includes(t) ? favs.filter((x) => x !== t) : [...favs, t].slice(0, 12));
     atalhos(nav);
   });
-  ativa();
-  if (!nav.querySelector('button.active') || nav.querySelector('button.nav-home.active')) meuDia(api, document.getElementById('meuDia'), irPara);
+  if (!pelaUrl()) { history.replaceState({}, '', `#/${nav.querySelector('button.active')?.dataset.tab ?? 'inicio'}`); ativa(true); }
+  atualizar();
 }

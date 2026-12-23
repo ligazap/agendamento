@@ -2,7 +2,11 @@
 import { initHub } from './hub.js';
 import { montarMenu } from './menu.js';
 import { aplicarTema, iniciarTelas } from './telas.js';
+import { iniciarTabelas } from './tabelas.js';
+import { iniciarPaleta } from './paleta.js';
+import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
 aplicarTema();   // antes do login, sem piscar o tema errado (ADR-349)
+aplicarPrefs();  // fonte, contraste e densidade (ADR-354)
 const $ = (s) => document.querySelector(s);
 montarMenu($('#tabs'), $('.topbar'));   // menu lateral por área (public/menu.js)
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -221,7 +225,18 @@ async function boot() {
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? ''}"]`);
   if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
-  if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara }); hubPronto = true; }
+  if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
+    iniciarTabelas();
+    const prefs = iniciarPreferencias({ aplicarTema });
+    const paleta = iniciarPaleta({ api, irPara, acoes: [
+      { id: 'novo', titulo: 'Novo agendamento', sub: 'Abrir o formulário', icone: 'agenda', rodar: () => irPara({ tab: 'novo' }) },
+      { id: 'tema', titulo: 'Alternar tema claro/escuro', icone: 'lua', rodar: () => $('#temaBtn')?.click() },
+      { id: 'prefs', titulo: 'Preferências de exibição', sub: 'Texto, contraste, densidade, proteção de tela', icone: 'ajustes', rodar: () => prefs.abrir?.() },
+      { id: 'bloquear', titulo: 'Bloquear a tela agora', sub: 'Oculta os dados ao sair do computador', icone: 'cadeado', rodar: () => prefs.bloquear?.() },
+      { id: 'imprimir', titulo: 'Imprimir esta tela', icone: 'impressora', rodar: () => print() },
+      { id: 'atalhos', titulo: 'Atalhos de teclado', icone: 'teclado', rodar: () => paleta?.ajuda() },
+    ] });
+    hubPronto = true; }
 }
 
 // Campos das telas (filtros e formulários com id): guardados ao digitar, devolvidos ao recarregar a página.
@@ -326,6 +341,7 @@ const loadAgenda = run(async () => {
   const groups = {};
   agendamentos.forEach((a) => (groups[a.tipo] ??= []).push(a));
   $('#agSummary').textContent = `${agendamentos.length} agendamento(s)`;
+  if (agVisao() === 'grade') { $('#agList').innerHTML = agGrade(agendamentos); document.querySelectorAll('#agList [data-ag-ver]').forEach((b) => b.onclick = () => doAction('ver', b.dataset.agVer)); return; }
   $('#agList').innerHTML = Object.keys(groups).length ? Object.entries(groups).map(([t, list]) => `
     <h3 class="group-title">${TYPE_LABEL[t]}</h3>
     <table><thead><tr><th>Horário</th><th>Paciente</th><th>Procedimento</th><th>Recurso</th><th>Status</th><th>Financeiro</th><th></th></tr></thead><tbody>
@@ -343,6 +359,55 @@ const loadAgenda = run(async () => {
   document.querySelectorAll('#agList [data-act]').forEach((b) => b.onclick = () => doAction(b.dataset.act, b.dataset.id));
 });
 ['#agDate', '#agType', '#agStatus'].forEach((s) => $(s).onchange = loadAgenda);
+
+// Agenda em grade (ADR-353): colunas por sala, linhas de 15 em 15 minutos, cor pela situação e a linha de "agora".
+const agVisao = () => { try { return localStorage.getItem('lsAgVisao') === 'grade' ? 'grade' : 'lista'; } catch { return 'lista'; } };
+const agMin = (iso) => { const [h, m] = hhmm(iso).split(':').map(Number); return h * 60 + m; };
+function agGrade(ags) {
+  const lista = ags.filter((a) => a.start_at && a.end_at);
+  if (!lista.length) return '<p class="muted">Nenhum agendamento para os filtros.</p>';
+  const salas = [...new Set(lista.map((a) => a.sala || 'Sem sala'))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
+  const ini = Math.floor(Math.min(...lista.map((a) => agMin(a.start_at))) / 60) * 60;
+  const fim = Math.ceil(Math.max(...lista.map((a) => Math.max(agMin(a.end_at), agMin(a.start_at) + 15))) / 60) * 60;
+  const linha = (min) => Math.round((min - ini) / 15) + 2;
+  // horários que se sobrepõem na mesma sala ficam lado a lado (faixas), sem esconder um atrás do outro
+  const faixa = new Map(), faixasDa = {};
+  for (const sala of salas) {
+    const fins = [];
+    lista.filter((a) => (a.sala || 'Sem sala') === sala).sort((x, y) => agMin(x.start_at) - agMin(y.start_at)).forEach((a) => {
+      const s = agMin(a.start_at); let f = fins.findIndex((e) => e <= s); if (f < 0) { f = fins.length; fins.push(0); }
+      fins[f] = Math.max(agMin(a.end_at), s + 15); faixa.set(a.id, f);
+    });
+    faixasDa[sala] = Math.max(1, fins.length);
+  }
+  const col0 = {}; let c = 2;
+  for (const sala of salas) { col0[sala] = c; c += faixasDa[sala]; }
+  const horas = [];
+  for (let m = ini; m < fim; m += 60) horas.push(`<div class="ag-hora" style="grid-row:${linha(m)} / span 4">${String(m / 60).padStart(2, '0')}:00</div>`);
+  const blocos = lista.map((a) => {
+    const s = agMin(a.start_at), e = Math.max(agMin(a.end_at), s + 15);
+    return `<button type="button" class="ag-bloco ag-st-${esc(a.status)}" data-ag-ver="${a.id}" style="grid-column:${col0[a.sala || 'Sem sala'] + faixa.get(a.id)};grid-row:${linha(s)} / ${linha(e)}"
+      title="${esc(`${hhmm(a.start_at)}–${hhmm(a.end_at)} · ${a.paciente} · ${a.procedimento} · ${BADGE_TXT[a.status] ?? a.status}`)}">
+      <b>${hhmm(a.start_at)} ${esc(a.paciente)}</b><span>${esc(a.procedimento)}</span><span class="sub">${esc(a.profissional ?? '')}</span></button>`;
+  }).join('');
+  const agora = new Date();
+  const hoje = $('#agDate').value === agora.toLocaleDateString('en-CA', { timeZone: state.tz });
+  const mAgora = agMin(agora.toISOString());
+  const marca = hoje && mAgora >= ini && mAgora < fim
+    ? `<div class="ag-agora" style="grid-column:2 / -1;grid-row:${linha(Math.floor(mAgora / 15) * 15)};--frac:${(mAgora % 15) / 15}"><span>agora ${hhmm(agora.toISOString())}</span></div>` : '';
+  const legenda = ['agendado', 'confirmado', 'em_atendimento', 'realizado', 'faltou', 'cancelado'].map((s) => `<span class="ag-leg ag-st-${s}">${esc(BADGE_TXT[s] ?? s.replace('_', ' '))}</span>`).join('');
+  return `<div class="ag-legenda">${legenda}</div><div class="ag-grade-rolar"><div class="ag-grade" style="grid-template-columns:64px ${salas.map((s) => `repeat(${faixasDa[s]}, minmax(${faixasDa[s] > 1 ? 150 : 200}px, 1fr))`).join(' ')};grid-template-rows:36px repeat(${(fim - ini) / 15}, 28px)">
+    <div class="ag-canto"></div>${salas.map((s) => `<div class="ag-sala" style="grid-column:${col0[s]} / span ${faixasDa[s]}">${esc(s)}</div>`).join('')}
+    ${horas.join('')}${blocos}${marca}</div></div>`;
+}
+document.querySelectorAll('.ag-visao [data-visao]').forEach((b) => {
+  b.setAttribute('aria-pressed', String(b.dataset.visao === agVisao()));
+  b.onclick = () => {
+    try { localStorage.setItem('lsAgVisao', b.dataset.visao); } catch { /* sem guardar */ }
+    document.querySelectorAll('.ag-visao [data-visao]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    loadAgenda();
+  };
+});
 $('#agRefresh').onclick = loadAgenda;
 
 function actionsFor(a, role) {
