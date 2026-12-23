@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-n', data: 'dezembro de 2026', titulo: 'Leva 14', itens: [
+    'Nova tela "Voluntários, refeitório e empréstimos" (Apoio).',
+    'Refeitório: registro pelo crachá (uma refeição de cada por dia, no horário), refeição de terceiro autorizada e painel com previsão.',
+    'Voluntariado: termo de adesão com validade, escala de turnos por área com vagas, entrada e saída, e horas no ano.',
+    'Empréstimo de cadeira de rodas, andador e itens de conforto, com prazo, atrasos e devolução com o estado do item.'] },
   { versao: '2026-12-m', data: 'dezembro de 2026', titulo: 'Leva 13', itens: [
     'Nova tela "Pertences, achados e uniformes" (Apoio).',
     'Pertences do paciente: saco com lacre, valores no cofre com testemunha e devolução com conferência; o que não for retirado em 30 dias vai para achados e perdidos.',

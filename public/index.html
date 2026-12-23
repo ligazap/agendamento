@@ -374,6 +374,7 @@
         <button data-tab="engaja">Ideias e clima</button>
         <button data-tab="facilidades">Estacionamento, armários e crachás</button>
         <button data-tab="pertences">Pertences, achados e uniformes</button>
+        <button data-tab="voluntarios">Voluntários, refeitório e empréstimos</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -1010,6 +1011,46 @@
             <input type="number" name="quantidade" min="1" max="5" value="2" required style="max-width:80px" aria-label="Quantidade"><button class="primary">Entregar</button></form>
           <input type="search" id="pvUniBusca" placeholder="Pessoa ou setor">
           <div id="pvUniformes" class="pv-pessoas"></div>
+        </div>
+      </section>
+      <section id="tab-voluntarios" class="tab" hidden>
+        <p class="muted small">Refeitório da equipe pelo crachá, voluntariado (termo de adesão, escala e horas) e empréstimo de cadeiras de rodas, andadores e itens de conforto a pacientes e acompanhantes.</p>
+        <div id="vrResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco fc-portaria-card">
+          <h3>Refeitório <small id="vrAgora" class="muted"></small></h3>
+          <form id="vrRefForm" class="eq-linha"><input name="cracha" placeholder="Crachá (CRA-000123)" required maxlength="10" autocomplete="off" aria-label="Código do crachá"><button class="primary">Registrar refeição</button></form>
+          <div id="vrRefRes" aria-live="polite"></div>
+          <div id="vrRefeicoes" class="vr-refeicoes"></div>
+          <div id="vrSetores" class="rt-resumo"></div>
+          <details class="qx-novo" data-so-opera hidden><summary>Refeição de terceiro ou visitante (sem crachá)</summary>
+            <form id="vrConvForm" class="eq-form eq-linha"><input name="nome" placeholder="Nome" required minlength="3" maxlength="120"><input name="setor" placeholder="Empresa ou setor" required minlength="2" maxlength="80">
+              <input name="motivo" placeholder="Motivo (ex.: técnico da manutenção do PET-CT)" required minlength="5" maxlength="200"><button>Registrar</button></form></details>
+          <div id="vrUltimas"></div>
+        </div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Voluntários</h3>
+            <details class="qx-novo" data-so-opera hidden><summary>Cadastrar voluntário</summary>
+              <form id="vrVolForm" class="eq-form"><input name="nome" placeholder="Nome completo" required minlength="3" maxlength="120">
+                <div class="vr-areas"><label class="inline"><input type="checkbox" name="areas" value="acolhimento"> Acolhimento</label><label class="inline"><input type="checkbox" name="areas" value="recreacao"> Recreação</label><label class="inline"><input type="checkbox" name="areas" value="leitura"> Leitura</label><label class="inline"><input type="checkbox" name="areas" value="capelania"> Capelania</label><label class="inline"><input type="checkbox" name="areas" value="beleza_autoestima"> Beleza e autoestima</label><label class="inline"><input type="checkbox" name="areas" value="artesanato"> Artesanato</label><label class="inline"><input type="checkbox" name="areas" value="apoio_familia"> Apoio à família</label></div>
+                <div class="eq-linha"><label class="inline">Termo assinado em <input type="date" name="termo_assinado_em" required></label><label class="inline">válido até <input type="date" name="termo_valido_ate" required></label></div>
+                <button class="primary">Cadastrar</button></form></details>
+            <div id="vrVoluntarios"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Escala de voluntários</h3>
+            <details class="qx-novo" data-so-opera hidden><summary>Novo turno</summary>
+              <form id="vrTurnoForm" class="eq-form"><div class="eq-linha"><select name="area" aria-label="Área"><option value="acolhimento">Acolhimento</option><option value="recreacao">Recreação</option><option value="leitura">Leitura</option><option value="capelania">Capelania</option><option value="beleza_autoestima">Beleza e autoestima</option><option value="artesanato">Artesanato</option><option value="apoio_familia">Apoio à família</option></select><input name="local" placeholder="Local (ex.: sala de quimioterapia)" required minlength="2" maxlength="80"></div>
+                <div class="eq-linha"><input type="date" name="data" required aria-label="Data"><input type="time" name="inicio" value="14:00" required aria-label="Início"><input type="time" name="fim" value="17:00" required aria-label="Fim">
+                  <input type="number" name="vagas" min="1" max="20" value="2" required style="max-width:80px" aria-label="Vagas"></div><button class="primary">Criar turno</button></form></details>
+            <div id="vrTurnos"></div>
+          </div>
+        </div>
+        <div class="card eq-bloco">
+          <h3>Empréstimo de itens</h3>
+          <form id="vrItemForm" class="eq-form eq-linha" data-so-admin hidden><input name="codigo" placeholder="Código (ex.: CR-01)" required maxlength="12" style="max-width:150px"><select name="tipo" aria-label="Tipo"><option value="cadeira_rodas">Cadeira de rodas</option><option value="andador">Andador</option><option value="muleta">Muleta</option><option value="cobertor">Cobertor</option><option value="travesseiro">Travesseiro</option><option value="carregador">Carregador</option><option value="cadeira_acompanhante">Cadeira do acompanhante</option><option value="outro">Outro</option></select>
+            <input name="descricao" placeholder="Descrição (opcional)" maxlength="120"><button>Cadastrar item</button></form>
+          <div id="vrItens"></div>
         </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>

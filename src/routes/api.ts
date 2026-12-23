@@ -122,6 +122,7 @@ import * as qualidadeDocs from '../services/qualidadeDocs.js';
 import * as engajamento from '../services/engajamento.js';
 import * as facilidades from '../services/facilidades.js';
 import * as pertences from '../services/pertences.js';
+import * as voluntariado from '../services/voluntariado.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3327,6 +3328,28 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
+
+// Voluntariado, refeitório da equipe e empréstimo de itens (ADR-470 a 479)
+const VO = '/support';
+api.get(`${VO}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => voluntariado.resumo(db, req.ctx))); }));
+api.get(`${VO}/volunteers`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => voluntariado.voluntarios(db, req.ctx))); }));
+api.post(`${VO}/volunteers`, allow('admin', 'recepcao'), h(async (req, res) => { const b = voluntariado.voluntarioSchema.parse(req.body); res.status(201).json(await tx(req, (db) => voluntariado.cadastrarVoluntario(db, req.ctx, b))); }));
+api.post(`${VO}/volunteers/:id/term`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.termoSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.renovarTermo(db, req.ctx, id, b))); }));
+api.post(`${VO}/volunteers/:id/deactivate`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.inativarSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.inativarVoluntario(db, req.ctx, id, b))); }));
+api.get(`${VO}/volunteers/hours`, allow(...STAFF), h(async (req, res) => { const q = voluntariado.horasSchema.parse(req.query); res.json(await tx(req, (db) => voluntariado.horas(db, q))); }));
+api.get(`${VO}/shifts`, allow(...STAFF), h(async (req, res) => { const q = voluntariado.listaTurnosSchema.parse(req.query); res.json(await tx(req, (db) => voluntariado.turnos(db, req.ctx, q))); }));
+api.post(`${VO}/shifts`, allow('admin', 'recepcao'), h(async (req, res) => { const b = voluntariado.turnoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => voluntariado.criarTurno(db, req.ctx, b))); }));
+api.post(`${VO}/shifts/:id/cancel`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => voluntariado.cancelarTurno(db, req.ctx, id))); }));
+api.post(`${VO}/shifts/:id/signups`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.inscreverSchema.parse(req.body); res.status(201).json(await tx(req, (db) => voluntariado.inscrever(db, req.ctx, id, b))); }));
+api.post(`${VO}/signups/:id/attendance`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.presencaSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.presenca(db, req.ctx, id, b))); }));
+api.get(`${VO}/meals`, allow(...STAFF), h(async (req, res) => { const q = voluntariado.painelSchema.parse(req.query); res.json(await tx(req, (db) => voluntariado.painelRefeitorio(db, req.ctx, q))); }));
+api.post(`${VO}/meals`, allow(...STAFF), h(async (req, res) => { const b = voluntariado.refeicaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => voluntariado.registrarRefeicao(db, req.ctx, b))); }));
+api.get(`${VO}/loan-items`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => voluntariado.itens(db))); }));
+api.post(`${VO}/loan-items`, allow('admin'), h(async (req, res) => { const b = voluntariado.itemSchema.parse(req.body); res.status(201).json(await tx(req, (db) => voluntariado.criarItem(db, req.ctx, b))); }));
+api.post(`${VO}/loan-items/:id/lend`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.emprestarSchema.parse(req.body); res.status(201).json(await tx(req, (db) => voluntariado.emprestar(db, req.ctx, id, b))); }));
+api.post(`${VO}/loan-items/:id/return`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.devolverItemSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.devolverItem(db, req.ctx, id, b))); }));
+api.post(`${VO}/loan-items/:id/release`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = voluntariado.liberarSchema.parse(req.body); res.json(await tx(req, (db) => voluntariado.liberarItem(db, req.ctx, id, b))); }));
+api.get(`${VO}/loan-items/:id/history`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => voluntariado.historicoItem(db, id))); }));
 
 // Pertences do paciente, achados e perdidos e uniformes (ADR-460 a 469)
 const PV = '/belongings';

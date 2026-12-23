@@ -8311,6 +8311,7 @@ async function main() {
     await secaoEngajamento(q1);
     await secaoFacilidades(q1);
     await secaoPertences(q1);
+    await secaoVoluntariado(q1);
   }
 
 
@@ -17610,6 +17611,85 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoVoluntariado(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzz. Voluntariado, refeitório e empréstimos (ADR-470 a 479)');
+  const V = '/api/v1/support';
+  const [{ hoje, hora }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje, to_char(now() AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') AS hora`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  // voluntários
+  const vol = { nome: 'Helena Prado', areas: ['acolhimento', 'leitura'], termo_assinado_em: hoje, termo_valido_ate: dia(300) };
+  const [V1, Vd, Vl, Vf, Vb] = [await call('recepcao', 'POST', `${V}/volunteers`, vol), await call('recepcao', 'POST', `${V}/volunteers`, { ...vol, nome: 'helena prado' }),
+    await call('recepcao', 'POST', `${V}/volunteers`, { ...vol, nome: 'Outro Nome', termo_valido_ate: dia(400) }), await call('farmacia', 'POST', `${V}/volunteers`, { ...vol, nome: 'Outro Nome' }),
+    await call('bot', 'GET', `${V}/volunteers`)];
+  const V2 = await call('recepcao', 'POST', `${V}/volunteers`, { ...vol, nome: 'Rui Matos', areas: ['recreacao'], termo_valido_ate: dia(5) });
+  const tur = { area: 'acolhimento', local: 'Sala de quimioterapia', data: hoje, inicio: '08:00', fim: '11:00', vagas: 1 };
+  const [T1, T2, Tp, Tl, Tx] = [await call('recepcao', 'POST', `${V}/shifts`, tur), await call('recepcao', 'POST', `${V}/shifts`, { ...tur, area: 'leitura', inicio: '10:00', fim: '12:00' }),
+    await call('recepcao', 'POST', `${V}/shifts`, { ...tur, data: dia(-1) }), await call('recepcao', 'POST', `${V}/shifts`, { ...tur, inicio: '08:00', fim: '17:00' }),
+    await call('recepcao', 'POST', `${V}/shifts`, { ...tur, area: 'recreacao', data: dia(10) })];
+  const [I1, Ich, Iar, Ite, Ilot, Idup] = [await call('recepcao', 'POST', `${V}/shifts/${T1.body?.id}/signups`, { voluntario_id: V1.body?.id }),
+    await call('recepcao', 'POST', `${V}/shifts/${T2.body?.id}/signups`, { voluntario_id: V1.body?.id }), await call('recepcao', 'POST', `${V}/shifts/${T1.body?.id}/signups`, { voluntario_id: V2.body?.id }),
+    await call('recepcao', 'POST', `${V}/shifts/${Tx.body?.id}/signups`, { voluntario_id: V2.body?.id }), await call('admin', 'POST', `${V}/shifts/${T1.body?.id}/signups`, { voluntario_id: V2.body?.id }),
+    await call('recepcao', 'POST', `${V}/shifts/${T1.body?.id}/signups`, { voluntario_id: V1.body?.id })];
+  const [Pe, Pe2, Ps, Hr, Lt] = [await call('farmacia', 'POST', `${V}/signups/${I1.body?.id}/attendance`, { acao: 'entrada' }), await call('farmacia', 'POST', `${V}/signups/${I1.body?.id}/attendance`, { acao: 'entrada' }),
+    await call('farmacia', 'POST', `${V}/signups/${I1.body?.id}/attendance`, { acao: 'saida' }), await call('farmacia', 'GET', `${V}/volunteers/hours?de=${hoje}&ate=${hoje}`),
+    await call('farmacia', 'GET', `${V}/shifts`)];
+  check('voluntários: termo de até 1 ano e nome único; turno de até 8 h e não no passado; inscrição exige área habilitada, termo válido na data, vaga e nenhum choque de horário; entrada e saída contam horas',
+    V1.status === 201 && Vd.body?.erro?.codigo === 'VOLUNTARIO_EXISTENTE' && Vl.body?.erro?.codigo === 'TERMO_LONGO' && Vf.status === 403 && Vb.status === 403
+    && T1.status === 201 && Tp.body?.erro?.codigo === 'DATA_NO_PASSADO' && Tl.body?.erro?.codigo === 'TURNO_LONGO' && I1.status === 201 && Ich.body?.erro?.codigo === 'CHOQUE_DE_HORARIO'
+    && Iar.body?.erro?.codigo === 'AREA_NAO_HABILITADA' && Ite.body?.erro?.codigo === 'TERMO_VENCIDO' && ['AREA_NAO_HABILITADA', 'TURNO_LOTADO'].includes(Ilot.body?.erro?.codigo) && Idup.status === 409
+    && Pe.status === 200 && Pe2.body?.erro?.codigo === 'SITUACAO_INVALIDA' && Ps.status === 200 && Hr.body?.voluntarios?.[0]?.turnos === 1
+    && Lt.body?.turnos?.find((t: any) => t.id === T1.body?.id)?.livres === 0, { hr: Hr.body, ich: Ich.body });
+  const [In, Cn, Lv] = [await call('recepcao', 'POST', `${V}/volunteers/${V1.body?.id}/deactivate`, { motivo: 'Mudou de cidade' }), await call('recepcao', 'POST', `${V}/shifts/${T2.body?.id}/cancel`, {}),
+    await call('farmacia', 'GET', `${V}/volunteers`)];
+  check('inativar tira o voluntário da lista; cancelar o turno o marca como cancelado', In.status === 200 && Cn.status === 200 && !Lv.body?.voluntarios?.some((v: any) => v.id === V1.body?.id));
+
+  // refeitório
+  const C1 = await call('recepcao', 'POST', '/api/v1/facilities/badges', { pessoa: 'Enf. Lara Dias', setor: 'UTI', funcao: 'Enfermeira', validade: dia(500) });
+  const C2 = await call('recepcao', 'POST', '/api/v1/facilities/badges', { pessoa: 'Téc. Ivo Reis', setor: 'Radiologia', funcao: 'Técnico', validade: dia(500) });
+  await q1(`UPDATE staff_badges SET valid_until = $2 WHERE id = $1`, [C2.body?.id, dia(-1)]);
+  const janelas: Record<string, [string, string]> = { cafe: ['06:00', '09:30'], almoco: ['11:00', '14:30'], jantar: ['17:30', '20:30'], ceia: ['00:00', '03:00'] };
+  const atual = Object.entries(janelas).find(([, [a, b]]) => hora >= a && hora <= b)?.[0] ?? null;
+  const outra = ['cafe', 'almoco', 'jantar', 'ceia'].find((x) => x !== atual)!;
+  const Ma = await call('farmacia', 'POST', `${V}/meals`, { cracha: C1.body?.codigo });
+  const [Mf, Mfr, Mok, Mdup, Mv, Mamb, Mcf, Mc, Mnf] = [await call('farmacia', 'POST', `${V}/meals`, { cracha: C1.body?.codigo, refeicao: outra, motivo_fora: 'Plantão estendido' }),
+    await call('admin', 'POST', `${V}/meals`, { cracha: C1.body?.codigo, refeicao: outra }), await call('admin', 'POST', `${V}/meals`, { cracha: C1.body?.codigo.replace('-', ''), refeicao: outra, motivo_fora: 'Plantão estendido' }),
+    await call('admin', 'POST', `${V}/meals`, { cracha: C1.body?.codigo, refeicao: outra, motivo_fora: 'Plantão estendido' }), await call('admin', 'POST', `${V}/meals`, { cracha: C2.body?.codigo, refeicao: outra, motivo_fora: 'Plantão estendido' }),
+    await call('admin', 'POST', `${V}/meals`, { refeicao: outra, motivo_fora: 'Plantão estendido' }),
+    await call('farmacia', 'POST', `${V}/meals`, { convidado: { nome: 'Técnico GE', setor: 'Manutenção PET-CT', motivo: 'Manutenção do equipamento' } }),
+    await call('recepcao', 'POST', `${V}/meals`, { convidado: { nome: 'Técnico GE', setor: 'Manutenção PET-CT', motivo: 'Manutenção do equipamento' }, refeicao: outra, motivo_fora: 'Chegou tarde' }),
+    await call('admin', 'POST', `${V}/meals`, { cracha: 'CRA-999999', refeicao: outra, motivo_fora: 'Plantão estendido' })];
+  const Pn = await call('farmacia', 'GET', `${V}/meals`);
+  const servidaOutra = Pn.body?.refeicoes?.find((r: any) => r.refeicao === outra);
+  check('refeitório: no horário registra pelo crachá (fora dele, 409); fora do horário só recepção ou admin com motivo; uma de cada por dia; crachá vencido ou inexistente não serve; terceiro só pela recepção; painel do dia',
+    (atual ? Ma.status === 201 && Ma.body?.refeicao === atual && Ma.body?.pessoa === 'Enf. Lara Dias' : Ma.body?.erro?.codigo === 'FORA_DO_HORARIO')
+    && Mf.body?.erro?.codigo === 'LANCAMENTO_FORA_DO_HORARIO' && Mfr.body?.erro?.codigo === 'LANCAMENTO_FORA_DO_HORARIO' && Mok.status === 201 && Mdup.body?.erro?.codigo === 'REFEICAO_JA_SERVIDA'
+    && Mv.body?.erro?.codigo === 'CRACHA_INVALIDO' && Mamb.body?.erro?.codigo === 'CRACHA_OU_CONVIDADO' && Mcf.status === 403 && Mc.status === 201 && Mnf.status === 404
+    && servidaOutra?.servidas === 2 && servidaOutra?.convidados === 1 && Pn.body?.por_setor?.some((x: any) => x.setor === 'UTI'), { pn: Pn.body, ma: Ma.body });
+
+  // empréstimos
+  const [It1, Itd, Itr] = [await call('admin', 'POST', `${V}/loan-items`, { codigo: 'cr-01', tipo: 'cadeira_rodas', descricao: 'Cadeira dobrável' }), await call('admin', 'POST', `${V}/loan-items`, { codigo: 'CR-01', tipo: 'andador' }),
+    await call('recepcao', 'POST', `${V}/loan-items`, { codigo: 'CR-02', tipo: 'andador' })];
+  const emp = { responsavel: 'Sônia Alves', relacao: 'acompanhante', doc_final: '5566', local: 'Leito 304', horas: 4 };
+  const [E1, E2, Eh, D0, D1, Ea, Lb, Lr] = [await call('farmacia', 'POST', `${V}/loan-items/${It1.body?.id}/lend`, emp), await call('farmacia', 'POST', `${V}/loan-items/${It1.body?.id}/lend`, emp),
+    await call('farmacia', 'POST', `${V}/loan-items/${It1.body?.id}/lend`, { ...emp, horas: 800 }), await call('farmacia', 'POST', `${V}/loan-items/${It1.body?.id}/return`, { estado: 'danificado' }),
+    await call('farmacia', 'POST', `${V}/loan-items/${It1.body?.id}/return`, { estado: 'danificado', obs: 'Freio direito quebrado' }), await call('farmacia', 'POST', `${V}/loan-items/${It1.body?.id}/lend`, emp),
+    await call('recepcao', 'POST', `${V}/loan-items/${It1.body?.id}/release`, { obs: 'Freio trocado' }), await call('admin', 'POST', `${V}/loan-items/${It1.body?.id}/release`, { obs: 'Freio trocado pela manutenção' })];
+  const E3 = await call('recepcao', 'POST', `${V}/loan-items/${It1.body?.id}/lend`, { ...emp, horas: 1 });
+  await q1(`UPDATE item_loans SET lent_at = now() - interval '3 hours', due_at = now() - interval '1 hour' WHERE id = $1`, [E3.body?.id]);
+  const [Li, Sm, Hi] = [await call('farmacia', 'GET', `${V}/loan-items`), await call('farmacia', 'GET', `${V}/summary`), await call('farmacia', 'GET', `${V}/loan-items/${It1.body?.id}/history`)];
+  check('empréstimos: código único (o admin cadastra); um empréstimo aberto por item; prazo de até 30 dias; devolução danificada exige descrição e manda para manutenção; só o admin libera; atraso aparece no item e no resumo',
+    It1.status === 201 && Itd.body?.erro?.codigo === 'ITEM_EXISTENTE' && Itr.status === 403 && E1.status === 201 && E2.body?.erro?.codigo === 'ITEM_EMPRESTADO' && Eh.status === 400
+    && D0.body?.erro?.codigo === 'OBS_OBRIGATORIA' && D1.body?.situacao === 'manutencao' && Ea.body?.erro?.codigo === 'ITEM_INDISPONIVEL' && Lb.status === 403 && Lr.status === 200 && E3.status === 201
+    && Li.body?.itens?.[0]?.atrasado === true && Sm.body?.emprestimos_atrasados === 1 && Sm.body?.atencao >= 1 && Hi.body?.historico?.length === 2, { li: Li.body, sm: Sm.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('volunteer','volunteer_shift','volunteer_signup','staff_meal','loan_item')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['volunteers', 'volunteer_shifts', 'volunteer_signups', 'staff_meals', 'loan_items', 'item_loans']);
+  check('auditoria (voluntário, inativação, turno, inscrição, presença, refeição fora do horário e de convidado, item, empréstimo, devolução, liberação) e isolamento (RLS) das seis tabelas',
+    ['volunteer:cadastrar_voluntario', 'volunteer:inativar_voluntario', 'volunteer_shift:criar_turno', 'volunteer_shift:inscrever_voluntario', 'volunteer_shift:cancelar_turno', 'volunteer_signup:presenca_entrada',
+      'staff_meal:refeicao_fora_do_horario', 'staff_meal:refeicao_convidado', 'loan_item:criar_item', 'loan_item:emprestar_item', 'loan_item:devolver_item', 'loan_item:liberar_item']
+      .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoPertences(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

@@ -633,7 +633,13 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Achados e perdidos, devolução e destino
   - [x] Uniformes, devolução, baixa e ficha
   - [x] Resumo e contador
-- [ ] Migration 238 aplicada em produção
+- [x] Migration 238 aplicada em produção (23/12/2026)
+- [x] Leva 14, voluntariado, refeitório e empréstimos (ADR-470 a 479):
+  - [x] Voluntários, termo, escala, inscrição, presença e horas
+  - [x] Refeitório pelo crachá, fora do horário, convidado e painel
+  - [x] Empréstimos, devolução, atrasos e manutenção
+  - [x] Resumo e contador
+- [ ] Migration 239 aplicada em produção
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
