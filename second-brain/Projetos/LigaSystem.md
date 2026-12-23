@@ -568,6 +568,17 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Lembretes
   - [x] Protocolo
 - [x] Migration 230 aplicada em produção (23/12/2026)
+- [x] Melhorias e visual, leva 5 (ADR-380 a 389):
+  - [x] Mapa de calor
+  - [x] Status do sistema
+  - [x] Acessibilidade
+  - [x] Relógio do plantão
+  - [x] Copiar protocolo
+  - [x] Próximo atendimento
+  - [x] Alterações não salvas
+  - [x] Voltar ao topo
+  - [x] Tela cheia
+  - [x] Tela inicial preferida
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

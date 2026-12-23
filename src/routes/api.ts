@@ -3320,6 +3320,13 @@ api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, r
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
 
+// Leva 5 de interface (ADR-380 a 389)
+api.get('/agenda/mapa-calor', allow(...STAFF), h(async (req, res) => {
+  const q = itf4.mapaCalorSchema.parse(req.query);
+  res.json(await tx(req, (db) => itf4.mapaCalor(db, req.ctx, q)));
+}));
+api.get('/system/status', allow('admin'), h(async (req, res) => { res.json(await tx(req, (db) => itf4.statusSistema(db))); }));
+
 api.get('/meu-dia', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => meuDia.painel(db, req.ctx)));
 }));

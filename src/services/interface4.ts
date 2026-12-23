@@ -125,3 +125,52 @@ export async function porProtocolo(db: Db, protocolo: string) {
   return { id: a.id as string, protocolo: a.protocol as string, status: a.status as string, tipo: a.tipo as string, inicio: a.start_at as Date,
     paciente: a.paciente as string, prontuario: a.prontuario as string | null, servico: a.servico as string | null };
 }
+
+// ================================================================== leva 5 (ADR-380 a ADR-389)
+// ADR-382: mapa de calor da agenda — dia da semana × hora, nos últimos N dias (fuso do hospital)
+export const mapaCalorSchema = z.object({ dias: z.coerce.number().int().min(7).max(365).default(90), tipo: z.string().max(30).optional() });
+export async function mapaCalor(db: Db, ctx: Ctx, q: z.infer<typeof mapaCalorSchema>) {
+  const { rows } = await db.query(
+    `SELECT extract(isodow FROM a.start_at AT TIME ZONE $1)::int AS dia, extract(hour FROM a.start_at AT TIME ZONE $1)::int AS hora,
+            count(*) FILTER (WHERE a.status::text NOT IN ('cancelado','reagendado'))::int AS total,
+            count(*) FILTER (WHERE a.status::text = 'faltou')::int AS faltas
+       FROM appointments a
+      WHERE a.start_at >= now() - make_interval(days => $2) AND a.start_at < now() + interval '1 day'
+        AND ($3::text IS NULL OR a.type::text = $3)
+      GROUP BY 1, 2`, [ctx.timezone, q.dias, q.tipo || null]);
+  const celulas = rows.map((r) => ({ dia: r.dia as number, hora: r.hora as number, total: r.total as number, faltas: r.faltas as number }))
+    .filter((c) => c.total > 0);
+  const pico = celulas.reduce((m, c) => (c.total > m.total ? c : m), { dia: 0, hora: 0, total: 0, faltas: 0 });
+  return { dias: q.dias, total: celulas.reduce((a, c) => a + c.total, 0), pico: pico.total ? pico : null, celulas };
+}
+
+// ADR-384: status do sistema (admin) — banco, versão, integrações e pendências técnicas; nada de paciente
+const INICIO = Date.now();
+export async function statusSistema(db: Db) {
+  const t0 = performance.now();
+  await db.query('SELECT 1');
+  const latencia = Math.round((performance.now() - t0) * 10) / 10;
+  const { rows: [o] } = await db.query(
+    `SELECT count(*) FILTER (WHERE status = 'pendente')::int AS pendentes,
+            count(*) FILTER (WHERE status = 'falha' AND created_at > now() - interval '24 hours')::int AS falhas_24h,
+            count(*) FILTER (WHERE status = 'enviado' AND sent_at > now() - interval '24 hours')::int AS enviados_24h,
+            max(sent_at) AS ultimo_envio,
+            min(created_at) FILTER (WHERE status = 'pendente') AS pendente_mais_antigo
+       FROM webhook_outbox`);
+  const { rows: [r] } = await db.query(`SELECT count(*) FILTER (WHERE status = 'aberto')::int AS relatos FROM interface_reports`);
+  const { rows: [s] } = await db.query(`SELECT count(*)::int AS sessoes FROM user_sessions WHERE revoked_at IS NULL AND expires_at > now() AND last_seen_at > now() - interval '30 minutes'`);
+  const atrasoMin = o.pendente_mais_antigo ? Math.round((Date.now() - new Date(o.pendente_mais_antigo).getTime()) / 60000) : 0;
+  const alertas: string[] = [];
+  if (latencia > 200) alertas.push(`Banco respondendo devagar (${latencia} ms)`);
+  if (o.falhas_24h > 0) alertas.push(`${o.falhas_24h} evento(s) para integrações falharam em 24 h`);
+  if (atrasoMin > 30) alertas.push(`Há evento pendente há ${atrasoMin} min`);
+  if (r.relatos > 0) alertas.push(`${r.relatos} relato(s) de problema em aberto`);
+  return {
+    situacao: alertas.length ? 'atencao' : 'ok', alertas,
+    versao: (process.env.RENDER_GIT_COMMIT ?? process.env.APP_VERSION ?? 'local').slice(0, 12),
+    no_ar_desde: new Date(INICIO), banco_ms: latencia,
+    integracoes: { pendentes: o.pendentes as number, falhas_24h: o.falhas_24h as number, enviados_24h: o.enviados_24h as number,
+      ultimo_envio: o.ultimo_envio as Date | null, pendente_ha_min: atrasoMin },
+    relatos_abertos: r.relatos as number, usuarios_ativos_30min: s.sessoes as number,
+  };
+}

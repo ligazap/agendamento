@@ -7,6 +7,7 @@ import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
 import { iniciarRecursos, registrarAplicativo } from './recursos.js';
 import { iniciarSuporte } from './suporte.js';
+import { iniciarExtras, telaInicial, mapaCalor } from './extras.js';
 registrarAplicativo();   // aplicativo instalável e arquivos da interface no cache (ADR-360)
 aplicarTema();   // antes do login, sem piscar o tema errado (ADR-349)
 aplicarPrefs();  // fonte, contraste e densidade (ADR-354)
@@ -229,7 +230,7 @@ async function boot() {
   $('#kpiDe').value = addDays(today(), -30); $('#kpiAte').value = addDays(today(), 30);
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
   fillNewForm(); restaurarCampos(); nvRefazListas();
-  const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? ''}"]`);
+  const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? telaInicial() ?? ''}"]`);   // tela inicial preferida (ADR-389)
   if (aba && !aba.hidden && aba.dataset.tab !== 'inicio') { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
@@ -237,8 +238,10 @@ async function boot() {
     const prefs = iniciarPreferencias({ aplicarTema });
     const recursos = iniciarRecursos({ api, irPara });
     const suporte = iniciarSuporte({ api, toast, getMe: () => state.me });
+    const extras = iniciarExtras({ api, toast, getMe: () => state.me, getTz: () => state.tz });
+    $('#agCalorBtn')?.addEventListener('click', () => mapaCalor(api));
     const paleta = iniciarPaleta({ api, irPara, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo,
-      abrirAgendamento: (id) => doAction('ver', id), acoes: [...recursos.acoes, ...suporte,
+      abrirAgendamento: (id) => doAction('ver', id), acoes: [...recursos.acoes, ...suporte, ...extras.acoes,
       { id: 'novo', titulo: 'Novo agendamento', sub: 'Abrir o formulário', icone: 'agenda', rodar: () => irPara({ tab: 'novo' }) },
       { id: 'tema', titulo: 'Alternar tema claro/escuro', icone: 'lua', rodar: () => $('#temaBtn')?.click() },
       { id: 'prefs', titulo: 'Preferências de exibição', sub: 'Texto, contraste, densidade, proteção de tela', icone: 'ajustes', rodar: () => prefs.abrir?.() },
@@ -353,11 +356,15 @@ const loadAgenda = run(async () => {
   $('#agSummary').textContent = `${agendamentos.length} agendamento(s)`;
   if (agVisao() === 'mes') return agMes();
   if (agVisao() === 'grade') { $('#agList').innerHTML = agGrade(agendamentos); document.querySelectorAll('#agList [data-ag-ver]').forEach((b) => b.onclick = () => doAction('ver', b.dataset.agVer)); return; }
+  // próximo atendimento do dia em destaque (ADR-385)
+  const agoraMs = Date.now();
+  const proxId = $('#agDate').value === today() ? agendamentos.filter((a) => a.start_at && new Date(a.start_at).getTime() >= agoraMs - 10 * 60000
+    && !['cancelado', 'realizado', 'faltou', 'reagendado', 'em_atendimento'].includes(a.status)).sort((x, y) => x.start_at.localeCompare(y.start_at))[0]?.id : null;
   $('#agList').innerHTML = Object.keys(groups).length ? Object.entries(groups).map(([t, list]) => `
     <h3 class="group-title">${TYPE_LABEL[t]}</h3>
     <table><thead><tr><th>Horário</th><th>Paciente</th><th>Procedimento</th><th>Recurso</th><th>Status</th><th>Financeiro</th><th></th></tr></thead><tbody>
-    ${list.map((a) => `<tr>
-      <td><b>${hhmm(a.start_at)}</b>–${hhmm(a.end_at)}<div class="sub">${esc(a.protocolo)}</div></td>
+    ${list.map((a) => `<tr${a.id === proxId ? ' class="ag-proximo"' : ''}>
+      <td><b>${hhmm(a.start_at)}</b>–${hhmm(a.end_at)}${a.id === proxId ? ' <span class="ag-prox-tag">próximo</span>' : ''}<div class="sub"><button type="button" class="ex-copiar" data-copiar="${esc(a.protocolo)}" title="Copiar o protocolo">${esc(a.protocolo)}</button></div></td>
       <td>${esc(a.paciente)}<div class="sub">${esc(a.prontuario)} ${a.origem === 'whatsapp_ia' ? badge('whatsapp_ia') : ''}</div></td>
       <td>${esc(a.procedimento)}${a.protocolo_terapeutico ? ` <b>${esc(a.protocolo_terapeutico)}</b>` : ''}${a.fracao ? ` <b>fração ${a.fracao}/${a.fracoes}</b>` : ''}
           <div class="sub">${esc(a.subtipo)}${a.encaixe_motivo ? ` — ${esc(a.encaixe_motivo)}` : ''}</div>
