@@ -368,6 +368,7 @@
         <button data-tab="escala">Escala de plantão</button>
         <button data-tab="equipe">Mural e plantão</button>
         <button data-tab="rotina">Rotina do setor</button>
+        <button data-tab="servicos">Serviços internos</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -756,6 +757,54 @@
               <button class="primary">Cadastrar</button>
             </form>
             <div id="rtChaves"></div>
+          </div>
+        </div>
+      </section>
+      <section id="tab-servicos" class="tab" hidden>
+        <p class="muted small">Serviços entre setores: reserva de salas e equipamentos de apoio, chamados (TI, copa, serviços gerais, transporte de documentos) com prazo pela prioridade, e o malote de documentos com recebimento. Não registre dado clínico aqui.</p>
+        <div id="siResumo" class="rt-resumo"></div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Salas e equipamentos</h3>
+            <form id="siRecForm" class="eq-form eq-linha" data-so-admin hidden>
+              <input name="nome" placeholder="Sala ou equipamento" required minlength="2" maxlength="80">
+              <select name="tipo"><option value="sala">Sala</option><option value="equipamento">Equipamento</option></select>
+              <input name="capacidade" type="number" min="1" max="1000" placeholder="Lugares"><input name="obs" placeholder="Observação" maxlength="200">
+              <button class="primary">Cadastrar</button>
+            </form>
+            <label class="inline">Dia <input type="date" id="siData"></label>
+            <form id="siResForm" class="eq-form" hidden>
+              <div class="eq-linha"><select name="recurso" aria-label="Sala ou equipamento"></select>
+                <label class="inline">das <input type="time" name="inicio" required></label><label class="inline">às <input type="time" name="fim" required></label></div>
+              <input name="titulo" placeholder="Para quê (ex.: reunião da CCIH)" required minlength="3" maxlength="120">
+              <button class="primary">Reservar</button>
+            </form>
+            <div id="siReservas"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Chamados internos</h3>
+            <form id="siChForm" class="eq-form">
+              <div class="eq-linha">
+                <select name="categoria"><option value="ti">TI</option><option value="copa">Copa</option><option value="servicos_gerais">Serviços gerais</option><option value="transporte_documentos">Transporte de documentos</option><option value="outro">Outro</option></select>
+                <select name="prioridade"><option value="baixa">Baixa (72 h)</option><option value="media" selected>Média (24 h)</option><option value="alta">Alta (4 h)</option></select>
+                <input name="setor" placeholder="Seu setor" required minlength="2" maxlength="80"></div>
+              <textarea name="descricao" rows="2" placeholder="O que precisa (sem dado de paciente)" required minlength="10" maxlength="2000"></textarea>
+              <button class="primary">Abrir chamado</button>
+            </form>
+            <label class="inline">Ver <select id="siChSit"><option value="abertos">Em aberto</option><option value="meus">Meus (abertos por mim ou comigo)</option><option value="concluidos">Encerrados (30 dias)</option></select></label>
+            <div id="siChamados"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Malote de documentos</h3>
+            <form id="siMalForm" class="eq-form">
+              <div class="eq-linha"><input name="origem" placeholder="De (setor)" required minlength="2" maxlength="80"><input name="destino" placeholder="Para (setor)" required minlength="2" maxlength="80">
+                <input name="quantidade" type="number" min="1" max="999" value="1" aria-label="Quantidade" style="max-width:90px"></div>
+              <input name="descricao" placeholder="Conteúdo (ex.: guias assinadas do convênio)" required minlength="3" maxlength="300">
+              <button class="primary">Registrar remessa</button>
+            </form>
+            <div class="eq-linha"><label class="inline">Ver <select id="siMalSit"><option value="pendentes">A receber</option><option value="todos">Todos (60 dias)</option></select></label>
+              <input type="search" id="siMalBusca" placeholder="Código, setor ou conteúdo"></div>
+            <div id="siMalotes"></div>
           </div>
         </div>
       </section>
