@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-g', data: 'dezembro de 2026', titulo: 'Leva 7', itens: [
+    'Nova tela "Rotina do setor" (Apoio): checklists de abertura e fechamento, com observação obrigatória no que não estiver conforme.',
+    'Livro de ocorrências administrativas, encerradas pela administração com a providência.',
+    'Achados e perdidos: guardar, entregar a quem retirou ou descartar.',
+    'Controle de chaves: quem está com cada chave e desde quando; aviso de chave fora há mais de 12 horas.'] },
   { versao: '2026-12-f', data: 'dezembro de 2026', titulo: 'Leva 6', itens: [
     'Nova tela "Mural e plantão" (Apoio): comunicados da administração com ciência, passagem de plantão com pendências e ramais internos.',
     'Comunicado urgente aparece numa faixa no topo até você dar ciência; o menu mostra quantos faltam ler.',

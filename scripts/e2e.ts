@@ -8304,6 +8304,7 @@ async function main() {
     await secaoInterface4(q1);
     await secaoInterface5(q1);
     await secaoEquipe(q1);
+    await secaoRotina(q1);
   }
 
 
@@ -17603,6 +17604,76 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoRotina(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzz. Rotina do setor: checklists, ocorrências, achados e perdidos, chaves (ADR-400 a 409)');
+  const R = '/api/v1/routine';
+  // checklists
+  const ck = { setor: 'Recepção central', nome: 'Abertura da recepção', momento: 'abertura', itens: ['Computadores ligados', 'Senhas zeradas', 'Cadeiras de rodas no lugar'] };
+  const [C1, Cv, Cr] = [await call('admin', 'POST', `${R}/checklists`, ck), await call('admin', 'POST', `${R}/checklists`, { ...ck, itens: [] }), await call('recepcao', 'POST', `${R}/checklists`, ck)];
+  const ex = (rs: any[]) => call('recepcao', 'POST', `${R}/checklists/${C1.body?.id}/run`, { resultados: rs });
+  const [Ecurto, EsemObs, E1, Eb] = [await ex([{ ok: true }]), await ex([{ ok: true }, { ok: false }, { ok: true }]),
+    await ex([{ ok: true }, { ok: false, obs: 'Painel de senhas travado' }, { ok: true }]), await call('bot', 'POST', `${R}/checklists/${C1.body?.id}/run`, { resultados: [{ ok: true }] })];
+  const L = await call('recepcao', 'GET', `${R}/checklists`);
+  const meu = L.body?.checklists?.find((c: any) => c.id === C1.body?.id);
+  const H = await call('recepcao', 'GET', `${R}/checklists/${C1.body?.id}/runs`);
+  const [{ dia_ok }] = await q1(`SELECT local_date = (now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = tenant_id))::date AS dia_ok FROM checklist_runs WHERE id = $1`, [E1.body?.id]);
+  check('checklist: o admin cria (sem itens 400; a recepção 403); a execução responde todos os itens (faltando 400), não conforme exige observação (400); o dia fica com a falha; histórico traz o item e a observação; o agente 403',
+    C1.status === 201 && Cv.status === 400 && Cr.status === 403 && Ecurto.body?.erro?.codigo === 'ITENS_DIVERGENTES' && EsemObs.body?.erro?.codigo === 'OBSERVACAO_OBRIGATORIA'
+    && E1.status === 201 && E1.body?.falhas === 1 && Eb.status === 403 && meu?.hoje?.falhas === 1 && dia_ok === true
+    && H.body?.execucoes?.[0]?.resultados?.[1]?.obs === 'Painel de senhas travado' && H.body.execucoes[0].resultados[1].item === 'Senhas zeradas', { meu, h: H.body?.execucoes?.[0] });
+  const [Dz, Ed] = [await call('admin', 'PATCH', `${R}/checklists/${C1.body?.id}`, { ativo: false }), await ex([{ ok: true }, { ok: true }, { ok: true }])];
+  const Lr = await call('recepcao', 'GET', `${R}/checklists`);
+  await call('admin', 'PATCH', `${R}/checklists/${C1.body?.id}`, { ativo: true });
+  check('checklist desativado: some para a equipe e não aceita execução (409)', Dz.status === 200 && Ed.status === 409 && !Lr.body?.checklists?.some((c: any) => c.id === C1.body?.id), Ed.body);
+
+  // ocorrências
+  const oc = { setor: 'Recepção central', categoria: 'equipamento', gravidade: 'alta', descricao: 'Ar-condicionado da sala de espera parou.' };
+  const [O1, Oc, Ob] = [await call('recepcao', 'POST', `${R}/occurrences`, oc), await call('recepcao', 'POST', `${R}/occurrences`, { ...oc, descricao: 'curta' }), await call('bot', 'POST', `${R}/occurrences`, oc)];
+  const [Fr, Fx, F1, F2] = [await call('recepcao', 'POST', `${R}/occurrences/${O1.body?.id}/close`, { providencia: 'Chamado aberto' }),
+    await call('admin', 'POST', `${R}/occurrences/${O1.body?.id}/close`, { providencia: 'ok' }),
+    await call('admin', 'POST', `${R}/occurrences/${O1.body?.id}/close`, { providencia: 'Técnico trocou o capacitor' }),
+    await call('admin', 'POST', `${R}/occurrences/${O1.body?.id}/close`, { providencia: 'De novo, outra vez' })];
+  const Le = await call('recepcao', 'GET', `${R}/occurrences?situacao=encerradas`);
+  check('ocorrências: a equipe registra (descrição curta 400; o agente 403); só o admin encerra (a recepção 403), com providência (curta 400); de novo 409; aparece entre as encerradas',
+    O1.status === 201 && Oc.status === 400 && Ob.status === 403 && Fr.status === 403 && Fx.status === 400 && F1.status === 200 && F2.status === 409
+    && Le.body?.ocorrencias?.some((o: any) => o.id === O1.body?.id && /capacitor/.test(o.encerramento?.providencia)), F2.body);
+
+  // achados e perdidos
+  const [A1, A2] = [await call('recepcao', 'POST', `${R}/lost-found`, { descricao: 'Guarda-chuva azul', local: 'Sala de espera 2' }),
+    await call('recepcao', 'POST', `${R}/lost-found`, { descricao: 'Óculos de leitura', local: 'Banheiro térreo' })];
+  const [Ae, Ae2, Ad, Adr] = [await call('recepcao', 'POST', `${R}/lost-found/${A1.body?.id}/hand-over`, { entregue_a: 'Maria (acompanhante)' }),
+    await call('recepcao', 'POST', `${R}/lost-found/${A1.body?.id}/hand-over`, { entregue_a: 'Outra pessoa' }),
+    await call('admin', 'POST', `${R}/lost-found/${A2.body?.id}/discard`, { motivo: 'Doado após 90 dias' }), await call('recepcao', 'POST', `${R}/lost-found/${A2.body?.id}/discard`, { motivo: 'Doado após 90 dias' })];
+  const [Gd, Td] = [await call('recepcao', 'GET', `${R}/lost-found`), await call('recepcao', 'GET', `${R}/lost-found?situacao=todos`)];
+  check('achados: guardar; entregar registra a quem (de novo 409); só o admin descarta com motivo; guardados não mostra os baixados; todos mostra a quem foi entregue',
+    A1.status === 201 && Ae.status === 200 && Ae2.status === 409 && Ad.status === 200 && Adr.status === 403
+    && !Gd.body?.achados?.some((a: any) => [A1.body?.id, A2.body?.id].includes(a.id)) && Td.body?.achados?.some((a: any) => a.id === A1.body?.id && a.entregue_a === 'Maria (acompanhante)'), Td.body?.achados?.slice(0, 2));
+  const trava = await tentarAlterar([`UPDATE lost_found SET status = 'devolvido' WHERE id = '${A2.body?.id}'`]);
+  check('o banco exige a quem foi entregue', /check|violat/i.test(trava[0]), trava);
+
+  // chaves
+  const [K1, Kr] = [await call('admin', 'POST', `${R}/keys`, { chave: 'Sala de reuniões', setor: 'Administração' }), await call('recepcao', 'POST', `${R}/keys`, { chave: 'X sala', setor: 'Adm' })];
+  const [T1, T2, V1, V2] = [await call('recepcao', 'POST', `${R}/keys/${K1.body?.id}/take`, { com: 'Carlos (manutenção)' }), await call('farmacia', 'POST', `${R}/keys/${K1.body?.id}/take`, { com: 'Ana' }),
+    await call('farmacia', 'POST', `${R}/keys/${K1.body?.id}/return`, {}), await call('farmacia', 'POST', `${R}/keys/${K1.body?.id}/return`, {})];
+  await call('recepcao', 'POST', `${R}/keys/${K1.body?.id}/take`, { com: 'Ana (limpeza)' });
+  await q1(`UPDATE key_loans SET taken_at = now() - interval '13 hours' WHERE key_id = $1 AND returned_at IS NULL`, [K1.body?.id]);
+  const [K, Hk, S] = [await call('recepcao', 'GET', `${R}/keys`), await call('recepcao', 'GET', `${R}/keys/${K1.body?.id}/history`), await call('recepcao', 'GET', `${R}/summary`)];
+  const minha = K.body?.chaves?.find((k: any) => k.id === K1.body?.id);
+  const tr2 = await tentarAlterar([`INSERT INTO key_loans (tenant_id, key_id, holder, taken_reg_by) VALUES ('10000000-0000-4000-8000-000000000001', '${K1.body?.id}', 'Outro', 'e2e')`]);
+  check('chaves: só o admin cadastra; retirada com o nome; outra retirada sem devolver → 409; devolução (de novo 409); fora há mais de 12 h = atrasada; histórico; o banco impede duas retiradas abertas',
+    K1.status === 201 && Kr.status === 403 && T1.status === 201 && T2.status === 409 && V1.status === 200 && V2.status === 409
+    && minha?.retirada?.com === 'Ana (limpeza)' && minha.retirada.atrasada === true && Hk.body?.historico?.length === 2 && Hk.body.historico.filter((h: any) => h.devolucao).length === 1
+    && /duplicate|unique/i.test(tr2[0]), { minha, tr2 });
+  check('resumo do dia: checklists, ocorrências, achados e chaves; a atenção soma ocorrências graves abertas e chaves atrasadas',
+    S.status === 200 && S.body.chaves_atrasadas >= 1 && S.body.checklists_com_falha >= 1 && S.body.atencao === S.body.ocorrencias_altas + S.body.chaves_atrasadas, S.body);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('sector_checklist','checklist_run','occurrence','lost_found','key')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['sector_checklists', 'checklist_runs', 'occurrence_log', 'lost_found', 'key_catalog', 'key_loans']);
+  check('auditoria (checklist, execução, ocorrência, achados, chaves) e isolamento (RLS) das seis tabelas',
+    ['sector_checklist:criar_checklist', 'sector_checklist:editar_checklist', 'checklist_run:executar_checklist', 'occurrence:registrar_ocorrencia', 'occurrence:encerrar_ocorrencia',
+      'lost_found:registrar_achado', 'lost_found:devolver_achado', 'lost_found:descartar_achado', 'key:criar_chave', 'key:retirar_chave', 'key:devolver_chave'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoEquipe(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

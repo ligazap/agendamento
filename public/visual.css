@@ -537,3 +537,24 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .eq-bloco { min-width: 0; overflow-x: auto; }
 .eq-pend label { display: flex; flex-direction: row; align-items: center; gap: .5rem; margin: 0; font-weight: 400; }
 .eq-pend input[type="checkbox"] { width: auto; margin: 0; flex: none; }
+
+/* ============================================================ leva 7: rotina do setor (ADR-400 a ADR-409) */
+.rt-resumo { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 1rem; }
+.rt-chip { padding: .35rem .7rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; }
+.rt-chip b { font-variant-numeric: tabular-nums; }
+.rt-chip.aviso { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.rt-chip.alerta { background: var(--err); color: #fff; border-color: transparent; }
+.rt-lista { list-style: none; margin: 0; padding: 0; }
+.rt-lista > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.rt-lista > li.rt-atrasada { background: color-mix(in srgb, var(--err) 8%, transparent); padding-inline: .5rem; border-radius: 8px; }
+.rt-estado { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: 13px; }
+.rt-falha { color: var(--err); font-weight: 700; }
+.rt-oc.grav-alta { border-left-color: var(--err); } .rt-oc.grav-media { border-left-color: var(--warn); } .rt-oc.grav-baixa { border-left-color: var(--accent); }
+.rt-oc.grav-alta .eq-prio { background: var(--err); color: #fff; }
+.rt-itens { margin: 0; padding-left: 1.3rem; } .rt-itens li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.rt-itens li > span:first-child { flex: 1 1 220px; }
+.rt-itens input { flex: 1 1 100%; margin: 0; }
+.rt-sn { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.rt-sn button { border: 0; border-radius: 0; background: none; padding: .3rem .7rem; font-size: 12.5px; }
+.rt-sn button[data-ok="sim"][aria-pressed="true"] { background: var(--ok); color: #fff; }
+.rt-sn button[data-ok="nao"][aria-pressed="true"] { background: var(--err); color: #fff; }

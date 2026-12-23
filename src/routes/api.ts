@@ -115,6 +115,7 @@ import * as rwz from '../services/respostasWhatsapp.js';
 import * as meuDia from '../services/meuDia.js';
 import * as itf4 from '../services/interface4.js';
 import * as equipe from '../services/equipe.js';
+import * as rotina from '../services/rotina.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3320,6 +3321,53 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
+
+// Rotina do setor: checklists, ocorrências, achados e perdidos, chaves (ADR-400 a 409)
+api.get('/routine/summary', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rotina.resumo(db, req.ctx))); }));
+api.get('/routine/checklists', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rotina.checklists(db, req.ctx))); }));
+api.post('/routine/checklists', allow('admin'), h(async (req, res) => {
+  const b = rotina.checklistSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.criarChecklist(db, req.ctx, b)));
+}));
+api.patch('/routine/checklists/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rotina.checklistPatchSchema.parse(req.body); res.json(await tx(req, (db) => rotina.editarChecklist(db, req.ctx, id, b)));
+}));
+api.post('/routine/checklists/:id/run', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = rotina.execucaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.executarChecklist(db, req.ctx, id, b)));
+}));
+api.get('/routine/checklists/:id/runs', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const dias = z.coerce.number().int().min(1).max(90).default(30).parse(req.query.dias);
+  res.json(await tx(req, (db) => rotina.execucoes(db, id, dias)));
+}));
+api.get('/routine/occurrences', allow(...STAFF), h(async (req, res) => {
+  const q = rotina.listaOcorrenciasSchema.parse(req.query); res.json(await tx(req, (db) => rotina.ocorrencias(db, q)));
+}));
+api.post('/routine/occurrences', allow(...STAFF), h(async (req, res) => {
+  const b = rotina.ocorrenciaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.registrarOcorrencia(db, req.ctx, b)));
+}));
+api.post('/routine/occurrences/:id/close', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rotina.encerrarOcorrenciaSchema.parse(req.body); res.json(await tx(req, (db) => rotina.encerrarOcorrencia(db, req.ctx, id, b)));
+}));
+api.get('/routine/lost-found', allow(...STAFF), h(async (req, res) => {
+  const q = rotina.listaAchadosSchema.parse(req.query); res.json(await tx(req, (db) => rotina.achados(db, q)));
+}));
+api.post('/routine/lost-found', allow(...STAFF), h(async (req, res) => {
+  const b = rotina.achadoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.registrarAchado(db, req.ctx, b)));
+}));
+api.post('/routine/lost-found/:id/hand-over', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = rotina.entregaSchema.parse(req.body); res.json(await tx(req, (db) => rotina.entregarAchado(db, req.ctx, id, b)));
+}));
+api.post('/routine/lost-found/:id/discard', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rotina.descarteSchema.parse(req.body); res.json(await tx(req, (db) => rotina.descartarAchado(db, req.ctx, id, b)));
+}));
+api.get('/routine/keys', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rotina.chaves(db))); }));
+api.post('/routine/keys', allow('admin'), h(async (req, res) => {
+  const b = rotina.chaveSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.criarChave(db, req.ctx, b)));
+}));
+api.post('/routine/keys/:id/take', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = rotina.retiradaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.retirarChave(db, req.ctx, id, b)));
+}));
+api.post('/routine/keys/:id/return', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => rotina.devolverChave(db, req.ctx, id))); }));
+api.get('/routine/keys/:id/history', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => rotina.historicoChave(db, id))); }));
 
 // Comunicação interna da equipe: mural, passagem de plantão e ramais (ADR-390 a 394)
 api.get('/mural', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => equipe.mural(db, req.ctx))); }));
