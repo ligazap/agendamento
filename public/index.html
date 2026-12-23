@@ -369,6 +369,7 @@
         <button data-tab="equipe">Mural e plantão</button>
         <button data-tab="rotina">Rotina do setor</button>
         <button data-tab="servicos">Serviços internos</button>
+        <button data-tab="gestaoadm">Gestão administrativa</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -805,6 +806,56 @@
             <div class="eq-linha"><label class="inline">Ver <select id="siMalSit"><option value="pendentes">A receber</option><option value="todos">Todos (60 dias)</option></select></label>
               <input type="search" id="siMalBusca" placeholder="Código, setor ou conteúdo"></div>
             <div id="siMalotes"></div>
+          </div>
+        </div>
+      </section>
+      <section id="tab-gestaoadm" class="tab" hidden>
+        <p class="muted small">Gestão administrativa do hospital: validade dos documentos regulatórios (alvará, licença sanitária, AVCB, CNES), frota de ambulâncias e veículos (saída, retorno, abastecimento e revisão) e ausências planejadas da equipe, com limite de ausentes por setor.</p>
+        <div id="gdResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Documentos regulatórios</h3>
+          <form id="gdDocForm" class="eq-form" data-so-admin hidden>
+            <div class="eq-linha">
+              <select name="tipo"><option value="alvara_funcionamento">Alvará de funcionamento</option><option value="licenca_sanitaria">Licença sanitária</option><option value="avcb">AVCB (bombeiros)</option><option value="cnes">CNES</option><option value="licenca_ambiental">Licença ambiental</option><option value="registro_conselho">Registro no conselho</option><option value="outro">Outro</option></select>
+              <input name="titulo" placeholder="Título" required minlength="3" maxlength="120"><input name="numero" placeholder="Número" maxlength="60"><input name="orgao" placeholder="Órgão emissor" maxlength="120">
+            </div>
+            <div class="eq-linha">
+              <label class="inline">Validade <input type="date" name="validade" required></label><input name="responsavel" placeholder="Responsável pela renovação" required minlength="3" maxlength="120">
+              <label class="inline">Avisar <input type="number" name="aviso" min="15" max="180" value="60" style="max-width:80px"> dias antes</label>
+              <button class="primary">Cadastrar</button>
+            </div>
+          </form>
+          <div id="gdDocs"></div>
+        </div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Frota</h3>
+            <form id="gdVeiForm" class="eq-form" data-so-admin hidden>
+              <div class="eq-linha"><input name="placa" placeholder="Placa (ABC1D23)" required pattern="[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}" maxlength="8" style="max-width:130px"><input name="modelo" placeholder="Modelo" required minlength="2" maxlength="80">
+                <select name="tipo"><option value="ambulancia_basica">Ambulância básica</option><option value="ambulancia_uti">Ambulância UTI</option><option value="administrativo">Administrativo</option><option value="outro">Outro</option></select></div>
+              <div class="eq-linha"><input name="km" type="number" min="0" placeholder="km atual" required style="max-width:120px"><label class="inline">Licenciamento até <input type="date" name="licenciamento" required></label>
+                <label class="inline">Seguro até <input type="date" name="seguro" required></label><input name="revisao" type="number" min="1000" max="100000" placeholder="Revisão a cada (km)" value="10000" style="max-width:130px"></div>
+              <button class="primary">Cadastrar veículo</button>
+            </form>
+            <div id="gdFrota"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Ausências da equipe</h3>
+            <form id="gdAusForm" class="eq-form">
+              <div class="eq-linha"><input name="pessoa" placeholder="Nome" required minlength="3" maxlength="120"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+                <select name="tipo"><option value="ferias">Férias</option><option value="folga">Folga</option><option value="licenca">Licença</option><option value="curso">Curso</option><option value="outro">Outro</option></select></div>
+              <div class="eq-linha"><label class="inline">De <input type="date" name="de" required></label><label class="inline">até <input type="date" name="ate" required></label>
+                <input name="obs" placeholder="Observação (sem motivo de saúde)" maxlength="300"></div>
+              <button class="primary">Registrar ausência</button>
+            </form>
+            <form id="gdLimForm" class="eq-form eq-linha" data-so-admin hidden>
+              <input name="setor" placeholder="Setor" required minlength="2" maxlength="80"><label class="inline">no máximo <input name="maximo" type="number" min="1" max="50" required style="max-width:70px"> ausente(s) por dia</label>
+              <button>Salvar limite</button>
+            </form>
+            <p id="gdLimites" class="muted small"></p>
+            <div class="eq-linha"><label class="inline">De <input type="date" id="gdAusDe"></label><label class="inline">até <input type="date" id="gdAusAte"></label>
+              <input type="search" id="gdAusSetor" placeholder="Filtrar por setor"></div>
+            <div id="gdAusencias"></div>
           </div>
         </div>
       </section>

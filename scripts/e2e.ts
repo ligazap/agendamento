@@ -8306,6 +8306,7 @@ async function main() {
     await secaoEquipe(q1);
     await secaoRotina(q1);
     await secaoServicosInternos(q1);
+    await secaoGestaoAdm(q1);
   }
 
 
@@ -17605,6 +17606,82 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoGestaoAdm(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzz. Gestão administrativa: documentos regulatórios, frota e ausências (ADR-420 a 429)');
+  const GA = '/api/v1/admin-ops';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  // documentos
+  const [D1, D2, D3, Dr] = [
+    await call('admin', 'POST', `${GA}/documents`, { tipo: 'avcb', titulo: 'AVCB do prédio principal', numero: '123/2025', orgao: 'Corpo de Bombeiros', validade: dia(20), responsavel: 'Engenharia clínica' }),
+    await call('admin', 'POST', `${GA}/documents`, { tipo: 'licenca_sanitaria', titulo: 'Licença sanitária', validade: dia(-3), responsavel: 'Qualidade' }),
+    await call('admin', 'POST', `${GA}/documents`, { tipo: 'cnes', titulo: 'CNES', validade: dia(400), responsavel: 'Diretoria' }),
+    await call('recepcao', 'POST', `${GA}/documents`, { tipo: 'cnes', titulo: 'X', validade: dia(10), responsavel: 'Fulano' })];
+  const Ld = await call('recepcao', 'GET', `${GA}/documents`);
+  const sit = (id: string) => Ld.body?.documentos?.find((d: any) => d.id === id)?.situacao;
+  const [Rn0, Rn, Rh, Ld2] = [await call('admin', 'POST', `${GA}/documents/${D2.body?.id}/renew`, { nova_validade: dia(-10) }),
+    await call('admin', 'POST', `${GA}/documents/${D2.body?.id}/renew`, { nova_validade: dia(365), numero: 'LS-2027-01' }),
+    await call('recepcao', 'GET', `${GA}/documents/${D2.body?.id}/renewals`), await call('recepcao', 'GET', `${GA}/documents`)];
+  check('documentos regulatórios: o admin cadastra (a recepção 403); vencido, a vencer (dentro do aviso) e em dia; renovação só aumenta a validade e fica no histórico',
+    D1.status === 201 && D2.status === 201 && D3.status === 201 && Dr.status === 403 && sit(D1.body?.id) === 'a_vencer' && sit(D2.body?.id) === 'vencido' && sit(D3.body?.id) === 'em_dia'
+    && Rn0.body?.erro?.codigo === 'VALIDADE_NAO_AUMENTA' && Rn.status === 200 && Rh.body?.renovacoes?.[0]?.para === dia(365)
+    && Ld2.body?.documentos?.find((d: any) => d.id === D2.body?.id)?.situacao === 'em_dia', { ld: Ld.body, rn0: Rn0.body });
+
+  // frota
+  const vei = { placa: 'abc-1d23', modelo: 'Ambulância Sprinter', tipo: 'ambulancia_uti', km: 50000, licenciamento: dia(200), seguro: dia(200), revisao_a_cada_km: 10000, ultima_revisao_km: 40400 };
+  const [V1, Vd, Vp, Vr, V2] = [await call('admin', 'POST', `${GA}/vehicles`, vei), await call('admin', 'POST', `${GA}/vehicles`, { ...vei, placa: 'ABC1D23' }),
+    await call('admin', 'POST', `${GA}/vehicles`, { ...vei, placa: 'AB12345' }), await call('recepcao', 'POST', `${GA}/vehicles`, { ...vei, placa: 'XYZ9A88' }),
+    await call('admin', 'POST', `${GA}/vehicles`, { ...vei, placa: 'QWE4R56', tipo: 'administrativo', licenciamento: dia(-1), ultima_revisao_km: 50000 })];
+  const v1 = V1.body?.id;
+  const [S0, S1, S2, Sx] = [await call('recepcao', 'POST', `${GA}/vehicles/${v1}/checkout`, { motorista: 'José Motorista', destino: 'Hospital Regional', finalidade: 'Remoção', km: 49000 }),
+    await call('recepcao', 'POST', `${GA}/vehicles/${v1}/checkout`, { motorista: 'José Motorista', destino: 'Hospital Regional', finalidade: 'Remoção', km: 50010 }),
+    await call('farmacia', 'POST', `${GA}/vehicles/${v1}/checkout`, { motorista: 'Outro', destino: 'Lab', finalidade: 'Amostras', km: 50010 }),
+    await call('recepcao', 'POST', `${GA}/vehicles/${V2.body?.id}/checkout`, { motorista: 'Ana', destino: 'Banco', finalidade: 'Malote', km: 50000 })];
+  const Lv = await call('recepcao', 'GET', `${GA}/vehicles`);
+  const [Ri, Rx, Rok, Rok2] = [await call('recepcao', 'POST', `${GA}/vehicles/${v1}/checkin`, { km: 50000 }), await call('recepcao', 'POST', `${GA}/vehicles/${v1}/checkin`, { km: 60000 }),
+    await call('recepcao', 'POST', `${GA}/vehicles/${v1}/checkin`, { km: 50130 }), await call('recepcao', 'POST', `${GA}/vehicles/${v1}/checkin`, { km: 50200 })];
+  check('frota: placa normalizada e única; placa inválida e cadastro pela recepção barrados; uma saída aberta por veículo; km não volta; veículo com licenciamento vencido não sai; retorno conta os km',
+    V1.status === 201 && Vd.body?.erro?.codigo === 'PLACA_CADASTRADA' && Vp.status === 400 && Vr.status === 403 && S0.body?.erro?.codigo === 'KM_MENOR' && S1.status === 201
+    && S1.body?.avisos?.some((a: string) => /revisão em/.test(a)) && S2.body?.erro?.codigo === 'VEICULO_EM_USO' && Sx.body?.erro?.codigo === 'VEICULO_IRREGULAR'
+    && Lv.body?.veiculos?.find((v: any) => v.id === v1)?.em_uso?.motorista === 'José Motorista' && Lv.body.veiculos.find((v: any) => v.id === V2.body?.id)?.irregular === true
+    && Ri.body?.erro?.codigo === 'KM_MENOR' && Rx.body?.erro?.codigo === 'KM_EXCESSIVO' && Rok.body?.rodados === 120 && Rok2.body?.erro?.codigo === 'VEICULO_DISPONIVEL', { s1: S1.body, sx: Sx.body });
+  const trava = await tentarAlterar([`INSERT INTO vehicle_trips (tenant_id, vehicle_id, driver, destination, purpose, start_km, out_reg_by) VALUES
+    ('10000000-0000-4000-8000-000000000001', '${v1}', 'Motorista 1', 'Destino 1', 'Teste', 50200, 'x'), ('10000000-0000-4000-8000-000000000001', '${v1}', 'Motorista 2', 'Destino 2', 'Teste', 50200, 'x')`]);
+  const [F1, F2, F0, Fr, Fv, Lv2] = [await call('recepcao', 'POST', `${GA}/vehicles/${v1}/fuel`, { km: 50130, litros: 40 }), await call('recepcao', 'POST', `${GA}/vehicles/${v1}/fuel`, { km: 50530, litros: 50, valor: 310.5 }),
+    await call('recepcao', 'POST', `${GA}/vehicles/${v1}/fuel`, { km: 50500, litros: 10 }), await call('recepcao', 'POST', `${GA}/vehicles/${v1}/service`, { km: 50530 }),
+    await call('admin', 'POST', `${GA}/vehicles/${v1}/service`, { km: 51000 }), await call('recepcao', 'GET', `${GA}/vehicles`)];
+  const v1b = Lv2.body?.veiculos?.find((v: any) => v.id === v1);
+  check('o banco impede duas saídas abertas; abastecimento calcula km/L e não aceita km menor; revisão só pelo admin e zera a contagem',
+    /unique|duplicate|vehicle_trips_uma_aberta/i.test(trava[0]) && F1.status === 201 && F1.body?.consumo === null && F2.body?.consumo === 8 && F0.body?.erro?.codigo === 'KM_MENOR'
+    && Fr.status === 403 && Fv.status === 200 && v1b?.consumo_medio === 8 && v1b?.ultima_revisao_km === 51000 && v1b?.km === 51000 && !v1b?.alertas?.some((a: string) => /revisão/.test(a)), { trava, v1b });
+
+  // ausências
+  const [L1, Lr] = [await call('admin', 'PUT', `${GA}/absence-limits`, { setor: 'Enfermagem 3º andar', maximo: 1 }), await call('recepcao', 'PUT', `${GA}/absence-limits`, { setor: 'X', maximo: 1 })];
+  const aus = (quem: 'recepcao' | 'admin' | 'farmacia', pessoa: string, de: number, ate: number, extra = {}) =>
+    call(quem, 'POST', `${GA}/absences`, { pessoa, setor: 'enfermagem 3º ANDAR', tipo: 'ferias', de: dia(de), ate: dia(ate), ...extra });
+  const [A1, Asob, Alim, Afor, Aadm, Ainv, Alon] = [await aus('recepcao', 'Maria Enfermeira', 0, 14), await aus('recepcao', 'maria enfermeira', 10, 20), await aus('recepcao', 'Paula Técnica', 5, 6),
+    await aus('recepcao', 'Paula Técnica', 5, 6, { forcar: true }), await aus('admin', 'Paula Técnica', 5, 6, { forcar: true }), await aus('recepcao', 'Rita', 5, 2), await aus('recepcao', 'Rita', 0, 61)];
+  const Lau = await call('farmacia', 'GET', `${GA}/absences?de=${dia(0)}&ate=${dia(30)}&setor=${encodeURIComponent('Enfermagem 3º andar')}`);
+  const [Cx, Cok, Cok2, Adep] = [await call('farmacia', 'POST', `${GA}/absences/${A1.body?.id}/cancel`, {}), await call('recepcao', 'POST', `${GA}/absences/${A1.body?.id}/cancel`, {}),
+    await call('recepcao', 'POST', `${GA}/absences/${A1.body?.id}/cancel`, {}), await aus('recepcao', 'Carla Técnica', 0, 3)];
+  check('ausências: limite por setor (admin; sem diferença de maiúsculas); sobreposição da mesma pessoa 409; acima do limite 409, só o admin força e fica marcado; período inválido ou longo 400; cancelar só quem registrou',
+    L1.status === 200 && Lr.status === 403 && A1.status === 201 && Asob.body?.erro?.codigo === 'AUSENCIA_SOBREPOSTA' && Alim.body?.erro?.codigo === 'LIMITE_DE_AUSENTES'
+    && Afor.body?.erro?.codigo === 'LIMITE_DE_AUSENTES' && Aadm.status === 201 && Aadm.body?.acima_do_limite === true && Ainv.status === 400 && Alon.status === 400
+    && Lau.body?.ausencias?.length === 2 && Lau.body.ausencias.some((a: any) => a.acima_do_limite) && Lau.body.ausencias.find((a: any) => a.id === A1.body?.id)?.hoje === true
+    && Cx.status === 403 && Cok.status === 200 && Cok2.status === 409 && Adep.status === 201, { alim: Alim.body, lau: Lau.body });
+
+  const [Sm, Sb] = [await call('recepcao', 'GET', `${GA}/summary`), await call('bot', 'GET', `${GA}/summary`)];
+  check('resumo: documentos vencidos e veículos irregulares formam o contador; ausentes hoje; o agente 403',
+    Sm.body?.documentos_vencidos === 0 && Sm.body?.documentos_a_vencer >= 1 && Sm.body?.veiculos_irregulares === 1 && Sm.body?.ausentes_hoje >= 1
+    && Sm.body?.atencao === Sm.body.documentos_vencidos + Sm.body.veiculos_irregulares && Sb.status === 403, Sm.body);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('regulatory_document','vehicle','staff_absence','absence_limit')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['regulatory_documents', 'regulatory_renewals', 'fleet_vehicles', 'vehicle_trips', 'vehicle_fuelings', 'staff_absences', 'absence_limits']);
+  check('auditoria (documento, renovação, veículo, saída, retorno, abastecimento, revisão, ausência, limite) e isolamento (RLS) das sete tabelas',
+    ['regulatory_document:criar_documento_regulatorio', 'regulatory_document:renovar_documento_regulatorio', 'vehicle:criar_veiculo', 'vehicle:saida_veiculo', 'vehicle:retorno_veiculo',
+      'vehicle:abastecer_veiculo', 'vehicle:revisao_veiculo', 'staff_absence:registrar_ausencia', 'staff_absence:cancelar_ausencia', 'absence_limit:definir_limite_ausencias']
+      .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoServicosInternos(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

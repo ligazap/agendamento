@@ -572,3 +572,19 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .si-estrelas button { border: 0; background: none; padding: 0 .1rem; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
 .si-estrelas:hover button { color: var(--warn); } .si-estrelas button:hover ~ button { color: var(--muted); }
 #tab-servicos tr.rt-atrasada td { background: color-mix(in srgb, var(--err) 7%, transparent); }
+
+/* ============================================================ leva 9: gestão administrativa (ADR-420 a ADR-429) */
+.gd-sit { display: inline-block; margin-left: .3rem; padding: 0 .45rem; border-radius: 999px; background: var(--surface-2); font-size: 11.5px; font-weight: 700; }
+.gd-sit.vencido { background: var(--err); color: #fff; }
+.gd-sit.a_vencer { background: color-mix(in srgb, var(--warn) 25%, transparent); }
+.gd-sit.em_dia { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+#tab-gestaoadm tr.gd-vencido td { background: color-mix(in srgb, var(--err) 7%, transparent); }
+#tab-gestaoadm tr.gd-hoje td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.gd-vei { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.gd-vei header { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.gd-vei.irregular { box-shadow: inset 3px 0 0 var(--err); padding-left: .6rem; }
+.gd-placa { padding: .05rem .45rem; border: 1.5px solid var(--ink); border-radius: 5px; font-family: ui-monospace, monospace; letter-spacing: .06em; }
+.gd-uso { margin-left: auto; padding: 0 .5rem; border-radius: 999px; background: color-mix(in srgb, var(--warn) 22%, transparent); font-size: 12px; font-weight: 600; }
+.gd-alertas { margin: .25rem 0; color: var(--err); }
+.gd-hist { margin-top: .4rem; padding: .5rem; border-radius: 8px; background: var(--surface-2); }
+.gd-hist h4 { margin: 0 0 .3rem; font-size: 13px; }

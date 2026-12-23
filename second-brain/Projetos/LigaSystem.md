@@ -602,7 +602,13 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Chamados, prazo e avaliação
   - [x] Malote e recebimento
   - [x] Resumo e contador
-- [ ] Migration 233 aplicada em produção
+- [x] Migration 233 aplicada em produção (23/12/2026)
+- [x] Leva 9, gestão administrativa (ADR-420 a 429):
+  - [x] Documentos regulatórios, situação e renovação
+  - [x] Frota: cadastro, saída e retorno, abastecimento, revisão
+  - [x] Ausências e limite por setor
+  - [x] Resumo e contador
+- [ ] Migration 234 aplicada em produção
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
