@@ -19,12 +19,12 @@ export const ATALHOS = [
 const digitando = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /** acoes: [{ id, titulo, icone, rodar }] — vêm do app (tema, preferências, bloquear, imprimir…). */
-export function iniciarPaleta({ api, irPara, acoes = [] }) {
+export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, lerCodigo = null }) {
   if (document.getElementById('paleta')) return;
   const dlg = document.createElement('dialog');
   dlg.id = 'paleta'; dlg.className = 'paleta';
   dlg.innerHTML = `<div class="pl-busca">${icone('lupa')}<input id="plCampo" type="search" placeholder="Buscar tela, paciente ou ação…" autocomplete="off"
-      role="combobox" aria-expanded="true" aria-controls="plLista" aria-label="Busca geral"><kbd>Esc</kbd></div>
+      role="combobox" aria-expanded="true" aria-controls="plLista" aria-label="Busca geral">${lerCodigo ? `<button type="button" class="pl-codigo" title="Ler o código da pulseira ou etiqueta pela câmera">${icone('codigo')}<span class="sr-only">Ler código</span></button>` : ''}<kbd>Esc</kbd></div>
     <ul id="plLista" class="pl-lista" role="listbox"></ul>
     <p class="pl-rodape"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>?</kbd> atalhos</span></p>`;
   document.body.append(dlg);
@@ -61,7 +61,8 @@ export function iniciarPaleta({ api, irPara, acoes = [] }) {
         if (meu !== seq) return;
         itens = [...pacientes.slice(0, 6).map((p) => ({ tipo: 'Paciente', titulo: p.nome, ico: 'pessoa',
           sub: `Prontuário ${p.prontuario}${p.convenio ? ' · ' + p.convenio : ''}`,
-          rodar: () => { irPara({ tab: 'pacientes' }); const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario; c.form?.requestSubmit(); } } })), ...itens].slice(0, 16);
+          rodar: () => { if (abrirPaciente) return abrirPaciente(p);   // ficha rápida (ADR-369)
+            irPara({ tab: 'pacientes' }); const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario; c.form?.requestSubmit(); } } })), ...itens].slice(0, 16);
         desenhar();
       } catch { /* sem permissão ou sem rede: fica só com telas e ações */ }
     }, 220);
@@ -69,6 +70,11 @@ export function iniciarPaleta({ api, irPara, acoes = [] }) {
 
   const executar = (i) => { const it = itens[i]; if (!it) return; dlg.close(); it.rodar(); };
   campo.addEventListener('input', buscar);
+  dlg.querySelector('.pl-codigo')?.addEventListener('click', async () => {   // leitor pela câmera (ADR-365)
+    dlg.close();
+    const v = await lerCodigo();
+    abrir(); if (v) { campo.value = v; buscar(); }
+  });
   campo.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(itens.length - 1, sel + 1); desenhar(); }
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(0, sel - 1); desenhar(); }
@@ -109,5 +115,5 @@ export function iniciarPaleta({ api, irPara, acoes = [] }) {
       (tabAtiva()?.querySelector('.tb-filtro input') ?? document.getElementById('navBusca'))?.focus();
     }
   });
-  return { abrir, ajuda: () => ajuda.showModal() };
+  return { abrir, ajuda: () => ajuda.showModal(), buscar: (t) => { abrir(); campo.value = t; buscar(); } };
 }

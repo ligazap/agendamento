@@ -1,0 +1,311 @@
+// Liga System — leva 3 de melhorias (ADR-360 a ADR-369), tudo no navegador e sem serviço pago:
+// aplicativo instalável, notificações, modo painel (TV), ditado por voz, leitor de código pela câmera, tour,
+// novidades e ficha rápida do paciente. Colunas das tabelas ficam em tabelas.js; carga da semana em telas.js.
+import { icone } from './icones.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get: (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
+const hora = (d = new Date()) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dataBr = (iso) => new Date(iso).toLocaleDateString('pt-BR');
+const visivel = (el) => el && el.getClientRects().length > 0 && !el.closest('[hidden]');
+
+// ------------------------------------------------------------------ ADR-360: aplicativo instalável
+let pedidoInstalar = null;
+addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); pedidoInstalar = ev; document.getElementById('instalarBtn')?.removeAttribute('hidden'); });
+export function registrarAplicativo() {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => { /* sem SW: segue normal */ });
+}
+async function instalar() {
+  if (!pedidoInstalar) { alert('Para instalar, use o menu do navegador: "Instalar LigaSystem" ou "Adicionar à tela inicial".'); return; }
+  pedidoInstalar.prompt(); await pedidoInstalar.userChoice.catch(() => null); pedidoInstalar = null;
+  document.getElementById('instalarBtn')?.setAttribute('hidden', '');
+}
+
+// ------------------------------------------------------------------ ADR-361: notificações do navegador
+const LS_NOT = 'lsNotificacoes';
+function notificacoes() {
+  let antes = null;
+  document.addEventListener('ls:meudia', async (ev) => {
+    const d = ev.detail; const agora = Object.fromEntries((d?.indicadores ?? []).map((i) => [i.id, i]));
+    const anterior = antes; antes = agora;
+    if (!anterior || ls.get(LS_NOT) !== 'sim' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (document.visibilityState === 'visible' && document.hasFocus()) return;   // está olhando a tela: o contador do menu basta
+    const novos = Object.values(agora).filter((i) => i.tom !== 'ok' && i.total > (anterior[i.id]?.total ?? 0));
+    for (const i of novos.slice(0, 3)) {
+      // só contagem e nome da tela: nada de paciente na notificação (aparece na tela bloqueada do computador)
+      const corpo = `${i.descricao} (+${i.total - (anterior[i.id]?.total ?? 0)})`;
+      const opcoes = { body: corpo, tag: `ls-${i.id}`, icon: '/app-icones/ligasystem-192.png', data: { url: `/#/${i.aba}` } };
+      try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(i.titulo, opcoes); continue; } } catch { /* */ }
+      const n = new Notification(i.titulo, opcoes); n.onclick = () => { focus(); location.hash = `#/${i.aba}`; n.close(); };
+    }
+  });
+}
+async function alternarNotificacoes(caixa) {
+  if (!('Notification' in window)) { alert('Este navegador não mostra notificações.'); if (caixa) caixa.checked = false; return; }
+  const querer = caixa ? caixa.checked : ls.get(LS_NOT) !== 'sim';
+  if (querer && Notification.permission !== 'granted') {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { alert('O navegador bloqueou as notificações. Libere nas configurações do site e tente de novo.'); if (caixa) caixa.checked = false; return; }
+  }
+  ls.set(LS_NOT, querer ? 'sim' : 'nao'); if (caixa) caixa.checked = querer;
+}
+
+// ------------------------------------------------------------------ ADR-364: ditado por voz (opcional, desligado por padrão)
+const LS_DIT = 'lsDitado';
+const Reconhecedor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+function ditado() {
+  if (!Reconhecedor) return;
+  let ativo = null;
+  const equipar = (raiz) => raiz.querySelectorAll?.('textarea:not([data-ditado])').forEach((ta) => {
+    if (ls.get(LS_DIT) !== 'sim' || ta.readOnly || ta.disabled) return;
+    ta.dataset.ditado = '1';
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'dit-btn'; b.title = 'Ditar (fale em português; clique de novo para parar)'; b.innerHTML = `${icone('microfone')}<span class="sr-only">Ditar</span>`;
+    ta.after(b);
+    b.addEventListener('click', () => {
+      if (ativo) { ativo.stop(); return; }
+      const rec = new Reconhecedor();
+      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = false;
+      if ('processLocally' in rec) rec.processLocally = true;   // no próprio computador, quando o navegador permite
+      const base = ta.value;
+      let dito = '';
+      rec.onresult = (e) => {
+        for (let i = e.resultIndex; i < e.results.length; i += 1) if (e.results[i].isFinal) dito += e.results[i][0].transcript.trim() + ' ';
+        ta.value = (base ? base.replace(/\s*$/, ' ') : '') + dito.trim();
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      rec.onend = () => { ativo = null; b.classList.remove('gravando'); };
+      rec.onerror = () => { ativo = null; b.classList.remove('gravando'); };
+      rec.start(); ativo = rec; b.classList.add('gravando');
+    });
+  });
+  equipar(document);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && equipar(n.matches?.('textarea') ? n.parentElement : n))))
+    .observe(document.body, { childList: true, subtree: true });
+  return equipar;
+}
+
+// ------------------------------------------------------------------ preferências extras: notificações e ditado
+function prefsExtras(equiparDitado) {
+  const dlg = document.getElementById('prefs');
+  if (!dlg || dlg.querySelector('.prefs-extras')) return;
+  const fs = document.createElement('fieldset');
+  fs.className = 'prefs-extras';
+  fs.innerHTML = `<legend>Recursos do navegador</legend>
+    <label class="prefs-chk"><input type="checkbox" id="prNotif"> Notificar novos alertas quando o sistema estiver em outra janela
+      <small>Só a contagem e a tela, sem nome de paciente.</small></label>
+    ${Reconhecedor ? `<label class="prefs-chk"><input type="checkbox" id="prDitado"> Ditado por voz nos campos de texto
+      <small>Em alguns navegadores o áudio é transcrito por um serviço do próprio navegador, fora do hospital. Use só se a política do hospital permitir.</small></label>` : ''}`;
+  dlg.querySelector('.actions').before(fs);
+  const n = fs.querySelector('#prNotif'), d = fs.querySelector('#prDitado');
+  const sync = () => { n.checked = ls.get(LS_NOT) === 'sim' && 'Notification' in window && Notification.permission === 'granted'; if (d) d.checked = ls.get(LS_DIT) === 'sim'; };
+  document.getElementById('prefsBtn')?.addEventListener('click', sync); sync();
+  n.addEventListener('change', () => alternarNotificacoes(n));
+  d?.addEventListener('change', () => {
+    ls.set(LS_DIT, d.checked ? 'sim' : 'nao');
+    if (d.checked) equiparDitado?.(document);
+    else document.querySelectorAll('.dit-btn').forEach((b) => { b.previousElementSibling?.removeAttribute('data-ditado'); b.remove(); });
+  });
+}
+
+// ------------------------------------------------------------------ ADR-362: modo painel (TV do posto)
+function modoPainel() {
+  let ultimo = null, relogio, troca;
+  const ov = document.createElement('div');
+  ov.id = 'modoPainel'; ov.className = 'modo-painel'; ov.hidden = true;
+  document.body.append(ov);
+  const desenhar = () => {
+    if (ov.hidden || !ultimo) return;
+    const d = ultimo;
+    const ind = d.indicadores ?? [];
+    ov.innerHTML = `<header class="mp-topo"><div><span class="mp-hosp">${esc(d.hospital)}</span><h1>Painel do plantão</h1><span class="mp-data">${esc(d.data)}</span></div>
+        <div class="mp-relogio" aria-live="off">${hora()}</div>
+        <button type="button" class="mp-sair" title="Sair do modo painel (Esc)">Sair</button></header>
+      <div class="mp-cartoes">${ind.map((i) => `<div class="mp-cartao tom-${esc(i.tom)}"><span class="mp-ico">${icone(i.icone)}</span>
+        <span class="mp-tit">${esc(i.titulo)}</span><b>${Number(i.total)}</b><span class="mp-desc">${esc(i.descricao)}</span></div>`).join('')}</div>
+      ${d.semana ? `<h2 class="mp-sem-tit">Agenda dos próximos 7 dias</h2><div class="mp-semana">${d.semana.map((x, k) => `<div><b>${x.total}</b><small>${k === 0 ? 'hoje' : esc(x.dia)}</small></div>`).join('')}</div>` : ''}
+      <footer class="mp-rodape"><span class="md-ao-vivo"><i></i>ao vivo · atualizado às ${hora()}</span><span>Só contagens: nenhum dado de paciente nesta tela.</span></footer>`;
+    ov.querySelector('.mp-sair').addEventListener('click', sair);
+  };
+  const sair = () => {
+    ov.hidden = true; document.body.classList.remove('modo-painel'); clearInterval(relogio); clearInterval(troca);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+  const entrar = (dados) => {
+    if (dados) ultimo = dados;
+    ov.hidden = false; document.body.classList.add('modo-painel'); desenhar();
+    ov.requestFullscreen?.().catch(() => {});
+    relogio = setInterval(() => { const r = ov.querySelector('.mp-relogio'); if (r) r.textContent = hora(); }, 10000);
+    troca = setInterval(() => ov.querySelector('.mp-cartoes')?.classList.toggle('realce'), 8000);
+  };
+  document.addEventListener('ls:meudia', (ev) => { ultimo = ev.detail; desenhar(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ov.hidden) sair(); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !ov.hidden && ov.dataset.tela === '1') sair(); ov.dataset.tela = document.fullscreenElement ? '1' : ''; });
+  document.addEventListener('click', (ev) => { if (ev.target.closest('[data-painel]')) entrar(); });
+  return entrar;
+}
+
+// ------------------------------------------------------------------ ADR-365: leitor de código pela câmera
+const temLeitor = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+async function lerCodigo() {
+  if (!temLeitor()) { alert('Este navegador não lê códigos pela câmera. Use o leitor USB (ele digita como um teclado) na busca geral.'); return null; }
+  const dlg = document.createElement('dialog');
+  dlg.className = 'leitor';
+  dlg.innerHTML = `<h3>${icone('codigo')}Aponte para a pulseira, a etiqueta ou o QR</h3><div class="leitor-video"><video playsinline muted></video><i class="leitor-mira"></i></div>
+    <p class="muted small">Lê QR, código de barras da pulseira (Code 128) e etiquetas. A imagem não é gravada nem enviada.</p>
+    <div class="actions"><button type="button" data-fechar>Cancelar</button></div>`;
+  document.body.append(dlg); dlg.showModal();
+  const video = dlg.querySelector('video');
+  let stream, parar = false;
+  const fim = (v) => { parar = true; stream?.getTracks().forEach((t) => t.stop()); dlg.close(); dlg.remove(); return v; };
+  return new Promise(async (ok) => {
+    dlg.querySelector('[data-fechar]').addEventListener('click', () => ok(fim(null)));
+    dlg.addEventListener('cancel', () => ok(fim(null)));
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = stream; await video.play();
+      const suportados = await BarcodeDetector.getSupportedFormats?.().catch(() => []) ?? [];
+      const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'data_matrix'].filter((f) => !suportados.length || suportados.includes(f)) });
+      const tentar = async () => {
+        if (parar) return;
+        try { const r = await det.detect(video); if (r[0]?.rawValue) return ok(fim(r[0].rawValue.trim())); } catch { /* quadro ruim: tenta o próximo */ }
+        setTimeout(tentar, 250);
+      };
+      tentar();
+    } catch { alert('Não foi possível abrir a câmera. Verifique a permissão do navegador.'); ok(fim(null)); }
+  });
+}
+
+// ------------------------------------------------------------------ ADR-367: tour de primeiro acesso
+const LS_TOUR = 'lsTourVisto';
+const PASSOS = [
+  ['#plAbrir', 'Busca geral', 'Ache qualquer tela, paciente ou ação daqui (ou com Ctrl+K). Também lê o código da pulseira pela câmera.'],
+  ['#meuDia', 'Meu dia', 'As pendências do seu perfil, ao vivo. Clique num cartão para ir direto à tela. O botão "Modo painel" leva para a TV do posto.'],
+  ['#tabs .nav-group', 'Menu por áreas', 'As telas ficam agrupadas por área. Os números mostram o que está pendente em cada tela.'],
+  ['#prefsBtn', 'Preferências', 'Tamanho do texto, contraste, tema escuro, proteção de tela, notificações e ditado por voz.'],
+  ['#conexao', 'Conexão', 'Mostra se o servidor está respondendo. Se cair, uma faixa avisa na tela.'],
+  [null, 'Atalhos', 'Pressione ? a qualquer momento para ver os atalhos de teclado. Bom trabalho!'],
+];
+function tour(forcar = false) {
+  if (!forcar && ls.get(LS_TOUR)) return;
+  const passos = PASSOS.filter(([sel]) => !sel || visivel(document.querySelector(sel)));
+  let k = 0;
+  const foco = document.createElement('div'); foco.className = 'tour-foco';
+  const caixa = document.createElement('div'); caixa.className = 'tour-caixa'; caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-live', 'polite');
+  document.body.append(foco, caixa);
+  const fechar = () => { ls.set(LS_TOUR, '1'); foco.remove(); caixa.remove(); removeEventListener('resize', mostrar); };
+  function mostrar() {
+    const [sel, tit, txt] = passos[k];
+    const alvo = sel && document.querySelector(sel);
+    const r = alvo?.getBoundingClientRect();
+    if (r) Object.assign(foco.style, { display: 'block', left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
+    else foco.style.display = 'none';
+    caixa.innerHTML = `<span class="tour-passo">${k + 1} de ${passos.length}</span><h3>${esc(tit)}</h3><p>${esc(txt)}</p>
+      <div class="actions"><button type="button" data-pular>${k === passos.length - 1 ? 'Fechar' : 'Pular'}</button>
+      ${k < passos.length - 1 ? '<button type="button" class="primary" data-prox>Próximo</button>' : '<button type="button" class="primary" data-pular>Começar</button>'}</div>`;
+    const w = Math.min(340, innerWidth - 24);
+    const left = r ? Math.min(Math.max(12, r.right + 16 + w > innerWidth ? r.left : r.right + 16), innerWidth - w - 12) : (innerWidth - w) / 2;
+    const top = r ? Math.min(Math.max(12, r.right + 16 + w > innerWidth ? r.bottom + 14 : r.top), innerHeight - 220) : innerHeight / 3;
+    Object.assign(caixa.style, { left: `${left}px`, top: `${top}px`, width: `${w}px` });
+    caixa.querySelectorAll('[data-pular]').forEach((b) => b.addEventListener('click', fechar));
+    caixa.querySelector('[data-prox]')?.addEventListener('click', () => { k += 1; mostrar(); });
+    caixa.querySelector('.primary')?.focus();
+  }
+  addEventListener('resize', mostrar);
+  mostrar();
+}
+
+// ------------------------------------------------------------------ ADR-368: novidades do sistema
+export const NOVIDADES = [
+  { versao: '2026-12-c', data: 'dezembro de 2026', titulo: 'Leva 3', itens: [
+    'Instale o LigaSystem como aplicativo (ícone próprio, abre em janela, carrega mesmo com a internet instável).',
+    'Notificações de novos alertas quando o sistema está em outra janela (ative em Preferências).',
+    'Modo painel para a TV do posto, com contagens ao vivo e sem dado de paciente.',
+    'Carga da agenda dos próximos 7 dias no Meu dia.',
+    'Ditado por voz nos campos de texto (opcional) e leitura do código da pulseira pela câmera.',
+    'Escolha as colunas de cada tabela; o cabeçalho fica fixo ao rolar.',
+    'Ficha rápida do paciente direto da busca geral.'] },
+  { versao: '2026-12-b', data: 'dezembro de 2026', titulo: 'Leva 2', itens: [
+    'Tabelas que ordenam, filtram e exportam CSV.', 'Busca geral (Ctrl+K) e atalhos de teclado.', 'Agenda em grade por sala.',
+    'Alertas ao vivo no menu.', 'Preferências de exibição e proteção de tela.', 'Indicador de conexão, impressão com cabeçalho e link de cada tela.'] },
+  { versao: '2026-12-a', data: 'dezembro de 2026', titulo: 'Leva 1', itens: ['Cabeçalho padrão nas telas, Meu dia, favoritas e recentes, tema escuro.'] },
+];
+const LS_NOV = 'lsNovidadeVista';
+function novidades() {
+  const dlg = document.createElement('dialog');
+  dlg.id = 'novidades'; dlg.className = 'novidades';
+  dlg.innerHTML = `<h3>${icone('estrela')}Novidades do LigaSystem</h3>${NOVIDADES.map((n) => `<section><h4>${esc(n.titulo)} <small>${esc(n.data)}</small></h4>
+    <ul>${n.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}
+    <div class="actions"><button type="button" class="primary" data-fechar>Fechar</button></div>`;
+  document.body.append(dlg);
+  dlg.querySelector('[data-fechar]').addEventListener('click', () => dlg.close());
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'novBtn'; b.className = 'link'; b.innerHTML = `${icone('estrela')}Novidades`;
+  const marcar = () => b.classList.toggle('tem-novidade', ls.get(LS_NOV) !== NOVIDADES[0].versao);
+  document.querySelector('.topbar .user-acoes')?.prepend(b);
+  const abrir = () => { dlg.showModal(); ls.set(LS_NOV, NOVIDADES[0].versao); marcar(); };
+  b.addEventListener('click', abrir); marcar();
+  return abrir;
+}
+
+// ------------------------------------------------------------------ ADR-369: ficha rápida do paciente
+function fichaRapida(api, irPara) {
+  const ficha = document.createElement('aside');
+  ficha.id = 'fichaRapida'; ficha.className = 'ficha-rapida'; ficha.hidden = true; ficha.setAttribute('aria-label', 'Ficha rápida do paciente');
+  (document.getElementById('app') ?? document.body).append(ficha);
+  const fechar = () => { ficha.hidden = true; };
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ficha.hidden && !document.querySelector('dialog[open]')) fechar(); });
+  return async (pac) => {
+    ficha.hidden = false;
+    ficha.innerHTML = `<p class="muted">Carregando…</p>`;
+    let d;
+    try { d = await api('GET', `/patients/${pac.id}/appointments?limite=40`); } catch (e) { ficha.innerHTML = `<p class="muted">${esc(e.message)}</p><button type="button" data-fechar>Fechar</button>`; ficha.querySelector('[data-fechar]').onclick = fechar; return; }
+    const p = d.paciente, agora = Date.now();
+    const ativos = ['agendado', 'confirmado', 'em_atendimento'];
+    const prox = d.agendamentos.filter((a) => new Date(a.inicio).getTime() >= agora - 3600e3 && ativos.includes(a.status)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio)).slice(0, 5);
+    const pass = d.agendamentos.filter((a) => new Date(a.inicio).getTime() < agora - 3600e3).sort((a, b) => new Date(b.inicio) - new Date(a.inicio)).slice(0, 5);
+    const faltas = d.agendamentos.filter((a) => a.status === 'faltou').length;
+    const linha = (a) => `<li><span class="fr-quando">${dataBr(a.inicio)} ${new Date(a.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+      <span class="fr-o-que">${esc(a.servico)}<small>${esc([a.sala, a.prestador?.nome].filter(Boolean).join(' · '))}</small></span><span class="badge b-${esc(a.status)}">${esc(a.status.replace('_', ' '))}</span></li>`;
+    ficha.innerHTML = `<header class="fr-cab"><span class="fr-avatar">${esc((p.nome_social || p.nome).split(' ').map((x) => x[0]).slice(0, 2).join(''))}</span>
+        <div><h2>${esc(p.nome_social || p.nome)}</h2><p>${p.nome_social ? `Nome civil: ${esc(p.nome)} · ` : ''}${p.idade != null ? `${p.idade} anos · ` : ''}${esc(p.sexo ?? '')}</p></div>
+        <button type="button" class="fr-fechar" title="Fechar (Esc)" aria-label="Fechar">×</button></header>
+      <dl class="fr-dados"><div><dt>Prontuário</dt><dd>${esc(p.prontuario ?? '—')}</dd></div><div><dt>Convênio</dt><dd>${esc(p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular')}</dd></div>
+        <div><dt>CNS</dt><dd>${esc(p.cns ?? '—')}</dd></div><div><dt>Atendimentos</dt><dd>${Number(d.total)}${faltas ? ` · <b class="fr-faltas">${faltas} falta(s)</b>` : ''}</dd></div></dl>
+      <h3>Próximos</h3>${prox.length ? `<ul class="fr-lista">${prox.map(linha).join('')}</ul>` : '<p class="muted small">Nenhum horário marcado.</p>'}
+      <h3>Últimos</h3>${pass.length ? `<ul class="fr-lista">${pass.map(linha).join('')}</ul>` : '<p class="muted small">Sem histórico.</p>'}
+      <div class="fr-acoes"><button type="button" class="primary" data-fr-abrir>Abrir em Pacientes</button></div>`;
+    ficha.querySelector('.fr-fechar').addEventListener('click', fechar);
+    ficha.querySelector('[data-fr-abrir]').addEventListener('click', () => {
+      fechar(); irPara({ tab: 'pacientes' });
+      const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario ?? p.nome; c.form?.requestSubmit(); }
+    });
+    ficha.querySelector('.fr-fechar').focus();
+  };
+}
+
+/** Liga a leva 3. Devolve as ações para a busca geral e o abridor da ficha do paciente. */
+export function iniciarRecursos({ api, irPara }) {
+  const acoesTopo = document.querySelector('.topbar .user-acoes');
+  if (acoesTopo && !document.getElementById('instalarBtn')) {
+    acoesTopo.insertAdjacentHTML('afterbegin', `<button type="button" id="instalarBtn" class="link" ${pedidoInstalar ? '' : 'hidden'}>${icone('baixar')}Instalar aplicativo</button>`);
+    document.getElementById('instalarBtn').addEventListener('click', instalar);
+  }
+  notificacoes();
+  const equipar = ditado();
+  prefsExtras(equipar);
+  const painel = modoPainel();
+  const abrirNovidades = novidades();
+  const abrirFicha = fichaRapida(api, irPara);
+  setTimeout(() => tour(), 1200);
+  return {
+    abrirFicha, lerCodigo: temLeitor() ? lerCodigo : null,
+    acoes: [
+      { id: 'painel', titulo: 'Modo painel (TV do posto)', sub: 'Contagens ao vivo em tela cheia, sem dado de paciente', icone: 'pulso', rodar: () => painel() },
+      { id: 'notif', titulo: 'Ativar ou desativar notificações', sub: 'Avisa novos alertas quando o sistema está em outra janela', icone: 'alerta', rodar: () => alternarNotificacoes() },
+      { id: 'novidades', titulo: 'Novidades do sistema', icone: 'estrela', rodar: () => abrirNovidades() },
+      { id: 'tour', titulo: 'Rever o tour de apresentação', icone: 'casa', rodar: () => tour(true) },
+      { id: 'instalar', titulo: 'Instalar como aplicativo', sub: 'Ícone próprio e janela separada', icone: 'baixar', rodar: instalar },
+    ],
+  };
+}

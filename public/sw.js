@@ -1,0 +1,30 @@
+// Liga System — service worker (ADR-360). Só cuida dos arquivos da interface: rede primeiro, cópia local se cair.
+// Nunca guarda respostas da API, do portal ou de links públicos: dado de paciente não vai para o cache.
+const CACHE = 'ligasystem-interface-v1';
+const SHELL = ['/', '/index.html', '/style.css', '/hub.css', '/tema.css', '/agendamento.css', '/visual.css', '/app.js', '/hub.js', '/menu.js',
+  '/modules.js', '/icones.js', '/telas.js', '/tabelas.js', '/paleta.js', '/preferencias.js', '/recursos.js', '/manifest.webmanifest',
+  '/app-icones/ligasystem-192.png', '/app-icones/ligasystem-512.png'];
+const DA_INTERFACE = (url) => url.origin === self.location.origin && (SHELL.includes(url.pathname) || url.pathname.startsWith('/app-icones/'));
+
+self.addEventListener('install', (ev) => { ev.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
+self.addEventListener('activate', (ev) => {
+  ev.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (ev) => {
+  const url = new URL(ev.request.url);
+  if (ev.request.method !== 'GET' || !DA_INTERFACE(url)) return;   // API, portal, /painel, /app…: direto à rede
+  ev.respondWith(fetch(ev.request).then((r) => {
+    if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(ev.request, copia)); }
+    return r;
+  }).catch(() => caches.match(ev.request, { ignoreSearch: true }).then((r) => r ?? caches.match('/'))));
+});
+// clique na notificação de alerta (ADR-361): volta para a janela do sistema na tela certa
+self.addEventListener('notificationclick', (ev) => {
+  ev.notification.close();
+  const alvo = ev.notification.data?.url ?? '/';
+  ev.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const c = cs.find((x) => new URL(x.url).origin === self.location.origin);
+    if (c) { c.navigate?.(alvo); return c.focus(); }
+    return self.clients.openWindow(alvo);
+  }));
+});

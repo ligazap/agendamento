@@ -62,6 +62,17 @@ export async function painel(db: Db, ctx: Ctx) {
     const tom = n === 0 ? 'ok' : i.alerta && extra > 0 ? 'alerta' : 'atencao';
     indicadores.push({ id: i.id, titulo: i.titulo, aba: i.aba, icone: i.icone, total: n, destaque: extra, tom, descricao: i.descricao(n, extra) });
   }
+  // carga da semana (ADR-363): atendimentos ativos de hoje até daqui a 6 dias, só para quem vê a agenda
+  let semana: { data: string; dia: string; total: number }[] | null = null;
+  if (meus.some((i) => i.id === 'agenda_hoje')) {
+    const { rows } = await db.query(
+      `SELECT d::date::text AS data, to_char(d, 'ID')::int AS dow,
+              (SELECT count(*)::int FROM appointments a
+                WHERE (a.start_at AT TIME ZONE $1)::date = d::date AND a.status::text IN ('agendado','confirmado','em_atendimento','realizado')) AS total
+         FROM generate_series((now() AT TIME ZONE $1)::date, (now() AT TIME ZONE $1)::date + 6, interval '1 day') d ORDER BY d`, [ctx.timezone]);
+    const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+    semana = rows.map((r: any) => ({ data: r.data as string, dia: DIAS[Number(r.dow) - 1], total: Number(r.total) }));
+  }
   const hora = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hourCycle: 'h23', timeZone: ctx.timezone }).format(new Date()));
   const saudacao = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
   return {
@@ -69,5 +80,6 @@ export async function painel(db: Db, ctx: Ctx) {
     data: new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ctx.timezone }).format(new Date()),
     alertas: indicadores.filter((i) => i.tom === 'alerta').length,
     indicadores,
+    semana,
   };
 }

@@ -8300,6 +8300,7 @@ async function main() {
     await secaoRespostasWhatsapp(q1);
     await secaoMeuDia(q1);
     await secaoInterface2();
+    await secaoInterface3();
   }
 
 
@@ -17580,9 +17581,11 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
   const CA = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/cancel`, { motivo: 'Cirurgia suspensa' });
   const CA2 = await call('recepcao', 'POST', `/api/v1/internal-transports/${T2.body?.id}/start`, { maqueiro: 'Maqueiro L52' });
   const PT2 = await call('recepcao', 'GET', '/api/v1/internal-transports');
+  // entre 0h e 0h45 do fuso do hospital o pedido de 45 min atrás é de ontem e não entra no "hoje" (não é falha)
+  const [{ mesmo_dia }] = await q1(`SELECT ((now() - interval '45 minutes') AT TIME ZONE timezone)::date = (now() AT TIME ZONE timezone)::date AS mesmo_dia FROM tenants WHERE id = $1`, [T1]);
   check('rotina esperando 45 min = atrasada (meta 30) e primeira da lista; cancelado não sai (409); o dia registra o concluído e o cancelado com a espera média',
     tit?.atrasado === true && tit?.espera_min >= 45 && PT.body?.abertos?.[0]?.id === T2.body?.id && CA.body?.cancelado === true && cod(CA2) === 'TRANSPORTE_CANCELADO'
-    && PT2.body?.hoje?.some((t: any) => t.id === T1r.body?.id && t.situacao === 'concluido') && PT2.body?.hoje?.some((t: any) => t.id === T2.body?.id && t.situacao === 'cancelado')
+    && PT2.body?.hoje?.some((t: any) => t.id === T1r.body?.id && t.situacao === 'concluido') && (!mesmo_dia || PT2.body?.hoje?.some((t: any) => t.id === T2.body?.id && t.situacao === 'cancelado'))
     && PT2.body?.resumo?.espera_media_min != null, { tit, r: PT2.body?.resumo });
   const travaT = await tentarAlterar([`UPDATE internal_transports SET porter = 'Outro' WHERE id = '${T1r.body?.id}'`,
     `INSERT INTO internal_transports (tenant_id, patient_id, origin, destination, reason, priority, risk, mode, requested_by) VALUES ('${T1}', '${TQ.id}', 'A', 'B', 'exame', 'rotina', 'alto', 'maca', 'x')`]);
@@ -17597,6 +17600,31 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoInterface3() {
+  section('98zzzzzzzzzzzzzzz. Interface, leva 3: aplicativo instalável, carga da semana, ficha rápida (ADR-360 a 369)');
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync('public/index.html', 'utf8'), sw = readFileSync('public/sw.js', 'utf8');
+  const man = await fetch(BASE + '/manifest.webmanifest'); const manifesto: any = await man.json().catch(() => null);
+  const icones = await Promise.all((manifesto?.icons ?? []).map(async (i: any) => (await fetch(BASE + i.src)).headers.get('content-type')));
+  const [swr, rec] = [await fetch(BASE + '/sw.js'), await fetch(BASE + '/recursos.js')];
+  check('aplicativo instalável: manifesto com ícones PNG servidos, service worker e recursos.js no próprio sistema; o SW não guarda API nem portal',
+    man.ok && manifesto?.display === 'standalone' && manifesto?.start_url?.startsWith('/') && icones.length === 2 && icones.every((t) => t === 'image/png')
+    && swr.ok && /javascript/.test(swr.headers.get('content-type') ?? '') && rec.ok && html.includes('rel="manifest"')
+    && !/'\/api|'\/portal|'\/painel/.test(sw.split('const DA_INTERFACE')[0]) && sw.includes("ev.request.method !== 'GET' || !DA_INTERFACE(url)"), { manifesto, icones });
+
+  const [r, f] = [await call('recepcao', 'GET', '/api/v1/meu-dia'), await call('farmacia', 'GET', '/api/v1/meu-dia')];
+  const sem = r.body?.semana;
+  check('carga da semana: 7 dias a partir de hoje para quem vê a agenda (sem nome de paciente); farmácia não recebe',
+    Array.isArray(sem) && sem.length === 7 && sem.every((x: any) => /^\d{4}-\d{2}-\d{2}$/.test(x.data) && typeof x.total === 'number' && x.dia)
+    && new Set(sem.map((x: any) => x.data)).size === 7 && f.body?.semana === null, { sem, f: f.body?.semana });
+
+  const pac = (await call('recepcao', 'GET', '/api/v1/patients?busca=Maria')).body?.pacientes?.[0];
+  const [fr, fb] = [await call('recepcao', 'GET', `/api/v1/patients/${pac?.id}/appointments?limite=40`), await call('bot', 'GET', `/api/v1/patients/${pac?.id}/appointments?limite=40`)];
+  check('ficha rápida: o histórico do paciente traz o cabeçalho e os horários para a equipe; o agente recebe 403',
+    fr.status === 200 && fr.body?.paciente?.nome === pac?.nome && Array.isArray(fr.body?.agendamentos) && typeof fr.body?.total === 'number' && fb.status === 403,
+    { fr: fr.status, fb: fb.status });
 }
 
 async function secaoInterface2() {
