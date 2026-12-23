@@ -372,6 +372,7 @@
         <button data-tab="gestaoadm">Gestão administrativa</button>
         <button data-tab="docqual">Documentos e comissões</button>
         <button data-tab="engaja">Ideias e clima</button>
+        <button data-tab="facilidades">Estacionamento, armários e crachás</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -934,6 +935,43 @@
             <p id="egDestaques" class="small"></p>
             <div id="egMural" class="eg-mural"></div>
           </div>
+        </div>
+      </section>
+      <section id="tab-facilidades" class="tab" hidden>
+        <p class="muted small">Facilidades da equipe: vagas e autorização de veículos no estacionamento, armários dos vestiários e crachás funcionais. A portaria consulta aqui a placa ou o crachá.</p>
+        <div id="fcResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco fc-portaria-card">
+          <h3>Portaria: consulta rápida</h3>
+          <form id="fcPortaria" class="eq-linha"><input name="valor" placeholder="Placa (ABC1D23) ou crachá (CRA-000123)" required maxlength="12" autocomplete="off" aria-label="Placa ou código do crachá"><button class="primary">Consultar</button></form>
+          <div id="fcPortariaRes" aria-live="polite"></div>
+        </div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Estacionamento</h3>
+            <form id="fcVagaForm" class="eq-form eq-linha" data-so-admin hidden><input name="codigo" placeholder="Vaga (ex.: A-12)" required maxlength="10" style="max-width:130px">
+              <select name="tipo"><option value="equipe">Equipe</option><option value="diretoria">Diretoria</option><option value="pcd">PCD</option><option value="idoso">Idoso</option><option value="gestante">Gestante</option><option value="ambulancia">Ambulância</option><option value="carga">Carga</option></select><button>Criar vaga</button></form>
+            <div id="fcVagas" class="fc-vagas"></div>
+            <form id="fcPermForm" class="eq-form" data-so-opera hidden>
+              <div class="eq-linha"><input name="placa" placeholder="Placa" required maxlength="8" style="max-width:120px"><input name="pessoa" placeholder="Nome" required minlength="3" maxlength="120"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80"></div>
+              <div class="eq-linha"><input name="veiculo" placeholder="Veículo (modelo e cor)" maxlength="80"><select name="vaga" aria-label="Vaga fixa"></select><label class="inline">até <input type="date" name="validade" required></label></div>
+              <button class="primary">Autorizar veículo</button>
+            </form>
+            <div id="fcPerms"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Armários</h3>
+            <form id="fcArmForm" class="eq-form eq-linha" data-so-admin hidden><input name="codigo" placeholder="Armário (ex.: F-031)" required maxlength="10" style="max-width:140px"><input name="local" placeholder="Local (ex.: vestiário feminino 2º andar)" required minlength="2" maxlength="80"><button>Cadastrar</button></form>
+            <div class="eq-linha"><input type="search" id="fcArmBusca" placeholder="Armário, local ou pessoa"><select id="fcArmSit" aria-label="Situação"><option value="todos">Todos</option><option value="livres">Livres</option><option value="ocupados">Ocupados</option><option value="bloqueados">Bloqueados</option></select>
+              <small id="fcArmInfo" class="muted"></small></div>
+            <div id="fcArmarios"></div>
+          </div>
+        </div>
+        <div class="card eq-bloco">
+          <h3>Crachás</h3>
+          <form id="fcCraForm" class="eq-form eq-linha" data-so-opera hidden><input name="pessoa" placeholder="Nome" required minlength="3" maxlength="120"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+            <input name="funcao" placeholder="Função" required minlength="2" maxlength="80"><label class="inline">válido até <input type="date" name="validade" required></label><button class="primary">Emitir crachá</button></form>
+          <div class="eq-linha"><input type="search" id="fcCraBusca" placeholder="Código, nome ou setor"><select id="fcCraSit" aria-label="Situação"><option value="ativos">Ativos</option><option value="todos">Todos (inclui bloqueados e devolvidos)</option></select></div>
+          <div id="fcCrachas"></div>
         </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>

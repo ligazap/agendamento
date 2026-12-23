@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-l', data: 'dezembro de 2026', titulo: 'Leva 12', itens: [
+    'Nova tela "Estacionamento, armários e crachás" (Apoio), com consulta rápida da portaria: digite a placa ou o crachá e veja se está liberado.',
+    'Estacionamento: vagas por tipo (PCD, idoso, gestante, ambulância) e autorização de veículo da equipe com vaga fixa e validade.',
+    'Armários dos vestiários: atribuição, devolução com conferência da chave e bloqueio até a troca do segredo.',
+    'Crachás funcionais: emissão, bloqueio por perda ou roubo com 2ª via, devolução no desligamento.'] },
   { versao: '2026-12-k', data: 'dezembro de 2026', titulo: 'Leva 11', itens: [
     'Nova tela "Ideias e clima" (Apoio): banco de ideias de melhoria com votos da equipe, avaliação e resultado da implantação.',
     'Mural de reconhecimento entre colegas, com aplausos e destaques do mês.',

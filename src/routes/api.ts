@@ -120,6 +120,7 @@ import * as servicos from '../services/servicosInternos.js';
 import * as gestaoAdm from '../services/gestaoAdm.js';
 import * as qualidadeDocs from '../services/qualidadeDocs.js';
 import * as engajamento from '../services/engajamento.js';
+import * as facilidades from '../services/facilidades.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3325,6 +3326,26 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
+
+// Facilidades da equipe: estacionamento, armários e crachás (ADR-450 a 459)
+const FC = '/facilities';
+api.get(`${FC}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => facilidades.resumo(db, req.ctx))); }));
+api.get(`${FC}/parking/spots`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => facilidades.vagas(db))); }));
+api.post(`${FC}/parking/spots`, allow('admin'), h(async (req, res) => { const b = facilidades.vagaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => facilidades.criarVaga(db, req.ctx, b))); }));
+api.get(`${FC}/parking/permits`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => facilidades.permissoes(db, req.ctx))); }));
+api.post(`${FC}/parking/permits`, allow('admin', 'recepcao'), h(async (req, res) => { const b = facilidades.permissaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => facilidades.autorizarVeiculo(db, req.ctx, b))); }));
+api.post(`${FC}/parking/permits/:id/revoke`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = facilidades.revogarSchema.parse(req.body); res.json(await tx(req, (db) => facilidades.revogarPermissao(db, req.ctx, id, b))); }));
+api.get(`${FC}/parking/plate/:placa`, allow(...STAFF), h(async (req, res) => { const placa = String(req.params.placa); res.json(await tx(req, (db) => facilidades.consultarPlaca(db, req.ctx, placa))); }));
+api.get(`${FC}/lockers`, allow(...STAFF), h(async (req, res) => { const q = facilidades.listaArmariosSchema.parse(req.query); res.json(await tx(req, (db) => facilidades.armarios(db, q))); }));
+api.post(`${FC}/lockers`, allow('admin'), h(async (req, res) => { const b = facilidades.armarioSchema.parse(req.body); res.status(201).json(await tx(req, (db) => facilidades.criarArmario(db, req.ctx, b))); }));
+api.post(`${FC}/lockers/:id/assign`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = facilidades.atribuirSchema.parse(req.body); res.status(201).json(await tx(req, (db) => facilidades.atribuirArmario(db, req.ctx, id, b))); }));
+api.post(`${FC}/lockers/:id/return`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = facilidades.devolverSchema.parse(req.body); res.json(await tx(req, (db) => facilidades.devolverArmario(db, req.ctx, id, b))); }));
+api.post(`${FC}/lockers/:id/unblock`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = facilidades.desbloquearSchema.parse(req.body); res.json(await tx(req, (db) => facilidades.desbloquearArmario(db, req.ctx, id, b))); }));
+api.get(`${FC}/lockers/:id/history`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => facilidades.historicoArmario(db, id))); }));
+api.get(`${FC}/badges`, allow(...STAFF), h(async (req, res) => { const q = facilidades.listaCrachasSchema.parse(req.query); res.json(await tx(req, (db) => facilidades.crachas(db, req.ctx, q))); }));
+api.post(`${FC}/badges`, allow('admin', 'recepcao'), h(async (req, res) => { const b = facilidades.crachaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => facilidades.emitirCracha(db, req.ctx, b))); }));
+api.post(`${FC}/badges/:id/status`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = facilidades.statusCrachaSchema.parse(req.body); res.json(await tx(req, (db) => facilidades.mudarCracha(db, req.ctx, id, b))); }));
+api.get(`${FC}/badges/check/:codigo`, allow(...STAFF), h(async (req, res) => { const codigo = String(req.params.codigo); res.json(await tx(req, (db) => facilidades.consultarCracha(db, req.ctx, codigo))); }));
 
 // Engajamento da equipe: ideias, reconhecimento e pesquisa de clima anônima (ADR-440 a 449)
 const EG = '/engagement';
