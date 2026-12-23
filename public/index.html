@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>LigaSystem — Central de Agendamento Oncológico</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="hub.css">
   <link rel="stylesheet" href="tema.css">
   <link rel="stylesheet" href="agendamento.css">
+  <link rel="stylesheet" href="visual.css">
 </head>
 <body>
   <!-- Login por API Key (papéis: recepcao, farmacia, faturamento, admin) -->
@@ -375,7 +377,7 @@
 
     <main>
       <!-- LIGA SYSTEM: mapa de módulos em círculos (public/hub.js + public/modules.js) -->
-      <section id="tab-inicio" class="tab"><div id="hubRoot"></div></section>
+      <section id="tab-inicio" class="tab"><div id="meuDia" class="meudia" hidden></div><div id="hubRoot"></div></section>
 
       <!-- AGENDA -->
       <section id="tab-agenda" class="tab" hidden>
@@ -394,6 +396,7 @@
             <option>realizado</option><option>faltou</option><option>cancelado</option><option>reagendado</option>
           </select>
           <button id="agRefresh">Atualizar</button>
+          <span class="ag-visao" role="group" aria-label="Forma de ver a agenda"><button type="button" data-visao="lista" aria-pressed="true">Lista</button><button type="button" data-visao="grade" aria-pressed="false">Grade por sala</button></span>
           <span id="agSummary" class="muted"></span>
         </div>
         <div id="agList"></div>

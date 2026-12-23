@@ -1,0 +1,113 @@
+// Liga System — paleta de comandos (Ctrl+K) e atalhos de teclado (ADR-351, ADR-355).
+// Uma busca só para ir a qualquer tela, achar paciente (nome, prontuário, CPF ou telefone) e ações rápidas.
+import { icone } from './icones.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export const ATALHOS = [
+  ['Ctrl + K', 'Abrir a busca geral (telas, pacientes e ações)'],
+  ['/', 'Filtrar a tabela da tela (ou buscar tela no menu)'],
+  ['Alt + I', 'Ir para o início (Meu dia)'],
+  ['Alt + A', 'Ir para a agenda'],
+  ['Alt + P', 'Ir para pacientes'],
+  ['Alt + B', 'Bloquear a tela agora'],
+  ['?', 'Ver estes atalhos'],
+  ['Esc', 'Fechar janela ou busca'],
+];
+
+const digitando = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+/** acoes: [{ id, titulo, icone, rodar }] — vêm do app (tema, preferências, bloquear, imprimir…). */
+export function iniciarPaleta({ api, irPara, acoes = [] }) {
+  if (document.getElementById('paleta')) return;
+  const dlg = document.createElement('dialog');
+  dlg.id = 'paleta'; dlg.className = 'paleta';
+  dlg.innerHTML = `<div class="pl-busca">${icone('lupa')}<input id="plCampo" type="search" placeholder="Buscar tela, paciente ou ação…" autocomplete="off"
+      role="combobox" aria-expanded="true" aria-controls="plLista" aria-label="Busca geral"><kbd>Esc</kbd></div>
+    <ul id="plLista" class="pl-lista" role="listbox"></ul>
+    <p class="pl-rodape"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>?</kbd> atalhos</span></p>`;
+  document.body.append(dlg);
+  const campo = dlg.querySelector('#plCampo');
+  const lista = dlg.querySelector('#plLista');
+  let itens = [], sel = 0, seq = 0, timer;
+
+  const telas = () => [...document.querySelectorAll('#tabs .nav-group button[data-tab], #tabs button.nav-home')]
+    .filter((b) => !b.hidden && !b.closest('[hidden]'))
+    .map((b) => ({ tipo: 'Tela', titulo: b.textContent.trim(), sub: b.closest('details')?.querySelector('summary')?.textContent.trim() ?? 'Início',
+      ico: 'grade', rodar: () => irPara({ tab: b.dataset.tab }) }));
+
+  const desenhar = () => {
+    lista.innerHTML = itens.length ? itens.map((it, i) => `<li role="option" id="pl-${i}" aria-selected="${i === sel}" data-i="${i}" class="pl-item${i === sel ? ' sel' : ''}">
+        <span class="pl-ico">${icone(it.ico)}</span><span class="pl-txt"><b>${esc(it.titulo)}</b><small>${esc(it.sub ?? '')}</small></span>
+        <span class="pl-tipo">${esc(it.tipo)}</span></li>`).join('')
+      : '<li class="pl-vazio">Nada encontrado. Para paciente, digite ao menos 3 letras do nome, o prontuário ou o CPF.</li>';
+    campo.setAttribute('aria-activedescendant', itens.length ? `pl-${sel}` : '');
+    lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const buscar = () => {
+    const q = norm(campo.value.trim());
+    const base = [...acoes.map((a) => ({ tipo: 'Ação', titulo: a.titulo, sub: a.sub ?? '', ico: a.icone ?? 'pulso', rodar: a.rodar })), ...telas()];
+    itens = (q ? base.filter((it) => norm(`${it.titulo} ${it.sub}`).includes(q)) : base.filter((it) => it.tipo === 'Ação').concat(telas().slice(0, 8))).slice(0, 14);
+    sel = 0; desenhar();
+    clearTimeout(timer);
+    const termo = campo.value.trim();
+    if (termo.length < 3) return;
+    const meu = ++seq;
+    timer = setTimeout(async () => {
+      try {
+        const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(termo)}`);
+        if (meu !== seq) return;
+        itens = [...pacientes.slice(0, 6).map((p) => ({ tipo: 'Paciente', titulo: p.nome, ico: 'pessoa',
+          sub: `Prontuário ${p.prontuario}${p.convenio ? ' · ' + p.convenio : ''}`,
+          rodar: () => { irPara({ tab: 'pacientes' }); const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario; c.form?.requestSubmit(); } } })), ...itens].slice(0, 16);
+        desenhar();
+      } catch { /* sem permissão ou sem rede: fica só com telas e ações */ }
+    }, 220);
+  };
+
+  const executar = (i) => { const it = itens[i]; if (!it) return; dlg.close(); it.rodar(); };
+  campo.addEventListener('input', buscar);
+  campo.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(itens.length - 1, sel + 1); desenhar(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(0, sel - 1); desenhar(); }
+    else if (ev.key === 'Enter') { ev.preventDefault(); executar(sel); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); dlg.close(); }
+  });
+  lista.addEventListener('click', (ev) => { const li = ev.target.closest('[data-i]'); if (li) executar(Number(li.dataset.i)); });
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+
+  const abrir = () => { if (dlg.open) return; campo.value = ''; buscar(); dlg.showModal(); campo.focus(); };
+  const busca = document.getElementById('navBusca')?.closest('label, div');
+  if (busca && !document.getElementById('plAbrir')) {
+    busca.insertAdjacentHTML('afterend', `<button type="button" id="plAbrir" class="pl-abrir" title="Busca geral: telas, pacientes e ações">${icone('lupa')}<span>Busca geral</span><kbd>Ctrl K</kbd></button>`);
+    document.getElementById('plAbrir').addEventListener('click', abrir);
+  }
+
+  // ajuda dos atalhos
+  const ajuda = document.createElement('dialog');
+  ajuda.id = 'atalhosAjuda'; ajuda.className = 'atalhos-ajuda';
+  ajuda.innerHTML = `<h3>${icone('teclado')}Atalhos de teclado</h3><dl>${ATALHOS.map(([k, d]) => `<dt>${k.split(' + ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' + ')}</dt><dd>${esc(d)}</dd>`).join('')}</dl>
+    <div class="actions"><button type="button" class="primary" data-fechar>Entendi</button></div>`;
+  document.body.append(ajuda);
+  ajuda.querySelector('[data-fechar]').addEventListener('click', () => ajuda.close());
+
+  const tabAtiva = () => document.querySelector('main > .tab:not([hidden])');
+  document.addEventListener('keydown', (ev) => {
+    if (document.getElementById('protecao')?.classList.contains('ativa')) return;
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrir(); return; }
+    if (ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      const ir = { i: 'inicio', a: 'agenda', p: 'pacientes' }[ev.key.toLowerCase()];
+      if (ir) { ev.preventDefault(); irPara({ tab: ir }); return; }
+      if (ev.key.toLowerCase() === 'b') { ev.preventDefault(); acoes.find((a) => a.id === 'bloquear')?.rodar(); return; }
+    }
+    if (digitando(document.activeElement) || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector('dialog[open]')) return;
+    if (ev.key === '?') { ev.preventDefault(); ajuda.showModal(); }
+    else if (ev.key === '/') {
+      ev.preventDefault();
+      (tabAtiva()?.querySelector('.tb-filtro input') ?? document.getElementById('navBusca'))?.focus();
+    }
+  });
+  return { abrir, ajuda: () => ajuda.showModal() };
+}

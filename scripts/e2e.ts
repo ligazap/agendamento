@@ -8298,6 +8298,8 @@ async function main() {
     await secaoConversaWhatsapp(q1);
     await secaoLimitesClinicos(q1);
     await secaoRespostasWhatsapp(q1);
+    await secaoMeuDia(q1);
+    await secaoInterface2();
   }
 
 
@@ -17595,6 +17597,57 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoInterface2() {
+  section('98zzzzzzzzzzzzzz. Interface, leva 2: tabelas, Ctrl+K, agenda em grade, alertas ao vivo, preferências e conexão (ADR-350 a 359)');
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync('public/index.html', 'utf8'), appJs = readFileSync('public/app.js', 'utf8'), menuJs = readFileSync('public/menu.js', 'utf8');
+  const arquivos = ['/tabelas.js', '/paleta.js', '/preferencias.js', '/telas.js', '/visual.css'];
+  const servidos = await Promise.all(arquivos.map(async (f) => { const r = await fetch(BASE + f); return [f, r.status, r.headers.get('content-type') ?? '']; }));
+  check('os módulos da interface são servidos pelo próprio sistema (sem CDN) e carregados pelo app, sem script inline (CSP)',
+    servidos.every(([f, st, ct]) => st === 200 && (String(f).endsWith('.css') ? /css/.test(String(ct)) : /javascript/.test(String(ct))))
+    && ['./tabelas.js', './paleta.js', './preferencias.js', './telas.js'].every((m) => appJs.includes(`from '${m}'`))
+    && html.includes('href="visual.css"') && !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), servidos);
+
+  const md = await call('admin', 'GET', '/api/v1/meu-dia');
+  const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
+  check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
+    abas.length === 9 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+
+  const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
+  const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
+  check('agenda em grade: a agenda traz início, fim, sala e situação de cada horário',
+    ag.status === 200 && Array.isArray(ag.body?.agendamentos) && ag.body.agendamentos.every((a: any) => campos.every((c) => c in a)), ag.body?.agendamentos?.[0]);
+
+  const [pr, pb, pc] = [await call('recepcao', 'GET', '/api/v1/patients?busca=Maria'), await call('bot', 'GET', '/api/v1/patients?busca=Maria'), await call('recepcao', 'GET', '/api/v1/patients?busca=M')];
+  check('Ctrl+K: a busca de paciente é a mesma da tela Pacientes (equipe sim, agente 403; mínimo de 2 letras)',
+    pr.status === 200 && pr.body?.pacientes?.some((p: any) => p.nome && p.prontuario) && pb.status === 403 && pc.status === 400, { pr: pr.status, pb: pb.status, pc: pc.status });
+
+  const h = await fetch(BASE + '/health', { cache: 'no-store' });
+  check('indicador de conexão: /health responde sem chave e sem dado do hospital', h.ok && !JSON.stringify(await h.json()).match(/Esperan|tenant/i));
+}
+
+async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzz. Meu dia: pendências de cada perfil na tela inicial (ADR-349)');
+  const md = (k: Parameters<typeof call>[0]) => call(k, 'GET', '/api/v1/meu-dia');
+  const ids = (r: any) => (r.body?.indicadores ?? []).map((i: any) => i.id);
+  const [R0, F, FT, A, B] = [await md('recepcao'), await md('farmacia'), await md('faturamento'), await md('admin'), await md('bot')];
+  const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
+  check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
+    R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
+    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 9 && B.status === 403
+    && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
+    && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
+
+  const antes = ind(R0, 'respostas_whatsapp')?.total ?? 0;
+  const novo = await call('bot', 'POST', '/api/v1/ligazap/conversa', { tipo: 'resposta', telefone: '+5584911114444', assunto: 'reativacao', texto: 'Quero voltar' });
+  await q1(`UPDATE whatsapp_replies SET received_at = now() - interval '30 hours' WHERE phone = '+5584911114444'`);
+  const R1 = await md('recepcao');
+  const rw = ind(R1, 'respostas_whatsapp');
+  check('contagem e tom: a resposta nova soma; há mais de 24 h vira alerta e o painel conta os alertas; sem nome de paciente',
+    novo.body?.resultado === 'registrada' && rw?.total === antes + 1 && rw?.destaque >= 1 && rw?.tom === 'alerta' && R1.body?.alertas >= 1
+    && /há mais de 24 h/.test(rw?.descricao) && !JSON.stringify(R1.body).includes('Quero voltar'), rw);
 }
 
 async function secaoRespostasWhatsapp(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
