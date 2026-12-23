@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-d', data: 'dezembro de 2026', titulo: 'Leva 4', itens: [
+    'Menu "Minha conta": minha atividade, meus acessos (encerre sessões de outros computadores), lembretes do plantão e modo foco.',
+    'Relatar um problema direto da tela, com os detalhes técnicos para o administrador.',
+    'Agenda: visão do mês com a ocupação de cada dia.',
+    'Busca geral encontra o atendimento pelo protocolo (também pela etiqueta).',
+    'Aviso antes de a sessão expirar, barra de carregamento e aviso quando sai uma versão nova.'] },
   { versao: '2026-12-c', data: 'dezembro de 2026', titulo: 'Leva 3', itens: [
     'Instale o LigaSystem como aplicativo (ícone próprio, abre em janela, carrega mesmo com a internet instável).',
     'Notificações de novos alertas quando o sistema está em outra janela (ative em Preferências).',

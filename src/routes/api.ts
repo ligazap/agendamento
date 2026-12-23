@@ -113,6 +113,7 @@ import * as prf from '../services/preferencias.js';
 import * as pec from '../services/pedidosEncaixe.js';
 import * as rwz from '../services/respostasWhatsapp.js';
 import * as meuDia from '../services/meuDia.js';
+import * as itf4 from '../services/interface4.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3292,6 +3293,33 @@ api.post('/fit-in-requests', allow('api_bot_whatsapp', 'recepcao', 'admin'), h(a
   res.status(201).json(await tx(req, (db) => pec.criar(db, req.ctx, b)));
 }));
 // Meu dia: pendências do perfil na tela inicial (ADR-349)
+// Leva 4 de interface (ADR-370 a 379)
+api.post('/interface-reports', allow(...STAFF), h(async (req, res) => {
+  const b = itf4.relatoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => itf4.relatar(db, req.ctx, b)));
+}));
+api.get('/interface-reports', allow('admin'), h(async (req, res) => {
+  const q = itf4.listaRelatosSchema.parse(req.query);
+  res.json(await tx(req, (db) => itf4.relatos(db, q)));
+}));
+api.post('/interface-reports/:id/resolve', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = itf4.resolverRelatoSchema.parse(req.body);
+  res.json(await tx(req, (db) => itf4.resolverRelato(db, req.ctx, id, b)));
+}));
+api.get('/me/activity', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => itf4.minhaAtividade(db, req.ctx))); }));
+api.get('/me/sessions', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => itf4.meusAcessos(db, req.ctx))); }));
+api.post('/me/sessions/:id/revoke', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => itf4.encerrarAcesso(db, req.ctx, id)));
+}));
+api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
+  const q = itf4.ocupacaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => itf4.ocupacao(db, req.ctx, q)));
+}));
+api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
+}));
+
 api.get('/meu-dia', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => meuDia.painel(db, req.ctx)));
 }));
