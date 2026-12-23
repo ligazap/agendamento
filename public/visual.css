@@ -588,3 +588,15 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .gd-alertas { margin: .25rem 0; color: var(--err); }
 .gd-hist { margin-top: .4rem; padding: .5rem; border-radius: 8px; background: var(--surface-2); }
 .gd-hist h4 { margin: 0 0 .3rem; font-size: 13px; }
+
+/* ============================================================ leva 10: documentos da qualidade e comissões (ADR-430 a ADR-439) */
+.qx-novo { margin-bottom: .6rem; } .qx-novo > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.qx-leitor { margin: .6rem 0; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.qx-cab { display: flex; gap: .6rem; align-items: flex-start; justify-content: space-between; margin-bottom: .5rem; }
+.qx-texto { white-space: pre-wrap; max-height: 420px; overflow: auto; padding: .6rem .7rem; border-radius: 8px; background: var(--card); line-height: 1.5; }
+.qx-leitor textarea { font-family: inherit; line-height: 1.5; }
+.qx-hist { margin-top: .5rem; } .qx-hist > summary { cursor: pointer; font-size: 13px; }
+.qx-sub { margin: .5rem 0 .2rem; font-size: 13px; }
+.qx-reuniao .sp-lista li { display: flex; align-items: center; gap: .5rem; }
+.qx-reuniao .sp-lista li > span:nth-child(2) { flex: 1; }
+.qx-atrasado { background: color-mix(in srgb, var(--err) 7%, transparent); border-radius: 6px; }

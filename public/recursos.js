@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-j', data: 'dezembro de 2026', titulo: 'Leva 10', itens: [
+    'Nova tela "Documentos e comissões" (Apoio): POPs, protocolos, manuais e políticas com código, versões e aprovação por outro administrador.',
+    'Texto aprovado congelado (conferência SHA-256), leitura confirmada pela equipe e revisão periódica com aviso.',
+    'Reuniões das comissões com pauta, participantes, ata congelada ao encerrar e encaminhamentos com prazo.',
+    'Busca geral (Ctrl+K): "POPs e protocolos" e "Ata de reunião de comissão".'] },
   { versao: '2026-12-i', data: 'dezembro de 2026', titulo: 'Leva 9', itens: [
     'Nova tela "Gestão administrativa" (Apoio): validade de alvará, licença sanitária, AVCB e CNES, com aviso antes de vencer e histórico de renovações.',
     'Frota: saída e retorno de ambulâncias e veículos com km, abastecimento com consumo médio e revisão por quilometragem; veículo com licenciamento ou seguro vencido não sai.',

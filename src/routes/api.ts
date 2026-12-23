@@ -118,6 +118,7 @@ import * as equipe from '../services/equipe.js';
 import * as rotina from '../services/rotina.js';
 import * as servicos from '../services/servicosInternos.js';
 import * as gestaoAdm from '../services/gestaoAdm.js';
+import * as qualidadeDocs from '../services/qualidadeDocs.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3323,6 +3324,27 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
+
+// Documentos da qualidade e reuniões de comissões (ADR-430 a 439)
+const Q = '/quality';
+api.get(`${Q}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => qualidadeDocs.resumo(db, req.ctx))); }));
+api.get(`${Q}/documents`, allow(...STAFF), h(async (req, res) => { const q = qualidadeDocs.listaSchema.parse(req.query); res.json(await tx(req, (db) => qualidadeDocs.documentos(db, req.ctx, q))); }));
+api.post(`${Q}/documents`, allow(...STAFF), h(async (req, res) => { const b = qualidadeDocs.documentoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => qualidadeDocs.criarDocumento(db, req.ctx, b))); }));
+api.patch(`${Q}/documents/:id`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = qualidadeDocs.docPatchSchema.parse(req.body); res.json(await tx(req, (db) => qualidadeDocs.editarDocumento(db, req.ctx, id, b))); }));
+api.post(`${Q}/documents/:id/versions`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = qualidadeDocs.versaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => qualidadeDocs.novaVersao(db, req.ctx, id, b))); }));
+api.get(`${Q}/versions/:id`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => qualidadeDocs.lerVersao(db, req.ctx, id))); }));
+api.patch(`${Q}/versions/:id`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = qualidadeDocs.versaoSchema.parse(req.body); res.json(await tx(req, (db) => qualidadeDocs.editarRascunho(db, req.ctx, id, b))); }));
+api.post(`${Q}/versions/:id/discard`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => qualidadeDocs.descartarRascunho(db, req.ctx, id))); }));
+api.post(`${Q}/versions/:id/approve`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => qualidadeDocs.aprovarVersao(db, req.ctx, id))); }));
+api.post(`${Q}/versions/:id/read`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => qualidadeDocs.confirmarLeitura(db, req.ctx, id))); }));
+api.get(`${Q}/versions/:id/reads`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => qualidadeDocs.leituras(db, id))); }));
+api.get(`${Q}/meetings`, allow(...STAFF), h(async (req, res) => { const q = qualidadeDocs.listaReunioesSchema.parse(req.query); res.json(await tx(req, (db) => qualidadeDocs.reunioes(db, req.ctx, q))); }));
+api.post(`${Q}/meetings`, allow(...STAFF), h(async (req, res) => { const b = qualidadeDocs.reuniaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => qualidadeDocs.criarReuniao(db, req.ctx, b))); }));
+api.patch(`${Q}/meetings/:id`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = qualidadeDocs.ataSchema.parse(req.body); res.json(await tx(req, (db) => qualidadeDocs.editarAta(db, req.ctx, id, b))); }));
+api.post(`${Q}/meetings/:id/close`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => qualidadeDocs.encerrarAta(db, req.ctx, id))); }));
+api.post(`${Q}/meetings/:id/actions`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = qualidadeDocs.encaminhamentoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => qualidadeDocs.criarEncaminhamento(db, req.ctx, id, b))); }));
+api.get(`${Q}/actions`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => qualidadeDocs.encaminhamentosPendentes(db, req.ctx))); }));
+api.post(`${Q}/actions/:id/close`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = qualidadeDocs.fecharEncSchema.parse(req.body); res.json(await tx(req, (db) => qualidadeDocs.fecharEncaminhamento(db, req.ctx, id, b))); }));
 
 // Gestão administrativa: documentos regulatórios, frota e ausências da equipe (ADR-420 a 429)
 const GA = '/admin-ops';

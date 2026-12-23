@@ -8307,6 +8307,7 @@ async function main() {
     await secaoRotina(q1);
     await secaoServicosInternos(q1);
     await secaoGestaoAdm(q1);
+    await secaoQualidadeDocs(q1);
   }
 
 
@@ -17606,6 +17607,87 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoQualidadeDocs(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzz. Documentos da qualidade e comissões (ADR-430 a 439)');
+  const Q = '/api/v1/quality';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  const texto = 'Objetivo: padronizar a higienização das mãos. Passo a passo: água, sabonete, 40 a 60 segundos, secar com papel.';
+  const [D1, D2, Db] = [await call('recepcao', 'POST', `${Q}/documents`, { tipo: 'pop', titulo: 'Higienização das mãos', setor: 'Assistência', texto }),
+    await call('admin', 'POST', `${Q}/documents`, { tipo: 'protocolo', titulo: 'Protocolo de quedas', setor: 'Enfermagem', revisao_meses: 12, texto: 'Avaliar o risco de queda na admissão e a cada plantão.' }),
+    await call('bot', 'POST', `${Q}/documents`, {})];
+  const [A2, Ar, A1, A1b] = [await call('admin', 'POST', `${Q}/versions/${D2.body?.versao_id}/approve`, {}), await call('recepcao', 'POST', `${Q}/versions/${D1.body?.versao_id}/approve`, {}),
+    await call('admin', 'POST', `${Q}/versions/${D1.body?.versao_id}/approve`, {}), await call('admin', 'POST', `${Q}/versions/${D1.body?.versao_id}/approve`, {})];
+  const esperado = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1 + 24, +hoje.slice(8, 10))).toISOString().slice(0, 10);
+  check('documentos: código POP-001 e PRT-001; criado em rascunho; quem escreveu não aprova (409) e só o admin aprova (403); a aprovação marca a revisão para daqui a 24 meses',
+    D1.status === 201 && D1.body?.codigo === 'POP-001' && D2.body?.codigo === 'PRT-001' && Db.status === 403 && A2.body?.erro?.codigo === 'MESMO_AUTOR' && Ar.status === 403
+    && A1.status === 200 && A1.body?.revisar_ate === esperado && A1b.body?.erro?.codigo === 'VERSAO_NAO_E_RASCUNHO', { a1: A1.body, esperado });
+  const congela = await tentarAlterar([`UPDATE quality_document_versions SET content = content || ' alterado' WHERE id = '${D1.body?.versao_id}'`,
+    `UPDATE quality_document_versions SET content = 'Texto trocado sem atualizar o hash do rascunho.' WHERE id = '${D2.body?.versao_id}'`]);
+  check('o banco congela o texto aprovado e confere o hash até do rascunho', /congelad|não pode ser alterada/.test(congela[0]) && /hash/.test(congela[1]), congela);
+
+  const v1 = D1.body?.versao_id;
+  const [L1, L1b, Lr, Nf] = [await call('farmacia', 'POST', `${Q}/versions/${v1}/read`, {}), await call('farmacia', 'POST', `${Q}/versions/${v1}/read`, {}),
+    await call('farmacia', 'POST', `${Q}/versions/${D2.body?.versao_id}/read`, {}), await call('farmacia', 'GET', `${Q}/documents?situacao=nao_lidos`)];
+  const [Lq, Lqr, Sr] = [await call('admin', 'GET', `${Q}/versions/${v1}/reads`), await call('recepcao', 'GET', `${Q}/versions/${v1}/reads`), await call('recepcao', 'GET', `${Q}/summary`)];
+  check('leitura: a equipe confirma a versão vigente uma vez (de novo 409; rascunho 409); "não lidos" some; o admin vê quem leu; o resumo mostra o que falta ler',
+    L1.status === 200 && L1b.body?.erro?.codigo === 'LEITURA_JA_CONFIRMADA' && Lr.body?.erro?.codigo === 'VERSAO_NAO_VIGENTE' && !Nf.body?.documentos?.some((d: any) => d.id === D1.body?.id)
+    && Lq.body?.leituras?.length === 1 && /farm/i.test(Lq.body.leituras[0].nome) && Lqr.status === 403 && Sr.body?.para_eu_ler >= 1, { nf: Nf.body, sr: Sr.body });
+
+  const [N2, N2b] = [await call('farmacia', 'POST', `${Q}/documents/${D1.body?.id}/versions`, { texto, mudanca: 'Inclui uso de álcool gel' }),
+    await call('recepcao', 'POST', `${Q}/documents/${D1.body?.id}/versions`, { texto, mudanca: 'Outra' })];
+  const v2 = N2.body?.versao_id;
+  const [Ai, Er, Ef] = [await call('admin', 'POST', `${Q}/versions/${v2}/approve`, {}), await call('recepcao', 'PATCH', `${Q}/versions/${v2}`, { texto: texto + ' x', mudanca: 'y y' }),
+    await call('farmacia', 'PATCH', `${Q}/versions/${v2}`, { texto: texto + ' Álcool gel 70% quando as mãos não estiverem sujas.', mudanca: 'Inclui uso de álcool gel' })];
+  const [Aok, Lv1, Lfa, Hv] = [await call('admin', 'POST', `${Q}/versions/${v2}/approve`, {}), await call('recepcao', 'POST', `${Q}/versions/${v1}/read`, {}),
+    await call('farmacia', 'GET', `${Q}/documents?busca=${encodeURIComponent('álcool gel')}`), await call('recepcao', 'GET', `${Q}/versions/${v1}`)];
+  const d1 = Lfa.body?.documentos?.find((d: any) => d.id === D1.body?.id);
+  check('nova versão: um rascunho por vez (409); texto igual ao vigente não é aprovado (400); só quem escreveu edita; ao aprovar, a anterior fica obsoleta e a leitura precisa ser refeita; busca no texto',
+    N2.status === 201 && N2.body?.versao === 2 && N2b.body?.erro?.codigo === 'RASCUNHO_EXISTENTE' && Ai.body?.erro?.codigo === 'TEXTO_IGUAL' && Er.status === 403 && Ef.status === 200
+    && Aok.status === 200 && Lv1.body?.erro?.codigo === 'VERSAO_NAO_VIGENTE' && d1?.vigente_versao === 2 && d1?.lido === false && Lfa.body.documentos.length === 1
+    && Hv.body?.situacao === 'obsoleta' && Hv.body?.historico?.map((h: any) => h.situacao).join() === 'vigente,obsoleta', { lfa: Lfa.body, hv: Hv.body?.historico });
+  const [Xf, Xa] = [await call('farmacia', 'POST', `${Q}/versions/${D2.body?.versao_id}/discard`, {}), await call('admin', 'POST', `${Q}/versions/${D2.body?.versao_id}/discard`, {})];
+  await q1(`UPDATE quality_document_versions SET review_due = $2 WHERE id = $1`, [v2, dia(-1)]);
+  const [Rv, Sm] = [await call('recepcao', 'GET', `${Q}/documents?situacao=revisao`), await call('recepcao', 'GET', `${Q}/summary`)];
+  check('rascunho: só quem escreveu (ou o admin) descarta; revisão vencida aparece no filtro e no resumo',
+    Xf.status === 403 && Xa.status === 200 && Rv.body?.documentos?.some((d: any) => d.id === D1.body?.id && d.revisao === 'vencida') && Sm.body?.revisao_vencida >= 1, Rv.body);
+
+  // reuniões
+  const M = await call('recepcao', 'POST', `${Q}/meetings`, { comissao: 'CCIH', data: dia(-10), pauta: 'Taxa de infecção de corrente sanguínea do trimestre', participantes: ['Dra. Ana (CCIH)', 'Enf. Bruno'] });
+  const mid = M.body?.id;
+  const [Ef2, Ec, Ep, E1, E2] = [await call('farmacia', 'PATCH', `${Q}/meetings/${mid}`, { ata: 'x' }), await call('recepcao', 'POST', `${Q}/meetings/${mid}/close`, {}),
+    await call('recepcao', 'POST', `${Q}/meetings/${mid}/actions`, { oque: 'Auditar curativos de cateter', responsavel: 'Enf. Bruno', prazo: dia(-11) }),
+    await call('recepcao', 'POST', `${Q}/meetings/${mid}/actions`, { oque: 'Auditar curativos de cateter', responsavel: 'Enf. Bruno', prazo: dia(20) }),
+    await call('recepcao', 'POST', `${Q}/meetings/${mid}/actions`, { oque: 'Treinar a equipe na troca de curativo', responsavel: 'Dra. Ana', prazo: dia(-2) })];
+  const ata = 'Discutida a taxa do trimestre (acima da meta). Deliberado: auditoria dos curativos e treinamento.';
+  const [Ea, Fc, Fe, Fa] = [await call('recepcao', 'PATCH', `${Q}/meetings/${mid}`, { ata }), await call('recepcao', 'POST', `${Q}/meetings/${mid}/close`, {}),
+    await call('recepcao', 'PATCH', `${Q}/meetings/${mid}`, { ata: 'Tentando mudar a ata depois de encerrada.' }),
+    await call('recepcao', 'POST', `${Q}/meetings/${mid}/actions`, { oque: 'Nova ação depois', responsavel: 'Fulano', prazo: dia(5) })];
+  const trava = await tentarAlterar([`UPDATE committee_meetings SET minutes = minutes || '.' WHERE id = '${mid}'`]);
+  const sha = (await import('node:crypto')).createHash('sha256').update(ata).digest('hex');
+  check('ata: só quem abriu (ou o admin) escreve; ata curta não encerra; prazo antes da reunião 400; encerrada fica congelada (API 409 e banco) com hash',
+    M.status === 201 && Ef2.status === 403 && Ec.body?.erro?.codigo === 'ATA_CURTA' && Ep.body?.erro?.codigo === 'PRAZO_ANTES_DA_REUNIAO' && E1.status === 201 && E2.status === 201
+    && Ea.status === 200 && Fc.status === 200 && Fc.body?.hash === sha && Fe.body?.erro?.codigo === 'ATA_ENCERRADA' && Fa.body?.erro?.codigo === 'ATA_ENCERRADA'
+    && /ata encerrada/.test(trava[0]), { fc: Fc.body, trava });
+  const [Lm, Sa] = [await call('farmacia', 'GET', `${Q}/meetings?comissao=ccih`), await call('farmacia', 'GET', `${Q}/summary`)];
+  const enc = Lm.body?.reunioes?.find((m: any) => m.id === mid)?.encaminhamentos ?? [];
+  const [K1, K1b, Kx, Kok, Pend] = [await call('farmacia', 'POST', `${Q}/actions/${E1.body?.id}/close`, { situacao: 'concluido', nota: 'Auditoria feita: 92% conformes' }),
+    await call('farmacia', 'POST', `${Q}/actions/${E1.body?.id}/close`, { situacao: 'concluido', nota: 'de novo' }),
+    await call('farmacia', 'POST', `${Q}/actions/${E2.body?.id}/close`, { situacao: 'cancelado', nota: 'não precisa' }),
+    await call('recepcao', 'POST', `${Q}/actions/${E2.body?.id}/close`, { situacao: 'cancelado', nota: 'Incluído no treinamento anual' }), await call('farmacia', 'GET', `${Q}/actions`)];
+  check('encaminhamentos: atraso pelo prazo (e no resumo); qualquer pessoa conclui com nota, uma vez; só quem abriu a reunião (ou o admin) cancela; a lista de pendentes esvazia',
+    enc.length === 2 && enc.find((a: any) => a.id === E2.body?.id)?.atrasado === true && enc.find((a: any) => a.id === E1.body?.id)?.atrasado === false && Sa.body?.encaminhamentos_atrasados >= 1
+    && Sa.body.atencao === Sa.body.revisao_vencida + Sa.body.encaminhamentos_atrasados + Sa.body.para_eu_ler
+    && K1.status === 200 && K1b.body?.erro?.codigo === 'ENCAMINHAMENTO_ENCERRADO' && Kx.status === 403 && Kok.status === 200 && !Pend.body?.encaminhamentos?.some((a: any) => [E1.body?.id, E2.body?.id].includes(a.id)), { enc, sa: Sa.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('quality_document','committee_meeting','meeting_action')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['quality_documents', 'quality_document_versions', 'quality_document_reads', 'committee_meetings', 'meeting_actions']);
+  check('auditoria (documento, versão, aprovação, leitura, descarte, ata, encaminhamento) e isolamento (RLS) das cinco tabelas',
+    ['quality_document:criar_documento_qualidade', 'quality_document:aprovar_versao_documento', 'quality_document:confirmar_leitura_documento', 'quality_document:nova_versao_documento',
+      'quality_document:editar_rascunho_documento', 'quality_document:descartar_rascunho_documento', 'committee_meeting:criar_reuniao', 'committee_meeting:editar_ata', 'committee_meeting:encerrar_ata',
+      'meeting_action:criar_encaminhamento', 'meeting_action:concluir_encaminhamento', 'meeting_action:cancelar_encaminhamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoGestaoAdm(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
