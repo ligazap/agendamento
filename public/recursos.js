@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-e', data: 'dezembro de 2026', titulo: 'Leva 5', itens: [
+    'Agenda: "Horários de pico" (mapa de calor por dia da semana e hora) e o próximo atendimento do dia em destaque.',
+    'Clique no protocolo para copiá-lo.',
+    'Relógio do plantão no menu lateral; tela cheia; "Abrir sempre nesta tela" no menu Minha conta.',
+    'Aviso antes de fechar a página com um formulário preenchido e botão de voltar ao topo.',
+    'Para o administrador: Status do sistema (banco, integrações, versão).'] },
   { versao: '2026-12-d', data: 'dezembro de 2026', titulo: 'Leva 4', itens: [
     'Menu "Minha conta": minha atividade, meus acessos (encerre sessões de outros computadores), lembretes do plantão e modo foco.',
     'Relatar um problema direto da tela, com os detalhes técnicos para o administrador.',

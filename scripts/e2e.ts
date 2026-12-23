@@ -8302,6 +8302,7 @@ async function main() {
     await secaoInterface2();
     await secaoInterface3();
     await secaoInterface4(q1);
+    await secaoInterface5(q1);
   }
 
 
@@ -17601,6 +17602,25 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoInterface5(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzz. Interface, leva 5: mapa de calor da agenda e status do sistema (ADR-380 a 389)');
+  const [M, M7, Mx, Mb] = [await call('recepcao', 'GET', '/api/v1/agenda/mapa-calor'), await call('recepcao', 'GET', '/api/v1/agenda/mapa-calor?dias=7'),
+    await call('recepcao', 'GET', '/api/v1/agenda/mapa-calor?dias=3'), await call('bot', 'GET', '/api/v1/agenda/mapa-calor')];
+  const [{ n }] = await q1(`SELECT count(*)::int AS n FROM appointments a JOIN tenants t ON t.id = a.tenant_id
+     WHERE a.tenant_id = '10000000-0000-4000-8000-000000000001' AND a.start_at >= now() - interval '90 days' AND a.start_at < now() + interval '1 day'
+       AND a.status::text NOT IN ('cancelado','reagendado')`);
+  check('mapa de calor: células com dia da semana (1 a 7), hora (0 a 23) e total; soma = atendimentos não cancelados dos últimos 90 dias; 7 dias aceito, 3 → 400; o agente 403',
+    M.status === 200 && M.body?.dias === 90 && M.body.total === n && M.body.celulas.every((c: any) => c.dia >= 1 && c.dia <= 7 && c.hora >= 0 && c.hora <= 23 && c.total > 0 && c.faltas <= c.total)
+    && (n === 0 || M.body.pico?.total === Math.max(...M.body.celulas.map((c: any) => c.total))) && M7.status === 200 && M7.body.total <= M.body.total && Mx.status === 400 && Mb.status === 403,
+    { total: M.body?.total, n, pico: M.body?.pico });
+  const [S, Sr] = [await call('admin', 'GET', '/api/v1/system/status'), await call('recepcao', 'GET', '/api/v1/system/status')];
+  const [{ abertos }] = await q1(`SELECT count(*)::int AS abertos FROM interface_reports WHERE tenant_id = '10000000-0000-4000-8000-000000000001' AND status = 'aberto'`);
+  check('status do sistema: só o admin; banco, versão, integrações e relatos abertos do hospital; alerta quando há relato aberto; sem dado de paciente',
+    S.status === 200 && Sr.status === 403 && typeof S.body?.banco_ms === 'number' && typeof S.body?.versao === 'string' && typeof S.body?.integracoes?.pendentes === 'number'
+    && S.body.relatos_abertos === abertos && (abertos === 0 || (S.body.situacao === 'atencao' && S.body.alertas.some((a: string) => /relato/.test(a))))
+    && !/paciente|patient|cpf/i.test(JSON.stringify(S.body)), S.body);
 }
 
 async function secaoInterface4(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
