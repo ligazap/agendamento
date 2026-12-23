@@ -1,0 +1,20 @@
+{
+  "name": "LigaSystem — Gestão Hospitalar",
+  "short_name": "LigaSystem",
+  "description": "Agenda, prontuário, faturamento e portal do paciente, integrado ao WhatsApp.",
+  "lang": "pt-BR",
+  "start_url": "/#/inicio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f6f9",
+  "theme_color": "#0a4f7d",
+  "icons": [
+    { "src": "/app-icones/ligasystem-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/app-icones/ligasystem-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Agenda", "url": "/#/agenda" },
+    { "name": "Pacientes", "url": "/#/pacientes" },
+    { "name": "Novo agendamento", "url": "/#/novo" }
+  ]
+}

@@ -508,6 +508,18 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Pedidos da conversa do WhatsApp:** link do portal, código de indicação e resposta à falta pelo LigaZap. Ver ADR-345.
 - **Integração com o LigaZap sem passos manuais:** o LigaZap lê a configuração do conector sozinho. Ver ADR-346.
 - **Limites clínicos numa aba só:** os limites das regras da agenda com o valor em vigor, alteração com histórico e auditoria. Ver ADR-347.
+- **Interface, leva 3:**
+  - Aplicativo instalável.
+  - Notificações de alertas.
+  - Modo painel para a TV do posto.
+  - Carga da agenda na semana.
+  - Ditado por voz (opcional).
+  - Leitor de código pela câmera.
+  - Colunas visíveis e cabeçalho fixo nas tabelas.
+  - Tour de apresentação.
+  - Novidades do sistema.
+  - Ficha rápida do paciente.
+  - Ver ADR-360 a 369.
 - **Interface, leva 2:**
   - Tabelas que ordenam, filtram e exportam CSV.
   - Busca geral com Ctrl+K (telas, pacientes e ações) e atalhos de teclado.

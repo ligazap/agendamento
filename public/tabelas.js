@@ -22,7 +22,7 @@ function linhasDe(tb) { return [...tb.tBodies[0]?.rows ?? []].filter((r) => !(r.
 
 function csv(tb, nome) {
   const ths = [...tb.tHead.rows[0].cells];
-  const usar = ths.map((th) => th.textContent.trim() !== '');            // coluna de botões (sem título) fica de fora
+  const usar = ths.map((th) => th.textContent.trim() !== '' && !th.hidden);            // coluna de botões (sem título) fica de fora
   const cel = (s) => `"${String(s).replace(/"/g, '""')}"`;
   const linhas = [ths.filter((_, i) => usar[i]).map((th) => cel(th.textContent.trim())).join(';')];
   linhasDe(tb).filter((r) => !r.hidden).forEach((r) => linhas.push([...r.cells].filter((_, i) => usar[i]).map((td) => cel(texto(td))).join(';')));
@@ -32,6 +32,36 @@ function csv(tb, nome) {
   a.download = `${nome}-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// colunas visíveis (ADR-366): escolha guardada por tela e pelo conjunto de títulos da tabela
+const LS_COLS = 'lsColunas';
+const lerCols = () => { try { return JSON.parse(localStorage.getItem(LS_COLS) ?? '{}') ?? {}; } catch { return {}; } };
+function colunas(tb, barra, nome) {
+  const ths = [...tb.tHead.rows[0].cells];
+  const titulos = ths.map((th) => th.textContent.trim());
+  const chaveT = `${nome}|${titulos.join('|')}`;
+  const aplicar = (ocultas) => {
+    [...tb.rows].forEach((r) => { if (r.cells.length === ths.length) [...r.cells].forEach((c, i) => { c.hidden = ocultas.includes(titulos[i]) && titulos[i] !== ''; }); });
+    barra.querySelector('.tb-cols').textContent = ocultas.length ? `Colunas (${ocultas.length} oculta${ocultas.length > 1 ? 's' : ''})` : 'Colunas';
+  };
+  let ocultas = (lerCols()[chaveT] ?? []).filter((t) => titulos.includes(t));
+  aplicar(ocultas);
+  const botao = barra.querySelector('.tb-cols'), menu = barra.querySelector('.tb-cols-menu');
+  const nomeadas = titulos.filter(Boolean);
+  if (nomeadas.length < 3) { botao.parentElement.remove(); return; }
+  menu.innerHTML = nomeadas.map((t) => `<label><input type="checkbox" value="${t.replace(/"/g, '&quot;')}"> ${t.replace(/</g, '&lt;')}</label>`).join('');
+  const sync = () => menu.querySelectorAll('input').forEach((c) => { c.checked = !ocultas.includes(c.value); });
+  botao.addEventListener('click', () => { menu.hidden = !menu.hidden; botao.setAttribute('aria-expanded', String(!menu.hidden)); sync(); });
+  menu.addEventListener('change', (ev) => {
+    const t = ev.target.value;
+    ocultas = ev.target.checked ? ocultas.filter((x) => x !== t) : [...ocultas, t];
+    if (ocultas.length >= nomeadas.length) { ocultas = ocultas.filter((x) => x !== t); ev.target.checked = true; return; }   // ao menos uma coluna
+    const todas = lerCols(); if (ocultas.length) todas[chaveT] = ocultas; else delete todas[chaveT];
+    try { localStorage.setItem(LS_COLS, JSON.stringify(todas)); } catch { /* sem guardar */ }
+    aplicar(ocultas);
+  });
+  document.addEventListener('click', (ev) => { if (!menu.hidden && !ev.target.closest('.tb-cols-box')) { menu.hidden = true; botao.setAttribute('aria-expanded', 'false'); } });
 }
 
 function melhorar(tb) {
@@ -47,6 +77,7 @@ function melhorar(tb) {
   barra.innerHTML = `<label class="tb-filtro"><span class="sr-only">Filtrar a tabela</span>
       <input type="search" placeholder="Filtrar ${linhas.length} linha(s)…" autocomplete="off" data-tb-ignorar></label>
     <span class="tb-conta" aria-live="polite">${linhas.length} linha(s)</span>
+    <span class="tb-cols-box"><button type="button" class="sm tb-cols" aria-expanded="false" title="Escolher as colunas visíveis">Colunas</button><span class="tb-cols-menu" hidden></span></span>
     <button type="button" class="sm tb-csv" title="Baixar o que está na tela em CSV">Exportar CSV</button>`;
   tb.before(barra);
   const campo = barra.querySelector('input');
@@ -58,6 +89,7 @@ function melhorar(tb) {
     conta.textContent = q ? `${vis} de ${linhasDe(tb).length} linha(s)` : `${linhasDe(tb).length} linha(s)`;
   });
   barra.querySelector('.tb-csv').addEventListener('click', () => csv(tb, nome));
+  colunas(tb, barra, nome);
 
   [...tb.tHead.rows[0].cells].forEach((th, i) => {
     if (!th.textContent.trim()) return;

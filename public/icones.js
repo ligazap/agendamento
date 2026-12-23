@@ -37,6 +37,10 @@ export const ICONES = {
   impressora: 'M7 8V3h10v5 M5 8h14a2 2 0 0 1 2 2v6h-4 M7 16H3v-6a2 2 0 0 1 2-2 M7 13h10v8H7z',
   cadeado: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
   sinal: 'M2 9a15 15 0 0 1 20 0 M5 12.5a10 10 0 0 1 14 0 M8.5 16a5 5 0 0 1 7 0 M12 19.5h.01',
+  microfone: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5 11a7 7 0 0 0 14 0 M12 18v3',
+  codigo: 'M4 6v12 M7 6v12 M10 6v12 M14 6v12 M16 6v12 M20 6v12',
+  baixar: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
+  tv: 'M3 5h18v12H3z M8 21h8 M12 17v4',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 };
 

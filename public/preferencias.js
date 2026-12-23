@@ -37,7 +37,7 @@ function protecao(getMin) {
   const hora = ov.querySelector('.pr-hora');
   let relogio;
   const mostrar = () => {
-    if (ov.classList.contains('ativa') || document.getElementById('app')?.hidden !== false) return;
+    if (ov.classList.contains('ativa') || document.getElementById('app')?.hidden !== false || document.body.classList.contains('modo-painel')) return;   // TV do posto não bloqueia (ADR-362)
     document.querySelectorAll('dialog[open]').forEach((d) => d.close?.());
     const tic = () => { hora.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
     tic(); relogio = setInterval(tic, 15000);

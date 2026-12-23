@@ -5,6 +5,8 @@ import { aplicarTema, iniciarTelas } from './telas.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
+import { iniciarRecursos, registrarAplicativo } from './recursos.js';
+registrarAplicativo();   // aplicativo instalável e arquivos da interface no cache (ADR-360)
 aplicarTema();   // antes do login, sem piscar o tema errado (ADR-349)
 aplicarPrefs();  // fonte, contraste e densidade (ADR-354)
 const $ = (s) => document.querySelector(s);
@@ -228,7 +230,8 @@ async function boot() {
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
     const prefs = iniciarPreferencias({ aplicarTema });
-    const paleta = iniciarPaleta({ api, irPara, acoes: [
+    const recursos = iniciarRecursos({ api, irPara });
+    const paleta = iniciarPaleta({ api, irPara, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo, acoes: [...recursos.acoes,
       { id: 'novo', titulo: 'Novo agendamento', sub: 'Abrir o formulário', icone: 'agenda', rodar: () => irPara({ tab: 'novo' }) },
       { id: 'tema', titulo: 'Alternar tema claro/escuro', icone: 'lua', rodar: () => $('#temaBtn')?.click() },
       { id: 'prefs', titulo: 'Preferências de exibição', sub: 'Texto, contraste, densidade, proteção de tela', icone: 'ajustes', rodar: () => prefs.abrir?.() },

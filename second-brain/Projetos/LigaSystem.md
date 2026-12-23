@@ -545,6 +545,17 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Impressão com cabeçalho
   - [x] Endereço por tela
 - [ ] Pendência: pedir a senha ao desbloquear a tela, se o hospital quiser (ADR-356)
+- [x] Melhorias e visual, leva 3 (ADR-360 a 369):
+  - [x] Aplicativo instalável
+  - [x] Notificações
+  - [x] Modo painel
+  - [x] Carga da semana
+  - [x] Ditado por voz
+  - [x] Leitor de código
+  - [x] Colunas e cabeçalho fixo
+  - [x] Tour
+  - [x] Novidades
+  - [x] Ficha rápida do paciente
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

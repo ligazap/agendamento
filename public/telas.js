@@ -91,11 +91,22 @@ function meuDia(d, alvo, irPara) {
   const resumo = d.alertas ? `<span class="md-sinal alerta">${icone('alerta')}${d.alertas} ponto(s) pedem atenção agora</span>`
     : `<span class="md-sinal ok">${icone('pulso')}Tudo em dia</span>`;
   alvo.innerHTML = `<div class="md-topo"><div><span class="md-data">${esc(d.data)}</span>
-      <h1>${esc(d.saudacao)}, ${esc(String(d.nome).split(' (')[0])}</h1><p>${esc(d.hospital)} · Meu dia · <span class="md-ao-vivo"><i></i>ao vivo, atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></p></div>${resumo}</div>
+      <h1>${esc(d.saudacao)}, ${esc(String(d.nome).split(' (')[0])}</h1><p>${esc(d.hospital)} · Meu dia · <button type="button" class="md-painel" data-painel title="Tela cheia para a TV do posto, só contagens">${icone('tv')}Modo painel</button> · <span class="md-ao-vivo"><i></i>ao vivo, atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></p></div>${resumo}</div>
     <div class="md-cartoes">${d.indicadores.map((i) => `<button type="button" class="md-cartao tom-${esc(i.tom)}" data-ir="${esc(i.aba)}">
       <span class="md-ico">${icone(i.icone)}</span><span class="md-txt"><span class="md-tit">${esc(i.titulo)}</span>
-      <b class="md-num">${Number(i.total)}</b><span class="md-desc">${esc(i.descricao)}</span></span></button>`).join('')}</div>`;
+      <b class="md-num">${Number(i.total)}</b><span class="md-desc">${esc(i.descricao)}</span></span></button>`).join('')}</div>${semana(d.semana)}`;
   alvo.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irPara({ tab: b.dataset.ir })));
+}
+
+// carga da semana (ADR-363): barras de hoje até daqui a 6 dias; o maior dia em destaque
+function semana(sem) {
+  if (!sem?.length) return '';
+  const max = Math.max(1, ...sem.map((x) => x.total));
+  const total = sem.reduce((a, x) => a + x.total, 0);
+  return `<section class="md-semana" aria-label="Carga da agenda nos próximos 7 dias"><div class="md-semana-cab"><b>Carga da agenda · 7 dias</b>
+    <span>${total} atendimento(s) · pico ${max} em um dia</span></div><div class="md-barras">${sem.map((x, i) => `<div class="md-barra${x.total === max && total ? ' pico' : ''}${i === 0 ? ' hoje' : ''}"
+      title="${esc(x.dia)} ${esc(x.data.split('-').reverse().slice(0, 2).join('/'))}: ${x.total} atendimento(s)"><span class="md-barra-n">${x.total}</span>
+      <i style="height:${Math.round((x.total / max) * 100)}%"></i><small>${i === 0 ? 'hoje' : esc(x.dia)}</small></div>`).join('')}</div></section>`;
 }
 
 // ------------------------------------------------------------------ alertas ao vivo (ADR-352)
@@ -136,6 +147,7 @@ export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
   const atualizar = async () => {
     try { ultimo = await api('GET', '/meu-dia'); } catch { return; }
     contadores(nav, ultimo);
+    document.dispatchEvent(new CustomEvent('ls:meudia', { detail: ultimo }));   // notificações e modo painel (ADR-361, ADR-362)
     if (nav.querySelector('button.nav-home.active')) meuDia(ultimo, document.getElementById('meuDia'), irPara);
   };
   setInterval(() => { if (document.visibilityState === 'visible' && !document.body.classList.contains('protegida')) atualizar(); }, 60000);
