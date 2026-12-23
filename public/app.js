@@ -6,6 +6,7 @@ import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
 import { iniciarRecursos, registrarAplicativo } from './recursos.js';
+import { iniciarSuporte } from './suporte.js';
 registrarAplicativo();   // aplicativo instalável e arquivos da interface no cache (ADR-360)
 aplicarTema();   // antes do login, sem piscar o tema errado (ADR-349)
 aplicarPrefs();  // fonte, contraste e densidade (ADR-354)
@@ -29,10 +30,14 @@ function toast(msg, err = false) {
 }
 
 async function api(method, path, body, extraHeaders = {}) {
-  const r = await fetch('/api/v1' + path, {
-    method, body: body ? JSON.stringify(body) : undefined,
-    headers: { authorization: `Bearer ${state.key}`, 'content-type': 'application/json', ...extraHeaders },
-  });
+  document.dispatchEvent(new Event('ls:api-ini'));   // barra de carregamento e sessão (ADR-373, ADR-375)
+  let r;
+  try {
+    r = await fetch('/api/v1' + path, {
+      method, body: body ? JSON.stringify(body) : undefined,
+      headers: { authorization: `Bearer ${state.key}`, 'content-type': 'application/json', ...extraHeaders },
+    });
+  } finally { document.dispatchEvent(new Event('ls:api-fim')); }
   const json = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = new Error(json?.erro?.mensagem ?? `HTTP ${r.status}`);
@@ -231,7 +236,9 @@ async function boot() {
     iniciarTabelas();
     const prefs = iniciarPreferencias({ aplicarTema });
     const recursos = iniciarRecursos({ api, irPara });
-    const paleta = iniciarPaleta({ api, irPara, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo, acoes: [...recursos.acoes,
+    const suporte = iniciarSuporte({ api, toast, getMe: () => state.me });
+    const paleta = iniciarPaleta({ api, irPara, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo,
+      abrirAgendamento: (id) => doAction('ver', id), acoes: [...recursos.acoes, ...suporte,
       { id: 'novo', titulo: 'Novo agendamento', sub: 'Abrir o formulário', icone: 'agenda', rodar: () => irPara({ tab: 'novo' }) },
       { id: 'tema', titulo: 'Alternar tema claro/escuro', icone: 'lua', rodar: () => $('#temaBtn')?.click() },
       { id: 'prefs', titulo: 'Preferências de exibição', sub: 'Texto, contraste, densidade, proteção de tela', icone: 'ajustes', rodar: () => prefs.abrir?.() },
@@ -344,6 +351,7 @@ const loadAgenda = run(async () => {
   const groups = {};
   agendamentos.forEach((a) => (groups[a.tipo] ??= []).push(a));
   $('#agSummary').textContent = `${agendamentos.length} agendamento(s)`;
+  if (agVisao() === 'mes') return agMes();
   if (agVisao() === 'grade') { $('#agList').innerHTML = agGrade(agendamentos); document.querySelectorAll('#agList [data-ag-ver]').forEach((b) => b.onclick = () => doAction('ver', b.dataset.agVer)); return; }
   $('#agList').innerHTML = Object.keys(groups).length ? Object.entries(groups).map(([t, list]) => `
     <h3 class="group-title">${TYPE_LABEL[t]}</h3>
@@ -364,7 +372,34 @@ const loadAgenda = run(async () => {
 ['#agDate', '#agType', '#agStatus'].forEach((s) => $(s).onchange = loadAgenda);
 
 // Agenda em grade (ADR-353): colunas por sala, linhas de 15 em 15 minutos, cor pela situação e a linha de "agora".
-const agVisao = () => { try { return localStorage.getItem('lsAgVisao') === 'grade' ? 'grade' : 'lista'; } catch { return 'lista'; } };
+const agVisao = () => { try { const v = localStorage.getItem('lsAgVisao'); return v === 'grade' || v === 'mes' ? v : 'lista'; } catch { return 'lista'; } };
+// Calendário de ocupação do mês (ADR-374): cada dia com a carga; o clique abre o dia na lista
+async function agMes() {
+  const mes = ($('#agDate').value || today()).slice(0, 7);
+  const { dias, pico } = await api('GET', `/agenda/ocupacao?mes=${mes}${$('#agType').value ? `&tipo=${encodeURIComponent($('#agType').value)}` : ''}`);
+  const total = dias.reduce((a, d) => a + d.total, 0);
+  $('#agSummary').textContent = `${total} atendimento(s) no mês`;
+  const prim = new Date(dias[0].data + 'T12:00:00').getDay();   // 0 = domingo
+  const hoje = today();
+  const nomeMes = new Date(dias[0].data + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const nivel = (n) => (!n ? 0 : Math.min(4, Math.ceil((n / Math.max(1, pico)) * 4)));
+  $('#agList').innerHTML = `<div class="ag-mes-cab"><button type="button" class="sm" data-ag-mes="-1">‹ anterior</button><b>${esc(nomeMes)}</b><button type="button" class="sm" data-ag-mes="1">próximo ›</button></div>
+    <div class="ag-mes">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d) => `<span class="ag-mes-dsem">${d}</span>`).join('')}
+    ${'<span></span>'.repeat(prim)}${dias.map((d) => `<button type="button" class="ag-dia nivel-${nivel(d.total)}${d.data === hoje ? ' hoje' : ''}" data-ag-dia="${d.data}"
+      title="${esc(`${dataBr(d.data)}: ${d.ativos} marcado(s), ${d.realizados} realizado(s), ${d.faltas} falta(s), ${d.cancelados} cancelado(s)`)}">
+      <span class="ag-dia-n">${Number(d.data.slice(8))}</span><b>${d.total || ''}</b>${d.faltas ? `<small class="ag-dia-f">${d.faltas} falta(s)</small>` : ''}</button>`).join('')}</div>
+    <p class="muted small">Cor mais forte = dia mais cheio (pico ${pico}). Clique num dia para ver a lista.</p>`;
+  document.querySelectorAll('[data-ag-dia]').forEach((b) => b.onclick = () => {
+    $('#agDate').value = b.dataset.agDia;
+    try { localStorage.setItem('lsAgVisao', 'lista'); } catch { /* */ }
+    document.querySelectorAll('.ag-visao [data-visao]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.visao === 'lista')));
+    loadAgenda();
+  });
+  document.querySelectorAll('[data-ag-mes]').forEach((b) => b.onclick = () => {
+    const d = new Date(dias[0].data + 'T12:00:00'); d.setMonth(d.getMonth() + Number(b.dataset.agMes));
+    $('#agDate').value = d.toLocaleDateString('en-CA'); loadAgenda();
+  });
+}
 const agMin = (iso) => { const [h, m] = hhmm(iso).split(':').map(Number); return h * 60 + m; };
 function agGrade(ags) {
   const lista = ags.filter((a) => a.start_at && a.end_at);

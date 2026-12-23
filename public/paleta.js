@@ -19,7 +19,7 @@ export const ATALHOS = [
 const digitando = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /** acoes: [{ id, titulo, icone, rodar }] — vêm do app (tema, preferências, bloquear, imprimir…). */
-export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, lerCodigo = null }) {
+export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, lerCodigo = null, abrirAgendamento = null }) {
   if (document.getElementById('paleta')) return;
   const dlg = document.createElement('dialog');
   dlg.id = 'paleta'; dlg.className = 'paleta';
@@ -55,6 +55,19 @@ export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, l
     const termo = campo.value.trim();
     if (termo.length < 3) return;
     const meu = ++seq;
+    // protocolo do atendimento (ex.: ONC-2026-000123), digitado ou lido da etiqueta (ADR-379)
+    if (abrirAgendamento && /^[A-Za-z]{2,}(-[A-Za-z0-9]+){1,4}$/.test(termo)) {
+      setTimeout(async () => {
+        try {
+          const a = await api('GET', `/appointments/by-protocol/${encodeURIComponent(termo)}`);
+          if (meu !== seq) return;
+          itens = [{ tipo: 'Atendimento', titulo: `${a.protocolo} · ${a.paciente}`, ico: 'agenda',
+            sub: `${new Date(a.inicio).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${a.servico ?? a.tipo} · ${a.status.replace('_', ' ')}`,
+            rodar: () => abrirAgendamento(a.id) }, ...itens].slice(0, 16);
+          sel = 0; desenhar();
+        } catch { /* protocolo não encontrado: segue a busca normal */ }
+      }, 120);
+    }
     timer = setTimeout(async () => {
       try {
         const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(termo)}`);

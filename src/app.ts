@@ -44,7 +44,8 @@ export function buildApp() {
   app.get('/health', async (_req, res) => {
     try {
       await pool.query('SELECT 1');
-      res.json({ status: 'ok', ts: new Date().toISOString() });
+      // versão publicada (ADR-377): a interface compara e avisa quando há uma nova; só o commit curto, nada do hospital
+      res.json({ status: 'ok', ts: new Date().toISOString(), versao: (process.env.RENDER_GIT_COMMIT ?? process.env.APP_VERSION ?? 'local').slice(0, 12) });
     } catch {
       res.status(503).json({ status: 'db_indisponivel', ts: new Date().toISOString() });
     }

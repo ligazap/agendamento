@@ -8301,6 +8301,7 @@ async function main() {
     await secaoMeuDia(q1);
     await secaoInterface2();
     await secaoInterface3();
+    await secaoInterface4(q1);
   }
 
 
@@ -17600,6 +17601,82 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoInterface4(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzz. Interface, leva 4: relato de problema, minha atividade, meus acessos, mês da agenda, protocolo e versão (ADR-370 a 379)');
+  const raw = async (method: string, path: string, body?: unknown, token?: string) => {
+    const r = await fetch(BASE + path, { method, body: body ? JSON.stringify(body) : undefined,
+      headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    return { status: r.status, body: await r.json().catch(() => null) as any };
+  };
+  // relato de problema
+  const rel = { tela: 'agenda', descricao: 'A lista da agenda ficou vazia ao atualizar.', navegador: 'Chrome', versao: 'abc123', erros: ['TypeError: x is undefined @ app.js:10'] };
+  const [R1, Rc, Rx, Rt, Rb] = [await call('recepcao', 'POST', '/api/v1/interface-reports', rel), await call('recepcao', 'POST', '/api/v1/interface-reports', { ...rel, descricao: 'curto' }),
+    await call('recepcao', 'POST', '/api/v1/interface-reports', { ...rel, paciente: 'x' }), await call('recepcao', 'POST', '/api/v1/interface-reports', { ...rel, tela: 'Agenda X' }),
+    await call('bot', 'POST', '/api/v1/interface-reports', rel)];
+  const [Lr, La] = [await call('recepcao', 'GET', '/api/v1/interface-reports'), await call('admin', 'GET', '/api/v1/interface-reports')];
+  const meu = La.body?.relatos?.find((x: any) => x.id === R1.body?.id);
+  const [Sv, Sc, S2, Sn] = [await call('admin', 'POST', `/api/v1/interface-reports/${R1.body?.id}/resolve`, { nota: 'x' }),
+    await call('admin', 'POST', `/api/v1/interface-reports/${R1.body?.id}/resolve`, { nota: 'Corrigido na versão 2' }),
+    await call('admin', 'POST', `/api/v1/interface-reports/${R1.body?.id}/resolve`, { nota: 'de novo' }),
+    await call('admin', 'POST', '/api/v1/interface-reports/00000000-0000-4000-8000-000000000000/resolve', { nota: 'nada' })];
+  check('relato de problema: a equipe envia com tela, versão e erros; descrição curta, campo a mais ou tela inválida → 400; o agente 403; só o admin lista e resolve; nota curta 400; de novo 409; inexistente 404',
+    R1.status === 201 && Rc.status === 400 && Rx.status === 400 && Rt.status === 400 && Rb.status === 403 && Lr.status === 403
+    && meu?.erros?.length === 1 && /recepcao/.test(meu?.por) && meu?.situacao === 'aberto' && Sv.status === 400 && Sc.status === 200 && S2.status === 409 && Sn.status === 404,
+    { r1: R1.body, meu, sc: Sc.body });
+  const R2 = await call('recepcao', 'POST', '/api/v1/interface-reports', rel);
+  const trava = await tentarAlterar([`UPDATE interface_reports SET status = 'resolvido' WHERE id = '${R2.body?.id}'`,
+    `INSERT INTO interface_reports (tenant_id, screen, description, reported_by, console_errors) VALUES ('10000000-0000-4000-8000-000000000001', 'agenda', 'descrição boa', 'e2e', '[1,2,3,4,5,6,7,8,9,10,11]')`]);
+  check('o banco exige nota e autor para resolver e limita os erros anexados a 10', R2.status === 201 && trava.every((t) => /check|violat/i.test(t)), trava);
+
+  // meus acessos: um usuário com duas sessões
+  const nu = await call('admin', 'POST', '/api/v1/users', { nome: 'Lia Leva4', email: 'lia.leva4@hospital.test', papel: 'recepcao' });
+  const l0 = await raw('POST', '/api/v1/auth/login', { email: 'lia.leva4@hospital.test', senha: nu.body?.senha_provisoria });
+  await raw('POST', '/api/v1/auth/password', { senha_atual: nu.body?.senha_provisoria, nova_senha: 'LiaLeva4Senha2026' }, l0.body?.token);
+  const t1 = (await raw('POST', '/api/v1/auth/login', { email: 'lia.leva4@hospital.test', senha: 'LiaLeva4Senha2026' })).body?.token;
+  const t2 = (await raw('POST', '/api/v1/auth/login', { email: 'lia.leva4@hospital.test', senha: 'LiaLeva4Senha2026' })).body?.token;
+  const A1 = await raw('GET', '/api/v1/me/sessions', undefined, t1);
+  const atual = A1.body?.acessos?.find((x: any) => x.atual), outro = A1.body?.acessos?.find((x: any) => !x.atual);
+  const [Eu, Eo, Ex] = [await raw('POST', `/api/v1/me/sessions/${atual?.id}/revoke`, {}, t1), await raw('POST', `/api/v1/me/sessions/${outro?.id}/revoke`, {}, t1),
+    await raw('POST', `/api/v1/me/sessions/${outro?.id}/revoke`, {}, t1)];
+  const depois = await raw('GET', '/api/v1/me', undefined, t2);
+  const ch = await call('recepcao', 'GET', '/api/v1/me/sessions');
+  const alheia = await call('admin', 'POST', `/api/v1/me/sessions/${atual?.id}/revoke`, {});
+  check('meus acessos: lista as sessões abertas (navegador legível, IP pela metade, a atual marcada); encerrar a atual → 409; encerrar outra derruba aquele acesso (401); de novo 404; chave de API não tem sessão',
+    A1.status === 200 && A1.body?.acessos?.length >= 2 && atual && outro && /Chrome no Windows/.test(atual.navegador) && !/^\d+\.\d+\.\d+\.\d+$/.test(atual.ip ?? '')
+    && Eu.status === 409 && Eo.status === 200 && Ex.status === 404 && depois.status === 401 && Array.isArray(ch.body?.acessos) && ch.body.acessos.length === 0 && /Chaves/.test(ch.body?.aviso)
+    && alheia.status === 400, { a1: A1.body, eu: Eu.body, ex: Ex.body, alheia: alheia.body });
+
+  const At = await raw('GET', '/api/v1/me/activity', undefined, t1);
+  const outroAtor = await call('recepcao', 'GET', '/api/v1/me/activity');
+  check('minha atividade: só as minhas ações (encerrar acesso), sem o conteúdo (diff); a chave vê as dela (relato)',
+    At.status === 200 && At.body?.atividades?.some((x: any) => x.acao === 'encerrar_acesso') && At.body.atividades.every((x: any) => !('diff' in x))
+    && !At.body.atividades.some((x: any) => x.acao === 'relatar_problema') && outroAtor.body?.atividades?.some((x: any) => x.acao === 'relatar_problema'), At.body?.atividades?.slice(0, 3));
+
+  // calendário do mês e protocolo
+  const mes = new Date().toISOString().slice(0, 7);
+  const [O, Ob] = [await call('recepcao', 'GET', `/api/v1/agenda/ocupacao?mes=${mes}`), await call('recepcao', 'GET', '/api/v1/agenda/ocupacao?mes=2026-13')];
+  const [ano, m] = mes.split('-').map(Number); const nDias = new Date(ano, m, 0).getDate();
+  const dHoje = O.body?.dias?.find((x: any) => x.data === new Date().toISOString().slice(0, 10));
+  const agHoje = (await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`)).body?.agendamentos ?? [];
+  check('mês da agenda: um item por dia do mês com marcados, realizados, faltas e cancelados; mês inválido → 400',
+    O.status === 200 && O.body?.dias?.length === nDias && O.body.dias.every((x: any) => ['ativos', 'realizados', 'faltas', 'cancelados', 'total'].every((k) => typeof x[k] === 'number'))
+    && Ob.status === 400 && (!dHoje || dHoje.cancelados === agHoje.filter((a: any) => a.status === 'cancelado').length), { dHoje, n: agHoje.length });
+  const [{ protocol }] = await q1(`SELECT protocol FROM appointments ORDER BY created_at LIMIT 1`);
+  const [P1, Pl, Pn, Pi, Pb] = [await call('recepcao', 'GET', `/api/v1/appointments/by-protocol/${protocol}`), await call('recepcao', 'GET', `/api/v1/appointments/by-protocol/${String(protocol).toLowerCase()}`),
+    await call('recepcao', 'GET', '/api/v1/appointments/by-protocol/ONC-0000-999999'), await call('recepcao', 'GET', `/api/v1/appointments/by-protocol/${encodeURIComponent("x';--")}`),
+    await call('bot', 'GET', `/api/v1/appointments/by-protocol/${protocol}`)];
+  check('protocolo: acha o atendimento (também em minúsculas) com paciente e horário; inexistente 404; inválido 400; o agente 403',
+    P1.status === 200 && P1.body?.protocolo === protocol && P1.body?.paciente && Pl.status === 200 && Pn.status === 404 && Pi.status === 400 && Pb.status === 403, P1.body);
+
+  const h = await (await fetch(BASE + '/health', { cache: 'no-store' })).json();
+  check('versão: /health traz só o identificador curto da versão publicada', typeof h.versao === 'string' && h.versao.length <= 12 && Object.keys(h).sort().join() === 'status,ts,versao', h);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE action IN ('relatar_problema','resolver_relato','encerrar_acesso')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['interface_reports']);
+  check('auditoria (relato, resolução e acesso encerrado) e isolamento (RLS)',
+    ['interface_report:relatar_problema', 'interface_report:resolver_relato', 'user_session:encerrar_acesso'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoInterface3() {
