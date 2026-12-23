@@ -61,6 +61,10 @@
       <button type="button" class="brand" id="brandHome" title="Voltar ao menu Liga System">LigaSystem <span id="tenantName"></span></button>
       <nav id="tabs">
         <button data-tab="inicio" class="active">Liga System</button>
+        <button data-tab="meudia">Meu dia</button>
+        <button data-tab="modulo">Módulo</button>
+        <button data-tab="naocontratado">Módulo não contratado</button>
+        <button data-tab="licencas" data-role="admin">Licenças</button>
         <button data-tab="agenda">Agenda</button>
         <button data-tab="pacientes">Pacientes</button>
         <button data-tab="novo">Novo agendamento</button>
@@ -389,8 +393,18 @@
     </header>
 
     <main>
-      <!-- LIGA SYSTEM: mapa de módulos em círculos (public/hub.js + public/modules.js) -->
-      <section id="tab-inicio" class="tab"><div id="meuDia" class="meudia" hidden></div><div id="hubRoot"></div></section>
+      <!-- LIGA SYSTEM: roda de módulos (public/hub.js + public/navegacao.js) -->
+      <section id="tab-inicio" class="tab"><div id="hubRoot"></div></section>
+      <!-- Meu dia em rota própria (#/meu-dia), página de cada módulo (#/modulo/<id>) e módulo fora do plano (ADR-480) -->
+      <section id="tab-meudia" class="tab" hidden><div id="meuDia" class="meudia" hidden></div>
+        <p id="mdVazio" class="muted md-vazio" hidden>Nenhum indicador para o seu perfil nos módulos contratados.</p></section>
+      <section id="tab-modulo" class="tab" hidden><div id="moduloRoot" class="modulo-pagina"></div></section>
+      <section id="tab-naocontratado" class="tab" hidden><div id="ncRoot"></div></section>
+      <section id="tab-licencas" class="tab" hidden>
+        <h2>Licenças</h2>
+        <p class="muted small">Plano contratado pelo hospital e os módulos que ele libera. Módulo fora do plano some do menu e da busca e aparece com cadeado na tela inicial.</p>
+        <div id="lcRoot"></div>
+      </section>
 
       <!-- AGENDA -->
       <section id="tab-agenda" class="tab" hidden>

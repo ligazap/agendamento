@@ -1,6 +1,7 @@
 // Liga System — paleta de comandos (Ctrl+K) e atalhos de teclado (ADR-351, ADR-355).
 // Uma busca só para ir a qualquer tela, achar paciente (nome, prontuário, CPF ou telefone) e ações rápidas.
 import { icone } from './icones.js';
+import { todas, liberada } from './menu.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -35,10 +36,12 @@ export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, l
   const lista = dlg.querySelector('#plLista');
   let itens = [], sel = 0, seq = 0, timer;
 
-  const telas = () => [...document.querySelectorAll('#tabs .nav-group button[data-tab], #tabs button.nav-home')]
-    .filter((b) => !b.hidden && !b.closest('[hidden]'))
-    .map((b) => ({ tipo: 'Tela', titulo: b.textContent.trim(), sub: b.closest('details')?.querySelector('summary')?.textContent.trim() ?? 'Início',
-      ico: 'grade', rodar: () => irPara({ tab: b.dataset.tab }) }));
+  // telas da navegação (navegacao.js, ADR-480): mesmos nomes do menu, da roda e do caminho; fora do plano não aparecem
+  const telas = () => {
+    const vistos = new Set();
+    return todas().filter((e) => liberada(e) && !vistos.has(`${e.nome}|${e.tab}`) && vistos.add(`${e.nome}|${e.tab}`))
+      .map((e) => ({ tipo: 'Tela', titulo: e.nome, sub: [e.modulo.nome, e.mae?.nome].filter(Boolean).join(' › '), ico: e.modulo.icone ?? 'grade', rodar: () => irPara(e.ir) }));
+  };
 
   const desenhar = () => {
     lista.innerHTML = itens.length ? itens.map((it, i) => `<li role="option" id="pl-${i}" aria-selected="${i === sel}" data-i="${i}" class="pl-item${i === sel ? ' sel' : ''}">

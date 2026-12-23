@@ -1,14 +1,47 @@
 // Liga System — padrão das telas (ADR-349): cabeçalho com área, título e descrição; favoritos e recentes no menu;
-// painel "Meu dia" na tela inicial; tema claro/escuro. Não muda o comportamento das telas: só organiza o que já existe.
+// painel "Meu dia" (rota própria #/meu-dia, ADR-480); tema claro/escuro. Não muda o comportamento das telas: só organiza o que já existe.
+// Rotas (ADR-480): #/<tela>, #/meu-dia, #/modulo/<id>; tela fora do plano mostra "Módulo não contratado". Caminho e Relacionados
+// saem de navegacao.js.
 import { icone } from './icones.js';
-import { GRUPOS } from './menu.js';
+import { MODULO, RELACOES, PLANOS, MODULOS, nomePlano, planosQueIncluem, contratado } from './navegacao.js';
+import {
+  botao, rotulo, canonica, tabVisivel, ir, marcarAtivo, moduloAtual, planoMinimo, plano, papel, itemDaTab,
+  moduloContratado,
+} from './menu.js';
+import { paginaModulo } from './hub.js';
 
 const LS_FAV = 'lsFavoritas', LS_REC = 'lsRecentes', LS_TEMA = 'lsTema';
 const MAX_REC = 6;
 const ler = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado: segue sem guardar */ } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const GRUPO_DA_TAB = new Map(GRUPOS.flatMap(([, nome, tabs]) => tabs.map((t) => [t, nome])));
+/** Telas da navegação que não ganham o cabeçalho padrão (têm o seu próprio). */
+const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado']);
+/** Rota de cada tela especial. */
+const ROTA = { meudia: 'meu-dia' };
+const TAB_DA_ROTA = { 'meu-dia': 'meudia', meudia: 'meudia' };
+
+/** Caminho da tela: Liga System › Seção › Módulo (link para a página dele) › tela-mãe › tela. */
+function trilha(tab) {
+  const e = canonica(tab);
+  if (!e) return '<nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Liga System</a></li></ol></nav>';
+  const partes = [`<li><a href="#/inicio">Liga System</a></li>`, `<li>${esc(e.secao.nome)}</li>`];
+  if (e.secao.id !== 'atendimento' || e.modulo.id !== 'atendimento') partes.push(`<li><a href="#/modulo/${esc(e.modulo.id)}">${esc(e.modulo.nome)}</a></li>`);
+  if (e.mae) partes.push(`<li>${esc(e.mae.nome)}</li>`);
+  partes.push(`<li aria-current="page">${esc(e.principal ? e.nome : rotulo(tab))}</li>`);
+  return `<nav class="tela-trilha" aria-label="Você está em"><ol>${partes.join('')}</ol></nav>`;
+}
+
+/** Relacionados: as RELACOES de navegacao.js, a tela-mãe, as irmãs e (na principal) as filhas; só as liberadas. */
+function relacionados(tab) {
+  const e = canonica(tab);
+  const tabs = [];
+  const add = (t) => { if (t && t !== tab && !tabs.includes(t) && tabVisivel(t)) tabs.push(t); };
+  RELACOES.filter((g) => g.includes(tab)).flat().forEach(add);
+  if (e?.mae) { add(e.mae.tab); e.mae.filhas.forEach(add); }
+  else if (e?.tela) e.tela.filhas.forEach(add);
+  return tabs.slice(0, 8);
+}
 
 // ------------------------------------------------------------------ tema claro/escuro
 export function aplicarTema(tema) {
@@ -47,7 +80,7 @@ function cabecalho(sec, botao) {
   const desc = [...sec.children].slice(0, 3).find((el) => el.matches('p.muted.small, p.small.muted'));
   const cab = document.createElement('header');
   cab.className = 'tela-cab';
-  cab.innerHTML = `<div class="tela-cab-txt"><span class="tela-area">${esc(GRUPO_DA_TAB.get(tab) ?? 'Liga System')}</span>
+  cab.innerHTML = `<div class="tela-cab-txt">${trilha(tab)}
     <h1 class="tela-titulo">${esc(titulo)}</h1></div>
     <div class="tela-acoes"><button type="button" class="tela-link" data-link="${esc(tab)}" title="Copiar o endereço desta tela">${icone('link')}<span>Copiar link</span></button>
     <button type="button" class="tela-imprimir" title="Imprimir esta tela com o cabeçalho do hospital">${icone('impressora')}<span>Imprimir</span></button>
@@ -58,23 +91,35 @@ function cabecalho(sec, botao) {
   sec.classList.add('tela-padrao');
 }
 
+/** Bloco "Relacionados" logo abaixo do cabeçalho (refeito a cada visita: depende do papel e do plano). */
+function blocoRelacionados(sec, tab) {
+  sec.querySelector(':scope > .tela-rel')?.remove();
+  const rel = relacionados(tab);
+  const cfg = tab === 'agenda' && papel() === 'admin';
+  if (!rel.length && !cfg) return;
+  const nome = (t) => { const c = canonica(t); return c?.principal ? c.nome : rotulo(t); };
+  const div = document.createElement('nav');
+  div.className = 'tela-rel';
+  div.setAttribute('aria-label', 'Telas relacionadas');
+  div.innerHTML = `<span class="tela-rel-tit">Relacionados</span>${rel.map((t) => `<button type="button" class="tela-rel-item" data-rel="${esc(t)}">${esc(nome(t))}</button>`).join('')}
+    ${cfg ? `<a class="tela-rel-item tela-rel-cfg" href="#/modulo/cfg_agenda">${icone('ajustes')}Configurar agenda</a>` : ''}`;
+  div.querySelectorAll('[data-rel]').forEach((b) => b.addEventListener('click', () => ir({ tab: b.dataset.rel })));
+  sec.querySelector(':scope > .tela-cab')?.after(div);
+}
+
 // ------------------------------------------------------------------ favoritos e recentes no menu
-function atalhos(nav) {
-  let box = nav.querySelector('.nav-atalhos');
-  if (!box) {
-    box = document.createElement('div');
-    box.className = 'nav-atalhos';
-    (nav.querySelector('.nav-home') ?? nav.firstChild)?.after(box);
+function atalhos() {
+  const box = document.querySelector('#tabs .nav-atalhos');
+  const ativa = document.querySelector('#tabs .nav-reais button.active')?.dataset.tab;
+  const nome = (t) => { const c = canonica(t); return c?.principal ? c.nome : rotulo(t); };
+  const favs = ler(LS_FAV).filter(tabVisivel);
+  if (box) {
+    const recs = ler(LS_REC).filter((t) => tabVisivel(t) && !favs.includes(t) && !SEM_CABECALHO.has(t)).slice(0, 4);
+    const lista = (titulo, ico, tabs) => (tabs.length ? `<div class="nav-atalho-grupo"><span class="nav-atalho-tit">${icone(ico)}${titulo}</span>
+      ${tabs.map((t) => `<button type="button" class="nav-atalho${t === ativa ? ' active' : ''}" data-ir="${esc(t)}">${esc(nome(t))}</button>`).join('')}</div>` : '');
+    box.innerHTML = lista('Favoritas', 'estrela', favs) + lista('Recentes', 'historico', recs);
+    box.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => ir({ tab: b.dataset.ir })));
   }
-  const porTab = new Map([...nav.querySelectorAll('.nav-group button[data-tab]')].map((b) => [b.dataset.tab, b]));
-  const visivel = (t) => porTab.has(t) && !porTab.get(t).hidden;
-  const favs = ler(LS_FAV).filter(visivel);
-  const recs = ler(LS_REC).filter((t) => visivel(t) && !favs.includes(t)).slice(0, 4);
-  const lista = (titulo, ico, tabs) => (tabs.length ? `<div class="nav-atalho-grupo"><span class="nav-atalho-tit">${icone(ico)}${titulo}</span>
-    ${tabs.map((t) => `<button type="button" class="nav-atalho" data-ir="${esc(t)}">${esc(porTab.get(t).textContent.trim())}</button>`).join('')}</div>` : '');
-  box.innerHTML = lista('Favoritas', 'estrela', favs) + lista('Recentes', 'historico', recs);
-  box.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => porTab.get(b.dataset.ir)?.click()));
-  box.querySelectorAll('[data-ir]').forEach((b) => b.classList.toggle('active', porTab.get(b.dataset.ir)?.classList.contains('active')));
   document.querySelectorAll('.tela-fav').forEach((b) => {
     const sim = favs.includes(b.dataset.fav);
     b.setAttribute('aria-pressed', String(sim));
@@ -86,7 +131,12 @@ function atalhos(nav) {
 // ------------------------------------------------------------------ Meu dia
 function meuDia(d, alvo, irPara) {
   if (!alvo) return;
-  if (!d?.indicadores?.length) { alvo.hidden = true; return; }
+  // só os cartões das telas que o plano e o perfil liberam (ADR-480)
+  const indicadores = (d?.indicadores ?? []).filter((i) => tabVisivel(i.aba));
+  d = { ...d, indicadores, alertas: indicadores.filter((i) => i.tom === 'alerta' && i.total > 0).length };
+  const vazio = document.getElementById('mdVazio');
+  if (vazio) vazio.hidden = indicadores.length > 0;
+  if (!indicadores.length) { alvo.hidden = true; return; }
   alvo.hidden = false;
   const resumo = d.alertas ? `<span class="md-sinal alerta">${icone('alerta')}${d.alertas} ponto(s) pedem atenção agora</span>`
     : `<span class="md-sinal ok">${icone('pulso')}Tudo em dia</span>`;
@@ -94,7 +144,7 @@ function meuDia(d, alvo, irPara) {
       <h1>${esc(d.saudacao)}, ${esc(String(d.nome).split(' (')[0])}</h1><p>${esc(d.hospital)} · Meu dia · <button type="button" class="md-painel" data-painel title="Tela cheia para a TV do posto, só contagens">${icone('tv')}Modo painel</button> · <span class="md-ao-vivo"><i></i>ao vivo, atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></p></div>${resumo}</div>
     <div class="md-cartoes">${d.indicadores.map((i) => `<button type="button" class="md-cartao tom-${esc(i.tom)}" data-ir="${esc(i.aba)}">
       <span class="md-ico">${icone(i.icone)}</span><span class="md-txt"><span class="md-tit">${esc(i.titulo)}</span>
-      <b class="md-num">${Number(i.total)}</b><span class="md-desc">${esc(i.descricao)}</span></span></button>`).join('')}</div>${semana(d.semana)}`;
+      <b class="md-num">${Number(i.total)}</b><span class="md-desc">${esc(i.descricao)}</span></span></button>`).join('')}</div>${tabVisivel('agenda') ? semana(d.semana) : ''}`;
   alvo.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irPara({ tab: b.dataset.ir })));
 }
 
@@ -115,13 +165,13 @@ function contadores(nav, d) {
   nav.querySelectorAll('.nav-cont:not(.eq-cont)').forEach((x) => x.remove());   // o do mural é do equipe.js (ADR-398)
   const pend = (d?.indicadores ?? []).filter((i) => i.tom !== 'ok' && i.total > 0);
   for (const i of pend) {
-    const b = nav.querySelector(`.nav-group button[data-tab="${i.aba}"]`);
-    if (!b) continue;
+    const b = itemDaTab(i.aba);
+    if (!b || !tabVisivel(i.aba)) continue;
     b.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)}" title="${esc(i.descricao)}" data-n="${i.total > 99 ? '99+' : Number(i.total)}"></span>`);
     const sum = b.closest('details')?.querySelector('summary');
     if (sum && !sum.querySelector('.nav-cont')) sum.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)} ponto" aria-hidden="true"></span>`);
   }
-  const alertas = pend.filter((i) => i.tom === 'alerta').length;
+  const alertas = pend.filter((i) => i.tom === 'alerta' && tabVisivel(i.aba)).length;
   document.title = alertas ? `(${alertas}) ${TITULO}` : TITULO;
 }
 
@@ -137,44 +187,104 @@ function prepararImpressao(getInfo) {
   });
 }
 
-/** Liga tudo depois do login. `api` é o helper de app.js; `irPara(tab)` abre uma tela. */
+// ------------------------------------------------------------------ Módulo não contratado e Licenças (ADR-480)
+function naoContratado(alvo, { tab, modulo }) {
+  const m = modulo ? MODULO[modulo] : canonica(tab)?.modulo;
+  const minimo = modulo ? m?.plano : planoMinimo(tab);
+  const nome = modulo ? m?.nome : (canonica(tab)?.principal ? canonica(tab).nome : rotulo(tab));
+  const { nome: atual } = plano();
+  alvo.innerHTML = `<div class="nc-caixa" role="status">
+    <span class="nc-ico">${icone('cadeado')}</span>
+    <h1>Módulo não contratado</h1>
+    <p><b>${esc(nome ?? 'Esta tela')}</b>${m && !modulo ? ` faz parte do módulo <b>${esc(m.nome)}</b> e` : ''} está disponível no plano <b>${esc(nomePlano(minimo))}</b>${planosQueIncluem(minimo).length > 1 ? ` (e nos planos ${esc(planosQueIncluem(minimo).slice(1).join(', '))})` : ''}.</p>
+    <p class="muted">O plano atual do hospital é ${esc(atual)}. Para contratar, fale com o administrador do hospital.</p>
+    <a class="nc-voltar" href="#/inicio">${icone('casa')}Voltar ao início</a></div>`;
+}
+
+function telaLicencas(alvo) {
+  if (!alvo) return;
+  const { plano: p, fonte, nome } = plano();
+  const linhas = MODULOS.filter((m) => m.roda).map((m) => {
+    const ok = moduloContratado(m);
+    const telasFora = m.telas.filter((t) => !contratado(t.plano ?? m.plano, p));
+    return `<tr><td><b>${esc(m.nome)}</b>${ok && telasFora.length ? `<div class="sub">fora do plano: ${esc(telasFora.map((t) => t.nome).join(', '))}</div>` : ''}</td>
+      <td>${ok ? '<span class="badge ok">ativo</span>' : '<span class="badge">não contratado</span>'}</td>
+      <td>${esc(planosQueIncluem(m.plano).join(', '))}</td></tr>`;
+  }).join('');
+  alvo.innerHTML = `<div class="lc-plano"><span>Plano contratado</span><b>${esc(nome)}</b>
+      <small>${fonte === 'cadastro' ? 'Lido do cadastro do hospital.' : 'Padrão do sistema: o cadastro do hospital ainda não informa o plano.'}</small></div>
+    <p class="muted small">Planos, do menor para o maior (cada um inclui o anterior): ${PLANOS.map((x) => `<b${x.id === p ? ' class="lc-atual"' : ''}>${esc(x.nome)}</b>`).join(' › ')}.</p>
+    <table><thead><tr><th>Módulo</th><th>Situação</th><th>Planos que incluem</th></tr></thead><tbody>${linhas}</tbody></table>`;
+}
+
+/** Liga tudo depois do login. `api` é o helper de app.js; `irPara(ir)` abre uma tela. */
 export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
   const nav = document.getElementById('tabs');
   const header = document.querySelector('.topbar');
   botaoTema(header);
   prepararImpressao(getInfo);
   let ultimo = null;
+  let bloqueada = null;   // { tab } ou { modulo } da página "Módulo não contratado"
+  const ativo = () => nav.querySelector('.nav-reais button.active')?.dataset.tab;
   const atualizar = async () => {
     try { ultimo = await api('GET', '/meu-dia'); } catch { return; }
     contadores(nav, ultimo);
     document.dispatchEvent(new CustomEvent('ls:meudia', { detail: ultimo }));   // notificações e modo painel (ADR-361, ADR-362)
-    if (nav.querySelector('button.nav-home.active')) meuDia(ultimo, document.getElementById('meuDia'), irPara);
+    if (ativo() === 'meudia') meuDia(ultimo, document.getElementById('meuDia'), irPara);
   };
   setInterval(() => { if (document.visibilityState === 'visible' && !document.body.classList.contains('protegida')) atualizar(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar(); });
+  const rotaDe = (tab) => (tab === 'modulo' ? `modulo/${moduloAtual()}`
+    : tab === 'naocontratado' ? (bloqueada?.modulo ? `modulo/${bloqueada.modulo}` : bloqueada?.tab ?? 'inicio') : ROTA[tab] ?? tab);
   const ativa = (doHistorico = false) => {
-    const b = nav.querySelector('.nav-group button.active, button.nav-home.active');
-    if (!b) return;
-    const tab = b.dataset.tab;
+    const tab = ativo();
+    if (!tab) return;
     // endereço por tela (ADR-359): #/agenda abre a agenda; voltar e avançar do navegador funcionam
-    if (!doHistorico && location.hash !== `#/${tab}`) history.pushState({ tab }, '', `#/${tab}`);
-    if (tab === 'inicio') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); }
-    else {
+    const rota = rotaDe(tab);
+    if (!doHistorico && location.hash !== `#/${rota}`) history.pushState({ tab }, '', `#/${rota}`);
+    if (tab === 'meudia') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); }
+    else if (tab === 'licencas') { const sec = document.getElementById('tab-licencas'); cabecalho(sec, botao(tab)); telaLicencas(document.getElementById('lcRoot')); }
+    else if (!SEM_CABECALHO.has(tab)) {
       const sec = document.getElementById(`tab-${tab}`);
-      if (sec) cabecalho(sec, b);
+      if (sec) { cabecalho(sec, botao(tab)); blocoRelacionados(sec, tab); }
       gravar(LS_REC, [tab, ...ler(LS_REC).filter((t) => t !== tab)].slice(0, MAX_REC));
     }
-    atalhos(nav);
+    marcarAtivo(tab);
+    atalhos();
   };
-  nav.addEventListener('click', (ev) => { if (ev.target.closest('button[data-tab]')) setTimeout(() => ativa(nav.dataset.doHistorico === '1'), 0); });
-  const pelaUrl = () => {
-    const t = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-    const b = t && nav.querySelector(`button[data-tab="${CSS.escape(t)}"]`);
-    if (!b || b.hidden || b.classList.contains('active')) return false;
-    nav.dataset.doHistorico = '1'; b.click(); setTimeout(() => { delete nav.dataset.doHistorico; }, 0);
+  nav.addEventListener('click', (ev) => { if (ev.target.closest('.nav-reais button[data-tab]')) setTimeout(() => ativa(nav.dataset.doHistorico === '1'), 0); });
+  document.addEventListener('ls:menu', () => { marcarAtivo(ativo()); atalhos(); if (ultimo) contadores(nav, ultimo); });
+  /** Abre uma tela interna (módulo, não contratado) pelo botão original, sem mexer no histórico quando vem da URL. */
+  const abrirInterna = (tab, doHistorico) => {
+    const b = botao(tab);
+    if (!b) return false;
+    if (b.classList.contains('active')) { ativa(doHistorico); return true; }
+    if (doHistorico) nav.dataset.doHistorico = '1';
+    b.click();
+    setTimeout(() => { delete nav.dataset.doHistorico; }, 0);
     return true;
   };
+  const pelaUrl = () => {
+    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    if (!h) return false;
+    if (h.startsWith('modulo/')) {
+      const id = h.slice(7);
+      const m = MODULO[id];
+      if (!m || (m.perfis && !m.perfis.includes(papel()))) return false;
+      if (!moduloContratado(m)) { bloqueada = { modulo: id }; naoContratado(document.getElementById('ncRoot'), bloqueada); return abrirInterna('naocontratado', true); }
+      moduloAtual(id);
+      paginaModulo(document.getElementById('moduloRoot'), id);
+      return abrirInterna('modulo', true);
+    }
+    const tab = TAB_DA_ROTA[h] ?? h;
+    const b = botao(tab);
+    if (!b) return false;
+    if (b.dataset.semPlano) { bloqueada = { tab }; naoContratado(document.getElementById('ncRoot'), bloqueada); return abrirInterna('naocontratado', true); }
+    if (b.hidden || b.classList.contains('active')) return false;
+    return abrirInterna(tab, true);
+  };
   addEventListener('popstate', pelaUrl);
+  addEventListener('hashchange', pelaUrl);   // links do caminho, da roda e do "Configurar agenda"
   document.addEventListener('click', (ev) => {
     if (ev.target.closest('.tela-imprimir')) { print(); return; }
     const l = ev.target.closest('.tela-link');
@@ -188,8 +298,9 @@ export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
     if (!f) return;
     const t = f.dataset.fav; const favs = ler(LS_FAV);
     gravar(LS_FAV, favs.includes(t) ? favs.filter((x) => x !== t) : [...favs, t].slice(0, 12));
-    atalhos(nav);
+    atalhos();
   });
-  if (!pelaUrl()) { history.replaceState({}, '', `#/${nav.querySelector('button.active')?.dataset.tab ?? 'inicio'}`); ativa(true); }
+  if (['modulo', 'naocontratado'].includes(ativo()) && !location.hash.startsWith('#/modulo/')) botao('inicio')?.click();
+  if (!pelaUrl()) { history.replaceState({}, '', `#/${rotaDe(ativo() ?? 'inicio')}`); ativa(true); }
   atualizar();
 }

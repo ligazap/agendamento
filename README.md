@@ -508,6 +508,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Pedidos da conversa do WhatsApp:** link do portal, código de indicação e resposta à falta pelo LigaZap. Ver ADR-345.
 - **Integração com o LigaZap sem passos manuais:** o LigaZap lê a configuração do conector sozinho. Ver ADR-346.
 - **Limites clínicos numa aba só:** os limites das regras da agenda com o valor em vigor, alteração com histórico e auditoria. Ver ADR-347.
+- **Navegação por módulos e licenciamento (ADR-480):**
+  - Menu por seções (Início, Atendimento, Clínico, Apoio e logística, Gestão financeira, Configurações) a partir de uma fonte única (`public/navegacao.js`).
+  - Roda com 11 módulos e página de cada módulo (`#/modulo/<id>`); Meu dia em `#/meu-dia`; caminho e Relacionados em cada tela.
+  - Planos Clínicas, Hospitais, Hospitais com Centro Cirúrgico e Hospitais Oncológicos; módulo fora do plano com cadeado e página "Módulo não contratado".
 - **Leva 14 (voluntariado, refeitório e empréstimos):**
   - Voluntários com termo de adesão, escala e horas.
   - Refeitório pelo crachá com painel e previsão.

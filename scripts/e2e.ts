@@ -18400,7 +18400,7 @@ async function secaoInterface3() {
 async function secaoInterface2() {
   section('98zzzzzzzzzzzzzz. Interface, leva 2: tabelas, Ctrl+K, agenda em grade, alertas ao vivo, preferências e conexão (ADR-350 a 359)');
   const { readFileSync } = await import('node:fs');
-  const html = readFileSync('public/index.html', 'utf8'), appJs = readFileSync('public/app.js', 'utf8'), menuJs = readFileSync('public/menu.js', 'utf8');
+  const html = readFileSync('public/index.html', 'utf8'), appJs = readFileSync('public/app.js', 'utf8'), menuJs = readFileSync('public/navegacao.js', 'utf8');   // fonte única da navegação (ADR-480)
   const arquivos = ['/tabelas.js', '/paleta.js', '/preferencias.js', '/telas.js', '/visual.css'];
   const servidos = await Promise.all(arquivos.map(async (f) => { const r = await fetch(BASE + f); return [f, r.status, r.headers.get('content-type') ?? '']; }));
   check('os módulos da interface são servidos pelo próprio sistema (sem CDN) e carregados pelo app, sem script inline (CSP)',
