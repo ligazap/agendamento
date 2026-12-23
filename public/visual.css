@@ -640,3 +640,16 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .fc-arm-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin-top: .5rem; }
 .fc-arm { padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .fc-arm p { margin: .25rem 0; } .fc-arm.ocupado { background: var(--surface-2); } .fc-arm.bloqueado { border-color: var(--err); }
+
+/* ============================================================ leva 13: pertences, achados e uniformes (ADR-460 a ADR-469) */
+#pvPacLista:empty { display: none; }
+#pvPacLista { flex-wrap: wrap; margin: .2rem 0 .4rem; }
+tr.pv-esquecido td { background: var(--warn-bg); }
+.pv-valor { margin-top: .25rem; padding: .2rem .4rem; border-left: 3px solid var(--warn); background: var(--surface-2); border-radius: 4px; }
+.pv-cat { display: inline-block; margin-top: .2rem; padding: 0 .45rem; border-radius: 999px; border: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+.pv-cat.valioso { border-color: var(--warn); color: var(--ink); font-weight: 600; }
+.pv-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .5rem; margin-top: .5rem; }
+.pv-pessoa { padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.pv-pessoa header { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.pv-pessoa ul { margin: .35rem 0 0; padding-left: 1.1rem; } .pv-pessoa li { margin: .2rem 0; }
+.pv-pessoa li .eq-acoes { display: inline-flex; margin-left: .3rem; }

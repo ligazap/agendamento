@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-m', data: 'dezembro de 2026', titulo: 'Leva 13', itens: [
+    'Nova tela "Pertences, achados e uniformes" (Apoio).',
+    'Pertences do paciente: saco com lacre, valores no cofre com testemunha e devolução com conferência; o que não for retirado em 30 dias vai para achados e perdidos.',
+    'Achados e perdidos: código para etiquetar, devolução ao dono pela descrição e destino depois do prazo (medicamento só descarte; documento, dinheiro e joia só para a autoridade).',
+    'Uniformes: entrega por pessoa (até 5 peças de cada tipo), devolução, baixa e ficha para o desligamento.'] },
   { versao: '2026-12-l', data: 'dezembro de 2026', titulo: 'Leva 12', itens: [
     'Nova tela "Estacionamento, armários e crachás" (Apoio), com consulta rápida da portaria: digite a placa ou o crachá e veja se está liberado.',
     'Estacionamento: vagas por tipo (PCD, idoso, gestante, ambulância) e autorização de veículo da equipe com vaga fixa e validade.',

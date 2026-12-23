@@ -373,6 +373,7 @@
         <button data-tab="docqual">Documentos e comissões</button>
         <button data-tab="engaja">Ideias e clima</button>
         <button data-tab="facilidades">Estacionamento, armários e crachás</button>
+        <button data-tab="pertences">Pertences, achados e uniformes</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -972,6 +973,43 @@
             <input name="funcao" placeholder="Função" required minlength="2" maxlength="80"><label class="inline">válido até <input type="date" name="validade" required></label><button class="primary">Emitir crachá</button></form>
           <div class="eq-linha"><input type="search" id="fcCraBusca" placeholder="Código, nome ou setor"><select id="fcCraSit" aria-label="Situação"><option value="ativos">Ativos</option><option value="todos">Todos (inclui bloqueados e devolvidos)</option></select></div>
           <div id="fcCrachas"></div>
+        </div>
+      </section>
+      <section id="tab-pertences" class="tab" hidden>
+        <p class="muted small">Guarda dos pertences do paciente com lacre e conferência na devolução, achados e perdidos com prazo e destino, e entrega de uniformes à equipe.</p>
+        <div id="pvResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Pertences do paciente</h3>
+          <form id="pvPerForm" class="eq-form">
+            <div class="eq-linha"><input type="search" id="pvPacBusca" placeholder="Paciente: nome ou prontuário" autocomplete="off" aria-label="Buscar paciente"><span id="pvPacEscolhido"></span></div>
+            <div id="pvPacLista" class="eq-acoes"></div>
+            <div class="eq-linha"><input name="lacre" placeholder="Nº do lacre do saco" required minlength="2" maxlength="30" style="max-width:190px"><input name="local" placeholder="Onde fica guardado (ex.: guarda-volumes da recepção)" required minlength="2" maxlength="80"></div>
+            <textarea name="itens" rows="3" required placeholder="Um item por linha, com a quantidade na frente se houver mais de um (ex.: 2 camisetas)"></textarea>
+            <div class="eq-linha"><input name="valores" placeholder="Valores no cofre (dinheiro, joias, documentos, cartões)" maxlength="500"><input name="testemunha" placeholder="Testemunha (obrigatória com valores)" maxlength="120"></div>
+            <button class="primary">Guardar pertences</button>
+          </form>
+          <div class="eq-linha"><input type="search" id="pvPerBusca" placeholder="Registro, lacre, paciente ou prontuário"><select id="pvPerSit" aria-label="Situação"><option value="guardados">Guardados</option><option value="todos">Todos</option></select></div>
+          <div id="pvPertences"></div>
+        </div>
+        <div class="card eq-bloco">
+          <h3>Achados e perdidos</h3>
+          <form id="pvAchForm" class="eq-form">
+            <div class="eq-linha"><select name="categoria" aria-label="Categoria"><option value="documento">Documento</option><option value="dinheiro">Dinheiro</option><option value="joia">Joia</option><option value="eletronico">Eletrônico</option><option value="oculos">Óculos</option><option value="chave">Chave</option><option value="bolsa">Bolsa ou mochila</option><option value="roupa">Roupa</option><option value="medicamento">Medicamento</option><option value="outro">Outro</option></select><input name="descricao" placeholder="Descrição (cor, marca, sem expor o conteúdo de documentos)" required minlength="5" maxlength="300"></div>
+            <div class="eq-linha"><input name="local_achado" placeholder="Onde foi achado" required minlength="2" maxlength="120"><label class="inline">em <input type="date" name="achado_em" required></label>
+              <input name="achado_por" placeholder="Quem achou" required minlength="3" maxlength="120"><input name="guardado_em" placeholder="Guardado em" required minlength="2" maxlength="80" value="Recepção central"></div>
+            <button class="primary">Registrar achado</button>
+          </form>
+          <div class="eq-linha"><input type="search" id="pvAchBusca" placeholder="Código, descrição ou local"><select id="pvAchCat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="documento">Documento</option><option value="dinheiro">Dinheiro</option><option value="joia">Joia</option><option value="eletronico">Eletrônico</option><option value="oculos">Óculos</option><option value="chave">Chave</option><option value="bolsa">Bolsa ou mochila</option><option value="roupa">Roupa</option><option value="medicamento">Medicamento</option><option value="outro">Outro</option></select>
+            <select id="pvAchSit" aria-label="Situação"><option value="guardados">Guardados</option><option value="todos">Todos</option></select></div>
+          <div id="pvAchados"></div>
+        </div>
+        <div class="card eq-bloco">
+          <h3>Uniformes da equipe</h3>
+          <form id="pvUniForm" class="eq-form eq-linha" data-so-opera hidden><input name="pessoa" placeholder="Nome" required minlength="3" maxlength="120"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+            <select name="peca" aria-label="Peça"><option value="jaleco">Jaleco</option><option value="pijama_cirurgico">Pijama cirúrgico</option><option value="calca">Calça</option><option value="camisa">Camisa</option><option value="avental">Avental</option><option value="sapato">Sapato</option><option value="touca">Touca</option></select><input name="tamanho" placeholder="Tamanho" required maxlength="3" style="max-width:90px">
+            <input type="number" name="quantidade" min="1" max="5" value="2" required style="max-width:80px" aria-label="Quantidade"><button class="primary">Entregar</button></form>
+          <input type="search" id="pvUniBusca" placeholder="Pessoa ou setor">
+          <div id="pvUniformes" class="pv-pessoas"></div>
         </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>

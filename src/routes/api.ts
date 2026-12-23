@@ -121,6 +121,7 @@ import * as gestaoAdm from '../services/gestaoAdm.js';
 import * as qualidadeDocs from '../services/qualidadeDocs.js';
 import * as engajamento from '../services/engajamento.js';
 import * as facilidades from '../services/facilidades.js';
+import * as pertences from '../services/pertences.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3326,6 +3327,22 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
+
+// Pertences do paciente, achados e perdidos e uniformes (ADR-460 a 469)
+const PV = '/belongings';
+api.get(`${PV}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => pertences.resumo(db, req.ctx))); }));
+api.get(`${PV}/patient`, allow(...STAFF), h(async (req, res) => { const q = pertences.listaPertencesSchema.parse(req.query); res.json(await tx(req, (db) => pertences.pertences(db, req.ctx, q))); }));
+api.post(`${PV}/patient`, allow(...STAFF), h(async (req, res) => { const b = pertences.pertencesSchema.parse(req.body); res.status(201).json(await tx(req, (db) => pertences.guardarPertences(db, req.ctx, b))); }));
+api.post(`${PV}/patient/:id/return`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = pertences.devolverPertencesSchema.parse(req.body); res.json(await tx(req, (db) => pertences.devolverPertences(db, req.ctx, id, b))); }));
+api.post(`${PV}/patient/:id/to-lost-found`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = pertences.encaminharSchema.parse(req.body); res.json(await tx(req, (db) => pertences.encaminharAchados(db, req.ctx, id, b))); }));
+api.get(`${PV}/lost-found`, allow(...STAFF), h(async (req, res) => { const q = pertences.listaAchadosSchema.parse(req.query); res.json(await tx(req, (db) => pertences.achados(db, req.ctx, q))); }));
+api.post(`${PV}/lost-found`, allow(...STAFF), h(async (req, res) => { const b = pertences.achadoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => pertences.registrarAchado(db, req.ctx, b))); }));
+api.post(`${PV}/lost-found/:id/return`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = pertences.devolverAchadoSchema.parse(req.body); res.json(await tx(req, (db) => pertences.devolverAchado(db, req.ctx, id, b))); }));
+api.post(`${PV}/lost-found/:id/destination`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = pertences.destinoSchema.parse(req.body); res.json(await tx(req, (db) => pertences.destinarAchado(db, req.ctx, id, b))); }));
+api.get(`${PV}/uniforms`, allow(...STAFF), h(async (req, res) => { const q = pertences.listaUniformesSchema.parse(req.query); res.json(await tx(req, (db) => pertences.uniformes(db, req.ctx, q))); }));
+api.get(`${PV}/uniforms/person`, allow(...STAFF), h(async (req, res) => { const pessoa = String(req.query.pessoa ?? ''); res.json(await tx(req, (db) => pertences.fichaUniforme(db, pessoa))); }));
+api.post(`${PV}/uniforms`, allow('admin', 'recepcao'), h(async (req, res) => { const b = pertences.uniformeSchema.parse(req.body); res.status(201).json(await tx(req, (db) => pertences.entregarUniforme(db, req.ctx, b))); }));
+api.post(`${PV}/uniforms/:id/close`, allow('admin', 'recepcao'), h(async (req, res) => { const id = uuidParam(req); const b = pertences.encerrarUniformeSchema.parse(req.body); res.json(await tx(req, (db) => pertences.encerrarUniforme(db, req.ctx, id, b))); }));
 
 // Facilidades da equipe: estacionamento, armários e crachás (ADR-450 a 459)
 const FC = '/facilities';
