@@ -117,6 +117,7 @@ import * as itf4 from '../services/interface4.js';
 import * as equipe from '../services/equipe.js';
 import * as rotina from '../services/rotina.js';
 import * as servicos from '../services/servicosInternos.js';
+import * as gestaoAdm from '../services/gestaoAdm.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3321,6 +3322,51 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 }));
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
+}));
+
+// Gestão administrativa: documentos regulatórios, frota e ausências da equipe (ADR-420 a 429)
+const GA = '/admin-ops';
+api.get(`${GA}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => gestaoAdm.resumo(db, req.ctx))); }));
+api.get(`${GA}/documents`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => gestaoAdm.documentos(db, req.ctx))); }));
+api.post(`${GA}/documents`, allow('admin'), h(async (req, res) => {
+  const b = gestaoAdm.documentoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => gestaoAdm.criarDocumento(db, req.ctx, b)));
+}));
+api.patch(`${GA}/documents/:id`, allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.documentoPatchSchema.parse(req.body); res.json(await tx(req, (db) => gestaoAdm.editarDocumento(db, req.ctx, id, b)));
+}));
+api.post(`${GA}/documents/:id/renew`, allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.renovacaoSchema.parse(req.body); res.json(await tx(req, (db) => gestaoAdm.renovarDocumento(db, req.ctx, id, b)));
+}));
+api.get(`${GA}/documents/:id/renewals`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => gestaoAdm.renovacoes(db, id))); }));
+api.get(`${GA}/vehicles`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => gestaoAdm.veiculos(db, req.ctx))); }));
+api.post(`${GA}/vehicles`, allow('admin'), h(async (req, res) => {
+  const b = gestaoAdm.veiculoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => gestaoAdm.criarVeiculo(db, req.ctx, b)));
+}));
+api.patch(`${GA}/vehicles/:id`, allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.veiculoPatchSchema.parse(req.body); res.json(await tx(req, (db) => gestaoAdm.editarVeiculo(db, req.ctx, id, b)));
+}));
+api.get(`${GA}/vehicles/:id/history`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => gestaoAdm.historicoVeiculo(db, id))); }));
+api.post(`${GA}/vehicles/:id/checkout`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.saidaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => gestaoAdm.saida(db, req.ctx, id, b)));
+}));
+api.post(`${GA}/vehicles/:id/checkin`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.retornoSchema.parse(req.body); res.json(await tx(req, (db) => gestaoAdm.retorno(db, req.ctx, id, b)));
+}));
+api.post(`${GA}/vehicles/:id/fuel`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.abastecimentoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => gestaoAdm.abastecer(db, req.ctx, id, b)));
+}));
+api.post(`${GA}/vehicles/:id/service`, allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = gestaoAdm.revisaoSchema.parse(req.body); res.json(await tx(req, (db) => gestaoAdm.registrarRevisao(db, req.ctx, id, b)));
+}));
+api.get(`${GA}/absences`, allow(...STAFF), h(async (req, res) => {
+  const q = gestaoAdm.listaAusenciasSchema.parse(req.query); res.json(await tx(req, (db) => gestaoAdm.ausencias(db, req.ctx, q)));
+}));
+api.post(`${GA}/absences`, allow(...STAFF), h(async (req, res) => {
+  const b = gestaoAdm.ausenciaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => gestaoAdm.registrarAusencia(db, req.ctx, b)));
+}));
+api.post(`${GA}/absences/:id/cancel`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => gestaoAdm.cancelarAusencia(db, req.ctx, id))); }));
+api.put(`${GA}/absence-limits`, allow('admin'), h(async (req, res) => {
+  const b = gestaoAdm.limiteSchema.parse(req.body); res.json(await tx(req, (db) => gestaoAdm.definirLimite(db, req.ctx, b)));
 }));
 
 // Serviços internos: reservas de salas e equipamentos, chamados entre setores, malote (ADR-410 a 419)

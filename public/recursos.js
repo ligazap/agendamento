@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-i', data: 'dezembro de 2026', titulo: 'Leva 9', itens: [
+    'Nova tela "Gestão administrativa" (Apoio): validade de alvará, licença sanitária, AVCB e CNES, com aviso antes de vencer e histórico de renovações.',
+    'Frota: saída e retorno de ambulâncias e veículos com km, abastecimento com consumo médio e revisão por quilometragem; veículo com licenciamento ou seguro vencido não sai.',
+    'Férias, folgas e licenças planejadas da equipe, com limite de ausentes por setor.',
+    'Busca geral (Ctrl+K): "Frota", "Registrar férias ou folga" e "Documentos regulatórios".'] },
   { versao: '2026-12-h', data: 'dezembro de 2026', titulo: 'Leva 8', itens: [
     'Nova tela "Serviços internos" (Apoio): reserva de salas e equipamentos de apoio sem choque de horário.',
     'Chamados entre setores (TI, copa, serviços gerais, transporte de documentos) com prazo pela prioridade, atendimento e avaliação.',
