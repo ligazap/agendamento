@@ -1,8 +1,8 @@
 // Liga System — service worker (ADR-360). Só cuida dos arquivos da interface: rede primeiro, cópia local se cair.
 // Nunca guarda respostas da API, do portal ou de links públicos: dado de paciente não vai para o cache.
-const CACHE = 'ligasystem-interface-v10';
+const CACHE = 'ligasystem-interface-v11';
 const SHELL = ['/', '/index.html', '/style.css', '/hub.css', '/tema.css', '/agendamento.css', '/visual.css', '/app.js', '/hub.js', '/menu.js',
-  '/modules.js', '/icones.js', '/telas.js', '/tabelas.js', '/paleta.js', '/preferencias.js', '/recursos.js', '/suporte.js', '/extras.js', '/equipe.js', '/rotina.js', '/servicos.js', '/gestaoadm.js', '/qualidade.js', '/engajamento.js', '/facilidades.js', '/manifest.webmanifest',
+  '/modules.js', '/icones.js', '/telas.js', '/tabelas.js', '/paleta.js', '/preferencias.js', '/recursos.js', '/suporte.js', '/extras.js', '/equipe.js', '/rotina.js', '/servicos.js', '/gestaoadm.js', '/qualidade.js', '/engajamento.js', '/facilidades.js', '/pertences.js', '/manifest.webmanifest',
   '/app-icones/ligasystem-192.png', '/app-icones/ligasystem-512.png'];
 const DA_INTERFACE = (url) => url.origin === self.location.origin && (SHELL.includes(url.pathname) || url.pathname.startsWith('/app-icones/'));
 

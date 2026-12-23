@@ -8310,6 +8310,7 @@ async function main() {
     await secaoQualidadeDocs(q1);
     await secaoEngajamento(q1);
     await secaoFacilidades(q1);
+    await secaoPertences(q1);
   }
 
 
@@ -17609,6 +17610,88 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoPertences(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzz. Pertences, achados e perdidos e uniformes (ADR-460 a 469)');
+  const B = '/api/v1/belongings';
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  const [pac] = await q1(`SELECT id FROM patients_data WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`, [T1]);
+  const [outro] = await q1(`SELECT id FROM patients_data WHERE tenant_id <> $1 LIMIT 1`, [T1]);
+  // pertences
+  const base = { paciente_id: pac.id, lacre: 'L-1001', local: 'Guarda-volumes da recepção', itens: [{ descricao: 'camiseta', qtd: 2 }, { descricao: 'tênis', qtd: 1 }] };
+  const [G1, Gl, Gt, Gp, Go, Gv, Gb] = [await call('farmacia', 'POST', `${B}/patient`, base), await call('farmacia', 'POST', `${B}/patient`, { ...base, lacre: 'l-1001' }),
+    await call('recepcao', 'POST', `${B}/patient`, { ...base, lacre: 'L-1002', valores: 'R$ 50,00 e aliança' }),
+    await call('recepcao', 'POST', `${B}/patient`, { ...base, lacre: 'L-1002', itens: [] }), await call('recepcao', 'POST', `${B}/patient`, { ...base, lacre: 'L-1002', paciente_id: outro?.id ?? '00000000-0000-4000-8000-000000000000' }),
+    await call('recepcao', 'POST', `${B}/patient`, { ...base, lacre: 'L-1003', valores: 'R$ 50,00 e aliança', testemunha: 'Enf. Paula Reis' }), await call('bot', 'POST', `${B}/patient`, { ...base, lacre: 'L-9' })];
+  const [Dt, Dv, Dc, D1, D2] = [await call('recepcao', 'POST', `${B}/patient/${Gv.body?.id}/return`, { entregue_a: 'Irmã do paciente', relacao: 'familiar', doc_final: '1234', conferido: true }),
+    await call('recepcao', 'POST', `${B}/patient/${Gv.body?.id}/return`, { entregue_a: 'Paciente', relacao: 'paciente', doc_final: '1234', conferido: false }),
+    await call('recepcao', 'POST', `${B}/patient/${Gv.body?.id}/return`, { entregue_a: 'José da Silva', relacao: 'paciente', doc_final: '12a4', conferido: true, divergencia: 'Faltou uma nota de R$ 10' }),
+    await call('farmacia', 'POST', `${B}/patient/${G1.body?.id}/return`, { entregue_a: 'Acompanhante Ana', relacao: 'acompanhante', doc_final: '9876', conferido: true }),
+    await call('farmacia', 'POST', `${B}/patient/${G1.body?.id}/return`, { entregue_a: 'Acompanhante Ana', relacao: 'acompanhante', doc_final: '9876', conferido: true })];
+  const trava = await tentarAlterar([`UPDATE patient_belongings SET items = '[{"descricao":"nada","qtd":1}]' WHERE id = '${G1.body?.id}'`]);
+  const Lp = await call('farmacia', 'GET', `${B}/patient?situacao=todos&busca=L-1003`);
+  check('pertences: código GV, lacre único entre os guardados, valores só com testemunha (e no cofre só devolve ao paciente ou responsável legal), devolução conferida, o registro não muda e o paciente é do hospital',
+    G1.status === 201 && /^GV-\d{6}$/.test(G1.body?.codigo) && Gl.body?.erro?.codigo === 'LACRE_EM_USO' && Gt.body?.erro?.codigo === 'TESTEMUNHA_OBRIGATORIA' && Gp.status === 400
+    && Go.status === 404 && Gv.status === 201 && Gb.status === 403 && Dt.body?.erro?.codigo === 'VALORES_SO_TITULAR' && Dv.status === 400 && Dc.status === 200 && D1.status === 200
+    && D2.body?.erro?.codigo === 'PERTENCE_ENCERRADO' && /não pode ser alterado|devolvidos/.test(trava[0]) && Lp.body?.pertences?.[0]?.divergencia === 'Faltou uma nota de R$ 10'
+    && Lp.body.pertences[0].entregue_a === 'José da Silva', { lp: Lp.body, trava });
+  const G0 = await call('recepcao', 'POST', `${B}/patient`, { ...base, lacre: 'L-2000' });
+  const Ec = await call('recepcao', 'POST', `${B}/patient/${G0.body?.id}/to-lost-found`, { categoria: 'bolsa' });
+  const [g2] = await q1(`INSERT INTO patient_belongings (tenant_id, code, patient_id, seal, storage, items, valuables, witness, received_by, received_at)
+    VALUES ($1, 'GV-900001', $2, 'L-2001', 'Guarda-volumes', '[{"descricao":"relógio","qtd":1}]', 'Relógio dourado', 'Téc. Rui Lima', 'e2e', now() - interval '31 days') RETURNING id`, [T1, pac.id]);
+  const G2 = { body: { id: g2.id } };
+  const [Lg, Ef, Ecat, Eok] = [await call('recepcao', 'GET', `${B}/patient?busca=L-2001`), await call('farmacia', 'POST', `${B}/patient/${G2.body?.id}/to-lost-found`, { categoria: 'joia' }),
+    await call('recepcao', 'POST', `${B}/patient/${G2.body?.id}/to-lost-found`, { categoria: 'roupa' }), await call('recepcao', 'POST', `${B}/patient/${G2.body?.id}/to-lost-found`, { categoria: 'joia' })];
+  check('pertence não retirado em 30 dias aparece como esquecido e vai para achados e perdidos (só admin e recepção; com valores, categoria de valor)',
+    Ec.body?.erro?.codigo === 'PRAZO_NAO_ATINGIDO' && Lg.body?.pertences?.[0]?.esquecido === true && Ef.status === 403 && Ecat.body?.erro?.codigo === 'CATEGORIA_VALIOSA'
+    && Eok.status === 200 && /^AP-\d{6}$/.test(Eok.body?.achado?.codigo), { e: Eok.body });
+
+  // achados e perdidos
+  const ach = { categoria: 'oculos', descricao: 'Óculos de grau, armação preta', local_achado: 'Sala de espera da quimioterapia', achado_em: hoje, achado_por: 'Limpeza: Marcos', guardado_em: 'Recepção central' };
+  const [A1, Af, Aa, Am, Ad] = [await call('faturamento', 'POST', `${B}/lost-found`, ach), await call('faturamento', 'POST', `${B}/lost-found`, { ...ach, achado_em: dia(1) }),
+    await call('faturamento', 'POST', `${B}/lost-found`, { ...ach, achado_em: dia(-40) }), await call('farmacia', 'POST', `${B}/lost-found`, { ...ach, categoria: 'medicamento', descricao: 'Caixa de dipirona aberta' }),
+    await call('recepcao', 'POST', `${B}/lost-found`, { ...ach, categoria: 'documento', descricao: 'Carteira de identidade', achado_em: dia(-5) })];
+  const [Rv1, Rv2, Rok, Rag, Dpz, Dmed, Ddoc, Drec] = [await call('farmacia', 'POST', `${B}/lost-found/${Ad.body?.id}/return`, { entregue_a: 'Maria Souza', doc_final: '4321', descricao_dono: 'RG da Maria Souza, capa azul' }),
+    await call('farmacia', 'POST', `${B}/lost-found/${A1.body?.id}/return`, { entregue_a: 'Maria Souza', doc_final: '4321', descricao_dono: 'curto' }),
+    await call('farmacia', 'POST', `${B}/lost-found/${A1.body?.id}/return`, { entregue_a: 'Carlos Lima', doc_final: '4321', descricao_dono: 'Óculos de grau com armação preta fosca' }),
+    await call('farmacia', 'POST', `${B}/lost-found/${A1.body?.id}/return`, { entregue_a: 'Carlos Lima', doc_final: '4321', descricao_dono: 'Óculos de grau com armação preta fosca' }),
+    await call('admin', 'POST', `${B}/lost-found/${Ad.body?.id}/destination`, { destino: 'entregue_autoridade', obs: 'Correios, achados de documentos' }),
+    await call('admin', 'POST', `${B}/lost-found/${Am.body?.id}/destination`, { destino: 'descartado', obs: 'Descarte pela farmácia' }),
+    await call('admin', 'POST', `${B}/lost-found/${Ad.body?.id}/destination`, { destino: 'doado', obs: 'Doação para o bazar' }),
+    await call('recepcao', 'POST', `${B}/lost-found/${Ad.body?.id}/destination`, { destino: 'entregue_autoridade', obs: 'Correios' })];
+  await q1(`UPDATE lost_found_items SET found_on = $2 WHERE id = $1`, [Ad.body?.id, dia(-31)]);
+  const [Lad, Dok] = [await call('admin', 'GET', `${B}/lost-found?categoria=documento`), await call('admin', 'POST', `${B}/lost-found/${Ad.body?.id}/destination`, { destino: 'entregue_autoridade', obs: 'Correios, achados de documentos' })];
+  check('achados: código AP, data não futura nem antiga; documento de valor só a recepção devolve; o dono descreve o objeto; destino só pelo admin, com regras por categoria (medicamento descarte na hora; documento só à autoridade, após 30 dias)',
+    A1.status === 201 && Af.body?.erro?.codigo === 'DATA_FUTURA' && Aa.body?.erro?.codigo === 'DATA_ANTIGA' && Rv1.body?.erro?.codigo === 'SO_RECEPCAO' && Rv2.status === 400 && Rok.status === 200
+    && Rag.body?.erro?.codigo === 'ACHADO_ENCERRADO' && Dpz.body?.erro?.codigo === 'PRAZO_NAO_ATINGIDO' && Dmed.status === 200 && Ddoc.body?.erro?.codigo === 'DESTINO_PROIBIDO' && Drec.status === 403
+    && JSON.stringify(Lad.body?.achados?.find((a: any) => a.id === Ad.body?.id)?.destinos) === '["entregue_autoridade"]' && Dok.status === 200, { lad: Lad.body?.achados });
+
+  // uniformes
+  const uni = { pessoa: 'Téc. Joana Prado', setor: 'Centro cirúrgico', peca: 'pijama_cirurgico', tamanho: 'm', quantidade: 3 };
+  const [U1, U2, Ul, Ut, Uf] = [await call('recepcao', 'POST', `${B}/uniforms`, uni), await call('recepcao', 'POST', `${B}/uniforms`, { ...uni, pessoa: 'téc. joana prado', quantidade: 2 }),
+    await call('recepcao', 'POST', `${B}/uniforms`, { ...uni, quantidade: 1 }), await call('recepcao', 'POST', `${B}/uniforms`, { ...uni, peca: 'jaleco', tamanho: 'XXX' }),
+    await call('farmacia', 'POST', `${B}/uniforms`, { ...uni, peca: 'jaleco' })];
+  const [Bm, Bok, Bdup, Dvl, F1] = [await call('recepcao', 'POST', `${B}/uniforms/${U1.body?.id}/close`, { acao: 'baixar' }),
+    await call('recepcao', 'POST', `${B}/uniforms/${U1.body?.id}/close`, { acao: 'baixar', motivo: 'contaminacao', obs: 'Contato com quimioterápico' }),
+    await call('recepcao', 'POST', `${B}/uniforms/${U1.body?.id}/close`, { acao: 'devolver' }), await call('admin', 'GET', `${B}/uniforms?busca=joana`),
+    await call('farmacia', 'GET', `${B}/uniforms/person?pessoa=${encodeURIComponent('Téc. Joana Prado')}`)];
+  await call('recepcao', 'POST', `${B}/uniforms/${U2.body?.id}/close`, { acao: 'devolver' });
+  const F2 = await call('farmacia', 'GET', `${B}/uniforms/person?pessoa=${encodeURIComponent('téc. joana prado')}`);
+  const Sm = await call('farmacia', 'GET', `${B}/summary`);
+  check('uniformes: até 5 peças de cada tipo em uso por pessoa (sem diferença de maiúsculas); tamanho válido; só admin e recepção entregam; baixa exige motivo; a ficha diz se pode desligar; o resumo soma esquecidos e achados aguardando destino',
+    U1.status === 201 && U2.status === 201 && Ul.body?.erro?.codigo === 'LIMITE_PECAS' && Ut.status === 400 && Uf.status === 403 && Bm.body?.erro?.codigo === 'MOTIVO_OBRIGATORIO' && Bok.status === 200
+    && Bdup.body?.erro?.codigo === 'UNIFORME_ENCERRADO' && Dvl.body?.pessoas?.[0]?.pecas === 2 && F1.body?.pode_desligar === false && F1.body?.pecas_pendentes === 2
+    && F2.body?.pode_desligar === true && F2.body?.historico?.length === 2 && Sm.body?.pertences_esquecidos === 0 && Sm.body?.achados_aguardando_destino >= 0 && typeof Sm.body?.atencao === 'number',
+    { f1: F1.body, sm: Sm.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('patient_belonging','lost_found_item','staff_uniform')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['patient_belongings', 'lost_found_items', 'staff_uniform_issues']);
+  check('auditoria (guarda, devolução, envio a achados, achado, devolução e destino, entrega, devolução e baixa de uniforme) e isolamento (RLS) das três tabelas',
+    ['patient_belonging:guardar_pertences', 'patient_belonging:devolver_pertences', 'patient_belonging:encaminhar_achados', 'lost_found_item:registrar_achado', 'lost_found_item:devolver_achado',
+      'lost_found_item:destinar_achado', 'staff_uniform:entregar_uniforme', 'staff_uniform:devolver_uniforme', 'staff_uniform:baixar_uniforme'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoFacilidades(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
