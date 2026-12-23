@@ -119,6 +119,7 @@ import * as rotina from '../services/rotina.js';
 import * as servicos from '../services/servicosInternos.js';
 import * as gestaoAdm from '../services/gestaoAdm.js';
 import * as qualidadeDocs from '../services/qualidadeDocs.js';
+import * as engajamento from '../services/engajamento.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3324,6 +3325,23 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
 }));
+
+// Engajamento da equipe: ideias, reconhecimento e pesquisa de clima anônima (ADR-440 a 449)
+const EG = '/engagement';
+api.get(`${EG}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => engajamento.resumo(db, req.ctx))); }));
+api.get(`${EG}/ideas`, allow(...STAFF), h(async (req, res) => { const q = engajamento.listaIdeiasSchema.parse(req.query); res.json(await tx(req, (db) => engajamento.ideias(db, req.ctx, q))); }));
+api.post(`${EG}/ideas`, allow(...STAFF), h(async (req, res) => { const b = engajamento.ideiaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => engajamento.proporIdeia(db, req.ctx, b))); }));
+api.post(`${EG}/ideas/:id/vote`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => engajamento.votar(db, req.ctx, id))); }));
+api.post(`${EG}/ideas/:id/review`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = engajamento.avaliacaoSchema.parse(req.body); res.json(await tx(req, (db) => engajamento.avaliarIdeia(db, req.ctx, id, b))); }));
+api.get(`${EG}/recognitions`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => engajamento.mural(db, req.ctx))); }));
+api.post(`${EG}/recognitions`, allow(...STAFF), h(async (req, res) => { const b = engajamento.elogioSchema.parse(req.body); res.status(201).json(await tx(req, (db) => engajamento.reconhecer(db, req.ctx, b))); }));
+api.post(`${EG}/recognitions/:id/clap`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => engajamento.aplaudir(db, req.ctx, id))); }));
+api.post(`${EG}/recognitions/:id/hide`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = engajamento.ocultarSchema.parse(req.body); res.json(await tx(req, (db) => engajamento.ocultar(db, req.ctx, id, b))); }));
+api.get(`${EG}/surveys`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => engajamento.pesquisas(db, req.ctx))); }));
+api.post(`${EG}/surveys`, allow('admin'), h(async (req, res) => { const b = engajamento.pesquisaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => engajamento.criarPesquisa(db, req.ctx, b))); }));
+api.post(`${EG}/surveys/:id/answer`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = engajamento.respostaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => engajamento.responder(db, req.ctx, id, b))); }));
+api.post(`${EG}/surveys/:id/close`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => engajamento.encerrarPesquisa(db, req.ctx, id))); }));
+api.get(`${EG}/surveys/:id/results`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => engajamento.resultado(db, req.ctx, id))); }));
 
 // Documentos da qualidade e reuniões de comissões (ADR-430 a 439)
 const Q = '/quality';

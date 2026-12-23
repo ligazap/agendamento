@@ -600,3 +600,28 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .qx-reuniao .sp-lista li { display: flex; align-items: center; gap: .5rem; }
 .qx-reuniao .sp-lista li > span:nth-child(2) { flex: 1; }
 .qx-atrasado { background: color-mix(in srgb, var(--err) 7%, transparent); border-radius: 6px; }
+
+/* ============================================================ leva 11: engajamento da equipe (ADR-440 a ADR-449) */
+.eg-enps { display: flex; flex-wrap: wrap; gap: .3rem; border: 0; padding: 0; margin: 0 0 .4rem; }
+.eg-enps legend { width: 100%; margin-bottom: .3rem; font-weight: 600; }
+.eg-enps label { cursor: pointer; } .eg-enps input { position: absolute; opacity: 0; }
+.eg-enps span { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-weight: 600; }
+.eg-enps input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.eg-enps input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eg-likert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .8rem; font-size: 14px; }
+.eg-likert select { max-width: 220px; }
+.eg-ideia { display: flex; gap: .7rem; } .eg-corpo { flex: 1; min-width: 0; }
+.eg-voto { display: flex; flex-direction: column; align-items: center; min-width: 2.4rem; }
+.eg-voto button { border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--accent); cursor: pointer; padding: .1rem .5rem; }
+.eg-voto button:disabled { color: var(--muted); cursor: default; }
+.eg-mural { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
+.eg-cartao { padding: .7rem; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+.eg-cartao p { margin: .25rem 0; } .eg-cartao footer { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.eg-cartao footer small:first-child { flex: 1; }
+.eg-valor { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: color-mix(in srgb, var(--warn) 25%, transparent); font-size: 11.5px; font-weight: 700; }
+.eg-enps-res { display: flex; align-items: center; gap: 1rem; margin: .4rem 0 .7rem; }
+.eg-enps-res > div:first-child { display: flex; flex-direction: column; align-items: center; }
+.eg-num { font-size: 2.2rem; font-weight: 800; line-height: 1; } .eg-num.bom { color: var(--ok); } .eg-num.ruim { color: var(--err); }
+.eg-barra { display: inline-block; width: 140px; height: 8px; border-radius: 99px; background: var(--line); vertical-align: middle; overflow: hidden; }
+.eg-barra > span { display: block; height: 100%; background: var(--accent); }
+.eg-coment { margin: 0; padding-left: 1.1rem; } .eg-coment li { margin: .2rem 0; }

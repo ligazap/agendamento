@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-k', data: 'dezembro de 2026', titulo: 'Leva 11', itens: [
+    'Nova tela "Ideias e clima" (Apoio): banco de ideias de melhoria com votos da equipe, avaliação e resultado da implantação.',
+    'Mural de reconhecimento entre colegas, com aplausos e destaques do mês.',
+    'Pesquisa de clima anônima (eNPS e cinco afirmações): ninguém vê quem respondeu, e o resultado só aparece com o mínimo de respostas.',
+    'Busca geral (Ctrl+K): "Enviar ideia de melhoria", "Reconhecer um colega" e "Pesquisa de clima".'] },
   { versao: '2026-12-j', data: 'dezembro de 2026', titulo: 'Leva 10', itens: [
     'Nova tela "Documentos e comissões" (Apoio): POPs, protocolos, manuais e políticas com código, versões e aprovação por outro administrador.',
     'Texto aprovado congelado (conferência SHA-256), leitura confirmada pela equipe e revisão periódica com aviso.',
