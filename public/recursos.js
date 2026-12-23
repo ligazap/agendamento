@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-h', data: 'dezembro de 2026', titulo: 'Leva 8', itens: [
+    'Nova tela "Serviços internos" (Apoio): reserva de salas e equipamentos de apoio sem choque de horário.',
+    'Chamados entre setores (TI, copa, serviços gerais, transporte de documentos) com prazo pela prioridade, atendimento e avaliação.',
+    'Malote de documentos com código, recebimento e aviso de remessa parada há mais de 24 horas.',
+    'Busca geral (Ctrl+K): "Abrir chamado interno" e "Reservar sala ou equipamento".'] },
   { versao: '2026-12-g', data: 'dezembro de 2026', titulo: 'Leva 7', itens: [
     'Nova tela "Rotina do setor" (Apoio): checklists de abertura e fechamento, com observação obrigatória no que não estiver conforme.',
     'Livro de ocorrências administrativas, encerradas pela administração com a providência.',

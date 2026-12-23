@@ -8305,6 +8305,7 @@ async function main() {
     await secaoInterface5(q1);
     await secaoEquipe(q1);
     await secaoRotina(q1);
+    await secaoServicosInternos(q1);
   }
 
 
@@ -17604,6 +17605,70 @@ async function secaoLote52(q1: (sql: string, params?: unknown[]) => Promise<any[
     'extinguisher_service:inspecao_nao_conforme', 'extinguisher_service:recarga', 'brigade_training:treinamento', 'fire_drill:simulado', 'discharge_plan:abertura', 'discharge_plan:item',
     'discharge_plan:alta', 'discharge_plan:alta_com_pendencia', 'internal_transport:pedido', 'internal_transport:saida', 'internal_transport:chegada', 'internal_transport:cancelamento']
     .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoServicosInternos(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzz. Serviços internos: reservas, chamados entre setores e malote (ADR-410 a 419)');
+  const I = '/api/v1/internal';
+  const t0 = Math.ceil(Date.now() / 60000) * 60000 + 60000;   // referência fixa: horários encostados precisam bater ao milissegundo
+  const h = (horas: number) => new Date(t0 + horas * 3600_000).toISOString();
+  // salas e reservas
+  const [S1, Sr] = [await call('admin', 'POST', `${I}/resources`, { nome: 'Sala de reuniões 2º andar', tipo: 'sala', capacidade: 12 }), await call('recepcao', 'POST', `${I}/resources`, { nome: 'X', tipo: 'sala' })];
+  const reserva = (quem: 'recepcao' | 'farmacia', ini: number, fim: number, titulo = 'Reunião da CCIH') => call(quem, 'POST', `${I}/bookings`, { recurso_id: S1.body?.id, titulo, inicio: h(ini), fim: h(fim) });
+  const [B1, Bc, Bb, Bp, Bl, Bi, Bbot] = [await reserva('recepcao', 2, 3), await reserva('farmacia', 2.5, 3.5, 'Inventário'), await reserva('farmacia', 3, 4, 'Inventário'),
+    await reserva('farmacia', -2, -1), await reserva('farmacia', 5, 18), await reserva('farmacia', 6, 5), await call('bot', 'POST', `${I}/bookings`, {})];
+  check('reservas: o admin cadastra a sala (a recepção 403); sobreposição → 409 com quem reservou; encostado (fim = início) é aceito; passado, mais de 12 h e fim antes do início → 400; o agente 403',
+    S1.status === 201 && Sr.status === 403 && B1.status === 201 && Bc.status === 409 && /Reunião da CCIH/.test(Bc.body?.erro?.mensagem) && Bb.status === 201
+    && Bp.body?.erro?.codigo === 'INICIO_NO_PASSADO' && Bl.body?.erro?.codigo === 'PERIODO_LONGO' && Bi.body?.erro?.codigo === 'PERIODO_INVALIDO' && Bbot.status === 403, { bc: Bc.body, bb: Bb.body });
+  const trava = await tentarAlterar([`INSERT INTO resource_bookings (tenant_id, resource_id, title, start_at, end_at, booked_by_id, booked_by)
+    VALUES ('10000000-0000-4000-8000-000000000001', '${S1.body?.id}', 'Furando', '${h(2.2)}', '${h(2.4)}', 'user:x', 'x')`]);
+  check('o banco impede reserva sobreposta (exclusão por intervalo)', /conflict|exclu|resource_bookings_sem_conflito/i.test(trava[0]), trava);
+  const dia = new Date(t0 + 2 * 3600_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const [Lr, Cx, Ca, C2] = [await call('recepcao', 'GET', `${I}/bookings?data=${dia}`), await call('farmacia', 'POST', `${I}/bookings/${B1.body?.id}/cancel`, {}),
+    await call('recepcao', 'POST', `${I}/bookings/${B1.body?.id}/cancel`, {}), await call('recepcao', 'POST', `${I}/bookings/${B1.body?.id}/cancel`, {})];
+  const Ba = await reserva('farmacia', 2, 3, 'Depois do cancelamento');
+  check('cancelar: só quem reservou (ou o admin), de novo 409; a lista do dia mostra a minha; depois do cancelamento o horário fica livre',
+    Lr.body?.reservas?.some((b: any) => b.id === B1.body?.id && b.minha === true) && Cx.status === 403 && Ca.status === 200 && C2.status === 409 && Ba.status === 201, { cx: Cx.body, lr: Lr.body?.data });
+
+  // chamados
+  const ch = { categoria: 'ti', prioridade: 'alta', setor: 'Recepção central', descricao: 'Impressora de etiquetas não imprime.' };
+  const [H1, Hc] = [await call('recepcao', 'POST', `${I}/requests`, ch), await call('recepcao', 'POST', `${I}/requests`, { ...ch, descricao: 'curta' })];
+  const [{ horas }] = await q1(`SELECT round(extract(epoch FROM due_at - requested_at) / 3600)::int AS horas FROM internal_requests WHERE id = $1`, [H1.body?.id]);
+  const [Kc, Ka, Ka2, Kx, Kf] = [await call('farmacia', 'POST', `${I}/requests/${H1.body?.id}/close`, { nota: 'resolvido' }), await call('farmacia', 'POST', `${I}/requests/${H1.body?.id}/assume`, {}),
+    await call('faturamento', 'POST', `${I}/requests/${H1.body?.id}/assume`, {}), await call('faturamento', 'POST', `${I}/requests/${H1.body?.id}/close`, { nota: 'resolvido' }),
+    await call('farmacia', 'POST', `${I}/requests/${H1.body?.id}/close`, { nota: 'Trocado o cabo USB' })];
+  const [Rf, R1, R2, Rx] = [await call('farmacia', 'POST', `${I}/requests/${H1.body?.id}/rate`, { nota: 5 }), await call('recepcao', 'POST', `${I}/requests/${H1.body?.id}/rate`, { nota: 4, comentario: 'Rápido' }),
+    await call('recepcao', 'POST', `${I}/requests/${H1.body?.id}/rate`, { nota: 5 }), await call('recepcao', 'POST', `${I}/requests/${H1.body?.id}/rate`, { nota: 6 })];
+  check('chamados: prazo de 4 h na prioridade alta; concluir sem assumir 409; assumir de novo 409; só o atendente (ou o admin) conclui; só quem abriu avalia (1 a 5), uma vez',
+    H1.status === 201 && Hc.status === 400 && horas === 4 && Kc.status === 409 && Ka.status === 200 && Ka2.status === 409 && Kx.status === 403 && Kf.status === 200 && Kf.body?.no_prazo === true
+    && Rf.status === 403 && R1.status === 200 && R2.status === 409 && Rx.status === 400, { kc: Kc.body, kx: Kx.body });
+  const H2 = await call('recepcao', 'POST', `${I}/requests`, { ...ch, prioridade: 'baixa', categoria: 'copa', descricao: 'Reposição de café na sala de espera.' });
+  await q1(`UPDATE internal_requests SET requested_at = now() - interval '80 hours', due_at = now() - interval '8 hours' WHERE id = $1`, [H2.body?.id]);
+  const [Ab, Xf, Xr, Xr2, Mc] = [await call('farmacia', 'GET', `${I}/requests`), await call('farmacia', 'POST', `${I}/requests/${H2.body?.id}/cancel`, { motivo: 'não é comigo' }),
+    await call('recepcao', 'POST', `${I}/requests/${H2.body?.id}/cancel`, { motivo: 'Já resolvido pela copa' }), await call('recepcao', 'POST', `${I}/requests/${H2.body?.id}/cancel`, { motivo: 'de novo' }),
+    await call('recepcao', 'GET', `${I}/requests?situacao=meus`)];
+  check('fora do prazo aparece como atrasado; só quem abriu (ou o admin) cancela, com motivo; de novo 409; "meus" traz os que abri',
+    Ab.body?.chamados?.find((c: any) => c.id === H2.body?.id)?.atrasado === true && Xf.status === 403 && Xr.status === 200 && Xr2.status === 409
+    && Mc.body?.chamados?.some((c: any) => c.id === H1.body?.id && c.avaliacao === 4) && Mc.body.chamados.some((c: any) => c.id === H2.body?.id && c.situacao === 'cancelado'), Xf.body);
+
+  // malote
+  const [M1, Mi] = [await call('faturamento', 'POST', `${I}/dispatches`, { origem: 'Faturamento', destino: 'Arquivo (SAME)', descricao: 'Guias assinadas', quantidade: 32 }),
+    await call('faturamento', 'POST', `${I}/dispatches`, { origem: 'Faturamento', destino: 'faturamento', descricao: 'x x x' })];
+  await q1(`UPDATE document_dispatches SET sent_at = now() - interval '30 hours' WHERE id = $1`, [M1.body?.id]);
+  const [Mp, Mb, Sm] = [await call('recepcao', 'GET', `${I}/dispatches`), await call('recepcao', 'GET', `${I}/dispatches?busca=${encodeURIComponent(M1.body?.codigo ?? '')}`), await call('recepcao', 'GET', `${I}/summary`)];
+  const [Rc, Rc2] = [await call('recepcao', 'POST', `${I}/dispatches/${M1.body?.id}/receive`, { recebido_por: 'João (SAME)' }), await call('recepcao', 'POST', `${I}/dispatches/${M1.body?.id}/receive`, { recebido_por: 'Outro' })];
+  const Mt = await call('recepcao', 'GET', `${I}/dispatches?situacao=todos`);
+  check('malote: código MAL-AAAAMMDD-XXXX; origem = destino → 400; parado há mais de 24 h = atrasado (e conta no resumo); busca pelo código; recebimento com nome; de novo 409',
+    M1.status === 201 && /^MAL-\d{8}-[0-9A-F]{4}$/.test(M1.body?.codigo) && Mi.status === 400 && Mp.body?.malotes?.find((m: any) => m.id === M1.body?.id)?.atrasado === true
+    && Mb.body?.malotes?.length === 1 && Sm.body?.malotes_atrasados >= 1 && Sm.body.atencao === Sm.body.chamados_atrasados + Sm.body.malotes_atrasados
+    && Rc.status === 200 && Rc2.status === 409 && Mt.body?.malotes?.some((m: any) => m.id === M1.body?.id && m.recebido_por === 'João (SAME)'), { m1: M1.body, sm: Sm.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('shared_resource','resource_booking','internal_request','document_dispatch')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['shared_resources', 'resource_bookings', 'internal_requests', 'document_dispatches']);
+  check('auditoria (recurso, reserva, chamado do início ao fim, malote) e isolamento (RLS) das quatro tabelas',
+    ['shared_resource:criar_recurso', 'resource_booking:reservar_recurso', 'resource_booking:cancelar_reserva', 'internal_request:abrir_chamado', 'internal_request:assumir_chamado',
+      'internal_request:concluir_chamado', 'internal_request:cancelar_chamado', 'internal_request:avaliar_chamado', 'document_dispatch:enviar_malote', 'document_dispatch:receber_malote']
+      .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoRotina(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

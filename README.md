@@ -508,6 +508,11 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Pedidos da conversa do WhatsApp:** link do portal, código de indicação e resposta à falta pelo LigaZap. Ver ADR-345.
 - **Integração com o LigaZap sem passos manuais:** o LigaZap lê a configuração do conector sozinho. Ver ADR-346.
 - **Limites clínicos numa aba só:** os limites das regras da agenda com o valor em vigor, alteração com histórico e auditoria. Ver ADR-347.
+- **Leva 8 (serviços internos):**
+  - Reserva de salas e equipamentos sem choque de horário.
+  - Chamados entre setores com prazo, atendimento e avaliação.
+  - Malote de documentos com recebimento.
+  - Ver ADR-410 a 419.
 - **Leva 7 (rotina do setor):**
   - Checklists de abertura e fechamento com não conformidade.
   - Livro de ocorrências.

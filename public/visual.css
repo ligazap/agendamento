@@ -558,3 +558,17 @@ dialog.ex-janela { width: min(860px, 96vw); }
 .rt-sn button { border: 0; border-radius: 0; background: none; padding: .3rem .7rem; font-size: 12.5px; }
 .rt-sn button[data-ok="sim"][aria-pressed="true"] { background: var(--ok); color: #fff; }
 .rt-sn button[data-ok="nao"][aria-pressed="true"] { background: var(--err); color: #fff; }
+
+/* ============================================================ leva 8: serviços internos (ADR-410 a ADR-419) */
+.si-rec { padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.si-rec header { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.si-rec header button { margin-left: auto; }
+.si-slots { list-style: none; margin: .35rem 0 0; padding: 0; }
+.si-slots li { display: flex; align-items: center; gap: .6rem; padding: .3rem .45rem; border-radius: 8px; font-size: 13.5px; }
+.si-slots li.minha { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.si-slots li span:nth-child(2) { flex: 1; }
+.si-prazo { margin-left: auto; padding: 0 .45rem; border-radius: 999px; background: var(--surface-2); font-size: 11.5px; font-weight: 700; }
+.si-prazo.atrasado { background: var(--err); color: #fff; }
+.si-estrelas button { border: 0; background: none; padding: 0 .1rem; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
+.si-estrelas:hover button { color: var(--warn); } .si-estrelas button:hover ~ button { color: var(--muted); }
+#tab-servicos tr.rt-atrasada td { background: color-mix(in srgb, var(--err) 7%, transparent); }

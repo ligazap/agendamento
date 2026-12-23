@@ -116,6 +116,7 @@ import * as meuDia from '../services/meuDia.js';
 import * as itf4 from '../services/interface4.js';
 import * as equipe from '../services/equipe.js';
 import * as rotina from '../services/rotina.js';
+import * as servicos from '../services/servicosInternos.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3320,6 +3321,49 @@ api.get('/agenda/ocupacao', allow(...STAFF), h(async (req, res) => {
 }));
 api.get('/appointments/by-protocol/:protocolo', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => itf4.porProtocolo(db, String(req.params.protocolo))));
+}));
+
+// Serviços internos: reservas de salas e equipamentos, chamados entre setores, malote (ADR-410 a 419)
+const I = '/internal';
+api.get(`${I}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => servicos.resumo(db, req.ctx))); }));
+api.get(`${I}/resources`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => servicos.recursos(db, req.ctx))); }));
+api.post(`${I}/resources`, allow('admin'), h(async (req, res) => {
+  const b = servicos.recursoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => servicos.criarRecurso(db, req.ctx, b)));
+}));
+api.patch(`${I}/resources/:id`, allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = servicos.recursoPatchSchema.parse(req.body); res.json(await tx(req, (db) => servicos.editarRecurso(db, req.ctx, id, b)));
+}));
+api.get(`${I}/bookings`, allow(...STAFF), h(async (req, res) => {
+  const q = servicos.listaReservasSchema.parse(req.query); res.json(await tx(req, (db) => servicos.reservas(db, req.ctx, q)));
+}));
+api.post(`${I}/bookings`, allow(...STAFF), h(async (req, res) => {
+  const b = servicos.reservaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => servicos.reservar(db, req.ctx, b)));
+}));
+api.post(`${I}/bookings/:id/cancel`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => servicos.cancelarReserva(db, req.ctx, id))); }));
+api.get(`${I}/requests`, allow(...STAFF), h(async (req, res) => {
+  const q = servicos.listaChamadosSchema.parse(req.query); res.json(await tx(req, (db) => servicos.chamados(db, req.ctx, q)));
+}));
+api.post(`${I}/requests`, allow(...STAFF), h(async (req, res) => {
+  const b = servicos.chamadoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => servicos.abrirChamado(db, req.ctx, b)));
+}));
+api.post(`${I}/requests/:id/assume`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => servicos.assumirChamado(db, req.ctx, id))); }));
+api.post(`${I}/requests/:id/close`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = servicos.concluirChamadoSchema.parse(req.body); res.json(await tx(req, (db) => servicos.concluirChamado(db, req.ctx, id, b)));
+}));
+api.post(`${I}/requests/:id/cancel`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = servicos.cancelarChamadoSchema.parse(req.body); res.json(await tx(req, (db) => servicos.cancelarChamado(db, req.ctx, id, b)));
+}));
+api.post(`${I}/requests/:id/rate`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = servicos.avaliacaoSchema.parse(req.body); res.json(await tx(req, (db) => servicos.avaliarChamado(db, req.ctx, id, b)));
+}));
+api.get(`${I}/dispatches`, allow(...STAFF), h(async (req, res) => {
+  const q = servicos.listaMalotesSchema.parse(req.query); res.json(await tx(req, (db) => servicos.malotes(db, q)));
+}));
+api.post(`${I}/dispatches`, allow(...STAFF), h(async (req, res) => {
+  const b = servicos.maloteSchema.parse(req.body); res.status(201).json(await tx(req, (db) => servicos.enviarMalote(db, req.ctx, b)));
+}));
+api.post(`${I}/dispatches/:id/receive`, allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const b = servicos.recebimentoSchema.parse(req.body); res.json(await tx(req, (db) => servicos.receberMalote(db, req.ctx, id, b)));
 }));
 
 // Rotina do setor: checklists, ocorrências, achados e perdidos, chaves (ADR-400 a 409)
