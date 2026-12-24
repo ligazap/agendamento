@@ -29,13 +29,13 @@ async function resumo() {
   const chip = (n, rot, tom = '') => `<span class="rt-chip${n && tom ? ' ' + tom : ''}"><b>${n}</b> ${rot}</span>`;
   $('#rtResumo').innerHTML = chip(r.checklists_pendentes, `de ${r.checklists} checklist(s) pendente(s) hoje`, 'aviso') + chip(r.checklists_com_falha, 'com não conformidade hoje', 'aviso')
     + chip(r.ocorrencias_abertas, 'ocorrência(s) aberta(s)', 'aviso') + chip(r.ocorrencias_altas, 'de gravidade alta', 'alerta')
-    + chip(r.achados_guardados, 'achado(s) guardado(s)') + chip(r.chaves_fora, 'chave(s) fora') + chip(r.chaves_atrasadas, 'chave(s) atrasada(s)', 'alerta');
+    + chip(r.achados_guardados, 'achado(s) guardado(s)') + chip(r.chaves_fora, 'chave(s) fora') + chip(r.chaves_atrasadas, 'chave(s) atrasada(s)', 'alerta') + chip(r.chaves_extraviadas, 'chave(s) extraviada(s)', 'alerta');
   contador(r.atencao);
 }
 function contador(n) {
   const nav = document.querySelector('#tabs button[data-tab="rotina"]'); if (!nav) return;
   nav.querySelector('.rt-cont')?.remove();
-  if (n) nav.insertAdjacentHTML('beforeend', `<span class="nav-cont eq-cont rt-cont tom-alerta" data-n="${n > 99 ? '99+' : n}" title="Ocorrências graves abertas e chaves atrasadas"></span>`);
+  if (n) nav.insertAdjacentHTML('beforeend', `<span class="nav-cont eq-cont rt-cont tom-alerta" data-n="${n > 99 ? '99+' : n}" title="Ocorrências graves abertas, chaves atrasadas e extraviadas"></span>`);
 }
 
 // ------------------------------------------------------------------ checklists (ADR-400, ADR-401)
@@ -106,17 +106,29 @@ async function desenharAchados() {
 // ------------------------------------------------------------------ chaves (ADR-406, ADR-407)
 async function desenharChaves() {
   const { chaves, horas_limite } = await G.api('GET', '/routine/keys');
-  $('#rtChaves').innerHTML = chaves.length ? `<ul class="rt-lista">${chaves.map((k) => `<li class="${k.retirada?.atrasada ? 'rt-atrasada' : ''}">
-      <div><b>${esc(k.chave)}</b><br><small class="muted">${esc(k.setor)}</small></div>
-      <div class="rt-estado">${k.retirada ? `<span>${k.retirada.atrasada ? `⚠ há mais de ${horas_limite} h · ` : ''}com <b>${esc(k.retirada.com)}</b> desde ${quando(k.retirada.desde)}</span>
-        <button type="button" class="sm primary" data-devolver="${k.id}">Devolução</button>` : `<span class="sp-ok">disponível</span><button type="button" class="sm" data-retirar="${k.id}">Retirada</button>`}
-        <button type="button" class="sm" data-hist-ch="${k.id}">Histórico</button></div></li>`).join('')}</ul>`
+  $('#rtChaves').innerHTML = chaves.length ? `<ul class="rt-lista">${chaves.map((k) => `<li class="${k.retirada?.atrasada || k.situacao === 'extraviada' ? 'rt-atrasada' : ''}">
+      <div><b>${esc(k.chave)}</b>${k.restrita ? ' <span class="badge" title="Só quem está na lista retira">restrita</span>' : ''}<br><small class="muted">${esc(k.setor)}${k.restrita
+        ? ` · pode retirar: ${k.autorizados.length ? k.autorizados.map(esc).join(', ') : 'ninguém ainda'}` : ''}</small></div>
+      <div class="rt-estado">${k.situacao === 'extraviada' ? `<span class="rt-falha">extraviada: ${esc(k.obs)}</span>${admin() ? `<button type="button" class="sm primary" data-repor="${k.id}" data-restrita="${k.restrita ? 1 : ''}">Repor</button>` : ''}`
+        : k.retirada ? `<span>${k.retirada.atrasada ? '⚠ passou do prazo · ' : ''}com <b>${esc(k.retirada.com)}</b> desde ${quando(k.retirada.desde)} · até ${quando(k.retirada.ate)}</span>
+        <button type="button" class="sm primary" data-devolver="${k.id}">Devolução</button><button type="button" class="sm" data-extravio="${k.id}">Extravio</button>`
+        : `<span class="sp-ok">disponível</span><button type="button" class="sm" data-retirar="${k.id}" data-restrita="${k.restrita ? 1 : ''}">Retirada</button>`}
+        ${k.restrita && admin() ? `<button type="button" class="sm" data-autorizar="${k.id}">Lista</button>` : ''}
+        <button type="button" class="sm" data-hist-ch="${k.id}">Histórico</button></div></li>`).join('')}</ul>
+      <p class="muted small">Prazo padrão: ${horas_limite} h (até 24 h na retirada).</p>`
     : `<p class="muted">Nenhuma chave cadastrada${admin() ? '' : ' (o administrador cadastra)'}.</p>`;
+}
+async function retirar(id, restrita) {
+  const com = prompt('Com quem fica a chave (nome completo)?'); if (!com) return false;
+  const doc = prompt(restrita ? 'Chave restrita: confira o documento e digite os 4 últimos caracteres:' : 'Os 4 últimos caracteres do documento (opcional):') || '';
+  const h = prompt('Devolver em quantas horas (1 a 24)?', '12'); if (h === null) return false;
+  await G.api('POST', `/routine/keys/${id}/take`, { com, doc_final: doc.trim() || undefined, horas: Number(h) || 12 });
+  return true;
 }
 async function historicoChave(id) {
   const { historico } = await G.api('GET', `/routine/keys/${id}/history`);
   janela('rtHistCh', 'Histórico da chave', 'chave', historico.length ? `<ul class="sp-lista">${historico.map((h) => `<li><span class="sp-quando">${quando(h.retirada)}</span>
-    <div><b>${esc(h.com)}</b> <small class="muted">(registrou: ${esc(h.retirada_por)})</small><br>${h.devolucao ? `devolvida ${quando(h.devolucao)} <small class="muted">(${esc(h.devolucao_por)})</small>` : '<b>ainda fora</b>'}</div></li>`).join('')}</ul>`
+    <div><b>${esc(h.com)}</b> <small class="muted">(registrou: ${esc(h.retirada_por)})</small><br>${h.extraviada ? `<span class="rt-falha">extraviada</span>: ${esc(h.obs)}` : h.devolucao ? `devolvida ${quando(h.devolucao)}${h.atrasada ? ' <span class="rt-falha">com atraso</span>' : ''} <small class="muted">(${esc(h.devolucao_por)})</small>` : '<b>ainda fora</b>'}</div></li>`).join('')}</ul>`
     : '<p class="muted">Sem retiradas.</p>');
 }
 
@@ -135,7 +147,7 @@ export async function carregarRotina() {
     enviar('#rtOcForm', (f) => G.api('POST', '/routine/occurrences', { setor: f.setor.value, categoria: f.categoria.value, gravidade: f.gravidade.value, descricao: f.descricao.value })
       .then(() => G.toast('Ocorrência registrada.')));
     enviar('#rtAchForm', (f) => G.api('POST', '/routine/lost-found', { descricao: f.descricao.value, local: f.local.value }).then(() => G.toast('Item guardado.')));
-    enviar('#rtChForm', (f) => G.api('POST', '/routine/keys', { chave: f.chave.value, setor: f.setor.value }).then(() => G.toast('Chave cadastrada.')));
+    enviar('#rtChForm', (f) => G.api('POST', '/routine/keys', { chave: f.chave.value, setor: f.setor.value, restrita: f.restrita.checked }).then(() => G.toast('Chave cadastrada.')));
     $('#rtOcSit').onchange = () => desenharOcorrencias().catch(erro);
     $('#rtAchSit').onchange = () => desenharAchados().catch(erro);
     sec.addEventListener('click', async (ev) => {
@@ -149,7 +161,18 @@ export async function carregarRotina() {
         else if (d.encerrar) { const p = prompt('Providência tomada (obrigatória):'); if (!p) return; await G.api('POST', `/routine/occurrences/${d.encerrar}/close`, { providencia: p }); await atualizar(); }
         else if (d.entregar) { const q = prompt('Entregue a (nome de quem retirou):'); if (!q) return; await G.api('POST', `/routine/lost-found/${d.entregar}/hand-over`, { entregue_a: q }); await atualizar(); }
         else if (d.descartar) { const m = prompt('Motivo do descarte (ex.: doado após 90 dias):'); if (!m) return; await G.api('POST', `/routine/lost-found/${d.descartar}/discard`, { motivo: m }); await atualizar(); }
-        else if (d.retirar) { const q = prompt('Com quem fica a chave (nome)?'); if (!q) return; await G.api('POST', `/routine/keys/${d.retirar}/take`, { com: q }); await atualizar(); }
+        else if (d.retirar) { if (await retirar(d.retirar, !!d.restrita)) await atualizar(); }
+        else if (d.extravio) { const o = prompt('Como a chave foi perdida (obrigatório)?'); if (!o) return; await G.api('POST', `/routine/keys/${d.extravio}/return`, { extraviada: true, obs: o }); G.toast('Extravio registrado: a chave saiu de uso.'); await atualizar(); }
+        else if (d.repor) {
+          const o = prompt('O que foi feito (cópia nova, fechadura trocada…)?'); if (!o) return;
+          const f = d.restrita ? confirm('A fechadura foi trocada? (obrigatório para chave restrita)') : confirm('A fechadura foi trocada?');
+          await G.api('POST', `/routine/keys/${d.repor}/replace`, { obs: o, fechadura_trocada: f }); G.toast('Chave reposta.'); await atualizar();
+        }
+        else if (d.autorizar) {
+          const p = prompt('Nome de quem pode retirar (comece com - para tirar da lista):'); if (!p) return;
+          const remover = p.trim().startsWith('-');
+          await G.api('POST', `/routine/keys/${d.autorizar}/holders`, { acao: remover ? 'remover' : 'incluir', pessoa: p.trim().replace(/^-\s*/, '') }); await atualizar();
+        }
         else if (d.devolver) { await G.api('POST', `/routine/keys/${d.devolver}/return`, {}); G.toast('Devolução registrada.'); await atualizar(); }
       } catch (e) { erro(e); }
     });

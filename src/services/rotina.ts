@@ -151,49 +151,94 @@ export async function descartarAchado(db: Db, ctx: Ctx, id: string, b: z.infer<t
   return { ok: true };
 }
 
-// ------------------------------------------------------------------ chaves (ADR-406, ADR-407)
-export const chaveSchema = z.object({ chave: texto(2, 80), setor: texto(2, 80) }).strict();
+// ------------------------------------------------------------------ chaves (ADR-406, ADR-407; restritas, prazo e extravio: ADR-503 a 505)
+export const chaveSchema = z.object({ chave: texto(2, 80), setor: texto(2, 80), restrita: z.boolean().default(false) }).strict();
 export async function criarChave(db: Db, ctx: Ctx, b: z.infer<typeof chaveSchema>) {
-  const { rows: [r] } = await db.query(`INSERT INTO key_catalog (tenant_id, label, sector, updated_by) VALUES ($1,$2,$3,$4) RETURNING id`,
-    [ctx.tenantId, b.chave, b.setor, nome(ctx)]);
+  const { rows: [r] } = await db.query(`INSERT INTO key_catalog (tenant_id, label, sector, restricted, updated_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+    [ctx.tenantId, b.chave, b.setor, b.restrita, nome(ctx)]);
   await audit(db, ctx, { entity: 'key', entityId: r.id, action: 'criar_chave', diff: b });
   return { id: r.id as string };
 }
+/** Prazo da retirada: o informado (até 24 h) ou, nas retiradas antigas, o limite padrão de 12 h. */
+const PRAZO_SQL = `coalesce(l.due_at, l.taken_at + make_interval(hours => $1))`;
 export async function chaves(db: Db) {
   const { rows } = await db.query(
-    `SELECT k.id, k.label AS chave, k.sector AS setor, l.holder AS com, l.taken_at AS desde, l.taken_reg_by AS registrado_por,
-            (l.taken_at < now() - make_interval(hours => $1)) AS atrasada
+    `SELECT k.id, k.label AS chave, k.sector AS setor, k.restricted AS restrita, k.status AS situacao, k.status_note AS obs,
+            coalesce((SELECT json_agg(h.person ORDER BY h.person) FROM key_holders h WHERE h.key_id = k.id AND h.active), '[]') AS autorizados,
+            l.holder AS com, l.taken_at AS desde, l.taken_reg_by AS registrado_por, ${PRAZO_SQL} AS ate, (${PRAZO_SQL} < now()) AS atrasada
        FROM key_catalog k LEFT JOIN key_loans l ON l.key_id = k.id AND l.returned_at IS NULL
       WHERE k.active ORDER BY k.sector, k.label`, [HORAS_CHAVE]);
-  return { horas_limite: HORAS_CHAVE, chaves: rows.map((r) => ({ id: r.id, chave: r.chave, setor: r.setor,
-    retirada: r.com ? { com: r.com, desde: r.desde, registrado_por: r.registrado_por, atrasada: r.atrasada } : null })) };
+  return { horas_limite: HORAS_CHAVE, chaves: rows.map((r) => ({ id: r.id, chave: r.chave, setor: r.setor, restrita: r.restrita, situacao: r.situacao, obs: r.obs,
+    autorizados: r.autorizados, retirada: r.com ? { com: r.com, desde: r.desde, ate: r.ate, registrado_por: r.registrado_por, atrasada: r.atrasada } : null })) };
 }
 async function chaveAtiva(db: Db, id: string) {
-  const { rows: [k] } = await db.query(`SELECT active FROM key_catalog WHERE id = $1 FOR UPDATE`, [id]);
+  const { rows: [k] } = await db.query(`SELECT active, restricted, status, label FROM key_catalog WHERE id = $1 FOR UPDATE`, [id]);
   if (!k || !k.active) throw new AppError(404, 'CHAVE_NAO_ENCONTRADA', 'Chave não encontrada');
+  return k as { restricted: boolean; status: string; label: string };
 }
-export const retiradaSchema = z.object({ com: texto(3, 120) }).strict();
+export const retiradaSchema = z.object({ com: texto(3, 120), doc_final: z.string().regex(/^[0-9A-Za-z]{4}$/, '4 últimos caracteres do documento').optional(),
+  horas: z.number().int().min(1).max(24).optional() }).strict();
 export async function retirarChave(db: Db, ctx: Ctx, id: string, b: z.infer<typeof retiradaSchema>) {
-  await chaveAtiva(db, id);
+  const k = await chaveAtiva(db, id);
+  if (k.status === 'extraviada') throw new AppError(409, 'CHAVE_EXTRAVIADA', `A chave ${k.label} está extraviada: só volta depois de reposta`);
   const { rows: [aberta] } = await db.query(`SELECT holder FROM key_loans WHERE key_id = $1 AND returned_at IS NULL`, [id]);
   if (aberta) throw new AppError(409, 'CHAVE_EMPRESTADA', `A chave está com ${aberta.holder}; registre a devolução antes`);
-  const { rows: [r] } = await db.query(`INSERT INTO key_loans (tenant_id, key_id, holder, taken_reg_by) VALUES ($1,$2,$3,$4) RETURNING id`,
-    [ctx.tenantId, id, b.com, nome(ctx)]);
-  await audit(db, ctx, { entity: 'key', entityId: id, action: 'retirar_chave', diff: { com: b.com } });
-  return { id: r.id as string };
-}
-export async function devolverChave(db: Db, ctx: Ctx, id: string) {
-  await chaveAtiva(db, id);
+  if (k.restricted) {
+    const { rows: [ok] } = await db.query(`SELECT 1 FROM key_holders WHERE key_id = $1 AND active AND lower(person) = lower($2)`, [id, b.com]);
+    if (!ok) throw new AppError(403, 'NAO_AUTORIZADO', `Chave restrita: ${b.com} não está na lista de quem pode retirar`);
+    if (!b.doc_final) throw new AppError(400, 'DOCUMENTO_OBRIGATORIO', 'Chave restrita: confira o documento e informe os 4 últimos caracteres');
+  }
+  // sem prazo informado vale o limite padrão (due_at nulo → taken_at + 12 h), como nas retiradas antigas
   const { rows: [r] } = await db.query(
-    `UPDATE key_loans SET returned_at = now(), returned_reg_by = $2 WHERE key_id = $1 AND returned_at IS NULL RETURNING holder`, [id, nome(ctx)]);
+    `INSERT INTO key_loans (tenant_id, key_id, holder, taken_reg_by, holder_doc, due_at)
+     VALUES ($1,$2,$3,$4,$5, CASE WHEN $6::int IS NULL THEN NULL ELSE now() + make_interval(hours => $6::int) END)
+     RETURNING id, coalesce(due_at, taken_at + make_interval(hours => $7)) AS ate`,
+    [ctx.tenantId, id, b.com, nome(ctx), b.doc_final ?? null, b.horas ?? null, HORAS_CHAVE]);
+  await audit(db, ctx, { entity: 'key', entityId: id, action: 'retirar_chave', diff: { com: b.com, horas: b.horas ?? HORAS_CHAVE } });
+  return { id: r.id as string, devolver_ate: r.ate as string };
+}
+export const devolucaoSchema = z.object({ extraviada: z.boolean().default(false), obs: texto(5, 300).optional() }).strict();
+export async function devolverChave(db: Db, ctx: Ctx, id: string, b: z.infer<typeof devolucaoSchema> = { extraviada: false }) {
+  await chaveAtiva(db, id);
+  if (b.extraviada && !b.obs) throw new AppError(400, 'OBS_OBRIGATORIA', 'Conte como a chave foi perdida');
+  const { rows: [r] } = await db.query(
+    `UPDATE key_loans l SET returned_at = now(), returned_reg_by = $2, lost = $3, note = $4 WHERE key_id = $1 AND returned_at IS NULL
+     RETURNING holder, now() > ${PRAZO_SQL.replace('$1', '$5')} AS atrasada`, [id, nome(ctx), b.extraviada, b.obs ?? null, HORAS_CHAVE]);
   if (!r) throw new AppError(409, 'CHAVE_DISPONIVEL', 'A chave já está disponível');
-  await audit(db, ctx, { entity: 'key', entityId: id, action: 'devolver_chave', diff: { com: r.holder } });
+  if (b.extraviada) await db.query(`UPDATE key_catalog SET status = 'extraviada', status_note = $2, status_at = now() WHERE id = $1`, [id, b.obs]);
+  await audit(db, ctx, { entity: 'key', entityId: id, action: b.extraviada ? 'extravio_chave' : 'devolver_chave', diff: { com: r.holder, atrasada: r.atrasada } });
+  return { ok: true, atrasada: r.atrasada as boolean, extraviada: b.extraviada };
+}
+export const autorizadoSchema = z.object({ acao: z.enum(['incluir', 'remover']), pessoa: texto(3, 120) }).strict();
+export async function autorizarChave(db: Db, ctx: Ctx, id: string, b: z.infer<typeof autorizadoSchema>) {
+  const k = await chaveAtiva(db, id);
+  if (!k.restricted) throw new AppError(409, 'CHAVE_COMUM', 'Chave comum: qualquer pessoa identificada pode retirar');
+  if (b.acao === 'incluir') {
+    const { rows: [ja] } = await db.query(`SELECT 1 FROM key_holders WHERE key_id = $1 AND active AND lower(person) = lower($2)`, [id, b.pessoa]);
+    if (ja) throw new AppError(409, 'JA_AUTORIZADO', `${b.pessoa} já pode retirar esta chave`);
+    await db.query(`INSERT INTO key_holders (tenant_id, key_id, person, granted_by) VALUES ($1,$2,$3,$4)`, [ctx.tenantId, id, b.pessoa, nome(ctx)]);
+  } else {
+    const { rowCount } = await db.query(`UPDATE key_holders SET active = false, revoked_by = $3, revoked_at = now() WHERE key_id = $1 AND active AND lower(person) = lower($2)`,
+      [id, b.pessoa, nome(ctx)]);
+    if (!rowCount) throw new AppError(404, 'NAO_AUTORIZADO', `${b.pessoa} não está na lista desta chave`);
+  }
+  await audit(db, ctx, { entity: 'key', entityId: id, action: `autorizado_${b.acao}`, diff: { pessoa: b.pessoa } });
+  return { ok: true };
+}
+export const reposicaoSchema = z.object({ obs: texto(5, 300), fechadura_trocada: z.boolean() }).strict();
+export async function reporChave(db: Db, ctx: Ctx, id: string, b: z.infer<typeof reposicaoSchema>) {
+  const k = await chaveAtiva(db, id);
+  if (k.status !== 'extraviada') throw new AppError(409, 'CHAVE_ATIVA', 'A chave não está extraviada');
+  if (k.restricted && !b.fechadura_trocada) throw new AppError(400, 'TROCAR_FECHADURA', 'Chave restrita extraviada: troque a fechadura antes de repor (uma cópia perdida abre a porta)');
+  await db.query(`UPDATE key_catalog SET status = 'ativa', status_note = NULL, status_at = now() WHERE id = $1`, [id]);
+  await audit(db, ctx, { entity: 'key', entityId: id, action: 'repor_chave', reason: b.obs, diff: { fechadura_trocada: b.fechadura_trocada } });
   return { ok: true };
 }
 export async function historicoChave(db: Db, id: string) {
   const { rows } = await db.query(
-    `SELECT holder AS com, taken_at AS retirada, taken_reg_by AS retirada_por, returned_at AS devolucao, returned_reg_by AS devolucao_por
-       FROM key_loans WHERE key_id = $1 ORDER BY taken_at DESC LIMIT 30`, [id]);
+    `SELECT holder AS com, taken_at AS retirada, taken_reg_by AS retirada_por, returned_at AS devolucao, returned_reg_by AS devolucao_por, lost AS extraviada, note AS obs,
+            returned_at > coalesce(due_at, taken_at + make_interval(hours => $2)) AS atrasada
+       FROM key_loans WHERE key_id = $1 ORDER BY taken_at DESC LIMIT 30`, [id, HORAS_CHAVE]);
   return { historico: rows };
 }
 
@@ -208,7 +253,8 @@ export async function resumo(db: Db, ctx: Ctx) {
             (SELECT count(*)::int FROM occurrence_log WHERE status = 'aberta' AND severity = 'alta') AS ocorrencias_altas,
             (SELECT count(*)::int FROM lost_found WHERE status = 'guardado') AS achados_guardados,
             (SELECT count(*)::int FROM key_loans WHERE returned_at IS NULL) AS chaves_fora,
-            (SELECT count(*)::int FROM key_loans WHERE returned_at IS NULL AND taken_at < now() - make_interval(hours => $2)) AS chaves_atrasadas`,
+            (SELECT count(*)::int FROM key_loans WHERE returned_at IS NULL AND coalesce(due_at, taken_at + make_interval(hours => $2)) < now()) AS chaves_atrasadas,
+            (SELECT count(*)::int FROM key_catalog WHERE active AND status = 'extraviada') AS chaves_extraviadas`,
     [ctx.timezone, HORAS_CHAVE]);
-  return { ...r, atencao: (r.ocorrencias_altas as number) + (r.chaves_atrasadas as number) };
+  return { ...r, atencao: (r.ocorrencias_altas as number) + (r.chaves_atrasadas as number) + (r.chaves_extraviadas as number) };
 }

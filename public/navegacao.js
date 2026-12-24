@@ -64,7 +64,7 @@ export const MODULOS = [
     ] },
   { id: 'assistencial', nome: 'Assistencial', icone: 'coracao', secao: 'clinico', plano: 'clinicas', roda: true,
     descricao: 'Cuidado direto ao paciente: atendimento médico, enfermagem, internação crítica e prontuário.', telas: [
-      t('Prontuário Eletrônico (PEP)', 'prontuario', ['planoalta', 'sintomas'], { desc: 'Alergias, problemas por CID-10, evoluções SOAP assinadas e linha do tempo.' }),
+      t('Prontuário Eletrônico (PEP)', 'prontuario', ['planoalta', 'sintomas', 'tabagismo'], { desc: 'Alergias, problemas por CID-10, evoluções SOAP assinadas e linha do tempo.' }),
       t('Consultório Médico', 'agenda', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos'],
         { ir: { agType: 'consulta' }, desc: 'Agenda de consultas e os documentos médicos: atestados, receitas, encaminhamentos e pedidos.' }),
       t('Pronto-Atendimento', 'pa', ['portaagulha'], { desc: 'Urgência: chegada, classificação de risco, sepse com antibiótico em 60 min e desfecho.' }),
@@ -123,7 +123,7 @@ export const MODULOS = [
       t('Manutenção', 'manutencao', ['gases', 'gerador', 'aguahd', 'potabilidade', 'pmoc', 'pragas', 'extintores', 'residuos'],
         { desc: 'Ordens de serviço, preventivas, utilidades, resíduos e brigada.' }),
       t('SAME', 'same', ['assinaturas', 'lgpd'], { desc: 'Arquivo de prontuários, assinaturas e LGPD.' }),
-      t('Serviços internos', 'servicos', ['gestaoadm', 'facilidades', 'pertences', 'voluntarios', 'terceiros', 'apoiogeral'],
+      t('Serviços internos', 'servicos', ['gestaoadm', 'facilidades', 'pertences', 'voluntarios', 'terceiros', 'apoiogeral', 'utilidades'],
         { desc: 'Chamados internos, gestão administrativa, estacionamento, pertences e voluntariado.' }),
       t('Saúde ocupacional', 'saudeocupacional', ['acidentebiologico'], { desc: 'Exames da equipe e acidentes com material biológico.' }),
       t('CME', 'cme', [], { plano: 'hospitais_cc', desc: 'Cargas, indicadores, validade e kit rastreado até o paciente.' }),

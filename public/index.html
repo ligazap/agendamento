@@ -381,6 +381,8 @@
         <button data-tab="voluntarios">Voluntários, refeitório e empréstimos</button>
         <button data-tab="terceiros">Terceiros, obras e capelania</button>
         <button data-tab="apoiogeral">Necrotério, elevadores e intérpretes</button>
+        <button data-tab="utilidades">Energia, água e gás</button>
+        <button data-tab="tabagismo">Cessação do tabagismo</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -780,6 +782,7 @@
             <h3>Chaves</h3>
             <form id="rtChForm" class="eq-form eq-linha" data-so-admin hidden>
               <input name="chave" placeholder="Chave (ex.: Sala de reuniões)" required minlength="2" maxlength="80"><input name="setor" placeholder="Setor" required minlength="2" maxlength="80">
+              <label class="inline"><input type="checkbox" name="restrita"> Restrita (só quem estiver na lista retira)</label>
               <button class="primary">Cadastrar</button>
             </form>
             <div id="rtChaves"></div>
@@ -1168,6 +1171,50 @@
           <div class="eq-linha" data-guia hidden><input name="guia" placeholder="Nº da guia ou do ofício" minlength="3" maxlength="40"></div>
           <label class="inline"><input type="checkbox" name="conferido" required> Conferi nome e prontuário da pulseira com o documento</label>
           <div class="eq-linha"><button class="primary">Liberar</button><button type="button" id="agLibCancelar">Cancelar</button></div></form></dialog>
+      </section>
+      <section id="tab-utilidades" class="tab" hidden>
+        <p class="muted small">Leituras dos medidores de energia, água e gás: consumo do intervalo e por dia, alerta quando passa 30% da média dos últimos 90 dias (com justificativa), medidor sem leitura há 35 dias e meta mensal.</p>
+        <div id="cuResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Utilidades: energia, água e gás</h3>
+          <div class="eq-grade">
+            <details class="qx-novo" data-so-opera hidden><summary>Registrar leitura</summary>
+              <form id="cuLeituraForm" class="eq-form"><select id="cuMedSel" aria-label="Medidor"></select>
+                <div class="eq-linha"><input type="date" name="data" aria-label="Data da leitura" required><input name="valor" inputmode="decimal" placeholder="Valor do medidor" required pattern="[0-9]+([.,][0-9]{1,3})?" maxlength="15"></div>
+                <label class="inline"><input type="checkbox" name="troca"> O medidor foi trocado (o valor recomeça)</label><button class="primary">Registrar</button></form></details>
+            <details class="qx-novo" data-so-admin hidden><summary>Cadastrar medidor</summary>
+              <form id="cuMedForm" class="eq-form"><div class="eq-linha"><input name="codigo" placeholder="Código (ex.: EN-01)" required maxlength="16" style="max-width:160px"><select name="tipo" aria-label="Tipo"><option value="energia">Energia (kWh)</option><option value="agua">Água (m³)</option><option value="gas">Gás (m³)</option></select></div>
+                <div class="eq-linha"><input name="local" placeholder="Local (ex.: Subestação, Bloco B)" required minlength="2" maxlength="80"><input name="meta" inputmode="decimal" placeholder="Meta mensal (opcional)" pattern="[0-9]+([.,][0-9]{1,3})?" maxlength="15" style="max-width:190px"></div>
+                <button class="primary">Cadastrar</button></form></details>
+          </div>
+          <div id="cuMedidores"></div>
+        </div>
+      </section>
+      <section id="tab-tabagismo" class="tab" hidden>
+        <p class="muted small">Programa de cessação do tabagismo: avaliação com o teste de Fagerström e a fase de motivação, tratamento (medicamento com quem prescreveu), retornos com monóxido de carbono expirado (até 6 ppm confirma), abstinência após 4 semanas, recaída e desfecho.</p>
+        <div id="tqResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <details class="qx-novo"><summary>Nova avaliação</summary>
+            <input id="tqBusca" type="search" placeholder="Paciente: nome ou prontuário" aria-label="Buscar paciente" maxlength="60"><div id="tqLista" class="eq-linha"></div><div id="tqEscolhido"></div>
+            <form id="tqForm" class="eq-form">
+              <div class="eq-linha"><label class="inline">Cigarros por dia <input type="number" name="cigarros" min="1" max="100" required style="max-width:90px"></label><label class="inline">Anos fumando <input type="number" name="anos" min="0" max="90" required style="max-width:90px"></label></div>
+              <fieldset class="tq-fager"><legend>Teste de Fagerström</legend>
+                <label class="inline">Primeiro cigarro depois de acordar <select name="primeiro"><option value="ate_5min">Em até 5 min</option><option value="6_30min">De 6 a 30 min</option><option value="31_60min">De 31 a 60 min</option><option value="apos_60min">Depois de 60 min</option></select></label>
+                <label class="inline"><input type="checkbox" name="proibido"> Acha difícil não fumar onde é proibido</label>
+                <label class="inline"><input type="checkbox" name="largar"> O cigarro mais difícil de largar é o primeiro da manhã</label>
+                <label class="inline"><input type="checkbox" name="manha"> Fuma mais nas primeiras horas do dia</label>
+                <label class="inline"><input type="checkbox" name="doente"> Fuma mesmo doente, de cama</label></fieldset>
+              <div class="eq-linha"><select name="fase" aria-label="Fase de motivação"><option value="pre_contemplacao">Pré-contemplação (não pensa em parar)</option><option value="contemplacao">Contemplação (pensa em parar)</option><option value="preparacao" selected>Preparação (vai parar em 30 dias)</option><option value="acao">Ação (parou há menos de 6 meses)</option><option value="manutencao">Manutenção</option></select>
+                <label class="inline">Data de parada <input type="date" name="parada"></label></div>
+              <fieldset class="tq-trat"><legend>Tratamento</legend>
+                <label class="inline"><input type="checkbox" name="trat" value="aconselhamento" checked> Aconselhamento</label><label class="inline"><input type="checkbox" name="trat" value="grupo"> Grupo</label>
+                <label class="inline"><input type="checkbox" name="trat" value="adesivo"> Adesivo de nicotina</label><label class="inline"><input type="checkbox" name="trat" value="goma"> Goma</label><label class="inline"><input type="checkbox" name="trat" value="pastilha"> Pastilha</label>
+                <label class="inline"><input type="checkbox" name="trat" value="bupropiona"> Bupropiona</label><label class="inline"><input type="checkbox" name="trat" value="vareniclina"> Vareniclina</label></fieldset>
+              <input name="prescritor" placeholder="Quem prescreveu (nome e CRM)" minlength="3" maxlength="120" hidden>
+              <button class="primary">Iniciar acompanhamento</button></form></details>
+          <h3>Em acompanhamento <small id="tqInd" class="muted"></small></h3>
+          <div id="tqAtivos"></div>
+        </div>
       </section>
       <section id="tab-relatorios" class="tab" hidden>
         <div class="toolbar">

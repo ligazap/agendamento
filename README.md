@@ -517,6 +517,11 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Início junta o Meu dia e a roda de módulos; `#/meu-dia` leva a `#/inicio#meu-dia`.
   - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
   - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
+- **Leva 17 (chaves restritas, utilidades e tabagismo):**
+  - Chaves da rotina do setor: restrita só para quem está na lista, documento e prazo na retirada, extravio e reposição com a fechadura trocada.
+  - Energia, água e gás: leituras, consumo por dia, desvio acima de 30% da média com justificativa, meta mensal.
+  - Cessação do tabagismo: Fagerström, tratamento com prescritor, retornos com CO expirado, abstinência em 4 semanas e recaída.
+  - Ver ADR-503 a 512.
 - **Leva 16 (necrotério, elevadores e intérpretes):**
   - Necrotério: entrada só com óbito registrado e conferência por duas pessoas; liberação com declaração de óbito ou guia.
   - Elevadores: preventiva mensal, inspeção anual, ocorrências (pessoa presa é urgente) e interdição.

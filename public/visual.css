@@ -808,3 +808,9 @@ tr.ag-demorado td:first-child, .sp-lista li.ag-demorado { border-left: 3px solid
 .nav-search input { padding: 0 3.2rem 0 2rem; font-size: 13px; }
 .nav-kbd { right: .5rem; padding: 0 .3rem; font-size: 9.5px; }
 .nav-group[open] > summary .nav-cont.ponto { display: none; }   /* grupo aberto: o indicador fica só no item (ADR-501) */
+
+/* ------------------------------------------------------------ leva 17: chaves restritas, utilidades e tabagismo (ADR-503 a 512) */
+.tq-fager, .tq-trat { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0; padding: .5rem .75rem .65rem; border: 1px solid var(--line); border-radius: 10px; }
+.tq-fager legend, .tq-trat legend { padding: 0 .3rem; color: var(--muted); font-size: 12px; font-weight: 600; }
+.tq-fager > label:first-of-type { flex-basis: 100%; }
+#tqAtivos .tq-hist-linha td { background: var(--row-hover); }
