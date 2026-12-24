@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-x', data: 'dezembro de 2026', titulo: 'Agenda do médico cabe na tela e no celular', itens: [
+    'A grade do médico não precisa mais de rolagem lateral: idade, prontuário e convênio aparecem embaixo do nome do paciente.',
+    'No celular, cada horário vira um bloco com hora, situação, paciente, serviço e ações.',
+    'O campo Prontuário do cadastro do paciente voltou a ser só o prontuário dele (não abre a busca de pacientes).',
+  ] },
   { versao: '2026-12-w', data: 'dezembro de 2026', titulo: 'Paciente por CPF ou nome e filtros mais simples', itens: [
     'Em todo o sistema, o paciente é procurado pelo CPF ou pelo nome: os campos que pediam o prontuário mostram a lista e preenchem sozinhos.',
     'Novo agendamento: o paciente aparece ao digitar o CPF (sem Enter); o médico é digitado pelo nome; saiu o filtro "Tipo de consulta".',

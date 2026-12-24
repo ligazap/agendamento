@@ -517,6 +517,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Início junta o Meu dia e a roda de módulos; `#/meu-dia` leva a `#/inicio#meu-dia`.
   - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
   - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
+- **Grade do médico responsiva (ADR-517):** sem rolagem lateral no computador e em blocos no celular.
 - **Paciente por CPF ou nome em todo o sistema (ADR-516):**
   - Os campos que pediam o prontuário aceitam CPF ou nome, com lista; a busca de pacientes não usa mais o prontuário.
   - Novo agendamento: CPF com resultado automático, médico digitado pelo nome, sem "Tipo de consulta", Encaixe e Jornada com ícone.

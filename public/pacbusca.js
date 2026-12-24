@@ -100,6 +100,8 @@ export function iniciarBuscaPaciente({ api, ignorar = ['#nvPacBusca', '#pacBusca
 
   const preparar = (el) => {
     if (el.dataset.pb || ignorar.some((s) => el.matches(s))) return;
+    // cadastro do próprio paciente (o formulário também pede o CPF): o prontuário ali é o dele, não uma busca
+    if (el.closest('form, dialog, .modal')?.querySelector('input[name="cpf"]')) { el.dataset.pb = 'nao'; return; }
     if (ehFiltro(el)) { el.dataset.pb = 'filtro'; el.placeholder = semProntuario(el.placeholder); return; }
     if (!ehCampoDeBusca(el)) return;
     el.dataset.pb = 'busca';
