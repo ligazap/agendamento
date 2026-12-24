@@ -814,3 +814,19 @@ tr.ag-demorado td:first-child, .sp-lista li.ag-demorado { border-left: 3px solid
 .tq-fager legend, .tq-trat legend { padding: 0 .3rem; color: var(--muted); font-size: 12px; font-weight: 600; }
 .tq-fager > label:first-of-type { flex-basis: 100%; }
 #tqAtivos .tq-hist-linha td { background: var(--row-hover); }
+
+/* ------------------------------------------------------------ painel lateral dos Relacionados (ADR-514) */
+.gaveta { position: fixed; inset: 0; z-index: 60; }
+.gaveta-fundo { position: absolute; inset: 0; background: rgb(13 34 48 / .4); }
+.gaveta-painel { position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(860px, 94vw);
+  background: var(--bg, var(--card)); border-left: 1px solid var(--line); box-shadow: var(--shadow-2); animation: gaveta-entra .18s ease-out; }
+@keyframes gaveta-entra { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gaveta-painel { animation: none; } }
+.gaveta-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; padding: .8rem 1rem; border-bottom: 1px solid var(--line); background: var(--card); }
+.gaveta-sobre { flex-basis: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.gaveta-cab h2 { flex: 1; margin: 0; font-size: 1.15rem; color: var(--ink); }
+.gaveta-x { width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 1rem; cursor: pointer; }
+.gaveta-corpo { flex: 1; overflow: auto; padding: 1rem; }
+.gaveta-corpo > .tab > .tela-cab, .gaveta-corpo > .tab > .tela-rel { display: none; }
+body.com-gaveta { overflow: hidden; }
+html[data-tema="escuro"] .gaveta-fundo { background: rgb(0 0 0 / .5); }

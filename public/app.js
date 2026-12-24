@@ -2,7 +2,7 @@
 import { initHub } from './hub.js';
 import { montarMenu, atualizarMenu, configurarBusca } from './menu.js';
 import { montarRodape } from './rodape.js';
-import { aplicarTema, iniciarTelas } from './telas.js';
+import { aplicarTema, iniciarTelas, fecharGaveta } from './telas.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
@@ -236,7 +236,6 @@ async function boot() {
   document.querySelectorAll('[data-admin]').forEach((el) => { el.hidden = state.me.papel !== 'admin'; });
   document.querySelectorAll('[data-compras]').forEach((el) => { el.hidden = !['farmacia', 'admin'].includes(state.me.papel); });
   atualizarMenu({ me: state.me, irPara });   // plano do hospital e menu por seção (ADR-480)
-  $('#agDate').value = today();
   $('#ccDate').value = today(); $('#ltDate').value = today();
   $('#apComp').value = today().slice(0, 7);
   $('#ldDe').value = addDays(today(), -30); $('#ldAte').value = today();
@@ -248,7 +247,7 @@ async function boot() {
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? telaInicial() ?? ''}"]`);   // tela inicial preferida (ADR-389)
   if (aba && !aba.hidden && !['inicio', 'meudia', 'modulo', 'naocontratado'].includes(aba.dataset.tab)) { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
-  if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
+  if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, carregar: carregarAba, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
     const prefs = iniciarPreferencias({ aplicarTema });
     const recursos = iniciarRecursos({ api, irPara });
@@ -321,8 +320,7 @@ function irPara(ir) {
   if (botao.dataset.semPlano) { location.hash = `#/${ir.tab}`; return; }   // fora do plano: página "Módulo não contratado" (ADR-480)
   if (botao.hidden) return toast('Seu perfil não tem acesso a esta tela. Fale com o administrador do hospital.', true);
   if (ir.tab === 'agenda' || ir.tab === 'novo') {
-    $('#agType').value = ir.agType ?? '';
-    if (ir.agType && $('#nvTipo').value !== ir.agType) { $('#nvTipo').value = ir.agType; $('#nvTipo').dispatchEvent(new Event('change')); $('#agType').value = ir.agType; }
+    if (ir.agType && $('#nvTipo').value !== ir.agType) { $('#nvTipo').value = ir.agType; $('#nvTipo').dispatchEvent(new Event('change')); }
   }
   if (ir.tab === 'financeiro') $('#finStatus').value = ir.finStatus ?? '';
   if (ir.tab === 'leitos') $('#ltKind').value = ir.bedKind ?? '';
@@ -334,127 +332,35 @@ $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="i
 
 // ------------------------------------------------------------------ abas
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
-  // Agenda e Novo agendamento são uma tela só (ADR-513): a Agenda abre o Novo agendamento nos agendamentos do dia
-  if (b.dataset.tab === 'agenda') { nvIrParaDoDia = true; document.querySelector('#tabs button[data-tab="novo"]').click(); return; }
+  fecharGaveta();   // tela aberta no painel lateral volta ao lugar antes de trocar de tela (ADR-514)
+  // a Agenda é o Novo agendamento (ADR-513/514): os agendamentos do dia ficam nos cards do médico
+  if (b.dataset.tab === 'agenda') { document.querySelector('#tabs button[data-tab="novo"]').click(); return; }
   sessionStorage.setItem('lsTab', b.dataset.tab);
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
-  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
-     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
+  carregarAba(b.dataset.tab);
 });
+/** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
+function carregarAba(tab) {
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+     apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
+}
 
 // ------------------------------------------------------------------ agenda do dia
 const TYPE_LABEL = { consulta: 'Consultas', exame: 'Exames (imagem e laboratório)', cirurgia: 'Mapa cirúrgico', medicacao: 'Central de infusão' };
-const loadAgenda = run(async () => {
-  const qs = new URLSearchParams({ data: $('#agDate').value, tipo: $('#agType').value, status: $('#agStatus').value });
-  const { agendamentos } = await api('GET', `/appointments?${qs}`);
-  const role = state.me.papel;
-  const groups = {};
-  agendamentos.forEach((a) => (groups[a.tipo] ??= []).push(a));
-  $('#agSummary').textContent = `${agendamentos.length} agendamento(s)`;
-  if (agVisao() === 'mes') return agMes();
-  if (agVisao() === 'grade') { $('#agList').innerHTML = agGrade(agendamentos); document.querySelectorAll('#agList [data-ag-ver]').forEach((b) => b.onclick = () => doAction('ver', b.dataset.agVer)); return; }
-  // próximo atendimento do dia em destaque (ADR-385)
-  const agoraMs = Date.now();
-  const proxId = $('#agDate').value === today() ? agendamentos.filter((a) => a.start_at && new Date(a.start_at).getTime() >= agoraMs - 10 * 60000
-    && !['cancelado', 'realizado', 'faltou', 'reagendado', 'em_atendimento'].includes(a.status)).sort((x, y) => x.start_at.localeCompare(y.start_at))[0]?.id : null;
-  $('#agList').innerHTML = Object.keys(groups).length ? Object.entries(groups).map(([t, list]) => `
-    <h3 class="group-title">${TYPE_LABEL[t]}</h3>
-    <table><thead><tr><th>Horário</th><th>Paciente</th><th>Procedimento</th><th>Recurso</th><th>Status</th><th>Financeiro</th><th></th></tr></thead><tbody>
-    ${list.map((a) => `<tr${a.id === proxId ? ' class="ag-proximo"' : ''}>
-      <td><b>${hhmm(a.start_at)}</b>–${hhmm(a.end_at)}${a.id === proxId ? ' <span class="ag-prox-tag">próximo</span>' : ''}<div class="sub"><button type="button" class="ex-copiar" data-copiar="${esc(a.protocolo)}" title="Copiar o protocolo">${esc(a.protocolo)}</button></div></td>
-      <td>${esc(a.paciente)}<div class="sub">${esc(a.prontuario)} ${a.origem === 'whatsapp_ia' ? badge('whatsapp_ia') : ''}</div></td>
-      <td>${esc(a.procedimento)}${a.protocolo_terapeutico ? ` <b>${esc(a.protocolo_terapeutico)}</b>` : ''}${a.fracao ? ` <b>fração ${a.fracao}/${a.fracoes}</b>` : ''}
-          <div class="sub">${esc(a.subtipo)}${a.encaixe_motivo ? ` — ${esc(a.encaixe_motivo)}` : ''}</div>
-          ${(a.alertas_estoque ?? []).map((x) => `<div class="sub" style="color:var(--warn)">⚠ ${esc(x)}</div>`).join('')}</td>
-      <td>${esc(a.profissional ?? '')}<div class="sub">${esc(a.sala)}${a.poltrona ? ` · ${esc(a.poltrona)}` : ''}${a.equipamento ? ` · ${esc(a.equipamento)}` : ''}</div></td>
-      <td>${badge(a.status)}${a.validacao_farmaceutica !== 'nao_aplicavel' ? `<div class="sub">farmácia: ${badge(a.validacao_farmaceutica)}</div>` : ''}</td>
-      <td>${badge(a.status_financeiro)}<div class="sub">${esc(a.convenio)}</div></td>
-      <td><div class="actions">${actionsFor(a, role)}</div></td></tr>`).join('')}
-    </tbody></table>`).join('') : '<p class="muted">Nenhum agendamento para os filtros.</p>';
-  document.querySelectorAll('#agList [data-act]').forEach((b) => b.onclick = () => doAction(b.dataset.act, b.dataset.id));
-});
-['#agDate', '#agType', '#agStatus'].forEach((s) => $(s).onchange = loadAgenda);
-
-// Agenda em grade (ADR-353): colunas por sala, linhas de 15 em 15 minutos, cor pela situação e a linha de "agora".
-const agVisao = () => { try { const v = localStorage.getItem('lsAgVisao'); return v === 'grade' || v === 'mes' ? v : 'lista'; } catch { return 'lista'; } };
-// Calendário de ocupação do mês (ADR-374): cada dia com a carga; o clique abre o dia na lista
-async function agMes() {
-  const mes = ($('#agDate').value || today()).slice(0, 7);
-  const { dias, pico } = await api('GET', `/agenda/ocupacao?mes=${mes}${$('#agType').value ? `&tipo=${encodeURIComponent($('#agType').value)}` : ''}`);
-  const total = dias.reduce((a, d) => a + d.total, 0);
-  $('#agSummary').textContent = `${total} atendimento(s) no mês`;
-  const prim = new Date(dias[0].data + 'T12:00:00').getDay();   // 0 = domingo
-  const hoje = today();
-  const nomeMes = new Date(dias[0].data + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const nivel = (n) => (!n ? 0 : Math.min(4, Math.ceil((n / Math.max(1, pico)) * 4)));
-  $('#agList').innerHTML = `<div class="ag-mes-cab"><button type="button" class="sm" data-ag-mes="-1">‹ anterior</button><b>${esc(nomeMes)}</b><button type="button" class="sm" data-ag-mes="1">próximo ›</button></div>
-    <div class="ag-mes">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d) => `<span class="ag-mes-dsem">${d}</span>`).join('')}
-    ${'<span></span>'.repeat(prim)}${dias.map((d) => `<button type="button" class="ag-dia nivel-${nivel(d.total)}${d.data === hoje ? ' hoje' : ''}" data-ag-dia="${d.data}"
-      title="${esc(`${dataBr(d.data)}: ${d.ativos} marcado(s), ${d.realizados} realizado(s), ${d.faltas} falta(s), ${d.cancelados} cancelado(s)`)}">
-      <span class="ag-dia-n">${Number(d.data.slice(8))}</span><b>${d.total || ''}</b>${d.faltas ? `<small class="ag-dia-f">${d.faltas} falta(s)</small>` : ''}</button>`).join('')}</div>
-    <p class="muted small">Cor mais forte = dia mais cheio (pico ${pico}). Clique num dia para ver a lista.</p>`;
-  document.querySelectorAll('[data-ag-dia]').forEach((b) => b.onclick = () => {
-    $('#agDate').value = b.dataset.agDia;
-    try { localStorage.setItem('lsAgVisao', 'lista'); } catch { /* */ }
-    document.querySelectorAll('.ag-visao [data-visao]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.visao === 'lista')));
-    loadAgenda();
-  });
-  document.querySelectorAll('[data-ag-mes]').forEach((b) => b.onclick = () => {
-    const d = new Date(dias[0].data + 'T12:00:00'); d.setMonth(d.getMonth() + Number(b.dataset.agMes));
-    $('#agDate').value = d.toLocaleDateString('en-CA'); loadAgenda();
-  });
+/** Depois de agendar ou de uma ação (confirmar, chegada, falta, cancelar…): redesenha os cards do dia e a agenda aberta (ADR-514). */
+function loadAgenda() {
+  if ($('#tab-novo').hidden) return;
+  if (nv.busca && nv.cardsDia && $('#nvCards')) run(nvCards)();
+  if (nv.agenda && nv.dia) run(nvEscolherDia)(nv.dia);
 }
-const agMin = (iso) => { const [h, m] = hhmm(iso).split(':').map(Number); return h * 60 + m; };
-function agGrade(ags) {
-  const lista = ags.filter((a) => a.start_at && a.end_at);
-  if (!lista.length) return '<p class="muted">Nenhum agendamento para os filtros.</p>';
-  const salas = [...new Set(lista.map((a) => a.sala || 'Sem sala'))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
-  const ini = Math.floor(Math.min(...lista.map((a) => agMin(a.start_at))) / 60) * 60;
-  const fim = Math.ceil(Math.max(...lista.map((a) => Math.max(agMin(a.end_at), agMin(a.start_at) + 15))) / 60) * 60;
-  const linha = (min) => Math.round((min - ini) / 15) + 2;
-  // horários que se sobrepõem na mesma sala ficam lado a lado (faixas), sem esconder um atrás do outro
-  const faixa = new Map(), faixasDa = {};
-  for (const sala of salas) {
-    const fins = [];
-    lista.filter((a) => (a.sala || 'Sem sala') === sala).sort((x, y) => agMin(x.start_at) - agMin(y.start_at)).forEach((a) => {
-      const s = agMin(a.start_at); let f = fins.findIndex((e) => e <= s); if (f < 0) { f = fins.length; fins.push(0); }
-      fins[f] = Math.max(agMin(a.end_at), s + 15); faixa.set(a.id, f);
-    });
-    faixasDa[sala] = Math.max(1, fins.length);
-  }
-  const col0 = {}; let c = 2;
-  for (const sala of salas) { col0[sala] = c; c += faixasDa[sala]; }
-  const horas = [];
-  for (let m = ini; m < fim; m += 60) horas.push(`<div class="ag-hora" style="grid-row:${linha(m)} / span 4">${String(m / 60).padStart(2, '0')}:00</div>`);
-  const blocos = lista.map((a) => {
-    const s = agMin(a.start_at), e = Math.max(agMin(a.end_at), s + 15);
-    return `<button type="button" class="ag-bloco ag-st-${esc(a.status)}" data-ag-ver="${a.id}" style="grid-column:${col0[a.sala || 'Sem sala'] + faixa.get(a.id)};grid-row:${linha(s)} / ${linha(e)}"
-      title="${esc(`${hhmm(a.start_at)}–${hhmm(a.end_at)} · ${a.paciente} · ${a.procedimento} · ${BADGE_TXT[a.status] ?? a.status}`)}">
-      <b>${hhmm(a.start_at)} ${esc(a.paciente)}</b><span>${esc(a.procedimento)}</span><span class="sub">${esc(a.profissional ?? '')}</span></button>`;
-  }).join('');
-  const agora = new Date();
-  const hoje = $('#agDate').value === agora.toLocaleDateString('en-CA', { timeZone: state.tz });
-  const mAgora = agMin(agora.toISOString());
-  const marca = hoje && mAgora >= ini && mAgora < fim
-    ? `<div class="ag-agora" style="grid-column:2 / -1;grid-row:${linha(Math.floor(mAgora / 15) * 15)};--frac:${(mAgora % 15) / 15}"><span>agora ${hhmm(agora.toISOString())}</span></div>` : '';
-  const legenda = ['agendado', 'confirmado', 'em_atendimento', 'realizado', 'faltou', 'cancelado'].map((s) => `<span class="ag-leg ag-st-${s}">${esc(BADGE_TXT[s] ?? s.replace('_', ' '))}</span>`).join('');
-  return `<div class="ag-legenda">${legenda}</div><div class="ag-grade-rolar"><div class="ag-grade" style="grid-template-columns:64px ${salas.map((s) => `repeat(${faixasDa[s]}, minmax(${faixasDa[s] > 1 ? 150 : 200}px, 1fr))`).join(' ')};grid-template-rows:36px repeat(${(fim - ini) / 15}, 28px)">
-    <div class="ag-canto"></div>${salas.map((s) => `<div class="ag-sala" style="grid-column:${col0[s]} / span ${faixasDa[s]}">${esc(s)}</div>`).join('')}
-    ${horas.join('')}${blocos}${marca}</div></div>`;
-}
-document.querySelectorAll('.ag-visao [data-visao]').forEach((b) => {
-  b.setAttribute('aria-pressed', String(b.dataset.visao === agVisao()));
-  b.onclick = () => {
-    try { localStorage.setItem('lsAgVisao', b.dataset.visao); } catch { /* sem guardar */ }
-    document.querySelectorAll('.ag-visao [data-visao]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    loadAgenda();
-  };
-});
-$('#agRefresh').onclick = loadAgenda;
 
 function actionsFor(a, role) {
-  const btn = (act, label) => `<button class="sm" data-act="${act}" data-id="${a.id}">${label}</button>`;
+  return acoesDe(a, role).map(([act, label]) => `<button class="sm" data-act="${act}" data-id="${a.id}">${label}</button>`).join('');
+}
+/** As ações do agendamento para o papel: [ação, rótulo], com Detalhes primeiro. */
+function acoesDe(a, role) {
+  const btn = (act, label) => [act, label];
   const out = [btn('ver', 'Detalhes')];
   const active = ['agendado', 'confirmado'].includes(a.status);
   const front = ['recepcao', 'admin'].includes(role);
@@ -464,7 +370,7 @@ function actionsFor(a, role) {
   if (front && a.status === 'em_atendimento') out.push(btn('done', 'Realizado'));
   if (['farmacia', 'admin'].includes(role) && a.validacao_farmaceutica === 'pendente') out.push(btn('pharma', 'Validar prescrição'));
   if (['faturamento', 'recepcao', 'admin'].includes(role) && a.status_financeiro === 'pendente_autorizacao') out.push(btn('auth', 'Autorizar guia'));
-  return out.join('');
+  return out;
 }
 
 const doAction = run(async (act, id) => {
@@ -605,7 +511,7 @@ function patientRef() {
 // calendário do mês → horários do dia → agendar. Usa só GET /availability, com as regras de sempre (cobertura, estoque...).
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], feriados: {}, seq: 0,
-  cardsDia: '', cardsData: null, cardsSeq: 0, cardsFechado: false, agDiaAberto: false, agDiaCarregada: false, agDiaSeq: 0,
+  cardsDia: '', cardsData: null, cardsSeq: 0, cardsFechado: false, gOrd: { c: 'hora', d: 1 },
   diaSel: '', agSel: '', agendasDia: [], agDiaData: null };   // dia escolhido no calendário, agenda escolhida do prestador (ADR-513)
 const nvDiaDe = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz });
 const nvMesNome = () => { const [Y, M] = nv.mes.split('-').map(Number); return `${MESES[M - 1]} de ${Y}`; };
@@ -635,7 +541,6 @@ const NV_TIPO = {
 };
 const nvTipoCfg = () => NV_TIPO[$('#nvTipo').value] ?? NV_TIPO.consulta;
 const nvConsulta = () => $('#nvTipo').value === 'consulta';
-let nvIrParaDoDia = false;
 function nvRotulosTipo() {
   const c = nvTipoCfg();
   $('#nvEspRot').textContent = c.esp; $('#nvEspRot').classList.toggle('aa-obrig', c.espObrig);
@@ -647,18 +552,13 @@ function nvRotulosTipo() {
 /** Troca de tipo: rótulos, a lista do dia no mesmo tipo e, sem busca feita, a dica do tipo. */
 function nvTipoMudou() {
   nvRotulosTipo();
-  $('#agType').value = $('#nvTipo').value;
   if (!nv.busca) nvSemResultado();
-  if (!$('#tab-novo').hidden) loadAgenda();
 }
-/** Abre a tela (Novo agendamento ou Agenda): rótulos do tipo, lista do dia e, vindo da Agenda, rola até ela. */
+/** Abre a tela (Novo agendamento ou Agenda): rótulos do tipo e os cards e a agenda do dia atualizados. */
 function nvAbrirTela() {
   nvRotulosTipo();
   loadAgenda();
-  if (nvIrParaDoDia) { nvIrParaDoDia = false; setTimeout(() => $('#nvDoDia').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }
 }
-/** O dia escolhido no calendário vale também para a lista dos agendamentos do dia. */
-function nvSincronizarDoDia(d) { if (d && $('#agDate').value !== d) { $('#agDate').value = d; loadAgenda(); } }
 /** Consulta: escolheu a especialidade → busca na hora (médicos do dia nos cards e dias com vaga no calendário). */
 function nvAutoEsp() {
   if (!nvConsulta() || !$('#nvEsp').value) return;
@@ -674,17 +574,14 @@ const nvAutoProf = run(async () => {
   if (!id) return;
   const ags = nv.agendas.filter((a) => a.profId === id);
   if (!ags.length) { toast(`Sem vaga deste médico em ${nvMesNome()} para esse serviço. Veja o próximo mês (›).`, true); return; }
-  nv.agDiaAberto = true;
-  // sem tipo de consulta escolhido, abre a consulta comum (primeira consulta ou consulta) antes de pareceres e retornos
-  const ag = ags.find((a) => a.procId === $('#nvProc').value) ?? ags.find((a) => /^(primeira )?consulta/i.test(a.serv)) ?? ags[0];
+  const ag = nvAgendaDoProf(id);
   const pedido = nv.diaSel && nv.diaSel >= today() && nv.diaSel.startsWith(nv.mes) && nv.diaSel;
   await nvEscolherAgenda(ag.k, pedido && nv.diasVaga.has(pedido) ? pedido : undefined);
   $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-/** Clique num dia do calendário: com agenda escolhida e vaga, os horários; senão, os médicos do dia e a lista do dia. */
+/** Clique num dia do calendário: com agenda escolhida e vaga, os horários; senão, os médicos do dia com os marcados. */
 async function nvClicarDia(d) {
   nv.diaSel = d;
-  nvSincronizarDoDia(d);
   if (nv.agenda && nv.diasVaga.has(d)) return nvEscolherDia(d);
   Object.assign(nv, { dia: d, diaRes: null, diaSlots: [], agendasDia: [] });
   nvCalendario();
@@ -818,7 +715,7 @@ async function nvBuscar() {
     const prest = nvPrestador(s);
     const k = `${r.procedimento.id}|${s.profissional?.id ?? 'local:' + prest}`;
     if (!mapa.has(k)) mapa.set(k, { k, procId: r.procedimento.id, profId: s.profissional?.id ?? null, esp: nvEspNome(r.procedimento.id), prest,
-      serv: r.procedimento.nome + (r.protocolo ? ` (${r.protocolo.codigo})` : ''), plano: nvPlano(r.cobertura),
+      serv: r.procedimento.nome + (r.protocolo ? ` (${r.protocolo.codigo})` : ''), plano: nvPlano(r.cobertura), dur: r.duracao_minutos ?? null,
       naoCoberto: r.cobertura.tipo_pagamento !== 'particular' && !r.cobertura.coberto, proxima: s.inicio });
   }));
   nv.busca = data;
@@ -893,7 +790,6 @@ async function nvEscolherDia(d) {
   if (!ag) return;
   const seq = ++nv.seq;
   nv.dia = d; nv.diaSel = d; nv.diaRes = null; nv.diaSlots = [];
-  nvSincronizarDoDia(d);
   nvCalendario();
   if (nv.cardsDia !== d && $('#nvCards')) { nv.cardsDia = d; $('#nvCardsDia').value = d; run(nvCards)(); }
   if ($('#nvHorarios')) $('#nvHorarios').innerHTML = '<p class="muted">Carregando os horários…</p>';
@@ -931,6 +827,7 @@ function nvHorarios() {
   const seletor = ags.length > 1 ? `<div class="aa-agsel" role="group" aria-label="Agendas do dia"><p><b>${esc(ag.prest)} tem ${ags.length} agendas em ${diaBR(nv.dia)}.</b> ${precisa ? 'Escolha uma:' : ''}</p>${
     ags.map((a) => `<button type="button" class="aa-agsel-item${nv.agSel === a.id ? ' is-sel' : ''}" data-aa-agsel="${esc(a.id)}" aria-pressed="${nv.agSel === a.id}">
       <b>${esc(a.inicio)}–${esc(a.fim)}</b><span>${esc([a.sala, nvAndar(a.andar)].filter(Boolean).join(' · ') || 'Sala não informada')}</span><small>${a.livres} livre(s) de ${a.vagas}</small></button>`).join('')}</div>` : '';
+  if (ag.profId) { nvGradeDia(r, seletor, precisa); return; }
   box.innerHTML = `<h3>${esc(ag.prest)} · ${esc(ag.serv)}</h3>
     <p class="sub">${esc(nvSemana(nv.dia))}, ${diaBR(nv.dia)} · ${precisa ? 'escolha a agenda' : `${visiveis.length} horário(s) livre(s)`} · ocupa ${r.duracao_minutos} min</p>
     ${seletor}
@@ -939,14 +836,109 @@ function nvHorarios() {
       <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b><br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
       ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${
       s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('') ||
-      '<p class="muted">Sem horário livre nesta agenda. Escolha outra agenda ou outro dia.</p>'}</div>`}
-    ${ag.profId && !precisa ? `<details class="aa-agdia" id="nvAgDia"${nv.agDiaAberto ? ' open' : ''}><summary>Agenda completa do dia: todos os horários, com a situação de cada um</summary><div id="nvAgDiaBox"></div></details>` : ''}`;
+      '<p class="muted">Sem horário livre nesta agenda. Escolha outra agenda ou outro dia.</p>'}</div>`}`;
   box.querySelectorAll('.slots [data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
   box.querySelectorAll('[data-aa-agsel]').forEach((b) => b.onclick = () => { nv.agSel = b.dataset.aaAgsel; nvHorarios(); });
-  nv.agDiaCarregada = false;
-  const det = $('#nvAgDia');
-  if (det) { det.ontoggle = () => { nv.agDiaAberto = det.open; nvAgendaDiaSeAberta(); }; nvAgendaDiaSeAberta(); }
 }
+
+/** Linhas da grade: a agenda do dia do prestador (livres, ocupados, bloqueados) com os livres que a busca oferece para o serviço.
+ *  Um livre só ganha "Agendar" quando a busca o oferece (valem a duração e as regras do serviço). */
+function nvGradeLinhas(r) {
+  const ag = nv.agenda, dd = nv.agDiaData;
+  const p = dd?.dia === nv.dia && dd.prof === ag.profId ? dd.prestadores?.find((x) => x.profissional?.id === ag.profId) ?? null : null;
+  const dur = r?.duracao_minutos ?? null;
+  const porIni = new Map();
+  nv.diaSlots.forEach((x, j) => { if (nvSlotNaAgenda(x)) porIni.set(Date.parse(x.inicio), j); });
+  const usados = new Set();
+  const linhas = (p?.linhas ?? []).filter(nvNaAgenda).map((l) => {
+    const t = Date.parse(l.inicio);
+    const j = l.situacao === 'livre' && !l.passado ? porIni.get(t) : undefined;
+    if (j !== undefined) usados.add(t);
+    return { ...l, j, min: l.agendamento ? (l.fim ? Math.round((Date.parse(l.fim) - t) / 60000) : null) : j !== undefined ? dur : null };
+  });
+  porIni.forEach((j, t) => {
+    if (usados.has(t)) return;
+    const x = nv.diaSlots[j];
+    linhas.push({ hora: hhmm(x.inicio), inicio: x.inicio, sala: x.local.sala, situacao: 'livre', j, min: dur });
+  });
+  const c = { vagas: 0, livres: 0, ocupadas: 0, bloqueadas: 0 };
+  linhas.forEach((l) => {
+    if (l.continuacao) return;
+    c.vagas++;
+    if (l.situacao === 'livre') c.livres++; else if (['bloqueado', 'reservado'].includes(l.situacao)) c.bloqueadas++; else c.ocupadas++;
+  });
+  const o = nv.gOrd, chave = { hora: (l) => l.inicio, situacao: (l) => AA_SIT[l.situacao] ?? l.situacao, paciente: (l) => l.agendamento?.paciente.nome ?? '' }[o.c];
+  const vazio = (l) => (o.c === 'paciente' && !chave(l) ? 1 : 0);   // sem paciente fica no fim, nas duas ordens
+  linhas.sort((a, b) => vazio(a) - vazio(b) || o.d * String(chave(a)).localeCompare(String(chave(b)), 'pt-BR') || Date.parse(a.inicio) - Date.parse(b.inicio));
+  return { p, linhas, c, dur };
+}
+const nvContadores = (c) => `<p class="aa-cont" aria-label="Contadores do dia"><span><b>${c.vagas}</b> vagas</span><span class="c-livre"><b>${c.livres}</b> livres</span>
+  <span class="c-ocup"><b>${c.ocupadas}</b> ocupadas</span><span class="c-bloq"><b>${c.bloqueadas}</b> bloqueadas</span></p>`;
+
+/** Agenda do dia do prestador em grade (ADR-515): Hora, Situação, Paciente, Idade/Prontuário, Serviço/Duração, Convênio/Plano e Ações. */
+function nvGradeDia(r, seletor, precisa) {
+  const box = $('#nvHorarios'), ag = nv.agenda;
+  const { p, linhas, c, dur } = nvGradeLinhas(r);
+  const local = p ? nvLocal(p) : '';
+  const role = state.me.papel;
+  const ord = (k, rot) => `<button type="button" class="aa-ord${nv.gOrd.c === k ? ' is-sel' : ''}" data-g-ord="${k}">${rot} <span aria-hidden="true">${nv.gOrd.c === k ? (nv.gOrd.d > 0 ? '↑' : '↓') : '↕'}</span></button>`;
+  const celAcoes = (l) => {
+    if (l.j !== undefined) return `<button type="button" class="sm" data-aa-h="${l.j}" aria-label="Agendar às ${esc(l.hora)}">Agendar</button>`;
+    const a = l.agendamento;
+    if (!a?.id || l.continuacao) return '';
+    const lista = acoesDe({ ...a, start_at: l.inicio }, role).filter(([x]) => x !== 'ver');
+    return `<button type="button" class="sm" data-act="ver" data-id="${esc(a.id)}">Ver detalhes</button>${lista.length ? `<details class="aa-menu"><summary aria-label="Ações de ${esc(a.paciente.nome)}, ${esc(l.hora)}">Ações <span aria-hidden="true">▾</span></summary>
+      <div class="aa-menu-lista" role="menu">${lista.map(([x, rot]) => `<button type="button" role="menuitem" data-act="${x}" data-id="${esc(a.id)}">${esc(rot)}</button>`).join('')}</div></details>` : ''}`;
+  };
+  const linha = (l) => {
+    const a = l.agendamento, [conv, ...pl] = (a?.plano ?? '').split(' · ');
+    return `<tr class="aa-st aa-st-${esc(l.situacao)}${l.passado ? ' is-passado' : ''}">
+      <td><b>${esc(l.hora)}</b>${l.sala ? `<small>${esc(l.sala)}</small>` : ''}</td>
+      <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${l.continuacao ? '<small>continua</small>' : ''}${l.fora_da_grade || a?.encaixe ? '<small>encaixe</small>' : ''}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
+      <td>${a ? `<b class="aa-nome">${esc(a.paciente.nome)}</b><small>${esc(a.protocolo)}</small>` : '<span class="muted">—</span>'}</td>
+      <td>${a ? `${a.paciente.idade != null ? `${a.paciente.idade} anos` : '—'}<small>${esc(a.paciente.prontuario ?? '—')}</small>` : '<span class="muted">—</span>'}</td>
+      <td>${a || l.j !== undefined ? `${esc(a?.servico ?? ag.serv)}${l.min ? `<small>${l.min} min</small>` : ''}` : '<span class="muted">—</span>'}</td>
+      <td>${a ? `${esc(conv)}${pl.length ? `<small>${esc(pl.join(' · '))}</small>` : ''}` : '<span class="muted">—</span>'}</td>
+      <td><div class="aa-gd-acoes">${celAcoes(l)}</div></td></tr>`;
+  };
+  box.innerHTML = `<section class="aa-grade-dia" aria-labelledby="nvGradeTit">
+    <header class="aa-gd-cab">
+      <div class="aa-gd-topo"><h3 id="nvGradeTit">${esc(ag.prest)}<span> · ${esc(ag.esp !== '—' ? ag.esp : ag.serv)}${local ? ` · ${esc(local)}` : ''}</span></h3>${p ? nvContadores((nv.agendasDia?.length ?? 0) > 1 ? c : p.totais) : ''}</div>
+      <p class="sub"><span class="aa-cap">${esc(nvSemana(nv.dia))}</span>, ${diaBR(nv.dia)} · ${esc(ag.serv)}${dur ? ` · ${dur} min` : ''} · ${esc(ag.plano)}</p>
+      ${nvLegenda()}
+    </header>
+    ${seletor ? `<div class="aa-gd-sel">${seletor}</div>` : ''}
+    ${r.bloqueios.map((b) => `<div class="notice err aa-gd-aviso"><b>${esc(b.codigo)}</b> · ${esc(b.mensagem)}</div>`).join('')}
+    ${precisa ? '' : linhas.length ? `<div class="aa-gd-tab"><table class="aa-gd-t"><caption class="sr-only">Agenda de ${esc(ag.prest)} em ${diaBR(nv.dia)}</caption>
+      <thead><tr><th>${ord('hora', 'Hora')}</th><th>${ord('situacao', 'Situação')}</th><th>${ord('paciente', 'Paciente')}</th><th>Idade/Prontuário</th><th>Serviço/Duração</th><th>Convênio/Plano</th><th class="aa-gd-dir">Ações</th></tr></thead>
+      <tbody>${linhas.map(linha).join('')}</tbody></table></div>`
+      : `<p class="aa-dica">Sem horários de ${esc(ag.prest)} em ${diaBR(nv.dia)}. Escolha outro dia no calendário.</p>`}
+  </section>`;
+  box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
+  box.querySelectorAll('[data-aa-agsel]').forEach((b) => b.onclick = () => { nv.agSel = b.dataset.aaAgsel; nvHorarios(); });
+  box.querySelectorAll('[data-g-ord]').forEach((b) => b.onclick = () => {
+    nv.gOrd = nv.gOrd.c === b.dataset.gOrd ? { c: b.dataset.gOrd, d: -nv.gOrd.d } : { c: b.dataset.gOrd, d: 1 };
+    nvHorarios();
+  });
+  box.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => { b.closest('details')?.removeAttribute('open'); doAction(b.dataset.act, b.dataset.id); });
+  box.querySelectorAll('.aa-menu').forEach((m) => m.ontoggle = () => {
+    if (!m.open) return;
+    box.querySelectorAll('.aa-menu[open]').forEach((x) => { if (x !== m) x.removeAttribute('open'); });
+    nvPosMenu(m);
+    m.querySelector('.aa-menu-lista button')?.focus({ preventScroll: true });
+  });
+}
+/** A lista do menu "Ações" fica fixa na tela (não é cortada pela rolagem da tabela), embaixo do botão ou, sem espaço, em cima. */
+function nvPosMenu(m) {
+  const rs = m.querySelector('summary').getBoundingClientRect(), lista = m.querySelector('.aa-menu-lista');
+  const alto = lista.offsetHeight, embaixo = rs.bottom + 4 + alto > innerHeight;
+  lista.style.top = `${embaixo ? Math.max(8, rs.top - 4 - alto) : rs.bottom + 4}px`;
+  lista.style.left = `${Math.max(8, rs.right - lista.offsetWidth)}px`;
+}
+// o menu "Ações" fecha com um clique fora ou com Esc e acompanha a rolagem da página
+document.addEventListener('click', (ev) => { document.querySelectorAll('.aa-menu[open]').forEach((m) => { if (!m.contains(ev.target)) m.removeAttribute('open'); }); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') document.querySelectorAll('.aa-menu[open]').forEach((m) => { m.removeAttribute('open'); m.querySelector('summary').focus(); }); });
+addEventListener('scroll', () => document.querySelectorAll('.aa-menu[open]').forEach(nvPosMenu), { passive: true, capture: true });
 
 // ------------------------------------------------------------------ agenda do dia por prestador (ADR-222)
 // Duas vistas de GET /schedule-day: os cards do dia (um por prestador, com vagas, livres, bloqueadas e os próximos horários)
@@ -960,6 +952,11 @@ const nvAndar = (a) => (!a ? '' : /andar/i.test(a) ? a : `${a} andar`);
 const nvLocal = (p) => p.locais.map((l) => [l.sala, nvAndar(l.andar)].filter(Boolean).join(' · ')).join(', ');
 const nvLegenda = () => `<ul class="aa-legenda">${Object.entries(AA_SIT).map(([k, v]) => `<li><i class="aa-st-${k}"></i>${v}</li>`).join('')}</ul>`;
 
+/** Agenda do médico na busca: a do serviço escolhido ou, sem ele, a consulta comum antes de pareceres e retornos. */
+function nvAgendaDoProf(id) {
+  const ags = nv.agendas.filter((a) => a.profId === id);
+  return ags.find((a) => a.procId === $('#nvProc').value) ?? ags.find((a) => /^(primeira )?consulta/i.test(a.serv)) ?? ags[0] ?? null;
+}
 /** Cards do dia: carrega (ou só redesenha, sem `carregar`) os prestadores do dia escolhido. */
 async function nvCards(carregar = true) {
   const box = $('#nvCards');
@@ -978,80 +975,32 @@ async function nvCards(carregar = true) {
   const lista = (nv.cardsData?.dia === d ? nv.cardsData.prestadores : [])
     .filter((p) => !$('#nvProf').value || p.profissional?.id === $('#nvProf').value);
   if (!d) { box.innerHTML = ''; return; }
-  box.innerHTML = lista.length ? `<div class="aa-cards">${lista.map((p) => {
-    const temAgenda = p.profissional && nv.agendas.some((a) => a.profId === p.profissional.id);
-    return `<article class="aa-card${p.totais.livres ? '' : ' is-cheio'}">
-      <header><b>${esc(p.profissional?.nome ?? nvLocal(p))}</b>${p.profissional?.conselho ? `<span class="sub">${esc(p.profissional.conselho)}</span>` : ''}</header>
-      <p class="sub">${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</p>
-      <p class="aa-card-tot"><span>Vagas <b>${p.totais.vagas}</b></span><span>Livres <b>${p.totais.livres}</b></span><span>Bloqueadas <b>${p.totais.bloqueadas}</b></span></p>
-      <div class="aa-card-horas">${p.proximos.map((h) => `<button type="button" class="slot" ${temAgenda ? '' : 'disabled '}data-aa-c="${esc(p.profissional?.id ?? '')}" data-aa-i="${esc(h.inicio)}"
-        title="${temAgenda ? 'Agendar neste horário' : 'Sem vaga para o serviço buscado'}">${esc(h.hora)}</button>`).join('') || '<span class="muted small">Sem horário livre.</span>'}</div>
-      ${temAgenda ? `<button type="button" class="link" data-aa-v="${esc(p.profissional.id)}">Ver a agenda do dia</button>` : ''}
+  box.innerHTML = lista.length ? `<div class="aa-cards-lin">${lista.map((p) => {
+    const id = p.profissional?.id, ag = id ? nvAgendaDoProf(id) : null;
+    const nome = p.profissional?.nome ?? nvLocal(p);
+    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"${ag ? ` data-aa-v="${esc(id)}" tabindex="0" role="button" aria-label="Abrir a agenda de ${esc(nome)} em ${diaBR(d)}"` : ''}>
+      <div class="aa-gd-topo"><h4><b>${esc(nome)}</b><span> · ${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</span></h4>${nvContadores(p.totais)}</div>
+      <p class="sub"><span class="aa-cap">${esc(nvSemana(d))}</span>, ${diaBR(d)}${ag ? ` · ${esc(ag.serv)}${ag.dur ? ` · ${ag.dur} min` : ''} · ${esc(ag.plano)}` : ' · sem vaga para o serviço buscado'}</p>
     </article>`;
   }).join('')}</div>` : `<div class="aa-dica">Nenhuma agenda em ${diaBR(d)} para esses filtros.</div>`;
-  box.querySelectorAll('[data-aa-c]').forEach((b) => b.onclick = run(() => nvCardMarcar(b.dataset.aaC, b.dataset.aaI)));
-  box.querySelectorAll('[data-aa-v]').forEach((b) => b.onclick = run(() => nvCardVer(b.dataset.aaV)));
+  box.querySelectorAll('[data-aa-v]').forEach((b) => {
+    const abrir = run(() => nvCardVer(b.dataset.aaV));
+    b.onclick = abrir;
+    b.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } };
+  });
 }
 
 /** Abre a agenda (prestador + serviço buscado) e o dia dos cards. */
 async function nvCardAbrir(profId) {
-  const ags = nv.agendas.filter((a) => a.profId === profId);
-  if (!ags.length) throw new Error('Esse prestador não tem vaga para o serviço buscado. Mude o procedimento e busque de novo.');
-  const ag = ags.find((a) => a.procId === $('#nvProc').value) ?? ags[0];
+  const ag = nvAgendaDoProf(profId);
+  if (!ag) throw new Error('Esse prestador não tem vaga para o serviço buscado. Mude o procedimento e busque de novo.');
   const d = nv.cardsDia;
   await nvEscolherAgenda(ag.k, d);
 }
 async function nvCardVer(profId) {
-  nv.agDiaAberto = true;
   await nvCardAbrir(profId);
-  $('#nvAgDia')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-async function nvCardMarcar(profId, inicio) {
-  await nvCardAbrir(profId);
-  const s = nv.diaSlots.find((x) => Date.parse(x.inicio) === Date.parse(inicio));
-  if (!s) {
-    toast('Esse horário não cabe no serviço buscado (duração ou regra da agenda). Escolha um dos horários abaixo.', true);
-    $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    return;
-  }
-  await book(nv.diaRes, s);
-}
-
-/** Agenda completa do dia do prestador escolhido: cada horário da grade com a situação em cores. */
-function nvAgendaDiaSeAberta() {
-  if (!$('#nvAgDia')?.open || nv.agDiaCarregada) return;
-  nv.agDiaCarregada = true;
-  run(nvAgendaDia)();
-}
-async function nvAgendaDia() {
-  const box = $('#nvAgDiaBox'), ag = nv.agenda;
-  if (!box || !ag?.profId || !nv.dia) return;
-  const seq = ++nv.agDiaSeq;
-  box.innerHTML = '<p class="muted">Carregando a agenda do dia…</p>';
-  const data = nv.agDiaData?.dia === nv.dia && nv.agDiaData.prof === ag.profId ? nv.agDiaData
-    : await api('GET', `/schedule-day?${new URLSearchParams({ dia: nv.dia, tipo: $('#nvTipo').value, profissional_id: ag.profId })}`);
-  if (seq !== nv.agDiaSeq) return;
-  const p = data.prestadores.find((x) => x.profissional?.id === ag.profId);
-  const linhas = (p?.linhas ?? []).filter(nvNaAgenda);   // só a agenda escolhida, quando há mais de uma no dia
-  const livre = (l) => nv.diaSlots.findIndex((s) => Date.parse(s.inicio) === Date.parse(l.inicio));
-  box.innerHTML = !p ? '<p class="muted">Sem agenda neste dia.</p>' : `
-    <p class="aa-card-tot"><span>Vagas <b>${p.totais.vagas}</b></span><span>Livres <b>${p.totais.livres}</b></span><span>Ocupadas <b>${p.totais.ocupadas}</b></span><span>Bloqueadas <b>${p.totais.bloqueadas}</b></span>${p.totais.reservadas ? `<span>Reservadas <b>${p.totais.reservadas}</b></span>` : ''}</p>
-    ${nvLegenda()}
-    <div class="aa-tabela"><table class="aa-agdia-t"><thead><tr><th>Hora</th><th>Situação</th><th>Paciente</th><th>Idade</th><th>Sexo</th><th>Prontuário</th><th>Serviço</th><th>Plano</th><th></th></tr></thead><tbody>${
-      linhas.map((l) => {
-        const a = l.agendamento, j = l.situacao === 'livre' && !l.passado ? livre(l) : -1;
-        return `<tr class="aa-st aa-st-${l.situacao}${l.passado ? ' is-passado' : ''}">
-          <td><b>${esc(l.hora)}</b>${l.sala ? `<br><small>${esc(l.sala)}</small>` : ''}</td>
-          <td><span class="aa-sit">${AA_SIT[l.situacao] ?? esc(l.situacao)}</span>${l.continuacao ? ' <small>(continua)</small>' : ''}${l.fora_da_grade || a?.encaixe ? ' <small>(encaixe)</small>' : ''}${l.motivo ? `<br><small>${esc(l.motivo)}</small>` : ''}</td>
-          <td>${a ? `${esc(a.paciente.nome)}<br><small>${esc(a.protocolo)}</small>` : ''}</td>
-          <td>${a?.paciente.idade ?? ''}</td><td>${a ? nvSexo(a.paciente.sexo) : ''}</td><td>${a ? esc(a.paciente.prontuario ?? '—') : ''}</td>
-          <td>${a ? esc(a.servico) : ''}</td><td>${a ? esc(a.plano) : ''}</td>
-          <td>${j >= 0 ? `<button type="button" class="slot aa-mini" data-aa-h="${j}">Agendar</button>` : ''}</td></tr>`;
-      }).join('') || '<tr><td colspan="9" class="muted">Sem horários neste dia.</td></tr>'}</tbody></table></div>`;
-  box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(nv.diaRes, nv.diaSlots[Number(b.dataset.aaH)]));
-}
-
-
 $('#searchForm').onsubmit = run(async (ev) => {
   ev.preventDefault();
   // CPF (ou nome) digitado no campo Paciente sem escolher: procura antes, para a busca já sair com o convênio e os conflitos dele.

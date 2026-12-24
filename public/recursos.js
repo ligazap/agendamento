@@ -217,6 +217,15 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-v', data: 'dezembro de 2026', titulo: 'Agenda do médico em grade', itens: [
+    'Os médicos do dia viraram faixas compactas (nome, especialidade, sala, vagas, livres, ocupadas e bloqueadas); o clique abre a agenda dele.',
+    'A agenda do médico mostra todos os horários do dia numa grade: hora, situação, paciente, idade e prontuário, serviço e duração, convênio e plano.',
+    'Livre com vaga: "Agendar". Ocupado: "Ver detalhes" e o menu "Ações" (confirmar, chegada, check-in, falta, cancelar).',
+  ] },
+  { versao: '2026-12-u', data: 'dezembro de 2026', titulo: 'Relacionados ao lado e marcados no card do médico', itens: [
+    'Os Relacionados abrem num painel à direita: a tela atual continua aberta e preenchida; fechar (ou Esc) volta para ela.',
+    'O Novo agendamento ficou sozinho: os pacientes marcados no dia, com Confirmar, Chegada, Check-in, Falta e Cancelar, aparecem no card de cada médico e na agenda do médico.',
+  ] },
   { versao: '2026-12-t', data: 'dezembro de 2026', titulo: 'Agenda e agendamento numa tela só', itens: [
     'Consulta: ao escolher a especialidade aparecem os médicos que atendem no dia; ao escolher o médico abre a agenda dele (com escolha quando há duas agendas no dia).',
     'Os filtros mudam com o tipo: consulta, exame, cirurgia e medicação.',

@@ -8318,6 +8318,7 @@ async function main() {
     await secaoPlanoHospital();
     await secaoChavesTabagismo(q1);
     await secaoAgendaUnificada(q1);
+    await secaoMarcadosNoCard(q1);
   }
 
 
@@ -14482,8 +14483,10 @@ async function secaoLote31(q1: (sql: string, params?: unknown[]) => Promise<any[
     && (await busca('41001060-PET', weekday(20), Q1.id)).length > 0 && (await busca('41001060-PET', DQ, Q2.id)).length > 0, MQ.body);
   const DP2 = weekday(28, [3]);
   const MQ2 = await marca('41001060-PET', DP2, Q2.id);
+  // a quimioterapia fica de 3 a 9 dias antes do PET-CT, em qualquer data do calendário (antes: 20 a 25 dias à frente, que em alguns dias dava 14)
+  const diaQ = (n: number) => new Date(Date.parse(`${DP2}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
   await inv('QT-DOXO50', 2, 'DOX-LOTE31'); await inv('QT-CICLO1G', 2, 'CIC-LOTE31');
-  const slQ = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: weekday(20), data_fim: weekday(25), limite: 3 })).body?.resultados?.[0];
+  const slQ = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: diaQ(-9), data_fim: diaQ(-3), limite: 3 })).body?.resultados?.[0];
   const AQ = await marcaTok(slQ?.slots?.[0]?.slot_token, Q2.id, { ciclo: 1 });
   check('quimioterapia marcada a menos de 14 dias de um PET-CT: aviso para remarcar', MQ2.status === 201 && AQ.status === 201
     && txt(AQ).includes('fica a menos de 14 dias desta quimioterapia'), { MQ2: MQ2.codigo, AQ: AQ.body?.financeiro?.avisos ?? AQ.body?.erro, slQ: slQ ? { ag: slQ.agendavel, bl: slQ.bloqueios, n: slQ.slots?.length } : null });
@@ -18973,4 +18976,15 @@ async function secaoAgendaUnificada(q1: (sql: string, params?: unknown[]) => Pro
   const anaR = resumo.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
   check('no resumo do dia (sem prestador) as agendas vêm sem dado de paciente', anaR?.agendas?.length === 2 && !('linhas' in anaR), anaR?.agendas);
   await q1(`UPDATE schedule_templates SET active = false WHERE id = $1`, [tarde]);
+}
+
+/** Marcados do dia no card do médico: a lista do dia traz o médico de cada agendamento (ADR-514). */
+async function secaoMarcadosNoCard(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Novo agendamento: marcados do dia no card do médico (ADR-514)');
+  const [ap] = await q1(`SELECT a.id, a.professional_id::text AS prof, (a.start_at AT TIME ZONE t.timezone)::date::text AS dia
+    FROM appointments a JOIN tenants t ON t.id = a.tenant_id WHERE a.professional_id IS NOT NULL ORDER BY a.start_at DESC LIMIT 1`);
+  const r = await call('recepcao', 'GET', `/api/v1/appointments?${new URLSearchParams({ data: ap.dia })}`);
+  const item = r.body?.agendamentos?.find((x: any) => x.id === ap.id);
+  check('a lista do dia traz o médico (profissional_id) de cada agendamento, para agrupar no card', r.status === 200 && item?.profissional_id === ap.prof
+    && r.body.agendamentos.every((x: any) => 'profissional_id' in x), item);
 }

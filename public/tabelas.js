@@ -65,7 +65,7 @@ function colunas(tb, barra, nome) {
 }
 
 function melhorar(tb) {
-  if (tb.dataset.inteligente || !tb.tHead?.rows[0] || tb.closest('dialog, .md-cartoes, .ag-grade, .ha-tabela')) return;
+  if (tb.dataset.inteligente || !tb.tHead?.rows[0] || tb.closest('dialog, .md-cartoes, .ag-grade, .ha-tabela, .aa-grade-dia')) return;
   const linhas = linhasDe(tb);
   if (linhas.length < MIN_LINHAS) return;
   tb.dataset.inteligente = '1';

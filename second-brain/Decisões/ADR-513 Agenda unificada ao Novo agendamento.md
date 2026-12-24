@@ -52,3 +52,6 @@ O Rauan pediu, com prints de referência (Agendamento ambulatorial e Histórico 
   um pede migration (como no ADR-221).
 - Testes: e2e com prestador de duas grades no mesmo dia (`agendas` e `agenda_id`); Playwright no fluxo da consulta, nos
   rótulos por tipo, no calendário e no histórico (claro e escuro). Prints em `docs/prints/agenda-unificada/`.
+
+## Atualização (ADR-514)
+O bloco "Agendamentos do dia" saiu: os marcados do dia, com as ações, ficam no card de cada médico e na agenda dele.

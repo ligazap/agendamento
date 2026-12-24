@@ -633,7 +633,7 @@ api.get('/appointments', allow(...STAFF), h(async (req, res) => {
     `SELECT a.id, a.protocol AS protocolo, a.status, a.type AS tipo, a.subtype AS subtipo, a.start_at, a.end_at, a.source AS origem,
             a.pharma_validation_status AS validacao_farmaceutica, a.encaixe_reason AS encaixe_motivo, a.inventory_alerts AS alertas_estoque,
             p.name AS paciente, p.medical_record AS prontuario, pr.name AS procedimento, tp.code AS protocolo_terapeutico,
-            pf.name AS profissional, r.name AS sala, ch.code AS poltrona, e.name AS equipamento,
+            pf.name AS profissional, a.professional_id AS profissional_id, r.name AS sala, ch.code AS poltrona, e.name AS equipamento,
             f.status AS status_financeiro, coalesce(i.name, 'Particular') AS convenio,
             a.fraction_number AS fracao, rc.fractions AS fracoes
        FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id
