@@ -8318,6 +8318,7 @@ async function main() {
     await secaoPlanoHospital();
     await secaoChavesTabagismo(q1);
     await secaoAgendaUnificada(q1);
+    await secaoMarcadosNoCard(q1);
   }
 
 
@@ -18973,4 +18974,15 @@ async function secaoAgendaUnificada(q1: (sql: string, params?: unknown[]) => Pro
   const anaR = resumo.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
   check('no resumo do dia (sem prestador) as agendas vêm sem dado de paciente', anaR?.agendas?.length === 2 && !('linhas' in anaR), anaR?.agendas);
   await q1(`UPDATE schedule_templates SET active = false WHERE id = $1`, [tarde]);
+}
+
+/** Marcados do dia no card do médico: a lista do dia traz o médico de cada agendamento (ADR-514). */
+async function secaoMarcadosNoCard(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Novo agendamento: marcados do dia no card do médico (ADR-514)');
+  const [ap] = await q1(`SELECT a.id, a.professional_id::text AS prof, (a.start_at AT TIME ZONE t.timezone)::date::text AS dia
+    FROM appointments a JOIN tenants t ON t.id = a.tenant_id WHERE a.professional_id IS NOT NULL ORDER BY a.start_at DESC LIMIT 1`);
+  const r = await call('recepcao', 'GET', `/api/v1/appointments?${new URLSearchParams({ data: ap.dia })}`);
+  const item = r.body?.agendamentos?.find((x: any) => x.id === ap.id);
+  check('a lista do dia traz o médico (profissional_id) de cada agendamento, para agrupar no card', r.status === 200 && item?.profissional_id === ap.prof
+    && r.body.agendamentos.every((x: any) => 'profissional_id' in x), item);
 }

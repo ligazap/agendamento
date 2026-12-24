@@ -517,6 +517,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Início junta o Meu dia e a roda de módulos; `#/meu-dia` leva a `#/inicio#meu-dia`.
   - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
   - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
+- **Relacionados no painel lateral e marcados no card do médico (ADR-514):**
+  - Os Relacionados abrem à direita sem sair da tela atual.
+  - O Novo agendamento ficou sozinho: os marcados do dia, com as ações, aparecem no card de cada médico e na agenda dele.
 - **Agenda unificada ao Novo agendamento (ADR-513):**
   - Tudo no site, sem o iframe do app React; a Agenda virou o bloco "Agendamentos do dia", que segue o calendário.
   - Consulta: especialidade → médicos que atendem no dia; médico → agenda dele, com escolha quando há duas agendas no dia.

@@ -16,6 +16,7 @@ const ler = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? '[]')
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado: segue sem guardar */ } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Telas da navegação que não ganham o cabeçalho padrão (têm o seu próprio). */
+const ALIAS = { agenda: 'novo' };
 const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag']);
 /** Rotas antigas que levam ao Início (ADR-501): a tela "Liga System" e o Meu dia agora são uma tela só. */
 const PARA_O_INICIO = { 'meu-dia': 'meu-dia', meudia: 'meu-dia', 'liga-system': '', ligasystem: '', hub: '', home: '' };
@@ -35,7 +36,8 @@ function trilha(tab) {
 function relacionados(tab) {
   const e = canonica(tab);
   const tabs = [];
-  const add = (t) => { if (t && t !== tab && !tabs.includes(t) && tabVisivel(t)) tabs.push(t); };
+  const mesma = (t) => t === tab || (ALIAS[t] ?? t) === (ALIAS[tab] ?? tab);   // a Agenda é o Novo agendamento (ADR-514)
+  const add = (t) => { if (t && !mesma(t) && !tabs.includes(t) && tabVisivel(t)) tabs.push(t); };
   RELACOES.filter((g) => g.includes(tab)).flat().forEach(add);
   if (e?.mae) { add(e.mae.tab); e.mae.filhas.forEach(add); }
   else if (e?.tela) e.tela.filhas.forEach(add);
@@ -102,8 +104,60 @@ function blocoRelacionados(sec, tab) {
   div.setAttribute('aria-label', 'Telas relacionadas');
   div.innerHTML = `<span class="tela-rel-tit">Relacionados</span>${rel.map((t) => `<button type="button" class="tela-rel-item" data-rel="${esc(t)}">${esc(nome(t))}</button>`).join('')}
     ${cfg ? `<a class="tela-rel-item tela-rel-cfg" href="#/modulo/cfg_agenda">${icone('ajustes')}Configurar agenda</a>` : ''}`;
-  div.querySelectorAll('[data-rel]').forEach((b) => b.addEventListener('click', () => ir({ tab: b.dataset.rel })));
+  div.querySelectorAll('[data-rel]').forEach((b) => b.addEventListener('click', () => abrirGaveta(b.dataset.rel, nome(b.dataset.rel), b)));
   sec.querySelector(':scope > .tela-cab')?.after(div);
+}
+
+// ------------------------------------------------------------------ painel lateral (ADR-514)
+// O Relacionado abre numa gaveta à direita, por cima da tela atual, que continua lá e preenchida. A seção da outra tela
+// é levada para a gaveta e devolvida ao lugar ao fechar (ou ao trocar de tela pelo menu).
+let carregarTela = () => {};
+let gaveta = null;   // { sec, marca, tab, foco }
+function montarGaveta() {
+  let el = document.getElementById('gaveta');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'gaveta'; el.className = 'gaveta'; el.hidden = true;
+  el.innerHTML = `<div class="gaveta-fundo" data-gaveta-fechar></div>
+    <aside class="gaveta-painel" role="dialog" aria-modal="false" aria-labelledby="gavetaTit">
+      <header class="gaveta-cab"><span class="gaveta-sobre">Relacionado</span><h2 id="gavetaTit"></h2>
+        <button type="button" class="sm" data-gaveta-cheia>Abrir em tela cheia</button>
+        <button type="button" class="gaveta-x" data-gaveta-fechar aria-label="Fechar e voltar">✕</button></header>
+      <div class="gaveta-corpo"></div></aside>`;
+  document.body.append(el);
+  el.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-gaveta-fechar]')) fecharGaveta();
+    else if (ev.target.closest('[data-gaveta-cheia]')) { const t = gaveta?.tab; fecharGaveta(false); if (t) ir({ tab: t }); }
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && gaveta && !document.querySelector('dialog[open]')) fecharGaveta(); });
+  return el;
+}
+/** Fecha o painel lateral: a tela volta ao lugar (escondida) e o foco volta ao Relacionado que o abriu. */
+export function fecharGaveta(focar = true) {
+  if (!gaveta) return;
+  const { sec, marca, foco } = gaveta;
+  gaveta = null;
+  sec.hidden = true; sec.classList.remove('na-gaveta');
+  marca.replaceWith(sec);
+  document.getElementById('gaveta').hidden = true;
+  document.body.classList.remove('com-gaveta');
+  if (focar) foco?.focus?.();
+}
+function abrirGaveta(tab, nome, origem) {
+  const sec = document.getElementById(`tab-${tab}`);
+  if (!sec || SEM_CABECALHO.has(tab) || ALIAS[tab]) { ir({ tab }); return; }
+  fecharGaveta(false);
+  const el = montarGaveta();
+  const marca = document.createComment(`gaveta:${tab}`);
+  sec.replaceWith(marca);
+  gaveta = { sec, marca, tab, foco: origem };
+  el.querySelector('#gavetaTit').textContent = nome;
+  const corpo = el.querySelector('.gaveta-corpo');
+  corpo.append(sec); corpo.scrollTop = 0;
+  sec.hidden = false; sec.classList.add('na-gaveta');
+  el.hidden = false; document.body.classList.add('com-gaveta');
+  try { carregarTela(tab); } catch (e) { console.error(e); }
+  el.querySelector('.gaveta-x').focus();
 }
 
 // ------------------------------------------------------------------ favoritos (as últimas telas e os favoritos aparecem na busca do menu, ADR-501)
@@ -215,7 +269,8 @@ function telaLicencas(alvo) {
 }
 
 /** Liga tudo depois do login. `api` é o helper de app.js; `irPara(ir)` abre uma tela. */
-export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
+export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
+  if (carregar) carregarTela = carregar;
   const nav = document.getElementById('tabs');
   const header = document.querySelector('.topbar');
   botaoTema(header);

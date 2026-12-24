@@ -677,6 +677,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Consulta: médicos do dia pela especialidade e agenda do médico, com escolha entre duas agendas no dia
   - [x] Filtros por tipo e histórico de agendamento em página
   - [x] PR mesclado e no ar (24/12/2026)
+- [x] Relacionados no painel lateral e marcados do dia no card do médico (ADR-514), sem migration
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
