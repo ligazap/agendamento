@@ -320,7 +320,10 @@ function irPara(ir) {
   if (!botao) return toast('Esta tela ainda não existe no sistema', true);
   if (botao.dataset.semPlano) { location.hash = `#/${ir.tab}`; return; }   // fora do plano: página "Módulo não contratado" (ADR-480)
   if (botao.hidden) return toast('Seu perfil não tem acesso a esta tela. Fale com o administrador do hospital.', true);
-  if (ir.tab === 'agenda') $('#agType').value = ir.agType ?? '';
+  if (ir.tab === 'agenda' || ir.tab === 'novo') {
+    $('#agType').value = ir.agType ?? '';
+    if (ir.agType && $('#nvTipo').value !== ir.agType) { $('#nvTipo').value = ir.agType; $('#nvTipo').dispatchEvent(new Event('change')); $('#agType').value = ir.agType; }
+  }
   if (ir.tab === 'financeiro') $('#finStatus').value = ir.finStatus ?? '';
   if (ir.tab === 'leitos') $('#ltKind').value = ir.bedKind ?? '';
   if (ir.tab === 'estoque') $('#stockCat').value = ir.stockCat ?? '';
@@ -329,53 +332,14 @@ function irPara(ir) {
 }
 $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="inicio"]').click();
 
-// ------------------------------------------------------------------ agendamento: tela nova dentro do site
-// A aba "Novo agendamento" mostra a tela do app React (ADR-224) num iframe da mesma origem, com o menu do site em volta.
-// Sem o app novo publicado (ambiente local, CI), /app/embutido/agendamento não existe e a aba segue com o formulário antigo.
-// Encaixe e Jornada multidisciplinar da tela nova pedem o formulário antigo (completo), que abre na mesma aba.
-const TELA_NOVA_URL = '/app/embutido/agendamento';
-let telaNovaNoAr = null;   // null = ainda não conferido
-async function telaNovaDisponivel() {
-  if (telaNovaNoAr === null) {
-    try { telaNovaNoAr = (await fetch(TELA_NOVA_URL, { method: 'HEAD', cache: 'no-store' })).ok; } catch { telaNovaNoAr = false; }
-  }
-  return telaNovaNoAr;
-}
-function ajustarAlturaTelaNova() {
-  const f = $('#nvNovaFrame');
-  if ($('#nvNova').hidden) return;
-  f.style.height = `${Math.max(600, window.innerHeight - f.getBoundingClientRect().top - 12)}px`;
-}
-window.addEventListener('resize', ajustarAlturaTelaNova);
-/** Mostra a tela nova; com `paciente`, ela abre com ele já escolhido (vem pelo sessionStorage, lido uma vez). */
-async function mostrarTelaNova(paciente) {
-  if (!(await telaNovaDisponivel())) return false;
-  const f = $('#nvNovaFrame');
-  if (paciente) { draftStore.set('lsAgendarPaciente', paciente); f.removeAttribute('src'); }
-  if (!f.getAttribute('src')) f.src = TELA_NOVA_URL;
-  $('#tab-novo').classList.add('tela-nova');
-  $('#nvNova').hidden = false; $('#nvVoltarNova').hidden = true;
-  requestAnimationFrame(ajustarAlturaTelaNova);
-  return true;
-}
-function mostrarFormularioAntigo(comAviso) {
-  $('#tab-novo').classList.remove('tela-nova');
-  $('#nvNova').hidden = true;
-  $('#nvVoltarNova').hidden = !(comAviso && telaNovaNoAr);
-}
-$('#nvVoltarNovaBtn').onclick = () => mostrarTelaNova();
-window.addEventListener('message', (ev) => {
-  if (ev.origin !== window.location.origin || ev.source !== $('#nvNovaFrame').contentWindow) return;
-  if (ev.data?.tipo === 'liga:tela-antiga') { mostrarFormularioAntigo(true); window.scrollTo({ top: 0 }); }
-});
-
 // ------------------------------------------------------------------ abas
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
+  // Agenda e Novo agendamento são uma tela só (ADR-513): a Agenda abre o Novo agendamento nos agendamentos do dia
+  if (b.dataset.tab === 'agenda') { nvIrParaDoDia = true; document.querySelector('#tabs button[data-tab="novo"]').click(); return; }
   sessionStorage.setItem('lsTab', b.dataset.tab);
-  if (b.dataset.tab === 'novo') mostrarTelaNova().then((ok) => { if (!ok) mostrarFormularioAntigo(false); });
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
-  ({ agenda: loadAgenda, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[b.dataset.tab]?.();
 });
 
@@ -595,10 +559,11 @@ function fillNewForm() {
     $('#nvProf').innerHTML = '<option value="">Todos os prestadores</option>' + lista.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
     volta();
   };
-  $('#nvTipo').onchange = () => { fillProcs(); fillEncSalas(); };
-  $('#nvEsp').onchange = () => { fillProcs(); fillProfs(); fillEncSalas(); };
+  $('#nvTipo').onchange = () => { fillProcs(); fillProfs(); fillEncSalas(); nvTipoMudou(); };
+  $('#nvEsp').onchange = () => { fillProcs(); fillProfs(); fillEncSalas(); nvAutoEsp(); };
+  $('#nvProf').onchange = () => nvAutoProf();
   $('#nvProc').onchange = () => { fillProtos(); fillEncSalas(); };
-  fillProcs(); fillProfs(); fillEncSalas();
+  fillProcs(); fillProfs(); fillEncSalas(); nvRotulosTipo();
   nvRefazListas = () => { fillProcs(); fillProfs(); fillEncSalas(); };
   $('#nvConv').innerHTML = '<option value="">(do cadastro)</option>' + c.convenios.map((i) => `<option value="${i.id}">${esc(i.nome)}</option>`).join('');
   $('#nvConv').onchange = () => {
@@ -640,7 +605,8 @@ function patientRef() {
 // calendário do mês → horários do dia → agendar. Usa só GET /availability, com as regras de sempre (cobertura, estoque...).
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], feriados: {}, seq: 0,
-  cardsDia: '', cardsData: null, cardsSeq: 0, cardsFechado: false, agDiaAberto: false, agDiaCarregada: false, agDiaSeq: 0 };
+  cardsDia: '', cardsData: null, cardsSeq: 0, cardsFechado: false, agDiaAberto: false, agDiaCarregada: false, agDiaSeq: 0,
+  diaSel: '', agSel: '', agendasDia: [], agDiaData: null };   // dia escolhido no calendário, agenda escolhida do prestador (ADR-513)
 const nvDiaDe = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz });
 const nvMesNome = () => { const [Y, M] = nv.mes.split('-').map(Number); return `${MESES[M - 1]} de ${Y}`; };
 const nvPrestador = (s) => s.profissional?.nome ?? s.local.equipamento ?? s.local.sala;
@@ -653,6 +619,89 @@ const nvEspNome = (procId) => {
   return (state.catalog.especialidades ?? []).find((e) => e.codigo === cod)?.nome ?? '—';
 };
 const nvSemana = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+
+// ------------------------------------------------------------------ agenda unificada e filtros por tipo (ADR-513)
+// Consulta: especialidade → médicos que atendem no dia escolhido; médico → agenda dele (com seletor quando há mais de uma
+// agenda no dia). Exame, cirurgia e medicação trocam os rótulos e os campos. A lista do dia (antiga aba Agenda) fica embaixo.
+const NV_TIPO = {
+  consulta: { esp: 'Especialidade', espObrig: true, proc: 'Tipo de consulta', prof: 'Médico', profVer: true,
+    dica: 'Escolha a especialidade: os médicos que atendem no dia aparecem na hora. Escolha o médico para abrir a agenda dele.' },
+  exame: { esp: 'Área (opcional)', espObrig: false, proc: 'Exame', procObrig: true, prof: 'Executante (opcional)', profVer: true,
+    dica: 'Escolha o exame (ou a área) e clique em Buscar: aparecem as salas e os equipamentos com vaga, com o preparo nos Avisos.' },
+  cirurgia: { esp: 'Especialidade cirúrgica', espObrig: true, proc: 'Cirurgia', prof: 'Cirurgião', profVer: true,
+    dica: 'Escolha a especialidade ou a cirurgia e clique em Buscar: aparecem as salas com vaga, o tempo de sala e o leito pós-operatório.' },
+  medicacao: { esp: 'Especialidade (opcional)', espObrig: false, proc: 'Medicação / infusão', prof: '', profVer: false,
+    dica: 'Escolha o protocolo terapêutico e clique em Buscar: aparecem as poltronas com vaga e a validação da farmácia.' },
+};
+const nvTipoCfg = () => NV_TIPO[$('#nvTipo').value] ?? NV_TIPO.consulta;
+const nvConsulta = () => $('#nvTipo').value === 'consulta';
+let nvIrParaDoDia = false;
+function nvRotulosTipo() {
+  const c = nvTipoCfg();
+  $('#nvEspRot').textContent = c.esp; $('#nvEspRot').classList.toggle('aa-obrig', c.espObrig);
+  $('#nvProcRot').textContent = c.proc; $('#nvProcRot').classList.toggle('aa-obrig', !!c.procObrig);
+  $('#nvProfRot').textContent = c.prof || 'Prestador';
+  $('#nvProfWrap').hidden = !c.profVer;
+  if (!c.profVer) $('#nvProf').value = '';
+}
+/** Troca de tipo: rótulos, a lista do dia no mesmo tipo e, sem busca feita, a dica do tipo. */
+function nvTipoMudou() {
+  nvRotulosTipo();
+  $('#agType').value = $('#nvTipo').value;
+  if (!nv.busca) nvSemResultado();
+  if (!$('#tab-novo').hidden) loadAgenda();
+}
+/** Abre a tela (Novo agendamento ou Agenda): rótulos do tipo, lista do dia e, vindo da Agenda, rola até ela. */
+function nvAbrirTela() {
+  nvRotulosTipo();
+  loadAgenda();
+  if (nvIrParaDoDia) { nvIrParaDoDia = false; setTimeout(() => $('#nvDoDia').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }
+}
+/** O dia escolhido no calendário vale também para a lista dos agendamentos do dia. */
+function nvSincronizarDoDia(d) { if (d && $('#agDate').value !== d) { $('#agDate').value = d; loadAgenda(); } }
+/** Consulta: escolheu a especialidade → busca na hora (médicos do dia nos cards e dias com vaga no calendário). */
+function nvAutoEsp() {
+  if (!nvConsulta() || !$('#nvEsp').value) return;
+  nv.agSel = '';
+  run(nvBuscar)();
+}
+/** Consulta: escolheu o médico → busca e abre a agenda dele no dia escolhido (ou no primeiro com vaga). */
+const nvAutoProf = run(async () => {
+  const id = $('#nvProf').value;
+  nv.agSel = '';
+  if (!nvConsulta() || (!$('#nvEsp').value && !$('#nvProc').value)) { if (nv.busca) nvCards(false); return; }
+  await nvBuscar();
+  if (!id) return;
+  const ags = nv.agendas.filter((a) => a.profId === id);
+  if (!ags.length) { toast(`Sem vaga deste médico em ${nvMesNome()} para esse serviço. Veja o próximo mês (›).`, true); return; }
+  nv.agDiaAberto = true;
+  // sem tipo de consulta escolhido, abre a consulta comum (primeira consulta ou consulta) antes de pareceres e retornos
+  const ag = ags.find((a) => a.procId === $('#nvProc').value) ?? ags.find((a) => /^(primeira )?consulta/i.test(a.serv)) ?? ags[0];
+  const pedido = nv.diaSel && nv.diaSel >= today() && nv.diaSel.startsWith(nv.mes) && nv.diaSel;
+  await nvEscolherAgenda(ag.k, pedido && nv.diasVaga.has(pedido) ? pedido : undefined);
+  $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+/** Clique num dia do calendário: com agenda escolhida e vaga, os horários; senão, os médicos do dia e a lista do dia. */
+async function nvClicarDia(d) {
+  nv.diaSel = d;
+  nvSincronizarDoDia(d);
+  if (nv.agenda && nv.diasVaga.has(d)) return nvEscolherDia(d);
+  Object.assign(nv, { dia: d, diaRes: null, diaSlots: [], agendasDia: [] });
+  nvCalendario();
+  if (nv.busca && $('#nvCards')) { nv.cardsDia = d; $('#nvCardsDia').value = d; run(nvCards)(); }
+  nvHorarios();
+}
+/** Linha da agenda do dia (ou horário livre) dentro da agenda escolhida do prestador. */
+const nvAgendaSel = () => nv.agendasDia.find((a) => a.id === nv.agSel) ?? null;
+function nvNaAgenda(l) {
+  const a = nvAgendaSel(); if (!a) return true;
+  return l.agenda_id ? l.agenda_id === a.id : l.hora >= a.inicio && l.hora < a.fim;
+}
+function nvSlotNaAgenda(s) {
+  const a = nvAgendaSel(); if (!a) return true;
+  const h = hhmm(s.inicio);
+  return h >= a.inicio && h < a.fim && (!a.sala || s.local?.sala === a.sala);
+}
 
 /** Parâmetros da busca a partir do formulário; `extra` troca (ou apaga, com null) parâmetros. */
 function nvParams(extra = {}) {
@@ -700,11 +749,11 @@ function nvCalendario() {
     const vaga = nv.diasVaga.has(iso);
     const cls = ['aa-dia', iso === hoje && 'is-hoje', iso < hoje && 'is-passado', vaga && 'is-vaga', fer[iso] && 'is-feriado', nv.dia === iso && 'is-sel'].filter(Boolean).join(' ');
     const titulo = [iso === hoje ? 'hoje' : '', fer[iso]?.nome, vaga ? 'com vaga' : ''].filter(Boolean).join(' · ');
-    html += `<button type="button" class="${cls}" data-dia="${iso}"${vaga ? '' : ' disabled'} aria-label="${d} de ${MESES[M - 1]}${titulo ? `, ${esc(titulo)}` : ''}"${
+    html += `<button type="button" class="${cls}" data-dia="${iso}" aria-label="${d} de ${MESES[M - 1]}${titulo ? `, ${esc(titulo)}` : ''}"${
       titulo ? ` title="${esc(titulo)}"` : ''}${nv.dia === iso ? ' aria-pressed="true"' : ''}>${d}</button>`;
   }
   $('#nvCal').innerHTML = html;
-  $('#nvCal').querySelectorAll('button.is-vaga').forEach((b) => b.onclick = run(() => nvEscolherDia(b.dataset.dia)));
+  $('#nvCal').querySelectorAll('button.aa-dia').forEach((b) => b.onclick = run(() => nvClicarDia(b.dataset.dia)));
 }
 
 function nvListaFeriados() {
@@ -750,9 +799,9 @@ function nvAvisos(resultados) {
 /** Volta a tela ao estado sem resultado (com uma mensagem opcional no lugar da lista). */
 function nvSemResultado(msg) {
   nv.seq++;
-  Object.assign(nv, { busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], cardsData: null });
+  Object.assign(nv, { busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], cardsData: null, agendasDia: [], agDiaData: null });
   nvCalendario();
-  if (msg !== false) $('#searchResult').innerHTML = `<div class="aa-dica">${esc(msg ?? 'Selecione uma especialidade (ou um procedimento) e clique em Buscar para ver as agendas disponíveis.')}</div>`;
+  if (msg !== false) $('#searchResult').innerHTML = `<div class="aa-dica">${esc(msg ?? nvTipoCfg().dica)}</div>`;
 }
 
 async function nvBuscar() {
@@ -776,7 +825,8 @@ async function nvBuscar() {
   nv.agendas = [...mapa.values()].sort((a, b) => a.esp.localeCompare(b.esp) || a.prest.localeCompare(b.prest) || a.serv.localeCompare(b.serv));
   nvAvisos(data.resultados);
   const primeira = nv.agendas.map((a) => nvDiaDe(a.proxima)).sort()[0] ?? '';
-  if (!nv.cardsDia || !nv.cardsDia.startsWith(nv.mes) || nv.cardsDia < today()) nv.cardsDia = primeira;
+  if (nv.diaSel && nv.diaSel >= today() && nv.diaSel.startsWith(nv.mes)) nv.cardsDia = nv.diaSel;   // o dia escolhido no calendário
+  else if (!nv.cardsDia || !nv.cardsDia.startsWith(nv.mes) || nv.cardsDia < today()) nv.cardsDia = primeira;
   nvTabela();
   if (nv.agendas.length) run(nvCards)();
   if (nv.agendas.length === 1) await nvEscolherAgenda(nv.agendas[0].k);
@@ -797,7 +847,7 @@ function nvTabela() {
       vals.map((v) => `<option value="${esc(v)}"${nv.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></th>`;
   };
   out.innerHTML = `<div class="aa-res-topo"><b>${linhas.length} agenda(s) com vaga</b><span class="sub">de ${diaBR($('#nvIni').value)} a ${diaBR($('#nvFim').value)} · escolha uma linha para ver os dias e os horários</span></div>
-    <details class="aa-cards-box" id="nvCardsBox"${nv.cardsFechado ? '' : ' open'}><summary>Agendas do dia por prestador</summary>
+    <details class="aa-cards-box" id="nvCardsBox"${nv.cardsFechado ? '' : ' open'}><summary>${nvConsulta() ? 'Médicos que atendem no dia' : 'Agendas do dia por prestador'}</summary>
       <label class="aa-cards-dia">Dia <input type="date" id="nvCardsDia" value="${esc(nv.cardsDia)}" min="${today()}"></label><div id="nvCards"></div></details>
     <div class="aa-tabela"><table><thead><tr>${cols.map(th).join('')}<th><span>Próxima vaga</span></th></tr></thead><tbody>${
       linhas.map((a) => `<tr class="aa-ag${nv.agenda?.k === a.k ? ' is-sel' : ''}" data-aa-ag="${esc(a.k)}" tabindex="0">
@@ -823,7 +873,7 @@ async function nvEscolherAgenda(k, diaPedido) {
   const ag = nv.agendas.find((a) => a.k === k);
   if (!ag) return;
   const seq = ++nv.seq;
-  Object.assign(nv, { agenda: ag, dia: '', diasVaga: new Set(), diaRes: null, diaSlots: [] });
+  Object.assign(nv, { agenda: ag, dia: '', diasVaga: new Set(), diaRes: null, diaSlots: [], agendasDia: [], agDiaData: null });
   nvTabela(); nvCalendario();
   $('#nvHorarios').innerHTML = '<p class="muted">Procurando os dias com vaga…</p>';
   let data;
@@ -842,13 +892,19 @@ async function nvEscolherDia(d) {
   const ag = nv.agenda;
   if (!ag) return;
   const seq = ++nv.seq;
-  nv.dia = d; nv.diaRes = null; nv.diaSlots = [];
+  nv.dia = d; nv.diaSel = d; nv.diaRes = null; nv.diaSlots = [];
+  nvSincronizarDoDia(d);
   nvCalendario();
   if (nv.cardsDia !== d && $('#nvCards')) { nv.cardsDia = d; $('#nvCardsDia').value = d; run(nvCards)(); }
   if ($('#nvHorarios')) $('#nvHorarios').innerHTML = '<p class="muted">Carregando os horários…</p>';
-  const data = await api('GET', `/availability?${nvParams({ procedimento_id: ag.procId, profissional_id: ag.profId, especialidade: null,
-    data_inicio: d, data_fim: d, limite: 100, max_por_dia: 50 })}`);
+  const [data, dd] = await Promise.all([api('GET', `/availability?${nvParams({ procedimento_id: ag.procId, profissional_id: ag.profId, especialidade: null,
+    data_inicio: d, data_fim: d, limite: 100, max_por_dia: 50 })}`),
+    ag.profId ? api('GET', `/schedule-day?${new URLSearchParams({ dia: d, tipo: $('#nvTipo').value, profissional_id: ag.profId })}`).catch(() => null) : null]);
   if (seq !== nv.seq) return;
+  // agendas do prestador no dia (ADR-513): com mais de uma, a escolha vem antes dos horários
+  nv.agDiaData = dd ? { ...dd, prof: ag.profId } : null;
+  nv.agendasDia = dd?.prestadores?.find((x) => x.profissional?.id === ag.profId)?.agendas ?? [];
+  if (!nv.agendasDia.some((a) => a.id === nv.agSel)) nv.agSel = nv.agendasDia.length === 1 ? nv.agendasDia[0].id : '';
   nv.diaRes = data.resultados[0] ?? null;
   nv.diaSlots = (nv.diaRes?.slots ?? []).filter((s) => ag.profId || nvPrestador(s) === ag.prest);
   nvHorarios();
@@ -865,17 +921,28 @@ function nvHorarios() {
     return;
   }
   const r = nv.diaRes;
-  if (!r) return;
+  if (!r) {
+    if (!nv.diasVaga.has(nv.dia)) box.innerHTML = `<div class="aa-dica">${esc(ag.prest)} não tem vaga para ${esc(ag.serv)} em ${diaBR(nv.dia)}. Escolha um dia verde ou veja os médicos do dia acima.</div>`;
+    return;
+  }
+  const ags = nv.agendasDia ?? [];
+  const precisa = ags.length > 1 && !nv.agSel;
+  const visiveis = nv.diaSlots.filter(nvSlotNaAgenda);
+  const seletor = ags.length > 1 ? `<div class="aa-agsel" role="group" aria-label="Agendas do dia"><p><b>${esc(ag.prest)} tem ${ags.length} agendas em ${diaBR(nv.dia)}.</b> ${precisa ? 'Escolha uma:' : ''}</p>${
+    ags.map((a) => `<button type="button" class="aa-agsel-item${nv.agSel === a.id ? ' is-sel' : ''}" data-aa-agsel="${esc(a.id)}" aria-pressed="${nv.agSel === a.id}">
+      <b>${esc(a.inicio)}–${esc(a.fim)}</b><span>${esc([a.sala, nvAndar(a.andar)].filter(Boolean).join(' · ') || 'Sala não informada')}</span><small>${a.livres} livre(s) de ${a.vagas}</small></button>`).join('')}</div>` : '';
   box.innerHTML = `<h3>${esc(ag.prest)} · ${esc(ag.serv)}</h3>
-    <p class="sub">${esc(nvSemana(nv.dia))}, ${diaBR(nv.dia)} · ${nv.diaSlots.length} horário(s) livre(s) · ocupa ${r.duracao_minutos} min</p>
+    <p class="sub">${esc(nvSemana(nv.dia))}, ${diaBR(nv.dia)} · ${precisa ? 'escolha a agenda' : `${visiveis.length} horário(s) livre(s)`} · ocupa ${r.duracao_minutos} min</p>
+    ${seletor}
     ${r.bloqueios.map((b) => `<div class="notice err"><b>${esc(b.codigo)}</b> — ${esc(b.mensagem)}</div>`).join('')}
-    <div class="slots">${nv.diaSlots.map((s, j) => `<button type="button" class="slot" data-aa-h="${j}">
+    ${precisa ? '' : `<div class="slots">${nv.diaSlots.map((s, j) => !nvSlotNaAgenda(s) ? '' : `<button type="button" class="slot" data-aa-h="${j}">
       <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b><br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
       ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${
       s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('') ||
-      '<p class="muted">Os horários deste dia acabaram de ser ocupados. Escolha outro dia.</p>'}</div>
-    ${ag.profId ? `<details class="aa-agdia" id="nvAgDia"${nv.agDiaAberto ? ' open' : ''}><summary>Agenda completa do dia: todos os horários, com a situação de cada um</summary><div id="nvAgDiaBox"></div></details>` : ''}`;
+      '<p class="muted">Sem horário livre nesta agenda. Escolha outra agenda ou outro dia.</p>'}</div>`}
+    ${ag.profId && !precisa ? `<details class="aa-agdia" id="nvAgDia"${nv.agDiaAberto ? ' open' : ''}><summary>Agenda completa do dia: todos os horários, com a situação de cada um</summary><div id="nvAgDiaBox"></div></details>` : ''}`;
   box.querySelectorAll('.slots [data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
+  box.querySelectorAll('[data-aa-agsel]').forEach((b) => b.onclick = () => { nv.agSel = b.dataset.aaAgsel; nvHorarios(); });
   nv.agDiaCarregada = false;
   const det = $('#nvAgDia');
   if (det) { det.ontoggle = () => { nv.agDiaAberto = det.open; nvAgendaDiaSeAberta(); }; nvAgendaDiaSeAberta(); }
@@ -961,10 +1028,11 @@ async function nvAgendaDia() {
   if (!box || !ag?.profId || !nv.dia) return;
   const seq = ++nv.agDiaSeq;
   box.innerHTML = '<p class="muted">Carregando a agenda do dia…</p>';
-  const data = await api('GET', `/schedule-day?${new URLSearchParams({ dia: nv.dia, tipo: $('#nvTipo').value, profissional_id: ag.profId })}`);
+  const data = nv.agDiaData?.dia === nv.dia && nv.agDiaData.prof === ag.profId ? nv.agDiaData
+    : await api('GET', `/schedule-day?${new URLSearchParams({ dia: nv.dia, tipo: $('#nvTipo').value, profissional_id: ag.profId })}`);
   if (seq !== nv.agDiaSeq) return;
   const p = data.prestadores.find((x) => x.profissional?.id === ag.profId);
-  const linhas = p?.linhas ?? [];
+  const linhas = (p?.linhas ?? []).filter(nvNaAgenda);   // só a agenda escolhida, quando há mais de uma no dia
   const livre = (l) => nv.diaSlots.findIndex((s) => Date.parse(s.inicio) === Date.parse(l.inicio));
   box.innerHTML = !p ? '<p class="muted">Sem agenda neste dia.</p>' : `
     <p class="aa-card-tot"><span>Vagas <b>${p.totais.vagas}</b></span><span>Livres <b>${p.totais.livres}</b></span><span>Ocupadas <b>${p.totais.ocupadas}</b></span><span>Bloqueadas <b>${p.totais.bloqueadas}</b></span>${p.totais.reservadas ? `<span>Reservadas <b>${p.totais.reservadas}</b></span>` : ''}</p>
@@ -1003,6 +1071,7 @@ $('#nvLimpar').onclick = () => {
   $('#nvConv').value = ''; $('#nvConv').onchange();
   nvRefazListas(); $('#nvProc').value = ''; $('#nvProf').value = '';
   for (const id of ['nvTipo', 'nvEsp', 'nvProc', 'nvProf', 'nvPeriodo', 'nvConv', 'nvPlano']) $(`#${id}`).dispatchEvent(new Event('change', { bubbles: true }));
+  nv.diaSel = ''; nv.agSel = '';
   nvSemResultado();
   $('#nvAvisos').innerHTML = '<p class="muted small">Cobertura, estoque, preparo e as regras da agenda aparecem aqui depois da busca.</p>';
   $('#nvAvisosN').hidden = true;
@@ -1253,15 +1322,15 @@ const loadPatients = run(async (term) => {
   state.pacList = pacientes;
   $('#pacList').innerHTML = table([
     ['Paciente', (p) => patientCard(p)],
-    ['', (p) => `<div class="actions"><button class="sm primary" data-pac-book="${p.id}">Agendar</button>${
+    ['', (p) => `<div class="actions"><button class="sm primary" data-pac-book="${p.id}">Agendar</button><button class="sm" data-pac-hist="${p.id}">Histórico</button>${
       isFront() ? `<button class="sm" data-pac-edit="${p.id}">Editar</button>` : ''}</div>`],
   ], pacientes) + (pacientes.length ? '' : `<p class="muted">Ninguém encontrado. ${isFront() ? 'Use "Novo paciente".' : ''}</p>`);
   document.querySelectorAll('[data-pac-book]').forEach((b) => b.onclick = () => {
     const p = state.pacList.find((x) => x.id === b.dataset.pacBook);
     selectPatient(p);
     document.querySelector('#tabs [data-tab="novo"]').click();
-    mostrarTelaNova(p);   // na tela nova, o paciente também chega escolhido
   });
+  document.querySelectorAll('[data-pac-hist]').forEach((b) => b.onclick = () => abrirHistorico(b.dataset.pacHist, 'pacientes'));
   document.querySelectorAll('[data-pac-edit]').forEach((b) => b.onclick = run(async () => {
     const saved = await patientForm(state.pacList.find((p) => p.id === b.dataset.pacEdit));
     if (saved) { toast('Cadastro atualizado'); if (state.patient?.id === saved.id) selectPatient(saved); loadPatients($('#pacBusca').value.trim()); }
@@ -1308,68 +1377,109 @@ async function nvPacProcurar() {
   return pacientes.length;
 }
 
-// ------------------------------------------------------------------ histórico de agendamentos do paciente (ADR-223)
-// GET /patients/:id/appointments: todos os agendamentos do paciente, com filtro TODOS por coluna e ordenação.
-const HIST_TIPO = { consulta: 'Consulta', exame: 'Exame', cirurgia: 'Cirurgia', medicacao: 'Medicação' };
-const HIST_COLS = [['data', 'Data'], ['tipo', 'Tipo'], ['status', 'Status'], ['local', 'Sala / andar'], ['esp', 'Especialidade'],
-  ['prest', 'Prestador'], ['serv', 'Serviço'], ['plano', 'Plano'], ['por', 'Atualizado por'], ['em', 'Atualizado em']];
-const HIST_SO_ORDEM = new Set(['data', 'em']);
-const hist = { dados: null, linhas: [], filtros: {}, ordem: 'data', desc: true };
+// ------------------------------------------------------------------ histórico de agendamento do paciente (ADR-223)
+// GET /patients/:id/appointments numa página do site (ADR-513): cabeçalho com voltar e trilha, identificação do paciente e a
+// grade com ordenação, filtro TODOS por coluna, filtro pelo dia de atualização, ações e o total de registros.
+const HIST_TIPO = { consulta: 'Consulta', exame: 'Ambulatorial', cirurgia: 'Cirúrgico', medicacao: 'Ambulatorial' };
+const HIST_COLS = [['data', 'Data do agendamento'], ['tipo', 'Tipo de agendamento'], ['status', 'Status'], ['unidade', 'Unidade'],
+  ['esp', 'Especialidade'], ['prest', 'Prestador'], ['serv', 'Serviço'], ['plano', 'Plano'], ['por', 'Atualizado por'], ['em', 'Data de atualização']];
+const HIST_SEM_TODOS = new Set(['data', 'em']);
+const hist = { dados: null, linhas: [], filtros: {}, ordem: 'data', desc: true, emDia: '', volta: '', pacId: '' };
 const histTxtStatus = (s) => BADGE_TXT[s] ?? String(s).replace(/_/g, ' ');
-const histSexo = (s) => (s === 'F' ? 'Feminino' : s === 'M' ? 'Masculino' : '');
-const histAndar = (a) => (!a ? '' : /andar/i.test(a) ? a : `${a} andar`);
 const histQuando = (iso) => `${diaBR(nvDiaDe(iso))} ${hhmm(iso)}`;
 
+/** Abre a página do histórico do paciente; `volta` é a tela de onde veio (Novo agendamento ou Pacientes). */
+function abrirHistorico(pacId, volta = 'novo') {
+  Object.assign(hist, { pacId, volta });
+  try { sessionStorage.setItem('lsHistPac', pacId); sessionStorage.setItem('lsHistVolta', volta); } catch { /* sem sessionStorage: segue só na memória */ }
+  document.querySelector('#tabs button[data-tab="historicoag"]').click();
+  window.scrollTo({ top: 0 });
+}
 async function nvHistorico() {
-  const p = state.patient;
-  if (!p) throw new Error('Selecione o paciente');
-  const data = await api('GET', `/patients/${encodeURIComponent(p.id)}/appointments?limite=500`);
-  Object.assign(hist, { dados: data, filtros: {}, ordem: 'data', desc: true });
+  if (!state.patient) throw new Error('Selecione o paciente');
+  abrirHistorico(state.patient.id, 'novo');
+}
+const haCabecalho = () => `<header class="ha-cab">
+  <button type="button" class="ha-voltar" id="haVoltar" aria-label="Voltar para os detalhes do paciente" title="Voltar">‹</button>
+  <div><h1 class="tela-titulo">Histórico de agendamento</h1>
+    <nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Início</a></li>
+      <li><button type="button" class="link" id="haDetalhe">Detalhes do paciente</button></li><li aria-current="page">Histórico de agendamento</li></ol></nav></div></header>`;
+function haLigarCabecalho() {
+  const voltar = () => irPara({ tab: hist.volta || 'novo' });
+  $('#haVoltar').onclick = voltar; $('#haDetalhe').onclick = voltar;
+}
+const haCarregar = run(async () => {
+  const root = $('#haRoot');
+  let id = hist.pacId, volta = hist.volta;
+  try { id ||= sessionStorage.getItem('lsHistPac') ?? ''; volta ||= sessionStorage.getItem('lsHistVolta') ?? ''; } catch { /* idem */ }
+  Object.assign(hist, { pacId: id, volta: volta || 'novo' });
+  if (!id) {
+    root.innerHTML = `${haCabecalho()}<div class="aa-dica">Escolha o paciente no Novo agendamento ou em Pacientes para ver o histórico de agendamento.</div>`;
+    haLigarCabecalho();
+    return;
+  }
+  root.innerHTML = `${haCabecalho()}<p class="muted">Carregando o histórico…</p>`;
+  haLigarCabecalho();
+  const data = await api('GET', `/patients/${encodeURIComponent(id)}/appointments?limite=500`);
+  Object.assign(hist, { dados: data, filtros: {}, ordem: 'data', desc: true, emDia: '' });
   hist.linhas = data.agendamentos.map((a) => ({
     a, data: histQuando(a.inicio), dataK: a.inicio, tipo: (HIST_TIPO[a.tipo] ?? a.tipo) + (a.encaixe ? ' (encaixe)' : ''),
-    status: histTxtStatus(a.status), local: [a.sala, histAndar(a.andar)].filter(Boolean).join(' · '), esp: a.especialidade ?? '—',
-    prest: a.prestador?.nome ?? '—', serv: a.servico, plano: a.plano, por: a.atualizado_por ?? '—', em: histQuando(a.atualizado_em), emK: a.atualizado_em,
+    status: histTxtStatus(a.status), unidade: a.unidade ?? '—', esp: a.especialidade ?? '—', prest: a.prestador?.nome ?? '—',
+    serv: a.servico, plano: a.plano, por: a.atualizado_por ?? '—', em: histQuando(a.atualizado_em), emK: a.atualizado_em,
   }));
   const pc = data.paciente;
-  const campo = (rot, v) => `<div class="aa-campo"><span>${rot}</span><div class="aa-ro">${esc(v ?? '')}</div></div>`;
-  $('#modalBody').innerHTML = `<h2>Histórico de agendamentos</h2>
-    <div class="aa-linha">${campo('Prontuário', pc.prontuario)}${campo('CPF', pc.cpf ? fmtCpf(pc.cpf) : '')}${campo('Convênio', pc.convenio ?? 'Particular')}${campo('Plano', pc.plano)}${campo('CNS', pc.cns)}</div>
-    <div class="aa-linha">${campo('Nome', pc.nome)}${campo('Sexo', histSexo(pc.sexo))}${campo('Idade', pc.idade != null ? `${pc.idade} anos` : '')}</div>
-    <div id="histTab" class="aa-hist"></div>`;
-  $('#modalOk').hidden = true;
-  $('#modal').classList.add('aa-largo');
-  $('#modal').onclose = () => $('#modal').classList.remove('aa-largo');
-  $('#modal').showModal();
-  histTabela();
-}
+  const campo = (rot, v, cls = '') => `<label class="ha-campo${cls}"><span>${rot}</span><input readonly value="${esc(v ?? '')}"></label>`;
+  root.innerHTML = `${haCabecalho()}
+    <section class="card ha-pac" aria-label="Paciente">
+      <div class="ha-foto" aria-hidden="true"><svg viewBox="0 0 24 24" width="56" height="56"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
+      <div class="ha-campos">
+        ${campo('Nº arquivo', pc.prontuario)}${campo('CPF', pc.cpf ? fmtCpf(pc.cpf) : '', ' ha-largo')}${campo('Convênio', pc.convenio ? [pc.convenio, pc.plano].filter(Boolean).join(' · ') : 'Particular', ' ha-largo')}
+        ${campo('Acomodação', pc.acomodacao ?? 'Paciente sem acomodação', ' ha-largo')}${campo('CNS', pc.cns, ' ha-largo')}
+        ${campo('Nome completo', pc.nome, ' ha-nome')}${campo('Nome social', pc.nome_social, ' ha-nome')}
+      </div>
+    </section>
+    <section class="card ha-grade" aria-label="Agendamentos do paciente"><div id="haTab"></div></section>`;
+  haLigarCabecalho();
+  haTabela();
+});
 
-function histTabela() {
-  const box = $('#histTab');
+function haTabela() {
+  const box = $('#haTab');
   if (!box) return;
-  const filtradas = hist.linhas.filter((l) => HIST_COLS.every(([k]) => !hist.filtros[k] || l[k] === hist.filtros[k]));
+  const filtradas = hist.linhas.filter((l) => HIST_COLS.every(([k]) => !hist.filtros[k] || l[k] === hist.filtros[k])
+    && (!hist.emDia || nvDiaDe(l.emK) === hist.emDia));
   const chave = (l) => (hist.ordem === 'data' ? l.dataK : hist.ordem === 'em' ? l.emK : l[hist.ordem]);
   filtradas.sort((x, y) => String(chave(x)).localeCompare(String(chave(y))) * (hist.desc ? -1 : 1));
   const th = ([k, rot]) => {
-    const seta = hist.ordem === k ? (hist.desc ? ' ▼' : ' ▲') : '';
-    const vals = HIST_SO_ORDEM.has(k) ? [] : [...new Set(hist.linhas.map((l) => l[k]))].sort((x, y) => x.localeCompare(y));
-    return `<th><button type="button" class="link aa-ordem" data-h-o="${k}" aria-label="Ordenar por ${rot.toLowerCase()}">${rot}${seta}</button>${
-      HIST_SO_ORDEM.has(k) ? '' : `<select data-h-f="${k}" aria-label="Filtrar ${rot.toLowerCase()}"><option value="">TODOS</option>${
-        vals.map((v) => `<option value="${esc(v)}"${hist.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`}</th>`;
+    const seta = hist.ordem === k ? (hist.desc ? '↓' : '↑') : '↕';
+    const vals = HIST_SEM_TODOS.has(k) ? [] : [...new Set(hist.linhas.map((l) => l[k]))].sort((x, y) => x.localeCompare(y));
+    const filtro = k === 'em' ? `<input type="date" data-h-dia value="${esc(hist.emDia)}" aria-label="Filtrar pelo dia da atualização">`
+      : HIST_SEM_TODOS.has(k) ? '' : `<select data-h-f="${k}" aria-label="Filtrar ${rot.toLowerCase()}"><option value="">TODOS</option>${
+        vals.map((v) => `<option value="${esc(v)}"${hist.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+    return `<th class="ha-th-${k}"><button type="button" class="ha-ordem${hist.ordem === k ? ' is-sel' : ''}" data-h-o="${k}" aria-label="Ordenar por ${rot.toLowerCase()}">${rot}<span aria-hidden="true">${seta}</span></button>${filtro}</th>`;
   };
   const total = hist.dados.total, n = hist.linhas.length;
-  box.innerHTML = `<p class="sub">${filtradas.length} de ${n} agendamento(s)${total > n ? ` · mostrando os ${n} mais recentes de ${total}` : ''}</p>
-    <div class="aa-tabela"><table><thead><tr>${HIST_COLS.map(th).join('')}</tr></thead><tbody>${
-      filtradas.map((l) => `<tr><td>${esc(l.data)}<br><small>${esc(l.a.protocolo)}</small></td><td>${esc(l.tipo)}</td>
-        <td>${badge(l.a.status)}${l.a.motivo_cancelamento ? `<br><small>${esc(l.a.motivo_cancelamento)}</small>` : ''}</td><td>${esc(l.local)}</td>
-        <td>${esc(l.esp)}</td><td>${esc(l.prest)}${l.a.prestador?.conselho ? `<br><small>${esc(l.a.prestador.conselho)}</small>` : ''}</td>
-        <td>${esc(l.serv)}</td><td>${esc(l.plano)}</td><td>${esc(l.por)}</td><td>${esc(l.em)}</td></tr>`).join('') ||
-      `<tr><td colspan="${HIST_COLS.length}" class="muted">${n ? 'Nenhum agendamento com esses filtros.' : 'Este paciente ainda não tem agendamentos.'}</td></tr>`}</tbody></table></div>`;
-  box.querySelectorAll('[data-h-f]').forEach((s) => s.onchange = () => { hist.filtros[s.dataset.hF] = s.value; histTabela(); });
+  box.innerHTML = `<div class="aa-tabela ha-tabela"><table><thead><tr>${HIST_COLS.map(th).join('')}<th>Ações</th></tr></thead><tbody>${
+    filtradas.map((l) => `<tr>
+      <td>${esc(l.data)}<br><small class="muted">${esc(l.a.protocolo)}</small></td><td>${esc(l.tipo)}</td>
+      <td><span class="ha-status ha-st-${esc(l.a.status)}">${esc(l.status)}</span>${l.a.motivo_cancelamento ? `<br><small>${esc(l.a.motivo_cancelamento)}</small>` : ''}</td>
+      <td>${esc(l.unidade)}</td><td>${esc(l.esp)}</td>
+      <td>${esc(l.prest)}${l.a.prestador?.conselho ? `<br><small class="muted">${esc(l.a.prestador.conselho)}</small>` : ''}</td>
+      <td>${esc(l.serv)}</td><td>${esc(l.plano)}</td><td>${esc(l.por)}</td><td>${esc(l.em)}</td>
+      <td class="ha-acoes"><button type="button" class="sm" data-h-ver="${esc(l.a.id)}" title="Detalhes do agendamento">Detalhes</button>${
+        ['agendado', 'confirmado'].includes(l.a.status) ? `<button type="button" class="sm" data-h-cmp="${esc(l.a.id)}" title="Comprovante do agendamento">Comprovante</button>` : ''}</td></tr>`).join('') ||
+    `<tr><td colspan="${HIST_COLS.length + 1}" class="muted">${n ? 'Nenhum agendamento com esses filtros.' : 'Este paciente ainda não tem agendamentos.'}</td></tr>`}</tbody></table></div>
+    <p class="ha-total"><b>Total de registros: ${filtradas.length}</b>${filtradas.length !== n ? ` de ${n}` : ''}${total > n ? ` · mostrando os ${n} mais recentes de ${total}` : ''}</p>`;
+  box.querySelectorAll('[data-h-f]').forEach((sel) => sel.onchange = () => { hist.filtros[sel.dataset.hF] = sel.value; haTabela(); });
+  const dia = box.querySelector('[data-h-dia]');
+  if (dia) dia.onchange = () => { hist.emDia = dia.value; haTabela(); };
   box.querySelectorAll('[data-h-o]').forEach((b) => b.onclick = () => {
     const k = b.dataset.hO;
-    hist.desc = hist.ordem === k ? !hist.desc : HIST_SO_ORDEM.has(k);
-    hist.ordem = k; histTabela();
+    hist.desc = hist.ordem === k ? !hist.desc : (k === 'data' || k === 'em');
+    hist.ordem = k; haTabela();
   });
+  box.querySelectorAll('[data-h-ver]').forEach((b) => b.onclick = () => doAction('ver', b.dataset.hVer));
+  box.querySelectorAll('[data-h-cmp]').forEach((b) => b.onclick = run(() => cmpImprimir(b.dataset.hCmp)));
 }
 $('#nvPacBusca').onkeydown = (ev) => {
   if (ev.key !== 'Enter') return;

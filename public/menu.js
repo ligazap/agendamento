@@ -10,11 +10,11 @@ import {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 /** Telas internas da navegação: não entram no menu nem na checagem de licença. */
-const INTERNAS = new Set(['modulo', 'naocontratado']);
+const INTERNAS = new Set(['modulo', 'naocontratado', 'historicoag']);
 const LS_PERFIL = 'lsPerfilVista';
 // Busca única (ADR-501): as últimas telas e os favoritos vêm do que telas.js grava.
 const LS_REC = 'lsRecentes', LS_FAV = 'lsFavoritas';
-const FORA_DAS_ULTIMAS = new Set(['inicio', 'meudia', 'modulo', 'naocontratado']);
+const FORA_DAS_ULTIMAS = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag']);
 const lerLista = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 /** Ganchos da busca: pacientes pela API, ficha rápida e a busca geral completa (paleta). */
 const busca = { api: null, abrirPaciente: null, abrirPaleta: null, campo: null, aberta: false, seq: 0, timer: null, pacientes: new Map(), abrirMenu: null };

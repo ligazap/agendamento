@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-t', data: 'dezembro de 2026', titulo: 'Agenda e agendamento numa tela só', itens: [
+    'Consulta: ao escolher a especialidade aparecem os médicos que atendem no dia; ao escolher o médico abre a agenda dele (com escolha quando há duas agendas no dia).',
+    'Os filtros mudam com o tipo: consulta, exame, cirurgia e medicação.',
+    'A Agenda virou o bloco "Agendamentos do dia" do Novo agendamento, que acompanha o dia do calendário.',
+    'Histórico de agendamento do paciente em página própria, com filtro em cada coluna, também a partir de Pacientes.',
+  ] },
   { versao: '2026-12-s', data: 'dezembro de 2026', titulo: 'Leva 17: chaves restritas, utilidades e tabagismo', itens: [
     'Chaves (Rotina do setor): chave restrita só para quem está na lista, documento e prazo na retirada, extravio e reposição com a fechadura trocada.',
     'Energia, água e gás: leitura dos medidores, consumo por dia, alerta quando passa 30% da média e meta mensal.',
