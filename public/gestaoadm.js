@@ -1,5 +1,6 @@
 // Liga System — gestão administrativa (ADR-420 a ADR-429): documentos regulatórios com validade e renovação,
 // frota (saída, retorno, abastecimento e revisão) e ausências planejadas da equipe com limite por setor.
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const quando = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -146,7 +147,7 @@ export async function carregarGestaoAdm() {
 
 export function iniciarGestaoAdm({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/admin-ops/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('gestaoadm') && api('GET', '/admin-ops/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 600_000);
   const ir = () => document.querySelector('#tabs button[data-tab="gestaoadm"]')?.click();
   return [

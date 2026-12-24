@@ -65,6 +65,8 @@ export function planoMinimo(tab) {
 }
 export const tabContratada = (tab) => { const l = entradasDe(tab); return !l.length || l.some((e) => contratado(e.plano, estado.plano)); };
 export const tabVisivel = (tab) => { const b = botao(tab); return Boolean(b) && !b.hidden; };
+/** A tela faz parte do plano do hospital? (a API barra o resto com 402, ADR-502) */
+export const noPlano = (tab) => { const l = entradasDe(tab); return !l.length || l.some((e) => contratado(e.plano, estado.plano)); };
 export const ir = (alvo) => estado.irPara?.(alvo);
 export const perfilVista = () => estado.perfil;
 export const moduloAtual = (id) => { if (id !== undefined) estado.moduloAtual = id; return estado.moduloAtual; };

@@ -1,5 +1,6 @@
 // Liga System — rotina do setor (ADR-400 a ADR-409): checklists de abertura e fechamento, livro de ocorrências,
 // achados e perdidos, controle de chaves, resumo do dia e contador no menu.
+import { noPlano } from './menu.js';
 import { icone } from './icones.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -158,7 +159,7 @@ export async function carregarRotina() {
 
 export function iniciarRotina({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/routine/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('rotina') && api('GET', '/routine/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 300_000);
   return [{ id: 'rotina', titulo: 'Rotina do setor', sub: 'Checklists, ocorrências, achados e chaves', icone: 'documento',
     rodar: () => document.querySelector('#tabs button[data-tab="rotina"]')?.click() }];

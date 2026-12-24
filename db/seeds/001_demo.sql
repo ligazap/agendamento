@@ -10,6 +10,8 @@
 INSERT INTO tenants (id, slug, name, cnpj, timezone) VALUES
  (:A, 'esperanca', 'Hospital Oncológico Esperança', '11222333000181', 'America/Sao_Paulo'),
  (:B, 'oncovida',  'Clínica Onco Vida',             '44555666000199', 'America/Sao_Paulo');
+-- a clínica de teste fica no plano Clínicas: prova o bloqueio dos módulos fora do plano (ADR-502)
+UPDATE tenants SET licenses = jsonb_set(licenses, '{plano}', '"clinicas"') WHERE id = :B;
 
 -- API Keys (formato ls_<prefixo>_<segredo>; armazenado só o SHA-256)
 INSERT INTO api_keys (tenant_id, name, key_prefix, key_hash, role)

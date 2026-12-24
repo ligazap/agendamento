@@ -1,5 +1,6 @@
 // Liga System — documentos da qualidade e reuniões de comissões (ADR-430 a ADR-439): POPs e protocolos com versão,
 // aprovação (quem escreveu não aprova), texto congelado, leitura obrigatória e revisão periódica; atas e encaminhamentos.
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const quando = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -143,7 +144,7 @@ export async function carregarQualidade() {
 
 export function iniciarQualidade({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/quality/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('docqual') && api('GET', '/quality/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 600_000);
   const ir = () => document.querySelector('#tabs button[data-tab="docqual"]')?.click();
   return [

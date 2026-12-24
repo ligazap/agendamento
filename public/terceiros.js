@@ -1,4 +1,5 @@
 // Liga System — prestadores terceirizados, obras com avaliação de risco (ICRA) e capelania (ADR-481 a ADR-490).
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -189,7 +190,7 @@ export async function carregarTerceiros() {
 
 export function iniciarTerceiros({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/site-ops/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('terceiros') && api('GET', '/site-ops/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 900_000);
   const ir = (foco) => { document.querySelector('#tabs button[data-tab="terceiros"]')?.click(); if (foco) setTimeout(() => $(foco)?.focus(), 400); };
   return [
