@@ -1,5 +1,6 @@
 // Liga System — engajamento da equipe (ADR-440 a ADR-449): banco de ideias com votos e avaliação, mural de
 // reconhecimento entre colegas e pesquisa de clima anônima (eNPS) com resultado só a partir do grupo mínimo.
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const quando = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -134,7 +135,7 @@ export async function carregarEngajamento() {
 
 export function iniciarEngajamento({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/engagement/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('engaja') && api('GET', '/engagement/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 900_000);
   const ir = () => document.querySelector('#tabs button[data-tab="engaja"]')?.click();
   return [

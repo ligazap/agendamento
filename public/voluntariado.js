@@ -1,4 +1,5 @@
 // Liga System — voluntariado, refeitório da equipe e empréstimo de itens (ADR-470 a ADR-479).
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const horaBR = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
@@ -154,7 +155,7 @@ export async function carregarVoluntariado() {
 
 export function iniciarVoluntariado({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/support/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('voluntarios') && api('GET', '/support/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 900_000);
   const ir = (foco) => { document.querySelector('#tabs button[data-tab="voluntarios"]')?.click(); if (foco) setTimeout(() => $(foco)?.focus(), 400); };
   return [

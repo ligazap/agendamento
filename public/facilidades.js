@@ -1,5 +1,6 @@
 // Liga System — facilidades da equipe (ADR-450 a ADR-459): estacionamento (vagas, autorização de veículo e consulta
 // da placa), armários dos vestiários (atribuição e devolução com chave) e crachás funcionais (emissão, bloqueio, 2ª via).
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const $ = (s, r = document) => r.querySelector(s);
@@ -131,7 +132,7 @@ export async function carregarFacilidades() {
 
 export function iniciarFacilidades({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/facilities/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('facilidades') && api('GET', '/facilities/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 900_000);
   const ir = (foco) => { document.querySelector('#tabs button[data-tab="facilidades"]')?.click(); if (foco) setTimeout(() => $(foco)?.focus(), 400); };
   return [

@@ -1,4 +1,5 @@
 // Liga System — pertences do paciente, achados e perdidos e uniformes (ADR-460 a ADR-469).
+import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -168,7 +169,7 @@ export async function carregarPertences() {
 
 export function iniciarPertences({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/belongings/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('pertences') && api('GET', '/belongings/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 900_000);
   const ir = (foco) => { document.querySelector('#tabs button[data-tab="pertences"]')?.click(); if (foco) setTimeout(() => $(foco)?.focus(), 400); };
   return [

@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { buildApp } from '../src/app.js';
 import { pool, observarConsultas } from '../src/db.js';
 import { criarLimitador } from '../src/middleware/rateLimit.js';
+import { PREFIXOS, planoDe, cobre } from '../src/middleware/plano.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
 import { crc32 } from '../src/lib/zip.js';
 import { startReceiver, type ReceivedEvent } from './mock-whatsapp.js';
@@ -8314,6 +8315,7 @@ async function main() {
     await secaoVoluntariado(q1);
     await secaoTerceiros(q1);
     await secaoApoioGeral(q1);
+    await secaoPlanoHospital();
   }
 
 
@@ -18772,4 +18774,42 @@ async function secaoLimitesClinicos(q1: (sql: string, params?: unknown[]) => Pro
   const rls = await linhasOutroTenant(['contrast_renal_settings', 'pediatric_fasting_settings', 'contrast_dose_settings']);
   check('auditoria (criação, alteração, desativação, com o limite e o motivo) e isolamento (RLS)',
     A2.body?.anteriores?.tfg_minima === 35 && ['alteracao', 'criacao', 'desativacao'].every((x) => aud.includes(x)) && motivo[0]?.reason === 'Revisão da equipe clínica' && motivo[0]?.l === 'funcao_renal' && rls === 0, { aud, rls });
+}
+
+/** Plano do hospital na API (ADR-502): licenses.plano, bloqueio por prefixo com 402 e só a plataforma muda o plano. */
+async function secaoPlanoHospital() {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Plano do hospital na API (ADR-502)');
+  const meA = (await call('admin', 'GET', '/api/v1/me')).body;
+  const fonte = (await import('node:fs')).readFileSync('src/routes/api.ts', 'utf8');
+  const semRota = [...PREFIXOS.keys()].filter((p) => !new RegExp(`^api\\.(get|post|put|patch|delete)\\(['\`](\\$\\{[A-Z]+\\})?/${p.replace(/-/g, '\\-')}[/'\`?]`, 'm').test(fonte)
+    && !new RegExp(`^const [A-Z]+ = '/${p}'`, 'm').test(fonte));
+  check('cadastro: o hospital A está em Hospitais Oncológicos (vem no /me); toda entrada da tabela de prefixos é uma rota que existe',
+    meA?.licencas?.plano === 'hospitais_onco' && semRota.length === 0 && PREFIXOS.size > 100, semRota);
+  check('regras: sem plano ou plano desconhecido vale o padrão; planos cumulativos',
+    planoDe({}) === 'hospitais_onco' && planoDe({ plano: 'xyz' }) === 'hospitais_onco' && planoDe({ plano: 'clinicas' }) === 'clinicas'
+    && cobre('hospitais_onco', 'hospitais') && !cobre('hospitais', 'hospitais_cc') && cobre('clinicas', 'clinicas'));
+
+  // hospital B (Clínicas): módulos fora do plano → 402 na leitura e na escrita; o que é do plano segue igual
+  const [qt, leito, cir, aih, pac, ag] = [await call('recVida', 'GET', '/api/v1/chemo/regimens'), await call('recVida', 'GET', '/api/v1/beds'),
+    await call('recVida', 'GET', '/api/v1/surgeries'), await call('recVida', 'POST', '/api/v1/aih', {}),
+    await call('recVida', 'GET', '/api/v1/patients?busca=Maria'), await call('recVida', 'GET', `/api/v1/appointments/patient?telefone=${encodeURIComponent(MARIA)}`)];
+  check('Clínicas: quimioterapia, leitos, centro cirúrgico e AIH → 402 PLANO_NAO_CONTRATADO com o módulo e o plano; pacientes e agenda seguem',
+    [qt, leito, cir, aih].every((r) => r.status === 402 && r.body?.erro?.codigo === 'PLANO_NAO_CONTRATADO')
+    && /Centro Cirúrgico/.test(cir.body?.erro?.mensagem ?? '') && /plano Clínicas/.test(qt.body?.erro?.mensagem ?? '')
+    && pac.status === 200 && ag.status !== 402, [qt.body, cir.body, pac.status, ag.status]);
+  const meB = (await call('recVida', 'GET', '/api/v1/me')).body;
+  const qtA = await call('admin', 'GET', '/api/v1/chemo/regimens');
+  check('o /me do hospital B mostra o plano; o hospital A (oncológico) não é barrado', meB?.licencas?.plano === 'clinicas' && qtA.status !== 402, [meB?.licencas, qtA.status]);
+
+  // só a plataforma muda o plano: o papel da aplicação não altera tenants; o banco só aceita os 4 planos
+  const cn = await pool.connect();
+  let app = '', chk = '';
+  try {
+    await cn.query('BEGIN'); await cn.query('SET LOCAL ROLE ligasystem_app');
+    await cn.query(`UPDATE tenants SET licenses = jsonb_set(licenses, '{plano}', '"hospitais_onco"')`).catch((e: any) => { app = e.code; });
+    await cn.query('ROLLBACK');
+    chk = (await cn.query(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'tenants_licenses_plano_chk'`)).rows[0]?.d ?? '';
+  } finally { cn.release(); }
+  check('o papel da aplicação não muda o plano (42501); o banco só aceita os 4 planos (CHECK)',
+    app === '42501' && ['clinicas', 'hospitais', 'hospitais_cc', 'hospitais_onco'].every((p) => chk.includes(`'${p}'`)) && !chk.includes('premium'), { app, chk });
 }

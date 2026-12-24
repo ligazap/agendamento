@@ -1,5 +1,6 @@
 // Liga System — serviços internos (ADR-410 a ADR-419): reserva de salas e equipamentos, chamados entre setores
 // (prazo, atendimento, conclusão e avaliação), malote de documentos e contador no menu.
+import { noPlano } from './menu.js';
 import { icone } from './icones.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -125,7 +126,7 @@ export async function carregarServicos() {
 
 export function iniciarServicos({ api, toast, getMe }) {
   G = { api, toast, getMe };
-  const verificar = () => api('GET', '/internal/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
+  const verificar = () => noPlano('servicos') && api('GET', '/internal/summary').then((r) => contador(r.atencao)).catch(() => { /* */ });
   verificar(); setInterval(verificar, 300_000);
   const ir = () => document.querySelector('#tabs button[data-tab="servicos"]')?.click();
   return [
