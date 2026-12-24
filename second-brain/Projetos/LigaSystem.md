@@ -666,6 +666,12 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] `licenses.plano` com regra no banco; hospitais atuais em Hospitais Oncológicos
   - [x] Bloqueio por prefixo com 402 `PLANO_NAO_CONTRATADO`; contadores só no plano
   - [x] Migration 242 aplicada em produção (24/12/2026)
+- [x] Leva 17, chaves restritas, utilidades e tabagismo (ADR-503 a 512):
+  - [x] Chave restrita com lista, prazo na retirada, extravio e reposição
+  - [x] Medidores de energia, água e gás, desvio e meta mensal
+  - [x] Cessação do tabagismo: avaliação, tratamento, retornos e desfecho
+  - [x] Resumos e contadores
+- [ ] Migration 243 aplicada em produção
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

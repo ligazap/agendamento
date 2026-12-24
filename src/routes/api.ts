@@ -126,6 +126,8 @@ import * as pertences from '../services/pertences.js';
 import * as voluntariado from '../services/voluntariado.js';
 import * as terceiros from '../services/terceiros.js';
 import * as apoiogeral from '../services/apoiogeral.js';
+import * as utilidades from '../services/utilidades.js';
+import * as tabagismo from '../services/tabagismo.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3397,6 +3399,24 @@ api.post(`${AG}/interpreters`, allow(...STAFF), h(async (req, res) => { const b 
 api.post(`${AG}/interpreters/:id/confirm`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.confirmarSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.confirmarInterprete(db, req.ctx, id, b))); }));
 api.post(`${AG}/interpreters/:id/close`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.fecharInterpreteSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.fecharInterprete(db, req.ctx, id, b))); }));
 
+// ------------------------------------------------------------------ utilidades: energia, água e gás (ADR-506 a 508, 512)
+const UT = '/utilities';
+api.get(`${UT}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => utilidades.resumo(db, req.ctx))); }));
+api.get(`${UT}/meters`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => utilidades.utilidades(db, req.ctx))); }));
+api.post(`${UT}/meters`, allow('admin'), h(async (req, res) => { const b = utilidades.medidorSchema.parse(req.body); res.status(201).json(await tx(req, (db) => utilidades.cadastrarMedidor(db, req.ctx, b))); }));
+api.post(`${UT}/meters/:id/target`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = utilidades.metaSchema.parse(req.body); res.json(await tx(req, (db) => utilidades.definirMeta(db, req.ctx, id, b))); }));
+api.get(`${UT}/meters/:id/readings`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => utilidades.historicoMedidor(db, id))); }));
+api.post(`${UT}/meters/:id/readings`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = utilidades.leituraSchema.parse(req.body); res.status(201).json(await tx(req, (db) => utilidades.registrarLeitura(db, req.ctx, id, b))); }));
+api.post(`${UT}/readings/:id/justify`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = utilidades.justificativaSchema.parse(req.body); res.json(await tx(req, (db) => utilidades.justificar(db, req.ctx, id, b))); }));
+// ------------------------------------------------------------------ cessação do tabagismo (ADR-509 a 512)
+const TQ = '/smoking-cessation';
+api.get(`${TQ}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => tabagismo.resumo(db, req.ctx))); }));
+api.get(TQ, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => tabagismo.tabagismo(db, req.ctx))); }));
+api.post(TQ, allow(...STAFF), h(async (req, res) => { const b = tabagismo.avaliacaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => tabagismo.avaliar(db, req.ctx, b))); }));
+api.get(`${TQ}/:id/followups`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => tabagismo.historico(db, id))); }));
+api.post(`${TQ}/:id/followups`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = tabagismo.acompanhamentoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => tabagismo.acompanhar(db, req.ctx, id, b))); }));
+api.post(`${TQ}/:id/close`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = tabagismo.encerrarSchema.parse(req.body); res.json(await tx(req, (db) => tabagismo.encerrar(db, req.ctx, id, b))); }));
+
 // Pertences do paciente, achados e perdidos e uniformes (ADR-460 a 469)
 const PV = '/belongings';
 api.get(`${PV}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => pertences.resumo(db, req.ctx))); }));
@@ -3603,7 +3623,9 @@ api.post('/routine/keys', allow('admin'), h(async (req, res) => {
 api.post('/routine/keys/:id/take', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req); const b = rotina.retiradaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => rotina.retirarChave(db, req.ctx, id, b)));
 }));
-api.post('/routine/keys/:id/return', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => rotina.devolverChave(db, req.ctx, id))); }));
+api.post('/routine/keys/:id/return', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = rotina.devolucaoSchema.parse(req.body ?? {}); res.json(await tx(req, (db) => rotina.devolverChave(db, req.ctx, id, b))); }));
+api.post('/routine/keys/:id/holders', allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = rotina.autorizadoSchema.parse(req.body); res.json(await tx(req, (db) => rotina.autorizarChave(db, req.ctx, id, b))); }));
+api.post('/routine/keys/:id/replace', allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = rotina.reposicaoSchema.parse(req.body); res.json(await tx(req, (db) => rotina.reporChave(db, req.ctx, id, b))); }));
 api.get('/routine/keys/:id/history', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => rotina.historicoChave(db, id))); }));
 
 // Comunicação interna da equipe: mural, passagem de plantão e ramais (ADR-390 a 394)

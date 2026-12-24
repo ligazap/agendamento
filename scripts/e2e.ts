@@ -8316,6 +8316,7 @@ async function main() {
     await secaoTerceiros(q1);
     await secaoApoioGeral(q1);
     await secaoPlanoHospital();
+    await secaoChavesTabagismo(q1);
   }
 
 
@@ -18812,4 +18813,137 @@ async function secaoPlanoHospital() {
   } finally { cn.release(); }
   check('o papel da aplicação não muda o plano (42501); o banco só aceita os 4 planos (CHECK)',
     app === '42501' && ['clinicas', 'hospitais', 'hospitais_cc', 'hospitais_onco'].every((p) => chk.includes(`'${p}'`)) && !chk.includes('premium'), { app, chk });
+}
+
+/** Chaves restritas, utilidades e cessação do tabagismo (ADR-503 a 512). */
+async function secaoChavesTabagismo(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Chaves restritas, utilidades e cessação do tabagismo (ADR-503 a 512)');
+  const K = '/api/v1/routine/keys', U = '/api/v1/utilities', T = '/api/v1/smoking-cessation';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+
+  // chaves restritas: cadastro e lista de autorizados
+  const K1 = await call('admin', 'POST', K, { chave: 'Farmácia (psicotrópicos)', setor: 'Farmácia', restrita: true });
+  const K2 = await call('admin', 'POST', K, { chave: 'Almoxarifado 2', setor: 'Almoxarifado' });
+  const semAut = await call('recepcao', 'POST', `${K}/${K1.body?.id}/take`, { com: 'Enf. Paula Reis', doc_final: '1234' });
+  const Ac = await call('admin', 'POST', `${K}/${K2.body?.id}/holders`, { acao: 'incluir', pessoa: 'Alguém' });
+  const Ar = await call('recepcao', 'POST', `${K}/${K1.body?.id}/holders`, { acao: 'incluir', pessoa: 'Enf. Paula Reis' });
+  const A1 = await call('admin', 'POST', `${K}/${K1.body?.id}/holders`, { acao: 'incluir', pessoa: 'Enf. Paula Reis' });
+  const A2 = await call('admin', 'POST', `${K}/${K1.body?.id}/holders`, { acao: 'incluir', pessoa: 'enf. paula reis' });
+  const semDoc = await call('recepcao', 'POST', `${K}/${K1.body?.id}/take`, { com: 'Enf. Paula Reis' });
+  check('chave restrita: só quem está na lista retira (403) e com o documento conferido; a lista é do admin e só existe na restrita; sem repetição',
+    K1.status === 201 && K2.status === 201 && semAut.body?.erro?.codigo === 'NAO_AUTORIZADO' && semAut.status === 403 && Ac.body?.erro?.codigo === 'CHAVE_COMUM'
+    && Ar.status === 403 && A1.status === 200 && A2.body?.erro?.codigo === 'JA_AUTORIZADO' && semDoc.body?.erro?.codigo === 'DOCUMENTO_OBRIGATORIO', [semAut.body, semDoc.body]);
+
+  // retirada com prazo e devolução
+  const H25 = await call('recepcao', 'POST', `${K}/${K1.body?.id}/take`, { com: 'Enf. Paula Reis', doc_final: '1234', horas: 25 });
+  const R1 = await call('recepcao', 'POST', `${K}/${K1.body?.id}/take`, { com: 'enf. paula reis', doc_final: '1234', horas: 8 });
+  const R3 = await call('recepcao', 'POST', `${K}/${K2.body?.id}/take`, { com: 'Carlos Lima', horas: 2 });
+  await q1(`UPDATE key_loans SET taken_at = now() - interval '3 hours', due_at = now() - interval '1 hour' WHERE key_id = $1 AND returned_at IS NULL`, [K2.body?.id]);
+  const S1 = (await call('recepcao', 'GET', '/api/v1/routine/summary')).body;
+  const Lk1 = (await call('recepcao', 'GET', K)).body?.chaves;
+  const D1 = await call('recepcao', 'POST', `${K}/${K1.body?.id}/return`, {});
+  const D3 = await call('recepcao', 'POST', `${K}/${K2.body?.id}/return`, {});
+  const venc8h = Date.parse(R1.body?.devolver_ate) - Date.now();
+  check('retirada: prazo de 1 a 24 h (o de 2 h venceu antes das 12 h padrão); a lista mostra o prazo; a devolução diz se atrasou; o resumo conta',
+    H25.status === 400 && R1.status === 201 && venc8h > 7.9 * 3600_000 && venc8h <= 8 * 3600_000 && R3.status === 201
+    && Lk1?.find((k: any) => k.id === K2.body?.id)?.retirada?.atrasada === true && Lk1?.find((k: any) => k.id === K1.body?.id)?.retirada?.atrasada === false
+    && S1?.chaves_atrasadas >= 1 && D1.body?.atrasada === false && D3.body?.atrasada === true, [S1, D3.body, R1.body]);
+
+  // extravio e reposição
+  await call('recepcao', 'POST', `${K}/${K1.body?.id}/take`, { com: 'Enf. Paula Reis', doc_final: '1234' });
+  const X0 = await call('recepcao', 'POST', `${K}/${K1.body?.id}/return`, { extraviada: true });
+  const X1 = await call('recepcao', 'POST', `${K}/${K1.body?.id}/return`, { extraviada: true, obs: 'Caiu no elevador de serviço' });
+  const X2 = await call('recepcao', 'POST', `${K}/${K1.body?.id}/take`, { com: 'Enf. Paula Reis', doc_final: '1234' });
+  const Sk2 = (await call('recepcao', 'GET', '/api/v1/routine/summary')).body;
+  const P0 = await call('admin', 'POST', `${K}/${K1.body?.id}/replace`, { obs: 'Cópia nova feita', fechadura_trocada: false });
+  const P1 = await call('admin', 'POST', `${K}/${K1.body?.id}/replace`, { obs: 'Fechadura trocada pela manutenção', fechadura_trocada: true });
+  const P2 = await call('admin', 'POST', `${K}/${K2.body?.id}/replace`, { obs: 'Nada a repor aqui', fechadura_trocada: false });
+  const Rem = await call('admin', 'POST', `${K}/${K1.body?.id}/holders`, { acao: 'remover', pessoa: 'ENF. PAULA REIS' });
+  const Rem2 = await call('admin', 'POST', `${K}/${K1.body?.id}/holders`, { acao: 'remover', pessoa: 'ENF. PAULA REIS' });
+  const Lk2 = (await call('recepcao', 'GET', K)).body?.chaves?.find((k: any) => k.id === K1.body?.id);
+  const Hh = (await call('recepcao', 'GET', `${K}/${K1.body?.id}/history`)).body?.historico;
+  check('extravio: pede o relato, tira a chave de uso e conta no resumo; restrita só volta com a fechadura trocada; remover da lista; histórico',
+    X0.body?.erro?.codigo === 'OBS_OBRIGATORIA' && X1.body?.extraviada === true && X2.body?.erro?.codigo === 'CHAVE_EXTRAVIADA' && Sk2?.chaves_extraviadas === 1
+    && P0.body?.erro?.codigo === 'TROCAR_FECHADURA' && P1.status === 200 && P2.body?.erro?.codigo === 'CHAVE_ATIVA' && Rem.status === 200 && Rem2.status === 404
+    && Lk2?.situacao === 'ativa' && Lk2?.autorizados?.length === 0 && Hh?.[0]?.extraviada === true && Hh?.length === 2, [Sk2, Lk2, Hh]);
+
+  // utilidades: medidor, leituras, consumo e desvio
+  const M0 = await call('recepcao', 'POST', `${U}/meters`, { codigo: 'EN-01', tipo: 'energia', local: 'Subestação' });
+  const M1 = await call('admin', 'POST', `${U}/meters`, { codigo: 'ag-01', tipo: 'agua', local: 'Caixa d\u2019água', meta_mensal: 100 });
+  const mid = M1.body?.id;
+  const lr = (d: number, valor: number, extra = {}) => call('recepcao', 'POST', `${U}/meters/${mid}/readings`, { data: dia(d), valor, ...extra });
+  const L0 = await lr(-60, 1000);
+  const [L1, L2, L3] = [await lr(-50, 1100), await lr(-40, 1200), await lr(-30, 1300)];
+  const L4 = await lr(-20, 1500);
+  const Lo = await lr(-25, 1600), Lm = await lr(-10, 1400), Lf = await lr(1, 1600);
+  const Lt = await lr(-10, 5, { troca_medidor: true });
+  const L5 = await lr(-5, 55);
+  check('leituras: a primeira é a base; consumo do intervalo e por dia; média de 90 dias com 3 leituras; 100% acima → desvio; fora de ordem, menor e futura recusadas; troca de medidor recomeça',
+    M0.status === 403 && M1.status === 201 && L0.body?.consumo === null && L1.body?.por_dia === 10 && L2.body?.desvio === false && L3.body?.media_diaria === null
+    && L4.body?.consumo === 200 && L4.body?.por_dia === 20 && L4.body?.media_diaria === 10 && L4.body?.desvio === true && L4.body?.acima_pct === 100
+    && Lo.body?.erro?.codigo === 'LEITURA_FORA_DE_ORDEM' && Lm.body?.erro?.codigo === 'LEITURA_MENOR' && Lf.body?.erro?.codigo === 'DATA_FUTURA'
+    && Lt.body?.consumo === null && L5.body?.por_dia === 10, [L3.body, L4.body, Lm.body, L5.body]);
+  const U1 = (await call('recepcao', 'GET', `${U}/meters`)).body?.medidores?.find((m: any) => m.codigo === 'AG-01');
+  const J0 = await call('recepcao', 'POST', `${U}/readings/${L5.body?.id}/justify`, { justificativa: 'Sem desvio aqui' });
+  const J1 = await call('recepcao', 'POST', `${U}/readings/${L4.body?.id}/justify`, { justificativa: 'Vazamento na caixa, consertado em 12/12' });
+  const J2 = await call('recepcao', 'POST', `${U}/readings/${L4.body?.id}/justify`, { justificativa: 'De novo' });
+  const Me = await call('admin', 'POST', `${U}/meters/${mid}/target`, { meta_mensal: 1000 });
+  const H = (await call('recepcao', 'GET', `${U}/meters/${mid}/readings`)).body?.leituras;
+  const S2 = (await call('recepcao', 'GET', `${U}/summary`)).body;
+  check('desvio na lista até ser justificado; justificativa só em desvio pendente; meta mensal (admin) com o consumo do mês; histórico; resumo',
+    U1?.desvios?.length === 1 && U1?.unidade === 'm³' && U1?.meta_mensal === 100 && J0.body?.erro?.codigo === 'SEM_DESVIO_PENDENTE' && J1.status === 200
+    && J2.body?.erro?.codigo === 'SEM_DESVIO_PENDENTE' && Me.status === 200 && H?.length === 7 && H?.[0]?.troca === false && H?.find((x: any) => x.troca)
+    && H?.find((x: any) => x.desvio)?.justificativa?.startsWith('Vazamento') && S2?.desvios_pendentes === 0, [U1, S2]);
+
+  // cessação do tabagismo
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6517), nome: 'Paciente Tabagismo 6517' })).body?.id;
+  const fag = { primeiro_cigarro: 'ate_5min', dificil_proibido: true, odeia_largar_primeiro: true, mais_pela_manha: false, fuma_doente: false };
+  const base = { paciente_id: pid, cigarros_dia: 25, anos_fumando: 20, fagerstrom: fag, fase: 'preparacao', data_parada: dia(7) };
+  const T0 = await call('recepcao', 'POST', T, { ...base, tratamento: ['aconselhamento', 'adesivo'] });
+  const T1 = await call('recepcao', 'POST', T, { ...base, tratamento: ['bupropiona', 'vareniclina'], prescritor: 'Dr. Lucas Prado CRM 12345' });
+  const T2 = await call('recepcao', 'POST', T, { ...base, data_parada: dia(90), tratamento: ['aconselhamento'] });
+  const T3 = await call('recepcao', 'POST', T, { ...base, tratamento: ['aconselhamento', 'adesivo', 'goma'], prescritor: 'Dr. Lucas Prado CRM 12345' });
+  const T4 = await call('recepcao', 'POST', T, { ...base, tratamento: ['aconselhamento'] });
+  const [{ fs }] = await q1(`SELECT ftnd AS fs FROM smoking_cessation WHERE id = $1`, [T3.body?.id]);
+  check('avaliação: medicamento exige prescritor; bupropiona e vareniclina juntas não; data de parada até 60 dias; Fagerström calculado (7, elevada) e maços-ano; um acompanhamento por paciente',
+    T0.body?.erro?.codigo === 'PRESCRITOR_OBRIGATORIO' && T1.body?.erro?.codigo === 'ASSOCIACAO_NAO_INDICADA' && T2.body?.erro?.codigo === 'DATA_PARADA_FORA'
+    && T3.status === 201 && T3.body?.fagerstrom === 7 && T3.body?.dependencia === 'elevada' && T3.body?.macos_ano === 25 && fs === 7
+    && T4.body?.erro?.codigo === 'ACOMPANHAMENTO_ABERTO', [T0.body, T3.body]);
+
+  const cid = T3.body?.id;
+  const ac = (d: number, b: object) => call('recepcao', 'POST', `${T}/${cid}/followups`, { data: dia(d), ...b });
+  const F0 = await ac(-42, { fumou_7d: true });
+  const F1 = await ac(-42, { fumou_7d: true, cigarros_dia: 10 });
+  const F2 = await ac(-35, { fumou_7d: false, co_ppm: 9 });
+  const [F3, F4, F5] = [await ac(-28, { fumou_7d: false, co_ppm: 3 }), await ac(-21, { fumou_7d: false }), await ac(-14, { fumou_7d: false, co_ppm: 2 })];
+  const F6 = await ac(-7, { fumou_7d: false, co_ppm: 1 });
+  const Fo = await ac(-8, { fumou_7d: false });
+  const [{ st, desde }] = await q1(`SELECT status AS st, abstinent_since::text AS desde FROM smoking_cessation WHERE id = $1`, [cid]);
+  check('retornos: cigarros por dia só se fumou; CO acima de 6 com "não fumou" é discordante e não conta; 4 semanas sem fumar → abstinente (desde 7 dias antes do 1º retorno sem fumar); fora de ordem → 409',
+    F0.body?.erro?.codigo === 'CIGARROS_DIA' && F1.body?.situacao === 'em_tratamento' && F2.body?.co_discordante === true && F2.body?.dias_sem_fumar === 0
+    && F3.body?.dias_sem_fumar === 7 && F5.body?.situacao === 'em_tratamento' && F6.body?.situacao === 'abstinente' && F6.body?.dias_sem_fumar === 28
+    && Fo.body?.erro?.codigo === 'FORA_DE_ORDEM' && st === 'abstinente' && desde === dia(-35) && F4.status === 201, [F2.body, F3.body, F6.body, desde]);
+
+  const F7 = await ac(0, { fumou_7d: true, cigarros_dia: 3, obs: 'Festa de família' });
+  const E0 = await call('recepcao', 'POST', `${T}/${cid}/close`, { desfecho: 'sem_fumar' });
+  const E1 = await call('recepcao', 'POST', `${T}/${cid}/close`, { desfecho: 'abandono' });
+  const Lt2 = (await call('recepcao', 'GET', T)).body;
+  const Hs = (await call('recepcao', 'GET', `${T}/${cid}/followups`)).body?.acompanhamentos;
+  const E2 = await call('recepcao', 'POST', `${T}/${cid}/close`, { desfecho: 'abandono', obs: 'Não voltou aos retornos' });
+  const E3 = await call('recepcao', 'POST', `${T}/${cid}/followups`, { data: dia(0), fumou_7d: false });
+  const Sx = (await call('recepcao', 'GET', `${T}/summary`)).body;
+  check('recaída volta ao tratamento e conta; "sem fumar" só com abstinência; outro desfecho pede motivo; lista, histórico e encerrado sem novos retornos',
+    F7.body?.recaida === true && F7.body?.situacao === 'em_tratamento' && E0.body?.erro?.codigo === 'SEM_ABSTINENCIA' && E1.body?.erro?.codigo === 'OBS_OBRIGATORIA'
+    && Lt2?.ativos?.find((a: any) => a.id === cid)?.recaidas === 1 && Hs?.length === 7 && Hs?.[0]?.fumou === true
+    && E2.status === 200 && E3.body?.erro?.codigo === 'ACOMPANHAMENTO_ENCERRADO' && Sx?.em_tratamento === 0 && Lt2?.indicadores?.iniciados_12m === 1, [Lt2?.indicadores, Sx]);
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('key','utility_meter','smoking_cessation')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['key_holders', 'utility_meters', 'utility_readings', 'smoking_cessation', 'smoking_followups']);
+  const plano = await call('recVida', 'GET', `${U}/meters`);
+  check('auditoria (chave, autorizado, retirada, devolução, extravio, reposição, medidor, leitura, desvio, meta, avaliação, retorno, recaída e encerramento), isolamento (RLS) das cinco tabelas novas e utilidades fora do plano Clínicas',
+    ['key:criar_chave', 'key:autorizado_incluir', 'key:autorizado_remover', 'key:retirar_chave', 'key:devolver_chave', 'key:extravio_chave', 'key:repor_chave',
+      'utility_meter:cadastrar_medidor', 'utility_meter:registrar_leitura', 'utility_meter:justificar_desvio', 'utility_meter:definir_meta',
+      'smoking_cessation:avaliar_tabagismo', 'smoking_cessation:acompanhar_tabagismo', 'smoking_cessation:recaida_tabagismo', 'smoking_cessation:encerrar_tabagismo'].every((x) => aud.includes(x))
+    && rls === 0 && plano.status === 402, { aud, rls, plano: plano.status });
 }

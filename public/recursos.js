@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-s', data: 'dezembro de 2026', titulo: 'Leva 17: chaves restritas, utilidades e tabagismo', itens: [
+    'Chaves (Rotina do setor): chave restrita só para quem está na lista, documento e prazo na retirada, extravio e reposição com a fechadura trocada.',
+    'Energia, água e gás: leitura dos medidores, consumo por dia, alerta quando passa 30% da média e meta mensal.',
+    'Cessação do tabagismo: Fagerström, tratamento, retornos com monóxido de carbono e abstinência após 4 semanas.',
+  ] },
   { versao: '2026-12-r', data: 'dezembro de 2026', titulo: 'Menu mais enxuto', itens: [
     'Início: o Meu dia e, logo abaixo, os módulos numa tela só (o logo do menu também leva para lá).',
     'Busca única no menu, "Buscar tela ou paciente" (Ctrl K): sem digitar, mostra as últimas telas e os favoritos.',

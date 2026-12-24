@@ -34,7 +34,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
   ...grupo('hospitais', 'Hotelaria', 'cleaning nutrition linen comfort'),
   ...grupo('hospitais', 'Apoio', `handoffs routine engagement ccih blood-cultures compulsory-notifications safety-events safety-actions quality
     education staff-members sos maintenance medical-gases generators water-reservoirs hvac pest-control extinguishers brigade-trainings fire-drills
-    fire-safety waste same internal admin-ops facilities belongings support site-ops building-care occupational-health occupational-exams
+    fire-safety waste same internal admin-ops facilities belongings support site-ops building-care utilities occupational-health occupational-exams
     staff-vaccinations biological-exposures`),
   ...grupo('hospitais', 'Suprimentos', 'inventory purchase-orders suppliers procurement contracts'),
   ...grupo('hospitais', 'SUS AIH', 'aih'),
