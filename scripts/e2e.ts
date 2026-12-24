@@ -8317,6 +8317,7 @@ async function main() {
     await secaoApoioGeral(q1);
     await secaoPlanoHospital();
     await secaoChavesTabagismo(q1);
+    await secaoAgendaUnificada(q1);
   }
 
 
@@ -18946,4 +18947,30 @@ async function secaoChavesTabagismo(q1: (sql: string, params?: unknown[]) => Pro
       'utility_meter:cadastrar_medidor', 'utility_meter:registrar_leitura', 'utility_meter:justificar_desvio', 'utility_meter:definir_meta',
       'smoking_cessation:avaliar_tabagismo', 'smoking_cessation:acompanhar_tabagismo', 'smoking_cessation:recaida_tabagismo', 'smoking_cessation:encerrar_tabagismo'].every((x) => aud.includes(x))
     && rls === 0 && plano.status === 402, { aud, rls, plano: plano.status });
+}
+
+/** Agenda unificada: agendas do dia do prestador no /schedule-day (ADR-513). */
+async function secaoAgendaUnificada(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Agenda unificada: duas agendas do mesmo médico no dia (ADR-513)');
+  const ANA = '30000000-0000-4000-8000-000000000001', T = '10000000-0000-4000-8000-000000000001';
+  const D = weekday(190);
+  const [{ sala, esp }] = await q1(`SELECT room_id AS sala, specialty_id AS esp FROM schedule_templates WHERE professional_id = $1 AND appointment_type = 'consulta' LIMIT 1`, [ANA]);
+  const [{ id: tarde }] = await q1(
+    `INSERT INTO schedule_templates (tenant_id, name, appointment_type, professional_id, specialty_id, room_id, weekday, start_time, end_time, slot_minutes, valid_from, valid_until)
+     VALUES ($1, 'Tarde e2e ADR-513', 'consulta', $2, $3, $4, extract(isodow FROM $5::date), '14:00', '16:00', 20, $5::date, $5::date) RETURNING id`, [T, ANA, esp, sala, D]);
+  const r = await call('recepcao', 'GET', `/api/v1/schedule-day?${new URLSearchParams({ dia: D, profissional_id: ANA })}`);
+  const ana = r.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  const ags: any[] = ana?.agendas ?? [];
+  const t = ags.find((a) => a.id === tarde), m = ags.find((a) => a.id !== tarde);
+  check('o médico com duas grades no dia aparece uma vez, com as duas agendas (início, fim, sala, vagas e livres)',
+    r.status === 200 && r.body.prestadores.filter((p: any) => p.profissional?.id === ANA).length === 1 && ags.length === 2
+    && m?.inicio === '08:00' && m?.fim === '12:00' && t?.inicio === '14:00' && t?.fim === '16:00' && t?.vagas === 6 && !!t?.sala
+    && ags.reduce((n, a) => n + a.vagas, 0) === ana.totais.vagas && ags.reduce((n, a) => n + a.livres, 0) === ana.totais.livres, ags);
+  const linhas: any[] = ana?.linhas ?? [];
+  check('cada horário da grade diz de qual agenda é (agenda_id)', linhas.filter((l) => !l.fora_da_grade).every((l) => ags.some((a) => a.id === l.agenda_id))
+    && linhas.filter((l) => l.agenda_id === tarde).length === 6, linhas.map((l) => [l.hora, l.agenda_id === tarde ? 'tarde' : 'manhã']));
+  const resumo = await call('recepcao', 'GET', `/api/v1/schedule-day?${new URLSearchParams({ dia: D })}`);
+  const anaR = resumo.body?.prestadores?.find((p: any) => p.profissional?.id === ANA);
+  check('no resumo do dia (sem prestador) as agendas vêm sem dado de paciente', anaR?.agendas?.length === 2 && !('linhas' in anaR), anaR?.agendas);
+  await q1(`UPDATE schedule_templates SET active = false WHERE id = $1`, [tarde]);
 }

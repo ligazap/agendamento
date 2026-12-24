@@ -129,3 +129,6 @@ seguir sem framework).
 ## Consequências
 - Dois fronts convivem por um tempo; um módulo migrado deve continuar funcionando também no `public/` até o front antigo sair.
 - `web/` não está em `buildFilter.ignoredPaths` do `render.yaml`: um merge que só muda `web/` redeploya a API (sem efeito).
+
+## Atualização (ADR-513)
+O site deixou de abrir o agendamento do app novo num iframe: o Novo agendamento e o histórico de agendamento são do próprio site.

@@ -64,6 +64,7 @@
         <button data-tab="meudia">Meu dia</button>
         <button data-tab="modulo">Módulo</button>
         <button data-tab="naocontratado">Módulo não contratado</button>
+        <button data-tab="historicoag">Histórico de agendamento</button>
         <button data-tab="licencas" data-role="admin">Licenças</button>
         <button data-tab="agenda">Agenda</button>
         <button data-tab="pacientes">Pacientes</button>
@@ -415,27 +416,10 @@
       </section>
 
       <!-- AGENDA -->
-      <section id="tab-agenda" class="tab" hidden>
-        <div class="toolbar">
-          <input type="date" id="agDate">
-          <select id="agType">
-            <option value="">Todas as agendas</option>
-            <option value="consulta">Consultas</option>
-            <option value="exame">Exames</option>
-            <option value="cirurgia">Mapa cirúrgico</option>
-            <option value="medicacao">Central de infusão</option>
-          </select>
-          <select id="agStatus">
-            <option value="">Todos os status</option>
-            <option>agendado</option><option>confirmado</option><option>em_atendimento</option>
-            <option>realizado</option><option>faltou</option><option>cancelado</option><option>reagendado</option>
-          </select>
-          <button id="agRefresh">Atualizar</button>
-          <span class="ag-visao" role="group" aria-label="Forma de ver a agenda"><button type="button" data-visao="lista" aria-pressed="true">Lista</button><button type="button" data-visao="grade" aria-pressed="false">Grade por sala</button><button type="button" data-visao="mes" aria-pressed="false">Mês</button></span>
-          <button type="button" id="agCalorBtn" class="sm" title="Mapa de calor por dia da semana e hora">Horários de pico</button>
-          <span id="agSummary" class="muted"></span>
-        </div>
-        <div id="agList"></div>
+
+      <!-- HISTÓRICO DE AGENDAMENTO DO PACIENTE (ADR-223, página própria no site: ADR-513) -->
+      <section id="tab-historicoag" class="tab aa" hidden>
+        <div id="haRoot"></div>
       </section>
 
       <!-- PACIENTES -->
@@ -450,12 +434,7 @@
 
       <!-- NOVO AGENDAMENTO: agendamento ambulatorial (filtros no topo, calendário do mês e agendas disponíveis; ADR-221) -->
       <section id="tab-novo" class="tab aa" hidden>
-        <!-- Tela nova do agendamento (app React, ADR-224), dentro do site: aparece quando o app novo está publicado. -->
-        <div id="nvNova" hidden>
-          <iframe id="nvNovaFrame" title="Agendamento ambulatorial"></iframe>
-        </div>
-        <div id="nvVoltarNova" class="notice info" hidden>Você está no formulário completo (encaixe e jornada).
-          <button type="button" class="sm" id="nvVoltarNovaBtn">Voltar para a tela nova</button></div>
+        <p class="muted small">Agenda e agendamento numa tela só: escolha o tipo e a especialidade para ver quem atende no dia, o prestador para abrir a agenda dele, e embaixo os agendamentos do dia com as ações.</p>
         <div class="aa-head">
           <div>
             <h2>Agendamento ambulatorial</h2>
@@ -484,10 +463,10 @@
                 <option value="cirurgia">Cirurgia</option><option value="medicacao">Medicação / Infusão</option>
               </select>
             </label>
-            <label class="aa-c5"><span class="aa-obrig">Especialidade</span> <select name="especialidade" id="nvEsp"></select></label>
-            <label class="aa-c5">Procedimento <select name="procedimento_id" id="nvProc"></select></label>
-            <label class="aa-c4" id="nvProtoWrap" hidden>Protocolo terapêutico <select name="protocolo" id="nvProto"></select></label>
-            <label class="aa-c4">Prestador <select name="profissional_id" id="nvProf"></select></label>
+            <label class="aa-c5" id="nvEspWrap"><span class="aa-obrig" id="nvEspRot">Especialidade</span> <select name="especialidade" id="nvEsp"></select></label>
+            <label class="aa-c5" id="nvProcWrap"><span id="nvProcRot">Procedimento</span> <select name="procedimento_id" id="nvProc"></select></label>
+            <label class="aa-c4" id="nvProtoWrap" hidden><span class="aa-obrig">Protocolo terapêutico</span> <select name="protocolo" id="nvProto"></select></label>
+            <label class="aa-c4" id="nvProfWrap"><span id="nvProfRot">Prestador</span> <select name="profissional_id" id="nvProf"></select></label>
             <label class="aa-c3">Período <select name="periodo" id="nvPeriodo"><option value="qualquer">Qualquer</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label>
             <div class="aa-acoes">
               <button type="button" id="nvLimpar">Limpar filtros</button>
@@ -545,6 +524,29 @@
           <div id="searchResult" class="card aa-res">
             <div class="aa-dica">Selecione uma especialidade (ou um procedimento) e clique em Buscar para ver as agendas disponíveis.</div>
           </div>
+        </div>
+        <div class="card aa-dodia" id="nvDoDia">
+          <div class="aa-dodia-topo"><h3>Agendamentos do dia</h3><span class="sub">O dia acompanha o calendário; confirmar, chegada, falta, remarcar e cancelar ficam aqui.</span></div>
+          <div class="toolbar">
+          <input type="date" id="agDate">
+          <select id="agType">
+            <option value="">Todas as agendas</option>
+            <option value="consulta">Consultas</option>
+            <option value="exame">Exames</option>
+            <option value="cirurgia">Mapa cirúrgico</option>
+            <option value="medicacao">Central de infusão</option>
+          </select>
+          <select id="agStatus">
+            <option value="">Todos os status</option>
+            <option>agendado</option><option>confirmado</option><option>em_atendimento</option>
+            <option>realizado</option><option>faltou</option><option>cancelado</option><option>reagendado</option>
+          </select>
+          <button id="agRefresh">Atualizar</button>
+          <span class="ag-visao" role="group" aria-label="Forma de ver a agenda"><button type="button" data-visao="lista" aria-pressed="true">Lista</button><button type="button" data-visao="grade" aria-pressed="false">Grade por sala</button><button type="button" data-visao="mes" aria-pressed="false">Mês</button></span>
+          <button type="button" id="agCalorBtn" class="sm" title="Mapa de calor por dia da semana e hora">Horários de pico</button>
+          <span id="agSummary" class="muted"></span>
+        </div>
+          <div id="agList"></div>
         </div>
       </section>
 

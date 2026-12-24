@@ -5,7 +5,7 @@ import { MODULOS, PLANOS, SECOES, PERFIS, RODA, RELACOES, entradas } from '../pu
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const abas = new Set([...html.matchAll(/<button data-tab="(\w+)"/g)].map((m) => m[1]));
-const INTERNAS = new Set(['modulo', 'naocontratado']);
+const INTERNAS = new Set(['modulo', 'naocontratado', 'historicoag']);
 const lista = entradas();
 const mapeadas = new Set(lista.map((e) => e.tab));
 const erros = [];

@@ -16,7 +16,7 @@ const ler = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? '[]')
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo privado: segue sem guardar */ } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Telas da navegação que não ganham o cabeçalho padrão (têm o seu próprio). */
-const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado']);
+const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag']);
 /** Rotas antigas que levam ao Início (ADR-501): a tela "Liga System" e o Meu dia agora são uma tela só. */
 const PARA_O_INICIO = { 'meu-dia': 'meu-dia', meudia: 'meu-dia', 'liga-system': '', ligasystem: '', hub: '', home: '' };
 
@@ -94,7 +94,7 @@ function cabecalho(sec, botao) {
 function blocoRelacionados(sec, tab) {
   sec.querySelector(':scope > .tela-rel')?.remove();
   const rel = relacionados(tab);
-  const cfg = tab === 'agenda' && papel() === 'admin';
+  const cfg = (tab === 'agenda' || tab === 'novo') && papel() === 'admin';   // a Agenda abre na tela do Novo agendamento (ADR-513)
   if (!rel.length && !cfg) return;
   const nome = (t) => { const c = canonica(t); return c?.principal ? c.nome : rotulo(t); };
   const div = document.createElement('nav');

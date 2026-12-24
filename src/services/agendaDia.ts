@@ -7,6 +7,9 @@
  *    (encaixe) entra como linha própria.
  *  - Sem profissional_id: só o resumo por prestador (vagas, livres, ocupadas, bloqueadas e os próximos horários livres),
  *    sem dado de paciente. Com profissional_id: também as linhas do dia, com paciente, idade, serviço e plano.
+ *  - Agendas do dia (ADR-513): cada grade (schedule_templates) do prestador no dia é uma agenda, com sala, início, fim,
+ *    vagas e livres; as linhas da grade trazem agenda_id. Prestador com duas agendas no dia (manhã num consultório e tarde
+ *    em outro, por exemplo) aparece uma vez, com as duas na lista.
  */
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -53,7 +56,7 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
           AND $2::date >= t.valid_from AND (t.valid_until IS NULL OR $2::date <= t.valid_until)
           AND ($3::uuid IS NULL OR t.professional_id = $3) AND ($4::uuid IS NULL OR coalesce(t.specialty_id, pf.specialty_id) = $4)
      )
-     SELECT tpl.professional_id, tpl.room_id, tpl.equipment_id, tpl.specialty_id, s AS start_at, s + make_interval(mins => tpl.slot_minutes) AS end_at
+     SELECT tpl.id AS template_id, tpl.professional_id, tpl.room_id, tpl.equipment_id, tpl.specialty_id, s AS start_at, s + make_interval(mins => tpl.slot_minutes) AS end_at
        FROM tpl CROSS JOIN LATERAL generate_series(($2::date + tpl.start_time) AT TIME ZONE $5,
             ($2::date + tpl.end_time) AT TIME ZONE $5 - make_interval(mins => tpl.slot_minutes), make_interval(mins => tpl.slot_minutes)) s
       ORDER BY s`, [q.tipo, q.dia, q.profissional_id ?? null, espId, tz]);
@@ -131,7 +134,7 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
     const tot = { vagas: g.slots.length, livres: 0, ocupadas: 0, bloqueadas: 0, reservadas: 0 };
     const proximos: { inicio: Date; hora: string }[] = [];
     for (const s of g.slots) {
-      const base = { inicio: s.start_at as Date, fim: s.end_at as Date, hora: hm(s.start_at), sala: (sala.get(s.room_id) as any)?.name ?? null };
+      const base = { inicio: s.start_at as Date, fim: s.end_at as Date, hora: hm(s.start_at), sala: (sala.get(s.room_id) as any)?.name ?? null, agenda_id: s.template_id as string };
       const noSlot = meus.filter((a: any) => cruza(s.start_at, s.end_at, a.start_at, a.end_at));
       if (noSlot.length) {
         tot.ocupadas++;
@@ -155,13 +158,20 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
       linhas.push({ inicio: a.start_at, fim: a.end_at, hora: hm(a.start_at), sala: (sala.get(a.room_id) as any)?.name ?? null,
         situacao: situacaoDoAgendamento(a.status, a.senha), fora_da_grade: true, agendamento: agendamento(a) });
     linhas.sort((x, y) => +new Date(x.inicio) - +new Date(y.inicio));
+    const agendas: { id: string; sala: string | null; andar: string | null; inicio: string; fim: string; vagas: number; livres: number }[] = [];
+    for (const s of g.slots) {
+      let a = agendas.find((x) => x.id === s.template_id);
+      if (!a) { const r = sala.get(s.room_id) as any; a = { id: s.template_id, sala: r?.name ?? null, andar: r?.floor ?? null, inicio: hm(s.start_at), fim: '', vagas: 0, livres: 0 }; agendas.push(a); }
+      a.vagas++; a.fim = hm(s.end_at);
+    }
+    for (const l of linhas) if (l.agenda_id && l.situacao === 'livre' && !l.passado) { const a = agendas.find((x) => x.id === l.agenda_id); if (a) a.livres++; }
     const p = g.prof ? prof.get(g.prof) as any : null;
     return {
       chave,
       profissional: p ? { id: p.id as string, nome: p.name as string, conselho: (p.council as string | null) ?? null } : null,
       especialidade: g.especialidade ? { id: g.especialidade, nome: (esp.get(g.especialidade) as string) ?? null } : null,
       locais: [...g.salas].map((id) => { const r = sala.get(id) as any; return { sala: r?.name ?? null, andar: r?.floor ?? null }; }),
-      totais: tot, proximos,
+      totais: tot, proximos, agendas,
       ...(q.profissional_id ? { linhas } : {}),
     };
   });

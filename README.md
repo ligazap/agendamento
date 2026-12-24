@@ -517,6 +517,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Início junta o Meu dia e a roda de módulos; `#/meu-dia` leva a `#/inicio#meu-dia`.
   - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
   - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
+- **Agenda unificada ao Novo agendamento (ADR-513):**
+  - Tudo no site, sem o iframe do app React; a Agenda virou o bloco "Agendamentos do dia", que segue o calendário.
+  - Consulta: especialidade → médicos que atendem no dia; médico → agenda dele, com escolha quando há duas agendas no dia.
+  - Filtros e rótulos por tipo (consulta, exame, cirurgia, medicação); histórico de agendamento em página própria.
 - **Leva 17 (chaves restritas, utilidades e tabagismo):**
   - Chaves da rotina do setor: restrita só para quem está na lista, documento e prazo na retirada, extravio e reposição com a fechadura trocada.
   - Energia, água e gás: leituras, consumo por dia, desvio acima de 30% da média com justificativa, meta mensal.
