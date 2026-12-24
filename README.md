@@ -512,6 +512,11 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Menu por seções (Início, Atendimento, Clínico, Apoio e logística, Gestão financeira, Configurações) a partir de uma fonte única (`public/navegacao.js`).
   - Roda com 11 módulos e página de cada módulo (`#/modulo/<id>`); Meu dia em `#/meu-dia`; caminho e Relacionados em cada tela.
   - Planos Clínicas, Hospitais, Hospitais com Centro Cirúrgico e Hospitais Oncológicos; módulo fora do plano com cadeado e página "Módulo não contratado".
+- **Leva 15 (terceiros, obras e capelania):**
+  - Portaria de terceirizados: entrada só com contrato, ASO e NR-32 em dia.
+  - Obras com classe de risco de infecção (ICRA), liberação da CCIH e inspeção que suspende a obra.
+  - Capelania: pedido de visita com consentimento, prazo e registro do apoio, sem dado clínico.
+  - Ver ADR-481 a 490.
 - **Leva 14 (voluntariado, refeitório e empréstimos):**
   - Voluntários com termo de adesão, escala e horas.
   - Refeitório pelo crachá com painel e previsão.

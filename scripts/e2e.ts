@@ -8312,6 +8312,7 @@ async function main() {
     await secaoFacilidades(q1);
     await secaoPertences(q1);
     await secaoVoluntariado(q1);
+    await secaoTerceiros(q1);
   }
 
 
@@ -17690,6 +17691,100 @@ async function secaoVoluntariado(q1: (sql: string, params?: unknown[]) => Promis
     ['volunteer:cadastrar_voluntario', 'volunteer:inativar_voluntario', 'volunteer_shift:criar_turno', 'volunteer_shift:inscrever_voluntario', 'volunteer_shift:cancelar_turno', 'volunteer_signup:presenca_entrada',
       'staff_meal:refeicao_fora_do_horario', 'staff_meal:refeicao_convidado', 'loan_item:criar_item', 'loan_item:emprestar_item', 'loan_item:devolver_item', 'loan_item:liberar_item']
       .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoTerceiros(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzz. Terceiros, obras (ICRA) e capelania (ADR-481 a 490)');
+  const S = '/api/v1/site-ops';
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  // terceirizados
+  const emp = { nome: 'Limpa Bem Serviços Ltda', cnpj: '11.222.333/0001-81', servico: 'limpeza', contrato_ate: dia(365) };
+  const [E1, Ed, Ec, Ev, Er] = [await call('admin', 'POST', `${S}/companies`, emp), await call('admin', 'POST', `${S}/companies`, { ...emp, nome: 'Outra' }),
+    await call('admin', 'POST', `${S}/companies`, { ...emp, cnpj: '11.222.333/0001-82' }), await call('admin', 'POST', `${S}/companies`, { ...emp, cnpj: '45.997.418/0001-53', contrato_ate: dia(-1) }),
+    await call('recepcao', 'POST', `${S}/companies`, { ...emp, cnpj: '45.997.418/0001-53' })];
+  const E2 = await call('admin', 'POST', `${S}/companies`, { ...emp, nome: 'Obras Já', cnpj: '45.997.418/0001-53', servico: 'obras' });
+  const trab = { empresa_id: E1.body?.id, nome: 'Paulo Nunes', doc_final: '4321', funcao: 'Auxiliar de limpeza', aso_ate: dia(200), nr32_ate: dia(100) };
+  const [W1, Wd, Wa, Wf] = [await call('recepcao', 'POST', `${S}/workers`, trab), await call('recepcao', 'POST', `${S}/workers`, { ...trab, nome: 'paulo nunes' }),
+    await call('recepcao', 'POST', `${S}/workers`, { ...trab, nome: 'Ana Reis', aso_ate: dia(-1) }), await call('farmacia', 'POST', `${S}/workers`, { ...trab, nome: 'Ana Reis' })];
+  const W2 = await call('recepcao', 'POST', `${S}/workers`, { ...trab, nome: 'Ana Reis', empresa_id: E2.body?.id, funcao: 'Pedreira' });
+  await q1(`UPDATE contractor_workers SET nr32_until = $2 WHERE id = $1`, [W2.body?.id, dia(-1)]);
+  const [A1, A2, Anr, Af, Al] = [await call('recepcao', 'POST', `${S}/workers/${W1.body?.id}/enter`, { area: 'UTI adulto' }), await call('recepcao', 'POST', `${S}/workers/${W1.body?.id}/enter`, { area: 'UTI adulto' }),
+    await call('recepcao', 'POST', `${S}/workers/${W2.body?.id}/enter`, { area: 'Ala B' }), await call('farmacia', 'POST', `${S}/workers/${W1.body?.id}/exit`, {}),
+    await call('farmacia', 'GET', `${S}/contractors`)];
+  const [Ain, Asai, Asai2, Doc, Anr2] = [await call('recepcao', 'POST', `${S}/workers/${W1.body?.id}/deactivate`, { motivo: 'Fim do contrato' }), await call('recepcao', 'POST', `${S}/workers/${W1.body?.id}/exit`, {}),
+    await call('recepcao', 'POST', `${S}/workers/${W1.body?.id}/exit`, {}), await call('recepcao', 'POST', `${S}/workers/${W2.body?.id}/documents`, { nr32_ate: dia(300) }),
+    await call('recepcao', 'POST', `${S}/workers/${W2.body?.id}/enter`, { area: 'Ala B' })];
+  await q1(`UPDATE contractor_companies SET contract_until = $2 WHERE id = $1`, [E1.body?.id, dia(-1)]);
+  const W3 = await call('recepcao', 'POST', `${S}/workers`, { ...trab, nome: 'Rita Cruz' });
+  const Act = await call('recepcao', 'POST', `${S}/workers/${W3.body?.id}/enter`, { area: 'Recepção' });
+  const Ren = await call('admin', 'POST', `${S}/companies/${E1.body?.id}/contract`, { contrato_ate: dia(200) });
+  const Act2 = await call('recepcao', 'POST', `${S}/workers/${W3.body?.id}/enter`, { area: 'Recepção' });
+  check('terceiros: CNPJ válido e único, contrato vigente (o admin cadastra); trabalhador único na empresa com ASO e NR-32 válidos; portaria só libera com contrato, ASO e NR-32 em dia, uma entrada aberta; inativar exige saída',
+    E1.status === 201 && Ed.body?.erro?.codigo === 'EMPRESA_EXISTENTE' && Ec.body?.erro?.codigo === 'CNPJ_INVALIDO' && Ev.body?.erro?.codigo === 'CONTRATO_VENCIDO' && Er.status === 403
+    && W1.status === 201 && Wd.body?.erro?.codigo === 'TRABALHADOR_EXISTENTE' && Wa.body?.erro?.codigo === 'ASO_VENCIDO' && Wf.status === 403
+    && A1.status === 201 && A2.body?.erro?.codigo === 'JA_DENTRO' && Anr.body?.erro?.codigo === 'NR32_VENCIDO' && Af.status === 403
+    && Al.body?.trabalhadores?.find((t: any) => t.id === W1.body?.id)?.dentro?.area === 'UTI adulto' && Al.body?.trabalhadores?.find((t: any) => t.id === W2.body?.id)?.liberado === false
+    && Ain.body?.erro?.codigo === 'TRABALHADOR_DENTRO' && Asai.status === 200 && Asai2.body?.erro?.codigo === 'NAO_ESTA_DENTRO' && Doc.status === 200 && Anr2.status === 201
+    && W3.status === 201 && Act.body?.erro?.codigo === 'CONTRATO_VENCIDO' && Ren.status === 200 && Act2.status === 201, { al: Al.body, anr: Anr.body });
+
+  // obras e ICRA
+  const ob = { titulo: 'Troca do forro do corredor', local: 'UTI adulto', tipo: 'C', grupo_risco: 'altissimo', empresa_id: E2.body?.id, inicio_previsto: hoje, fim_previsto: dia(10) };
+  const [Ic, O1, O2, Op, Of, Oi0] = [await call('farmacia', 'GET', `${S}/works/icra?tipo=B&grupo_risco=medio`), await call('recepcao', 'POST', `${S}/works`, ob),
+    await call('recepcao', 'POST', `${S}/works`, { ...ob, titulo: 'Inspeção do forro', local: 'Administração', tipo: 'A', grupo_risco: 'baixo', empresa_id: undefined }),
+    await call('recepcao', 'POST', `${S}/works`, { ...ob, inicio_previsto: dia(-1) }), await call('farmacia', 'POST', `${S}/works`, ob),
+    await call('recepcao', 'POST', `${S}/works/${'00000000-0000-4000-8000-000000000000'}/start`, {})];
+  const [Os, Olr, Ol, Os2, Oi2] = [await call('recepcao', 'POST', `${S}/works/${O1.body?.id}/start`, {}), await call('recepcao', 'POST', `${S}/works/${O1.body?.id}/approve`, { obs: 'Barreira e HEPA conferidas' }),
+    await call('admin', 'POST', `${S}/works/${O1.body?.id}/approve`, { obs: 'Barreira e HEPA conferidas' }), await call('recepcao', 'POST', `${S}/works/${O1.body?.id}/start`, {}),
+    await call('recepcao', 'POST', `${S}/works/${O2.body?.id}/start`, {})];
+  const medidas: string[] = O1.body?.medidas ?? [];
+  const tudo = Object.fromEntries(medidas.map((m) => [m, true]));
+  const [Iinc, Isem, Ifal, Iret0, Iok, Iret, Ifim, Ocan, Lo] = [await call('farmacia', 'POST', `${S}/works/${O1.body?.id}/inspections`, { conferidas: { minimizar_poeira: true } }),
+    await call('farmacia', 'POST', `${S}/works/${O1.body?.id}/inspections`, { conferidas: { ...tudo, pressao_negativa: false } }),
+    await call('farmacia', 'POST', `${S}/works/${O1.body?.id}/inspections`, { conferidas: { ...tudo, pressao_negativa: false }, obs: 'Exaustor HEPA desligado' }),
+    await call('admin', 'POST', `${S}/works/${O1.body?.id}/resume`, { obs: 'Exaustor religado' }), await call('farmacia', 'POST', `${S}/works/${O1.body?.id}/inspections`, { conferidas: tudo }),
+    await call('admin', 'POST', `${S}/works/${O1.body?.id}/resume`, { obs: 'Exaustor religado' }), await call('recepcao', 'POST', `${S}/works/${O2.body?.id}/close`, { acao: 'concluir', obs: 'Forro inspecionado e recolocado' }),
+    await call('recepcao', 'POST', `${S}/works/${O2.body?.id}/close`, { acao: 'cancelar', obs: 'Já concluída antes' }), await call('farmacia', 'GET', `${S}/works`)];
+  const lo1 = Lo.body?.obras?.find((o: any) => o.id === O1.body?.id);
+  check('obras: classe ICRA pela matriz (B x médio = II; C x altíssimo = IV com 10 medidas; A x baixo = I liberada); III e IV só começam com a CCIH (admin); inspeção confere todas as medidas, falha exige descrição e suspende; retomar exige inspeção em ordem',
+    Ic.body?.classe === 'II' && Ic.body?.exige_ccih === false && O1.status === 201 && O1.body?.classe === 'IV' && O1.body?.exige_ccih === true && medidas.length === 10
+    && O2.body?.classe === 'I' && Op.body?.erro?.codigo === 'DATA_NO_PASSADO' && Of.status === 403 && Oi0.status === 404
+    && Os.body?.erro?.codigo === 'AGUARDA_CCIH' && Olr.status === 403 && Ol.status === 200 && Os2.status === 200 && Oi2.status === 200
+    && Iinc.body?.erro?.codigo === 'MEDIDAS_INCOMPLETAS' && Isem.body?.erro?.codigo === 'OBS_OBRIGATORIA' && Ifal.status === 201 && Ifal.body?.situacao === 'suspensa' && Ifal.body?.falhas?.[0] === 'pressao_negativa'
+    && Iret0.body?.erro?.codigo === 'INSPECAO_PENDENTE' && Iok.body?.ok === true && Iret.status === 200 && Ifim.status === 200 && Ocan.body?.erro?.codigo === 'SITUACAO_INVALIDA'
+    && lo1?.situacao === 'em_andamento' && lo1?.inspecionada_hoje === true && lo1?.ultima_inspecao?.ok === true, { lo1, ifal: Ifal.body });
+
+  // capelania
+  const [pac] = await q1(`SELECT id FROM patients_data WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`, [T1]);
+  const [outro] = await q1(`SELECT coalesce((SELECT id FROM patients_data WHERE tenant_id <> $1 LIMIT 1), gen_random_uuid()) AS id`, [T1]);
+  const ped = { paciente_id: pac.id, local: 'Leito 304', credo: 'Católica', pedido_por: 'paciente', consentimento: true, prioridade: 'urgente' };
+  const [C1, Cd, Cs, Co, Cb] = [await call('farmacia', 'POST', `${S}/chaplaincy`, ped), await call('recepcao', 'POST', `${S}/chaplaincy`, ped),
+    await call('recepcao', 'POST', `${S}/chaplaincy`, { ...ped, consentimento: false }), await call('recepcao', 'POST', `${S}/chaplaincy`, { ...ped, paciente_id: outro.id }),
+    await call('bot', 'GET', `${S}/chaplaincy`)];
+  await q1(`UPDATE chaplaincy_requests SET created_at = now() - interval '3 hours', due_at = now() - interval '1 hour' WHERE id = $1`, [C1.body?.id]);
+  const [L1, Sm1] = [await call('farmacia', 'GET', `${S}/chaplaincy`), await call('farmacia', 'GET', `${S}/summary`)];
+  const [Fa0, Fa, Fa2] = [await call('farmacia', 'POST', `${S}/chaplaincy/${C1.body?.id}/close`, { acao: 'atender' }),
+    await call('farmacia', 'POST', `${S}/chaplaincy/${C1.body?.id}/close`, { acao: 'atender', apoio: ['escuta', 'oracao', 'escuta'] }),
+    await call('farmacia', 'POST', `${S}/chaplaincy/${C1.body?.id}/close`, { acao: 'atender', apoio: ['escuta'] })];
+  const C2 = await call('recepcao', 'POST', `${S}/chaplaincy`, { ...ped, credo: undefined, pedido_por: 'familiar', prioridade: 'rotina' });
+  const [Fr0b, Frb] = [await call('recepcao', 'POST', `${S}/chaplaincy/${C2.body?.id}/close`, { acao: 'recusado' }),
+    await call('recepcao', 'POST', `${S}/chaplaincy/${C2.body?.id}/close`, { acao: 'recusado', obs: 'Preferiu descansar' })];
+  const L2 = await call('farmacia', 'GET', `${S}/chaplaincy`);
+  const [{ apoio }] = await q1(`SELECT support AS apoio FROM chaplaincy_requests WHERE id = $1`, [C1.body?.id]);
+  check('capelania: exige consentimento; um pedido aberto por paciente do hospital; prazo de 2 h (urgente); atrasado aparece no resumo; atender exige o apoio prestado (sem repetição), recusa exige motivo; indicadores de 30 dias',
+    C1.status === 201 && /^CP-\d{6}$/.test(C1.body?.codigo) && Cd.body?.erro?.codigo === 'PEDIDO_ABERTO' && Cs.body?.erro?.codigo === 'CONSENTIMENTO_OBRIGATORIO' && Co.status === 404 && Cb.status === 403
+    && L1.body?.abertos?.[0]?.id === C1.body?.id && L1.body?.abertos?.[0]?.atrasado === true && Sm1.body?.capelania_atrasados === 1 && Sm1.body?.atencao >= 1
+    && Fa0.body?.erro?.codigo === 'APOIO_OBRIGATORIO' && Fa.body?.fora_do_prazo === true && Fa2.body?.erro?.codigo === 'PEDIDO_FECHADO' && C2.status === 201 && Fr0b.body?.erro?.codigo === 'OBS_OBRIGATORIA' && Frb.status === 200
+    && apoio.length === 2 && L2.body?.abertos?.length === 0 && L2.body?.recentes?.length === 2 && L2.body?.indicadores?.atendidos_30d === 1 && L2.body?.indicadores?.pct_no_prazo === 0,
+    { l1: L1.body, l2: L2.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('contractor_company','contractor_worker','work','chaplaincy_request')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['contractor_companies', 'contractor_workers', 'contractor_access', 'works', 'work_inspections', 'chaplaincy_requests']);
+  check('auditoria (empresa, contrato, trabalhador, documentos, entrada, saída, obra, liberação da CCIH, início, inspeções, retomada, conclusão, pedido, atendimento, recusa) e isolamento (RLS) das seis tabelas',
+    ['contractor_company:cadastrar_empresa', 'contractor_company:renovar_contrato', 'contractor_worker:cadastrar_trabalhador', 'contractor_worker:atualizar_documentos', 'contractor_worker:entrada_terceiro',
+      'contractor_worker:saida_terceiro', 'work:abrir_obra', 'work:liberar_obra_ccih', 'work:iniciar_obra', 'work:inspecao_falha', 'work:inspecao_ok', 'work:retomar_obra', 'work:concluir_obra',
+      'chaplaincy_request:pedir_capelania', 'chaplaincy_request:capelania_atendido', 'chaplaincy_request:capelania_recusado'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoPertences(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

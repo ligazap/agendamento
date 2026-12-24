@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-p', data: 'dezembro de 2026', titulo: 'Leva 15', itens: [
+    'Nova tela "Terceiros, obras e capelania" (Apoio › Serviços internos).',
+    'Portaria de terceirizados: entrada só com contrato, ASO e NR-32 em dia; quem está dentro do hospital agora.',
+    'Obras com classe de risco de infecção (ICRA), medidas exigidas, liberação da CCIH e inspeção diária; falha suspende a obra.',
+    'Capelania: pedido de visita com consentimento do paciente, prazo de 2 h (urgente) ou 24 h e registro do apoio, sem dado clínico.',
+  ] },
   { versao: '2026-12-o', data: 'dezembro de 2026', titulo: 'Navegação por módulos', itens: [
     'Menu por seções: Início, Atendimento, Clínico, Apoio e logística, Gestão financeira e Configurações (só administrador), com um grupo aberto por vez.',
     'Meu dia ganhou item e endereço próprios (#/meu-dia); os cartões mostram só o que o seu perfil e o plano do hospital liberam.',
