@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-za', data: 'dezembro de 2026', titulo: '"Realizado" só a partir do dia do atendimento', itens: [
+    'Marcar "Realizado" num agendamento de outro dia, à frente, agora é recusado com aviso: antes, o horário voltava a ser oferecido para outro paciente.',
+    'No próprio dia vale antes da hora marcada (consulta adiantada). Falta e cancelamento seguem como antes.',
+  ] },
   { versao: '2026-12-z', data: 'dezembro de 2026', titulo: 'Acessibilidade em todas as telas e o menu Ações da agenda', itens: [
     'Filtros sem nome (situação, data, período, convênio…) agora são anunciados pelo leitor de tela em todas as telas.',
     'Cor de destaque mais escura no tema claro: links, títulos de grupo e ordenação de tabelas ficaram legíveis (WCAG AA).',

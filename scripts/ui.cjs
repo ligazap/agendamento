@@ -236,8 +236,12 @@ async function axe(p, seletor) {
     check('Confirmar: "Confirmado"', (await situacao(h1)) === 'Confirmado', await situacao(h1));
     await acao(h1, 'Check-in');
     check('Check-in: "Em atendimento"', (await situacao(h1)) === 'Em atendimento', await situacao(h1));
+    // "Realizado" só a partir do dia do atendimento (ADR-520): a grade pode abrir num dia futuro, se o de hoje não tiver vaga
+    const hoje = await p.locator('#nvCal button.aa-dia.is-sel.is-hoje').count() > 0;
     await acao(h1, 'Realizado');
-    check('Realizado: "Atendido"', (await situacao(h1)) === 'Atendido', await situacao(h1));
+    if (hoje) check('Realizado: "Atendido"', (await situacao(h1)) === 'Atendido', await situacao(h1));
+    else check('Realizado num dia futuro: recusado com aviso e o agendamento segue "Em atendimento"', (await situacao(h1)) === 'Em atendimento'
+      && /dia do atendimento/.test(await p.locator('#toast').innerText()), [await situacao(h1), await p.locator('#toast').innerText()]);
     const h2 = await agendar();
     await acao(h2, 'Falta');
     check(`Falta (${h2}): "Faltou"`, (await situacao(h2)) === 'Faltou', await situacao(h2));
@@ -245,7 +249,7 @@ async function axe(p, seletor) {
     check(`segundo agendamento (${h3})`, (await situacao(h3)) === 'Agendado', await situacao(h3));
     await acao(h3, 'Cancelar');
     check('Cancelar: o agendamento sai da grade (o horário fica livre)', (await linha(h3).count()) === 0, await situacao(h3));
-    check('nenhum erro no console na recepção', erros.length === 0, erros);
+    check('nenhum erro no console na recepção', erros.filter((e) => !/422/.test(e)).length === 0, erros);
 
     }
     if (roda(6)) {
