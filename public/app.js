@@ -518,7 +518,7 @@ function patientRef() {
 // calendário do mês → horários do dia → agendar. Usa só GET /availability, com as regras de sempre (cobertura, estoque...).
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nv = { mes: '', busca: null, agendas: [], filtros: {}, agenda: null, diasVaga: new Set(), dia: '', diaRes: null, diaSlots: [], feriados: {}, seq: 0,
-  cardsDia: '', cardsData: null, cardsSeq: 0, cardsFechado: false, gOrd: { c: 'hora', d: 1 },
+  cardsDia: '', cardsData: null, cardsSeq: 0, cardsPend: 0, cardsFechado: false, gOrd: { c: 'hora', d: 1 },
   diaSel: '', agSel: '', agendasDia: [], agDiaData: null };   // dia escolhido no calendário, agenda escolhida do prestador (ADR-513)
 const nvDiaDe = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: state.tz });
 const nvMesNome = () => { const [Y, M] = nv.mes.split('-').map(Number); return `${MESES[M - 1]} de ${Y}`; };
@@ -983,27 +983,33 @@ function nvAgendaDoCard(p) {
 }
 /** Cards do dia: carrega (ou só redesenha, sem `carregar`) os prestadores do dia escolhido. */
 async function nvCards(carregar = true) {
-  const box = $('#nvCards');
+  let box = $('#nvCards');
   if (!box) return;
   const d = nv.cardsDia;
+  const carregando = '<p class="muted">Carregando as agendas do dia…</p>';
   if (carregar && d) {
     const seq = ++nv.cardsSeq;
-    box.innerHTML = '<p class="muted">Carregando as agendas do dia…</p>';
+    nv.cardsPend = seq;
+    box.innerHTML = carregando;
     const qs = new URLSearchParams({ dia: d, tipo: $('#nvTipo').value });
     if ($('#nvEsp').value) qs.set('especialidade', $('#nvEsp').value);
     let data;
-    try { data = await api('GET', `/schedule-day?${qs}`); } catch (e) { if (seq === nv.cardsSeq) box.innerHTML = ''; throw e; }
+    try { data = await api('GET', `/schedule-day?${qs}`); } catch (e) { if (seq === nv.cardsSeq) { nv.cardsPend = 0; if ($('#nvCards')) $('#nvCards').innerHTML = ''; } throw e; }
     if (seq !== nv.cardsSeq) return;
+    nv.cardsPend = 0;
     nv.cardsData = data;
-  }
+    // a tela pode ter sido redesenhada durante a busca (nova busca, outro médico): escreve no quadro atual, não no antigo
+    box = $('#nvCards');
+    if (!box) return;
+  } else if (nv.cardsPend && !nv.cardsData) { box.innerHTML = carregando; return; }   // a busca do dia ainda não voltou
   const lista = (nv.cardsData?.dia === d ? nv.cardsData.prestadores : [])
     .filter((p) => !$('#nvProf').value || p.profissional?.id === $('#nvProf').value);
   if (!d) { box.innerHTML = ''; return; }
   box.innerHTML = lista.length ? `<div class="aa-cards-lin">${lista.map((p) => {
     const ag = nvAgendaDoCard(p);
     const nome = p.profissional?.nome ?? nvLocal(p);
-    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"${ag ? ` data-aa-v="${esc(ag.k)}" tabindex="0" role="button" aria-label="Abrir a agenda de ${esc(nome)} em ${diaBR(d)}"` : ''}>
-      <div class="aa-gd-topo"><h4><b>${esc(nome)}</b><span> · ${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</span></h4>${nvContadores(p.totais)}</div>
+    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"${ag ? ` data-aa-v="${esc(ag.k)}" tabindex="0" role="button"` : ''}>
+      ${ag ? '<span class="sr-only">Abrir a agenda: </span>' : ''}<div class="aa-gd-topo"><h4><b>${esc(nome)}</b><span> · ${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</span></h4>${nvContadores(p.totais)}</div>
       <p class="sub">${esc(nvSemanaCap(d))}, ${diaBR(d)}${ag ? ` · ${esc(ag.serv)}${ag.dur ? ` · ${ag.dur} min` : ''} · ${esc(ag.plano)}` : ' · sem vaga para o serviço buscado'}</p>
     </article>`;
   }).join('')}</div>` : `<div class="aa-dica">Nenhuma agenda em ${diaBR(d)} para esses filtros.</div>`;
@@ -7345,7 +7351,7 @@ const loadPreVisits = run(async () => {
   if (!$('#pvData').value) $('#pvData').value = new Date().toLocaleDateString('en-CA', { timeZone: state.tz });
   const r = await api('GET', `/pre-visits?data=${$('#pvData').value}${$('#pvSituacao').value ? `&situacao=${$('#pvSituacao').value}` : ''}`);
   const c = r.contagem;
-  $('#pvResumo').innerHTML = `<div><b>${c.alerta}</b><span>com alerta</span></div><div><b>${c.respondido}</b><span>a revisar</span></div><div><b>${c.pendente}</b><span>não respondidos</span></div><div><b>${c.revisado}</b><span>revisados</span></div>`;
+  $('#pvcResumo').innerHTML = `<div><b>${c.alerta}</b><span>com alerta</span></div><div><b>${c.respondido}</b><span>a revisar</span></div><div><b>${c.pendente}</b><span>não respondidos</span></div><div><b>${c.revisado}</b><span>revisados</span></div>`;
   const hh = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: state.tz, hour: '2-digit', minute: '2-digit' });
   $('#pvList').innerHTML = r.questionarios.length ? table([
     ['Horário', (x) => `<b>${hh(x.agendamento.inicio)}</b><div class="sub">${esc(x.agendamento.protocolo)}</div>`],
@@ -13366,7 +13372,7 @@ const loadClinicalLimits = run(async () => {
   const adm = state.me?.papel === 'admin';
   const r = await api('GET', '/clinical-limits');
   lcItens = r.itens;
-  $('#lcResumo').innerHTML = `<div><b>${r.resumo.ativos}</b><span>em vigor</span></div><div class="${r.resumo.total - r.resumo.ativos ? 'err' : ''}"><b>${r.resumo.total - r.resumo.ativos}</b><span>sem valor (regra desligada)</span></div>`;
+  $('#lmcResumo').innerHTML = `<div><b>${r.resumo.ativos}</b><span>em vigor</span></div><div class="${r.resumo.total - r.resumo.ativos ? 'err' : ''}"><b>${r.resumo.total - r.resumo.ativos}</b><span>sem valor (regra desligada)</span></div>`;
   $('#lcList').innerHTML = r.areas.map((area) => {
     const itens = r.itens.filter((i) => i.area === area);
     return `<h3>${esc(area)}</h3>` + table([
@@ -13378,7 +13384,7 @@ const loadClinicalLimits = run(async () => {
   }).join('');
   $('#lcOutras').innerHTML = `<h3>Limites por preparo, exame, equipamento ou convênio</h3><p class="small">${r.outras_abas.map((o) => `<a href="#" data-lc-aba="${esc(o.aba)}">${esc(o.nome)}</a>`).join(' · ')}</p>`;
 });
-$('#lcRefresh').onclick = () => loadClinicalLimits();
+$('#lmcRefresh').onclick = () => loadClinicalLimits();
 document.querySelector('#tab-limitesclinicos').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-lc-aba],[data-lc-edit],[data-lc-off],[data-lc-hist]'); if (!bt) return;
   if (bt.dataset.lcAba) { ev.preventDefault(); document.querySelector(`#tabs button[data-tab="${bt.dataset.lcAba}"]`)?.click(); return; }
@@ -16682,7 +16688,7 @@ let tcCat = {};
 const loadCredentials = run(async () => {
   const r = await api('GET', '/credentials');
   tcCat = r; const admin = state.me?.papel === 'admin';
-  $('#tcResumo').innerHTML = `<div><b>${r.resumo.credenciados}</b><span>credenciados</span></div><div class="${r.resumo.a_vencer ? 'err' : ''}"><b>${r.resumo.a_vencer}</b><span>a vencer (60 dias)</span></div>`
+  $('#crdResumo').innerHTML = `<div><b>${r.resumo.credenciados}</b><span>credenciados</span></div><div class="${r.resumo.a_vencer ? 'err' : ''}"><b>${r.resumo.a_vencer}</b><span>a vencer (60 dias)</span></div>`
     + `<div class="${r.resumo.vencidos ? 'err' : ''}"><b>${r.resumo.vencidos}</b><span>vencidos</span></div><div><b>${r.resumo.sem_credenciamento}</b><span>sem credenciamento</span></div>`;
   $('#tcList').innerHTML = r.itens.length ? table([['Profissional', (c) => `${esc(c.nome)}<div class="sub">${esc(c.conselho ?? c.tipo)}${c.especialidade ? ` · ${esc(c.especialidade)}` : ''}${c.rqe ? ` · RQE ${esc(c.rqe)}` : ''}</div>`],
     ['Situação', (c) => `${bdg(...TC_SIT[c.situacao])}${c.validade ? `<div class="sub">até ${esc(diaBR(c.validade))}</div>` : ''}`],
@@ -18794,7 +18800,7 @@ const apPrazo60 = (t) => {
 let apCache = null;
 const loadPathology = run(async () => {
   const q = new URLSearchParams({ situacao: $('#ptSituacao').value });
-  if ($('#ptBusca').value.trim()) q.set('busca', $('#ptBusca').value.trim());
+  if ($('#apBusca').value.trim()) q.set('busca', $('#apBusca').value.trim());
   const r = apCache = await api('GET', `/pathology?${q}`);
   const s = r.resumo;
   $('#ptResumo').innerHTML = `<div><b>${s.nao_enviados}</b>não enviados</div><div><b>${s.no_laboratorio}</b>no laboratório</div>
@@ -18889,9 +18895,9 @@ const loadPathology = run(async () => {
     $('#ptDet').scrollIntoView({ behavior: 'smooth' });
   });
 });
-$('#ptRefresh').onclick = () => loadPathology();
+$('#apatRefresh').onclick = () => loadPathology();
 $('#ptSituacao').onchange = () => loadPathology();
-$('#ptBusca').onkeydown = (ev) => { if (ev.key === 'Enter') loadPathology(); };
+$('#apBusca').onkeydown = (ev) => { if (ev.key === 'Enter') loadPathology(); };
 $('#ptNova').onclick = run(async () => {
   const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const medicos = (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico');

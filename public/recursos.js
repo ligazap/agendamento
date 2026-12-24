@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-y', data: 'dezembro de 2026', titulo: 'Agenda mais legível e telas que não se confundem', itens: [
+    'Novo agendamento com contraste de cores dentro da norma (WCAG AA) nos temas claro e escuro: calendário, abas, situação e horários passados.',
+    '"Médicos que atendem no dia" não some mais quando a tela é redesenhada durante a busca.',
+    'Patologia, Pré-consulta, Credenciamento e Limites clínicos voltaram a usar os próprios campos (antes liam campos de outras telas).',
+  ] },
   { versao: '2026-12-x', data: 'dezembro de 2026', titulo: 'Agenda do médico cabe na tela e no celular', itens: [
     'A grade do médico não precisa mais de rolagem lateral: idade, prontuário e convênio aparecem embaixo do nome do paciente.',
     'No celular, cada horário vira um bloco com hora, situação, paciente, serviço e ações.',

@@ -286,3 +286,20 @@ html[data-tema="escuro"] .aa-ro { border-color: var(--line); color: var(--ink); 
   .aa-gd-t tbody tr.aa-st > td:first-child { box-shadow: none; }
 }
 .aa-gd-t th:last-child { background: var(--th-bg); }   /* a coluna Ações fixa mantém o fundo do cabeçalho */
+
+/* ------------------------------------------------------------ contraste WCAG AA no claro e no escuro (ADR-518) */
+.aa { --aa-vaga-ink: #0f5c3f; --aa-vaga-hover: #15803d; --aa-on-brand: #fff; }
+html[data-tema="escuro"] .aa { --aa-ro: #132634; --aa-vaga: #34d399; --aa-vaga-bg: #0f2a1b; --aa-vaga-ink: #6ee7a8; --aa-vaga-hover: #34d399;
+  --aa-feriado: #fb923c; --aa-on-brand: #041019; --cap: #cfe6f5; }
+.aa button.link { color: var(--brand); }
+.aa-dia { background: var(--card); color: var(--muted); }
+.aa-dia.is-passado { opacity: 1; background: var(--surface-2); border-style: dashed; }
+.aa-dia.is-vaga { color: var(--aa-vaga-ink); }
+.aa-dia.is-vaga:hover { background: var(--aa-vaga-hover); color: var(--aa-on-brand); }
+.aa-dia.is-sel, .aa-dia.is-sel:hover { color: var(--aa-on-brand); }
+.aa-l-feriado { background: var(--card); }
+.aa-abas button { background: color-mix(in srgb, var(--brand) 10%, var(--card)); color: var(--ink); }
+.aa-pill { color: color-mix(in srgb, var(--st) 62%, var(--ink)); }
+tr.aa-st.is-passado { opacity: 1; }
+tr.aa-st.is-passado > td { background: var(--surface-2); color: var(--muted); }
+.aa-dia.is-sel, .aa-dia.is-sel:hover { background: var(--brand); border-color: var(--brand); }   /* o dia escolhido não fica verde com o mouse em cima */

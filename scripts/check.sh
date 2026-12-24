@@ -17,4 +17,8 @@ if [ -n "${LIGAZAP_CONECTOR:-}" ]; then
   npm run -s db:reset > /dev/null 2>&1
   echo "contrato LigaZap: $(npm run -s ligazap:contract -- "$LIGAZAP_CONECTOR" 2>&1 | tail -1)"
 fi
+if [ -n "${CHECK_UI:-}" ]; then   # teste de tela (Playwright, ~3 min): CHECK_UI=1 npm run -s check
+  npm run -s ui > "$LOG.ui" 2>&1; echo "tela: $(tail -1 "$LOG.ui")"
+  grep -q "✘" "$LOG.ui" && { ok=0; grep -n "✘" -A6 "$LOG.ui" | head -40; }
+fi
 [ "$ok" = 1 ] && echo "RESULTADO: ok" || { echo "RESULTADO: falhou (log: $LOG)"; exit 1; }
