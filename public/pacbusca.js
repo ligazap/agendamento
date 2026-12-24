@@ -107,7 +107,7 @@ export function iniciarBuscaPaciente({ api, ignorar = ['#nvPacBusca', '#pacBusca
     el.dataset.pb = 'busca';
     el.placeholder = el.placeholder ? semProntuario(el.placeholder) : 'CPF ou nome do paciente';
     el.setAttribute('autocomplete', 'off');
-    el.setAttribute('aria-autocomplete', 'list'); el.setAttribute('aria-controls', 'pbLista'); el.setAttribute('aria-expanded', 'false');
+    el.setAttribute('role', 'combobox'); el.setAttribute('aria-autocomplete', 'list'); el.setAttribute('aria-controls', 'pbLista'); el.setAttribute('aria-expanded', 'false');
     const lab = el.closest('label');
     if (lab) for (const t of lab.childNodes) if (t.nodeType === 3 && /prontuário/i.test(t.textContent)) t.textContent = t.textContent.replace(/Prontuário/i, 'Paciente (CPF ou nome)');
     el.addEventListener('input', () => {

@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-z', data: 'dezembro de 2026', titulo: 'Acessibilidade em todas as telas e o menu Ações da agenda', itens: [
+    'Filtros sem nome (situação, data, período, convênio…) agora são anunciados pelo leitor de tela em todas as telas.',
+    'Cor de destaque mais escura no tema claro: links, títulos de grupo e ordenação de tabelas ficaram legíveis (WCAG AA).',
+    'Grade do médico: o menu Ações não fica mais escondido atrás das linhas de baixo (Falta e Cancelar voltaram a aparecer).',
+  ] },
   { versao: '2026-12-y', data: 'dezembro de 2026', titulo: 'Agenda mais legível e telas que não se confundem', itens: [
     'Novo agendamento com contraste de cores dentro da norma (WCAG AA) nos temas claro e escuro: calendário, abas, situação e horários passados.',
     '"Médicos que atendem no dia" não some mais quando a tela é redesenhada durante a busca.',

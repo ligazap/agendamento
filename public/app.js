@@ -4,6 +4,7 @@ import { montarMenu, atualizarMenu, configurarBusca } from './menu.js';
 import { montarRodape } from './rodape.js';
 import { aplicarTema, iniciarTelas, fecharGaveta } from './telas.js';
 import { iniciarBuscaPaciente } from './pacbusca.js';
+import { iniciarRotulos } from './rotulos.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
@@ -251,6 +252,7 @@ async function boot() {
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, carregar: carregarAba, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
     iniciarBuscaPaciente({ api });   // CPF ou nome no lugar do prontuário em todo o sistema (ADR-516)
+    iniciarRotulos();   // nome acessível para os filtros sem rótulo (ADR-519)
     const prefs = iniciarPreferencias({ aplicarTema });
     const recursos = iniciarRecursos({ api, irPara });
     const suporte = iniciarSuporte({ api, toast, getMe: () => state.me });
@@ -10935,7 +10937,7 @@ const loadOccMap = run(async () => {
   $('#moMapa').innerHTML = r.celulas.length ? `<table class="heat"><thead><tr><th></th>${r.dias.map((d) => `<th>${esc(d.nome)}</th>`).join('')}</tr></thead><tbody>${r.horas.map((h) => `<tr><th>${String(h).padStart(2, '0')}h</th>${r.dias.map((d) => {
     const x = cel(d.dia, h);
     if (!x) return '<td></td>';
-    return `<td title="${x.agendamentos} agendamento(s), ${x.ocupado_minutos} de ${x.capacidade_minutos} min${x.faltas ? `, ${x.faltas} falta(s)` : ''}" style="background:${moCor(x.ocupacao_pct)};text-align:center;min-width:64px">${x.fora_da_grade ? 'fora da grade' : x.ocupacao_pct === null ? '-' : `${Math.round(x.ocupacao_pct)}%`}${x.faltas ? `<br><small>${x.faltas} falta(s)</small>` : ''}</td>`;
+    return `<td title="${x.agendamentos} agendamento(s), ${x.ocupado_minutos} de ${x.capacidade_minutos} min${x.faltas ? `, ${x.faltas} falta(s)` : ''}" style="background:${moCor(x.ocupacao_pct)};color:#0d2230;text-align:center;min-width:64px">${x.fora_da_grade ? 'fora da grade' : x.ocupacao_pct === null ? '-' : `${Math.round(x.ocupacao_pct)}%`}${x.faltas ? `<br><small>${x.faltas} falta(s)</small>` : ''}</td>`;
   }).join('')}</tr>`).join('')}</tbody></table>` : '<p class="muted">Sem grade nem agendamentos no período.</p>';
   const lin = (x) => `${esc(x.dia_nome)} ${String(x.hora).padStart(2, '0')}h: ${x.ocupacao_pct === null ? '-' : `${cdNum(x.ocupacao_pct)}%`}`;
   $('#moDestaques').innerHTML = r.celulas.length ? `<p class="small"><b>Mais cheias:</b> ${r.destaques.mais_cheias.map(lin).join(' · ') || '-'}<br><b>Mais ociosas:</b> ${r.destaques.mais_ociosas.map(lin).join(' · ') || '-'}</p>` : '';

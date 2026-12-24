@@ -54,5 +54,40 @@ jobs:
           npm run ligazap:contract -- "$GITHUB_WORKSPACE/ligazap-whatsapp/backend/conector.js"
       - name: Chromium para o teste de tela
         run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
-      - name: Teste de tela (Novo agendamento, busca por CPF ou nome, acessibilidade e celular)
+      - name: Teste de tela (Novo agendamento, busca por CPF ou nome, recepção, acessibilidade e celular)
         run: npm run ui
+        env:
+          UI_SO: '2,3,5,7'   # a varredura das ~330 telas (seção 6) roda no job "telas", em paralelo
+
+  telas:
+    # Acessibilidade (axe, WCAG 2.1 AA) e ids repetidos em todas as telas, nos temas claro e escuro (ADR-519): ~15 min
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Papéis do banco e .env de teste
+        run: |
+          PGUSER=postgres PGPASSWORD=postgres psql -q -v ON_ERROR_STOP=1 -d postgres -f db/roles.sql
+          cp .env.example .env
+      - name: Chromium
+        run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
+      - name: Acessibilidade e ids em todas as telas
+        run: npm run ui
+        env:
+          UI_SO: '6'

@@ -303,3 +303,7 @@ html[data-tema="escuro"] .aa { --aa-ro: #132634; --aa-vaga: #34d399; --aa-vaga-b
 tr.aa-st.is-passado { opacity: 1; }
 tr.aa-st.is-passado > td { background: var(--surface-2); color: var(--muted); }
 .aa-dia.is-sel, .aa-dia.is-sel:hover { background: var(--brand); border-color: var(--brand); }   /* o dia escolhido não fica verde com o mouse em cima */
+.aa-cont .c-livre b, .aa-cont .c-ocup b, .aa-cont .c-bloq b { color: color-mix(in srgb, var(--st, currentColor) 62%, var(--ink)); }   /* contraste AA (ADR-519) */
+.aa-cont .c-livre { --st: var(--st-livre); } .aa-cont .c-ocup { --st: var(--st-agendado); } .aa-cont .c-bloq { --st: var(--st-bloqueado); }
+/* o menu "Ações" aberto fica por cima da coluna Ações fixa das linhas de baixo (ADR-519) */
+.aa-gd-t td:has(.aa-menu[open]), .aa-gd-t tr:has(.aa-menu[open]) > td:last-child { z-index: 6; }
