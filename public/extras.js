@@ -144,8 +144,8 @@ export const telaInicial = () => ls.get('lsInicio');
 function escolherInicio(toast) {
   const atual = document.querySelector('main > .tab:not([hidden])')?.id?.replace(/^tab-/, '');
   const botao = atual && document.querySelector(`#tabs button[data-tab="${atual}"]`);
-  if (!atual || !botao || atual === 'inicio') { ls.set('lsInicio', null); return toast('Tela inicial: o Meu dia (padrão).'); }
-  if (ls.get('lsInicio') === atual) { ls.set('lsInicio', null); return toast('Tela inicial voltou a ser o Meu dia.'); }
+  if (!atual || !botao || atual === 'inicio') { ls.set('lsInicio', null); return toast('Tela inicial: o Início (padrão).'); }
+  if (ls.get('lsInicio') === atual) { ls.set('lsInicio', null); return toast('Tela inicial voltou a ser o Início.'); }
   ls.set('lsInicio', atual); toast(`Ao entrar, o sistema abre em "${botao.textContent.trim()}".`);
 }
 

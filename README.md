@@ -512,6 +512,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Menu por seções (Início, Atendimento, Clínico, Apoio e logística, Gestão financeira, Configurações) a partir de uma fonte única (`public/navegacao.js`).
   - Roda com 11 módulos e página de cada módulo (`#/modulo/<id>`); Meu dia em `#/meu-dia`; caminho e Relacionados em cada tela.
   - Planos Clínicas, Hospitais, Hospitais com Centro Cirúrgico e Hospitais Oncológicos; módulo fora do plano com cadeado e página "Módulo não contratado".
+- **Menu enxuto com Início único (ADR-501):**
+  - Início junta o Meu dia e a roda de módulos; `#/meu-dia` leva a `#/inicio#meu-dia`.
+  - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
+  - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
 - **Leva 16 (necrotério, elevadores e intérpretes):**
   - Necrotério: entrada só com óbito registrado e conferência por duas pessoas; liberação com declaração de óbito ou guia.
   - Elevadores: preventiva mensal, inspeção anual, ocorrências (pessoa presa é urgente) e interdição.

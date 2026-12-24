@@ -1,6 +1,7 @@
 // LigaSystem — Web UI (Recepção · Farmácia · Faturamento · Admin). Vanilla JS, consome /api/v1.
 import { initHub } from './hub.js';
-import { montarMenu, atualizarMenu } from './menu.js';
+import { montarMenu, atualizarMenu, configurarBusca } from './menu.js';
+import { montarRodape } from './rodape.js';
 import { aplicarTema, iniciarTelas } from './telas.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
@@ -243,7 +244,7 @@ async function boot() {
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
   fillNewForm(); restaurarCampos(); nvRefazListas();
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? telaInicial() ?? ''}"]`);   // tela inicial preferida (ADR-389)
-  if (aba && !aba.hidden && !['inicio', 'modulo', 'naocontratado'].includes(aba.dataset.tab)) { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
+  if (aba && !aba.hidden && !['inicio', 'meudia', 'modulo', 'naocontratado'].includes(aba.dataset.tab)) { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
@@ -272,6 +273,11 @@ async function boot() {
       { id: 'imprimir', titulo: 'Imprimir esta tela', icone: 'impressora', rodar: () => print() },
       { id: 'atalhos', titulo: 'Atalhos de teclado', icone: 'teclado', rodar: () => paleta?.ajuda() },
     ] });
+    // busca única do menu e rodapé compacto (ADR-501)
+    configurarBusca({ api, abrirPaleta: (t) => paleta?.buscar(t),
+      abrirPaciente: (p) => { if (recursos.abrirFicha) return recursos.abrirFicha(p);
+        irPara({ tab: 'pacientes' }); const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario; c.form?.requestSubmit(); } } });
+    montarRodape({ getMe: () => state.me });
     hubPronto = true; }
 }
 

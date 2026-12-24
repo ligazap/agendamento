@@ -1,13 +1,13 @@
 // Liga System — paleta de comandos (Ctrl+K) e atalhos de teclado (ADR-351, ADR-355).
 // Uma busca só para ir a qualquer tela, achar paciente (nome, prontuário, CPF ou telefone) e ações rápidas.
 import { icone } from './icones.js';
-import { todas, liberada } from './menu.js';
+import { todas, liberada, focarBusca } from './menu.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export const ATALHOS = [
-  ['Ctrl + K', 'Abrir a busca geral (telas, pacientes e ações)'],
+  ['Ctrl + K', 'Buscar tela ou paciente no menu (sem texto: as últimas telas e os favoritos)'],
   ['/', 'Filtrar a tabela da tela (ou buscar tela no menu)'],
   ['Alt + I', 'Ir para o início (Meu dia)'],
   ['Alt + A', 'Ir para a agenda'],
@@ -107,11 +107,7 @@ export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, l
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
 
   const abrir = () => { if (dlg.open) return; campo.value = ''; buscar(); dlg.showModal(); campo.focus(); };
-  const busca = document.getElementById('navBusca')?.closest('label, div');
-  if (busca && !document.getElementById('plAbrir')) {
-    busca.insertAdjacentHTML('afterend', `<button type="button" id="plAbrir" class="pl-abrir" title="Busca geral: telas, pacientes e ações">${icone('lupa')}<span>Busca geral</span><kbd>Ctrl K</kbd></button>`);
-    document.getElementById('plAbrir').addEventListener('click', abrir);
-  }
+  // o botão "Busca geral" do menu virou o campo único "Buscar tela ou paciente" (ADR-501); Ctrl K põe o cursor nele
 
   // ajuda dos atalhos
   const ajuda = document.createElement('dialog');
@@ -124,7 +120,12 @@ export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, l
   const tabAtiva = () => document.querySelector('main > .tab:not([hidden])');
   document.addEventListener('keydown', (ev) => {
     if (document.getElementById('protecao')?.classList.contains('ativa')) return;
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrir(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+      ev.preventDefault();
+      if (dlg.open) return;
+      if (!document.querySelector('dialog[open]') && focarBusca()) return;   // busca do menu (ADR-501)
+      abrir(); return;
+    }
     if (ev.altKey && !ev.ctrlKey && !ev.metaKey) {
       const ir = { i: 'inicio', a: 'agenda', p: 'pacientes' }[ev.key.toLowerCase()];
       if (ir) { ev.preventDefault(); irPara({ tab: ir }); return; }

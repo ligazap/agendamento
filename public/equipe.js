@@ -151,9 +151,10 @@ export async function buscarRamais(termo) {
 function atalhosFavoritas() {
   document.addEventListener('keydown', (ev) => {
     if (!ev.altKey || ev.ctrlKey || ev.metaKey || !/^Digit[1-9]$/.test(ev.code)) return;
-    const favs = [...document.querySelectorAll('.nav-atalhos .nav-atalho-grupo:first-child [data-ir]')];
-    const b = favs[Number(ev.code.slice(5)) - 1];
-    if (b && b.closest('.nav-atalho-grupo').textContent.includes('Favoritas')) { ev.preventDefault(); b.click(); }
+    // a caixa de favoritas saiu do menu (ADR-501): lê a lista gravada e abre pelo menu, que respeita perfil e licença
+    let favs = []; try { favs = JSON.parse(localStorage.getItem('lsFavoritas') ?? '[]'); } catch { /* lista corrompida */ }
+    const tab = (Array.isArray(favs) ? favs : []).filter((t) => { const b = document.querySelector(`#tabs .nav-reais button[data-tab="${CSS.escape(String(t))}"]`); return b && !b.hidden; })[Number(ev.code.slice(5)) - 1];
+    if (tab) { ev.preventDefault(); document.querySelector(`#tabs .nav-reais button[data-tab="${CSS.escape(tab)}"]`).click(); }
   });
 }
 

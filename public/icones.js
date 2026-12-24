@@ -16,6 +16,7 @@ export const ICONES = {
   engrenagem: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M12 2v4 M12 18v4 M2 12h4 M18 12h4 M4.9 4.9l2.9 2.9 M16.2 16.2l2.9 2.9 M4.9 19.1l2.9-2.9 M16.2 7.8l2.9-2.9',
   grade: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   casa: 'M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6',
+  seta_cima: 'M6 15l6-6 6 6',
   chave: 'M7 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M11 12h10 M18 12v3 M21 12v2',
   sair: 'M9 4H5v16h4 M14 8l4 4-4 4 M18 12H9',
   cruz: 'M12 6v12 M6 12h12',
