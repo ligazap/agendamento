@@ -839,3 +839,8 @@ html[data-tema="escuro"] .gaveta-fundo { background: rgb(0 0 0 / .5); }
 .pb-lista button:hover, .pb-lista button.is-ativo { background: color-mix(in srgb, var(--brand) 12%, transparent); }
 .pb-lista p { margin: .4rem .6rem; color: var(--muted); font-size: 13px; }
 .pb-nome { display: block; margin-top: .2rem; color: var(--ok, var(--brand)); font-size: 12px; font-weight: 600; }
+
+/* Alvos de toque de pelo menos 24 px (WCAG 2.2, 2.5.8), conferidos em todas as telas no celular (ADR-521) */
+summary { min-height: 24px; }
+.md-painel { min-height: 24px; }
+button.link { min-height: 24px; }

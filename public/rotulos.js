@@ -45,7 +45,23 @@ const varrer = (raiz) => {
   raiz.querySelectorAll?.('select, textarea, input').forEach(rotular);
 };
 
+// Diálogo aberto sem nome: o leitor de tela anuncia o primeiro título dele (ADR-521)
+let nDlg = 0;
+function nomearDialogo(d) {
+  if (!(d instanceof HTMLDialogElement) || !d.open || d.getAttribute('aria-label')) return;
+  const ref = d.getAttribute('aria-labelledby');
+  if (ref && document.getElementById(ref)?.textContent.trim()) return;
+  const h = d.querySelector('h1, h2, h3, legend');
+  if (!h || !h.textContent.trim()) return;
+  if (!h.id) h.id = `dlgTitulo${++nDlg}`;
+  d.setAttribute('aria-labelledby', h.id);
+}
+
 export function iniciarRotulos() {
   varrer(document.body);
-  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(varrer))).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((ms) => ms.forEach((m) => {
+    m.addedNodes.forEach(varrer);
+    if (m.type === 'attributes') nomearDialogo(m.target);
+    else if (m.target.closest?.('dialog[open]')) nomearDialogo(m.target.closest('dialog[open]'));
+  })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
 }

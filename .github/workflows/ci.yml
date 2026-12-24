@@ -57,10 +57,10 @@ jobs:
       - name: Teste de tela (Novo agendamento, busca por CPF ou nome, recepção, acessibilidade e celular)
         run: npm run ui
         env:
-          UI_SO: '2,3,5,7'   # a varredura das ~330 telas (seção 6) roda no job "telas", em paralelo
+          UI_SO: '2,3,5,7'   # as varreduras das ~330 telas (seções 6, 8, 9 e 10) rodam no job "telas", em paralelo
 
   telas:
-    # Acessibilidade (axe, WCAG 2.1 AA) e ids repetidos em todas as telas, nos temas claro e escuro (ADR-519): ~15 min
+    # Em todas as telas: axe (WCAG 2.1 AA) e ids repetidos nos dois temas (ADR-519); celular, tempo de abertura e diálogos (ADR-521)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -87,7 +87,7 @@ jobs:
           cp .env.example .env
       - name: Chromium
         run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
-      - name: Acessibilidade e ids em todas as telas
+      - name: Todas as telas (acessibilidade, ids, celular, tempo de abertura e diálogos pelo teclado)
         run: npm run ui
         env:
-          UI_SO: '6'
+          UI_SO: '6,8,9,10'

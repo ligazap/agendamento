@@ -18,7 +18,7 @@ if [ -n "${LIGAZAP_CONECTOR:-}" ]; then
   echo "contrato LigaZap: $(npm run -s ligazap:contract -- "$LIGAZAP_CONECTOR" 2>&1 | tail -1)"
 fi
 if [ -n "${CHECK_UI:-}" ]; then   # teste de tela (Playwright): CHECK_UI=1 (~4 min); CHECK_UI=todas inclui as ~330 telas (~15 min)
-  [ "$CHECK_UI" = todas ] && so="" || so="2,3,5,7"
+  [ "$CHECK_UI" = todas ] && so="" || so="2,3,5,7"   # todas: também as varreduras 6, 8, 9 e 10
   UI_SO="$so" npm run -s ui > "$LOG.ui" 2>&1; echo "tela: $(tail -1 "$LOG.ui")"
   grep -q "✘" "$LOG.ui" && { ok=0; grep -n "✘" -A6 "$LOG.ui" | head -40; }
 fi
