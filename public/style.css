@@ -235,7 +235,7 @@ label.inline > input { margin-top: 0; width: auto; }
 
 /* BSC */
 .b-verde { background: var(--ok-bg); color: var(--ok); } .b-amarelo { background: var(--warn-bg); color: var(--warn); } .b-vermelho { background: var(--err-bg); color: var(--err); }
-.sc-persp { margin: 1rem 0 .3rem; padding: .3rem .6rem; border-left: 4px solid var(--brand, #0f766e); background: #f8fafc; font-size: 15px; }
+.sc-persp { margin: 1rem 0 .3rem; padding: .3rem .6rem; border-left: 4px solid var(--brand, #0f766e); background: var(--surface-2, #f8fafc); font-size: 15px; }
 .sc-obj { border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
 .sc-obj h4 { margin: 2px 0 6px; font-size: 14px; }
 .sc-serie span { display: inline-block; min-width: 2.2em; margin-right: 3px; padding: 0 4px; border-radius: 4px; font-size: 11px; text-align: center; }

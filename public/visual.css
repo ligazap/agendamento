@@ -4,7 +4,7 @@
 
 :root {
   --bg: #f2f6f9; --card: #fff; --ink: #0d2230; --muted: #566b7b; --line: #dce6ee;
-  --brand: #0a4f7d; --accent: #0e8fb3; --cyan: #12b3c7; --cap: #06324f;
+  --brand: #0a4f7d; --accent: #0a7391; --cyan: #12b3c7; --cap: #06324f;
   --surface-2: #f7fafc; --th-bg: #eef4f8; --th-ink: #46667f; --row-hover: #f4f9fc; --field: #fff; --field-line: #cbdae5;
   --ok: #166534; --ok-bg: #e7f6ec; --warn: #a15c00; --warn-bg: #fff3dc; --err: #b42318; --err-bg: #fdecea;
   --info: #0a4f7d; --info-bg: #e6f1fa;
@@ -146,7 +146,7 @@ html[data-tema="escuro"] .hub {
   --petal: #10283a; --petal-2: #0d2131;
 }
 html[data-tema="escuro"] .hub-search input, html[data-tema="escuro"] .hub-roles button { background: var(--field); color: var(--ink); }
-html[data-tema="escuro"] .hub-roles button[aria-pressed="true"] { background: #0e8fb3; border-color: #0e8fb3; color: #fff; }
+html[data-tema="escuro"] .hub-roles button[aria-pressed="true"] { background: #0a7391; border-color: #0a7391; color: #fff; }
 html[data-tema="escuro"] .hub-core { background: radial-gradient(circle at 38% 30%, #173447 0 34%, #10283a 62%, #0b1d2b 100%); color: #7dd3fc; }
 html[data-tema="escuro"] .hub-core span { color: var(--muted); }
 html[data-tema="escuro"] .hub-dialog { --hub-ink: var(--ink); --hub-muted: var(--muted); --hub-line: var(--line); --hub-soft: var(--surface-2); }
