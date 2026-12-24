@@ -645,7 +645,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] Obras com classe ICRA, liberação da CCIH, inspeção e suspensão
   - [x] Capelania com consentimento, prazo, registro do apoio e indicadores
   - [x] Resumo e contador
-- [ ] Migration 240 aplicada em produção
+- [x] Migration 240 aplicada em produção (24/12/2026)
 - [ ] Navegação por módulos e licenciamento (ADR-480), só interface:
   - [x] Fonte única `public/navegacao.js` (menu, roda, Meu dia, busca, caminho, Relacionados, perfis e licenças)
   - [x] Menu por seções, roda com 11 módulos, página do módulo, Meu dia em `#/meu-dia`
