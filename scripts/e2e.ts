@@ -8313,6 +8313,7 @@ async function main() {
     await secaoPertences(q1);
     await secaoVoluntariado(q1);
     await secaoTerceiros(q1);
+    await secaoApoioGeral(q1);
   }
 
 
@@ -17691,6 +17692,93 @@ async function secaoVoluntariado(q1: (sql: string, params?: unknown[]) => Promis
     ['volunteer:cadastrar_voluntario', 'volunteer:inativar_voluntario', 'volunteer_shift:criar_turno', 'volunteer_shift:inscrever_voluntario', 'volunteer_shift:cancelar_turno', 'volunteer_signup:presenca_entrada',
       'staff_meal:refeicao_fora_do_horario', 'staff_meal:refeicao_convidado', 'loan_item:criar_item', 'loan_item:emprestar_item', 'loan_item:devolver_item', 'loan_item:liberar_item']
       .every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+}
+
+async function secaoApoioGeral(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzz. Necrotério, elevadores e intérpretes (ADR-491 a 500)');
+  const A = '/api/v1/building-care';
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const [{ hoje }] = await q1(`SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date::text AS hoje`);
+  const dia = (n: number) => new Date(Date.parse(hoje) + n * 86400_000).toISOString().slice(0, 10);
+  // necrotério
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6491), nome: 'Paciente Necroterio 6491' })).body?.id;
+  const [{ medical_record: pr }] = await q1(`SELECT medical_record FROM patients_data WHERE id = $1`, [pid]);
+  const ent = { paciente_id: pid, gaveta: 'G-1', pulseiras_conferidas: true, testemunha: 'Enf. Carla Souza', pertences: 'Aliança entregue à família' };
+  const N0 = await call('recepcao', 'POST', `${A}/morgue`, ent);
+  const Ob = await call('recepcao', 'POST', '/api/v1/patient-deaths', { prontuario: pr, data_obito: hoje, fonte: 'hospital' });
+  const [Np, N1, Nd, Ng, Nf] = [await call('recepcao', 'POST', `${A}/morgue`, { ...ent, pulseiras_conferidas: false }), await call('recepcao', 'POST', `${A}/morgue`, ent),
+    await call('recepcao', 'POST', `${A}/morgue`, ent), await call('admin', 'POST', `${A}/morgue`, { ...ent, gaveta: 'g-1' }), await call('farmacia', 'POST', `${A}/morgue`, ent)];
+  await q1(`UPDATE morgue_entries SET entered_at = now() - interval '30 hours' WHERE id = $1`, [N1.body?.id]);
+  const [Ln, Sm0] = [await call('farmacia', 'GET', `${A}/morgue`), await call('farmacia', 'GET', `${A}/summary`)];
+  const lib = { destino: 'funeraria', conferido_nome_prontuario: true, responsavel: 'João Pereira', relacao: 'filho', doc_final: '7788', funeraria: 'Funerária Paz', declaracao_obito: '12345678' };
+  const [Ld, Lc, Li, L1, L2] = [await call('recepcao', 'POST', `${A}/morgue/${N1.body?.id}/release`, { ...lib, declaracao_obito: undefined }),
+    await call('recepcao', 'POST', `${A}/morgue/${N1.body?.id}/release`, { ...lib, conferido_nome_prontuario: false }),
+    await call('recepcao', 'POST', `${A}/morgue/${N1.body?.id}/release`, { ...lib, destino: 'iml', relacao: 'agente_publico' }),
+    await call('recepcao', 'POST', `${A}/morgue/${N1.body?.id}/release`, lib), await call('recepcao', 'POST', `${A}/morgue/${N1.body?.id}/release`, lib)];
+  const Ln2 = await call('farmacia', 'GET', `${A}/morgue`);
+  check('necrotério: só com óbito registrado, pulseiras conferidas e testemunha; gaveta e paciente únicos; mais de 24 h aparece no resumo; liberação à funerária exige declaração de óbito, funerária e documento; IML/SVO exige guia; uma liberação',
+    N0.body?.erro?.codigo === 'OBITO_NAO_REGISTRADO' && Ob.status === 201 && Np.body?.erro?.codigo === 'IDENTIFICACAO_OBRIGATORIA' && N1.status === 201 && /^NC-\d{6}$/.test(N1.body?.codigo)
+    && Nd.body?.erro?.codigo === 'CORPO_JA_GUARDADO' && ['CORPO_JA_GUARDADO', 'GAVETA_OCUPADA'].includes(Ng.body?.erro?.codigo) && Nf.status === 403
+    && Ln.body?.guardados?.[0]?.demorado === true && Sm0.body?.corpos_demorados === 1 && Sm0.body?.atencao >= 1
+    && Ld.body?.erro?.codigo === 'DOCUMENTOS_OBRIGATORIOS' && Lc.body?.erro?.codigo === 'IDENTIFICACAO_OBRIGATORIA' && Li.body?.erro?.codigo === 'GUIA_OBRIGATORIA'
+    && L1.status === 200 && L1.body?.horas >= 30 && L2.body?.erro?.codigo === 'CORPO_JA_LIBERADO' && Ln2.body?.guardados?.length === 0 && Ln2.body?.liberados?.[0]?.funeraria === 'Funerária Paz', { ln: Ln.body, l1: L1.body });
+
+  // elevadores
+  const [E1, Ed, Er] = [await call('admin', 'POST', `${A}/elevators`, { codigo: 'e-01', local: 'Bloco A, hall', tipo: 'maca' }), await call('admin', 'POST', `${A}/elevators`, { codigo: 'E-01', local: 'Outro', tipo: 'social' }),
+    await call('recepcao', 'POST', `${A}/elevators`, { codigo: 'E-02', local: 'Bloco B', tipo: 'social' })];
+  const E = E1.body?.id;
+  const [Le0, Mf, Mp, M1, Mi] = [await call('farmacia', 'GET', `${A}/elevators`), await call('recepcao', 'POST', `${A}/elevators/${E}/maintenance`, { tipo: 'preventiva', data: dia(1), tecnico: 'Téc. Rui', ok: true }),
+    await call('recepcao', 'POST', `${A}/elevators/${E}/maintenance`, { tipo: 'preventiva', data: hoje, tecnico: 'Téc. Rui', ok: false }),
+    await call('recepcao', 'POST', `${A}/elevators/${E}/maintenance`, { tipo: 'preventiva', data: hoje, tecnico: 'Téc. Rui', ok: true }),
+    await call('recepcao', 'POST', `${A}/elevators/${E}/maintenance`, { tipo: 'inspecao_anual', data: dia(-10), tecnico: 'Eng. Lia', ok: true })];
+  const [Op, Or] = [await call('farmacia', 'POST', `${A}/elevators/${E}/incidents`, { tipo: 'pessoa_presa', obs: 'Entre o 2º e o 3º andar' }), await call('farmacia', 'POST', `${A}/elevators/${E}/incidents`, { tipo: 'ruido' })];
+  const [Sm1, Le1] = [await call('farmacia', 'GET', `${A}/summary`), await call('farmacia', 'GET', `${A}/elevators`)];
+  const [Rf, R1, R2, R3] = [await call('farmacia', 'POST', `${A}/elevator-incidents/${Op.body?.id}/resolve`, { solucao: 'Resgate pela empresa' }),
+    await call('recepcao', 'POST', `${A}/elevator-incidents/${Op.body?.id}/resolve`, { solucao: 'Resgate pela empresa em 12 min' }),
+    await call('recepcao', 'POST', `${A}/elevator-incidents/${Op.body?.id}/resolve`, { solucao: 'De novo' }), await call('recepcao', 'POST', `${A}/elevator-incidents/${Or.body?.id}/resolve`, { solucao: 'Lubrificação da guia' })];
+  const [Ir, I1, Lb0] = [await call('recepcao', 'POST', `${A}/elevators/${E}/lock`, { acao: 'interditar', motivo: 'Cabo de tração gasto' }), await call('admin', 'POST', `${A}/elevators/${E}/lock`, { acao: 'interditar', motivo: 'Cabo de tração gasto' }),
+    await call('admin', 'POST', `${A}/elevators/${E}/lock`, { acao: 'liberar', motivo: 'Cabo trocado' })];
+  const Oi = await call('farmacia', 'POST', `${A}/elevators/${E}/incidents`, { tipo: 'parado' });
+  const [Mc, Lb, Le2, H] = [await call('recepcao', 'POST', `${A}/elevators/${E}/maintenance`, { tipo: 'corretiva', data: hoje, tecnico: 'Téc. Rui', ok: true, obs: 'Troca do cabo de tração' }),
+    await call('admin', 'POST', `${A}/elevators/${E}/lock`, { acao: 'liberar', motivo: 'Cabo trocado e testado' }), await call('farmacia', 'GET', `${A}/elevators`), await call('farmacia', 'GET', `${A}/elevators/${E}/history`)];
+  const e0 = Le0.body?.elevadores?.[0]; const e1 = Le1.body?.elevadores?.[0]; const e2 = Le2.body?.elevadores?.[0];
+  check('elevadores: código único (o admin cadastra); sem manutenção, preventiva e inspeção vencidas; manutenção não é futura e pendência exige descrição; pessoa presa para o elevador e é urgente; resolver as ocorrências devolve à operação; só o admin interdita e só libera com manutenção ok depois da interdição',
+    E1.status === 201 && Ed.body?.erro?.codigo === 'ELEVADOR_EXISTENTE' && Er.status === 403 && e0?.preventiva_vencida === true && e0?.inspecao_vencida === true
+    && Mf.body?.erro?.codigo === 'DATA_FUTURA' && Mp.body?.erro?.codigo === 'OBS_OBRIGATORIA' && M1.status === 201 && Mi.status === 201
+    && Op.status === 201 && Op.body?.urgente === true && Op.body?.situacao === 'parado' && Or.body?.situacao === 'parado' && Sm1.body?.pessoas_presas === 1 && Sm1.body?.elevadores_parados === 1
+    && e1?.pessoa_presa === true && e1?.preventiva_vencida === false && e1?.inspecao_vencida === false && e1?.ocorrencias?.length === 2
+    && Rf.status === 403 && R1.body?.situacao === 'operando' && R2.body?.erro?.codigo === 'OCORRENCIA_FECHADA' && R3.status === 200
+    && Ir.status === 403 && I1.status === 200 && Lb0.body?.erro?.codigo === 'MANUTENCAO_PENDENTE' && Oi.body?.situacao === 'interditado' && Mc.status === 201 && Lb.status === 200
+    && e2?.situacao === 'parado' && H.body?.manutencoes?.length === 3 && H.body?.ocorrencias?.length === 3, { e1, e2, r1: R1.body });
+
+  // intérpretes
+  const [pac] = await q1(`SELECT id FROM patients_data WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`, [T1]);
+  const daqui = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
+  const ped = { paciente_id: pac.id, idioma: 'libras', modalidade: 'presencial', contexto: 'consentimento', quando: daqui(1), local: 'Consultório 4' };
+  const [P1, Pd, Po, Po2, Pp, Pl] = [await call('farmacia', 'POST', `${A}/interpreters`, ped), await call('recepcao', 'POST', `${A}/interpreters`, { ...ped, quando: daqui(1.5) }),
+    await call('recepcao', 'POST', `${A}/interpreters`, { ...ped, idioma: 'outro', quando: daqui(5) }), await call('recepcao', 'POST', `${A}/interpreters`, { ...ped, idioma: 'outro', idioma_outro: 'Coreano', contexto: 'consulta', modalidade: 'video', quando: daqui(5) }),
+    await call('recepcao', 'POST', `${A}/interpreters`, { ...ped, quando: daqui(-2) }), await call('recepcao', 'POST', `${A}/interpreters`, { ...ped, quando: daqui(24 * 100) })];
+  const [Sm2, Cr0, Cf, Cv, C1] = [await call('farmacia', 'GET', `${A}/summary`), await call('recepcao', 'POST', `${A}/interpreters/${P1.body?.id}/close`, { acao: 'realizado', minutos: 30 }),
+    await call('farmacia', 'POST', `${A}/interpreters/${P1.body?.id}/confirm`, { interprete: 'Marta Lins', tipo: 'profissional' }),
+    await call('recepcao', 'POST', `${A}/interpreters/${P1.body?.id}/confirm`, { interprete: 'Irmã do paciente', tipo: 'familiar' }),
+    await call('recepcao', 'POST', `${A}/interpreters/${P1.body?.id}/confirm`, { interprete: 'Marta Lins', tipo: 'profissional' })];
+  const [Rm, R1i, R2i, Nr0, Nr, Li2] = [await call('recepcao', 'POST', `${A}/interpreters/${P1.body?.id}/close`, { acao: 'realizado' }),
+    await call('recepcao', 'POST', `${A}/interpreters/${P1.body?.id}/close`, { acao: 'realizado', minutos: 40 }), await call('recepcao', 'POST', `${A}/interpreters/${P1.body?.id}/close`, { acao: 'realizado', minutos: 40 }),
+    await call('recepcao', 'POST', `${A}/interpreters/${Po2.body?.id}/close`, { acao: 'nao_realizado' }), await call('recepcao', 'POST', `${A}/interpreters/${Po2.body?.id}/close`, { acao: 'nao_realizado', obs: 'Intérprete sem conexão' }),
+    await call('farmacia', 'GET', `${A}/interpreters`)];
+  check('intérpretes: idioma "outro" com nome; horário não passado e até 90 dias; um pedido por paciente por hora; sem confirmação em até 2 h vai ao resumo; consentimento só com intérprete profissional ou da equipe; realizado exige confirmação e minutos; indicadores',
+    P1.status === 201 && /^IT-\d{6}$/.test(P1.body?.codigo) && Pd.body?.erro?.codigo === 'PEDIDO_EXISTENTE' && Po.body?.erro?.codigo === 'IDIOMA_OUTRO' && Po2.status === 201
+    && Pp.body?.erro?.codigo === 'DATA_NO_PASSADO' && Pl.body?.erro?.codigo === 'DATA_DISTANTE' && Sm2.body?.interpretes_sem_confirmacao === 1
+    && Cr0.body?.erro?.codigo === 'SEM_INTERPRETE' && Cf.status === 403 && Cv.body?.erro?.codigo === 'INTERPRETE_INADEQUADO' && C1.status === 200
+    && Rm.body?.erro?.codigo === 'MINUTOS_OBRIGATORIOS' && R1i.status === 200 && R2i.body?.erro?.codigo === 'PEDIDO_FECHADO' && Nr0.body?.erro?.codigo === 'OBS_OBRIGATORIA' && Nr.status === 200
+    && Li2.body?.pendentes?.length === 0 && Li2.body?.indicadores?.realizados_30d === 1 && Li2.body?.indicadores?.minutos_30d === 40 && Li2.body?.indicadores?.por_idioma?.libras === 1, { li2: Li2.body });
+
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity IN ('morgue_entry','elevator','interpreter_request')`)).map((x: any) => x.a);
+  const rls = await linhasOutroTenant(['morgue_entries', 'elevators', 'elevator_maintenance', 'elevator_incidents', 'interpreter_requests']);
+  check('auditoria (corpo recebido e liberado, elevador, manutenção, ocorrência, resolução, interdição, liberação, pedido, confirmação e fechamento do intérprete) e isolamento (RLS) das cinco tabelas',
+    ['morgue_entry:receber_corpo', 'morgue_entry:liberar_corpo', 'elevator:cadastrar_elevador', 'elevator:registrar_manutencao', 'elevator:abrir_ocorrencia', 'elevator:resolver_ocorrencia',
+      'elevator:interditar_elevador', 'elevator:liberar_elevador', 'interpreter_request:pedir_interprete', 'interpreter_request:confirmar_interprete', 'interpreter_request:interprete_realizado',
+      'interpreter_request:interprete_nao_realizado'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoTerceiros(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {

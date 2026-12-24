@@ -718,6 +718,15 @@ tr.pv-esquecido td { background: var(--warn-bg); }
 .pv-pessoa ul { margin: .35rem 0 0; padding-left: 1.1rem; } .pv-pessoa li { margin: .2rem 0; }
 .pv-pessoa li .eq-acoes { display: inline-flex; margin-left: .3rem; }
 
+/* ============================================================ leva 16: necrotério, elevadores e intérpretes (ADR-491 a ADR-500) */
+.ag-elvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .5rem; margin-bottom: .6rem; }
+.ag-elv { padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.ag-elv header { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; } .ag-elv p { margin: .25rem 0; }
+.ag-elv.parado, .ag-elv.presa { border-color: var(--err); box-shadow: 0 0 0 1px var(--err) inset; } .ag-elv.interditado { border-color: var(--warn); }
+.ag-ocorr { padding: .2rem .4rem; border-radius: 6px; background: var(--warn-bg); } .ag-ocorr.pessoa_presa { background: var(--err-bg); color: var(--err); }
+tr.ag-demorado td:first-child, .sp-lista li.ag-demorado { border-left: 3px solid var(--err); padding-left: .4rem; }
+.ag-dlg { max-width: 620px; width: 92vw; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.ag-dlg::backdrop { background: rgb(0 0 0 / .45); }
 /* ============================================================ leva 15: terceiros, obras (ICRA) e capelania (ADR-481 a ADR-490) */
 .tc-classe { display: inline-block; padding: 0 .45rem; border-radius: 6px; font-size: 12px; background: var(--line); color: var(--ink); }
 .tc-classe.cIII { background: var(--warn-bg); color: var(--warn); } .tc-classe.cIV { background: var(--err-bg); color: var(--err); }
