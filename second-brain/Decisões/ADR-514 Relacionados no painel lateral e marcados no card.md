@@ -43,3 +43,6 @@ agendamentos do dia, escolheu **dentro do card do médico**.
   - e2e: `profissional_id` na lista do dia.
   - Playwright: card com marcados e ações, Detalhes abrindo o modal, agenda do médico com ações.
   - Painel: abrir e fechar mantendo a tela preenchida, tela cheia, menu fechando o painel, tema escuro.
+
+## Atualização (ADR-515)
+Os marcados saíram do card, que virou uma faixa compacta: os pacientes e as ações ficam na agenda do médico em grade.

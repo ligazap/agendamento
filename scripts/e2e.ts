@@ -14483,8 +14483,10 @@ async function secaoLote31(q1: (sql: string, params?: unknown[]) => Promise<any[
     && (await busca('41001060-PET', weekday(20), Q1.id)).length > 0 && (await busca('41001060-PET', DQ, Q2.id)).length > 0, MQ.body);
   const DP2 = weekday(28, [3]);
   const MQ2 = await marca('41001060-PET', DP2, Q2.id);
+  // a quimioterapia fica de 3 a 9 dias antes do PET-CT, em qualquer data do calendário (antes: 20 a 25 dias à frente, que em alguns dias dava 14)
+  const diaQ = (n: number) => new Date(Date.parse(`${DP2}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
   await inv('QT-DOXO50', 2, 'DOX-LOTE31'); await inv('QT-CICLO1G', 2, 'CIC-LOTE31');
-  const slQ = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: weekday(20), data_fim: weekday(25), limite: 3 })).body?.resultados?.[0];
+  const slQ = (await avail('recepcao', { tipo: 'medicacao', protocolo: 'AC', data_inicio: diaQ(-9), data_fim: diaQ(-3), limite: 3 })).body?.resultados?.[0];
   const AQ = await marcaTok(slQ?.slots?.[0]?.slot_token, Q2.id, { ciclo: 1 });
   check('quimioterapia marcada a menos de 14 dias de um PET-CT: aviso para remarcar', MQ2.status === 201 && AQ.status === 201
     && txt(AQ).includes('fica a menos de 14 dias desta quimioterapia'), { MQ2: MQ2.codigo, AQ: AQ.body?.financeiro?.avisos ?? AQ.body?.erro, slQ: slQ ? { ag: slQ.agendavel, bl: slQ.bloqueios, n: slQ.slots?.length } : null });
