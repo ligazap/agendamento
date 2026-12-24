@@ -179,10 +179,10 @@ async function lerCodigo() {
 // ------------------------------------------------------------------ ADR-367: tour de primeiro acesso
 const LS_TOUR = 'lsTourVisto';
 const PASSOS = [
-  ['#plAbrir', 'Busca geral', 'Ache qualquer tela, paciente ou ação daqui (ou com Ctrl+K). Também lê o código da pulseira pela câmera.'],
-  ['#tabs .nav-item[data-aba="meudia"]', 'Meu dia', 'As pendências do seu perfil, ao vivo. Clique num cartão para ir direto à tela. O botão "Modo painel" leva para a TV do posto.'],
+  ['#navBusca', 'Buscar tela ou paciente', 'Ache qualquer tela ou paciente daqui (ou com Ctrl+K). Sem digitar nada, mostra as últimas telas abertas e os favoritos.'],
+  ['#tabs .nav-item[data-aba="inicio"]', 'Início', 'O Meu dia com as pendências do seu perfil, ao vivo, e logo abaixo os módulos. Clique num cartão para ir direto à tela.'],
   ['#tabs .nav-secao[data-secao="clinico"]', 'Menu por seções', 'Atendimento, Clínico, Apoio e logística, Gestão financeira e Configurações. Um grupo aberto por vez; os números mostram o que está pendente.'],
-  ['#prefsBtn', 'Preferências', 'Tamanho do texto, contraste, tema escuro, proteção de tela, notificações e ditado por voz.'],
+  ['.user-linha', 'Sua conta', 'Clique aqui para Minha conta, Novidades, Preferências (texto, contraste, notificações), tema claro ou escuro, trocar senha e sair.'],
   ['#conexao', 'Conexão', 'Mostra se o servidor está respondendo. Se cair, uma faixa avisa na tela.'],
   [null, 'Atalhos', 'Pressione ? a qualquer momento para ver os atalhos de teclado. Bom trabalho!'],
 ];
@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-r', data: 'dezembro de 2026', titulo: 'Menu mais enxuto', itens: [
+    'Início: o Meu dia e, logo abaixo, os módulos numa tela só (o logo do menu também leva para lá).',
+    'Busca única no menu, "Buscar tela ou paciente" (Ctrl K): sem digitar, mostra as últimas telas e os favoritos.',
+    'Rodapé do menu numa linha: clique no seu nome para Minha conta, Novidades, Preferências, tema, trocar senha e sair.',
+    'A seção Recentes saiu do menu: os módulos ganharam o espaço.',
+  ] },
   { versao: '2026-12-q', data: 'dezembro de 2026', titulo: 'Leva 16', itens: [
     'Nova tela "Necrotério, elevadores e intérpretes" (Apoio › Serviços internos).',
     'Necrotério: entrada só com óbito registrado e conferência por duas pessoas; liberação com declaração de óbito ou guia do IML/SVO.',

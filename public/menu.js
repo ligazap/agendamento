@@ -12,6 +12,21 @@ export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, 
 /** Telas internas da navegação: não entram no menu nem na checagem de licença. */
 const INTERNAS = new Set(['modulo', 'naocontratado']);
 const LS_PERFIL = 'lsPerfilVista';
+// Busca única (ADR-501): as últimas telas e os favoritos vêm do que telas.js grava.
+const LS_REC = 'lsRecentes', LS_FAV = 'lsFavoritas';
+const FORA_DAS_ULTIMAS = new Set(['inicio', 'meudia', 'modulo', 'naocontratado']);
+const lerLista = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+/** Ganchos da busca: pacientes pela API, ficha rápida e a busca geral completa (paleta). */
+const busca = { api: null, abrirPaciente: null, abrirPaleta: null, campo: null, aberta: false, seq: 0, timer: null, pacientes: new Map(), abrirMenu: null };
+export function configurarBusca(cfg) { Object.assign(busca, cfg); }
+/** Ctrl K: abre o menu (em tela estreita) e põe o cursor na busca, já mostrando as últimas telas. */
+export function focarBusca() {
+  if (!busca.campo) return false;
+  busca.abrirMenu?.(true);
+  busca.campo.focus(); busca.campo.select();
+  abrirBusca();
+  return true;
+}
 
 const estado = {
   nav: null, reais: null, plano: null, fonte: 'padrao', papel: '', irPara: null,
@@ -79,16 +94,33 @@ export function montarMenu(nav, header) {
   for (const e of estado.lista) estado.porTab.set(e.tab, [...(estado.porTab.get(e.tab) ?? []), e]);
   nav.setAttribute('aria-label', 'Menu do sistema');
 
-  // Busca de telas: lista as telas que batem (principais e filhas), Enter abre a primeira.
-  const busca = document.createElement('label');
-  busca.className = 'nav-search';
-  busca.innerHTML = '<span class="sr-only">Buscar tela</span><input type="search" id="navBusca" placeholder="Buscar tela…" autocomplete="off" aria-controls="tabs">';
-  nav.before(busca);
-  const campo = busca.querySelector('input');
-  campo.addEventListener('input', () => desenharBusca(campo.value));
+  // Busca única (ADR-501): telas e pacientes num campo só. Vazio e com foco (ou Ctrl K): as últimas 5 telas e os favoritos.
+  const caixa = document.createElement('div');
+  caixa.className = 'nav-search';
+  caixa.innerHTML = `<label class="sr-only" for="navBusca">Buscar tela ou paciente</label>${icone('lupa')}
+    <input type="search" id="navBusca" placeholder="Buscar tela ou paciente" autocomplete="off" role="combobox" aria-expanded="false"
+      aria-controls="navResultados" aria-autocomplete="list" aria-keyshortcuts="Control+K"><kbd class="nav-kbd" aria-hidden="true">Ctrl K</kbd>`;
+  nav.before(caixa);
+  const campo = caixa.querySelector('input');
+  busca.campo = campo;
+  campo.addEventListener('focus', abrirBusca);
+  campo.addEventListener('input', () => { busca.aberta = true; desenharBusca(campo.value); });
   campo.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { const b = nav.querySelector('.nav-resultados .nav-item'); if (b) { ev.preventDefault(); b.click(); } }
-    else if (ev.key === 'Escape' && campo.value) { campo.value = ''; desenharBusca(''); }
+    const itens = () => [...nav.querySelectorAll('.nav-resultados button')];
+    if (ev.key === 'ArrowDown') { const b = itens()[0]; if (b) { ev.preventDefault(); b.focus(); } }
+    else if (ev.key === 'Enter') { const b = itens()[0]; if (b) { ev.preventDefault(); b.click(); } }
+    else if (ev.key === 'Escape') { if (campo.value) { campo.value = ''; desenharBusca(''); } else { fecharBusca(); campo.blur(); } }
+  });
+  // fecha ao sair do campo e da lista (o clique num resultado chega antes do fechamento)
+  const sair = () => setTimeout(() => { const a = document.activeElement; if (a !== campo && !a?.closest?.('.nav-resultados')) fecharBusca(); }, 120);
+  campo.addEventListener('blur', sair);
+  nav.addEventListener('focusout', (ev) => { if (ev.target.closest('.nav-resultados')) sair(); });
+  nav.addEventListener('keydown', (ev) => {
+    if (!ev.target.closest('.nav-resultados')) return;
+    const l = [...nav.querySelectorAll('.nav-resultados button')]; const i = l.indexOf(ev.target);
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); l[Math.min(l.length - 1, i + 1)]?.focus(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); (i <= 0 ? campo : l[i - 1]).focus(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); campo.focus(); }
   });
 
   header.querySelector('#changePw')?.insertAdjacentHTML('afterbegin', icone('chave'));
@@ -103,13 +135,18 @@ export function montarMenu(nav, header) {
   toggle.textContent = 'Menu';
   header.querySelector('.brand')?.after(toggle);
   const abrirMenu = (sim) => { header.classList.toggle('is-open', sim); toggle.setAttribute('aria-expanded', String(sim)); };
+  busca.abrirMenu = (sim) => { if (getComputedStyle(toggle).display !== 'none') abrirMenu(sim); };
   toggle.addEventListener('click', () => abrirMenu(!header.classList.contains('is-open')));
 
   nav.addEventListener('click', (ev) => {
+    const pac = ev.target.closest('[data-pac]');
+    if (pac) { const p = busca.pacientes.get(pac.dataset.pac); campo.value = ''; fecharBusca(); abrirMenu(false); if (p) busca.abrirPaciente?.(p); return; }
+    const mais = ev.target.closest('[data-mais]');
+    if (mais) { const q = campo.value; campo.value = ''; fecharBusca(); busca.abrirPaleta?.(q); return; }
     const it = ev.target.closest('.nav-item');
     if (it) {
       const e = estado.lista.find((x) => x.id === it.dataset.item);
-      if (e) { estado.ativa = e.id; if (campo.value) { campo.value = ''; desenharBusca(''); } ir(e.ir); abrirMenu(false); }
+      if (e) { estado.ativa = e.id; if (campo.value || busca.aberta) { campo.value = ''; fecharBusca(); } ir(e.ir); abrirMenu(false); }
       return;
     }
     if (ev.target.closest('[data-perfil-limpar]')) definirPerfil('todos');
@@ -165,32 +202,63 @@ function desenhar() {
     }).join('');
     if (!blocos) continue;
     html.push(`<div class="nav-secao" data-secao="${s.id}" role="group" aria-label="${esc(s.nome)}"><span class="nav-secao-tit" aria-hidden="true">${esc(s.nome)}</span>${blocos}</div>`);
-    if (s.id === 'inicio') html.push('<div class="nav-atalhos"></div>');
   }
   const perfil = PERFIS.find((p) => p.id === estado.perfil);
   const aviso = filtro ? `<div class="nav-perfil" role="status">Vista: <b>${esc(perfil.nome)}</b><button type="button" class="nav-perfil-limpar" data-perfil-limpar>mostrar tudo</button></div>` : '';
   nav.querySelectorAll(':scope > :not(.nav-reais)').forEach((x) => x.remove());
-  nav.insertAdjacentHTML('beforeend', aviso + html.join('') + '<div class="nav-resultados" hidden role="list" aria-label="Telas encontradas"></div>');
+  nav.insertAdjacentHTML('beforeend', aviso + html.join('') + '<div class="nav-resultados" id="navResultados" hidden role="group" aria-label="Resultados da busca"></div>');
   espelharContadores();
   marcarAtivo();
   document.dispatchEvent(new CustomEvent('ls:menu'));
 }
 
+function abrirBusca() { busca.aberta = true; desenharBusca(busca.campo?.value ?? ''); }
+function fecharBusca() { busca.aberta = false; desenharBusca(''); }
+
+const achado = (e, extra = '') => `<button type="button" class="nav-item nav-achado${extra}" data-item="${esc(e.id)}" data-aba="${esc(e.tab)}">${esc(e.nome)}<small>${esc(e.modulo.nome)}${e.mae ? ` › ${esc(e.mae.nome)}` : ''}</small></button>`;
+/** Entrada liberada de uma tela (para últimas telas e favoritos). */
+const entradaDe = (tab) => { const c = canonica(tab); return c && liberada(c) ? c : null; };
+
 function desenharBusca(valor) {
   const nav = estado.nav;
   const q = norm(valor);
-  const res = nav.querySelector('.nav-resultados');
-  nav.classList.toggle('is-filtering', Boolean(q));
+  const res = nav?.querySelector('.nav-resultados');
+  const mostrar = Boolean(q) || busca.aberta;
+  nav?.classList.toggle('is-filtering', mostrar);
+  busca.campo?.setAttribute('aria-expanded', String(mostrar));
   if (!res) return;
-  res.hidden = !q;
-  if (!q) { res.innerHTML = ''; return; }
+  res.hidden = !mostrar;
+  clearTimeout(busca.timer); busca.seq++;
+  if (!mostrar) { res.innerHTML = ''; return; }
+  if (!q) {
+    // vazio: as últimas 5 telas abertas e, se houver, os favoritos (só os que o perfil e a licença liberam)
+    const favs = lerLista(LS_FAV).map(entradaDe).filter(Boolean);
+    const ultimas = lerLista(LS_REC).filter((t) => !FORA_DAS_ULTIMAS.has(t)).map(entradaDe).filter(Boolean).slice(0, 5);
+    const bloco = (tit, ico, l) => (l.length ? `<p class="nav-res-tit">${icone(ico)}${tit}</p>${l.map((e) => achado(e)).join('')}` : '');
+    res.innerHTML = (bloco('Últimas telas', 'historico', ultimas) + bloco('Favoritos', 'estrela', favs))
+      || '<p class="nav-nada">As telas que você abrir aparecem aqui. Digite para buscar uma tela ou um paciente.</p>';
+    return;
+  }
   const achadas = estado.lista.filter((e) => liberada(e) && e.secao.id !== 'inicio'
     && norm(`${e.nome} ${e.modulo.nome} ${e.mae?.nome ?? ''}`).includes(q));
   const vistos = new Set();
-  const unicas = achadas.filter((e) => { const k = `${e.nome}|${e.tab}`; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 25);
-  res.innerHTML = unicas.length
-    ? unicas.map((e) => `<button type="button" class="nav-item nav-achado" data-item="${esc(e.id)}" data-aba="${esc(e.tab)}">${esc(e.nome)}<small>${esc(e.modulo.nome)}${e.mae ? ` › ${esc(e.mae.nome)}` : ''}</small></button>`).join('')
-    : '<p class="nav-nada">Nenhuma tela com esse nome.</p>';
+  const unicas = achadas.filter((e) => { const k = `${e.nome}|${e.tab}`; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 12);
+  const telasHtml = unicas.length ? `<p class="nav-res-tit">${icone('grade')}Telas</p>${unicas.map((e) => achado(e)).join('')}` : '';
+  const mais = busca.abrirPaleta ? `<button type="button" class="nav-item nav-mais" data-mais>${icone('lupa')}<span>Mais resultados na busca geral<small>ações, ramais e protocolo do atendimento</small></span></button>` : '';
+  const termo = String(valor).trim();
+  const pacTit = busca.api && termo.length >= 3 ? `<div class="nav-pacs" aria-live="polite"><p class="nav-res-tit">${icone('pessoa')}Pacientes</p><p class="nav-nada">Buscando…</p></div>` : '';
+  res.innerHTML = telasHtml + pacTit + (unicas.length || pacTit ? '' : '<p class="nav-nada">Nenhuma tela com esse nome. Para paciente, digite ao menos 3 letras, o prontuário ou o CPF.</p>') + mais;
+  if (!pacTit) return;
+  const meu = busca.seq;
+  busca.timer = setTimeout(async () => {
+    let pacientes = [];
+    try { ({ pacientes } = await busca.api('GET', `/patients?busca=${encodeURIComponent(termo)}`)); } catch { /* sem permissão ou sem rede: fica só com as telas */ }
+    if (meu !== busca.seq) return;
+    const box = res.querySelector('.nav-pacs'); if (!box) return;
+    busca.pacientes = new Map(pacientes.slice(0, 6).map((p) => [String(p.id), p]));
+    if (!pacientes.length) { box.remove(); if (!unicas.length) res.insertAdjacentHTML('afterbegin', '<p class="nav-nada">Nada encontrado.</p>'); return; }
+    box.innerHTML = `<p class="nav-res-tit">${icone('pessoa')}Pacientes</p>${pacientes.slice(0, 6).map((p) => `<button type="button" class="nav-item nav-achado nav-pac" data-pac="${esc(p.id)}">${esc(p.nome)}<small>Prontuário ${esc(p.prontuario)}${p.convenio ? ` · ${esc(p.convenio)}` : ''}</small></button>`).join('')}`;
+  }, 250);
 }
 
 /** Item do menu que representa a tela: o da entrada clicada, o da principal ou o da tela-mãe. */
@@ -239,7 +307,8 @@ function espelharContadores() {
   nav.querySelectorAll('.nav-secao .nav-cont.espelho').forEach((x) => x.remove());
   for (const c of estado.reais.querySelectorAll('button[data-tab] .nav-cont.eq-cont')) {
     const it = itemDaTab(c.closest('button').dataset.tab);
-    if (it) it.append(Object.assign(c.cloneNode(true), { className: `${c.className} espelho` }));
+    // o indicador aparece uma vez só, à direita do item (ADR-501)
+    if (it && !it.querySelector('.nav-cont:not(.ponto)')) it.append(Object.assign(c.cloneNode(true), { className: `${c.className} espelho` }));
   }
 }
 

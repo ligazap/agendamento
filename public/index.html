@@ -58,9 +58,9 @@
 
   <div id="app" hidden>
     <header class="topbar">
-      <button type="button" class="brand" id="brandHome" title="Voltar ao menu Liga System">LigaSystem <span id="tenantName"></span></button>
+      <button type="button" class="brand" id="brandHome" title="Ir para o Início">LigaSystem <span id="tenantName"></span></button>
       <nav id="tabs">
-        <button data-tab="inicio" class="active">Liga System</button>
+        <button data-tab="inicio" class="active">Início</button>
         <button data-tab="meudia">Meu dia</button>
         <button data-tab="modulo">Módulo</button>
         <button data-tab="naocontratado">Módulo não contratado</button>
@@ -395,11 +395,15 @@
     </header>
 
     <main>
-      <!-- LIGA SYSTEM: roda de módulos (public/hub.js + public/navegacao.js) -->
-      <section id="tab-inicio" class="tab"><div id="hubRoot"></div></section>
-      <!-- Meu dia em rota própria (#/meu-dia), página de cada módulo (#/modulo/<id>) e módulo fora do plano (ADR-480) -->
-      <section id="tab-meudia" class="tab" hidden><div id="meuDia" class="meudia" hidden></div>
-        <p id="mdVazio" class="muted md-vazio" hidden>Nenhum indicador para o seu perfil nos módulos contratados.</p></section>
+      <!-- INÍCIO (ADR-501): Meu dia em cima e a roda de módulos embaixo (public/telas.js, public/hub.js e public/navegacao.js) -->
+      <section id="tab-inicio" class="tab inicio">
+        <div class="inicio-topo"><button type="button" class="inicio-ir-mod" data-rolar="modulos">Ir para módulos <span aria-hidden="true">↓</span></button></div>
+        <section id="meu-dia" class="inicio-bloco" aria-label="Meu dia"><div id="meuDia" class="meudia" hidden></div>
+          <p id="mdVazio" class="muted md-vazio" hidden>Nenhum indicador para o seu perfil nos módulos contratados.</p></section>
+        <section id="modulos" class="inicio-bloco inicio-modulos" aria-labelledby="modulosTit"><h2 id="modulosTit" class="inicio-tit">Módulos</h2><div id="hubRoot"></div></section>
+      </section>
+      <!-- Meu dia: a rota antiga (#/meu-dia) leva ao Início (ADR-501). Página de cada módulo (#/modulo/<id>) e módulo fora do plano (ADR-480) -->
+      <section id="tab-meudia" class="tab" hidden></section>
       <section id="tab-modulo" class="tab" hidden><div id="moduloRoot" class="modulo-pagina"></div></section>
       <section id="tab-naocontratado" class="tab" hidden><div id="ncRoot"></div></section>
       <section id="tab-licencas" class="tab" hidden>

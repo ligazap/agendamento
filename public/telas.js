@@ -17,15 +17,14 @@ const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Telas da navegação que não ganham o cabeçalho padrão (têm o seu próprio). */
 const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado']);
-/** Rota de cada tela especial. */
-const ROTA = { meudia: 'meu-dia' };
-const TAB_DA_ROTA = { 'meu-dia': 'meudia', meudia: 'meudia' };
+/** Rotas antigas que levam ao Início (ADR-501): a tela "Liga System" e o Meu dia agora são uma tela só. */
+const PARA_O_INICIO = { 'meu-dia': 'meu-dia', meudia: 'meu-dia', 'liga-system': '', ligasystem: '', hub: '', home: '' };
 
 /** Caminho da tela: Liga System › Seção › Módulo (link para a página dele) › tela-mãe › tela. */
 function trilha(tab) {
   const e = canonica(tab);
-  if (!e) return '<nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Liga System</a></li></ol></nav>';
-  const partes = [`<li><a href="#/inicio">Liga System</a></li>`, `<li>${esc(e.secao.nome)}</li>`];
+  if (!e) return '<nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Início</a></li></ol></nav>';
+  const partes = [`<li><a href="#/inicio">Início</a></li>`, `<li>${esc(e.secao.nome)}</li>`];
   if (e.secao.id !== 'atendimento' || e.modulo.id !== 'atendimento') partes.push(`<li><a href="#/modulo/${esc(e.modulo.id)}">${esc(e.modulo.nome)}</a></li>`);
   if (e.mae) partes.push(`<li>${esc(e.mae.nome)}</li>`);
   partes.push(`<li aria-current="page">${esc(e.principal ? e.nome : rotulo(tab))}</li>`);
@@ -107,19 +106,9 @@ function blocoRelacionados(sec, tab) {
   sec.querySelector(':scope > .tela-cab')?.after(div);
 }
 
-// ------------------------------------------------------------------ favoritos e recentes no menu
+// ------------------------------------------------------------------ favoritos (as últimas telas e os favoritos aparecem na busca do menu, ADR-501)
 function atalhos() {
-  const box = document.querySelector('#tabs .nav-atalhos');
-  const ativa = document.querySelector('#tabs .nav-reais button.active')?.dataset.tab;
-  const nome = (t) => { const c = canonica(t); return c?.principal ? c.nome : rotulo(t); };
   const favs = ler(LS_FAV).filter(tabVisivel);
-  if (box) {
-    const recs = ler(LS_REC).filter((t) => tabVisivel(t) && !favs.includes(t) && !SEM_CABECALHO.has(t)).slice(0, 4);
-    const lista = (titulo, ico, tabs) => (tabs.length ? `<div class="nav-atalho-grupo"><span class="nav-atalho-tit">${icone(ico)}${titulo}</span>
-      ${tabs.map((t) => `<button type="button" class="nav-atalho${t === ativa ? ' active' : ''}" data-ir="${esc(t)}">${esc(nome(t))}</button>`).join('')}</div>` : '');
-    box.innerHTML = lista('Favoritas', 'estrela', favs) + lista('Recentes', 'historico', recs);
-    box.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => ir({ tab: b.dataset.ir })));
-  }
   document.querySelectorAll('.tela-fav').forEach((b) => {
     const sim = favs.includes(b.dataset.fav);
     b.setAttribute('aria-pressed', String(sim));
@@ -164,10 +153,18 @@ const TITULO = document.title;
 function contadores(nav, d) {
   nav.querySelectorAll('.nav-cont:not(.eq-cont)').forEach((x) => x.remove());   // o do mural é do equipe.js (ADR-398)
   const pend = (d?.indicadores ?? []).filter((i) => i.tom !== 'ok' && i.total > 0);
+  // um indicador só por item, à direita (ADR-501): somados quando dois cartões levam à mesma tela; alerta prevalece
+  const porItem = new Map();
   for (const i of pend) {
     const b = itemDaTab(i.aba);
     if (!b || !tabVisivel(i.aba)) continue;
-    b.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)}" title="${esc(i.descricao)}" data-n="${i.total > 99 ? '99+' : Number(i.total)}"></span>`);
+    const x = porItem.get(b) ?? { total: 0, tom: i.tom, desc: [] };
+    x.total += Number(i.total); if (i.tom === 'alerta') x.tom = 'alerta'; x.desc.push(i.descricao);
+    porItem.set(b, x);
+  }
+  for (const [b, i] of porItem) {
+    b.querySelectorAll('.nav-cont.espelho').forEach((x) => x.remove());
+    b.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)}" title="${esc(i.desc.join(' · '))}" data-n="${i.total > 99 ? '99+' : i.total}"></span>`);
     const sum = b.closest('details')?.querySelector('summary');
     if (sum && !sum.querySelector('.nav-cont')) sum.insertAdjacentHTML('beforeend', `<span class="nav-cont tom-${esc(i.tom)} ponto" aria-hidden="true"></span>`);
   }
@@ -230,19 +227,30 @@ export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
     try { ultimo = await api('GET', '/meu-dia'); } catch { return; }
     contadores(nav, ultimo);
     document.dispatchEvent(new CustomEvent('ls:meudia', { detail: ultimo }));   // notificações e modo painel (ADR-361, ADR-362)
-    if (ativo() === 'meudia') meuDia(ultimo, document.getElementById('meuDia'), irPara);
+    if (ativo() === 'inicio') meuDia(ultimo, document.getElementById('meuDia'), irPara);
   };
   setInterval(() => { if (document.visibilityState === 'visible' && !document.body.classList.contains('protegida')) atualizar(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar(); });
   const rotaDe = (tab) => (tab === 'modulo' ? `modulo/${moduloAtual()}`
-    : tab === 'naocontratado' ? (bloqueada?.modulo ? `modulo/${bloqueada.modulo}` : bloqueada?.tab ?? 'inicio') : ROTA[tab] ?? tab);
+    : tab === 'naocontratado' ? (bloqueada?.modulo ? `modulo/${bloqueada.modulo}` : bloqueada?.tab ?? 'inicio') : tab);
+  // Início (ADR-501): Meu dia e módulos numa tela; a âncora (#/inicio#meu-dia, #/inicio#modulos) rola até o bloco
+  let ancora = '';
+  const rolar = (id) => { const el = id && document.getElementById(id); if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
+  const irAoInicio = (alvo, doHistorico) => {
+    ancora = alvo;
+    const b = botao('inicio');
+    if (b?.classList.contains('active')) { ativa(true); return true; }
+    return abrirInterna('inicio', doHistorico);
+  };
   const ativa = (doHistorico = false) => {
     const tab = ativo();
     if (!tab) return;
+    if (tab === 'meudia') { irAoInicio('meu-dia', true); return; }   // rota antiga: o Meu dia agora fica no Início
     // endereço por tela (ADR-359): #/agenda abre a agenda; voltar e avançar do navegador funcionam
-    const rota = rotaDe(tab);
+    const rota = rotaDe(tab) + (tab === 'inicio' && ancora ? `#${ancora}` : '');
     if (!doHistorico && location.hash !== `#/${rota}`) history.pushState({ tab }, '', `#/${rota}`);
-    if (tab === 'meudia') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); }
+    else if (doHistorico && tab === 'inicio' && location.hash !== `#/${rota}`) history.replaceState({ tab }, '', `#/${rota}`);
+    if (tab === 'inicio') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); rolar(ancora); const a = ancora; setTimeout(() => { if (ancora === a) ancora = ''; }, 400); }   // a âncora vale para esta abertura
     else if (tab === 'licencas') { const sec = document.getElementById('tab-licencas'); cabecalho(sec, botao(tab)); telaLicencas(document.getElementById('lcRoot')); }
     else if (!SEM_CABECALHO.has(tab)) {
       const sec = document.getElementById(`tab-${tab}`);
@@ -276,7 +284,9 @@ export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
       paginaModulo(document.getElementById('moduloRoot'), id);
       return abrirInterna('modulo', true);
     }
-    const tab = TAB_DA_ROTA[h] ?? h;
+    const [rota, alvo = ''] = h.split('#');
+    if (rota in PARA_O_INICIO || rota === 'inicio') return irAoInicio(rota === 'inicio' ? alvo : PARA_O_INICIO[rota], true);
+    const tab = rota;
     const b = botao(tab);
     if (!b) return false;
     if (b.dataset.semPlano) { bloqueada = { tab }; naoContratado(document.getElementById('ncRoot'), bloqueada); return abrirInterna('naocontratado', true); }
@@ -286,6 +296,8 @@ export function iniciarTelas({ api, irPara, getInfo = () => ({}) }) {
   addEventListener('popstate', pelaUrl);
   addEventListener('hashchange', pelaUrl);   // links do caminho, da roda e do "Configurar agenda"
   document.addEventListener('click', (ev) => {
+    const r = ev.target.closest('[data-rolar]');
+    if (r) { history.replaceState({ tab: 'inicio' }, '', `#/inicio#${r.dataset.rolar}`); rolar(r.dataset.rolar); return; }
     if (ev.target.closest('.tela-imprimir')) { print(); return; }
     const l = ev.target.closest('.tela-link');
     if (!l) return;
