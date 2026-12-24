@@ -679,6 +679,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
   - [x] PR mesclado e no ar (24/12/2026)
 - [x] Relacionados no painel lateral e marcados do dia no card do médico (ADR-514), sem migration
 - [x] Agenda do médico em grade e cards compactos (ADR-515), sem migration; e2e do PET-CT sem depender da data
+- [x] ADR-514 e ADR-515 mesclados e no ar (24/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
