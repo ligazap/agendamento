@@ -5,10 +5,6 @@
 .aa { --aa-ro: #e9f2f8; --aa-vaga: #1f9d6b; --aa-vaga-bg: #e3f6ee; --aa-feriado: #c2410c; --aa-hoje: #f59e0b; }
 
 /* ------------------------------------------------------------ cabeçalho */
-.aa-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
-.aa-head h2 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -.01em; }
-.aa-trilha { font-size: 12.5px; color: var(--muted); }
-.aa-trilha .link { padding: 0; font-size: inherit; }
 
 /* ------------------------------------------------------------ filtros */
 .aa-filtros { padding: .75rem .9rem .6rem; margin-bottom: .75rem; }
@@ -119,15 +115,8 @@ tbody tr.aa-ag.is-sel > td:first-child { box-shadow: inset 3px 0 0 var(--brand);
 .aa-card header b { font-size: 14px; }
 .aa-card p { margin: 0; }
 .aa-card .link { align-self: flex-start; padding: 0; font-size: 12.5px; }
-.aa-card-tot { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin: .3rem 0; font-size: 12.5px; color: var(--muted); }
-.aa-card-tot b { color: var(--ink); }
-.aa-card-horas { display: flex; flex-wrap: wrap; gap: .3rem; }
-.aa-card-horas .slot { min-width: 0; padding: .25rem .55rem; font-weight: 700; }
-.aa-agdia { margin-top: .8rem; }
-.aa-agdia > summary { cursor: pointer; font-weight: 700; color: var(--cap); }
 .aa-legenda { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .4rem 0 .5rem; padding: 0; list-style: none; font-size: 12px; }
 .aa-legenda i { display: inline-block; width: 10px; height: 10px; margin-right: .3rem; border-radius: 3px; vertical-align: -1px; }
-.aa-agdia-t td { font-size: 13px; vertical-align: top; }
 tbody tr.aa-st > td:first-child { box-shadow: inset 4px 0 0 var(--st, var(--st-livre)); }
 tr.aa-st.is-passado { opacity: .6; }
 .aa-sit { font-weight: 700; color: var(--st); }
@@ -165,7 +154,6 @@ dialog.aa-largo .aa-linha { margin-bottom: .2rem; }
 .aa-ordem { padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; white-space: nowrap; }
 
 /* ------------------------------------------------------------ ADR-513: agenda unificada, agendas do dia e histórico em página */
-#tab-novo > .aa-head { display: none; }   /* o cabeçalho automático da tela já traz título e trilha */
 .aa-dia:not(.is-vaga):not(.is-sel) { cursor: pointer; }
 .aa-agsel { display: flex; flex-wrap: wrap; gap: .5rem; margin: .55rem 0 .8rem; }
 .aa-agsel p { flex-basis: 100%; margin: 0; font-size: 13px; }
@@ -270,3 +258,31 @@ html[data-tema="escuro"] .aa-ro { border-color: var(--line); color: var(--ink); 
 .aa-extra summary.aa-icobtn:hover, .aa-extra details[open] > summary.aa-icobtn { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card)); }
 .aa-extra details[open] > summary.aa-icobtn { margin-bottom: .5rem; }
 #nvProfTxt { width: 100%; }
+
+/* ------------------------------------------------------------ grade do médico em telas estreitas (ADR-517) */
+.aa-grade-dia { container: gradedia / inline-size; }
+.aa-gd-mais { display: none !important; }
+/* até 1000 px de grade: Idade/Prontuário e Convênio/Plano vão para baixo do nome; o Serviço quebra a linha */
+@container gradedia (max-width: 1000px) {
+  .aa-gd-t th:nth-child(4), .aa-gd-t td:nth-child(4), .aa-gd-t th:nth-child(6), .aa-gd-t td:nth-child(6) { display: none; }
+  .aa-gd-mais { display: block !important; }
+  .aa-gd-t td:nth-child(3) { min-width: 170px; }
+  .aa-gd-t td:nth-child(5) { min-width: 0; max-width: 200px; }
+}
+/* celular: cada horário vira um bloco (hora e situação em cima, paciente, serviço e ações embaixo) */
+@container gradedia (max-width: 560px) {
+  .aa-gd-t, .aa-gd-t tbody { display: block; }
+  .aa-gd-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .aa-gd-t tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .75rem; padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
+  .aa-gd-t tbody tr:last-child { border-bottom: 0; }
+  .aa-gd-t td { padding: 0; border: 0; }
+  .aa-gd-t td:nth-child(3), .aa-gd-t td:nth-child(5), .aa-gd-t td:last-child { grid-column: 1 / -1; min-width: 0; max-width: none; }
+  .aa-gd-t td:nth-child(5):has(> .muted) { display: none; }
+  .aa-gd-t td:nth-child(3):has(> .muted) { display: none; }
+  .aa-gd-t th:last-child, .aa-gd-t td:last-child { position: static; box-shadow: none; background: none; }
+  .aa-gd-acoes { justify-content: flex-start; }
+  .aa-gd-acoes:empty { display: none; }
+  .aa-gd-t tbody tr.aa-st { box-shadow: inset 4px 0 0 var(--st, var(--st-livre)); }
+  .aa-gd-t tbody tr.aa-st > td:first-child { box-shadow: none; }
+}
+.aa-gd-t th:last-child { background: var(--th-bg); }   /* a coluna Ações fixa mantém o fundo do cabeçalho */

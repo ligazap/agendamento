@@ -912,7 +912,7 @@ function nvGradeDia(r, seletor, precisa) {
     return `<tr class="aa-st aa-st-${esc(l.situacao)}${l.passado ? ' is-passado' : ''}">
       <td><b>${esc(l.hora)}</b>${l.sala ? `<small>${esc(l.sala)}</small>` : ''}</td>
       <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${l.continuacao ? '<small>continua</small>' : ''}${l.fora_da_grade || a?.encaixe ? '<small>encaixe</small>' : ''}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
-      <td>${a ? `<b class="aa-nome">${esc(a.paciente.nome)}</b><small>${esc(a.protocolo)}</small>` : '<span class="muted">—</span>'}</td>
+      <td>${a ? `<b class="aa-nome">${esc(a.paciente.nome)}</b><small>${esc(a.protocolo)}</small><small class="aa-gd-mais">${[a.paciente.idade != null ? `${a.paciente.idade} anos` : '', a.paciente.prontuario ?? '', a.plano ?? ''].filter(Boolean).map(esc).join(' · ')}</small>` : '<span class="muted">—</span>'}</td>
       <td>${a ? `${a.paciente.idade != null ? `${a.paciente.idade} anos` : '—'}<small>${esc(a.paciente.prontuario ?? '—')}</small>` : '<span class="muted">—</span>'}</td>
       <td>${a || l.j !== undefined ? `${esc(a?.servico ?? ag.serv)}${l.min ? `<small>${l.min} min</small>` : ''}` : '<span class="muted">—</span>'}</td>
       <td>${a ? `${esc(conv)}${pl.length ? `<small>${esc(pl.join(' · '))}</small>` : ''}` : '<span class="muted">—</span>'}</td>
@@ -1032,7 +1032,6 @@ $('#searchForm').onsubmit = run(async (ev) => {
 });
 $('#nvMesAnt').onclick = run(async () => { await nvIrMes(nvMesMais(-1)); if (nv.busca) await nvBuscar(); });
 $('#nvMesProx').onclick = run(async () => { await nvIrMes(nvMesMais(1)); if (nv.busca) await nvBuscar(); });
-$('#nvInicio').onclick = () => irPara({ tab: 'inicio' });
 $('#nvLimpar').onclick = () => {
   $('#nvTipo').value = 'consulta'; $('#nvEsp').value = ''; $('#nvPeriodo').value = 'qualquer';
   $('#nvConv').value = ''; $('#nvConv').onchange();
@@ -1238,7 +1237,7 @@ function patientForm(p = null) {
       <label>WhatsApp (com DDD) <input name="telefone" required inputmode="tel" placeholder="11999990000" value="${esc(fmtPhone(p?.telefone))}"></label>
       <label>E-mail <input name="email" type="email" value="${v('email')}"></label>
     </div>
-    <label>Prontuário <input name="prontuario" placeholder="${p ? '' : 'em branco = gerado automaticamente'}" value="${v('prontuario')}"></label>
+    <label>Prontuário <input name="prontuario" data-pb="nao" placeholder="${p ? '' : 'em branco = gerado automaticamente'}" value="${v('prontuario')}"></label>
     <div class="row">
       <label>Convênio <select name="convenio_id"><option value="">Particular / sem convênio</option>${
         c.convenios.filter((i) => i.tipo !== 'particular').map((i) => `<option value="${i.id}" ${p?.convenio_id === i.id ? 'selected' : ''}>${esc(i.nome)}</option>`).join('')}</select></label>
