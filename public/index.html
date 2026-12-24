@@ -380,6 +380,7 @@
         <button data-tab="pertences">Pertences, achados e uniformes</button>
         <button data-tab="voluntarios">Voluntários, refeitório e empréstimos</button>
         <button data-tab="terceiros">Terceiros, obras e capelania</button>
+        <button data-tab="apoiogeral">Necrotério, elevadores e intérpretes</button>
         <button data-tab="higienizacao">Higienização</button>
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
@@ -1113,6 +1114,56 @@
             <div id="tcCapRecentes"></div>
           </div>
         </div>
+      </section>
+      <section id="tab-apoiogeral" class="tab" hidden>
+        <p class="muted small">Necrotério (entrada só com óbito registrado e conferência por duas pessoas, liberação com documentos), elevadores (manutenção mensal, inspeção anual, ocorrências e interdição) e pedidos de intérprete de Libras ou de idioma.</p>
+        <div id="agResumo" class="rt-resumo"></div>
+        <div class="card eq-bloco">
+          <h3>Elevadores</h3>
+          <div id="agElevadores"></div>
+          <div class="eq-grade">
+            <details class="qx-novo" data-so-opera hidden><summary>Registrar manutenção</summary>
+              <form id="agManForm" class="eq-form"><select id="agElvSel" aria-label="Elevador"></select>
+                <div class="eq-linha"><select name="tipo" aria-label="Tipo"><option value="preventiva">Preventiva mensal</option><option value="corretiva">Corretiva</option><option value="inspecao_anual">Inspeção anual</option></select>
+                  <input type="date" name="data" aria-label="Data" required><select name="ok" aria-label="Resultado"><option value="sim">Sem pendência</option><option value="nao">Com pendência</option></select></div>
+                <input name="tecnico" placeholder="Técnico responsável" required minlength="3" maxlength="120"><input name="obs" placeholder="Pendência encontrada (obrigatória se houver)" maxlength="300">
+                <button class="primary">Registrar</button></form></details>
+            <details class="qx-novo" data-so-admin hidden><summary>Cadastrar elevador</summary>
+              <form id="agElvForm" class="eq-form"><div class="eq-linha"><input name="codigo" placeholder="Código (ex.: E-01)" required maxlength="12" style="max-width:160px"><input name="local" placeholder="Local (ex.: Bloco A, hall)" required minlength="2" maxlength="80">
+                <select name="tipo" aria-label="Tipo"><option value="social">Social</option><option value="maca">De maca</option><option value="carga">De carga</option></select></div><button class="primary">Cadastrar</button></form></details>
+          </div>
+        </div>
+        <div class="eq-grade">
+          <div class="card eq-bloco">
+            <h3>Necrotério</h3>
+            <div id="agCorpos"></div>
+            <details class="qx-novo" data-so-opera hidden><summary>Receber corpo</summary>
+              <input id="agCorpoBusca" type="search" placeholder="Paciente: nome ou prontuário" aria-label="Buscar paciente" maxlength="60"><div id="agCorpoLista" class="eq-linha"></div><div id="agCorpoEscolhido"></div>
+              <form id="agCorpoForm" class="eq-form"><div class="eq-linha"><input name="gaveta" placeholder="Gaveta" required maxlength="20" style="max-width:140px"><input name="testemunha" placeholder="Quem confere junto (testemunha)" required minlength="3" maxlength="120"></div>
+                <input name="pertences" placeholder="Pertences que acompanham (opcional)" maxlength="300">
+                <label class="inline"><input type="checkbox" name="pulseiras" required> Conferi as duas pulseiras (nome e prontuário) com outra pessoa</label><button class="primary">Guardar</button></form></details>
+            <div id="agLiberados"></div>
+          </div>
+          <div class="card eq-bloco">
+            <h3>Intérpretes <small id="agIntInd" class="muted"></small></h3>
+            <details class="qx-novo"><summary>Pedir intérprete</summary>
+              <input id="agIntBusca" type="search" placeholder="Paciente: nome ou prontuário" aria-label="Buscar paciente" maxlength="60"><div id="agIntLista" class="eq-linha"></div><div id="agIntEscolhido"></div>
+              <form id="agIntForm" class="eq-form"><div class="eq-linha"><select name="idioma" aria-label="Idioma"><option value="libras">Libras</option><option value="ingles">Inglês</option><option value="espanhol">Espanhol</option><option value="frances">Francês</option><option value="italiano">Italiano</option><option value="arabe">Árabe</option><option value="chines">Chinês</option><option value="guarani">Guarani</option><option value="outro">Outro</option></select>
+                <input name="idioma_outro" placeholder="Qual idioma" maxlength="40" hidden><select name="modalidade" aria-label="Modalidade"><option value="presencial">Presencial</option><option value="video">Por vídeo</option><option value="telefone">Por telefone</option></select></div>
+                <div class="eq-linha"><select name="contexto" aria-label="Para quê"><option value="consulta">Consulta</option><option value="exame">Exame</option><option value="internacao">Internação</option><option value="consentimento">Termo de consentimento</option><option value="alta">Orientação de alta</option><option value="outro">Outro</option></select>
+                  <input type="datetime-local" name="quando" aria-label="Quando" required><input name="local" placeholder="Local" required minlength="2" maxlength="80"></div>
+                <button class="primary">Pedir</button></form></details>
+            <div id="agInterpretes"></div>
+          </div>
+        </div>
+        <dialog id="agLibDlg" class="ag-dlg"><form id="agLibForm" class="eq-form"><h3 id="agLibQuem"></h3>
+          <div class="eq-linha"><select name="destino" aria-label="Destino"><option value="funeraria">Funerária</option><option value="iml">IML</option><option value="svo">SVO</option></select>
+            <select name="relacao" aria-label="Quem retira"><option value="conjuge">Cônjuge</option><option value="filho">Filho(a)</option><option value="pai_mae">Pai ou mãe</option><option value="irmao">Irmão(ã)</option><option value="outro_familiar">Outro familiar</option><option value="responsavel_legal">Responsável legal</option><option value="agente_funerario">Agente funerário</option><option value="agente_publico">Agente público (IML/SVO)</option></select></div>
+          <div class="eq-linha"><input name="responsavel" placeholder="Nome de quem retira" required minlength="3" maxlength="120"><input name="doc_final" placeholder="4 finais do documento" pattern="[0-9A-Za-z]{4}" maxlength="4" style="max-width:170px"></div>
+          <div class="eq-linha" data-fun><input name="funeraria" placeholder="Funerária" minlength="3" maxlength="120"><input name="declaracao_obito" placeholder="Nº da declaração de óbito" pattern="[0-9]{6,12}" maxlength="12"></div>
+          <div class="eq-linha" data-guia hidden><input name="guia" placeholder="Nº da guia ou do ofício" minlength="3" maxlength="40"></div>
+          <label class="inline"><input type="checkbox" name="conferido" required> Conferi nome e prontuário da pulseira com o documento</label>
+          <div class="eq-linha"><button class="primary">Liberar</button><button type="button" id="agLibCancelar">Cancelar</button></div></form></dialog>
       </section>
       <section id="tab-relatorios" class="tab" hidden>
         <div class="toolbar">

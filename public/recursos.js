@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-q', data: 'dezembro de 2026', titulo: 'Leva 16', itens: [
+    'Nova tela "Necrotério, elevadores e intérpretes" (Apoio › Serviços internos).',
+    'Necrotério: entrada só com óbito registrado e conferência por duas pessoas; liberação com declaração de óbito ou guia do IML/SVO.',
+    'Elevadores: preventiva mensal, inspeção anual, ocorrências (pessoa presa é urgente) e interdição.',
+    'Intérpretes de Libras e idiomas; consentimento e alta só com intérprete profissional ou da equipe.',
+  ] },
   { versao: '2026-12-p', data: 'dezembro de 2026', titulo: 'Leva 15', itens: [
     'Nova tela "Terceiros, obras e capelania" (Apoio › Serviços internos).',
     'Portaria de terceirizados: entrada só com contrato, ASO e NR-32 em dia; quem está dentro do hospital agora.',

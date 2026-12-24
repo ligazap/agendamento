@@ -124,6 +124,7 @@ import * as facilidades from '../services/facilidades.js';
 import * as pertences from '../services/pertences.js';
 import * as voluntariado from '../services/voluntariado.js';
 import * as terceiros from '../services/terceiros.js';
+import * as apoiogeral from '../services/apoiogeral.js';
 import * as rsv from '../services/reservas.js';
 import * as sbs from '../services/substituicao.js';
 import * as cld from '../services/calendario.js';
@@ -3376,6 +3377,23 @@ api.post(`${TC}/works/:id/close`, allow(...OPERA), h(async (req, res) => { const
 api.get(`${TC}/chaplaincy`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => terceiros.capelania(db))); }));
 api.post(`${TC}/chaplaincy`, allow(...STAFF), h(async (req, res) => { const b = terceiros.pedidoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => terceiros.pedirCapelania(db, req.ctx, b))); }));
 api.post(`${TC}/chaplaincy/:id/close`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = terceiros.fecharPedidoSchema.parse(req.body); res.json(await tx(req, (db) => terceiros.fecharPedido(db, req.ctx, id, b))); }));
+// ------------------------------------------------------------------ necrotério, elevadores e intérpretes (ADR-491 a ADR-500)
+const AG = '/building-care';
+api.get(`${AG}/summary`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => apoiogeral.resumo(db, req.ctx))); }));
+api.get(`${AG}/morgue`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => apoiogeral.necroterio(db))); }));
+api.post(`${AG}/morgue`, allow(...OPERA), h(async (req, res) => { const b = apoiogeral.entradaCorpoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => apoiogeral.receberCorpo(db, req.ctx, b))); }));
+api.post(`${AG}/morgue/:id/release`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.liberarCorpoSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.liberarCorpo(db, req.ctx, id, b))); }));
+api.get(`${AG}/elevators`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => apoiogeral.elevadores(db, req.ctx))); }));
+api.post(`${AG}/elevators`, allow('admin'), h(async (req, res) => { const b = apoiogeral.elevadorSchema.parse(req.body); res.status(201).json(await tx(req, (db) => apoiogeral.cadastrarElevador(db, req.ctx, b))); }));
+api.get(`${AG}/elevators/:id/history`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => apoiogeral.historicoElevador(db, id))); }));
+api.post(`${AG}/elevators/:id/maintenance`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.manutencaoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => apoiogeral.registrarManutencao(db, req.ctx, id, b))); }));
+api.post(`${AG}/elevators/:id/incidents`, allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.ocorrenciaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => apoiogeral.abrirOcorrencia(db, req.ctx, id, b))); }));
+api.post(`${AG}/elevator-incidents/:id/resolve`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.resolverSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.resolverOcorrencia(db, req.ctx, id, b))); }));
+api.post(`${AG}/elevators/:id/lock`, allow('admin'), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.interdicaoSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.interditar(db, req.ctx, id, b))); }));
+api.get(`${AG}/interpreters`, allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => apoiogeral.interpretes(db))); }));
+api.post(`${AG}/interpreters`, allow(...STAFF), h(async (req, res) => { const b = apoiogeral.interpreteSchema.parse(req.body); res.status(201).json(await tx(req, (db) => apoiogeral.pedirInterprete(db, req.ctx, b))); }));
+api.post(`${AG}/interpreters/:id/confirm`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.confirmarSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.confirmarInterprete(db, req.ctx, id, b))); }));
+api.post(`${AG}/interpreters/:id/close`, allow(...OPERA), h(async (req, res) => { const id = uuidParam(req); const b = apoiogeral.fecharInterpreteSchema.parse(req.body); res.json(await tx(req, (db) => apoiogeral.fecharInterprete(db, req.ctx, id, b))); }));
 
 // Pertences do paciente, achados e perdidos e uniformes (ADR-460 a 469)
 const PV = '/belongings';
