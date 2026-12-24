@@ -10,7 +10,7 @@ permissions:
 jobs:
   testes:
     runs-on: ubuntu-24.04   # 26.04 (o novo ubuntu-latest) não achou o libxml2-utils no apt
-    timeout-minutes: 15
+    timeout-minutes: 25   # e2e, contrato e o teste de tela (Chromium)
     services:
       postgres:
         # Mesma imagem oficial do Docker Hub, pelo espelho público da AWS: o pull no Docker Hub falhou no runner
@@ -52,3 +52,7 @@ jobs:
         run: |
           npm run db:reset
           npm run ligazap:contract -- "$GITHUB_WORKSPACE/ligazap-whatsapp/backend/conector.js"
+      - name: Chromium para o teste de tela
+        run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
+      - name: Teste de tela (Novo agendamento, busca por CPF ou nome, acessibilidade e celular)
+        run: npm run ui

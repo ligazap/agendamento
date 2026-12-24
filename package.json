@@ -13,6 +13,7 @@
     "build:web": "npm --prefix web ci --include=dev && npm --prefix web run build",
     "typecheck": "tsc --noEmit",
     "check": "bash scripts/check.sh",
+    "ui": "bash scripts/db-reset.sh > /dev/null 2>&1 && node scripts/ui.cjs",
     "smoke": "bash scripts/smoke.sh",
     "verify:targets": "bash scripts/verify-targets.sh",
     "key:create": "tsx --env-file=.env scripts/create-api-key.ts",
@@ -34,6 +35,8 @@
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
+    "axe-core": "^4.14.1",
+    "playwright": "1.63.0",
     "typescript": "^7.0.2"
   },
   "type": "module",
