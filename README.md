@@ -517,6 +517,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Início junta o Meu dia e a roda de módulos; `#/meu-dia` leva a `#/inicio#meu-dia`.
   - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
   - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
+- **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.
 - **Grade do médico responsiva (ADR-517):** sem rolagem lateral no computador e em blocos no celular.

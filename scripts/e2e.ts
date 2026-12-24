@@ -11,6 +11,7 @@ import { pool, observarConsultas } from '../src/db.js';
 import { criarLimitador } from '../src/middleware/rateLimit.js';
 import { PREFIXOS, planoDe, cobre } from '../src/middleware/plano.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
+import { regraRealizado } from '../src/services/appointments.js';
 import { crc32 } from '../src/lib/zip.js';
 import { startReceiver, type ReceivedEvent } from './mock-whatsapp.js';
 
@@ -87,6 +88,8 @@ async function main() {
   const worker = spawn('npx', ['tsx', '--env-file=.env', 'src/worker.ts'], { stdio: 'ignore', env: { ...process.env, WORKER_POLL_MS: '300' } });
 
   const D1 = weekday(3), D2 = weekday(10);
+  // os cenários agendam em dias futuros (D1) e dão alta para conferir estoque, faturamento e laudo; a regra é testada na seção 98z5
+  regraRealizado.liberarFuturo = true;
 
   section('1. Autenticação, licença e catálogo');
   check('sem API key → 401', (await fetch(BASE + '/api/v1/me')).status === 401);
@@ -8320,6 +8323,7 @@ async function main() {
     await secaoAgendaUnificada(q1);
     await secaoMarcadosNoCard(q1);
     await secaoBuscaCpfNome(q1);
+    await secaoRealizadoFuturo(q1);
   }
 
 
@@ -19004,4 +19008,20 @@ async function secaoBuscaCpfNome(q1: (sql: string, params?: unknown[]) => Promis
     await call('recepcao', 'GET', `/api/v1/belongings/patient?situacao=todos&busca=${encodeURIComponent(p.pr)}`)];
   check('filtros de lista aceitam o CPF (consulta de resultado) e não filtram pelo prontuário (pertences)', rc.status === 200 && pt.status === 200
     && (pt.body?.pertences ?? []).every((x: any) => x.prontuario !== p.pr), { rc: rc.status, pt: pt.status, n: pt.body?.pertences?.length });
+}
+
+/** "Realizado" só a partir do dia do atendimento: num dia futuro, liberaria o horário (ADR-520). */
+async function secaoRealizadoFuturo(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. "Realizado" não vale num dia futuro (ADR-520)');
+  regraRealizado.liberarFuturo = false;
+  const [a] = await q1(`SELECT a.id, a.status::text AS status FROM appointments a JOIN tenants t ON t.id = a.tenant_id
+    WHERE a.status IN ('agendado','confirmado') AND (a.start_at AT TIME ZONE t.timezone)::date > (now() AT TIME ZONE t.timezone)::date
+      AND t.id = (SELECT tenant_id FROM appointments WHERE id = $1) ORDER BY a.start_at LIMIT 1`,
+    [(await q1(`SELECT id FROM appointments ORDER BY created_at LIMIT 1`))[0].id]);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/status`, { status: 'em_atendimento' });
+  const r = await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/status`, { status: 'realizado' });
+  check('agendamento de um dia futuro: "Realizado" → 422 REALIZADO_NO_FUTURO, com a mensagem para a recepção',
+    r.status === 422 && r.body?.erro?.codigo === 'REALIZADO_NO_FUTURO' && /dia do atendimento/.test(r.body?.erro?.mensagem), r.body);
+  const [d] = await q1(`SELECT status::text AS status FROM appointments WHERE id = $1`, [a.id]);
+  check('o agendamento continua ativo (o horário não fica livre para outro paciente)', ['agendado', 'confirmado', 'em_atendimento'].includes(d.status), d);
 }

@@ -851,8 +851,18 @@ export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.i
 }
 
 /** Recepção/enfermagem: check-in, realização (baixa de estoque + faturamento), falta. */
+/** Só o e2e (no mesmo processo) liga isto, para os cenários que agendam em dias futuros; não há variável de ambiente. ADR-520 */
+export const regraRealizado = { liberarFuturo: false };
+
 export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<typeof statusSchema>) {
   const dto = await getAppointment(db, ctx, id, true);
+  // "Realizado" num dia futuro liberaria o horário para outro paciente (o atendimento não aconteceu): só a partir do dia
+  // do agendamento; no próprio dia vale antes da hora (consulta adiantada). ADR-520
+  if (b.status === 'realizado' && !regraRealizado.liberarFuturo) {
+    const { rows: [f] } = await db.query(
+      `SELECT ($1::timestamptz AT TIME ZONE $2)::date > (now() AT TIME ZONE $2)::date AS futuro`, [dto.inicio, ctx.timezone]);
+    if (f.futuro) throw new AppError(422, 'REALIZADO_NO_FUTURO', 'Só dá para marcar como realizado a partir do dia do atendimento.');
+  }
   assertTransition(dto.status, b.status);
   if (b.status === 'em_atendimento') await acompanhante.exigirNoCheckin(db, id);   // acompanhante obrigatório (ADR-212)
   if (b.status === 'em_atendimento') await preparoConf.exigirNoCheckin(db, id);    // preparo confirmado (ADR-214)
