@@ -37,7 +37,7 @@ const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento
 // nome social e acomodação ficam em patients_data, fora da view cifrada (migration 200)
 const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 
-/** Busca por CPF, telefone, prontuário ou parte do nome (máx. 30 resultados). */
+/** Busca por CPF (completo ou parte), telefone ou parte do nome; não pelo prontuário (ADR-516). Máx. 30 resultados. */
 export async function searchPatients(db: Db, term: string) {
   const t = term.trim();
   const digits = t.replace(/\D/g, '');
@@ -48,8 +48,10 @@ export async function searchPatients(db: Db, term: string) {
   } else if (/^[+\d()\-\s]+$/.test(t) && digits.length >= 10) {
     where = 'p.phone_hash = private.pii_hash($1)'; arg = normalizePhone(t);
   } else {
-    where = 'p.name ILIKE $1 OR p.medical_record ILIKE $1 OR p.cpf LIKE $1';
-    arg = `%${t.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+    // só dígitos (e pontuação de CPF): parte do CPF; senão, parte do nome
+    const soCpf = /^[\d.\-\s]+$/.test(t) && digits.length >= 3;
+    where = soCpf ? 'p.cpf LIKE $1' : 'p.name ILIKE $1';
+    arg = soCpf ? `%${digits}%` : `%${t.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
   }
   return (await db.query(`SELECT ${COLS} ${FROM} WHERE ${where} ORDER BY p.name LIMIT 30`, [arg])).rows;
 }

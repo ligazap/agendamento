@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-w', data: 'dezembro de 2026', titulo: 'Paciente por CPF ou nome e filtros mais simples', itens: [
+    'Em todo o sistema, o paciente é procurado pelo CPF ou pelo nome: os campos que pediam o prontuário mostram a lista e preenchem sozinhos.',
+    'Novo agendamento: o paciente aparece ao digitar o CPF (sem Enter); o médico é digitado pelo nome; saiu o filtro "Tipo de consulta".',
+    'Encaixe e Jornada multidisciplinar viraram botões com ícone; a tabela das agendas saiu (os médicos do dia abrem a agenda).',
+  ] },
   { versao: '2026-12-v', data: 'dezembro de 2026', titulo: 'Agenda do médico em grade', itens: [
     'Os médicos do dia viraram faixas compactas (nome, especialidade, sala, vagas, livres, ocupadas e bloqueadas); o clique abre a agenda dele.',
     'A agenda do médico mostra todos os horários do dia numa grade: hora, situação, paciente, idade e prontuário, serviço e duração, convênio e plano.',

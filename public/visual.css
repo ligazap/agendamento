@@ -830,3 +830,12 @@ tr.ag-demorado td:first-child, .sp-lista li.ag-demorado { border-left: 3px solid
 .gaveta-corpo > .tab > .tela-cab, .gaveta-corpo > .tab > .tela-rel { display: none; }
 body.com-gaveta { overflow: hidden; }
 html[data-tema="escuro"] .gaveta-fundo { background: rgb(0 0 0 / .5); }
+
+/* ------------------------------------------------------------ busca de paciente por CPF ou nome (ADR-516) */
+.pb-lista { position: fixed; z-index: 9000; display: grid; max-height: 320px; overflow: auto; padding: .25rem; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); box-shadow: var(--shadow-2); }
+.pb-lista button { display: grid; gap: .1rem; padding: .45rem .65rem; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.pb-lista button small { color: var(--muted); font-size: 12px; }
+.pb-lista button:hover, .pb-lista button.is-ativo { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+.pb-lista p { margin: .4rem .6rem; color: var(--muted); font-size: 13px; }
+.pb-nome { display: block; margin-top: .2rem; color: var(--ok, var(--brand)); font-size: 12px; font-weight: 600; }

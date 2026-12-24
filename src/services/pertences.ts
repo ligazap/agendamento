@@ -62,7 +62,7 @@ export async function pertences(db: Db, ctx: Ctx, q: z.infer<typeof listaPertenc
             ($3::date - (b.received_at AT TIME ZONE $4)::date) AS dias
        FROM patient_belongings b JOIN patients_data p ON p.id = b.patient_id
       WHERE ($1 = 'todos' OR b.status = 'guardado')
-        AND ($2::text IS NULL OR b.code ILIKE $2 OR b.seal ILIKE $2 OR p.name ILIKE $2 OR p.medical_record ILIKE $2)
+        AND ($2::text IS NULL OR b.code ILIKE $2 OR b.seal ILIKE $2 OR p.name ILIKE $2 OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = p.id AND cp.cpf = nullif(regexp_replace($2, '\D', '', 'g'), '')))
       ORDER BY b.status = 'guardado' DESC, b.received_at LIMIT 300`, [q.situacao, like(q.busca), h, ctx.timezone]);
   return { pertences: rows.map((r) => ({ ...r, esquecido: r.situacao === 'guardado' && r.dias >= PRAZO_PERTENCE })), prazo_dias: PRAZO_PERTENCE };
 }

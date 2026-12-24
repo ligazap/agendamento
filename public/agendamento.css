@@ -261,3 +261,12 @@ html[data-tema="escuro"] .aa-ro { border-color: var(--line); color: var(--ink); 
 /* a coluna Ações fica fixa à direita: visível mesmo quando a tabela rola para o lado em telas menores */
 .aa-gd-t th:last-child, .aa-gd-t td:last-child { position: sticky; right: 0; z-index: 1; background: var(--card); box-shadow: -8px 0 10px -10px rgb(0 0 0 / .45); }
 .aa-gd-t td:nth-child(1) small { white-space: nowrap; }
+
+/* ------------------------------------------------------------ ADR-516: Encaixe e Jornada como botões de ícone; médico digitado */
+.aa-extra summary.aa-icobtn { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .75rem .3rem .55rem; border: 1px solid var(--line); border-radius: 999px;
+  list-style: none; background: var(--card); color: var(--ink); font-weight: 600; }
+.aa-extra summary.aa-icobtn::-webkit-details-marker { display: none; }
+.aa-extra summary.aa-icobtn .ico { width: 18px; height: 18px; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.aa-extra summary.aa-icobtn:hover, .aa-extra details[open] > summary.aa-icobtn { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card)); }
+.aa-extra details[open] > summary.aa-icobtn { margin-bottom: .5rem; }
+#nvProfTxt { width: 100%; }

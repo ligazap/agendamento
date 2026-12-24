@@ -8319,6 +8319,7 @@ async function main() {
     await secaoChavesTabagismo(q1);
     await secaoAgendaUnificada(q1);
     await secaoMarcadosNoCard(q1);
+    await secaoBuscaCpfNome(q1);
   }
 
 
@@ -18987,4 +18988,20 @@ async function secaoMarcadosNoCard(q1: (sql: string, params?: unknown[]) => Prom
   const item = r.body?.agendamentos?.find((x: any) => x.id === ap.id);
   check('a lista do dia traz o médico (profissional_id) de cada agendamento, para agrupar no card', r.status === 200 && item?.profissional_id === ap.prof
     && r.body.agendamentos.every((x: any) => 'profissional_id' in x), item);
+}
+
+/** Busca de paciente por CPF ou nome, não pelo prontuário (ADR-516). */
+async function secaoBuscaCpfNome(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Paciente por CPF ou nome em todo o sistema, não pelo prontuário (ADR-516)');
+  const [p] = await q1(`SELECT id, cpf, medical_record AS pr, name FROM patients WHERE cpf IS NOT NULL AND medical_record IS NOT NULL ORDER BY name LIMIT 1`);
+  const busca = async (t: string) => (await call('recepcao', 'GET', `/api/v1/patients?busca=${encodeURIComponent(t)}`)).body?.pacientes ?? [];
+  const [porPr, porParte, porNome, porCpf] = [await busca(p.pr), await busca(p.cpf.slice(2, 9)), await busca(p.name.split(' ')[0]), await busca(p.cpf)];
+  check('o prontuário não acha mais o paciente; parte do CPF, o nome e o CPF completo acham', !porPr.some((x: any) => x.id === p.id)
+    && porParte.some((x: any) => x.id === p.id) && porNome.some((x: any) => x.id === p.id) && porCpf.length === 1 && porCpf[0].id === p.id,
+    { porPr: porPr.length, porParte: porParte.length, porNome: porNome.length, porCpf: porCpf.length });
+  const fmt = `${p.cpf.slice(0, 3)}.${p.cpf.slice(3, 6)}.${p.cpf.slice(6, 9)}-${p.cpf.slice(9)}`;
+  const [rc, pt] = [await call('recepcao', 'GET', `/api/v1/result-consults?situacao=todas&busca=${encodeURIComponent(fmt)}`),
+    await call('recepcao', 'GET', `/api/v1/belongings/patient?situacao=todos&busca=${encodeURIComponent(p.pr)}`)];
+  check('filtros de lista aceitam o CPF (consulta de resultado) e não filtram pelo prontuário (pertences)', rc.status === 200 && pt.status === 200
+    && (pt.body?.pertences ?? []).every((x: any) => x.prontuario !== p.pr), { rc: rc.status, pt: pt.status, n: pt.body?.pertences?.length });
 }
