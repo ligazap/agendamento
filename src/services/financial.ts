@@ -1,4 +1,7 @@
 import type { Db } from '../db.js';
+
+/** R$ no formato brasileiro (R$ 1.234,50) nos avisos que a recepção lê. */
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ');
 import type { Procedure } from './catalog.js';
 
 export type FinancialStatus = 'pendente_autorizacao' | 'autorizado' | 'negado' | 'isento_coberto'
@@ -75,7 +78,7 @@ export async function evaluateCoverage(db: Db, args: {
 
   if (!rule?.covered) {
     const msg = `${p.name} não tem cobertura em ${ins.name}${plan ? ` (${plan.name})` : ''}.`;
-    if (args.acceptParticular) return particular([`${msg} Agendado como PARTICULAR (R$ ${Number(p.price_particular).toFixed(2)}).`]);
+    if (args.acceptParticular) return particular([`${msg} Agendado como PARTICULAR (${brl(Number(p.price_particular))}).`]);
     base.bloqueios.push({ codigo: 'NAO_COBERTO', mensagem: `${msg} Pode ser agendado como particular (aceita_particular=true).` });
     return base;
   }
@@ -94,7 +97,7 @@ export async function evaluateCoverage(db: Db, args: {
   } else {
     base.status_financeiro_inicial = 'isento_coberto';
   }
-  if (base.coparticipacao > 0) base.avisos.push(`Coparticipação estimada: R$ ${base.coparticipacao.toFixed(2)}.`);
+  if (base.coparticipacao > 0) base.avisos.push(`Coparticipação estimada: ${brl(base.coparticipacao)}.`);
   return base;
 }
 

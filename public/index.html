@@ -425,7 +425,7 @@
       <!-- PACIENTES -->
       <section id="tab-pacientes" class="tab" hidden>
         <form id="pacSearch" class="toolbar">
-          <input id="pacBusca" placeholder="Nome, CPF, telefone ou prontuário" style="min-width:320px">
+          <input id="pacBusca" placeholder="CPF ou nome do paciente" style="min-width:320px">
           <button type="submit">Buscar</button>
           <button type="button" id="pacNovo" class="primary" data-front>Novo paciente</button>
         </form>
@@ -445,7 +445,7 @@
         <form id="searchForm" class="card aa-filtros" autocomplete="off">
           <div class="aa-linha aa-linha-pac">
             <label class="aa-c4">Paciente
-              <input id="nvPacBusca" placeholder="CPF, nome ou telefone e Enter" autocomplete="off">
+              <input id="nvPacBusca" placeholder="CPF ou nome" title="Digite o CPF ou o nome do paciente" autocomplete="off" inputmode="search" aria-describedby="nvPacDica">
             </label>
             <div class="aa-c7 aa-campo"><span>Nome do paciente</span><div class="aa-ro" id="nvPacNome"></div></div>
             <div class="aa-c4 aa-campo"><span>Data de nascimento</span><div class="aa-ro" id="nvPacNasc"></div></div>
@@ -453,7 +453,7 @@
             <label class="aa-c5">Convênio <select name="convenio_id" id="nvConv"><option value="">(do cadastro do paciente)</option></select></label>
             <label class="aa-c4">Plano <select name="plano_id" id="nvPlano"><option value="">—</option></select></label>
           </div>
-          <div id="nvPacRes" class="aa-pacres"></div>
+          <div id="nvPacRes" class="aa-pacres" aria-live="polite"></div><span id="nvPacDica" class="sr-only">O resultado aparece ao digitar o CPF completo ou ao menos 3 letras do nome.</span>
           <div id="nvPacSel" class="aa-pacsel" hidden></div>
 
           <div class="aa-linha">
@@ -466,7 +466,7 @@
             <label class="aa-c5" id="nvEspWrap"><span class="aa-obrig" id="nvEspRot">Especialidade</span> <select name="especialidade" id="nvEsp"></select></label>
             <label class="aa-c5" id="nvProcWrap"><span id="nvProcRot">Procedimento</span> <select name="procedimento_id" id="nvProc"></select></label>
             <label class="aa-c4" id="nvProtoWrap" hidden><span class="aa-obrig">Protocolo terapêutico</span> <select name="protocolo" id="nvProto"></select></label>
-            <label class="aa-c4" id="nvProfWrap"><span id="nvProfRot">Prestador</span> <select name="profissional_id" id="nvProf"></select></label>
+            <label class="aa-c4" id="nvProfWrap"><span id="nvProfRot">Prestador</span> <input id="nvProfTxt" list="nvProfLista" autocomplete="off" placeholder="Digite o nome"><datalist id="nvProfLista"></datalist><select name="profissional_id" id="nvProf" hidden tabindex="-1" aria-hidden="true"></select></label>
             <label class="aa-c3">Período <select name="periodo" id="nvPeriodo"><option value="qualquer">Qualquer</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label>
             <div class="aa-acoes">
               <button type="button" id="nvLimpar">Limpar filtros</button>
@@ -478,7 +478,7 @@
           <div class="aa-extra">
             <label class="check"><input type="checkbox" id="nvParticular"> Aceita particular se não houver cobertura</label>
             <details>
-              <summary><b>Encaixe</b> (fora da grade, com justificativa obrigatória)</summary>
+              <summary class="aa-icobtn" title="Encaixe: fora da grade, com justificativa obrigatória"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></summary>
               <div class="row">
                 <label>Início <input type="datetime-local" id="encInicio"></label>
                 <label>Sala <select id="encSala"></select></label>
@@ -488,7 +488,7 @@
               <button type="button" id="encBtn">Registrar encaixe</button>
             </details>
             <details id="jrnBox">
-              <summary><b>Jornada multidisciplinar</b> (várias etapas: em sequência no mesmo dia ou consulta conjunta)</summary>
+              <summary class="aa-icobtn" title="Jornada multidisciplinar: várias etapas em sequência no mesmo dia ou consulta conjunta"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M18 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 15.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 6.5h8 M17 8.3l-4 7.4 M7 8.3l4 7.4"/></svg><span>Jornada multidisciplinar</span></summary>
               <label>Jornada <select id="jrnSel"></select></label>
               <p class="sub" id="jrnInfo"></p>
               <button type="button" id="jrnBtn">Buscar jornada</button> <button type="button" id="jrnAdmin" hidden>Cadastrar jornadas</button>

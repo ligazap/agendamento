@@ -114,7 +114,7 @@ export async function lista(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
     agendadas: `x.situacao = 'agendada'`, realizadas: `x.situacao = 'realizada'`, dispensadas: `x.situacao = 'dispensada'`, todas: 'true' }[q.situacao];
   const busca = q.busca ? `%${q.busca}%` : null;
   const { rows } = await db.query(
-    `SELECT * FROM (${SQL}) x WHERE ${filtro} AND ($2::text IS NULL OR x.paciente ILIKE $2 OR x.medical_record ILIKE $2)
+    `SELECT * FROM (${SQL}) x WHERE ${filtro} AND ($2::text IS NULL OR x.paciente ILIKE $2 OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = x.patient_id AND cp.cpf = nullif(regexp_replace($2, '\D', '', 'g'), '')))
       ORDER BY (x.situacao = 'atrasada') DESC, x.critical DESC, x.due_date, x.released_at LIMIT 300`, [ctx.timezone, busca]);
   const { rows: [k] } = await db.query(
     `SELECT count(*) FILTER (WHERE situacao = 'pendente')::int AS pendentes, count(*) FILTER (WHERE situacao = 'atrasada')::int AS atrasadas,

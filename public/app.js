@@ -3,6 +3,7 @@ import { initHub } from './hub.js';
 import { montarMenu, atualizarMenu, configurarBusca } from './menu.js';
 import { montarRodape } from './rodape.js';
 import { aplicarTema, iniciarTelas, fecharGaveta } from './telas.js';
+import { iniciarBuscaPaciente } from './pacbusca.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
@@ -249,6 +250,7 @@ async function boot() {
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, carregar: carregarAba, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
+    iniciarBuscaPaciente({ api });   // CPF ou nome no lugar do prontuário em todo o sistema (ADR-516)
     const prefs = iniciarPreferencias({ aplicarTema });
     const recursos = iniciarRecursos({ api, irPara });
     const suporte = iniciarSuporte({ api, toast, getMe: () => state.me });
@@ -463,11 +465,16 @@ function fillNewForm() {
     const lista = c.profissionais.filter((p) => !e || p.especialidade === e);
     const volta = manter($('#nvProf'), () => lista.map((p) => p.id));
     $('#nvProf').innerHTML = '<option value="">Todos os prestadores</option>' + lista.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+    $('#nvProfLista').innerHTML = lista.map((p) => `<option value="${esc(p.nome)}"></option>`).join('');
     volta();
+    nvProfTexto();
   };
   $('#nvTipo').onchange = () => { fillProcs(); fillProfs(); fillEncSalas(); nvTipoMudou(); };
   $('#nvEsp').onchange = () => { fillProcs(); fillProfs(); fillEncSalas(); nvAutoEsp(); };
-  $('#nvProf').onchange = () => nvAutoProf();
+  $('#nvProf').onchange = () => { nvProfTexto(); nvAutoProf(); };
+  $('#nvProfTxt').oninput = () => nvProfDoTexto(false);
+  $('#nvProfTxt').onchange = () => nvProfDoTexto(true);
+  $('#nvProfTxt').onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); nvProfDoTexto(true); } };
   $('#nvProc').onchange = () => { fillProtos(); fillEncSalas(); };
   fillProcs(); fillProfs(); fillEncSalas(); nvRotulosTipo();
   nvRefazListas = () => { fillProcs(); fillProfs(); fillEncSalas(); };
@@ -524,13 +531,15 @@ const nvEspNome = (procId) => {
   const cod = state.catalog.procedimentos.find((p) => p.id === procId)?.especialidade;
   return (state.catalog.especialidades ?? []).find((e) => e.codigo === cod)?.nome ?? '—';
 };
+/** "Quinta-feira": só a primeira letra maiúscula (o capitalize do CSS faria "Quinta-Feira"). */
+const nvSemanaCap = (d) => { const t = nvSemana(d); return t.charAt(0).toUpperCase() + t.slice(1); };
 const nvSemana = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
 
 // ------------------------------------------------------------------ agenda unificada e filtros por tipo (ADR-513)
 // Consulta: especialidade → médicos que atendem no dia escolhido; médico → agenda dele (com seletor quando há mais de uma
 // agenda no dia). Exame, cirurgia e medicação trocam os rótulos e os campos. A lista do dia (antiga aba Agenda) fica embaixo.
 const NV_TIPO = {
-  consulta: { esp: 'Especialidade', espObrig: true, proc: 'Tipo de consulta', prof: 'Médico', profVer: true,
+  consulta: { procVer: false, esp: 'Especialidade', espObrig: true, proc: 'Tipo de consulta', prof: 'Médico', profVer: true,
     dica: 'Escolha a especialidade: os médicos que atendem no dia aparecem na hora. Escolha o médico para abrir a agenda dele.' },
   exame: { esp: 'Área (opcional)', espObrig: false, proc: 'Exame', procObrig: true, prof: 'Executante (opcional)', profVer: true,
     dica: 'Escolha o exame (ou a área) e clique em Buscar: aparecem as salas e os equipamentos com vaga, com o preparo nos Avisos.' },
@@ -548,6 +557,32 @@ function nvRotulosTipo() {
   $('#nvProfRot').textContent = c.prof || 'Prestador';
   $('#nvProfWrap').hidden = !c.profVer;
   if (!c.profVer) $('#nvProf').value = '';
+  $('#nvProfTxt').placeholder = c.prof ? `Digite o nome${c.prof.includes('opcional') ? '' : ' (vazio = todos)'}` : '';
+  // consulta: sem o filtro "Tipo de consulta" (a busca traz a consulta comum do médico; o serviço aparece na agenda)
+  $('#nvProcWrap').hidden = c.procVer === false;
+  if (c.procVer === false && $('#nvProc').value) { $('#nvProc').value = ''; $('#nvProc').dispatchEvent(new Event('change')); }
+  nvProfTexto();
+}
+/** O campo de texto do médico mostra o nome do escolhido na lista (escondida) de prestadores. */
+function nvProfTexto() {
+  const o = $('#nvProf').selectedOptions[0];
+  $('#nvProfTxt').value = o?.value ? o.textContent : '';
+}
+const nvNorm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** Nome digitado → prestador: igual ao nome (sem acento e maiúscula) ou, ao sair do campo, o único que contém o texto. */
+function nvProfDoTexto(final) {
+  const t = nvNorm($('#nvProfTxt').value);
+  const ops = [...$('#nvProf').options].filter((o) => o.value);
+  let id = '';
+  if (t) {
+    const igual = ops.find((o) => nvNorm(o.textContent) === t);
+    const parte = ops.filter((o) => nvNorm(o.textContent).includes(t));
+    id = igual?.value ?? (final && parte.length === 1 ? parte[0].value : '');
+    if (final && !id) toast(parte.length ? `Mais de um nome com "${$('#nvProfTxt').value.trim()}": escolha um da lista.` : `Nenhum ${nvTipoCfg().prof.replace(/ \(opcional\)/, '').toLowerCase()} com "${$('#nvProfTxt').value.trim()}" nesta especialidade.`, true);
+    if (!id && !final) return;
+  }
+  if (final && id) $('#nvProfTxt').value = ops.find((o) => o.value === id).textContent;
+  if ($('#nvProf').value !== id) { $('#nvProf').value = id; $('#nvProf').dispatchEvent(new Event('change')); }
 }
 /** Troca de tipo: rótulos, a lista do dia no mesmo tipo e, sem busca feita, a dica do tipo. */
 function nvTipoMudou() {
@@ -736,32 +771,14 @@ function nvTabela() {
     out.innerHTML = `<div class="aa-dica aa-vazio">Nenhuma agenda com vaga em ${esc(nvMesNome())} para esses filtros. Veja a aba Avisos ou tente o próximo mês (›).</div>`;
     return;
   }
-  const cols = [['esp', 'Especialidade'], ['prest', 'Prestador'], ['serv', 'Serviço'], ['plano', 'Plano']];
-  const linhas = nv.agendas.filter((a) => cols.every(([k]) => !nv.filtros[k] || a[k] === nv.filtros[k]));
-  const th = ([k, rot]) => {
-    const vals = [...new Set(nv.agendas.map((a) => a[k]))].sort((x, y) => x.localeCompare(y));
-    return `<th><span>${rot}</span><select data-aa-f="${k}" aria-label="Filtrar ${rot.toLowerCase()}"><option value="">TODOS</option>${
-      vals.map((v) => `<option value="${esc(v)}"${nv.filtros[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></th>`;
-  };
-  out.innerHTML = `<div class="aa-res-topo"><b>${linhas.length} agenda(s) com vaga</b><span class="sub">de ${diaBR($('#nvIni').value)} a ${diaBR($('#nvFim').value)} · escolha uma linha para ver os dias e os horários</span></div>
+  const linhas = nv.agendas;
+  out.innerHTML = `<div class="aa-res-topo"><b>${linhas.length} agenda(s) com vaga</b><span class="sub">de ${diaBR($('#nvIni').value)} a ${diaBR($('#nvFim').value)} · escolha ${nvConsulta() ? 'um médico' : 'uma agenda'} abaixo para ver os horários do dia</span></div>
     <details class="aa-cards-box" id="nvCardsBox"${nv.cardsFechado ? '' : ' open'}><summary>${nvConsulta() ? 'Médicos que atendem no dia' : 'Agendas do dia por prestador'}</summary>
       <label class="aa-cards-dia">Dia <input type="date" id="nvCardsDia" value="${esc(nv.cardsDia)}" min="${today()}"></label><div id="nvCards"></div></details>
-    <div class="aa-tabela"><table><thead><tr>${cols.map(th).join('')}<th><span>Próxima vaga</span></th></tr></thead><tbody>${
-      linhas.map((a) => `<tr class="aa-ag${nv.agenda?.k === a.k ? ' is-sel' : ''}" data-aa-ag="${esc(a.k)}" tabindex="0">
-        <td>${esc(a.esp)}</td><td>${esc(a.prest)}</td><td>${esc(a.serv)}</td>
-        <td>${esc(a.plano)}${a.naoCoberto ? ' <span class="aa-alerta">não coberto</span>' : ''}</td>
-        <td>${diaBR(nvDiaDe(a.proxima))} ${hhmm(a.proxima)}</td></tr>`).join('') ||
-      '<tr><td colspan="5" class="muted">Nenhuma agenda com esses filtros.</td></tr>'}</tbody></table></div>
     <div id="nvHorarios" class="aa-horarios"></div>`;
-  out.querySelectorAll('[data-aa-f]').forEach((s) => s.onchange = () => { nv.filtros[s.dataset.aaF] = s.value; nvTabela(); });
   $('#nvCardsBox').ontoggle = () => { nv.cardsFechado = !$('#nvCardsBox').open; };
   $('#nvCardsDia').onchange = () => { nv.cardsDia = $('#nvCardsDia').value; run(nvCards)(); };
   nvCards(false);
-  out.querySelectorAll('[data-aa-ag]').forEach((tr) => {
-    const ir = run(() => nvEscolherAgenda(tr.dataset.aaAg));
-    tr.onclick = ir;
-    tr.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ir(); } };
-  });
   nvHorarios();
 }
 
@@ -904,7 +921,7 @@ function nvGradeDia(r, seletor, precisa) {
   box.innerHTML = `<section class="aa-grade-dia" aria-labelledby="nvGradeTit">
     <header class="aa-gd-cab">
       <div class="aa-gd-topo"><h3 id="nvGradeTit">${esc(ag.prest)}<span> · ${esc(ag.esp !== '—' ? ag.esp : ag.serv)}${local ? ` · ${esc(local)}` : ''}</span></h3>${p ? nvContadores((nv.agendasDia?.length ?? 0) > 1 ? c : p.totais) : ''}</div>
-      <p class="sub"><span class="aa-cap">${esc(nvSemana(nv.dia))}</span>, ${diaBR(nv.dia)} · ${esc(ag.serv)}${dur ? ` · ${dur} min` : ''} · ${esc(ag.plano)}</p>
+      <p class="sub">${esc(nvSemanaCap(nv.dia))}, ${diaBR(nv.dia)} · ${esc(ag.serv)}${dur ? ` · ${dur} min` : ''} · ${esc(ag.plano)}</p>
       ${nvLegenda()}
     </header>
     ${seletor ? `<div class="aa-gd-sel">${seletor}</div>` : ''}
@@ -957,6 +974,13 @@ function nvAgendaDoProf(id) {
   const ags = nv.agendas.filter((a) => a.profId === id);
   return ags.find((a) => a.procId === $('#nvProc').value) ?? ags.find((a) => /^(primeira )?consulta/i.test(a.serv)) ?? ags[0] ?? null;
 }
+/** Agenda da busca para o card: pelo médico ou, sem médico (sala, equipamento), pelo nome do local. */
+function nvAgendaDoCard(p) {
+  if (p.profissional?.id) return nvAgendaDoProf(p.profissional.id);
+  const nomes = new Set((p.locais ?? []).flatMap((l) => [l.sala, l.equipamento]).filter(Boolean));
+  const ags = nv.agendas.filter((a) => !a.profId && nomes.has(a.prest));
+  return ags.find((a) => a.procId === $('#nvProc').value) ?? ags[0] ?? null;
+}
 /** Cards do dia: carrega (ou só redesenha, sem `carregar`) os prestadores do dia escolhido. */
 async function nvCards(carregar = true) {
   const box = $('#nvCards');
@@ -976,11 +1000,11 @@ async function nvCards(carregar = true) {
     .filter((p) => !$('#nvProf').value || p.profissional?.id === $('#nvProf').value);
   if (!d) { box.innerHTML = ''; return; }
   box.innerHTML = lista.length ? `<div class="aa-cards-lin">${lista.map((p) => {
-    const id = p.profissional?.id, ag = id ? nvAgendaDoProf(id) : null;
+    const ag = nvAgendaDoCard(p);
     const nome = p.profissional?.nome ?? nvLocal(p);
-    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"${ag ? ` data-aa-v="${esc(id)}" tabindex="0" role="button" aria-label="Abrir a agenda de ${esc(nome)} em ${diaBR(d)}"` : ''}>
+    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"${ag ? ` data-aa-v="${esc(ag.k)}" tabindex="0" role="button" aria-label="Abrir a agenda de ${esc(nome)} em ${diaBR(d)}"` : ''}>
       <div class="aa-gd-topo"><h4><b>${esc(nome)}</b><span> · ${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</span></h4>${nvContadores(p.totais)}</div>
-      <p class="sub"><span class="aa-cap">${esc(nvSemana(d))}</span>, ${diaBR(d)}${ag ? ` · ${esc(ag.serv)}${ag.dur ? ` · ${ag.dur} min` : ''} · ${esc(ag.plano)}` : ' · sem vaga para o serviço buscado'}</p>
+      <p class="sub">${esc(nvSemanaCap(d))}, ${diaBR(d)}${ag ? ` · ${esc(ag.serv)}${ag.dur ? ` · ${ag.dur} min` : ''} · ${esc(ag.plano)}` : ' · sem vaga para o serviço buscado'}</p>
     </article>`;
   }).join('')}</div>` : `<div class="aa-dica">Nenhuma agenda em ${diaBR(d)} para esses filtros.</div>`;
   box.querySelectorAll('[data-aa-v]').forEach((b) => {
@@ -990,15 +1014,9 @@ async function nvCards(carregar = true) {
   });
 }
 
-/** Abre a agenda (prestador + serviço buscado) e o dia dos cards. */
-async function nvCardAbrir(profId) {
-  const ag = nvAgendaDoProf(profId);
-  if (!ag) throw new Error('Esse prestador não tem vaga para o serviço buscado. Mude o procedimento e busque de novo.');
-  const d = nv.cardsDia;
-  await nvEscolherAgenda(ag.k, d);
-}
-async function nvCardVer(profId) {
-  await nvCardAbrir(profId);
+/** Abre a agenda do card (prestador ou sala + serviço buscado) no dia dos cards. */
+async function nvCardVer(k) {
+  await nvEscolherAgenda(k, nv.cardsDia);
   $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 $('#searchForm').onsubmit = run(async (ev) => {
@@ -1018,7 +1036,7 @@ $('#nvInicio').onclick = () => irPara({ tab: 'inicio' });
 $('#nvLimpar').onclick = () => {
   $('#nvTipo').value = 'consulta'; $('#nvEsp').value = ''; $('#nvPeriodo').value = 'qualquer';
   $('#nvConv').value = ''; $('#nvConv').onchange();
-  nvRefazListas(); $('#nvProc').value = ''; $('#nvProf').value = '';
+  nvRefazListas(); $('#nvProc').value = ''; $('#nvProf').value = ''; $('#nvProfTxt').value = '';
   for (const id of ['nvTipo', 'nvEsp', 'nvProc', 'nvProf', 'nvPeriodo', 'nvConv', 'nvPlano']) $(`#${id}`).dispatchEvent(new Event('change', { bubbles: true }));
   nv.diaSel = ''; nv.agSel = '';
   nvSemResultado();
@@ -1313,11 +1331,14 @@ function selectPatient(p) {
 }
 
 /** Procura o paciente digitado no campo Paciente. Com um só resultado, já seleciona; senão mostra a lista para escolher. */
-async function nvPacProcurar() {
+async function nvPacProcurar(auto = false) {
   const term = $('#nvPacBusca').value.trim();
   if (term.length < 2) return 0;
+  const seq = ++nvPacSeq;
   const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(term)}`);
-  if (pacientes.length === 1) { selectPatient(pacientes[0]); return 1; }
+  if (seq !== nvPacSeq || $('#nvPacBusca').value.trim() !== term) return pacientes.length;   // já digitou outra coisa
+  // ao digitar, só o CPF completo escolhe sozinho; pelo nome, a lista espera o clique
+  if (pacientes.length === 1 && (!auto || nvCpfCompleto(term))) { selectPatient(pacientes[0]); return 1; }
   $('#nvPacRes').innerHTML = pacientes.map((p, i) => `<button type="button" class="pick" data-i="${i}">${patientCard(p)}</button>`).join('') +
     (isFront() ? `<button type="button" class="link" id="nvPacNovo">+ Cadastrar novo paciente</button>` : '') +
     (pacientes.length ? '' : '<p class="muted">Ninguém encontrado.</p>');
@@ -1430,10 +1451,21 @@ function haTabela() {
   box.querySelectorAll('[data-h-ver]').forEach((b) => b.onclick = () => doAction('ver', b.dataset.hVer));
   box.querySelectorAll('[data-h-cmp]').forEach((b) => b.onclick = run(() => cmpImprimir(b.dataset.hCmp)));
 }
+let nvPacSeq = 0, nvPacTimer = 0;
+const nvCpfCompleto = (t) => /^[\d.\-\s]+$/.test(t) && t.replace(/\D/g, '').length === 11;
 $('#nvPacBusca').onkeydown = (ev) => {
   if (ev.key !== 'Enter') return;
   ev.preventDefault();   // não envia o formulário de busca de horários
+  clearTimeout(nvPacTimer);
   run(nvPacProcurar)();
+};
+// resultado automático: CPF completo na hora; nome a partir de 3 letras, depois de uma pausa na digitação
+$('#nvPacBusca').oninput = () => {
+  clearTimeout(nvPacTimer);
+  const t = $('#nvPacBusca').value.trim();
+  const so = t.replace(/\D/g, '');
+  if (/^[\d.\-\s]+$/.test(t) ? so.length < 11 : t.replace(/[^\p{L}]/gu, '').length < 3) { if (!t) $('#nvPacRes').innerHTML = ''; return; }
+  nvPacTimer = setTimeout(() => run(() => nvPacProcurar(true))(), nvCpfCompleto(t) ? 0 : 450);
 };
 
 // ------------------------------------------------------------------ estoque / financeiro / fila / auditoria / webhooks
