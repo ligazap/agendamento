@@ -529,6 +529,19 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Resumo antes de confirmar (ADR-530):** paciente, quando, quem, onde, pagamento e preparo; depois, a mensagem pronta para o WhatsApp.
 - **Histórico com filtros (ADR-531):** período, linha do tempo e impressão em PDF.
 - **Indicadores do paciente (ADR-532):** realizados, faltas, taxa de faltas, último e próximo atendimento; aviso de quem falta muito.
+- **Encaixe na grade do médico (ADR-533):** No Novo agendamento, o botão Encaixe só fica ativo com o médico escolhido e um dia (hoje ou futuro) marcado no calendário.
+- **Unificar cadastros duplicados (ADR-534):** `POST /patients/:id/unificar` (admin), com o duplicado e o motivo (10 a 500 caracteres).
+- **Foto do paciente (ADR-535):** Foto pela câmera do computador (`getUserMedia`; `Permissions-Policy: camera=(self)`) ou por arquivo, reduzida no navegador para JPEG de até 480 px.
+- **Documentos digitalizados (ADR-536):** Aba Documentos da ficha com anexos (PDF ou imagem até 2 MB; assinatura do arquivo conferida no servidor; imagens grandes reduzidas no navegador).
+- **Pré-cadastro por link (ADR-537):** A recepção gera um link (`/portal/cadastro/<token>`, 7 dias); só o hash do token é guardado.
+- **Alertas do paciente (ADR-538):** `patient_flags` com tipos fixos (intérprete, libras, cadeira de rodas, maca, risco de queda, prioridade legal, acompanhante obrigatório, comportamento, outro com nota); um ativo por tipo.
+- **Pulseira e etiquetas (ADR-539):** Na ficha, Mais › Pulseira e etiquetas abre uma página para imprimir: pulseira (25 mm) e 6 etiquetas 90 × 30 mm com nome, nascimento, prontuário, convênio, faixa de ALERGIA e código de barras Código 39 do prontuário, desenhado em SVG no próprio navegador (sem biblioteca).
+- **Elegibilidade do convênio (ADR-540):** `GET /patients/:id/elegibilidade` confere convênio inativo, plano e carteirinha, validade vencida ou a vencer em 30 dias, carteirinha digitalizada e a cobertura do procedimento (`evaluateCoverage`); resultado elegível, atenção ou inelegível.
+- **Atalhos de teclado da recepção (ADR-541):** Alt+N novo agendamento, Alt+P pacientes, Alt+F ficha e Alt+H histórico do paciente escolhido, Alt+A agenda, Alt+E encaixe, Alt+I pré-cadastro e ? para a lista. Funcionam fora dos campos de texto e não usam Ctrl (atalhos do navegador).
+- **Linha do tempo na ficha (ADR-542):** Aba Linha do tempo: agendamentos, documentos emitidos, anexos, alertas, conferências de elegibilidade e alterações do cadastro (auditoria), do mais novo ao mais antigo (`GET /patients/:id/linha-do-tempo`), incluindo os cadastros unificados.
+- **Responsáveis na ficha (ADR-543):** Aba Responsáveis da ficha usa a API existente (`/guardians/patient`, `POST /guardians`, `/guardians/:id/revoke`): lista, novo responsável e revogação com motivo.
+- **Produtividade da recepção (ADR-544):** Tela de admin Produtividade da recepção (`GET /reception/productivity`, até 92 dias), calculada pela auditoria: agendamentos, remarcações, confirmações, check-ins, cancelamentos, cadastros e atualizações por atendente, e a média entre o horário marcado e o check-in.
+- **Cadastros incompletos (ADR-545):** Tela Cadastros incompletos (`GET /patients-incomplete?dias=`): pacientes com agendamento nos próximos 3 a 30 dias e o que falta (nome da mãe, sexo, raça/cor, endereço, CPF, carteirinha de convênio), com atalho para a ficha.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.

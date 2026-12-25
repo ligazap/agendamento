@@ -154,9 +154,11 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
       if (!passou) { tot.livres++; if (proximos.length < 4) proximos.push({ inicio: s.start_at, hora: base.hora }); }
       linhas.push({ ...base, situacao: 'livre', passado: passou });
     }
-    for (const a of meus) if (!usados.has(a.id))   // fora da grade (encaixe)
+    for (const a of meus) if (!usados.has(a.id)) {   // fora da grade (encaixe): uma vaga a mais, já ocupada (ADR-533)
+      tot.vagas++; tot.ocupadas++;
       linhas.push({ inicio: a.start_at, fim: a.end_at, hora: hm(a.start_at), sala: (sala.get(a.room_id) as any)?.name ?? null,
         situacao: situacaoDoAgendamento(a.status, a.senha), fora_da_grade: true, agendamento: agendamento(a) });
+    }
     linhas.sort((x, y) => +new Date(x.inicio) - +new Date(y.inicio));
     const agendas: { id: string; sala_id: string; sala: string | null; andar: string | null; inicio: string; fim: string; vagas: number; livres: number }[] = [];
     for (const s of g.slots) {
