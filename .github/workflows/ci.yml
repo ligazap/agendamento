@@ -15,16 +15,6 @@ jobs:
   testes:
     runs-on: ubuntu-24.04   # 26.04 (o novo ubuntu-latest) não achou o libxml2-utils no apt
     timeout-minutes: 25   # e2e, contrato e o teste de tela (Chromium)
-    services:
-      postgres:
-        # Mesma imagem oficial do Docker Hub, pelo espelho público da AWS: o pull no Docker Hub falhou no runner
-        # ("incorrect username or password" e depois "too many failed login attempts"), sem credencial nossa no workflow.
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGHOST: localhost
       PGPORT: '5432'
@@ -46,6 +36,13 @@ jobs:
           command -v xmllint && exit 0
           for i in 1 2 3; do sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils && break; sleep 10; done
           command -v xmllint
+      # O PostgreSQL 16 que já vem no runner (ubuntu-24.04), em vez de um contêiner: o pull da imagem falhava por limite
+      # de download do espelho público (Docker Hub e depois public.ecr.aws, "toomanyrequests"), mais ainda com 5 jobs juntos.
+      - name: PostgreSQL 16 do runner
+        run: |
+          sudo systemctl start postgresql.service
+          for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
+          sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'postgres'"
       - name: Papéis do banco e .env de teste
         run: |
           PGUSER=postgres PGPASSWORD=postgres psql -q -v ON_ERROR_STOP=1 -d postgres -f db/roles.sql
@@ -77,14 +74,6 @@ jobs:
           - { parte: 'contraste no escuro e tempo de abertura', so: '6,9', tema: escuro }
           - { parte: celular, so: '8', tema: '' }
           - { parte: 'diálogos pelo teclado', so: '10', tema: '' }
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGHOST: localhost
       PGPORT: '5432'
@@ -95,6 +84,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # O PostgreSQL 16 que já vem no runner (ubuntu-24.04), em vez de um contêiner: o pull da imagem falhava por limite
+      # de download do espelho público (Docker Hub e depois public.ecr.aws, "toomanyrequests"), mais ainda com 5 jobs juntos.
+      - name: PostgreSQL 16 do runner
+        run: |
+          sudo systemctl start postgresql.service
+          for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
+          sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'postgres'"
       - name: Papéis do banco e .env de teste
         run: |
           PGUSER=postgres PGPASSWORD=postgres psql -q -v ON_ERROR_STOP=1 -d postgres -f db/roles.sql
