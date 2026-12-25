@@ -214,3 +214,14 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION preregistration_fill(text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION preregistration_fill(text, jsonb) TO ligasystem_app;
+
+-- No Supabase, função nova em public ganha EXECUTE para anon/authenticated por privilégio padrão: tira
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['patient_merge(uuid, uuid)', 'preregistration_lookup(text)', 'preregistration_fill(text, jsonb)', 'patient_attachments_imutavel()'] LOOP
+    FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN EXECUTE format('REVOKE ALL ON FUNCTION %s FROM %I', f, r); END IF;
+    END LOOP;
+  END LOOP;
+END $$;
