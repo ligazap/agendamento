@@ -35,6 +35,8 @@ type Motivo = keyof typeof MOTIVOS;
 export const SITUACOES = ['aguardando', 'chamado', 'em_atendimento', 'ausente', 'cancelado'] as const;
 /** Chamadas que aparecem na TV: as das últimas 3 horas; a mais recente pisca por 30 s. */
 export const TV_HORAS = 3;
+/** Espera longa (ADR-559): minutos sem configuração. */
+export const ESPERA_PADRAO_MIN = 30;
 /** Chegada pelo portal: o código muda a cada JANELA_MIN e vale nas JANELAS últimas; dá senha de ANTES_MIN antes do horário até o fim previsto. */
 export const CHEGADA = { JANELA_MIN: 5, JANELAS: 3, ANTES_MIN: 120 } as const;
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -53,6 +55,7 @@ export const painelSchema = z.object({
   salas: z.array(uuid).max(50).default([]),
   mostrar_nome: z.boolean().default(false),
   chegada_pelo_portal: z.boolean().default(false),
+  voz: z.boolean().default(false),   // a TV fala a senha (ADR-557)
 }).strict();
 export const painelChegadaSchema = z.object({ ativo: z.boolean() }).strict();
 const MOTIVOS_RECEPCAO = ['gestante', 'lactante', 'crianca_colo', 'deficiencia', 'obesidade'] as const;
@@ -86,7 +89,7 @@ const view = (q: any) => ({
   agendamento: { id: q.appointment_id as string, protocolo: q.protocol as string, inicio: q.start_at as Date, situacao: q.ag_status as string, procedimento: q.procedimento as string },
   sala: { id: q.room_id as string, nome: q.sala as string },
   chamada: q.called_at ? { em: q.called_at as Date, primeira_em: q.first_called_at as Date, sala: q.sala_chamada as string, vezes: q.call_count as number, por: q.called_by as string } : null,
-  chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', inicio_atendimento_em: q.served_at as Date | null,
+  chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', sem_agendamento: q.walk_in as boolean, impressa: q.printed_count as number, inicio_atendimento_em: q.served_at as Date | null,
   espera_min: minutos(q.arrived_at, q.first_called_at ?? (q.status === 'aguardando' ? new Date() : q.served_at)),
   cancelamento: q.cancelled_at ? { em: q.cancelled_at, por: q.cancelled_by, motivo: q.cancel_reason } : null,
 });
@@ -155,7 +158,14 @@ export async function fila(db: Db, ctx: Ctx, q: z.infer<typeof filaSchema>) {
     `${SQL} WHERE q.day = $1 AND ($2::uuid IS NULL OR q.room_id = $2 OR q.called_room_id = $2)
       ORDER BY CASE q.status WHEN 'chamado' THEN 0 WHEN 'aguardando' THEN 1 WHEN 'em_atendimento' THEN 2 WHEN 'ausente' THEN 3 ELSE 4 END,
                q.priority DESC, a.start_at, q.arrived_at LIMIT 500`, [dia, q.sala_id ?? null]);
-  const senhas = rows.map(view);
+  // espera longa (ADR-559): limite da sala ou o padrão do hospital (30 min sem configuração)
+  const { rows: lim } = await db.query(`SELECT room_id, minutes FROM queue_wait_limits WHERE minutes IS NOT NULL`);
+  const padrao = lim.find((l: any) => !l.room_id)?.minutes ?? ESPERA_PADRAO_MIN;
+  const limiteDe = (sala: string) => lim.find((l: any) => l.room_id === sala)?.minutes ?? padrao;
+  const senhas = rows.map(view).map((x) => {
+    const limite = limiteDe(x.sala.id);
+    return { ...x, limite_espera_min: limite, espera_longa: x.situacao === 'aguardando' && (x.espera_min ?? 0) >= limite };
+  });
   const esperas = senhas.filter((s) => s.chamada).map((s) => s.espera_min!).sort((x, y) => x - y);
   return {
     dia, senhas,
@@ -164,6 +174,7 @@ export async function fila(db: Db, ctx: Ctx, q: z.infer<typeof filaSchema>) {
       chamados: senhas.filter((s) => s.situacao === 'chamado').length,
       em_atendimento: senhas.filter((s) => s.situacao === 'em_atendimento').length,
       ausentes: senhas.filter((s) => s.situacao === 'ausente').length,
+      esperas_longas: senhas.filter((s) => s.espera_longa).length, limite_padrao_min: padrao,
       espera_media_min: esperas.length ? Math.round(esperas.reduce((x, y) => x + y, 0) / esperas.length) : null,
       espera_mediana_min: esperas.length ? esperas[Math.floor((esperas.length - 1) / 2)] : null,
       espera_maxima_min: esperas.length ? esperas[esperas.length - 1] : null,
@@ -235,7 +246,7 @@ export async function doPacienteHoje(db: Db, ctx: Ctx, patientId: string) {
 
 // ---------------------------------------------------------------- painéis de TV
 const painelView = (p: any) => ({ id: p.id as string, nome: p.name as string, salas: p.room_ids as string[], mostrar_nome: p.show_name as boolean,
-  chegada_pelo_portal: p.self_checkin as boolean,
+  chegada_pelo_portal: p.self_checkin as boolean, voz: p.voice as boolean,
   criado_por: p.created_by as string, criado_em: p.created_at as Date, revogado: p.revoked_at ? { em: p.revoked_at, por: p.revoked_by } : null });
 export async function paineis(db: Db) {
   const { rows } = await db.query(`SELECT * FROM call_panels ORDER BY revoked_at NULLS FIRST, created_at DESC LIMIT 100`);
@@ -248,8 +259,8 @@ export async function criarPainel(db: Db, ctx: Ctx, b: z.infer<typeof painelSche
   }
   const token = randomBytes(24).toString('base64url');
   const { rows: [p] } = await db.query(
-    `INSERT INTO call_panels (tenant_id, name, room_ids, show_name, token_hash, created_by, self_checkin) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [ctx.tenantId, b.nome, [...new Set(b.salas)], b.mostrar_nome, sha(token), ator(ctx), b.chegada_pelo_portal]);
+    `INSERT INTO call_panels (tenant_id, name, room_ids, show_name, token_hash, created_by, self_checkin, voice) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+    [ctx.tenantId, b.nome, [...new Set(b.salas)], b.mostrar_nome, sha(token), ator(ctx), b.chegada_pelo_portal, b.voz]);
   await audit(db, ctx, { entity: 'call_panel', entityId: p.id, action: 'inclusao',
     diff: { nome: b.nome, salas: b.salas.length, mostrar_nome: b.mostrar_nome, chegada_pelo_portal: b.chegada_pelo_portal } });
   return { ...painelView(p), link: `${base}/painel/${token}` };
@@ -340,8 +351,13 @@ export async function tela(db: Db, panelId: string) {
       WHERE q.day = $1 AND q.status = 'chamado' AND q.called_at > now() - make_interval(hours => $2)
         AND (cardinality($3::uuid[]) = 0 OR q.called_room_id = ANY($3::uuid[]))
       ORDER BY q.called_at DESC LIMIT 7`, [hoje, TV_HORAS, p.room_ids]);
+  // atraso do médico (ADR-564): o que a recepção informou hoje
+  const { rows: atr } = await db.query(
+    `SELECT pf.name, d.minutes FROM professional_delays d JOIN professionals pf ON pf.id = d.professional_id
+      WHERE d.day = $1 AND d.cleared_at IS NULL ORDER BY pf.name LIMIT 6`, [hoje]);
   return {
-    hospital: p.hospital as string, painel: p.name as string, tz: p.timezone as string,
+    hospital: p.hospital as string, painel: p.name as string, tz: p.timezone as string, voz: p.voice as boolean,
+    atrasos: atr.map((a: any) => ({ profissional: a.name as string, minutos: a.minutes as number })),
     chegada: p.self_checkin && !p.revoked_at ? { codigo: codigoChegada(p.token_hash), muda_a_cada_min: CHEGADA.JANELA_MIN } : null,
     chamadas: rows.map((r: any) => ({ senha: r.code as string, sala: r.sala as string, nome: p.show_name ? nomeTv(r.name) : null,
                                       em: r.called_at as Date, vezes: r.call_count as number })),

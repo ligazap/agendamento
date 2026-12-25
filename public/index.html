@@ -198,6 +198,10 @@
           <button data-tab="carteirinhas">Carteirinhas a vencer</button>
           <button data-tab="aniversariantes">Aniversariantes</button>
           <button data-tab="qualidadecad" data-role="admin">Qualidade do cadastro</button>
+          <button data-tab="origempac" data-role="admin">Origem dos pacientes</button>
+          <button data-tab="carencias">Carências do convênio</button>
+          <button data-tab="atrasomedico">Atraso do médico</button>
+          <button data-tab="kitprimeira">Kit da primeira consulta</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -488,6 +492,7 @@
           <div class="aa-extra">
             <label class="check"><input type="checkbox" id="nvParticular"> Aceita particular se não houver cobertura</label>
             <button type="button" class="aa-icobtn" id="encAbrir" disabled title="Encaixe: escolha o médico e o dia no calendário"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></button>
+            <button type="button" class="aa-icobtn" id="nvEspontanea" disabled title="Chegada sem agendamento: escolha o médico e o dia de hoje"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4a3 3 0 1 1 0 6a3 3 0 0 1 0-6z M6 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M18 4v6 M15 7h6"/></svg><span>Chegou sem agendamento</span></button>
             <details id="jrnBox">
               <summary class="aa-icobtn" title="Jornada multidisciplinar: várias etapas em sequência no mesmo dia ou consulta conjunta"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M18 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 15.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 6.5h8 M17 8.3l-4 7.4 M7 8.3l4 7.4"/></svg><span>Jornada multidisciplinar</span></summary>
               <label>Jornada <select id="jrnSel"></select></label>
@@ -3615,6 +3620,11 @@
         <p class="muted small">O paciente faz a chegada sozinho no totem: digita o CPF (ou lê o QR do cartão) e a data de nascimento e recebe a senha do agendamento de hoje, a partir de 2 h antes do horário.</p>
         <div class="toolbar"><button type="button" class="primary" id="tjNovo">Novo totem</button></div>
         <div id="tjLista"></div>
+        <h3 class="mn-h">Pesquisa na saída</h3>
+        <p class="muted small">Com a pesquisa ligada, o totem mostra "Avalie a recepção" com 5 carinhas. É anônima.</p>
+        <div class="toolbar"><label>De <input type="date" id="tjPesqDe"></label><label>Até <input type="date" id="tjPesqAte"></label><button type="button" id="tjPesqVer">Ver resultado</button></div>
+        <div id="tjPesqResumo" class="ld-resumo"></div>
+        <div id="tjPesqLista"></div>
       </section>
       <!-- CADASTROS DUPLICADOS (ADR-549) -->
       <section id="tab-duplicados" class="tab" hidden>
@@ -3642,6 +3652,35 @@
         <div class="toolbar"><label>De <input type="date" id="qkDe"></label><label>Até <input type="date" id="qkAte"></label><button type="button" id="qkAtualizar">Atualizar</button></div>
         <div id="qkResumo" class="ld-resumo"></div>
         <div id="qkLista"></div>
+      </section>
+      <!-- ORIGEM DOS PACIENTES (ADR-562) -->
+      <section id="tab-origempac" class="tab" hidden>
+        <p class="muted small">Como os pacientes novos do período conheceram o hospital (campo "Origem" do cadastro), quantos já foram atendidos e as indicações mais frequentes.</p>
+        <div class="toolbar"><label>De <input type="date" id="orpDe"></label><label>Até <input type="date" id="orpAte"></label><button type="button" id="orpAtualizar">Atualizar</button></div>
+        <div id="orpResumo" class="ld-resumo"></div>
+        <div id="orpLista"></div>
+        <h3 class="mn-h">Indicações mais frequentes</h3>
+        <div id="orpIndicacoes"></div>
+      </section>
+      <!-- CARÊNCIAS DO CONVÊNIO (ADR-563) -->
+      <section id="tab-carencias" class="tab" hidden>
+        <p class="muted small">Dias de carência por convênio (e plano), contados da data de adesão do cadastro do paciente. Dentro da carência, o agendamento mostra um aviso e a elegibilidade aponta "inelegível"; o convênio pode liberar.</p>
+        <div class="toolbar" data-admin><button type="button" class="primary" id="crnNova">Nova carência</button></div>
+        <div id="crnLista"></div>
+      </section>
+      <!-- ATRASO DO MÉDICO (ADR-564) -->
+      <section id="tab-atrasomedico" class="tab" hidden>
+        <p class="muted small">Informe o atraso do médico hoje: aparece na TV da recepção e no portal, e a lista abaixo traz a mensagem pronta para avisar cada paciente pelo WhatsApp.</p>
+        <div class="toolbar"><button type="button" class="primary" id="atmNovo">Informar atraso</button><button type="button" id="atmAtualizar">Atualizar</button></div>
+        <div id="atmLista"></div>
+        <div id="atmPacientes"></div>
+      </section>
+      <!-- KIT DA PRIMEIRA CONSULTA (ADR-565) -->
+      <section id="tab-kitprimeira" class="tab" hidden>
+        <p class="muted small">Orientações para quem vem pela primeira vez (o que levar, chegada, estacionamento): o geral vale para todas as especialidades; o da especialidade, quando houver, substitui. Aparece no portal, no comprovante e no WhatsApp.</p>
+        <div class="toolbar" data-admin><button type="button" class="primary" id="kpcNovo">Escrever kit</button></div>
+        <div id="kpcLista"></div>
+        <div class="toolbar"><input id="kpcProto" placeholder="Protocolo do agendamento" aria-label="Protocolo do agendamento"><button type="button" id="kpcEnviar">Kit para o WhatsApp</button></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">
@@ -4991,6 +5030,10 @@
           <p class="muted small">Cada TV abre um link próprio, sem login. O link aparece uma vez só, na criação; se vazar, revogue e crie outro.</p>
           <button id="qcNovoPainel">Novo painel</button>
           <div id="qcPaineis"></div>
+          <h3 class="mn-h">Limite de espera</h3>
+          <p class="muted small">A partir destes minutos de espera, a senha aguardando fica em destaque aqui e no Início. Sem limite na sala, vale o padrão.</p>
+          <button id="qcLimites">Configurar limites</button>
+          <div id="qcLimitesInfo" class="small"></div>
         </div>
       </section>
       <section id="tab-retornos" class="tab" hidden>

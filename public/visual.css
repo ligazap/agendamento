@@ -972,3 +972,7 @@ table.atalhos td { padding: .3rem .6rem; } kbd { padding: .1rem .4rem; border: 1
 .fp-bloco { padding: 1rem; } .fp-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: .4rem 0; }
 .fp-dl dt { color: var(--muted); } .fp-dl dd { margin: 0; }
 .aa-gd-topo .aa-gd-imp { order: 9; margin-left: auto; align-self: flex-start; }
+
+/* espera longa na fila (ADR-559) */
+.ld-resumo .qc-longa { background: var(--err-bg); color: var(--err); }
+.kpc-texto { white-space: pre-wrap; max-width: 60ch; }

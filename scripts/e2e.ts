@@ -8328,6 +8328,7 @@ async function main() {
     await secaoPacienteCompleto(q1);
     await secaoPacienteLeva2(q1);
     await secaoRecepcaoLeva3(q1);
+    await secaoRecepcaoLeva4(q1);
   }
 
 
@@ -18610,7 +18611,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 9 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 10 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18633,7 +18634,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 9 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 10 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -19328,4 +19329,157 @@ async function secaoRecepcaoLeva3(q1: (sql: string, params?: unknown[]) => Promi
   check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 5 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
   const outro = await call('recVida', 'GET', `/api/v1/patients/${pac.id}/comunicacoes`);
   check('outro hospital não vê as comunicações do paciente', outro.status === 404 || (outro.status === 200 && outro.body?.comunicacoes?.length === 0), outro.body);
+}
+
+async function secaoRecepcaoLeva4(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Voz no painel, chegada espontânea, espera longa, senha impressa, estrangeiro, origem, carências, atraso do médico, kit e pesquisa no totem (ADR-557 a 566)');
+  const T = '10000000-0000-4000-8000-000000000001', ANA = '30000000-0000-4000-8000-000000000001', UNIMED = '50000000-0000-4000-8000-000000000002';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const html = async (path: string, key: keyof typeof KEYS = 'recepcao') => {
+    const r = await fetch(`${BASE}/api/v1${path}`, { headers: { authorization: `Bearer ${KEYS[key]}` } }); return { status: r.status, html: await r.text() };
+  };
+  // paciente estrangeiro (ADR-561)
+  const semDoc = await call('recepcao', 'POST', '/api/v1/patients', { nome: 'Jean Sem Documento', data_nascimento: '1980-02-02', telefone: '+5511988856101' });
+  check('sem CPF e sem documento: 400', semDoc.status === 400, semDoc.body?.erro);
+  const meio = await call('recepcao', 'POST', '/api/v1/patients', { nome: 'Jean Meio Documento', data_nascimento: '1980-02-02', telefone: '+5511988856102', documento_tipo: 'passaporte' });
+  check('estrangeiro: tipo sem o número → 400', meio.status === 400, meio.body?.erro);
+  const est = await call('recepcao', 'POST', '/api/v1/patients', { nome: 'Jean Pierre Dubois', data_nascimento: '1980-02-02', telefone: '+5511988856103',
+    documento_tipo: 'passaporte', documento_numero: 'fr 12ab345'.replace(' ', ''), nacionalidade: 'francesa', origem: 'indicacao_medica', origem_detalhe: 'Dra. Origem Teste' });
+  check('estrangeiro: cadastra sem CPF, com passaporte em maiúsculas e a nacionalidade', est.status === 201 && est.body?.documento_numero === 'FR12AB345'
+    && est.body?.documento_tipo === 'passaporte' && est.body?.nacionalidade === 'francesa' && !est.body?.cpf, est.body?.erro ?? est.body);
+  const bus = await call('recepcao', 'GET', '/api/v1/patients?busca=FR12AB345');
+  check('busca pelo número do passaporte', bus.body?.pacientes?.some((p: any) => p.id === est.body?.id), bus.body?.pacientes?.length);
+  const dupDoc = await call('recepcao', 'POST', '/api/v1/patients', { nome: 'Outro Com Mesmo Passaporte', data_nascimento: '1990-02-02', telefone: '+5511988856104',
+    documento_tipo: 'passaporte', documento_numero: 'FR12AB345' });
+  check('o mesmo documento em outro cadastro → 409', dupDoc.status === 409 && dupDoc.body?.erro?.codigo === 'DOCUMENTO_EM_USO', dupDoc.body?.erro);
+  const br = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(55701), nome: 'Brasileira Carência Souza', data_nascimento: '1977-07-07' })).body;
+  const ed = await call('recepcao', 'PATCH', `/api/v1/patients/${br.id}`, { cpf: '', origem: 'convenio', carteirinha_desde: '' });
+  const [cpfOk] = await q1(`SELECT p.cpf_hash IS NOT NULL AS tem, pd.origin FROM patients_data pd JOIN patients p ON p.id = pd.id WHERE pd.id = $1`, [br.id]);
+  check('editar com o CPF em branco não apaga o CPF; a origem grava', ed.status === 200 && cpfOk?.tem && cpfOk?.origin === 'convenio', ed.body?.erro ?? cpfOk);
+  // origem (ADR-562)
+  const orp = await call('admin', 'GET', `/api/v1/reports/patient-origin?de=${hojeSp}&ate=${hojeSp}`);
+  check('origem dos pacientes: contagem por origem e a indicação mais frequente', orp.status === 200 && orp.body?.origens?.some((o: any) => o.origem === 'indicacao_medica' && o.cadastros >= 1)
+    && orp.body?.indicacoes?.some((i: any) => i.detalhe === 'Dra. Origem Teste') && orp.body?.total >= 2, orp.body);
+  check('origem: só o admin (403)', (await call('recepcao', 'GET', `/api/v1/reports/patient-origin?de=${hojeSp}&ate=${hojeSp}`)).status === 403);
+  // carências (ADR-563)
+  check('carência: só o admin cadastra (403)', (await call('recepcao', 'POST', '/api/v1/insurer-waiting-periods', { convenio_id: UNIMED, tipo: 'consulta', dias: 30 })).status === 403);
+  const cr = await call('admin', 'POST', '/api/v1/insurer-waiting-periods', { convenio_id: UNIMED, tipo: 'consulta', dias: 30, observacao: 'Contrato 2026' });
+  const crDup = await call('admin', 'POST', '/api/v1/insurer-waiting-periods', { convenio_id: UNIMED, tipo: 'consulta', dias: 60 });
+  check('carência cadastrada; outra ativa para o mesmo convênio e tipo → 409', cr.status === 201 && cr.body?.dias === 30 && crDup.status === 409, [cr.body, crDup.body?.erro]);
+  await q1(`UPDATE patients_data SET insurer_id = $2, plan_id = '51000000-0000-4000-8000-000000000001', card_number = '5566778899', card_valid_until = current_date + 300, card_since = current_date - 10 WHERE id = $1`, [br.id, UNIMED]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const el = await call('recepcao', 'GET', `/api/v1/patients/${br.id}/elegibilidade?procedimento_id=${proc?.id}`);
+  check('elegibilidade: dentro da carência aparece como erro, com a data em que libera', el.status === 200 && el.body?.motivos?.some((m: any) => m.nivel === 'erro' && /carência de 30 dias/.test(m.texto)), el.body);
+  // chegada espontânea (ADR-558)
+  const [sala] = await q1(`SELECT room_id FROM appointments WHERE professional_id = $1 AND type = 'consulta' ORDER BY created_at LIMIT 1`, [ANA]);
+  const wiBody = { paciente_id: br.id, procedimento_id: proc?.id, profissional_id: ANA, sala_id: sala?.room_id, convenio_id: UNIMED, plano_id: '51000000-0000-4000-8000-000000000001', aceita_particular: true, motivo: 'Dor no peito desde ontem' };
+  check('chegada espontânea: o faturamento não faz (403)', (await call('faturamento', 'POST', '/api/v1/queue/walk-in', wiBody)).status === 403);
+  const wi = await call('recepcao', 'POST', '/api/v1/queue/walk-in', wiBody);
+  const fora = wi.body?.erro?.codigo === 'FORA_DO_DIA';
+  const [wq] = wi.body?.senha?.id ? await q1(`SELECT walk_in, checkin_channel, status FROM queue_tickets WHERE id = $1`, [wi.body.senha.id]) : [null];
+  const [wa] = wi.body?.agendamento?.id ? await q1(`SELECT subtype::text AS sub, encaixe_reason FROM appointments WHERE id = $1`, [wi.body.agendamento.id]) : [null];
+  check('chegada espontânea: encaixe agora e a senha num passo só, marcada como sem agendamento', fora || (wi.status === 201 && /^[NP]\d+/.test(wi.body?.senha?.senha ?? '')
+    && wq?.walk_in === true && wq?.status === 'aguardando' && wa?.sub === 'encaixe' && /Chegada sem agendamento: Dor no peito/.test(wa?.encaixe_reason ?? '')), wi.body?.erro ?? { wq, wa });
+  check('o agendamento da chegada avisa a carência do convênio', fora || wi.body?.avisos?.some((x: string) => /carência de 30 dias/.test(x)), wi.body?.avisos);
+  const wi2 = await call('recepcao', 'POST', '/api/v1/queue/walk-in', wiBody);
+  check('quem já está na fila não ganha outra senha (409)', fora || (wi2.status === 409 && wi2.body?.erro?.codigo === 'JA_TEM_SENHA'), wi2.body?.erro);
+  // senha impressa (ADR-560)
+  const tid = wi.body?.senha?.id;
+  if (tid) {
+    const p1 = await html(`/queue/tickets/${tid}/impressao`), p2 = await html(`/queue/tickets/${tid}/impressao`);
+    check('senha impressa: ticket de 80 mm com a senha e a sala; a segunda vez sai como 2ª via', p1.status === 200 && p1.html.includes(wi.body.senha.senha) && /80mm/.test(p1.html)
+      && !/ª via/.test(p1.html) && /2ª via/.test(p2.html) && !/<script/i.test(p1.html), p1.status);
+    const ai = await q1(`SELECT diff FROM audit_logs WHERE entity_id = $1 AND action = 'senha_impressa' ORDER BY created_at`, [tid]);
+    check('cada impressão auditada com a via', ai.length === 2 && ai[1].diff?.via === 2, ai);
+    check('o bot não imprime (403)', (await html(`/queue/tickets/${tid}/impressao`, 'bot')).status === 403);
+  }
+  // espera longa (ADR-559)
+  check('limite de espera: só o admin altera (403)', (await call('recepcao', 'PUT', '/api/v1/queue/wait-limits', { padrao_min: 5 })).status === 403);
+  const lm = await call('admin', 'PUT', '/api/v1/queue/wait-limits', { padrao_min: 20, salas: sala?.room_id ? [{ sala_id: sala.room_id, minutos: 5 }] : [] });
+  check('limites gravados: o padrão e o da sala', lm.status === 200 && lm.body?.padrao_min === 20 && lm.body?.salas?.length === (sala?.room_id ? 1 : 0), lm.body);
+  if (tid) {
+    await q1(`UPDATE queue_tickets SET arrived_at = now() - interval '8 minutes' WHERE id = $1`, [tid]);
+    const fl = await call('recepcao', 'GET', '/api/v1/queue');
+    const s = fl.body?.senhas?.find((x: any) => x.id === tid);
+    check('espera longa: 8 min numa sala de limite 5 fica em destaque e conta no resumo', s?.espera_longa === true && s?.limite_espera_min === 5 && fl.body?.resumo?.esperas_longas >= 1, s);
+    const md = (await call('recepcao', 'GET', '/api/v1/meu-dia')).body?.indicadores?.find((i: any) => i.id === 'espera_longa');
+    check('Início: o indicador de espera longa aponta para a fila e vira alerta', md?.aba === 'chamada' && md?.destaque >= 1 && md?.tom === 'alerta', md);
+  }
+  const lm2 = await call('admin', 'PUT', '/api/v1/queue/wait-limits', { padrao_min: 30, salas: [] });
+  check('tirar a sala da lista volta ao padrão (o app não apaga a linha)', lm2.body?.salas?.length === 0 && lm2.body?.padrao_min === 30, lm2.body);
+  // atraso do médico (ADR-564)
+  check('atraso: o faturamento não informa (403)', (await call('faturamento', 'POST', '/api/v1/professional-delays', { profissional_id: ANA, minutos: 20 })).status === 403);
+  const at1 = await call('recepcao', 'POST', '/api/v1/professional-delays', { profissional_id: ANA, minutos: 20, motivo: 'Cirurgia que atrasou' });
+  const at2 = await call('recepcao', 'POST', '/api/v1/professional-delays', { profissional_id: ANA, minutos: 40 });
+  check('atraso informado; informar de novo atualiza o mesmo registro do dia', at1.status === 201 && at2.status === 201 && at2.body?.id === at1.body?.id && at2.body?.minutos === 40, [at1.body, at2.body]);
+  const atp = await call('recepcao', 'GET', `/api/v1/professional-delays/${at1.body?.id}/patients`);
+  const meu = atp.body?.pacientes?.find((x: any) => x.id === br.id);
+  check('pacientes do dia com a mensagem do atraso e o link do WhatsApp, telefone mascarado', fora || (atp.status === 200 && /atraso de cerca de 40 minutos/.test(meu?.mensagem ?? '')
+    && /wa\.me\//.test(meu?.whatsapp ?? '') && /^\*\*\*/.test(meu?.telefone ?? '') && meu?.chegou === true), meu ?? atp.body);
+  if (meu) await call('recepcao', 'POST', `/api/v1/patients/${br.id}/mensagens`, { tipo: 'atraso', texto: meu.mensagem });
+  const atl = (await call('recepcao', 'GET', '/api/v1/professional-delays')).body?.atrasos?.find((x: any) => x.id === at1.body?.id);
+  check('a lista conta os avisados', fora || atl?.avisados === 1, atl);
+  // voz no painel e atraso na TV (ADR-557)
+  check('voz: só o admin cria o painel', (await call('recepcao', 'POST', '/api/v1/queue/panels', { nome: 'TV voz', salas: [], voz: true })).status === 403);
+  const pv = await call('admin', 'POST', '/api/v1/queue/panels', { nome: 'TV com voz', salas: [], mostrar_nome: false, voz: true });
+  const tv = await fetch(`${BASE}/painel/${String(pv.body?.link).split('/painel/')[1]}`).then(async (r) => ({ status: r.status, html: await r.text() }));
+  if (tid) await call('recepcao', 'POST', `/api/v1/queue/tickets/${tid}/call`, {});
+  const tv2 = await fetch(`${BASE}/painel/${String(pv.body?.link).split('/painel/')[1]}`).then((r) => r.text());
+  check('TV com voz: carrega /painel-voz.js (sem script inline), sem meta refresh, e mostra o atraso do médico', tv.status === 200 && pv.body?.voz === true
+    && /<script src="\/painel-voz\.js" defer><\/script>/.test(tv.html) && !/http-equiv="refresh"/.test(tv.html) && !/<script>/.test(tv.html)
+    && /id="tela"/.test(tv.html) && /Atraso:.*cerca de 40 min/.test(tv.html), tv.status);
+  check('a chamada traz o que falar: "Senha N 12, Consultório"', !tid || /data-falar="Senha [NP] \d+, /.test(tv2), tv2.match(/data-falar="[^"]*"/)?.[0]);
+  const js = await fetch(`${BASE}/painel-voz.js`);
+  check('o script da voz é servido pelo próprio sistema', js.status === 200 && /javascript/.test(js.headers.get('content-type') ?? '') && /speechSynthesis/.test(await js.text()));
+  const pvOff = await call('admin', 'POST', `/api/v1/queue/panels/${pv.body?.id}/voice`, { ativo: false });
+  const tv3 = await fetch(`${BASE}/painel/${String(pv.body?.link).split('/painel/')[1]}`).then((r) => r.text());
+  check('voz desligada: volta o meta refresh, sem script', pvOff.status === 200 && /http-equiv="refresh"/.test(tv3) && !/<script/i.test(tv3));
+  const fim = await call('recepcao', 'POST', `/api/v1/professional-delays/${at1.body?.id}/clear`);
+  check('encerrar o atraso; de novo → 404', fim.status === 200 && !!fim.body?.encerrado && (await call('recepcao', 'POST', `/api/v1/professional-delays/${at1.body?.id}/clear`)).status === 404, fim.body);
+  // kit da primeira consulta (ADR-565)
+  check('kit: só o admin escreve (403)', (await call('recepcao', 'PUT', '/api/v1/first-visit-kits', { texto: 'Traga documento com foto.' })).status === 403);
+  const kt = await call('admin', 'PUT', '/api/v1/first-visit-kits', { especialidade_id: null, texto: 'Traga documento com foto, carteirinha e exames anteriores. Chegue 30 minutos antes.' });
+  check('kit geral salvo', kt.status === 200 && kt.body?.especialidade === null && kt.body?.ativo === true, kt.body);
+  const [ref] = await q1(`SELECT r.id AS sala FROM rooms r WHERE r.tenant_id = $1 AND r.active ORDER BY r.name LIMIT 1`, [T]);
+  const [pc] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, professional_id, start_at, end_at, source, created_by)
+      VALUES ($1, next_protocol(), 'consulta', 'primeira_consulta', 'agendado', $2, $3, $4, $5, now() + interval '3 days', now() + interval '3 days 20 minutes', 'recepcao', 'e2e') RETURNING id`,
+    [T, est.body?.id, proc?.id, ref.sala, ANA]);
+  const kd = await call('recepcao', 'GET', `/api/v1/appointments/${pc.id}/kit`);
+  check('kit do agendamento: texto da primeira consulta com o link do WhatsApp', kd.status === 200 && /Traga documento com foto/.test(kd.body?.texto ?? '') && /primeira consulta/.test(kd.body?.texto ?? '')
+    && /wa\.me\//.test(kd.body?.whatsapp ?? ''), kd.body);
+  const kr = wi.body?.agendamento?.id ? await call('recepcao', 'GET', `/api/v1/appointments/${wi.body.agendamento.id}/kit`) : null;
+  check('o encaixe não é primeira consulta: sem kit (422)', !kr || kr.body?.erro?.codigo === 'NAO_E_PRIMEIRA_CONSULTA', kr?.body);
+  const cp = await html(`/appointments/${pc.id}/receipt/print`);
+  check('o comprovante da primeira consulta traz o kit fora do texto congelado', cp.status === 200 && /Sua primeira consulta/.test(cp.html) && /Chegue 30 minutos antes/.test(cp.html), cp.status);
+  // pesquisa na saída pelo totem (ADR-566)
+  const tk = await call('admin', 'POST', '/api/v1/kiosks', { nome: 'Totem da saída' });
+  const tok = String(tk.body?.url ?? '').split('/totem/')[1] ?? '';
+  const ini0 = await fetch(`${BASE}/totem/${tok}`).then((r) => r.text());
+  const av0 = await fetch(`${BASE}/totem/${tok}/avaliar`);
+  check('pesquisa desligada: sem o link e a tela de avaliação responde 404', !/Avalie a recepção/.test(ini0) && av0.status === 404);
+  check('pesquisa: só o admin liga (403)', (await call('recepcao', 'POST', `/api/v1/kiosks/${tk.body?.id}/survey`, { ativo: true })).status === 403);
+  await call('admin', 'POST', `/api/v1/kiosks/${tk.body?.id}/survey`, { ativo: true });
+  const ini = await fetch(`${BASE}/totem/${tok}`).then((r) => r.text());
+  const av = await fetch(`${BASE}/totem/${tok}/avaliar`).then(async (r) => ({ status: r.status, html: await r.text() }));
+  check('pesquisa ligada: o totem mostra "Avalie a recepção" e 5 carinhas, sem script', /Avalie a recepção/.test(ini) && av.status === 200 && (av.html.match(/name="nota"/g) ?? []).length === 5
+    && !/<script/i.test(av.html), av.status);
+  const votar = (n: string) => fetch(`${BASE}/totem/${tok}/avaliar`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `nota=${n}` })
+    .then(async (r) => ({ status: r.status, html: await r.text() }));
+  const v1 = await votar('5'), v2 = await votar('1'), v3 = await votar('9');
+  const [nv] = await q1(`SELECT count(*)::int AS n FROM kiosk_feedback WHERE kiosk_id = $1`, [tk.body?.id]);
+  check('avaliação gravada; o toque repetido em seguida não conta; nota inválida → 422', v1.status === 201 && /Obrigado/.test(v1.html) && v2.status === 200 && v3.status === 422 && nv.n === 1, [v1.status, v2.status, v3.status, nv]);
+  const rs = await call('admin', 'GET', `/api/v1/kiosk-feedback?de=${hojeSp}&ate=${hojeSp}`);
+  check('resultado da pesquisa: total, média e % de satisfeitos', rs.status === 200 && rs.body?.total >= 1 && rs.body?.distribuicao?.length === 5
+    && rs.body?.por_totem?.some((x: any) => x.totem === 'Totem da saída' && x.media === 5), rs.body);
+  check('resultado: só o admin', (await call('recepcao', 'GET', `/api/v1/kiosk-feedback?de=${hojeSp}&ate=${hojeSp}`)).status === 403);
+  // auditoria, RLS e acessos
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE tenant_id = $1 AND entity IN ('insurer_waiting_period','professional_delay','first_visit_kit','queue_wait_limit','call_panel','checkin_kiosk','queue_ticket')
+      AND action IN ('inclusao','alteracao','encerramento','voz_desligada','pesquisa_ligada','chegada_espontanea','senha_impressa')`, [T])).map((r: any) => r.action);
+  check('alterações auditadas', ['inclusao', 'alteracao', 'encerramento', 'voz_desligada', 'pesquisa_ligada', 'senha_impressa'].every((a) => aud.includes(a)) && (fora || aud.includes('chegada_espontanea')), aud);
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('queue_wait_limits','insurer_waiting_periods','professional_delays','first_visit_kits','kiosk_feedback') AND c.relkind = 'r'`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 5 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const outro = await call('recVida', 'GET', '/api/v1/insurer-waiting-periods');
+  check('outro hospital não vê as carências deste', outro.status === 200 && !outro.body?.carencias?.some((x: any) => x.id === cr.body?.id), outro.body);
 }
