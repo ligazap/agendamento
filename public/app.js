@@ -494,18 +494,19 @@ function fillNewForm() {
     const ins = c.convenios.find((i) => i.id === $('#nvConv').value);
     $('#nvPlano').innerHTML = '<option value="">—</option>' + (ins?.planos ?? []).map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   };
-  $('#encProf').innerHTML = '<option value="">(nenhum)</option>' +
-    c.profissionais.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   nvIrMes(today().slice(0, 7)).catch(() => {});
 }
 /** Depois de devolver os filtros salvos: as listas de procedimento e prestador seguem a especialidade restaurada. */
 let nvRefazListas = () => {};
 
-/** Encaixe: só as salas do tipo que o procedimento escolhido exige. */
-function fillEncSalas() {
-  const proc = state.catalog.procedimentos.find((p) => p.id === $('#nvProc').value);
-  $('#encSala').innerHTML = (state.catalog.salas ?? []).filter((s) => !proc || s.tipo === proc.tipo_sala)
-    .map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+/** Encaixe (ADR-533): só com o médico escolhido e o dia marcado no calendário (hoje ou à frente). */
+function fillEncSalas() { nvEncaixeEstado(); }
+function nvEncaixeEstado() {
+  const b = $('#encAbrir');
+  if (!b) return;
+  const ok = !!(nv.agenda?.profId && nv.dia && nv.dia >= today());
+  b.disabled = !ok;
+  b.title = ok ? `Encaixe na agenda de ${nv.agenda.prest} em ${diaBR(nv.dia)}: informe só o horário` : 'Encaixe: escolha o médico e o dia no calendário';
 }
 
 /** "2026-12-10T08:00" no fuso do hospital → instante ISO (UTC), sem depender do fuso do computador. */
@@ -852,6 +853,7 @@ async function nvEscolherDia(d) {
 
 function nvHorarios() {
   const box = $('#nvHorarios');
+  nvEncaixeEstado();
   if (!box) return;
   const ag = nv.agenda;
   if (!ag) { box.innerHTML = ''; return; }
@@ -871,6 +873,7 @@ function nvHorarios() {
   const seletor = ags.length > 1 ? `<div class="aa-agsel" role="group" aria-label="Agendas do dia"><p><b>${esc(ag.prest)} tem ${ags.length} agendas em ${diaBR(nv.dia)}.</b> ${precisa ? 'Escolha uma:' : ''}</p>${
     ags.map((a) => `<button type="button" class="aa-agsel-item${nv.agSel === a.id ? ' is-sel' : ''}" data-aa-agsel="${esc(a.id)}" aria-pressed="${nv.agSel === a.id}">
       <b>${esc(a.inicio)}–${esc(a.fim)}</b><span>${esc([a.sala, nvAndar(a.andar)].filter(Boolean).join(' · ') || 'Sala não informada')}</span><small>${a.livres} livre(s) de ${a.vagas}</small></button>`).join('')}</div>` : '';
+  nvEncaixeEstado();
   if (ag.profId) { nvGradeDia(r, seletor, precisa); return; }
   box.innerHTML = `<h3>${esc(ag.prest)} · ${esc(ag.serv)}</h3>
     <p class="sub">${esc(nvSemana(nv.dia))}, ${diaBR(nv.dia)} · ${precisa ? 'escolha a agenda' : `${visiveis.length} horário(s) livre(s)`} · ocupa ${r.duracao_minutos} min</p>
@@ -1142,18 +1145,37 @@ const book = run(async (res, slot) => {
   if (nv.agenda && nv.dia) run(nvEscolherDia)(nv.dia);   // o horário marcado sai da lista
 });
 
-$('#encBtn').onclick = run(async () => {
-  const proc = $('#nvProc').value;
-  if (!proc) throw new Error('Escolha o procedimento do encaixe no filtro Procedimento');
-  const inicio = $('#encInicio').value;
-  if (!inicio) throw new Error('Informe o início do encaixe');
+// Encaixe na grade do médico (ADR-533): o médico, o serviço e o dia vêm da agenda aberta; a recepção informa só o horário
+// e a justificativa. A sala é a da agenda do médico naquele horário. O encaixe entra na grade como uma vaga a mais.
+$('#encAbrir').onclick = run(async () => {
+  const ag = nv.agenda, d = nv.dia;
+  if (!ag?.profId || !d) throw new Error('Escolha o médico e o dia no calendário');
+  patientRef();
+  const ags = nv.agendasDia ?? [];
+  const fields = [{ name: 'hora', label: 'Horário do encaixe', type: 'time', required: true }];
+  if (ags.length > 1) fields.push({ name: 'agenda', label: 'Agenda', value: nv.agSel || ags[0].id,
+    options: ags.map((a) => [a.id, `${a.inicio}–${a.fim}${a.sala ? ` · ${a.sala}` : ''}`]) });
+  fields.push({ name: 'motivo', label: 'Justificativa', type: 'textarea', rows: 2, required: true });
+  const r = await ask(`Encaixe na agenda de ${ag.prest}`, `<p><b>${esc(nvSemana(d))}, ${esc(diaBR(d))}</b> · ${esc(ag.serv)}</p>
+    <p class="muted small">O encaixe entra na grade do médico como uma vaga a mais, no horário informado, mesmo que ele já esteja ocupado.</p>`, fields);
+  if (!r) return;
+  if (!/^\d{2}:\d{2}$/.test(r.hora)) throw new Error('Informe o horário (HH:MM)');
+  if (r.motivo.length < 5) throw new Error('Escreva a justificativa do encaixe');
+  const inicio = localToIso(`${d}T${r.hora}`, state.tz);
+  if (Date.parse(inicio) < Date.now() - 5 * 60000) throw new Error('O horário do encaixe já passou');
+  // a sala: a agenda escolhida, a que cobre o horário ou a única do dia; sem agenda no dia, a sala do primeiro horário da busca
+  const naHora = (a) => a.inicio <= r.hora && (!a.fim || r.hora < a.fim);
+  const agenda = ags.find((a) => a.id === r.agenda) ?? ags.find(naHora) ?? ags[0];
+  const sala = agenda?.sala_id ?? nv.diaSlots[0]?.local?.sala_id;
+  if (!sala) throw new Error(`${ag.prest} não tem agenda em ${diaBR(d)}: o encaixe entra na grade de um dia com agenda`);
   const out = await api('POST', '/appointments', {
-    procedimento_id: proc, inicio: localToIso(inicio, state.tz), sala_id: $('#encSala').value,
-    profissional_id: $('#encProf').value || undefined,
+    procedimento_id: ag.procId, inicio, sala_id: sala, profissional_id: ag.profId,
     protocolo: $('#nvTipo').value === 'medicacao' ? ($('#nvProto').value || undefined) : undefined,
-    subtipo: 'encaixe', encaixe_motivo: $('#encMotivo').value, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
+    subtipo: 'encaixe', encaixe_motivo: r.motivo, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
   }, { 'idempotency-key': crypto.randomUUID() });
-  toast(`Encaixe registrado: ${out.protocolo}`); showAppointment(out);
+  toast(`Encaixe registrado às ${r.hora}: ${out.protocolo}`);
+  await nvEscolherDia(d);   // a vaga do encaixe aparece na grade
+  showAppointment(out);
 });
 
 // ------------------------------------------------------------------ jornada multidisciplinar (ADR-060)

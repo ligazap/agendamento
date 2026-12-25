@@ -57,7 +57,8 @@ const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento
   ${EXTRAS.map(([k, c]) => `pd.${c} AS ${k}`).join(', ')},
   -- o que falta para o cadastro ficar completo (ADR-525): a recepção completa na chegada
   array_remove(ARRAY[CASE WHEN pd.mother_name IS NULL THEN 'nome da mãe' END, CASE WHEN pd.sex IS NULL THEN 'sexo' END,
-    CASE WHEN pd.race_color IS NULL THEN 'raça/cor' END, CASE WHEN pd.address_zip IS NULL OR pd.address_number IS NULL THEN 'endereço' END], NULL) AS cadastro_pendente`;
+    CASE WHEN pd.race_color IS NULL THEN 'raça/cor' END, CASE WHEN pd.address_zip IS NULL OR pd.address_number IS NULL THEN 'endereço' END], NULL) AS cadastro_pendente,
+  pd.merged_into AS unificado_em`;
 // nome social e acomodação ficam em patients_data, fora da view cifrada (migration 200)
 const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 
@@ -77,7 +78,8 @@ export async function searchPatients(db: Db, term: string) {
     where = soCpf ? 'p.cpf LIKE $1' : 'p.name ILIKE $1';
     arg = soCpf ? `%${digits}%` : `%${t.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
   }
-  return (await db.query(`SELECT ${COLS} ${FROM} WHERE ${where} ORDER BY p.name LIMIT 30`, [arg])).rows;
+  // o cadastro unificado em outro (ADR-534) sai da busca
+  return (await db.query(`SELECT ${COLS} ${FROM} WHERE (${where}) AND pd.merged_into IS NULL ORDER BY p.name LIMIT 30`, [arg])).rows;
 }
 
 export async function getPatient(db: Db, id: string) {
@@ -163,7 +165,7 @@ export async function updatePatient(db: Db, ctx: Ctx, id: string, b: UpdateInput
 
   const after = await getPatient(db, id);
   const diff = Object.fromEntries(Object.keys(after)
-    .filter((k) => k !== 'cadastro_pendente' && after[k] !== before[k])
+    .filter((k) => k !== 'cadastro_pendente' && k !== 'unificado_em' && after[k] !== before[k])
     // CPF e telefone ficam cifrados no banco: a auditoria guarda só a forma mascarada
     .map((k) => [k, k === 'cpf' ? { de: maskCpf(before[k]), para: maskCpf(after[k]) }
                   : ['telefone', 'telefone2', 'telefone_emergencia'].includes(k) ? { de: maskPhone(before[k]), para: maskPhone(after[k]) } : { de: before[k], para: after[k] }]));
@@ -193,7 +195,7 @@ export async function possiveisDuplicados(db: Db, q: z.infer<typeof duplicadosSc
   const tel = q.telefone ? normalizePhone(q.telefone) : '';
   const { rows } = await db.query(
     `SELECT ${COLS} ${FROM}
-      WHERE ($1::date IS NOT NULL AND p.birth_date = $1::date) OR ($2 <> '' AND p.phone_hash = private.pii_hash($2))
+      WHERE (($1::date IS NOT NULL AND p.birth_date = $1::date) OR ($2 <> '' AND p.phone_hash = private.pii_hash($2))) AND pd.merged_into IS NULL
       -- mesmo primeiro nome primeiro: numa data comum (01/01) há centenas de pacientes
       ORDER BY translate(lower(p.name), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') LIKE $3 || ' %' DESC, p.name LIMIT 200`,
     [q.data_nascimento ?? null, /^\+\d{10,15}$/.test(tel) ? tel : '', normNome(q.nome)[0] ?? '']);

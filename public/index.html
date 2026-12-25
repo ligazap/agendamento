@@ -479,16 +479,7 @@
 
           <div class="aa-extra">
             <label class="check"><input type="checkbox" id="nvParticular"> Aceita particular se não houver cobertura</label>
-            <details>
-              <summary class="aa-icobtn" title="Encaixe: fora da grade, com justificativa obrigatória"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></summary>
-              <div class="row">
-                <label>Início <input type="datetime-local" id="encInicio"></label>
-                <label>Sala <select id="encSala"></select></label>
-              </div>
-              <label>Profissional <select id="encProf"><option value="">(nenhum)</option></select></label>
-              <label>Justificativa <input id="encMotivo" placeholder="Ex.: neutropenia febril, reavaliação urgente"></label>
-              <button type="button" id="encBtn">Registrar encaixe</button>
-            </details>
+            <button type="button" class="aa-icobtn" id="encAbrir" disabled title="Encaixe: escolha o médico e o dia no calendário"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></button>
             <details id="jrnBox">
               <summary class="aa-icobtn" title="Jornada multidisciplinar: várias etapas em sequência no mesmo dia ou consulta conjunta"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M18 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 15.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 6.5h8 M17 8.3l-4 7.4 M7 8.3l4 7.4"/></svg><span>Jornada multidisciplinar</span></summary>
               <label>Jornada <select id="jrnSel"></select></label>
