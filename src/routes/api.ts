@@ -405,6 +405,8 @@ import * as rx from '../services/recepcaoExtra.js';
 import * as rf from '../services/recepcaoFila.js';
 import * as carc from '../services/carencias.js';
 import * as rm from '../services/recepcaoMais.js';
+import * as rt from '../services/recepcaoTurno.js';
+import * as fav from '../services/filaAvisos.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -894,6 +896,55 @@ api.get('/reports/length-of-stay', allow('admin'), h(async (req, res) => {   // 
 api.get('/reports/wait-by-hour', allow('admin'), h(async (req, res) => {   // ADR-577
   const q = rm.esperaHoraSchema.parse(req.query);
   res.json(await tx(req, (db) => rm.esperaPorHora(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- recepção, leva ADR-578 a 585
+api.post('/queue/tickets/:id/transfer', allow('recepcao', 'admin'), h(async (req, res) => {   // ADR-579
+  const id = uuidParam(req); const b = ch.transferirSchema.parse(req.body);
+  res.json(await tx(req, (db) => ch.transferir(db, req.ctx, id, b)));
+}));
+api.get('/panel-notices', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rt.avisosTv(db, req.ctx))); }));   // ADR-580
+api.post('/panel-notices', allow('admin'), h(async (req, res) => {
+  const b = rt.avisoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rt.criarAvisoTv(db, req.ctx, b)));
+}));
+api.post('/panel-notices/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rt.desativarAvisoTv(db, req.ctx, id)));
+}));
+api.get('/queue/turn-notice', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => fav.configAvisoVez(db))); }));   // ADR-581
+api.put('/queue/turn-notice', allow('admin'), h(async (req, res) => {
+  const b = fav.avisoVezSchema.parse(req.body);
+  res.json(await tx(req, (db) => fav.definirAvisoVez(db, req.ctx, b)));
+}));
+api.get('/reception-handovers', allow(...STAFF_FRENTE), h(async (req, res) => { res.json(await tx(req, (db) => rt.passagens(db))); }));   // ADR-582
+api.post('/reception-handovers', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const b = rt.passagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rt.passarTurno(db, req.ctx, b)));
+}));
+api.post('/reception-handovers/:id/ack', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const b = rt.cienciaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rt.darCiencia(db, req.ctx, id, b)));
+}));
+api.get('/appointments-pending-issues', allow(...STAFF), h(async (req, res) => {   // ADR-583
+  const q = rt.pendenciasSchema.parse(req.query);
+  res.json(await tx(req, (db) => rt.pendenciasDoDia(db, req.ctx, q)));
+}));
+api.get('/reports/no-show-by-hour', allow('admin'), h(async (req, res) => {   // ADR-584
+  const q = rt.faltasHoraSchema.parse(req.query);
+  res.json(await tx(req, (db) => rt.faltasPorHora(db, req.ctx, q)));
+}));
+api.get('/courtesy-requests', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {   // ADR-585
+  const q = rt.cortesiasSchema.parse(req.query);
+  res.json(await tx(req, (db) => rt.cortesias(db, q)));
+}));
+api.post('/courtesy-requests', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const b = rt.cortesiaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rt.pedirCortesia(db, req.ctx, b)));
+}));
+api.post('/courtesy-requests/:id/decide', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = rt.decisaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rt.decidirCortesia(db, req.ctx, id, b)));
 }));
 const base = (req: any) => process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
 api.post('/patients/:id/unificar', allow('admin'), h(async (req, res) => {

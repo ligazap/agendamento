@@ -319,6 +319,7 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `appointment.companion_reminder` | véspera de procedimento que exige acompanhante (ADR-212): `id`, `protocolo`, `inicio`, `inicio_local`, `procedimento`, `paciente`, `acompanhante` (idade_minima, motivo, informado, nome), `mensagem_whatsapp` e `acao_sugerida` |
 | `appointment.prep_check` | véspera de exame com preparo que pede confirmação (ADR-214): `id`, `protocolo`, `inicio`, `inicio_local`, `procedimento`, `preparo`, `paciente`, `mensagem_whatsapp`, `respostas` (1 confirmado, 2 nao_fez, 3 duvida) e `acao_sugerida` |
 | `lab.critical_followup` | valor crítico comunicado abre consulta de seguimento (ADR-216): `pendencia_id`, `prazo`, `procedimento`, `paciente`, `mensagem_whatsapp` (neutra, sem exame nem valor) e `acao_sugerida` |
+| `queue.turn_near` | aviso de vez na fila (ADR-581): `senha` (`id`, `codigo`, `sala`, `a_frente`), `paciente` (nome, telefone) e `mensagem_whatsapp` (senha e sala, sem procedimento). Urgente: não espera a janela de envio |
 
 Janela de envio (ADR-185): fora da janela do hospital, os eventos adiáveis (lembretes, convites, cobranças, orçamentos) chegam só na abertura; cancelamento, remarcação e atrasos chegam na hora.
 

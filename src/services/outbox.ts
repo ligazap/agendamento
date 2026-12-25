@@ -10,7 +10,7 @@ export type EventType =
   | 'quote.sent' | 'follow_up.due' | 'screening.invitation' | 'appointment.delayed' | 'group_session.notice'
   | 'fit_in_request.declined' | 'patient.deceased' | 'walk_in.booked'
   | 'appointment.aftercare' | 'patient.reactivation' | 'task_force.invitation'
-  | 'appointment.authorization_requested';
+  | 'appointment.authorization_requested' | 'queue.turn_near';
 
 /**
  * Transactional outbox: o evento é gravado na MESMA transação da mudança de estado.

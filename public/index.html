@@ -210,6 +210,11 @@
           <button data-tab="guiches">Guichês</button>
           <button data-tab="permanencia" data-role="admin">Tempo de permanência</button>
           <button data-tab="esperahora" data-role="admin">Espera por horário</button>
+          <button data-tab="passagemturno">Passagem de turno</button>
+          <button data-tab="pendamanha">Pendências de amanhã</button>
+          <button data-tab="cortesias">Cortesias</button>
+          <button data-tab="avisosfila">Avisos da fila e da TV</button>
+          <button data-tab="faltashora" data-role="admin">Faltas por dia e hora</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3754,6 +3759,41 @@
         <div class="toolbar"><label>De <input type="date" id="ephDe"></label><label>Até <input type="date" id="ephAte"></label><button type="button" id="ephAtualizar">Atualizar</button></div>
         <div id="ephPior"></div>
         <div id="ephMapa"></div>
+      </section>
+      <!-- PASSAGEM DE TURNO (ADR-582) -->
+      <section id="tab-passagemturno" class="tab" hidden>
+        <p class="muted small">Ao sair, deixe os recados do turno; o sistema guarda a foto da fila naquele momento (senhas, ligações a retornar, pacientes que não chegaram, cortesias pendentes). Quem assume dá ciência.</p>
+        <div class="toolbar"><button type="button" class="primary" id="ptnPassar">Passar o turno</button><button type="button" id="ptnAtualizar">Atualizar</button></div>
+        <div id="ptnPendente"></div>
+        <div id="ptnLista"></div>
+      </section>
+      <!-- PENDÊNCIAS DE AMANHÃ (ADR-583) -->
+      <section id="tab-pendamanha" class="tab" hidden>
+        <p class="muted small">Agendamentos do dia com o que pode travar a chegada: não confirmado, cadastro incompleto, carteirinha vencida, guia pendente ou negada, documento obrigatório não entregue, débito e falta de WhatsApp. Resolva na véspera.</p>
+        <div class="toolbar"><label>Dia <input type="date" id="pamDia"></label><button type="button" id="pamAtualizar">Atualizar</button></div>
+        <div id="pamResumo" class="ld-resumo"></div>
+        <div id="pamLista"></div>
+      </section>
+      <!-- CORTESIAS (ADR-585) -->
+      <section id="tab-cortesias" class="tab" hidden>
+        <p class="muted small">Isenção da cobrança de um atendimento particular em aberto: a recepção pede com o motivo e o administrador (outra pessoa) aprova ou nega. Aprovada, a conta fica zerada, com o motivo no desconto.</p>
+        <div class="toolbar"><input id="ctsProto" placeholder="Protocolo do agendamento" aria-label="Protocolo do agendamento"><button type="button" class="primary" id="ctsPedir">Pedir cortesia</button>
+          <select id="ctsSituacao" aria-label="Situação"><option value="pendente">Pendentes</option><option value="todas">Todas</option></select><button type="button" id="ctsAtualizar">Atualizar</button></div>
+        <div id="ctsLista"></div>
+      </section>
+      <!-- AVISOS DA FILA E DA TV (ADR-580, ADR-581) -->
+      <section id="tab-avisosfila" class="tab" hidden>
+        <p class="muted small">Letreiro com avisos do hospital nas TVs da recepção (vacinação, horário de visita) e o aviso de vez pelo WhatsApp: quando faltam poucas senhas na sala, o paciente recebe uma mensagem (só a senha e a sala).</p>
+        <div class="toolbar" data-admin><button type="button" class="primary" id="aflNovo">Novo aviso na TV</button><button type="button" id="aflVez">Aviso de vez pelo WhatsApp</button></div>
+        <div id="aflVezInfo"></div>
+        <div id="aflLista"></div>
+      </section>
+      <!-- FALTAS POR DIA E HORA (ADR-584) -->
+      <section id="tab-faltashora" class="tab" hidden>
+        <p class="muted small">Taxa de falta (faltou ÷ realizados e faltas) por dia da semana e hora marcada. As células mais escuras mostram onde confirmar mais ou sobreagendar.</p>
+        <div class="toolbar"><label>De <input type="date" id="fhrDe"></label><label>Até <input type="date" id="fhrAte"></label><button type="button" id="fhrAtualizar">Atualizar</button></div>
+        <div id="fhrResumo"></div>
+        <div id="fhrMapa"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">

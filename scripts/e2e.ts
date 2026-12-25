@@ -8330,6 +8330,7 @@ async function main() {
     await secaoRecepcaoLeva3(q1);
     await secaoRecepcaoLeva4(q1);
     await secaoRecepcaoLeva5(q1);
+    await secaoRecepcaoLeva6(q1);
   }
 
 
@@ -19655,4 +19656,143 @@ async function secaoRecepcaoLeva5(q1: (sql: string, params?: unknown[]) => Promi
   const outroL = await call('recVida', 'GET', '/api/v1/reception-calls?retornar=sim'), outroM = await call('recVida', 'GET', '/api/v1/message-templates');
   check('outro hospital não vê as ligações nem os modelos deste', outroL.status === 200 && !outroL.body?.ligacoes?.some((x: any) => x.id === lg.body?.id)
     && !outroM.body?.modelos?.some((x: any) => x.id === md.body?.id), [outroL.status, outroM.status]);
+}
+
+async function secaoRecepcaoLeva6(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Trocar sala, avisos na TV, aviso de vez, posição na senha, passagem de turno, pendências de amanhã, faltas por hora e cortesia (ADR-578 a 585)');
+  const T = '10000000-0000-4000-8000-000000000001', UNIMED = '50000000-0000-4000-8000-000000000002';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const amanha = new Date(Date.parse(`${hojeSp}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [s1] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Leva 6A', 'consultorio') RETURNING id, name`, [T]);
+  const [s2] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Leva 6B', 'consultorio') RETURNING id, name`, [T]);
+  const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+  const ag = async (pid: string, sala: string, inicio: string, status = 'agendado') => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${inicio}, ${inicio} + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
+    [T, status, pid, proc.id, sala]))[0] as { id: string; protocol: string };
+  const senha = async (protocolo: string) => (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo })).body as any;
+
+  // aviso de vez (ADR-581) e trocar sala (ADR-579)
+  check('aviso de vez: só o admin configura; 0 senhas → 400', (await call('recepcao', 'PUT', '/api/v1/queue/turn-notice', { ativo: true })).status === 403
+    && (await call('admin', 'PUT', '/api/v1/queue/turn-notice', { ativo: true, senhas_antes: 0 })).status === 400);
+  const av = await call('admin', 'PUT', '/api/v1/queue/turn-notice', { ativo: true, senhas_antes: 2 });
+  check('aviso de vez ligado com 2 senhas', av.status === 200 && av.body?.ativo && av.body?.senhas_antes === 2, av.body);
+  const ps = [await pac(58001, 'Alice Vez Primeira'), await pac(58002, 'Bruno Vez Segundo'), await pac(58003, 'Carla Vez Terceira'), await pac(58004, 'Davi Vez Quarto')];
+  const ts: any[] = [];
+  for (const [i, p] of ps.entries()) ts.push(await senha((await ag(p.id, s1.id, `now() + interval '${20 + i * 15} minutes'`)).protocol));
+  check('quatro senhas na sala A', ts.every((t) => t?.situacao === 'aguardando'), ts.map((t) => t?.erro ?? t?.senha));
+  const nx = await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: s1.id });
+  const ntf = await q1(`SELECT id, turn_notified_at IS NOT NULL AS ok FROM queue_tickets WHERE id = ANY($1::uuid[])`, [ts.map((t) => t.id)]);
+  const avisado = (id: string) => ntf.find((x: any) => x.id === id)?.ok;
+  check('a fila andou: avisa quem ficou a menos de 2 senhas (o 2º e o 3º), não o 4º', nx.body?.id === ts[0].id && avisado(ts[1].id) && avisado(ts[2].id) && !avisado(ts[3].id), ntf);
+  const ev = await q1(`SELECT payload FROM webhook_outbox WHERE event_type = 'queue.turn_near' AND payload->'senha'->>'id' = $1`, [ts[1].id]);
+  check('evento queue.turn_near com a mensagem (senha e sala, sem procedimento)', ev.length === 1 && /Bruno! Sua senha [NP]\d+ está perto: você é o próximo \(Consultório Leva 6A\)/.test(ev[0].payload?.mensagem_whatsapp ?? '')
+    && !/ONC|consulta oncol/i.test(ev[0].payload?.mensagem_whatsapp ?? ''), ev[0]?.payload);
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[0].id}/start`, {});
+  await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: s1.id });
+  check('o aviso sai uma vez por senha', (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = 'queue.turn_near' AND payload->'senha'->>'id' = $1`, [ts[1].id]))[0].n === 1);
+  // trocar sala
+  check('trocar sala: faturamento → 403; mesma sala → 422; sem motivo → 400', (await call('faturamento', 'POST', `/api/v1/queue/tickets/${ts[3].id}/transfer`, { sala_id: s2.id, motivo: 'Médico mudou' })).status === 403
+    && (await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[3].id}/transfer`, { sala_id: s1.id, motivo: 'Médico mudou' })).body?.erro?.codigo === 'MESMA_SALA'
+    && (await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[3].id}/transfer`, { sala_id: s2.id })).status === 400);
+  const tr = await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[3].id}/transfer`, { sala_id: s2.id, motivo: 'Médico mudou de consultório' });
+  const [trDb] = await q1(`SELECT q.room_id, q.code, a.room_id AS ag_sala FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id WHERE q.id = $1`, [ts[3].id]);
+  check('transferida: mesma senha na sala B; o agendamento não muda; sozinha na sala, recebe o aviso de vez', tr.status === 200 && tr.body?.sala?.id === s2.id && tr.body?.senha === ts[3].senha
+    && tr.body?.transferencias === 1 && trDb?.ag_sala === s1.id && !!tr.body?.aviso_de_vez_em, tr.body);
+  const chamada2 = await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: s1.id });
+  check('chamada não pode ser transferida (409)', (await call('recepcao', 'POST', `/api/v1/queue/tickets/${chamada2.body?.id}/transfer`, { sala_id: s2.id, motivo: 'Teste de transferência' })).status === 409);
+  await call('admin', 'PUT', '/api/v1/queue/turn-notice', { ativo: false, senhas_antes: 2 });
+
+  // posição na senha impressa (ADR-578)
+  await call('admin', 'POST', '/api/v1/virtual-queue/settings', { mostrar_previsao: true, minutos_padrao: 10 });
+  const p5 = await pac(58005, 'Elisa Posicao Lima');
+  const t5 = await senha((await ag(p5.id, s2.id, `now() + interval '90 minutes'`)).protocol);
+  const imp = await fetch(`${BASE}/api/v1/queue/tickets/${t5.id}/impressao`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }).then((r) => r.text());
+  check('senha impressa com quantos estão antes e a espera estimada', /1 pessoa antes de você/.test(imp) && /espera estimada: cerca de \d+ min/.test(imp), imp.match(/antes de você[^<]*/)?.[0]);
+
+  // avisos na TV (ADR-580)
+  check('aviso na TV: recepção → 403; fim antes do início → 400', (await call('recepcao', 'POST', '/api/v1/panel-notices', { texto: 'Aviso', de: hojeSp, ate: hojeSp })).status === 403
+    && (await call('admin', 'POST', '/api/v1/panel-notices', { texto: 'Campanha de vacinação', de: amanha, ate: hojeSp })).status === 400);
+  const an = await call('admin', 'POST', '/api/v1/panel-notices', { texto: 'Campanha de vacinação contra a gripe no 2º andar', de: hojeSp, ate: amanha });
+  const af = await call('admin', 'POST', '/api/v1/panel-notices', { texto: 'Aviso que só começa amanhã', de: amanha, ate: amanha });
+  const pv = await call('admin', 'POST', '/api/v1/queue/panels', { nome: 'TV dos avisos', salas: [], mostrar_nome: false });
+  const tvUrl = `${BASE}/painel/${String(pv.body?.link).split('/painel/')[1]}`;
+  const tv = await fetch(tvUrl).then((r) => r.text());
+  check('a TV mostra o aviso de hoje no faixa de avisos (e não o de amanhã)', an.status === 201 && an.body?.no_ar && af.body?.no_ar === false && /class="avisos"[^>]*><span>Campanha de vacinação/.test(tv)
+    && !tv.includes('só começa amanhã') && !/<script/i.test(tv), an.body);
+  await call('admin', 'POST', `/api/v1/panel-notices/${an.body?.id}/deactivate`, {});
+  check('desativado, sai da TV', !(await fetch(tvUrl).then((r) => r.text())).includes('Campanha de vacinação'));
+
+  // passagem de turno (ADR-582)
+  check('passagem: farmácia → 403; recados curtos → 400', (await call('farmacia', 'POST', '/api/v1/reception-handovers', { recados: 'Tudo certo por aqui' })).status === 403
+    && (await call('recepcao', 'POST', '/api/v1/reception-handovers', { recados: 'ok' })).status === 400);
+  const pt = await call('recepcao', 'POST', '/api/v1/reception-handovers', { recados: 'Ligar para a Dona Maria às 16h sobre a guia.' });
+  check('turno passado com a foto da fila', pt.status === 201 && typeof pt.body?.foto?.aguardando === 'number' && 'ligacoes_a_retornar' in (pt.body?.foto ?? {}) && pt.body?.ciencia === null, pt.body);
+  const lst = await call('admin', 'GET', '/api/v1/reception-handovers');
+  check('a passagem aparece como pendente', lst.body?.pendente?.id === pt.body?.id);
+  const auto = await call('recepcao', 'POST', `/api/v1/reception-handovers/${pt.body?.id}/ack`, {});
+  const ci = await call('admin', 'POST', `/api/v1/reception-handovers/${pt.body?.id}/ack`, { observacao: 'Assumi às 19h' });
+  const ci2 = await call('admin', 'POST', `/api/v1/reception-handovers/${pt.body?.id}/ack`, {});
+  check('quem passou não dá ciência (422); outra pessoa dá; de novo → 409', auto.body?.erro?.codigo === 'MESMA_PESSOA' && ci.status === 200 && /admin/.test(ci.body?.ciencia?.por ?? '')
+    && ci2.status === 409, [auto.body?.erro, ci.body, ci2.body?.erro]);
+
+  // pendências de amanhã (ADR-583)
+  const p6 = await pac(58006, 'Fabio Pendente Rocha');
+  const a6 = await ag(p6.id, s1.id, `($6::date + time '10:00') AT TIME ZONE 'America/Sao_Paulo'`.replace('$6', `'${amanha}'`));
+  const pend = await call('recepcao', 'GET', '/api/v1/appointments-pending-issues');
+  const x6 = pend.body?.itens?.find((x: any) => x.agendamento.id === a6.id);
+  check('pendências de amanhã (padrão): não confirmado e cadastro incompleto', pend.status === 200 && pend.body?.dia === amanha && x6?.pendencias?.some((p: any) => p.codigo === 'nao_confirmado')
+    && x6.pendencias.some((p: any) => p.codigo === 'cadastro_incompleto'), x6 ?? pend.body);
+  check('pendências: o bot não vê (403)', (await call('bot', 'GET', '/api/v1/appointments-pending-issues')).status === 403);
+
+  // faltas por dia e hora (ADR-584)
+  const p7 = await pac(58007, 'Gabi Faltas Hora');
+  await ag(p7.id, s1.id, `now() - interval '3 days'`, 'faltou');
+  await ag(p7.id, s1.id, `now() - interval '10 days'`, 'realizado');
+  const fh = await call('admin', 'GET', `/api/v1/reports/no-show-by-hour?de=${new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)}&ate=${amanha}`);
+  check('faltas por dia e hora: total, faltas, taxa e o mapa; o fim não passa de hoje', fh.status === 200 && fh.body?.faltas >= 1 && fh.body?.total >= 2 && fh.body?.ate === hojeSp
+    && fh.body?.dias?.length >= 1 && fh.body.dias[0].celulas.length === fh.body.horas.length, fh.body);
+  check('faltas por hora: só o admin', (await call('recepcao', 'GET', `/api/v1/reports/no-show-by-hour?de=${hojeSp}&ate=${hojeSp}`)).status === 403);
+
+  // cortesia (ADR-585)
+  const p8 = await pac(58008, 'Helena Cortesia Duarte');
+  const conta = async (status: string, valor: number, ins: string | null = null) => {
+    const a = await ag(p8.id, s1.id, `now() - interval '2 days'`, 'realizado');
+    const [f] = await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status, amount_expected) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [T, a.id, p8.id, ins, status, valor]);
+    return { ...a, fin: f.id as string };
+  };
+  const c1 = await conta('particular_pendente', 300), c2 = await conta('autorizado', 200, UNIMED), c3 = await conta('particular_pendente', 150);
+  check('cortesia: conta de convênio → 422; motivo curto → 400', (await call('recepcao', 'POST', '/api/v1/courtesy-requests', { agendamento_id: c2.id, motivo: 'Paciente em situação difícil' })).body?.erro?.codigo === 'NAO_PARTICULAR_PENDENTE'
+    && (await call('recepcao', 'POST', '/api/v1/courtesy-requests', { agendamento_id: c1.id, motivo: 'curto' })).status === 400);
+  const pc = await call('recepcao', 'POST', '/api/v1/courtesy-requests', { agendamento_id: c1.id, motivo: 'Paciente em tratamento social acompanhado pelo serviço social' });
+  const pcDup = await call('recepcao', 'POST', '/api/v1/courtesy-requests', { agendamento_id: c1.id, motivo: 'Outro pedido para a mesma conta' });
+  check('pedido criado com o valor; outro pendente para a mesma conta → 409', pc.status === 201 && pc.body?.valor === 300 && pc.body?.situacao === 'pendente' && pcDup.status === 409, [pc.body, pcDup.body?.erro]);
+  check('a recepção não decide (403); negar sem motivo → 400', (await call('recepcao', 'POST', `/api/v1/courtesy-requests/${pc.body?.id}/decide`, { aprovar: true })).status === 403
+    && (await call('admin', 'POST', `/api/v1/courtesy-requests/${pc.body?.id}/decide`, { aprovar: false })).status === 400);
+  const ok = await call('admin', 'POST', `/api/v1/courtesy-requests/${pc.body?.id}/decide`, { aprovar: true });
+  const [f1] = await q1(`SELECT status::text AS status, amount_expected::float AS v, discount_amount::float AS d, discount_reason FROM financial_records WHERE id = $1`, [c1.fin]);
+  check('aprovada: a conta zera, com o desconto total e o motivo', ok.status === 200 && ok.body?.situacao === 'aprovada' && f1?.status === 'particular_pago' && f1.v === 0 && f1.d === 300
+    && /^Cortesia aprovada: Paciente em tratamento social/.test(f1.discount_reason ?? ''), [ok.body?.erro, f1]);
+  check('decidir de novo → 409', (await call('admin', 'POST', `/api/v1/courtesy-requests/${pc.body?.id}/decide`, { aprovar: false, observacao: 'Mudei de ideia' })).status === 409);
+  const pa = await call('admin', 'POST', '/api/v1/courtesy-requests', { agendamento_id: c3.id, motivo: 'Pedido do próprio administrador para teste' });
+  const pa2 = await call('admin', 'POST', `/api/v1/courtesy-requests/${pa.body?.id}/decide`, { aprovar: true });
+  check('quem pediu não aprova (403 MESMA_PESSOA)', pa.status === 201 && pa2.status === 403 && pa2.body?.erro?.codigo === 'MESMA_PESSOA', pa2.body);
+  const lc = await call('faturamento', 'GET', '/api/v1/courtesy-requests?situacao=todas');
+  check('lista com aprovadas e pendentes', lc.body?.cortesias?.some((x: any) => x.id === pc.body?.id && x.decisao) && lc.body.cortesias.some((x: any) => x.id === pa.body?.id && x.situacao === 'pendente'));
+
+  // auditoria e RLS
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE created_at > now() - interval '1 hour'
+    AND entity IN ('queue_ticket','queue_turn_notice','panel_notice','reception_handover','courtesy_request','financial_record')`)).map((x: any) => x.a);
+  const falta = ['queue_ticket:aviso_de_vez', 'queue_ticket:transferencia', 'queue_turn_notice:aviso_vez_ligado', 'panel_notice:inclusao', 'panel_notice:desativacao',
+    'reception_handover:passagem', 'reception_handover:ciencia', 'courtesy_request:pedido', 'courtesy_request:aprovacao', 'financial_record:cortesia'].filter((x) => !aud.includes(x));
+  check('auditoria de cada ação', falta.length === 0, falta);
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('panel_notices','queue_turn_notice_settings','reception_handovers','courtesy_requests') AND c.relkind = 'r'`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 4 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const outro = await call('recVida', 'GET', '/api/v1/courtesy-requests?situacao=todas'), outroP = await call('recVida', 'GET', '/api/v1/reception-handovers');
+  check('outro hospital não vê as cortesias nem as passagens deste', outro.status === 200 && !outro.body?.cortesias?.some((x: any) => x.id === pc.body?.id)
+    && !outroP.body?.passagens?.some((x: any) => x.id === pt.body?.id), [outro.status, outroP.status]);
 }
