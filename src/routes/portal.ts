@@ -32,6 +32,7 @@ import * as sob from '../services/sobrevivencia.js';
 import * as rlg from '../services/retornoLigacao.js';
 import { corpoDocumento, corpoFechado } from './assinar.js';
 import * as pex2 from '../services/pacienteExtra.js';
+import { qrCartao } from '../services/recepcaoExtra.js';
 
 export const portalRouter = express.Router();
 portalRouter.use(express.urlencoded({ extended: false, limit: '32kb' }));   // o questionário pré-consulta tem textos livres
@@ -414,7 +415,7 @@ async function comSessao(req: Request, res: Response, fn: (db: any, s: portal.Se
 
 const ASSUNTO_LIG: Record<string, string> = { agendamento: 'Marcar ou remarcar', resultado: 'Resultado de exame', financeiro: 'Financeiro',
   documentos: 'Documentos e laudos', outro: 'Outro assunto' };
-function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof portal.painel>>, csrf: string, m?: string) {
+function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof portal.painel>>, csrf: string, m?: string, qr = '') {
   const tz = s.ctx.timezone, f = (acao: string, corpo: string, extra = '') => `<form method="post" action="/portal/${acao}"${extra}><input type="hidden" name="csrf" value="${csrf}">${corpo}</form>`;
   const msg = m && MSG[m] ? `<div class="card ${MSG[m][1] ? 'erro' : 'ok'}">${esc(MSG[m][0])}</div>` : '';
   const prox = p.proximos.length ? p.proximos.map((a) => `<div class="card"><div class="topo"><div><b>${esc(a.procedimento)}</b>${a.teleconsulta ? '<span class="tag">teleconsulta</span>' : ''}
@@ -461,6 +462,8 @@ ${msg}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.ma
 <div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Prefere que a gente ligue?</h2><details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
 <label>Melhor turno</label><select name="periodo"><option value="qualquer">Qualquer horário</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select>
 <label>Detalhes (opcional)</label><input type="text" name="detalhes" maxlength="300"><button type="submit">Pedir ligação</button><p class="muted">Ligamos para o telefone do seu cadastro em até 24 horas.</p>`)}</details><h2>Financeiro</h2>${fin}
+${qr ? `<details class="card"><summary>Meu cartão (QR para o totem)</summary><p class="muted">Mostre este QR no leitor do totem da recepção ou ao atendente: ele traz o seu prontuário.</p>
+<div style="max-width:200px;margin:8px auto">${qr}</div><p style="text-align:center"><b>${esc(s.paciente.prontuario)}</b></p></details>` : ''}
 <h2>Privacidade (LGPD)</h2><p class="muted">Avisos essenciais (confirmação, preparo, laudo) chegam sempre. Aqui você escolhe o resto.</p>${cons}${peds}
 <details class="card"><summary>Fazer um pedido sobre os meus dados</summary>${f('pedido', `<label>Pedido</label><select name="tipo">${tipos}</select>
 <label>Detalhes</label><textarea name="detalhes" rows="4" required minlength="5" maxlength="2000"></textarea><button type="submit">Enviar pedido</button>`)}</details>`);
@@ -468,7 +471,7 @@ ${msg}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.ma
 
 portalRouter.get(['/', ''], (req, res) => comSessao(req, res, async (db, s, tok) => {
   const m = typeof req.query.m === 'string' ? req.query.m : undefined;
-  home(res, s, await portal.painel(db, s), csrfDe(tok), m);
+  home(res, s, await portal.painel(db, s), csrfDe(tok), m, s.paciente.prontuario ? await qrCartao(s.paciente.prontuario) : '');
 }));
 
 /** Ação do paciente: confere o CSRF, executa e volta para o painel com uma mensagem de código fixo. */

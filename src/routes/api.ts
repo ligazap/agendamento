@@ -401,6 +401,7 @@ import {
 import { buscarCep } from '../services/cep.js';
 import * as fichaPac from '../services/fichaPaciente.js';
 import * as pex2 from '../services/pacienteExtra.js';
+import * as rx from '../services/recepcaoExtra.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -672,6 +673,66 @@ api.get('/patients/:id', allow(...STAFF), h(async (req, res) => {
 
 // ---------------------------------------------------------------- paciente: leva ADR-534 a 545 (migration 245)
 const STAFF_FRENTE = ['recepcao', 'admin'] as const;
+// ---- recepção, leva ADR-546 a 556: totem, ficha impressa, cartão, duplicados, carteirinhas, contato, comunicações, termos
+api.get('/kiosks', allow('admin'), h(async (req, res) => { res.json(await tx(req, (db) => rx.totens(db))); }));
+api.post('/kiosks', allow('admin'), h(async (req, res) => {
+  const b = rx.totemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rx.criarTotem(db, req.ctx, b, process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`)));
+}));
+api.post('/kiosks/:id/revoke', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rx.revogarTotem(db, req.ctx, id)));
+}));
+api.get('/appointments/:id/faa', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.type('html').send(await tx(req, (db) => rx.paginaFaa(db, req.ctx, id)));
+}));
+api.get('/patients/:id/cartao', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.type('html').send(await tx(req, (db) => rx.paginaCartao(db, req.ctx, id)));
+}));
+api.get('/patient-duplicates', allow('admin'), h(async (req, res) => {
+  const q = rx.varreduraSchema.parse(req.query);
+  res.json(await tx(req, (db) => rx.varreduraDuplicados(db, q)));
+}));
+api.post('/patient-duplicates/dismiss', allow('admin'), h(async (req, res) => {
+  const b = rx.dispensaSchema.parse(req.body);
+  res.json(await tx(req, (db) => rx.dispensarPar(db, req.ctx, b)));
+}));
+api.get('/insurance-cards/expiring', allow(...STAFF), h(async (req, res) => {
+  const q = rx.carteirinhasSchema.parse(req.query);
+  res.json(await tx(req, (db) => rx.carteirinhasAVencer(db, req.ctx, q)));
+}));
+api.get('/birthdays', allow(...STAFF), h(async (req, res) => {
+  const q = rx.aniversarioSchema.parse(req.query);
+  res.json(await tx(req, (db) => rx.aniversariantes(db, req.ctx, q)));
+}));
+api.post('/patients/:id/mensagens', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rx.mensagemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rx.registrarMensagem(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/contato', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rx.contato(db, id)));
+}));
+api.put('/patients/:id/contato', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rx.contatoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rx.gravarContato(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/comunicacoes', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rx.comunicacoes(db, id)));
+}));
+api.get('/patients/:id/termos', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rx.termos(db, req.ctx, id)));
+}));
+api.get('/reception/registration-quality', allow('admin'), h(async (req, res) => {
+  const q = rx.qualidadeSchema.parse(req.query);
+  res.json(await tx(req, (db) => rx.qualidadeCadastro(db, req.ctx, q)));
+}));
 const base = (req: any) => process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
 api.post('/patients/:id/unificar', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req); const b = pex2.unificarSchema.parse(req.body);

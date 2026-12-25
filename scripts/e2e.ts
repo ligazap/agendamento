@@ -8327,6 +8327,7 @@ async function main() {
     await secaoRealizadoFuturo(q1);
     await secaoPacienteCompleto(q1);
     await secaoPacienteLeva2(q1);
+    await secaoRecepcaoLeva3(q1);
   }
 
 
@@ -19212,4 +19213,119 @@ async function secaoPacienteLeva2(q1: (sql: string, params?: unknown[]) => Promi
   check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 6 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
   const outro = await call('recVida', 'GET', `/api/v1/patients/${certo.id}/anexos`);
   check('outro hospital não vê os anexos do paciente', outro.status === 404 || (outro.status === 200 && outro.body?.anexos?.length === 0), outro.body);
+}
+
+async function secaoRecepcaoLeva3(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Totem, ficha impressa, cartão, duplicados, carteirinhas, contato, comunicações, termos, aniversariantes e qualidade (ADR-546 a 556)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const pac = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(54601), nome: 'Teodora Totem Ramos', data_nascimento: '1975-06-15' })).body;
+  check('paciente de teste do totem', !!pac?.id, pac);
+  const [ref] = await q1(`SELECT pr.id AS proc, r.id AS sala FROM procedures pr, rooms r WHERE pr.tenant_id = $1 AND r.tenant_id = $1 AND pr.active AND r.active
+      AND pr.appointment_type = 'consulta' ORDER BY pr.name, r.name LIMIT 1`, [T]);
+  const [ag] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+      VALUES ($1, next_protocol(), 'consulta', 'retorno', 'agendado', $2, $3, $4, now() + interval '3 minutes', now() + interval '23 minutes', 'recepcao', 'e2e') RETURNING id, protocol,
+      (start_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS dia`, [T, pac.id, ref.proc, ref.sala]);
+  // totem (ADR-546)
+  check('totem: só o admin cria (403 para a recepção)', (await call('recepcao', 'POST', '/api/v1/kiosks', { nome: 'Totem da entrada' })).status === 403);
+  const tk = await call('admin', 'POST', '/api/v1/kiosks', { nome: 'Totem da entrada' });
+  const tkTok = String(tk.body?.url ?? '').split('/totem/')[1] ?? '';
+  const [tkh] = await q1(`SELECT token_hash FROM checkin_kiosks WHERE id = $1`, [tk.body?.id]);
+  check('totem: link mostrado uma vez; o banco guarda só o hash', tk.status === 201 && tkTok.length === 32 && !!tkh && tkh.token_hash !== tkTok
+    && !JSON.stringify((await call('admin', 'GET', '/api/v1/kiosks')).body).includes(tkTok), tk.body);
+  const tg = await fetch(`${BASE}/totem/${tkTok}`);
+  const tgh = await tg.text();
+  check('a tela do totem abre sem login e sem script', tg.status === 200 && /Pegar minha senha/.test(tgh) && !/<script/i.test(tgh), tg.status);
+  const tpost = (corpo: Record<string, string>) => fetch(`${BASE}/totem/${tkTok}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(corpo).toString() }).then(async (r) => ({ status: r.status, html: await r.text() }));
+  const tErr = await tpost({ documento: cpf(54601), nascimento: '1975-06-16' });
+  check('totem: nascimento errado → 404, sem dizer se o paciente existe', tErr.status === 404 && /Não encontramos atendimento/.test(tErr.html) && !/Teodora/.test(tErr.html), tErr.status);
+  const tOk = ag.dia === hojeSp ? await tpost({ documento: cpf(54601), nascimento: '1975-06-15' }) : null;
+  const [qt] = await q1(`SELECT code, checkin_channel, checked_in_by FROM queue_tickets WHERE appointment_id = $1`, [ag.id]);
+  check('totem: CPF e nascimento certos → senha do agendamento de hoje, canal totem', !tOk || (tOk.status === 200 && !!qt && tOk.html.includes(qt.code)
+    && qt.checkin_channel === 'totem' && /Totem da entrada/.test(qt.checked_in_by) && /Teodora,/.test(tOk.html) && !/Ramos/.test(tOk.html)), { st: tOk?.status, qt });
+  const tDe = ag.dia === hojeSp ? await tpost({ documento: pac.prontuario, nascimento: '1975-06-15' }) : null;
+  check('totem: pelo prontuário (QR do cartão) mostra a mesma senha, sem gerar outra', !tDe || (tDe.status === 200 && /já tem a senha/.test(tDe.html) && tDe.html.includes(qt?.code)
+    && (await q1(`SELECT count(*)::int AS n FROM queue_tickets WHERE appointment_id = $1`, [ag.id]))[0].n === 1), tDe?.status);
+  for (let i = 0; i < 8; i++) await tpost({ documento: '00000000000', nascimento: '1990-01-01' });
+  const tTrav = await tpost({ documento: cpf(54601), nascimento: '1975-06-15' });
+  check('totem: 8 erros em 10 minutos travam o totem (429)', tTrav.status === 429, tTrav.status);
+  await call('admin', 'POST', `/api/v1/kiosks/${tk.body.id}/revoke`);
+  check('totem revogado: o link para de funcionar (404)', (await fetch(`${BASE}/totem/${tkTok}`)).status === 404);
+  // ficha de atendimento e cartão (ADR-547, 548)
+  const faa = await fetch(`${BASE}/api/v1/appointments/${ag.id}/faa`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } });
+  const faah = await faa.text();
+  check('ficha de atendimento: HTML para imprimir com paciente, protocolo, código de barras e campos do médico', faa.status === 200 && faah.includes('Teodora Totem Ramos')
+    && faah.includes(ag.protocol) && /<svg/.test(faah) && /Conduta/.test(faah) && !/<script/i.test(faah), faa.status);
+  check('ficha de atendimento: o bot não abre (403)', (await fetch(`${BASE}/api/v1/appointments/${ag.id}/faa`, { headers: { authorization: `Bearer ${KEYS.bot}` } })).status === 403);
+  const ct = await fetch(`${BASE}/api/v1/patients/${pac.id}/cartao`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } });
+  const cth = await ct.text();
+  check('cartão do paciente: nome, prontuário e QR', ct.status === 200 && cth.includes(pac.prontuario) && /<svg[^>]*viewBox/.test(cth) && /Cartão do paciente/.test(cth), ct.status);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity_id IN ($1, $2) AND action IN ('faa_impressa','cartao_impresso')`, [ag.id, pac.id])).map((r: any) => r.action);
+  check('impressões auditadas', aud.length === 2, aud);
+  // varredura de duplicados (ADR-549)
+  const d1 = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(54602), nome: 'Ezequiel Varredura Moraes', data_nascimento: '1961-03-03' })).body;
+  const d2 = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(54603), nome: 'Ezequiel V. Moraes', data_nascimento: '1961-03-03' })).body;
+  check('varredura: só o admin (403 para a recepção)', (await call('recepcao', 'GET', '/api/v1/patient-duplicates')).status === 403);
+  const vr = await call('admin', 'GET', '/api/v1/patient-duplicates?busca=ezequiel');
+  const par = vr.body?.pares?.find((x: any) => [x.a.id, x.b.id].sort().join() === [d1?.id, d2?.id].sort().join());
+  check('varredura: acha o par com nome parecido e o mesmo nascimento, com o CPF mascarado', vr.status === 200 && !!par && par.motivos.includes('nome parecido e o mesmo nascimento')
+    && !/^\d{11}$/.test(par.a.cpf ?? ''), { st: vr.status, par, n: vr.body?.total });
+  const ds = await call('admin', 'POST', '/api/v1/patient-duplicates/dismiss', { a: d1.id, b: d2.id, motivo: 'São gêmeos, conferido com documento' });
+  const vr2 = await call('admin', 'GET', '/api/v1/patient-duplicates?busca=ezequiel');
+  check('"não é duplicado": o par sai da varredura', ds.status === 200 && !vr2.body?.pares?.some((x: any) => [x.a.id, x.b.id].includes(d1.id) && [x.a.id, x.b.id].includes(d2.id)), ds.body);
+  // carteirinhas a vencer (ADR-551)
+  await q1(`UPDATE patients_data SET insurer_id = (SELECT id FROM insurers WHERE tenant_id = $1 AND active AND kind = 'convenio' ORDER BY name LIMIT 1),
+      card_number = '9988776655', card_valid_until = current_date - 2 WHERE id = $2`, [T, pac.id]);
+  const cv = await call('recepcao', 'GET', '/api/v1/insurance-cards/expiring?dias=30');
+  const cvm = cv.body?.carteirinhas?.find((x: any) => x.id === pac.id);
+  check('carteirinhas a vencer: vencida, com a mensagem e o link do WhatsApp, carteirinha mascarada', cv.status === 200 && cvm?.situacao === 'vencida'
+    && /wa\.me\//.test(cvm?.whatsapp ?? '') && cvm?.carteirinha === '…6655', cvm);
+  const ms = await call('recepcao', 'POST', `/api/v1/patients/${pac.id}/mensagens`, { tipo: 'carteirinha', texto: cvm?.mensagem ?? 'Aviso da carteirinha' });
+  const cv2 = (await call('recepcao', 'GET', '/api/v1/insurance-cards/expiring?dias=30')).body?.carteirinhas?.find((x: any) => x.id === pac.id);
+  check('aviso registrado: aparece como avisado', ms.status === 201 && !!cv2?.avisado_em, cv2);
+  // preferências de contato e filtro de lembretes (ADR-552)
+  const ctG = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/contato`);
+  check('preferências: padrão WhatsApp, com os consentimentos da LGPD', ctG.status === 200 && ctG.body?.preferencias?.canal === 'whatsapp' && ctG.body?.consentimentos?.length === 5, ctG.body);
+  const ctP = await call('recepcao', 'PUT', `/api/v1/patients/${pac.id}/contato`, { canal: 'ligacao', melhor_horario: 'depois das 18h', sem_lembretes: true });
+  check('preferências gravadas; o faturamento não altera (403)', ctP.status === 200 && ctP.body?.preferencias?.sem_lembretes === true && ctP.body?.preferencias?.canal === 'ligacao'
+    && (await call('faturamento', 'PUT', `/api/v1/patients/${pac.id}/contato`, { canal: 'whatsapp', sem_lembretes: false })).status === 403, ctP.body);
+  const evento = (tipo: string) => q1(`INSERT INTO webhook_outbox (tenant_id, subscription_id, event_type, payload)
+      SELECT tenant_id, id, $2, jsonb_build_object('id', $3::text, 'paciente', jsonb_build_object('id', $4::text)) FROM webhook_subscriptions WHERE tenant_id = $1 ORDER BY id LIMIT 1`,
+    [T, tipo, ag.id, pac.id]);
+  await evento('appointment.reminder'); await evento('appointment.confirmed');
+  const ob = await q1(`SELECT event_type FROM webhook_outbox WHERE patient_id = $1`, [pac.id]);
+  const sp = await q1(`SELECT event_type FROM patient_message_suppressions WHERE patient_id = $1`, [pac.id]);
+  check('quem pediu "sem lembretes": o lembrete não entra no envio (fica registrado); a confirmação entra com o paciente', ob.some((r: any) => r.event_type === 'appointment.confirmed')
+    && !ob.some((r: any) => r.event_type === 'appointment.reminder') && sp.some((r: any) => r.event_type === 'appointment.reminder'), { ob, sp });
+  // comunicações e termos na ficha (ADR-553, 554)
+  const cm = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/comunicacoes`);
+  check('comunicações: automática, bloqueada e manual', cm.status === 200 && ['automatica', 'bloqueada', 'manual'].every((t) => cm.body.comunicacoes.some((c: any) => c.tipo === t))
+    && cm.body.comunicacoes.some((c: any) => c.assunto === 'Confirmação'), cm.body?.comunicacoes?.map((c: any) => [c.tipo, c.assunto]));
+  await call('recepcao', 'POST', `/api/v1/privacy/patients/${pac.prontuario}/consents`, { finalidade: 'campanhas', concedido: false, canal: 'presencial' });
+  const tm = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/termos`);
+  check('termos na ficha: o consentimento da LGPD aparece', tm.status === 200 && tm.body?.termos?.some((t: any) => t.tipo === 'lgpd' && t.situacao === 'recusado'), tm.body);
+  // aniversariantes (ADR-555)
+  const hojeMd = hojeSp.slice(5);
+  const anv = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(54604), nome: 'Bartolomeu Aniversário Lima', data_nascimento: `1980-${hojeMd === '02-29' ? '02-28' : hojeMd}` })).body;
+  await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+      VALUES ($1, next_protocol(), 'consulta', 'retorno', 'realizado', $2, $3, $4, now() - interval '30 days', now() - interval '30 days' + interval '20 minutes', 'recepcao', 'e2e')`,
+    [T, anv.id, ref.proc, ref.sala]);
+  const bd = await call('recepcao', 'GET', '/api/v1/birthdays?periodo=hoje');
+  const bdm = bd.body?.aniversariantes?.find((x: any) => x.id === anv.id);
+  check('aniversariantes de hoje: quem tem atendimento recente, com a idade e a mensagem', bd.status === 200 && !!bdm && bdm.completa === Number(hojeSp.slice(0, 4)) - 1980
+    && /Feliz aniversário/.test(bdm.mensagem), bdm);
+  await call('recepcao', 'POST', `/api/v1/privacy/patients/${anv.prontuario}/consents`, { finalidade: 'campanhas', concedido: false, canal: 'presencial' });
+  check('quem recusou campanhas (LGPD) sai da lista', !(await call('recepcao', 'GET', '/api/v1/birthdays?periodo=semana')).body?.aniversariantes?.some((x: any) => x.id === anv.id));
+  // qualidade do cadastro (ADR-556)
+  const qd = await call('admin', 'GET', `/api/v1/reception/registration-quality?de=${hojeSp}&ate=${hojeSp}`);
+  check('qualidade do cadastro por atendente: cadastros e % completos', qd.status === 200 && qd.body?.atendentes?.some((x: any) => x.cadastros > 0 && typeof x.completos_pct === 'number'), qd.body?.totais);
+  check('qualidade: só o admin', (await call('recepcao', 'GET', `/api/v1/reception/registration-quality?de=${hojeSp}&ate=${hojeSp}`)).status === 403);
+  // RLS e acessos das tabelas novas
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('checkin_kiosks','patient_duplicate_dismissals','patient_contact_prefs','patient_message_suppressions','patient_messages')`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 5 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const outro = await call('recVida', 'GET', `/api/v1/patients/${pac.id}/comunicacoes`);
+  check('outro hospital não vê as comunicações do paciente', outro.status === 404 || (outro.status === 200 && outro.body?.comunicacoes?.length === 0), outro.body);
 }

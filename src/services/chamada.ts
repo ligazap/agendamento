@@ -86,7 +86,7 @@ const view = (q: any) => ({
   agendamento: { id: q.appointment_id as string, protocolo: q.protocol as string, inicio: q.start_at as Date, situacao: q.ag_status as string, procedimento: q.procedimento as string },
   sala: { id: q.room_id as string, nome: q.sala as string },
   chamada: q.called_at ? { em: q.called_at as Date, primeira_em: q.first_called_at as Date, sala: q.sala_chamada as string, vezes: q.call_count as number, por: q.called_by as string } : null,
-  chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal', inicio_atendimento_em: q.served_at as Date | null,
+  chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', inicio_atendimento_em: q.served_at as Date | null,
   espera_min: minutos(q.arrived_at, q.first_called_at ?? (q.status === 'aguardando' ? new Date() : q.served_at)),
   cancelamento: q.cancelled_at ? { em: q.cancelled_at, por: q.cancelled_by, motivo: q.cancel_reason } : null,
 });
@@ -118,7 +118,8 @@ const motivoDe = (nasc: string | null, hoje: string, marcado: Motivo | null): Mo
 };
 const pesoDe = (m: Motivo | null) => (m === 'idoso_80' ? 2 : m ? 1 : 0);
 
-async function gerarSenha(db: Db, ctx: Ctx, a: any, hoje: string, marcado: Motivo | null, canal: 'recepcao' | 'portal') {
+/** Gera a senha do dia (recepção, portal ou totem da recepção, ADR-546). */
+export async function gerarSenha(db: Db, ctx: Ctx, a: any, hoje: string, marcado: Motivo | null, canal: 'recepcao' | 'portal' | 'totem') {
   const { rows: [ja] } = await db.query(`SELECT code FROM queue_tickets WHERE appointment_id = $1 AND status <> 'cancelado'`, [a.id]);
   if (ja) throw new AppError(409, 'JA_TEM_SENHA', `O paciente já tem a senha ${ja.code}`);
   const motivo = motivoDe(a.birth_date, hoje, marcado), prioridade = pesoDe(motivo);
@@ -129,7 +130,7 @@ async function gerarSenha(db: Db, ctx: Ctx, a: any, hoje: string, marcado: Motiv
   const { rows: [q] } = await db.query(
     `INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, priority, priority_reason, checked_in_by, checkin_channel)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [ctx.tenantId, hoje, n.n, code, a.id, a.patient_id, a.room_id, prioridade, motivo, canal === 'portal' ? `${ctx.actorName} (portal do paciente)` : ator(ctx), canal]);
+    [ctx.tenantId, hoje, n.n, code, a.id, a.patient_id, a.room_id, prioridade, motivo, canal === 'portal' ? `${ctx.actorName} (portal do paciente)` : canal === 'totem' ? `${ctx.actorName} (totem)` : ator(ctx), canal]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: q.id, action: 'chegada', newStatus: 'aguardando',
     diff: { senha: code, protocolo: a.protocol, prioridade: motivo, canal } });
   return q.id as string;

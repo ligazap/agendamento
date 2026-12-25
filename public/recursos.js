@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-ze', data: 'dezembro de 2026', titulo: 'Totem, impressos da recepção e contato do paciente', itens: [
+    'Totem de autoatendimento: o paciente digita o CPF (ou lê o QR do cartão) e a data de nascimento e pega a senha sozinho.',
+    'Ficha de atendimento, cartão do paciente com QR e agenda do médico para imprimir.',
+    'Na ficha: preferências de contato (com "não quero lembretes"), comunicações enviadas e termos assinados.',
+    'Novas telas: carteirinhas a vencer, aniversariantes, cadastros duplicados e qualidade do cadastro (admin).',
+  ] },
   { versao: '2026-12-zd', data: 'dezembro de 2026', titulo: 'Ficha completa, encaixe na grade e pré-cadastro', itens: [
     'Encaixe: escolha o médico e o dia no calendário e informe só o horário; ele entra na grade como uma vaga a mais.',
     'Ficha do paciente com foto, alertas (intérprete, risco de queda…), documentos digitalizados, linha do tempo e responsáveis.',

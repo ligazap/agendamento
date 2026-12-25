@@ -11,6 +11,7 @@ import { assinarRouter } from './routes/assinar.js';
 import { orcamentoRouter } from './routes/orcamento.js';
 import { verificarRouter } from './routes/verificar.js';
 import { painelRouter } from './routes/painel.js';
+import { totemRouter } from './routes/totem.js';
 import { errorHandler } from './middleware/errors.js';
 import { pool } from './db.js';
 import { login, loginSchema } from './services/users.js';
@@ -83,6 +84,7 @@ export function buildApp() {
   app.use('/cal', calRouter); // link iCal da agenda do profissional (ADR-156)
   app.use('/assinar', assinarRouter); // link de assinatura do paciente (ADR-091)
   app.use('/orcamento', orcamentoRouter); // link do orçamento particular do paciente (ADR-094)
+  app.use('/totem', totemRouter); // totem de autoatendimento da recepção (ADR-546): link com token, sem login
   app.use('/painel', painelRouter); // TV do painel de chamada (ADR-099): link com token, sem login
   app.use('/verificar', verificarRouter); // conferência pública de atestado e declaração (ADR-096)
   app.use('/portal', portalRouter); // portal do paciente (ADR-090): link pessoal + data de nascimento, sessão por cookie   // link do paciente da teleconsulta (ADR-089): sem login, pelo token
