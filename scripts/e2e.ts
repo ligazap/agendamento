@@ -8331,6 +8331,7 @@ async function main() {
     await secaoRecepcaoLeva4(q1);
     await secaoRecepcaoLeva5(q1);
     await secaoRecepcaoLeva6(q1);
+    await secaoFilaGuicheCaixa(q1);
   }
 
 
@@ -19795,4 +19796,189 @@ async function secaoRecepcaoLeva6(q1: (sql: string, params?: unknown[]) => Promi
   const outro = await call('recVida', 'GET', '/api/v1/courtesy-requests?situacao=todas'), outroP = await call('recVida', 'GET', '/api/v1/reception-handovers');
   check('outro hospital não vê as cortesias nem as passagens deste', outro.status === 200 && !outro.body?.cortesias?.some((x: any) => x.id === pc.body?.id)
     && !outroP.body?.passagens?.some((x: any) => x.id === pt.body?.id), [outro.status, outroP.status]);
+}
+
+async function secaoFilaGuicheCaixa(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Encerrar a fila, ausente automático, senha no celular, espera na TV, pausa do guichê, recados, fila do caixa e escala (ADR-586 a 593)');
+  const T = '10000000-0000-4000-8000-000000000001', TB = '10000000-0000-4000-8000-000000000002';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const desloca = (n: number) => new Date(Date.parse(`${hojeSp}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const ontem = desloca(-1), amanha = desloca(1);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [sA] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Leva 7A', 'consultorio') RETURNING id, name`, [T]);
+  const [sB] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Leva 7B', 'consultorio') RETURNING id, name`, [T]);
+  const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+  const ag = async (pid: string, sala: string, inicio: string, status = 'agendado', tenant = T, procId = proc.id, exec = q1) => (await exec(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${inicio}, ${inicio} + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
+    [tenant, status, pid, procId, sala]))[0] as { id: string; protocol: string };
+  const senha = async (protocolo: string) => (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo })).body as any;
+
+  // ausente automático (ADR-587)
+  check('regras: só o admin; 1 chamada → 400', (await call('recepcao', 'PUT', '/api/v1/queue/rules', { ausente_apos: 2 })).status === 403
+    && (await call('admin', 'PUT', '/api/v1/queue/rules', { ausente_apos: 1 })).status === 400);
+  const rg = await call('admin', 'PUT', '/api/v1/queue/rules', { ausente_apos: 2 });
+  check('ausente automático depois de 2 chamadas', rg.status === 200 && rg.body?.ausente_apos === 2, rg.body);
+  const ps = [await pac(59001, 'Ivo Ausente Primeiro'), await pac(59002, 'Joana Ausente Segunda'), await pac(59003, 'Kleber Ausente Terceiro')];
+  const ts: any[] = [];
+  for (const [i, p] of ps.entries()) ts.push(await senha((await ag(p.id, sA.id, `now() + interval '${30 + i * 10} minutes'`)).protocol));
+  const c1 = await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: sA.id });
+  const c2 = await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[0].id}/call`, {});
+  const c3 = await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[0].id}/call`, {});
+  check('chamada 1 e 2; a 3ª vira ausente automático', c1.body?.id === ts[0].id && c2.body?.chamada?.vezes === 2 && c3.status === 200 && c3.body?.situacao === 'ausente'
+    && c3.body?.ausente_automatico === true, [c2.body?.chamada, c3.body]);
+  const vt = await call('recepcao', 'POST', `/api/v1/queue/tickets/${ts[0].id}/requeue`, {});
+  check('volta à fila pela recepção (sem a marca)', vt.body?.situacao === 'aguardando' && vt.body?.ausente_automatico === false, vt.body);
+  const n1 = await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: sA.id });
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${n1.body?.id}/call`, {});
+  const n2 = await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: sA.id });
+  const [ant] = await q1(`SELECT status, auto_absent FROM queue_tickets WHERE id = $1`, [n1.body?.id]);
+  check('ao chamar o próximo, quem já teve 2 chamadas e não veio fica ausente', n2.status === 200 && n2.body?.id !== n1.body?.id && ant?.status === 'ausente' && ant.auto_absent, [n1.body?.senha, n2.body?.senha, ant]);
+  await call('admin', 'PUT', '/api/v1/queue/rules', { ausente_apos: null });
+
+  // senha no celular (ADR-588)
+  const p4 = await pac(59004, 'Lia Celular Moura');
+  const t4 = await senha((await ag(p4.id, sB.id, `now() + interval '50 minutes'`)).protocol);
+  const imp = await fetch(`${BASE}/api/v1/queue/tickets/${t4.id}/impressao`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } }).then((r) => r.text());
+  const [{ public_code: cod }] = await q1(`SELECT public_code FROM queue_tickets WHERE id = $1`, [t4.id]);
+  check('senha impressa com o QR e o código da senha', /<svg/.test(imp) && /Acompanhe pelo celular/.test(imp) && /^[A-Z0-9]{16}$/.test(cod ?? ''), cod);
+  const cel = await fetch(`${BASE}/senha/${cod}`);
+  const celTxt = await cel.text();
+  check('o celular abre a senha sem login: senha, sala e situação; sem nome nem script', cel.status === 200 && celTxt.includes(t4.senha) && celTxt.includes('Consultório Leva 7B')
+    && /Aguarde/.test(celTxt) && !celTxt.includes('Lia') && !/<script/i.test(celTxt) && cel.headers.get('cache-control') === 'no-store', celTxt.slice(0, 300));
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${t4.id}/call`, {});
+  check('chamada, o celular mostra "Sua senha foi chamada"', /Sua senha foi chamada/.test(await fetch(`${BASE}/senha/${cod}`).then((r) => r.text())));
+  check('código inválido ou inexistente → 404', (await fetch(`${BASE}/senha/xyz`)).status === 404 && (await fetch(`${BASE}/senha/AAAAAAAAAAAAAAAA`)).status === 404);
+  const rePrint = await fetch(`${BASE}/api/v1/queue/tickets/${t4.id}/impressao`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } });
+  const [{ public_code: cod2 }] = await q1(`SELECT public_code FROM queue_tickets WHERE id = $1`, [t4.id]);
+  check('a 2ª via mantém o mesmo código', rePrint.status === 200 && cod2 === cod);
+
+  // espera estimada na TV (ADR-589)
+  const pv = await call('admin', 'POST', '/api/v1/queue/panels', { nome: 'TV da espera', salas: [sA.id], mostrar_nome: false });
+  const tvUrl = `${BASE}/painel/${String(pv.body?.link).split('/painel/')[1]}`;
+  check('sem a espera ligada, a TV não mostra', !(await fetch(tvUrl).then((r) => r.text())).includes('Espera estimada'));
+  check('espera na TV: só o admin liga', (await call('recepcao', 'POST', `/api/v1/queue/panels/${pv.body?.id}/wait`, { ativo: true })).status === 403);
+  const lw = await call('admin', 'POST', `/api/v1/queue/panels/${pv.body?.id}/wait`, { ativo: true });
+  const tv = await fetch(tvUrl).then((r) => r.text());
+  check('ligada, a TV mostra a espera estimada da sala com gente aguardando', lw.body?.mostrar_espera === true && /Espera estimada: <b>Consultório Leva 7A<\/b> cerca de \d+ min/.test(tv), tv.match(/<p class="espera">[^<]*(<b>[^<]*<\/b>[^<]*)*/)?.[0]);
+
+  // pausa do guichê (ADR-590)
+  const gd = await call('admin', 'POST', '/api/v1/queue/desks', { nome: 'Guichê Leva 7' });
+  check('pausa: "outro" sem observação → 400; faturamento → 403', (await call('recepcao', 'POST', `/api/v1/queue/desks/${gd.body?.id}/pause`, { motivo: 'outro' })).status === 400
+    && (await call('faturamento', 'POST', `/api/v1/queue/desks/${gd.body?.id}/pause`, { motivo: 'intervalo' })).status === 403);
+  const pz = await call('recepcao', 'POST', `/api/v1/queue/desks/${gd.body?.id}/pause`, { motivo: 'almoco' });
+  const pz2 = await call('recepcao', 'POST', `/api/v1/queue/desks/${gd.body?.id}/pause`, { motivo: 'intervalo' });
+  const gNext = await call('recepcao', 'POST', '/api/v1/queue/desk-next', { guiche_id: gd.body?.id });
+  check('em pausa: de novo → 409; o guichê não chama (409 GUICHE_EM_PAUSA)', pz.status === 200 && pz.body?.guiches?.find((g: any) => g.id === gd.body?.id)?.em_pausa?.motivo === 'almoco'
+    && pz2.body?.erro?.codigo === 'JA_EM_PAUSA' && gNext.body?.erro?.codigo === 'GUICHE_EM_PAUSA', [pz2.body?.erro, gNext.body?.erro]);
+  const rt1 = await call('recepcao', 'POST', `/api/v1/queue/desks/${gd.body?.id}/resume`, {});
+  const rt2 = await call('recepcao', 'POST', `/api/v1/queue/desks/${gd.body?.id}/resume`, {});
+  const gx = rt1.body?.guiches?.find((g: any) => g.id === gd.body?.id);
+  check('retomado: a pausa do dia fica registrada; retomar de novo → 409', rt1.status === 200 && !gx?.em_pausa && gx?.pausas?.length === 1 && gx.pausas[0].fim && rt2.body?.erro?.codigo === 'SEM_PAUSA', gx);
+
+  // recado ao consultório (ADR-591)
+  const [velha] = await q1(`SELECT id FROM queue_tickets WHERE day < $1 LIMIT 1`, [hojeSp]);
+  if (velha) check('recado com senha de outro dia → 422', (await call('recepcao', 'POST', '/api/v1/room-messages', { sala_id: sA.id, senha_id: velha.id, texto: 'Teste' })).status === 422);
+  check('recado: o bot não envia (403); texto curto → 400', (await call('bot', 'POST', '/api/v1/room-messages', { sala_id: sA.id, texto: 'Oi doutor' })).status === 403
+    && (await call('recepcao', 'POST', '/api/v1/room-messages', { sala_id: sA.id, texto: 'x' })).status === 400);
+  const rc = await call('recepcao', 'POST', '/api/v1/room-messages', { sala_id: sA.id, senha_id: ts[2].id, texto: 'Paciente da senha relata dor forte na espera', urgente: true });
+  const lsA = await call('farmacia', 'GET', `/api/v1/room-messages?sala_id=${sA.id}`);
+  check('recado enviado; a sala vê como não lido, urgente no topo', rc.status === 201 && rc.body?.senha === ts[2].senha && lsA.body?.nao_lidos >= 1 && lsA.body?.recados?.[0]?.id === rc.body?.id, lsA.body?.recados?.[0]);
+  const rd = await call('farmacia', 'POST', `/api/v1/room-messages/${rc.body?.id}/read`, {});
+  const rp = await call('farmacia', 'POST', `/api/v1/room-messages/${rc.body?.id}/reply`, { texto: 'Pode mandar entrar' });
+  const rp2 = await call('farmacia', 'POST', `/api/v1/room-messages/${rc.body?.id}/reply`, { texto: 'De novo' });
+  check('lido e respondido; responder de novo → 409', !!rd.body?.lido && rp.body?.resposta?.texto === 'Pode mandar entrar' && rp2.status === 409, [rd.body?.lido, rp.body?.resposta]);
+
+  // fila do caixa (ADR-592)
+  const p5 = await pac(59005, 'Marta Caixa Pereira');
+  const a5 = await ag(p5.id, sB.id, `now() - interval '40 minutes'`);
+  const t5 = await senha(a5.protocol);
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${t5.id}/start`, {});
+  await q1(`UPDATE appointments SET status = 'realizado', finished_at = now() - interval '5 minutes' WHERE id = $1`, [a5.id]);
+  await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1,$2,$3,'particular_pendente',120)
+            ON CONFLICT DO NOTHING`, [T, a5.id, p5.id]);
+  await q1(`UPDATE financial_records SET status = 'particular_pendente', amount_expected = 120, insurer_id = NULL WHERE appointment_id = $1`, [a5.id]);
+  const fq = await call('recepcao', 'GET', '/api/v1/cashier-queue');
+  check('fila do caixa: quem terminou e deve, com o valor', fq.status === 200 && fq.body?.fila?.some((x: any) => x.id === t5.id && x.valor === 120), fq.body?.fila?.map((x: any) => x.senha));
+  check('fila do caixa: farmácia → 403', (await call('farmacia', 'GET', '/api/v1/cashier-queue')).status === 403);
+  let mine = (await call('recepcao', 'GET', '/api/v1/cash/mine')).body?.turno;
+  const [cxOutro] = await q1(`INSERT INTO cash_registers (tenant_id, name, created_by) VALUES ($1, 'Caixa Leva 7 sem turno', 'e2e') RETURNING id`, [T]);
+  check('sem turno aberto neste caixa → 409 CAIXA_FECHADO', (await call('recepcao', 'POST', `/api/v1/queue/tickets/${t5.id}/cashier-call`, { caixa_id: cxOutro.id })).body?.erro?.codigo === 'CAIXA_FECHADO');
+  if (!mine) {
+    const cx = await call('admin', 'POST', '/api/v1/cash/registers', { nome: 'Caixa Leva 7' });
+    await call('recepcao', 'POST', '/api/v1/cash/sessions', { caixa_id: cx.body?.id, troco: 50 });
+    mine = (await call('recepcao', 'GET', '/api/v1/cash/mine')).body?.turno;
+  }
+  const regId = (await call('recepcao', 'GET', '/api/v1/cashier-queue')).body?.meu_caixa?.id;
+  const cc = await call('recepcao', 'POST', `/api/v1/queue/tickets/${t5.id}/cashier-call`, { caixa_id: regId });
+  check('o caixa chama a senha', !!mine && cc.status === 200 && cc.body?.caixa?.vezes === 1 && !!cc.body?.caixa?.nome, [mine?.id, cc.body?.erro ?? cc.body?.caixa]);
+  const pTodas = await call('admin', 'POST', '/api/v1/queue/panels', { nome: 'TV do caixa', salas: [], mostrar_nome: false });
+  const tvCx = await fetch(`${BASE}/painel/${String(pTodas.body?.link).split('/painel/')[1]}`).then((r) => r.text());
+  check('a TV (todas as salas) mostra a senha chamada no caixa', tvCx.includes(t5.senha) && tvCx.includes(cc.body?.caixa?.nome ?? '¬'));
+  check('senha sem conta em aberto → 422 NADA_A_RECEBER', (await call('recepcao', 'POST', `/api/v1/queue/tickets/${t4.id}/cashier-call`, { caixa_id: regId })).body?.erro?.codigo === 'NADA_A_RECEBER');
+
+  // escala dos guichês (ADR-593)
+  const gd2 = await call('admin', 'POST', '/api/v1/queue/desks', { nome: 'Guichê Leva 7B' });
+  check('escala: recepção → 403; dia passado → 422', (await call('recepcao', 'POST', '/api/v1/reception-desk-roster', { guiche_id: gd.body?.id, dia: amanha, turno: 'manha', pessoa: 'Ana Recepção' })).status === 403
+    && (await call('admin', 'POST', '/api/v1/reception-desk-roster', { guiche_id: gd.body?.id, dia: ontem, turno: 'manha', pessoa: 'Ana Recepção' })).body?.erro?.codigo === 'DIA_PASSADO');
+  const e1 = await call('admin', 'POST', '/api/v1/reception-desk-roster', { guiche_id: gd.body?.id, dia: amanha, turno: 'manha', pessoa: 'Ana Recepção' });
+  const e2 = await call('admin', 'POST', '/api/v1/reception-desk-roster', { guiche_id: gd.body?.id, dia: amanha, turno: 'manha', pessoa: 'Bia Recepção' });
+  const e3 = await call('admin', 'POST', '/api/v1/reception-desk-roster', { guiche_id: gd2.body?.id, dia: amanha, turno: 'manha', pessoa: ' ana recepção ' });
+  check('escalado; guichê ocupado no turno → 409; a mesma pessoa em outro guichê → 409', e1.status === 201 && e2.body?.erro?.codigo === 'GUICHE_JA_ESCALADO' && e3.body?.erro?.codigo === 'PESSOA_JA_ESCALADA', [e2.body?.erro, e3.body?.erro]);
+  await call('admin', 'PUT', '/api/v1/reception-desk-roster/coverage', { minimo: 2 });
+  const es = await call('recepcao', 'GET', `/api/v1/reception-desk-roster?de=${hojeSp}&ate=${amanha}`);
+  const fManha = es.body?.faltas?.find((f: any) => f.dia === amanha && f.turno === 'manha');
+  check('grade com a escala e a cobertura abaixo do mínimo', es.status === 200 && es.body?.minimo === 2 && es.body?.escalas?.some((x: any) => x.id === e1.body?.id) && fManha?.escalados >= 1 && fManha?.faltam >= 1, fManha);
+  check('período acima de 31 dias → 400', (await call('recepcao', 'GET', `/api/v1/reception-desk-roster?de=${hojeSp}&ate=${desloca(40)}`)).status === 400);
+  const rmv = await call('admin', 'POST', `/api/v1/reception-desk-roster/${e1.body?.id}/remove`, {});
+  check('tirar da escala; de novo → 404', rmv.status === 200 && (await call('admin', 'POST', `/api/v1/reception-desk-roster/${e1.body?.id}/remove`, {})).status === 404);
+  await call('admin', 'PUT', '/api/v1/reception-desk-roster/coverage', { minimo: 1 });
+
+  // encerrar a fila do dia (ADR-586): ontem no hospital A; hoje no hospital B (sem DELETE para o app, fica encerrada: nada depois desta seção
+  // usa senha do hospital B, e o CI zera o banco depois do e2e)
+  const p6 = await pac(59006, 'Nilo Encerra Ontem');
+  const a6 = await ag(p6.id, sA.id, `($$${ontem}$$::date + time '09:00') AT TIME ZONE 'America/Sao_Paulo'`);
+  const [mx] = await q1(`SELECT coalesce(max(seq), 0) + 1 AS n FROM queue_tickets WHERE tenant_id = $1 AND day = $2`, [T, ontem]);
+  const [t6] = await q1(`INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, checked_in_by, checkin_channel)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,'e2e','recepcao') RETURNING id`, [T, ontem, mx.n, `N${String(mx.n).padStart(3, '0')}`, a6.id, p6.id, sA.id]);
+  const pre = await call('recepcao', 'GET', `/api/v1/queue/day-close?dia=${ontem}`);
+  check('antes: a senha de ontem aparece em aberto', pre.body?.encerramento === null && pre.body?.abertas?.some((x: any) => x.id === t6.id), pre.body?.abertas?.length);
+  check('encerrar: dia futuro → 422; farmácia → 403; sem motivo → 400', (await call('recepcao', 'POST', '/api/v1/queue/day-close', { dia: amanha, motivo: 'Fim' })).body?.erro?.codigo === 'DIA_FUTURO'
+    && (await call('farmacia', 'POST', '/api/v1/queue/day-close', { dia: ontem, motivo: 'Fim do dia' })).status === 403
+    && (await call('recepcao', 'POST', '/api/v1/queue/day-close', { dia: ontem })).status === 400);
+  const enc = await call('recepcao', 'POST', '/api/v1/queue/day-close', { dia: ontem, motivo: 'Fim do expediente' });
+  const [t6d] = await q1(`SELECT status, day_closed, cancel_reason FROM queue_tickets WHERE id = $1`, [t6.id]);
+  check('fila de ontem encerrada: a senha vira não atendida com o motivo', enc.status === 200 && enc.body?.encerramento?.totais?.aguardando >= 1 && enc.body?.encerradas?.some((x: any) => x.id === t6.id)
+    && t6d?.status === 'cancelado' && t6d.day_closed && t6d.cancel_reason === 'Fila encerrada: Fim do expediente', [enc.body?.erro, enc.body?.encerramento, t6d]);
+  check('encerrar de novo → 409', (await call('recepcao', 'POST', '/api/v1/queue/day-close', { dia: ontem, motivo: 'De novo' })).body?.erro?.codigo === 'FILA_JA_ENCERRADA');
+  const qB = async (sql: string, params: unknown[] = []) => {   // o outro hospital, com o tenant dele (RLS)
+    const c = await pool.connect();
+    try { await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [TB]); const r = await c.query(sql, params); await c.query('COMMIT'); return r.rows; }
+    catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+  };
+  const [pB] = await qB(`SELECT p.id FROM patients_data p WHERE p.tenant_id = $1 AND p.merged_into IS NULL LIMIT 1`, [TB]);
+  const [prB] = await qB(`SELECT id FROM procedures WHERE tenant_id = $1 AND active LIMIT 1`, [TB]);
+  const [rB] = await qB(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Leva 7 Vida', 'consultorio') RETURNING id`, [TB]);
+  const aB = await ag(pB.id, rB.id, `now() + interval '20 minutes'`, 'agendado', TB, prB.id, qB);
+  const encB = await call('recVida', 'POST', '/api/v1/queue/day-close', { motivo: 'Teste de encerramento de hoje' });
+  const sB2 = await call('recVida', 'POST', '/api/v1/queue/tickets', { protocolo: aB.protocol });
+  check('fila de hoje encerrada (outro hospital): senha nova → 409 FILA_ENCERRADA', encB.status === 200 && sB2.body?.erro?.codigo === 'FILA_ENCERRADA', [encB.body?.erro, sB2.body]);
+  check('o encerramento de um hospital não afeta o outro', (await call('recepcao', 'GET', '/api/v1/queue/day-close')).body?.encerramento === null);
+
+  // auditoria e RLS
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE created_at > now() - interval '1 hour'
+    AND entity IN ('queue_ticket','queue_rules','queue_day','call_panel','reception_desk','room_message','reception_desk_shift','reception_desk_settings')`)).map((x: any) => x.a);
+  const falta = ['queue_ticket:ausente_automatico', 'queue_ticket:chamada_caixa', 'queue_rules:alteracao', 'queue_day:encerramento', 'call_panel:espera_ligada',
+    'reception_desk:pausa', 'reception_desk:retomada', 'room_message:envio', 'room_message:leitura', 'room_message:resposta',
+    'reception_desk_shift:inclusao', 'reception_desk_shift:remocao', 'reception_desk_settings:cobertura'].filter((x) => !aud.includes(x));
+  check('auditoria de cada ação', falta.length === 0, falta);
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('queue_rules','queue_day_closures','reception_desk_pauses','room_messages','reception_desk_shifts') AND c.relkind = 'r'`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 5 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const [fn] = await q1(`SELECT prosecdef, has_function_privilege('ligasystem_app', 'queue_ticket_lookup(text)', 'EXECUTE') AS app,
+      has_function_privilege('public', 'queue_ticket_lookup(text)', 'EXECUTE') AS pub FROM pg_proc WHERE proname = 'queue_ticket_lookup'`);
+  check('queue_ticket_lookup: SECURITY DEFINER, só o app executa', fn?.prosecdef && fn.app && !fn.pub, fn);
+  const outro = await call('recVida', 'GET', '/api/v1/room-messages');
+  check('outro hospital não vê os recados deste', outro.status === 200 && !outro.body?.recados?.some((x: any) => x.id === rc.body?.id));
 }
