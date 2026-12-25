@@ -19,7 +19,7 @@ export const ADIAVEIS_PADRAO: EventType[] = ['appointment.reminder', 'appointmen
   'screening.invitation', 'follow_up.due', 'billing.reminder', 'quote.sent'];
 /** Nunca adiáveis: o paciente precisa saber na hora. */
 export const URGENTES: EventType[] = ['appointment.cancelled', 'appointment.rescheduled', 'appointment.delayed', 'waitlist.slot_available',
-  'appointment.telehealth', 'patient.portal', 'appointment.aftercare'];
+  'appointment.telehealth', 'patient.portal', 'appointment.aftercare', 'queue.turn_near'];
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const criarSchema = z.object({
   inicio: hhmm, fim: hhmm,

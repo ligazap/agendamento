@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zh', data: 'dezembro de 2026', titulo: 'Passagem de turno, aviso de vez e cortesias', itens: [
+    'Fila: trocar a senha de sala, posição e espera estimada na senha impressa e aviso de vez pelo WhatsApp quando faltam poucas senhas.',
+    'Avisos do hospital no letreiro das TVs da recepção, com início e fim.',
+    'Passagem de turno da recepção com recados, a situação da fila e a ciência de quem assume.',
+    'Pendências de amanhã: o que pode travar a chegada (confirmação, cadastro, carteirinha, guia, documentos, débito).',
+    'Cortesia de atendimento particular com aprovação do administrador; relatório de faltas por dia e hora.',
+  ] },
   { versao: '2026-12-zg', data: 'dezembro de 2026', titulo: 'Guichês, ligações e o cadastro conferido', itens: [
     'Guichês da recepção (opcional): a senha passa pelo guichê, que chama na TV, e só depois vai para a fila da sala.',
     'Ligações recebidas com motivo e desfecho, modelos de mensagem com variáveis e a lista de pacientes que não chegaram.',

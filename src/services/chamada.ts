@@ -23,6 +23,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { changeStatus } from './appointments.js';
 import { diaIso } from './atestados.js';
+import { avisarVez } from './filaAvisos.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -90,6 +91,7 @@ const view = (q: any) => ({
   agendamento: { id: q.appointment_id as string, protocolo: q.protocol as string, inicio: q.start_at as Date, situacao: q.ag_status as string, procedimento: q.procedimento as string },
   sala: { id: q.room_id as string, nome: q.sala as string },
   chamada: q.called_at ? { em: q.called_at as Date, primeira_em: q.first_called_at as Date, sala: q.sala_chamada as string, vezes: q.call_count as number, por: q.called_by as string } : null,
+  transferencias: q.transfer_count as number, aviso_de_vez_em: q.turn_notified_at as Date | null,
   chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', sem_agendamento: q.walk_in as boolean, impressa: q.printed_count as number, inicio_atendimento_em: q.served_at as Date | null,
   espera_min: minutos(q.arrived_at, q.first_called_at ?? (q.status === 'aguardando' ? new Date() : q.served_at)),
   cancelamento: q.cancelled_at ? { em: q.cancelled_at, por: q.cancelled_by, motivo: q.cancel_reason } : null,
@@ -208,6 +210,7 @@ export async function chamar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cha
             called_room_id = $3, call_count = call_count + 1 WHERE id = $1`, [id, ator(ctx), s.id]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: q.status === 'chamado' ? 'rechamada' : 'chamada', oldStatus: q.status, newStatus: 'chamado',
     diff: { sala: s.name, vez: q.call_count + 1 } });
+  if (q.status !== 'chamado') await avisarVez(db, ctx, q.room_id);   // ADR-581: a fila andou
   return ver(db, id);
 }
 
@@ -278,6 +281,22 @@ export async function liberarGuiche(db: Db, ctx: Ctx, id: string) {
     throw new AppError(409, 'TRANSICAO_INVALIDA', 'A senha não está no guichê');
   await db.query(`UPDATE queue_tickets SET desk_stage = 'liberado', desk_released_at = now(), desk_released_by = $2 WHERE id = $1`, [id, ator(ctx)]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: 'liberada_guiche', diff: { senha: q.code } });
+  await avisarVez(db, ctx, q.room_id);
+  return ver(db, id);
+}
+
+/** Transferir a senha que espera para outra sala (ADR-579): mantém a chegada e a prioridade; o agendamento não muda. */
+export const transferirSchema = z.object({ sala_id: uuid, motivo: z.string().trim().min(3).max(200) }).strict();
+export async function transferir(db: Db, ctx: Ctx, id: string, b: z.infer<typeof transferirSchema>) {
+  const { rows: [q] } = await db.query(`SELECT q.*, r.name AS sala FROM queue_tickets q JOIN rooms r ON r.id = q.room_id WHERE q.id = $1 FOR UPDATE OF q`, [id]);
+  if (!q) throw notFound('Senha');
+  if (!['aguardando', 'ausente'].includes(q.status)) throw new AppError(409, 'TRANSICAO_INVALIDA', `A senha está "${q.status}": só a que espera muda de sala`);
+  if (q.day !== diaIso(new Date(), ctx.timezone)) throw new AppError(409, 'SENHA_DE_OUTRO_DIA', 'A senha é de outro dia');
+  const s = await sala(db, b.sala_id);
+  if (s.id === q.room_id) throw new AppError(422, 'MESMA_SALA', `A senha já é da sala ${s.name}`);
+  await db.query(`UPDATE queue_tickets SET room_id = $2, transfer_count = transfer_count + 1, turn_notified_at = NULL WHERE id = $1`, [id, s.id]);
+  await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: 'transferencia', reason: b.motivo, diff: { senha: q.code, de: q.sala, para: s.name } });
+  await avisarVez(db, ctx, s.id);
   return ver(db, id);
 }
 
@@ -424,7 +443,12 @@ export async function tela(db: Db, panelId: string) {
   const { rows: atr } = await db.query(
     `SELECT pf.name, d.minutes FROM professional_delays d JOIN professionals pf ON pf.id = d.professional_id
       WHERE d.day = $1 AND d.cleared_at IS NULL ORDER BY pf.name LIMIT 6`, [hoje]);
+  // avisos do hospital no letreiro (ADR-580): os de todos os painéis e os deste, no período
+  const { rows: avs } = await db.query(
+    `SELECT text FROM panel_notices WHERE active AND $1::date BETWEEN starts_on AND ends_on AND (panel_id IS NULL OR panel_id = $2)
+      ORDER BY created_at LIMIT 5`, [hoje, panelId]);
   return {
+    avisos: avs.map((a: any) => a.text as string),
     hospital: p.hospital as string, painel: p.name as string, tz: p.timezone as string, voz: p.voice as boolean,
     atrasos: atr.map((a: any) => ({ profissional: a.name as string, minutos: a.minutes as number })),
     chegada: p.self_checkin && !p.revoked_at ? { codigo: codigoChegada(p.token_hash), muda_a_cada_min: CHEGADA.JANELA_MIN } : null,

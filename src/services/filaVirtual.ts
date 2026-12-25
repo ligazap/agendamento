@@ -55,7 +55,7 @@ async function calcular(db: Db, ctx: Ctx, f: { ticketIds?: string[]; salaId?: st
        SELECT q.id, q.code, q.room_id, q.patient_id, r.name AS sala, p.name AS paciente,
               row_number() OVER (PARTITION BY q.room_id ORDER BY q.priority DESC, a.start_at, q.arrived_at) AS posicao
          FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id JOIN rooms r ON r.id = q.room_id JOIN patients p ON p.id = q.patient_id
-        WHERE q.day = $1 AND q.status = 'aguardando'),
+        WHERE q.day = $1 AND q.status = 'aguardando' AND (q.desk_stage IS NULL OR q.desk_stage = 'liberado')),   -- no guichê ainda não está na fila da sala (ADR-575)
      ritmo AS (
        SELECT room_id, count(*)::int AS chamadas,
               extract(epoch FROM max(first_called_at) - min(first_called_at)) / 60 / nullif(count(*) - 1, 0) AS media

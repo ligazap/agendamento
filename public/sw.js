@@ -1,6 +1,6 @@
 // Liga System — service worker (ADR-360). Só cuida dos arquivos da interface: rede primeiro, cópia local se cair.
 // Nunca guarda respostas da API, do portal ou de links públicos: dado de paciente não vai para o cache.
-const CACHE = 'ligasystem-interface-v32';
+const CACHE = 'ligasystem-interface-v33';
 const SHELL = ['/', '/index.html', '/style.css', '/hub.css', '/tema.css', '/agendamento.css', '/visual.css', '/app.js', '/hub.js', '/menu.js',
   '/navegacao.js', '/icones.js', '/telas.js', '/tabelas.js', '/pacbusca.js', '/rotulos.js', '/paleta.js', '/preferencias.js', '/recursos.js', '/suporte.js', '/extras.js', '/equipe.js', '/rotina.js', '/servicos.js', '/gestaoadm.js', '/qualidade.js', '/engajamento.js', '/facilidades.js', '/pertences.js', '/voluntariado.js', '/terceiros.js', '/apoiogeral.js', '/rodape.js', '/utilidades.js', '/tabagismo.js', '/manifest.webmanifest',
   '/app-icones/ligasystem-192.png', '/app-icones/ligasystem-512.png'];

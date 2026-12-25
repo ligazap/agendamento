@@ -22,6 +22,7 @@ import { audit } from './audit.js';
 import { createAppointment } from './appointments.js';
 import { gerarSenha, ver as verSenha } from './chamada.js';
 import { diaIso } from './atestados.js';
+import * as filaVirtual from './filaVirtual.js';
 import { ORIGENS } from './patientAdmin.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -120,6 +121,10 @@ export async function paginaSenha(db: Db, ctx: Ctx, ticketId: string) {
   if (s.situacao === 'cancelado') throw new AppError(409, 'SENHA_CANCELADA', 'A senha foi cancelada');
   const { rows: [q] } = await db.query(`UPDATE queue_tickets SET printed_count = printed_count + 1 WHERE id = $1 RETURNING printed_count`, [ticketId]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: ticketId, action: 'senha_impressa', diff: { senha: s.senha, via: q.printed_count } });
+  // posição na fila (ADR-578): a da fila virtual (ADR-195), com a regra ativa e a senha já na fila da sala
+  const pos = s.situacao === 'aguardando' ? (await filaVirtual.doPaciente(db, ctx, [ticketId])).get(ticketId) : undefined;
+  const posTxt = pos ? `<div class="p"><b>${pos.a_frente === 0 ? 'Você é o próximo' : `${pos.a_frente} ${pos.a_frente === 1 ? 'pessoa' : 'pessoas'} antes de você`}</b>${
+    pos.previsao_min ? ` · espera estimada: cerca de ${pos.previsao_min} min` : ''}</div>` : '';
   const PRIO: Record<string, string> = { idoso_80: 'Prioridade 80+', idoso_60: 'Prioridade 60+', gestante: 'Prioridade: gestante', lactante: 'Prioridade: lactante',
     crianca_colo: 'Prioridade: criança de colo', deficiencia: 'Prioridade: PcD', obesidade: 'Prioridade: obesidade' };
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Senha ${esc(s.senha)}</title><meta name="robots" content="noindex">
@@ -132,7 +137,7 @@ hr{border:0;border-top:1px dashed #000;margin:8px 0}@media print{.dica{display:n
 ${s.motivo_prioridade ? `<div class="p"><b>${esc(PRIO[s.motivo_prioridade] ?? 'Prioridade')}</b></div>` : ''}
 <div class="p">${esc(s.sala.nome)}</div><div class="p">Horário marcado: ${esc(hhmm(s.agendamento.inicio, ctx.timezone))}</div>
 <hr><div class="p">Chegada: ${esc(new Date(s.chegada_em).toLocaleString('pt-BR', { timeZone: ctx.timezone, dateStyle: 'short', timeStyle: 'short' }))}</div>
-<div class="p">Aguarde ser chamado pelo painel.</div>${q.printed_count > 1 ? `<div class="via">${q.printed_count}ª via</div>` : ''}</body></html>`;
+${posTxt}<div class="p">Aguarde ser chamado pelo painel.</div>${q.printed_count > 1 ? `<div class="via">${q.printed_count}ª via</div>` : ''}</body></html>`;
 }
 
 // ------------------------------------------------------------------ origem do paciente (ADR-562)
