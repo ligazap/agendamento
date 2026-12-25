@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zb', data: 'dezembro de 2026', titulo: 'Celular, diálogos e teclado', itens: [
+    'No celular, os títulos dos blocos recolhíveis, os links de navegação e o indicador de painel ficaram com área de toque de pelo menos 24 px.',
+    'Os diálogos (agendar, confirmar, novo cadastro…) agora são anunciados pelo título no leitor de tela.',
+  ] },
   { versao: '2026-12-za', data: 'dezembro de 2026', titulo: '"Realizado" só a partir do dia do atendimento', itens: [
     'Marcar "Realizado" num agendamento de outro dia, à frente, agora é recusado com aviso: antes, o horário voltava a ser oferecido para outro paciente.',
     'No próprio dia vale antes da hora marcada (consulta adiantada). Falta e cancelamento seguem como antes.',

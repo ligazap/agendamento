@@ -4,7 +4,7 @@ Sistema hospitalar (agenda, prontuário, faturamento, portal do paciente) integr
 
 ## Economia de tokens (siga sempre)
 - Não leia arquivo grande inteiro: `public/app.js` (~8,5 mil linhas), `scripts/e2e.ts` (~7 mil), `src/routes/api.ts`, `public/index.html`. Use `grep -n` e `sed -n 'a,bp'` no trecho certo.
-- Para os testes, use `npm run -s check` (typecheck, app.js, e2e e, com `LIGAZAP_CONECTOR`, o contrato): mostra só os totais e as falhas. Com `CHECK_UI=1`, também o teste de tela (`npm run ui`, Playwright e axe, ~4 min); `CHECK_UI=todas` inclui a varredura das ~330 telas (~15 min). `UI_SO=5` roda só uma seção. Tudo roda no CI.
+- Para os testes, use `npm run -s check` (typecheck, app.js, e2e e, com `LIGAZAP_CONECTOR`, o contrato): mostra só os totais e as falhas. Com `CHECK_UI=1`, também o teste de tela (`npm run ui`, Playwright e axe, ~4 min); `CHECK_UI=todas` inclui as varreduras das ~330 telas: acessibilidade, celular, tempo de abertura e diálogos (~25 min). `UI_SO=5` roda só uma seção. Tudo roda no CI.
 - Produção: `npm run -s smoke -- <url> /health /api/v1/rota -- trechoNoAppJs trechoNoIndex`.
 - Inserções grandes: um script Python com `assert s.count(ancora) == 1` e substituição, em vez de vários Edits.
 - Relatório final: o que mudou, os testes (números) e as pendências, em poucas linhas. Sem repetir o código.

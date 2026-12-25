@@ -19024,4 +19024,11 @@ async function secaoRealizadoFuturo(q1: (sql: string, params?: unknown[]) => Pro
     r.status === 422 && r.body?.erro?.codigo === 'REALIZADO_NO_FUTURO' && /dia do atendimento/.test(r.body?.erro?.mensagem), r.body);
   const [d] = await q1(`SELECT status::text AS status FROM appointments WHERE id = $1`, [a.id]);
   check('o agendamento continua ativo (o horário não fica livre para outro paciente)', ['agendado', 'confirmado', 'em_atendimento'].includes(d.status), d);
+  // no próprio dia vale, até antes da hora marcada (consulta adiantada): o mesmo agendamento passa para hoje (ADR-521)
+  const [h] = await q1(`WITH t AS (SELECT t.timezone AS tz, a.end_at - a.start_at AS dur FROM appointments a JOIN tenants t ON t.id = a.tenant_id WHERE a.id = $1),
+      ini AS (SELECT least(now() + interval '30 minutes', ((now() AT TIME ZONE tz)::date + interval '1 day' - interval '6 minutes') AT TIME ZONE tz) AS s, dur FROM t)
+    UPDATE appointments a SET start_at = ini.s, end_at = ini.s + ini.dur FROM ini WHERE a.id = $1 RETURNING a.start_at > now() AS antes`, [a.id]);
+  const rh = await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/status`, { status: 'realizado' });
+  check(`agendamento de hoje${h.antes ? ', antes da hora marcada' : ''}: "Realizado" aceito`, rh.status === 200 && rh.body?.status === 'realizado', rh.body);
+  regraRealizado.liberarFuturo = true;
 }

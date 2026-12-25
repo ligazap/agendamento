@@ -294,6 +294,103 @@ async function axe(p, seletor) {
     if (await menu.count()) { await menu.click(); await cel.p.waitForTimeout(300); check('o menu Ações abre', (await cel.p.locator('.aa-menu[open]').count()) === 1); }
     check('nenhum erro no console (celular)', cel.erros.length === 0, cel.erros);
     }
+    if (roda(8)) {
+    secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
+    const cel = await entrar(b, { ...devices['iPhone 13'] });
+    const telas = await cel.p.$$eval('#tabs button[data-tab]', (x) => [...new Set(x.map((b) => b.dataset.tab))]);
+    const lateral = {}, pequenos = {};
+    for (const t of telas) {
+      await cel.p.evaluate((x) => document.querySelector(`#tabs button[data-tab="${x}"]`).click(), t);
+      await cel.p.waitForTimeout(250);
+      const r = await cel.p.evaluate((x) => {
+        const sec = document.querySelector(`#tab-${x}`);
+        if (!sec || sec.hidden) return null;
+        const W = innerWidth, nome = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+        const rola = (e) => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+        const vis = (e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+        const fora = [...sec.querySelectorAll('*')].filter((e) => vis(e) && e.getBoundingClientRect().right > W + 1 && !rola(e)).map(nome);
+        const alvo = [...sec.querySelectorAll('button, select, summary, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [role=button]')]
+          .filter((e) => vis(e) && !e.closest('[hidden]')).filter((e) => { const q = e.getBoundingClientRect(); return q.width < 24 || q.height < 24; })
+          .map((e) => `${nome(e)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`);
+        return { larg: document.documentElement.scrollWidth > W + 1, fora: [...new Set(fora)].slice(0, 4), alvo: [...new Set(alvo)].slice(0, 4), nAlvo: alvo.length };
+      }, t);
+      if (!r) continue;
+      if (r.larg || r.fora.length) lateral[t] = r.fora;
+      if (r.nAlvo) pequenos[t] = r.alvo;
+    }
+    console.log(`     ${telas.length} telas; rolagem lateral em ${Object.keys(lateral).length}, alvos pequenos em ${Object.keys(pequenos).length}`);
+    check('nenhuma tela com rolagem lateral no celular (tabelas rolam dentro da própria caixa)', !Object.keys(lateral).length, lateral);
+    check('nenhum botão, seleção ou campo menor que 24 px no celular (WCAG 2.2, 2.5.8)', !Object.keys(pequenos).length, pequenos);
+    check('nenhum erro no console (celular, todas as telas)', cel.erros.length === 0, cel.erros.slice(0, 5));
+    }
+    if (roda(9)) {
+    secao('9. Tempo de abertura de cada tela e chamadas à API (ADR-521)');
+    await p.evaluate(() => {
+      const w = window; if (w.__med) return; w.__med = { pend: 0, total: 0 };
+      const f0 = w.fetch.bind(w);
+      w.fetch = (...a) => { w.__med.pend++; w.__med.total++; return f0(...a).finally(() => { w.__med.pend--; }); };
+    });
+    const telas = await p.$$eval('#tabs button[data-tab]', (x) => [...new Set(x.map((b) => b.dataset.tab))]);
+    const med = [];
+    for (const t of telas) {
+      const r = await p.evaluate(async (x) => {
+        const m = window.__med; const t0 = performance.now(), n0 = m.total;
+        document.querySelector(`#tabs button[data-tab="${x}"]`).click();
+        let quieto = 0, fim = t0;
+        while (performance.now() - t0 < 10000) {
+          await new Promise((r) => setTimeout(r, 25));
+          if (m.pend === 0) { if (!quieto) { quieto = performance.now(); fim = quieto; } if (performance.now() - quieto > 200) break; } else quieto = 0;
+        }
+        return { ms: Math.round(fim - t0), n: m.total - n0 };
+      }, t);
+      med.push({ t, ...r });
+    }
+    med.sort((a, b) => b.ms - a.ms);
+    const TETO_MS = 2500, TETO_N = 8;
+    console.log(`     ${med.length} telas; mais lentas: ${med.slice(0, 8).map((m) => `${m.t} ${m.ms} ms/${m.n}`).join(', ')}`);
+    const muitas = [...med].sort((a, b) => b.n - a.n);
+    console.log(`     mais chamadas: ${muitas.slice(0, 8).map((m) => `${m.t} ${m.n}`).join(', ')}`);
+    if (process.env.UI_MED) require('node:fs').writeFileSync(process.env.UI_MED, JSON.stringify(med, null, 1));
+    check(`toda tela abre em até ${TETO_MS} ms (servidor local)`, med.every((m) => m.ms <= TETO_MS), med.filter((m) => m.ms > TETO_MS));
+    check(`nenhuma tela faz mais de ${TETO_N} chamadas à API ao abrir`, med.every((m) => m.n <= TETO_N), muitas.filter((m) => m.n > TETO_N));
+    }
+    if (roda(10)) {
+    secao('10. Diálogos e teclado: o primeiro diálogo de cada tela (axe, foco ao abrir, Esc fecha e o foco volta) (ADR-521)');
+    await p.addScriptTag({ path: AXE }).catch(() => {});
+    const telas = await p.$$eval('#tabs button[data-tab]', (x) => [...new Set(x.map((b) => b.dataset.tab))]);
+    const ABRE = /^(\+\s*)?(Nov[oa]|Adicionar|Registrar|Cadastrar|Incluir|Editar|Abrir)\b/;
+    const probl = {}; let abertos = 0;
+    for (const t of telas) {
+      await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+      await p.evaluate((x) => document.querySelector(`#tabs button[data-tab="${x}"]`).click(), t);
+      await p.waitForTimeout(300);
+      const alvo = await p.evaluate(({ x, re }) => {
+        const sec = document.querySelector(`#tab-${x}`); if (!sec || sec.hidden) return null;
+        const b = [...sec.querySelectorAll('button')].find((e) => e.offsetParent && !e.disabled && new RegExp(re).test(e.textContent.trim()));
+        if (!b) return null; b.setAttribute('data-ui-abre', '1'); return b.textContent.trim().slice(0, 40);
+      }, { x: t, re: ABRE.source });
+      if (!alvo) continue;
+      await p.focus('[data-ui-abre="1"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+      const r = await p.evaluate(async () => {
+        const d = document.querySelector('dialog[open]'); if (!d) return null;
+        const nome = d.getAttribute('aria-labelledby') ? document.getElementById(d.getAttribute('aria-labelledby'))?.textContent.trim() : d.getAttribute('aria-label');
+        const v = await window.axe.run(d, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] });
+        return { id: d.id, nome: nome ?? '', focoDentro: d.contains(document.activeElement), v: v.violations.map((y) => `${y.id}: ${y.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`) };
+      });
+      if (!r) { await p.evaluate(() => document.querySelector('[data-ui-abre]')?.removeAttribute('data-ui-abre')); continue; }
+      abertos++;
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      const fim = await p.evaluate(() => ({ fechou: !document.querySelector('dialog[open]'), voltou: document.activeElement?.getAttribute('data-ui-abre') === '1' }));
+      await p.evaluate(() => document.querySelector('[data-ui-abre]')?.removeAttribute('data-ui-abre'));
+      const erros = [...r.v, !r.nome && 'o diálogo não tem nome (aria-labelledby/aria-label)', !r.focoDentro && 'o foco não entrou no diálogo',
+        !fim.fechou && 'Esc não fechou', fim.fechou && !fim.voltou && 'o foco não voltou ao botão que abriu'].filter(Boolean);
+      if (erros.length) probl[`${t} (${alvo})`] = erros;
+    }
+    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    console.log(`     ${abertos} diálogos abertos pelo teclado em ${telas.length} telas`);
+    check('ao menos 20 diálogos testados', abertos >= 20, abertos);
+    check('diálogos sem problema de acessibilidade, com nome, foco dentro, Esc e foco de volta', !Object.keys(probl).length, probl);
+    }
   } catch (e) {
     falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n')[0]}`);
     if (process.env.UI_SHOT && paginaAtual) await paginaAtual.screenshot({ path: `${process.env.UI_SHOT}/parou.png`, fullPage: true }).catch(() => {});
