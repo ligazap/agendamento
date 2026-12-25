@@ -290,6 +290,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   const patient = await umaVez(memo, `paciente:${JSON.stringify(b.paciente)}`, () => resolvePatient(db, ctx, b.paciente));
   // Registro de óbito (ADR-172)
   await umaVez(memo, `obito:${patient.id}`, () => obito.verificar(db, patient.id));
+  // Agendamento restrito (ADR-574): o bot e o portal não marcam nem remarcam; a equipe sim. O motivo fica interno.
+  if (ctx.isBot && (await db.query(`SELECT 1 FROM patients_data WHERE id = $1 AND booking_restricted`, [patient.id])).rowCount)
+    throw new AppError(422, 'AGENDAMENTO_RESTRITO', 'Para este paciente, o agendamento é feito pela recepção. Fale com a central de agendamento.');
   // Política de faltas (ADR-160): o canal automático não marca o paciente acima do limite; a remarcação segue.
   if (!opts.rescheduledFrom) await faltas.verificar(db, ctx, patient.id);
 

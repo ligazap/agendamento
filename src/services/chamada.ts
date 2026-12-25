@@ -77,9 +77,10 @@ export const nomeTv = (nome: string) => {
 };
 
 const SQL = `SELECT q.*, p.name AS paciente, p.medical_record, a.protocol, a.start_at, a.status AS ag_status, pr.name AS procedimento,
-                    r.name AS sala, cr.name AS sala_chamada
+                    r.name AS sala, cr.name AS sala_chamada, dk.name AS guiche
                FROM queue_tickets q JOIN patients p ON p.id = q.patient_id JOIN appointments a ON a.id = q.appointment_id
-               JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms r ON r.id = q.room_id LEFT JOIN rooms cr ON cr.id = q.called_room_id`;
+               JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms r ON r.id = q.room_id LEFT JOIN rooms cr ON cr.id = q.called_room_id
+               LEFT JOIN reception_desks dk ON dk.id = q.desk_id`;
 const minutos = (de: Date | string | null, ate: Date | string | null) => (de && ate ? Math.max(0, Math.round((new Date(ate).getTime() - new Date(de).getTime()) / 60_000)) : null);
 const view = (q: any) => ({
   id: q.id as string, senha: q.code as string, dia: q.day as string,
@@ -92,6 +93,10 @@ const view = (q: any) => ({
   chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', sem_agendamento: q.walk_in as boolean, impressa: q.printed_count as number, inicio_atendimento_em: q.served_at as Date | null,
   espera_min: minutos(q.arrived_at, q.first_called_at ?? (q.status === 'aguardando' ? new Date() : q.served_at)),
   cancelamento: q.cancelled_at ? { em: q.cancelled_at, por: q.cancelled_by, motivo: q.cancel_reason } : null,
+  // etapa do guichê (ADR-575): a mesma senha passa antes pelo guichê; só depois de liberada vai para a sala
+  guiche: q.desk_stage ? { etapa: q.desk_stage as 'guiche' | 'chamado' | 'liberado', nome: (q.guiche ?? null) as string | null,
+    chamado_em: q.desk_called_at as Date | null, vezes: q.desk_call_count as number, liberado_em: q.desk_released_at as Date | null,
+    espera_min: minutos(q.arrived_at, q.desk_first_called_at ?? (q.desk_stage === 'guiche' ? new Date() : q.desk_released_at)) } : null,
 });
 export type Senha = ReturnType<typeof view>;
 
@@ -130,10 +135,12 @@ export async function gerarSenha(db: Db, ctx: Ctx, a: any, hoje: string, marcado
   const { rows: [n] } = await db.query(`SELECT coalesce(max(seq), 0) + 1 AS n FROM queue_tickets WHERE day = $1`, [hoje]);
   if (n.n > 9999) throw new AppError(422, 'LIMITE_DE_SENHAS', 'Limite de senhas do dia');
   const code = `${prioridade ? 'P' : 'N'}${String(n.n).padStart(3, '0')}`;
+  const guiche = await guicheLigado(db);
   const { rows: [q] } = await db.query(
-    `INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, priority, priority_reason, checked_in_by, checkin_channel)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [ctx.tenantId, hoje, n.n, code, a.id, a.patient_id, a.room_id, prioridade, motivo, canal === 'portal' ? `${ctx.actorName} (portal do paciente)` : canal === 'totem' ? `${ctx.actorName} (totem)` : ator(ctx), canal]);
+    `INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, priority, priority_reason, checked_in_by, checkin_channel, desk_stage)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [ctx.tenantId, hoje, n.n, code, a.id, a.patient_id, a.room_id, prioridade, motivo, canal === 'portal' ? `${ctx.actorName} (portal do paciente)` : canal === 'totem' ? `${ctx.actorName} (totem)` : ator(ctx), canal,
+     guiche ? 'guiche' : null]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: q.id, action: 'chegada', newStatus: 'aguardando',
     diff: { senha: code, protocolo: a.protocol, prioridade: motivo, canal } });
   return q.id as string;
@@ -171,6 +178,7 @@ export async function fila(db: Db, ctx: Ctx, q: z.infer<typeof filaSchema>) {
     dia, senhas,
     resumo: {
       aguardando: senhas.filter((s) => s.situacao === 'aguardando').length,
+      no_guiche: senhas.filter((s) => s.situacao === 'aguardando' && ['guiche', 'chamado'].includes(s.guiche?.etapa ?? '')).length,
       chamados: senhas.filter((s) => s.situacao === 'chamado').length,
       em_atendimento: senhas.filter((s) => s.situacao === 'em_atendimento').length,
       ausentes: senhas.filter((s) => s.situacao === 'ausente').length,
@@ -193,6 +201,7 @@ export async function chamar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cha
   if (!q) throw notFound('Senha');
   if (!['aguardando', 'chamado', 'ausente'].includes(q.status)) throw new AppError(409, 'TRANSICAO_INVALIDA', `A senha está "${q.status}"`);
   if (q.day !== diaIso(new Date(), ctx.timezone)) throw new AppError(409, 'SENHA_DE_OUTRO_DIA', 'A senha é de outro dia');
+  noGuiche(q);
   const s = await sala(db, b.sala_id ?? q.room_id);
   await db.query(
     `UPDATE queue_tickets SET status = 'chamado', called_at = now(), first_called_at = coalesce(first_called_at, now()), called_by = $2,
@@ -207,7 +216,7 @@ export async function proximo(db: Db, ctx: Ctx, b: z.infer<typeof proximoSchema>
   const s = await sala(db, b.sala_id);
   const { rows: [q] } = await db.query(
     `SELECT q.id FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id
-      WHERE q.day = $1 AND q.room_id = $2 AND q.status = 'aguardando'
+      WHERE q.day = $1 AND q.room_id = $2 AND q.status = 'aguardando' AND (q.desk_stage IS NULL OR q.desk_stage = 'liberado')
       ORDER BY q.priority DESC, a.start_at, q.arrived_at LIMIT 1 FOR UPDATE OF q SKIP LOCKED`, [diaIso(new Date(), ctx.timezone), s.id]);
   if (!q) throw new AppError(404, 'FILA_VAZIA', `Ninguém aguardando para ${s.name}`);
   return chamar(db, ctx, q.id, { sala_id: s.id });
@@ -217,9 +226,58 @@ export async function iniciar(db: Db, ctx: Ctx, id: string) {
   const { rows: [q] } = await db.query(`SELECT q.*, a.status AS ag_status FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id WHERE q.id = $1 FOR UPDATE OF q`, [id]);
   if (!q) throw notFound('Senha');
   if (!['aguardando', 'chamado'].includes(q.status)) throw new AppError(409, 'TRANSICAO_INVALIDA', `A senha está "${q.status}"`);
+  noGuiche(q);
   if (['agendado', 'confirmado'].includes(q.ag_status)) await changeStatus(db, ctx, q.appointment_id, { status: 'em_atendimento' } as any);
   await db.query(`UPDATE queue_tickets SET status = 'em_atendimento', served_at = now() WHERE id = $1`, [id]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: 'inicio', oldStatus: q.status, newStatus: 'em_atendimento' });
+  return ver(db, id);
+}
+
+/** A senha que ainda está no guichê (ADR-575) não vai para a sala. */
+const noGuiche = (q: any) => {
+  if (q.desk_stage === 'guiche' || q.desk_stage === 'chamado')
+    throw new AppError(409, 'NO_GUICHE', `A senha ${q.code} ainda está no guichê: libere no guichê antes de chamar para a sala`);
+};
+export async function guicheLigado(db: Db) {
+  const { rows: [g] } = await db.query(`SELECT enabled FROM reception_desk_settings`);
+  return !!g?.enabled;
+}
+async function guicheAtivo(db: Db, id: string) {
+  const { rows: [g] } = await db.query(`SELECT id, name FROM reception_desks WHERE id = $1 AND active`, [id]);
+  if (!g) throw notFound('Guichê');
+  return g as { id: string; name: string };
+}
+export const guicheSchema = z.object({ guiche_id: uuid }).strict();
+/** O guichê chama a senha (ou rechama). */
+export async function chamarGuiche(db: Db, ctx: Ctx, id: string, b: z.infer<typeof guicheSchema>) {
+  const { rows: [q] } = await db.query(`SELECT * FROM queue_tickets WHERE id = $1 FOR UPDATE`, [id]);
+  if (!q) throw notFound('Senha');
+  if (!['guiche', 'chamado'].includes(q.desk_stage ?? '') || q.status !== 'aguardando')
+    throw new AppError(409, 'TRANSICAO_INVALIDA', 'A senha não está aguardando o guichê');
+  if (q.day !== diaIso(new Date(), ctx.timezone)) throw new AppError(409, 'SENHA_DE_OUTRO_DIA', 'A senha é de outro dia');
+  const g = await guicheAtivo(db, b.guiche_id);
+  await db.query(`UPDATE queue_tickets SET desk_stage = 'chamado', desk_id = $2, desk_called_at = now(), desk_first_called_at = coalesce(desk_first_called_at, now()),
+                         desk_call_count = desk_call_count + 1, desk_called_by = $3 WHERE id = $1`, [id, g.id, ator(ctx)]);
+  await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: q.desk_stage === 'chamado' ? 'rechamada_guiche' : 'chamada_guiche', diff: { guiche: g.name, vez: q.desk_call_count + 1 } });
+  return ver(db, id);
+}
+/** Próximo do guichê: prioridade e depois a chegada (o horário marcado conta na sala). */
+export async function proximoGuiche(db: Db, ctx: Ctx, b: z.infer<typeof guicheSchema>) {
+  const g = await guicheAtivo(db, b.guiche_id);
+  const { rows: [q] } = await db.query(
+    `SELECT id FROM queue_tickets WHERE day = $1 AND status = 'aguardando' AND desk_stage = 'guiche'
+      ORDER BY priority DESC, arrived_at LIMIT 1 FOR UPDATE SKIP LOCKED`, [diaIso(new Date(), ctx.timezone)]);
+  if (!q) throw new AppError(404, 'FILA_VAZIA', `Ninguém aguardando o guichê (${g.name})`);
+  return chamarGuiche(db, ctx, q.id, b);
+}
+/** O guichê termina: a senha entra na fila da sala, com a mesma posição de prioridade. */
+export async function liberarGuiche(db: Db, ctx: Ctx, id: string) {
+  const { rows: [q] } = await db.query(`SELECT * FROM queue_tickets WHERE id = $1 FOR UPDATE`, [id]);
+  if (!q) throw notFound('Senha');
+  if (!['guiche', 'chamado'].includes(q.desk_stage ?? '') || q.status !== 'aguardando')
+    throw new AppError(409, 'TRANSICAO_INVALIDA', 'A senha não está no guichê');
+  await db.query(`UPDATE queue_tickets SET desk_stage = 'liberado', desk_released_at = now(), desk_released_by = $2 WHERE id = $1`, [id, ator(ctx)]);
+  await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: 'liberada_guiche', diff: { senha: q.code } });
   return ver(db, id);
 }
 
@@ -351,6 +409,17 @@ export async function tela(db: Db, panelId: string) {
       WHERE q.day = $1 AND q.status = 'chamado' AND q.called_at > now() - make_interval(hours => $2)
         AND (cardinality($3::uuid[]) = 0 OR q.called_room_id = ANY($3::uuid[]))
       ORDER BY q.called_at DESC LIMIT 7`, [hoje, TV_HORAS, p.room_ids]);
+  // guichê (ADR-575): as chamadas do guichê aparecem nos painéis sem filtro de sala
+  if (!p.room_ids?.length) {
+    const { rows: gs } = await db.query(
+      `SELECT q.code, q.desk_called_at AS called_at, q.desk_call_count AS call_count, pt.name, dk.name AS sala FROM queue_tickets q
+         JOIN patients pt ON pt.id = q.patient_id JOIN reception_desks dk ON dk.id = q.desk_id
+        WHERE q.day = $1 AND q.status = 'aguardando' AND q.desk_stage = 'chamado' AND q.desk_called_at > now() - make_interval(hours => $2)
+        ORDER BY q.desk_called_at DESC LIMIT 7`, [hoje, TV_HORAS]);
+    rows.push(...gs);
+    rows.sort((x: any, y: any) => new Date(y.called_at).getTime() - new Date(x.called_at).getTime());
+    rows.splice(7);
+  }
   // atraso do médico (ADR-564): o que a recepção informou hoje
   const { rows: atr } = await db.query(
     `SELECT pf.name, d.minutes FROM professional_delays d JOIN professionals pf ON pf.id = d.professional_id

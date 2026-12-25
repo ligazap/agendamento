@@ -976,3 +976,16 @@ table.atalhos td { padding: .3rem .6rem; } kbd { padding: .1rem .4rem; border: 1
 /* espera longa na fila (ADR-559) */
 .ld-resumo .qc-longa { background: var(--err-bg); color: var(--err); }
 .kpc-texto { white-space: pre-wrap; max-width: 60ch; }
+/* leva ADR-567 a 577 */
+.msd-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
+.msd-sala h3 { margin: 0 0 .5rem; font-size: 15px; }
+.msd-turno { padding: .4rem .5rem; border-left: 3px solid var(--line); margin: .3rem 0; }
+.msd-agora { border-left-color: var(--accent); background: var(--info-bg); }
+.eph-barra { display: inline-block; height: .6em; background: var(--accent); border-radius: 2px; vertical-align: middle; }
+.eph-mapa td, .eph-mapa th { text-align: center; padding: .3rem .45rem; }
+.eph-n1 { background: var(--ok-bg); color: var(--ok); }
+.eph-n2 { background: var(--info-bg); color: var(--info); }
+.eph-n3 { background: var(--warn-bg); color: var(--warn); }
+.eph-n4 { background: var(--err-bg); color: var(--err); font-weight: 600; }
+.hcd-item { border-bottom: 1px solid var(--line); padding: .3rem 0; }
+.hcd-item ul { margin: .2rem 0 .2rem 1.1rem; padding: 0; }

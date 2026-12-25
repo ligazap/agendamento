@@ -8329,6 +8329,7 @@ async function main() {
     await secaoPacienteLeva2(q1);
     await secaoRecepcaoLeva3(q1);
     await secaoRecepcaoLeva4(q1);
+    await secaoRecepcaoLeva5(q1);
   }
 
 
@@ -19482,4 +19483,176 @@ async function secaoRecepcaoLeva4(q1: (sql: string, params?: unknown[]) => Promi
   check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 5 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
   const outro = await call('recVida', 'GET', '/api/v1/insurer-waiting-periods');
   check('outro hospital não vê as carências deste', outro.status === 200 && !outro.body?.carencias?.some((x: any) => x.id === cr.body?.id), outro.body);
+}
+
+async function secaoRecepcaoLeva5(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Ligações, modelos, mapa de salas, não chegaram, histórico, documentos, contato, agendamento restrito, guichês, permanência e espera por hora (ADR-567 a 577)');
+  const T = '10000000-0000-4000-8000-000000000001', ANA = '30000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const [proc] = await q1(`SELECT id, specialty_id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [sala] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Leva 5', 'consultorio') RETURNING id`, [T]);
+  const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+  const agHoje = async (pid: string, desloc: string, status = 'agendado') => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, now() + $6::interval, now() + $6::interval + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
+    [T, status, pid, proc.id, sala.id, desloc]))[0] as { id: string; protocol: string };
+
+  // ligações recebidas (ADR-567)
+  check('ligação: faturamento → 403; motivo inválido → 400', (await call('faturamento', 'POST', '/api/v1/reception-calls', { motivo: 'agendar', desfecho: 'resolvido' })).status === 403
+    && (await call('recepcao', 'POST', '/api/v1/reception-calls', { motivo: 'xx', desfecho: 'resolvido' })).status === 400);
+  const lg = await call('recepcao', 'POST', '/api/v1/reception-calls', { motivo: 'remarcar', desfecho: 'retornar', nome: 'Dona Ligação', telefone: '(11) 98888-4321', duracao_s: 180, observacao: 'Ligar à tarde' });
+  check('ligação registrada: do telefone só os 4 últimos dígitos', lg.status === 201 && lg.body?.telefone === '***4321' && lg.body?.desfecho_nome === 'Retornar a ligação', lg.body);
+  const [lgDb] = await q1(`SELECT phone_last4 FROM reception_calls WHERE id = $1`, [lg.body?.id]);
+  check('no banco não fica o telefone inteiro', lgDb?.phone_last4 === '4321');
+  const lgDia = await call('recepcao', 'GET', `/api/v1/reception-calls?dia=${hojeSp}`), lgRet = await call('recepcao', 'GET', '/api/v1/reception-calls?retornar=sim');
+  check('lista do dia e a lista "a retornar"', lgDia.body?.ligacoes?.some((x: any) => x.id === lg.body?.id) && lgRet.body?.ligacoes?.some((x: any) => x.id === lg.body?.id));
+  const lgRel = await call('admin', 'GET', `/api/v1/reports/reception-calls?de=${hojeSp}&ate=${hojeSp}`);
+  check('relatório: por hora, motivo e desfecho; só o admin', lgRel.status === 200 && lgRel.body?.total >= 1 && lgRel.body?.por_hora?.length >= 1
+    && lgRel.body?.por_motivo?.some((m: any) => m.motivo === 'remarcar') && (await call('recepcao', 'GET', `/api/v1/reports/reception-calls?de=${hojeSp}&ate=${hojeSp}`)).status === 403, lgRel.body);
+
+  // modelos de mensagem (ADR-568)
+  const pm = await pac(57001, 'Marina Modelo Teixeira');
+  const agM = await agHoje(pm.id, '3 hours');
+  check('modelo: só o admin grava; variável desconhecida → 400', (await call('recepcao', 'PUT', '/api/v1/message-templates', { nome: 'Lembrete', texto: 'Olá {nome}, tudo bem?' })).status === 403
+    && (await call('admin', 'PUT', '/api/v1/message-templates', { nome: 'Errado', texto: 'Olá {apelido}, tudo bem por aí?' })).status === 400);
+  const md = await call('admin', 'PUT', '/api/v1/message-templates', { nome: 'Lembrete do dia', categoria: 'confirmacao', texto: 'Olá, {nome}! Seu atendimento ({servico}) é em {data} às {hora}. Protocolo {protocolo}. {hospital}' });
+  const mdDup = await call('admin', 'PUT', '/api/v1/message-templates', { nome: 'lembrete do dia', texto: 'Outro texto qualquer {nome}' });
+  check('modelo gravado; mesmo nome → 409', md.status === 200 && md.body?.usa_agendamento === true && mdDup.status === 409, [md.body, mdDup.body?.erro]);
+  const semAg = await call('recepcao', 'POST', `/api/v1/message-templates/${md.body?.id}/render`, { paciente_id: pm.id });
+  const comAg = await call('recepcao', 'POST', `/api/v1/message-templates/${md.body?.id}/render`, { paciente_id: pm.id, agendamento_id: agM.id });
+  check('sem agendamento, o modelo que usa a data → 422; com ele, o texto vem preenchido e o link do WhatsApp', semAg.body?.erro?.codigo === 'MODELO_PEDE_AGENDAMENTO'
+    && comAg.status === 200 && /^Olá, Marina! /.test(comAg.body?.texto) && comAg.body.texto.includes(agM.protocol) && !/\{/.test(comAg.body.texto)
+    && /^https:\/\/wa\.me\/\d+\?text=/.test(comAg.body?.whatsapp ?? ''), comAg.body ?? semAg.body);
+  const msg = await call('recepcao', 'POST', `/api/v1/patients/${pm.id}/mensagens`, { tipo: 'modelo', texto: comAg.body?.texto });
+  check('a mensagem do modelo fica na ficha (tipo "modelo")', msg.status === 201 || msg.status === 200, msg.body?.erro);
+
+  // mapa de salas (ADR-569)
+  const dia = weekday(5);
+  const mp = await call('recepcao', 'GET', `/api/v1/room-map?dia=${dia}`);
+  check('mapa de salas: salas com os turnos das grades do dia', mp.status === 200 && mp.body?.salas?.length >= 1 && mp.body.salas[0].turnos?.[0]?.inicio?.length === 5, mp.body?.salas?.[0]);
+  const mph = await fetch(`${BASE}/api/v1/room-map/impressao?dia=${dia}`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } });
+  const mpt = await mph.text();
+  check('mapa impresso: HTML sem script', mph.status === 200 && /Mapa de salas/.test(mpt) && !/<script/i.test(mpt));
+  check('o bot não vê o mapa (403)', (await call('bot', 'GET', `/api/v1/room-map?dia=${dia}`)).status === 403);
+
+  // pacientes que não chegaram (ADR-570)
+  const [mesmoDia] = await q1(`SELECT ((now() - interval '40 minutes') AT TIME ZONE 'America/Sao_Paulo')::date = (now() AT TIME ZONE 'America/Sao_Paulo')::date AS ok`);
+  const pn = await pac(57002, 'Norberto Atrasado Lima');
+  const agN = mesmoDia.ok ? await agHoje(pn.id, '-40 minutes') : null;
+  const nc = await call('recepcao', 'GET', '/api/v1/appointments-not-arrived?minutos=15');
+  const ncX = nc.body?.pacientes?.find((x: any) => x.agendamento.id === agN?.id);
+  check('não chegou: aparece com a mensagem pronta e o telefone mascarado', !agN || (ncX && /Norberto/.test(ncX.mensagem) && /\*/.test(ncX.paciente.telefone ?? '')
+    && /^https:\/\/wa\.me\//.test(ncX.whatsapp ?? '')), ncX ?? nc.body);
+  check('com 60 min de tolerância ainda não aparece', !agN || !(await call('recepcao', 'GET', '/api/v1/appointments-not-arrived?minutos=60')).body?.pacientes?.some((x: any) => x.agendamento.id === agN.id));
+  if (agN) {
+    await call('recepcao', 'POST', `/api/v1/patients/${pn.id}/mensagens`, { tipo: 'nao_chegou', texto: ncX?.mensagem ?? 'Você está a caminho?' });
+    const nc2 = (await call('recepcao', 'GET', '/api/v1/appointments-not-arrived?minutos=15')).body?.pacientes?.find((x: any) => x.agendamento.id === agN.id);
+    const fl = await call('recepcao', 'PATCH', `/api/v1/appointments/${agN.id}/status`, { status: 'faltou', motivo: 'Não chegou' });
+    const nc3 = (await call('recepcao', 'GET', '/api/v1/appointments-not-arrived?minutos=15')).body?.pacientes?.some((x: any) => x.agendamento.id === agN.id);
+    check('avisado fica marcado; com a falta registrada sai da lista', nc2?.avisado_em && fl.status === 200 && !nc3, [nc2, fl.body?.erro]);
+  }
+
+  // histórico do cadastro (ADR-571)
+  const ph = await pac(57003, 'Helio Historico Prado');
+  await call('recepcao', 'PATCH', `/api/v1/patients/${ph.id}`, { nome: 'Hélio Histórico Prado', telefone: '+5511977776543' });
+  const hc = await call('recepcao', 'GET', `/api/v1/patients/${ph.id}/registration-history`);
+  const alt = hc.body?.historico?.find((x: any) => x.acao === 'atualizacao_cadastro');
+  check('histórico: o cadastro e a alteração campo a campo, com o telefone mascarado', hc.status === 200 && hc.body.historico.some((x: any) => x.acao === 'cadastro')
+    && alt?.campos?.some((c: any) => c.campo === 'nome' && c.de === 'Helio Historico Prado' && c.para === 'Hélio Histórico Prado')
+    && alt?.campos?.some((c: any) => c.campo === 'telefone' && /\*/.test(c.para) && !c.para.includes('77776543')), alt);
+  check('histórico: o bot não vê (403)', (await call('bot', 'GET', `/api/v1/patients/${ph.id}/registration-history`)).status === 403);
+
+  // documentos do atendimento (ADR-572)
+  check('documento: só o admin configura', (await call('recepcao', 'PUT', '/api/v1/procedure-required-docs', { procedimento_id: proc.id, nome: 'Pedido médico' })).status === 403);
+  const d1 = await call('admin', 'PUT', '/api/v1/procedure-required-docs', { procedimento_id: proc.id, nome: 'Pedido médico', obrigatorio: true });
+  const d2 = await call('admin', 'PUT', '/api/v1/procedure-required-docs', { procedimento_id: proc.id, nome: 'Exames anteriores', obrigatorio: false });
+  const dc0 = await call('recepcao', 'GET', `/api/v1/appointments/${agM.id}/required-docs`);
+  check('agendamento: os documentos do procedimento, faltando o obrigatório', d1.status === 200 && d2.status === 200 && dc0.body?.documentos?.length >= 2 && dc0.body?.faltam_obrigatorios >= 1 && !dc0.body?.completo, dc0.body);
+  const [outroDoc] = await q1(`INSERT INTO procedure_required_docs (tenant_id, procedure_id, name, updated_by) SELECT $1, id, 'Doc de outro procedimento', 'e2e' FROM procedures
+    WHERE tenant_id = $1 AND id <> $2 LIMIT 1 RETURNING id`, [T, proc.id]);
+  check('documento de outro procedimento → 422', (await call('recepcao', 'POST', `/api/v1/appointments/${agM.id}/required-docs`, { itens: [{ documento_id: outroDoc.id, entregue: true }] })).body?.erro?.codigo === 'DOCUMENTO_INVALIDO');
+  const dc1 = await call('recepcao', 'POST', `/api/v1/appointments/${agM.id}/required-docs`, { itens: dc0.body.documentos.map((x: any) => ({ documento_id: x.id, entregue: x.obrigatorio })) });
+  check('entregue o obrigatório: completo, com quem conferiu', dc1.status === 200 && dc1.body?.completo && dc1.body.documentos.every((x: any) => x.conferido?.por), dc1.body);
+
+  // contato conferido (ADR-573)
+  const f0 = (await call('recepcao', 'GET', `/api/v1/patients/${ph.id}/ficha`)).body;
+  const cc = await call('recepcao', 'POST', `/api/v1/patients/${ph.id}/contact-checked`, {});
+  const f1 = (await call('recepcao', 'GET', `/api/v1/patients/${ph.id}/ficha`)).body;
+  check('contato conferido: antes vazio, depois com data e quem conferiu', !f0?.paciente?.contato_conferido_em && cc.status === 200 && !!f1?.paciente?.contato_conferido_em
+    && /recepcao/.test(f1.paciente.contato_conferido_por ?? ''), [f0?.paciente?.contato_conferido_em, f1?.paciente]);
+  check('contato conferido: o faturamento não marca (403)', (await call('faturamento', 'POST', `/api/v1/patients/${ph.id}/contact-checked`, {})).status === 403);
+
+  // agendamento restrito (ADR-574)
+  const pr = newPatient(57004);
+  const prId = (await call('recepcao', 'POST', '/api/v1/patients', { ...pr, nome: 'Ricardo Restrito Alves' })).body?.id;
+  check('restrição sem motivo → 400', (await call('recepcao', 'POST', `/api/v1/patients/${prId}/booking-restriction`, { ativo: true })).status === 400);
+  const rs = await call('recepcao', 'POST', `/api/v1/patients/${prId}/booking-restriction`, { ativo: true, motivo: 'Paciente pediu para agendar só por telefone' });
+  check('restrição gravada', rs.status === 200 && rs.body?.ativo === true, rs.body);
+  const DIA = weekday(14, [3]);
+  const sb = (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', paciente_id: prId, profissional_id: ANA, data_inicio: DIA, data_fim: DIA, limite: 4 })).body?.resultados?.[0]?.slots ?? [];
+  const bot = await call('bot', 'POST', '/api/v1/appointments', { slot_token: sb[0]?.slot_token, paciente: { telefone: pr.telefone } }, { 'idempotency-key': 'wamid.RESTRITO-57004-1' });
+  check('o bot não marca para o paciente restrito (422), sem expor o motivo', bot.status === 422 && bot.body?.erro?.codigo === 'AGENDAMENTO_RESTRITO' && !/telefone/.test(bot.body?.erro?.mensagem ?? ''), bot.body);
+  const eq = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sb[1]?.slot_token ?? sb[0]?.slot_token, paciente: { id: prId } });
+  check('a recepção marca normalmente', eq.status === 201, eq.body?.erro);
+  const rs2 = await call('recepcao', 'POST', `/api/v1/patients/${prId}/booking-restriction`, { ativo: false });
+  const [rsDb] = await q1(`SELECT booking_restricted, booking_restricted_reason FROM patients_data WHERE id = $1`, [prId]);
+  check('restrição retirada: o motivo sai do cadastro', rs2.status === 200 && rsDb?.booking_restricted === false && rsDb?.booking_restricted_reason === null, rsDb);
+
+  // guichês (ADR-575)
+  check('ligar a etapa sem guichê → 422; recepção não configura (403)', (await call('admin', 'PUT', '/api/v1/queue/desk-stage', { ativo: true })).body?.erro?.codigo === 'SEM_GUICHE'
+    && (await call('recepcao', 'POST', '/api/v1/queue/desks', { nome: 'Guichê 9' })).status === 403);
+  const g2 = await call('admin', 'POST', '/api/v1/queue/desks', { nome: 'Guichê 2' });
+  check('guichê cadastrado; mesmo nome → 409', g2.status === 201 && (await call('admin', 'POST', '/api/v1/queue/desks', { nome: 'guichê 2' })).status === 409, g2.body);
+  const pg = await pac(57005, 'Gustavo Guiche Ramos');
+  const agSemEtapa = await agHoje((await pac(57006, 'Sara Sem Etapa Matos')).id, '1 hours');
+  const tSem = (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo: agSemEtapa.protocol })).body;
+  check('etapa desligada: a senha vai direto para a sala (como antes)', tSem?.guiche === null && tSem?.situacao === 'aguardando', tSem);
+  const on = await call('admin', 'PUT', '/api/v1/queue/desk-stage', { ativo: true });
+  const agG = await agHoje(pg.id, '2 hours');
+  const tg = (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo: agG.protocol })).body;
+  check('etapa ligada: a senha nasce no guichê', on.body?.etapa_ligada === true && tg?.guiche?.etapa === 'guiche', tg);
+  const chSala = await call('recepcao', 'POST', `/api/v1/queue/tickets/${tg?.id}/call`, {});
+  const iniSala = await call('recepcao', 'POST', `/api/v1/queue/tickets/${tg?.id}/start`, {});
+  check('no guichê, a sala não chama nem inicia (409 NO_GUICHE)', chSala.body?.erro?.codigo === 'NO_GUICHE' && iniSala.body?.erro?.codigo === 'NO_GUICHE', [chSala.body, iniSala.body]);
+  const nx = await call('recepcao', 'POST', '/api/v1/queue/next', { sala_id: sala.id });
+  check('o próximo da sala pula quem está no guichê', nx.body?.id !== tg?.id && (nx.status === 200 ? nx.body?.id === tSem?.id : nx.body?.erro?.codigo === 'FILA_VAZIA'), nx.body);
+  const dn = await call('recepcao', 'POST', '/api/v1/queue/desk-next', { guiche_id: g2.body?.id });
+  check('o guichê chama o próximo: a senha fica "chamado" no guichê', dn.status === 200 && dn.body?.guiche?.etapa === 'chamado' && dn.body?.guiche?.nome === 'Guichê 2', dn.body);
+  const pv = await call('admin', 'POST', '/api/v1/queue/panels', { nome: 'TV dos guichês', salas: [], mostrar_nome: false, voz: true });
+  const tv = await fetch(`${BASE}/painel/${String(pv.body?.link).split('/painel/')[1]}`).then((r) => r.text());
+  check('a TV mostra a chamada do guichê e fala "Senha N 5, Guichê 2"', tv.includes('Guichê 2') && /data-falar="Senha [NP] \d+, Guichê 2"/.test(tv), tv.match(/data-falar="[^"]*"/)?.[0]);
+  const lb = await call('recepcao', 'POST', `/api/v1/queue/tickets/${dn.body?.id}/desk-release`, {});
+  const lb2 = await call('recepcao', 'POST', `/api/v1/queue/tickets/${dn.body?.id}/desk-release`, {});
+  check('liberada no guichê: vai para a fila da sala (mesma senha); liberar de novo → 409', lb.status === 200 && lb.body?.guiche?.etapa === 'liberado' && lb.body?.senha === dn.body?.senha
+    && lb.body?.situacao === 'aguardando' && lb2.status === 409, lb.body);
+  const chOk = await call('recepcao', 'POST', `/api/v1/queue/tickets/${dn.body?.id}/call`, {});
+  check('depois de liberada, a sala chama', chOk.status === 200 && chOk.body?.situacao === 'chamado', chOk.body?.erro);
+  check('o bot não opera o guichê (403)', (await call('bot', 'POST', '/api/v1/queue/desk-next', { guiche_id: g2.body?.id })).status === 403);
+  const off = await call('admin', 'PUT', '/api/v1/queue/desk-stage', { ativo: false });
+  check('etapa desligada de novo', off.body?.etapa_ligada === false);
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${tSem?.id}/start`, {});
+
+  // tempo de permanência (ADR-576) e espera por hora (ADR-577)
+  const pmn = await call('admin', 'GET', `/api/v1/reports/length-of-stay?de=${hojeSp}&ate=${hojeSp}`);
+  check('permanência: pacientes, espera e por médico; só o admin; período longo → 400', pmn.status === 200 && pmn.body?.geral?.pacientes >= 2 && Array.isArray(pmn.body?.por_medico)
+    && (await call('recepcao', 'GET', `/api/v1/reports/length-of-stay?de=${hojeSp}&ate=${hojeSp}`)).status === 403
+    && (await call('admin', 'GET', `/api/v1/reports/length-of-stay?de=2020-01-01&ate=${hojeSp}`)).status === 400, pmn.body?.geral);
+  const eph = await call('admin', 'GET', `/api/v1/reports/wait-by-hour?de=${hojeSp}&ate=${hojeSp}`);
+  check('espera por hora: o dia da semana de hoje com as horas das chegadas', eph.status === 200 && eph.body?.dias?.length >= 1 && eph.body.horas.length >= 1
+    && eph.body.dias[0].celulas.length === eph.body.horas.length, eph.body);
+
+  // auditoria e RLS
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE created_at > now() - interval '1 hour'
+    AND entity IN ('reception_call','message_template','procedure_required_doc','appointment','patient','reception_desk','reception_desk_settings','queue_ticket')`)).map((x: any) => x.a);
+  const falta = ['reception_call:inclusao', 'message_template:inclusao', 'procedure_required_doc:alteracao', 'appointment:documentos_conferidos', 'patient:contato_conferido',
+    'patient:restricao_agendamento', 'patient:restricao_removida', 'reception_desk:inclusao', 'reception_desk_settings:guiche_ligado', 'queue_ticket:chamada_guiche', 'queue_ticket:liberada_guiche']
+    .filter((x) => !aud.includes(x));
+  check('auditoria de cada ação', falta.length === 0, falta);
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('reception_calls','message_templates','procedure_required_docs','appointment_doc_checks','reception_desks','reception_desk_settings') AND c.relkind = 'r'`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 6 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const outroL = await call('recVida', 'GET', '/api/v1/reception-calls?retornar=sim'), outroM = await call('recVida', 'GET', '/api/v1/message-templates');
+  check('outro hospital não vê as ligações nem os modelos deste', outroL.status === 200 && !outroL.body?.ligacoes?.some((x: any) => x.id === lg.body?.id)
+    && !outroM.body?.modelos?.some((x: any) => x.id === md.body?.id), [outroL.status, outroM.status]);
 }

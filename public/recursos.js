@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zg', data: 'dezembro de 2026', titulo: 'Guichês, ligações e o cadastro conferido', itens: [
+    'Guichês da recepção (opcional): a senha passa pelo guichê, que chama na TV, e só depois vai para a fila da sala.',
+    'Ligações recebidas com motivo e desfecho, modelos de mensagem com variáveis e a lista de pacientes que não chegaram.',
+    'Mapa de salas do dia para imprimir e documentos do atendimento conferidos na chegada.',
+    'Ficha do paciente: histórico do cadastro campo a campo, contato conferido e agendamento só pela equipe (o bot e o portal não marcam).',
+    'Relatórios de tempo de permanência e de espera por dia da semana e hora.',
+  ] },
   { versao: '2026-12-zf', data: 'dezembro de 2026', titulo: 'Fila com voz, chegada sem agendamento e cadastro do estrangeiro', itens: [
     'A TV do painel pode falar a senha e a sala; senha impressa (com 2ª via) e destaque de espera longa na fila e no Início.',
     'Chegou sem agendamento: em Novo agendamento, um botão faz o encaixe de agora e já gera a senha.',
