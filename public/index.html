@@ -215,6 +215,10 @@
           <button data-tab="cortesias">Cortesias</button>
           <button data-tab="avisosfila">Avisos da fila e da TV</button>
           <button data-tab="faltashora" data-role="admin">Faltas por dia e hora</button>
+          <button data-tab="encerrarfila">Encerrar a fila do dia</button>
+          <button data-tab="recadossala">Recados ao consultório</button>
+          <button data-tab="filacaixa">Fila do caixa</button>
+          <button data-tab="escalaguiches">Escala dos guichês</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3735,7 +3739,8 @@
       <!-- GUICHÊS (ADR-575) -->
       <section id="tab-guiches" class="tab" hidden>
         <p class="muted small">Etapa opcional antes da sala: com a etapa ligada, a senha emitida na chegada espera o guichê (cadastro, guia, pagamento). O guichê chama na TV ("Senha N005, Guichê 2") e, ao liberar, a mesma senha entra na fila da sala. Desligada, a fila funciona como antes.</p>
-        <div class="toolbar"><label>Meu guichê <select id="gchMeu"></select></label><button type="button" class="primary" id="gchProximo">Chamar próximo</button><button type="button" id="gchAtualizar">Atualizar</button></div>
+        <div class="toolbar"><label>Meu guichê <select id="gchMeu"></select></label><button type="button" class="primary" id="gchProximo">Chamar próximo</button><button type="button" id="gchPausa">Pausar o guichê</button><button type="button" id="gchAtualizar">Atualizar</button></div>
+        <div id="gchPausaInfo"></div>
         <div id="gchResumo" class="ld-resumo"></div>
         <div id="gchLista"></div>
         <div data-admin>
@@ -3784,7 +3789,7 @@
       <!-- AVISOS DA FILA E DA TV (ADR-580, ADR-581) -->
       <section id="tab-avisosfila" class="tab" hidden>
         <p class="muted small">Letreiro com avisos do hospital nas TVs da recepção (vacinação, horário de visita) e o aviso de vez pelo WhatsApp: quando faltam poucas senhas na sala, o paciente recebe uma mensagem (só a senha e a sala).</p>
-        <div class="toolbar" data-admin><button type="button" class="primary" id="aflNovo">Novo aviso na TV</button><button type="button" id="aflVez">Aviso de vez pelo WhatsApp</button></div>
+        <div class="toolbar" data-admin><button type="button" class="primary" id="aflNovo">Novo aviso na TV</button><button type="button" id="aflVez">Aviso de vez pelo WhatsApp</button><button type="button" id="aflAusente">Ausente automático</button></div>
         <div id="aflVezInfo"></div>
         <div id="aflLista"></div>
       </section>
@@ -3794,6 +3799,34 @@
         <div class="toolbar"><label>De <input type="date" id="fhrDe"></label><label>Até <input type="date" id="fhrAte"></label><button type="button" id="fhrAtualizar">Atualizar</button></div>
         <div id="fhrResumo"></div>
         <div id="fhrMapa"></div>
+      </section>
+      <!-- ENCERRAR A FILA DO DIA (ADR-586) -->
+      <section id="tab-encerrarfila" class="tab" hidden>
+        <p class="muted small">No fim do expediente, as senhas que sobraram (aguardando, chamadas ou ausentes) são encerradas com o motivo e o dia fica fechado para senha nova. Quem está em atendimento não muda. A lista fica como relatório das senhas não atendidas.</p>
+        <div class="toolbar"><label>Dia <input type="date" id="efdDia"></label><button type="button" id="efdAtualizar">Atualizar</button><button type="button" class="primary" id="efdEncerrar">Encerrar a fila</button></div>
+        <div id="efdResumo"></div>
+        <div id="efdLista"></div>
+      </section>
+      <!-- RECADOS AO CONSULTÓRIO (ADR-591) -->
+      <section id="tab-recadossala" class="tab" hidden>
+        <p class="muted small">Mensagem curta da recepção para a sala (paciente com dor, exame chegou, acompanhante pediu notícia) e a resposta do consultório. Os urgentes não lidos ficam no topo. Quem está na sala escolhe a sua e marca como lido.</p>
+        <div class="toolbar"><label>Sala <select id="rcsSala"></select></label><button type="button" class="primary" id="rcsNovo">Novo recado</button><button type="button" id="rcsAtualizar">Atualizar</button></div>
+        <div id="rcsLista"></div>
+      </section>
+      <!-- FILA DO CAIXA (ADR-592) -->
+      <section id="tab-filacaixa" class="tab" hidden>
+        <p class="muted small">Quem terminou o atendimento hoje e tem conta particular em aberto, pela ordem de saída. Com o seu turno do caixa aberto, chame a senha na TV e receba na tela do Caixa.</p>
+        <div class="toolbar"><button type="button" id="fcxAtualizar">Atualizar</button></div>
+        <div id="fcxInfo"></div>
+        <div id="fcxLista"></div>
+      </section>
+      <!-- ESCALA DOS GUICHÊS (ADR-593) -->
+      <section id="tab-escalaguiches" class="tab" hidden>
+        <p class="muted small">Quem fica em qual guichê em cada turno (manhã, tarde e noite) e a cobertura mínima de guichês por turno. Os turnos abaixo do mínimo aparecem em destaque.</p>
+        <div class="toolbar"><label>De <input type="date" id="egcDe"></label><label>Até <input type="date" id="egcAte"></label><button type="button" id="egcAtualizar">Atualizar</button>
+          <button type="button" class="primary" id="egcNovo" data-admin>Escalar</button><button type="button" id="egcMinimo" data-admin>Cobertura mínima</button></div>
+        <div id="egcFaltas"></div>
+        <div id="egcGrade"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">

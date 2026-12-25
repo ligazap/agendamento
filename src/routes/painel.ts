@@ -30,6 +30,7 @@ td{padding:12px 8px;border-bottom:1px solid #1e3a4a}td.s{font-weight:700;width:2
 .qr svg{width:220px;height:220px;display:block;margin:6px auto}.qr .cod{font-size:2.2rem;font-weight:800;letter-spacing:.12em}.qr .t{font-size:1.05rem;font-weight:600}
 .qr .p{font-size:.85rem;color:#475569}
 .avisos{background:#0a4f7d;color:#fff;font-size:1.5rem;padding:8px 32px}
+.espera{margin:14px 32px 0;font-size:1.5rem;color:#cbd5e1}.espera b{color:#f1f5f9}
 .atrasos{position:fixed;left:0;right:0;bottom:0;background:#92400e;color:#fff;font-size:1.6rem;padding:10px 32px}.com-qr .atrasos{right:332px}
 #ativarVoz{position:fixed;left:24px;bottom:72px;font-size:1.3rem;padding:12px 20px;border-radius:12px;border:0;background:#f1f5f9;color:#0b1f2a;cursor:pointer}`;
 
@@ -63,6 +64,8 @@ ${antes.length ? `<h2>Chamadas anteriores</h2><table>${antes.map((x) => `<tr><td
     }
     // avisos do hospital (ADR-580): logo abaixo do cabeçalho
     if (t.avisos.length) corpo = corpo.replace('</header>', `</header><div class="avisos" role="note"><span>${t.avisos.map(esc).join(' · ')}</span></div>`);
+    // espera estimada por sala (ADR-589), quando o painel mostra
+    if (t.espera.length) corpo += `<p class="espera">Espera estimada: ${t.espera.map((e) => `<b>${esc(e.sala)}</b> cerca de ${e.minutos} min`).join(' · ')}</p>`;
     const atrasos = t.atrasos.length ? `<div class="atrasos">Atraso: ${t.atrasos.map((a) => `${esc(a.profissional)} (cerca de ${a.minutos} min)`).join(' · ')}</div>` : '';
     if (!t.voz) return html(res, 200, `Chamada · ${t.painel}`, corpo + qr + atrasos, true, qr ? 'com-qr' : '');
     // voz: o script troca o #tela e fala quando a chave (senha, hora e vezes) muda
@@ -70,5 +73,39 @@ ${antes.length ? `<h2>Chamadas anteriores</h2><table>${antes.map((x) => `<tr><td
     const fala = atual ? falaDaSenha(atual.senha, atual.sala, atual.nome ?? null) : '';
     html(res, 200, `Chamada · ${t.painel}`, `<div id="tela" class="${qr ? 'com-qr' : ''}" data-chave="${esc(chave)}" data-falar="${esc(fala)}" data-atualiza="${ATUALIZA_S}">${corpo + qr + atrasos}</div>
 <button id="ativarVoz" type="button">Ativar a voz</button>`, false, '', true);
+  } catch (e) { next(e); }
+});
+
+/**
+ * Senha no celular (ADR-588): o QR da senha impressa abre esta página, sem login e sem script. Mostra só a senha, a sala,
+ * a situação e, aguardando, quantas pessoas há antes e a espera estimada (fila virtual, ADR-195). Sem nome nem procedimento.
+ * Vale para a senha de hoje (e de ontem, para quem abre depois da meia-noite); atualiza a cada 20 s.
+ */
+export const senhaRouter = express.Router();
+const ESTILO_SENHA = `body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a}
+main{max-width:420px;margin:0 auto;padding:24px 18px;text-align:center}.h{font-size:1rem;color:#475569}
+.senha{font-size:4.2rem;font-weight:800;letter-spacing:.04em;margin:8px 0}.cx{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 1px 3px #0002}
+.chamado{background:#0f766e;color:#fff}.grande{font-size:1.5rem;font-weight:700}.p{color:#475569;font-size:.95rem}`;
+senhaRouter.get('/:codigo', async (req, res, next) => {
+  try {
+    const pag = (st: number, corpo: string, refresh = true) => res.status(st).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store')
+      .send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${refresh ? '<meta http-equiv="refresh" content="20">' : ''}
+<meta name="robots" content="noindex"><title>Sua senha</title><style>${ESTILO_SENHA}</style></head><body><main>${corpo}</main></body></html>`);
+    const cod = req.params.codigo;
+    if (!/^[A-Za-z0-9]{16}$/.test(cod)) return pag(404, '<p class="cx">Senha não encontrada.</p>', false);
+    const c = await pool.connect();
+    let r: { ticket_id: string; tenant_id: string } | undefined;
+    try { ({ rows: [r] } = await c.query(`SELECT * FROM queue_ticket_lookup($1)`, [cod])); } finally { c.release(); }
+    if (!r) return pag(404, '<p class="cx">Senha não encontrada ou de outro dia. Peça ajuda na recepção.</p>', false);
+    const t = await withTenantTx(r.tenant_id, (db) => ch.senhaNoCelular(db, r!.ticket_id), 'senha-celular');
+    const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: t.tz, hour: '2-digit', minute: '2-digit' });
+    const sit = t.situacao === 'chamado' ? `<div class="cx chamado"><div class="grande">Sua senha foi chamada</div><div>Dirija-se a: <b>${esc(t.local)}</b></div></div>`
+      : t.situacao === 'aguardando' ? `<div class="cx"><div class="grande">${t.etapa === 'guiche' ? 'Aguarde o guichê' : `Aguarde: ${esc(t.local)}`}</div>${
+        t.a_frente != null ? `<p>${t.a_frente === 0 ? 'Você é o próximo' : `${t.a_frente} ${t.a_frente === 1 ? 'pessoa' : 'pessoas'} antes de você`}${t.previsao_min ? ` · cerca de ${t.previsao_min} min` : ''}</p>` : ''}</div>`
+      : t.situacao === 'em_atendimento' || t.situacao === 'concluido' ? '<div class="cx"><div class="grande">Em atendimento</div></div>'
+      : t.situacao === 'ausente' ? '<div class="cx"><div class="grande">Você foi chamado e não estava</div><p>Procure a recepção para voltar à fila.</p></div>'
+      : '<div class="cx"><div class="grande">Senha encerrada</div><p>Procure a recepção, se precisar.</p></div>';
+    pag(200, `<p class="h">${esc(t.hospital)}</p><div class="senha">${esc(t.senha)}</div>${sit}<p class="p">Atualizado às ${esc(hora)}. Acompanhe também a TV da recepção.</p>`,
+      ['aguardando', 'chamado'].includes(t.situacao));
   } catch (e) { next(e); }
 });

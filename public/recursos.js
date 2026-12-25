@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zi', data: 'dezembro de 2026', titulo: 'Fila do caixa, pausa do guichê e senha no celular', itens: [
+    'Encerrar a fila do dia (senhas não atendidas) e ausente automático depois de N chamadas.',
+    'Senha no celular: o QR da senha impressa mostra a posição e a espera, sem login; a TV pode mostrar a espera estimada por sala.',
+    'Pausa do guichê com motivo e recados da recepção ao consultório, com leitura e resposta.',
+    'Fila do caixa: quem terminou o atendimento e tem conta em aberto, chamado na TV pelo caixa; escala dos guichês por turno.',
+  ] },
   { versao: '2026-12-zh', data: 'dezembro de 2026', titulo: 'Passagem de turno, aviso de vez e cortesias', itens: [
     'Fila: trocar a senha de sala, posição e espera estimada na senha impressa e aviso de vez pelo WhatsApp quando faltam poucas senhas.',
     'Avisos do hospital no letreiro das TVs da recepção, com início e fim.',

@@ -24,6 +24,7 @@ import { audit } from './audit.js';
 import { changeStatus } from './appointments.js';
 import { diaIso } from './atestados.js';
 import { avisarVez } from './filaAvisos.js';
+import { doPaciente } from './filaVirtual.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -78,10 +79,10 @@ export const nomeTv = (nome: string) => {
 };
 
 const SQL = `SELECT q.*, p.name AS paciente, p.medical_record, a.protocol, a.start_at, a.status AS ag_status, pr.name AS procedimento,
-                    r.name AS sala, cr.name AS sala_chamada, dk.name AS guiche
+                    r.name AS sala, cr.name AS sala_chamada, dk.name AS guiche, cx.name AS caixa
                FROM queue_tickets q JOIN patients p ON p.id = q.patient_id JOIN appointments a ON a.id = q.appointment_id
                JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms r ON r.id = q.room_id LEFT JOIN rooms cr ON cr.id = q.called_room_id
-               LEFT JOIN reception_desks dk ON dk.id = q.desk_id`;
+               LEFT JOIN reception_desks dk ON dk.id = q.desk_id LEFT JOIN cash_registers cx ON cx.id = q.cashier_register_id`;
 const minutos = (de: Date | string | null, ate: Date | string | null) => (de && ate ? Math.max(0, Math.round((new Date(ate).getTime() - new Date(de).getTime()) / 60_000)) : null);
 const view = (q: any) => ({
   id: q.id as string, senha: q.code as string, dia: q.day as string,
@@ -92,6 +93,8 @@ const view = (q: any) => ({
   sala: { id: q.room_id as string, nome: q.sala as string },
   chamada: q.called_at ? { em: q.called_at as Date, primeira_em: q.first_called_at as Date, sala: q.sala_chamada as string, vezes: q.call_count as number, por: q.called_by as string } : null,
   transferencias: q.transfer_count as number, aviso_de_vez_em: q.turn_notified_at as Date | null,
+  ausente_automatico: q.auto_absent as boolean, fila_encerrada: q.day_closed as boolean,
+  caixa: q.cashier_called_at ? { nome: (q.caixa ?? null) as string | null, chamado_em: q.cashier_called_at as Date, vezes: q.cashier_call_count as number } : null,
   chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', sem_agendamento: q.walk_in as boolean, impressa: q.printed_count as number, inicio_atendimento_em: q.served_at as Date | null,
   espera_min: minutos(q.arrived_at, q.first_called_at ?? (q.status === 'aguardando' ? new Date() : q.served_at)),
   cancelamento: q.cancelled_at ? { em: q.cancelled_at, por: q.cancelled_by, motivo: q.cancel_reason } : null,
@@ -132,6 +135,8 @@ const pesoDe = (m: Motivo | null) => (m === 'idoso_80' ? 2 : m ? 1 : 0);
 export async function gerarSenha(db: Db, ctx: Ctx, a: any, hoje: string, marcado: Motivo | null, canal: 'recepcao' | 'portal' | 'totem') {
   const { rows: [ja] } = await db.query(`SELECT code FROM queue_tickets WHERE appointment_id = $1 AND status <> 'cancelado'`, [a.id]);
   if (ja) throw new AppError(409, 'JA_TEM_SENHA', `O paciente já tem a senha ${ja.code}`);
+  if ((await db.query(`SELECT 1 FROM queue_day_closures WHERE day = $1`, [hoje])).rowCount)   // ADR-586
+    throw new AppError(409, 'FILA_ENCERRADA', 'A fila de hoje já foi encerrada');
   const motivo = motivoDe(a.birth_date, hoje, marcado), prioridade = pesoDe(motivo);
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('senha:' || $1 || ':' || $2))`, [ctx.tenantId, hoje]);
   const { rows: [n] } = await db.query(`SELECT coalesce(max(seq), 0) + 1 AS n FROM queue_tickets WHERE day = $1`, [hoje]);
@@ -204,6 +209,11 @@ export async function chamar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cha
   if (!['aguardando', 'chamado', 'ausente'].includes(q.status)) throw new AppError(409, 'TRANSICAO_INVALIDA', `A senha está "${q.status}"`);
   if (q.day !== diaIso(new Date(), ctx.timezone)) throw new AppError(409, 'SENHA_DE_OUTRO_DIA', 'A senha é de outro dia');
   noGuiche(q);
+  // ausente automático (ADR-587): a senha já chamada o limite de vezes não é chamada de novo; vira ausente
+  if (q.status === 'chamado') {
+    const lim = await limiteChamadas(db);
+    if (lim && q.call_count >= lim) { await marcarAusenteAuto(db, ctx, q.id, q.call_count); return ver(db, id); }
+  }
   const s = await sala(db, b.sala_id ?? q.room_id);
   await db.query(
     `UPDATE queue_tickets SET status = 'chamado', called_at = now(), first_called_at = coalesce(first_called_at, now()), called_by = $2,
@@ -217,6 +227,14 @@ export async function chamar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cha
 /** Próximo da sala: prioridade (80+, depois os prioritários), depois o horário marcado, depois a chegada. */
 export async function proximo(db: Db, ctx: Ctx, b: z.infer<typeof proximoSchema>) {
   const s = await sala(db, b.sala_id);
+  // ausente automático (ADR-587): ao chamar o próximo, quem já foi chamado o limite de vezes nesta sala e não veio fica ausente
+  const lim = await limiteChamadas(db);
+  if (lim) {
+    const { rows: pend } = await db.query(
+      `SELECT id, call_count FROM queue_tickets WHERE day = $1 AND called_room_id = $2 AND status = 'chamado' AND call_count >= $3 FOR UPDATE`,
+      [diaIso(new Date(), ctx.timezone), s.id, lim]);
+    for (const x of pend as any[]) await marcarAusenteAuto(db, ctx, x.id, x.call_count);
+  }
   const { rows: [q] } = await db.query(
     `SELECT q.id FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id
       WHERE q.day = $1 AND q.room_id = $2 AND q.status = 'aguardando' AND (q.desk_stage IS NULL OR q.desk_stage = 'liberado')
@@ -236,6 +254,15 @@ export async function iniciar(db: Db, ctx: Ctx, id: string) {
   return ver(db, id);
 }
 
+export async function limiteChamadas(db: Db) {
+  const { rows: [r] } = await db.query(`SELECT auto_absent_calls FROM queue_rules`);
+  return (r?.auto_absent_calls ?? null) as number | null;
+}
+async function marcarAusenteAuto(db: Db, ctx: Ctx, id: string, vezes: number) {
+  await db.query(`UPDATE queue_tickets SET status = 'ausente', auto_absent = true WHERE id = $1`, [id]);
+  await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: 'ausente_automatico', oldStatus: 'chamado', newStatus: 'ausente', diff: { chamadas: vezes } });
+}
+
 /** A senha que ainda está no guichê (ADR-575) não vai para a sala. */
 const noGuiche = (q: any) => {
   if (q.desk_stage === 'guiche' || q.desk_stage === 'chamado')
@@ -248,6 +275,8 @@ export async function guicheLigado(db: Db) {
 async function guicheAtivo(db: Db, id: string) {
   const { rows: [g] } = await db.query(`SELECT id, name FROM reception_desks WHERE id = $1 AND active`, [id]);
   if (!g) throw notFound('Guichê');
+  if ((await db.query(`SELECT 1 FROM reception_desk_pauses WHERE desk_id = $1 AND ended_at IS NULL`, [id])).rowCount)   // ADR-590
+    throw new AppError(409, 'GUICHE_EM_PAUSA', `${g.name} está em pausa: retome antes de chamar`);
   return g as { id: string; name: string };
 }
 export const guicheSchema = z.object({ guiche_id: uuid }).strict();
@@ -305,7 +334,7 @@ async function mudar(db: Db, ctx: Ctx, id: string, de: string[], para: string, a
   if (!q) throw notFound('Senha');
   if (!de.includes(q.status)) throw new AppError(409, 'TRANSICAO_INVALIDA', `A senha está "${q.status}"`);
   if (para === 'cancelado') await db.query(`UPDATE queue_tickets SET status = 'cancelado', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3 WHERE id = $1`, [id, ator(ctx), motivo]);
-  else await db.query(`UPDATE queue_tickets SET status = $2 WHERE id = $1`, [id, para]);
+  else await db.query(`UPDATE queue_tickets SET status = $2, auto_absent = (auto_absent AND $2 = 'ausente') WHERE id = $1`, [id, para]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: acao, oldStatus: q.status, newStatus: para, reason: motivo });
   return ver(db, id);
 }
@@ -323,7 +352,7 @@ export async function doPacienteHoje(db: Db, ctx: Ctx, patientId: string) {
 
 // ---------------------------------------------------------------- painéis de TV
 const painelView = (p: any) => ({ id: p.id as string, nome: p.name as string, salas: p.room_ids as string[], mostrar_nome: p.show_name as boolean,
-  chegada_pelo_portal: p.self_checkin as boolean, voz: p.voice as boolean,
+  chegada_pelo_portal: p.self_checkin as boolean, voz: p.voice as boolean, mostrar_espera: p.show_wait as boolean,
   criado_por: p.created_by as string, criado_em: p.created_at as Date, revogado: p.revoked_at ? { em: p.revoked_at, por: p.revoked_by } : null });
 export async function paineis(db: Db) {
   const { rows } = await db.query(`SELECT * FROM call_panels ORDER BY revoked_at NULLS FIRST, created_at DESC LIMIT 100`);
@@ -436,6 +465,12 @@ export async function tela(db: Db, panelId: string) {
         WHERE q.day = $1 AND q.status = 'aguardando' AND q.desk_stage = 'chamado' AND q.desk_called_at > now() - make_interval(hours => $2)
         ORDER BY q.desk_called_at DESC LIMIT 7`, [hoje, TV_HORAS]);
     rows.push(...gs);
+    // caixa (ADR-592): quem é chamado para pagar
+    const { rows: cx } = await db.query(
+      `SELECT q.code, q.cashier_called_at AS called_at, q.cashier_call_count AS call_count, pt.name, c.name AS sala FROM queue_tickets q
+         JOIN patients pt ON pt.id = q.patient_id JOIN cash_registers c ON c.id = q.cashier_register_id
+        WHERE q.day = $1 AND q.cashier_called_at > now() - make_interval(hours => $2) ORDER BY q.cashier_called_at DESC LIMIT 7`, [hoje, TV_HORAS]);
+    rows.push(...cx);
     rows.sort((x: any, y: any) => new Date(y.called_at).getTime() - new Date(x.called_at).getTime());
     rows.splice(7);
   }
@@ -447,7 +482,15 @@ export async function tela(db: Db, panelId: string) {
   const { rows: avs } = await db.query(
     `SELECT text FROM panel_notices WHERE active AND $1::date BETWEEN starts_on AND ends_on AND (panel_id IS NULL OR panel_id = $2)
       ORDER BY created_at LIMIT 5`, [hoje, panelId]);
+  // espera estimada (ADR-589): por sala, a média da chegada à 1ª chamada das chamadas da última hora
+  const { rows: esp } = p.show_wait ? await db.query(
+    `SELECT r.name, round(avg(extract(epoch FROM (q.first_called_at - q.arrived_at)) / 60))::int AS min, count(*)::int AS n,
+            (SELECT count(*)::int FROM queue_tickets w WHERE w.day = $1 AND w.room_id = r.id AND w.status = 'aguardando') AS aguardando
+       FROM queue_tickets q JOIN rooms r ON r.id = q.room_id
+      WHERE q.day = $1 AND q.first_called_at > now() - interval '60 minutes' AND (cardinality($2::uuid[]) = 0 OR q.room_id = ANY($2::uuid[]))
+      GROUP BY r.id, r.name HAVING count(*) >= 2 ORDER BY r.name LIMIT 8`, [hoje, p.room_ids]) : { rows: [] };
   return {
+    espera: esp.filter((e: any) => e.aguardando > 0).map((e: any) => ({ sala: e.name as string, minutos: Math.max(1, e.min as number) })),
     avisos: avs.map((a: any) => a.text as string),
     hospital: p.hospital as string, painel: p.name as string, tz: p.timezone as string, voz: p.voice as boolean,
     atrasos: atr.map((a: any) => ({ profissional: a.name as string, minutos: a.minutes as number })),
@@ -455,4 +498,28 @@ export async function tela(db: Db, panelId: string) {
     chamadas: rows.map((r: any) => ({ senha: r.code as string, sala: r.sala as string, nome: p.show_name ? nomeTv(r.name) : null,
                                       em: r.called_at as Date, vezes: r.call_count as number })),
   };
+}
+
+/** Senha no celular (ADR-588): o código do QR (16 letras e números), criado na primeira impressão. */
+export async function codigoPublico(db: Db, id: string) {
+  const { rows: [q] } = await db.query(`SELECT public_code FROM queue_tickets WHERE id = $1`, [id]);
+  if (q?.public_code) return q.public_code as string;
+  const cod = Array.from(randomBytes(16), (b) => ALFABETO[b % 32]).join('');   // 32 símbolos: 80 bits, sem viés
+  await db.query(`UPDATE queue_tickets SET public_code = $2 WHERE id = $1 AND public_code IS NULL`, [id, cod]);
+  return cod;
+}
+/** O que a página do celular mostra: senha, local e situação; nada de nome, prontuário ou procedimento. */
+export async function senhaNoCelular(db: Db, id: string) {
+  const { rows: [q] } = await db.query(
+    `SELECT q.code, q.status, q.desk_stage, a.status AS ag_status, r.name AS sala, cr.name AS sala_chamada, dk.name AS guiche, t.name AS hospital, t.timezone
+       FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id JOIN rooms r ON r.id = q.room_id LEFT JOIN rooms cr ON cr.id = q.called_room_id
+       LEFT JOIN reception_desks dk ON dk.id = q.desk_id JOIN tenants t ON t.id = q.tenant_id WHERE q.id = $1`, [id]);
+  const situacao = q.status === 'em_atendimento' && q.ag_status === 'realizado' ? 'concluido' : q.status as string;
+  const etapa = q.status === 'aguardando' && ['guiche', 'chamado'].includes(q.desk_stage ?? '') ? 'guiche' : 'sala';
+  const deskChamado = q.status === 'aguardando' && q.desk_stage === 'chamado';
+  const pos = q.status === 'aguardando' && etapa === 'sala' ? (await doPaciente(db, { timezone: q.timezone } as Ctx, [id])).get(id) : undefined;
+  return { hospital: q.hospital as string, tz: q.timezone as string, senha: q.code as string,
+    situacao: deskChamado ? 'chamado' : situacao, etapa,
+    local: (deskChamado ? q.guiche : q.status === 'chamado' ? (q.sala_chamada ?? q.sala) : q.sala) as string,
+    a_frente: pos?.a_frente ?? null, previsao_min: pos?.previsao_min ?? null };
 }
