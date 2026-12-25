@@ -966,3 +966,9 @@ li.eleg-erro { color: var(--err); font-weight: 600; } li.eleg-atencao { color: v
 table.atalhos td { padding: .3rem .6rem; } kbd { padding: .1rem .4rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface-2); font-family: inherit; font-size: 13px; }
 @media (max-width: 560px) { .fp-foto img, .fp-foto svg { width: 56px; height: 56px; } }
 .fp-mais .aa-menu-lista { right: 0; left: auto; }
+
+/* Ficha: contato (ADR-552); agenda impressa (ADR-550) */
+.fp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+.fp-bloco { padding: 1rem; } .fp-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: .4rem 0; }
+.fp-dl dt { color: var(--muted); } .fp-dl dd { margin: 0; }
+.aa-gd-topo .aa-gd-imp { order: 9; margin-left: auto; align-self: flex-start; }

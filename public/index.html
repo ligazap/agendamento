@@ -193,6 +193,11 @@
           <button data-tab="precadastro">Pré-cadastro por link</button>
           <button data-tab="cadincompletos">Cadastros incompletos</button>
           <button data-tab="prodrecepcao" data-role="admin">Produtividade da recepção</button>
+          <button data-tab="totens" data-role="admin">Totens de autoatendimento</button>
+          <button data-tab="duplicados" data-role="admin">Cadastros duplicados</button>
+          <button data-tab="carteirinhas">Carteirinhas a vencer</button>
+          <button data-tab="aniversariantes">Aniversariantes</button>
+          <button data-tab="qualidadecad" data-role="admin">Qualidade do cadastro</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3604,6 +3609,39 @@
         <div class="toolbar"><label>De <input type="date" id="prDe"></label><label>Até <input type="date" id="prAte"></label><button type="button" id="prAtualizar">Atualizar</button></div>
         <div id="prResumo" class="ld-resumo"></div>
         <div id="prLista"></div>
+      </section>
+      <!-- TOTENS DE AUTOATENDIMENTO (ADR-546) -->
+      <section id="tab-totens" class="tab" hidden>
+        <p class="muted small">O paciente faz a chegada sozinho no totem: digita o CPF (ou lê o QR do cartão) e a data de nascimento e recebe a senha do agendamento de hoje, a partir de 2 h antes do horário.</p>
+        <div class="toolbar"><button type="button" class="primary" id="tjNovo">Novo totem</button></div>
+        <div id="tjLista"></div>
+      </section>
+      <!-- CADASTROS DUPLICADOS (ADR-549) -->
+      <section id="tab-duplicados" class="tab" hidden>
+        <p class="muted small">Pares de cadastros parecidos em toda a base (mesmo CNS, nome parecido com o mesmo nascimento ou com o mesmo telefone). Confira o documento e unifique, ou marque "não é duplicado".</p>
+        <div class="toolbar"><input type="search" id="dqBusca" placeholder="Filtrar por nome" aria-label="Filtrar por nome"><button type="button" id="dqBuscar">Buscar</button></div>
+        <div id="dqResumo" class="ld-resumo"></div>
+        <div id="dqLista"></div>
+      </section>
+      <!-- CARTEIRINHAS A VENCER (ADR-551) -->
+      <section id="tab-carteirinhas" class="tab" hidden>
+        <p class="muted small">Pacientes agendados com a carteirinha do convênio vencida, sem validade ou vencendo perto do atendimento. Avise pelo WhatsApp para trazer a carteirinha nova; o aviso fica na ficha.</p>
+        <div class="toolbar"><label>Agendados nos próximos <select id="cwDias"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option><option value="60">60 dias</option><option value="90">90 dias</option></select></label></div>
+        <div id="cwResumo" class="ld-resumo"></div>
+        <div id="cwLista"></div>
+      </section>
+      <!-- ANIVERSARIANTES (ADR-555) -->
+      <section id="tab-aniversariantes" class="tab" hidden>
+        <p class="muted small">Pacientes atendidos nos últimos 2 anos que fazem aniversário. Quem recusou campanhas (LGPD) não aparece; a mensagem é opcional e fica registrada na ficha.</p>
+        <div class="toolbar"><label>Período <select id="bdPeriodo"><option value="hoje">Hoje</option><option value="semana">Próximos 7 dias</option></select></label></div>
+        <div id="bdLista"></div>
+      </section>
+      <!-- QUALIDADE DO CADASTRO (ADR-556) -->
+      <section id="tab-qualidadecad" class="tab" hidden>
+        <p class="muted small">Cadastros novos de cada atendente no período: quantos estão completos hoje, sem CPF, que viraram duplicados e que outra pessoa precisou corrigir em até 30 dias.</p>
+        <div class="toolbar"><label>De <input type="date" id="qkDe"></label><label>Até <input type="date" id="qkAte"></label><button type="button" id="qkAtualizar">Atualizar</button></div>
+        <div id="qkResumo" class="ld-resumo"></div>
+        <div id="qkLista"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">
