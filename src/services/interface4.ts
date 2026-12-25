@@ -118,12 +118,12 @@ export async function porProtocolo(db: Db, protocolo: string) {
   const p = protocolo.trim().toUpperCase();
   if (!/^[A-Z0-9-]{4,40}$/.test(p)) throw new AppError(400, 'PROTOCOLO_INVALIDO', 'Protocolo inválido');
   const { rows: [a] } = await db.query(
-    `SELECT a.id, a.protocol, a.status::text AS status, a.type::text AS tipo, a.start_at, pt.name AS paciente, pt.medical_record AS prontuario, pr.name AS servico
+    `SELECT a.id, a.protocol, a.status::text AS status, a.type::text AS tipo, a.start_at, a.patient_id, pt.name AS paciente, pt.medical_record AS prontuario, pr.name AS servico
        FROM appointments a JOIN patients pt ON pt.id = a.patient_id LEFT JOIN procedures pr ON pr.id = a.procedure_id
       WHERE upper(a.protocol) = $1`, [p]);
   if (!a) throw new AppError(404, 'AGENDAMENTO_NAO_ENCONTRADO', 'Nenhum atendimento com este protocolo');
   return { id: a.id as string, protocolo: a.protocol as string, status: a.status as string, tipo: a.tipo as string, inicio: a.start_at as Date,
-    paciente: a.paciente as string, prontuario: a.prontuario as string | null, servico: a.servico as string | null };
+    paciente: a.paciente as string, paciente_id: a.patient_id as string, prontuario: a.prontuario as string | null, servico: a.servico as string | null };
 }
 
 // ================================================================== leva 5 (ADR-380 a ADR-389)

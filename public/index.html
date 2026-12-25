@@ -202,6 +202,14 @@
           <button data-tab="carencias">Carências do convênio</button>
           <button data-tab="atrasomedico">Atraso do médico</button>
           <button data-tab="kitprimeira">Kit da primeira consulta</button>
+          <button data-tab="ligrecebidas">Ligações recebidas</button>
+          <button data-tab="modelosmsg">Modelos de mensagem</button>
+          <button data-tab="mapasalas">Mapa de salas do dia</button>
+          <button data-tab="naochegaram">Pacientes que não chegaram</button>
+          <button data-tab="docsatend">Documentos do atendimento</button>
+          <button data-tab="guiches">Guichês</button>
+          <button data-tab="permanencia" data-role="admin">Tempo de permanência</button>
+          <button data-tab="esperahora" data-role="admin">Espera por horário</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3681,6 +3689,71 @@
         <div class="toolbar" data-admin><button type="button" class="primary" id="kpcNovo">Escrever kit</button></div>
         <div id="kpcLista"></div>
         <div class="toolbar"><input id="kpcProto" placeholder="Protocolo do agendamento" aria-label="Protocolo do agendamento"><button type="button" id="kpcEnviar">Kit para o WhatsApp</button></div>
+      </section>
+      <!-- LIGAÇÕES RECEBIDAS (ADR-567) -->
+      <section id="tab-ligrecebidas" class="tab" hidden>
+        <p class="muted small">Cada ligação que a recepção atende: o motivo, o desfecho e, se houver, o paciente. "Retornar a ligação" fica na lista de pendentes até alguém registrar o retorno. O relatório mostra os horários de pico.</p>
+        <div class="toolbar"><button type="button" class="primary" id="lgrNova">Registrar ligação</button><label>Dia <input type="date" id="lgrDia"></label><button type="button" id="lgrAtualizar">Atualizar</button></div>
+        <div id="lgrRetornar"></div>
+        <div id="lgrLista"></div>
+        <div data-admin>
+          <h3 class="mn-h">Relatório</h3>
+          <div class="toolbar"><label>De <input type="date" id="lgrDe"></label><label>Até <input type="date" id="lgrAte"></label><button type="button" id="lgrRel">Ver relatório</button></div>
+          <div id="lgrResumo" class="ld-resumo"></div>
+          <div id="lgrHoras"></div>
+        </div>
+      </section>
+      <!-- MODELOS DE MENSAGEM (ADR-568) -->
+      <section id="tab-modelosmsg" class="tab" hidden>
+        <p class="muted small">Textos prontos para o WhatsApp manual, com variáveis trocadas pelos dados do paciente e do agendamento: {nome}, {data}, {hora}, {medico}, {servico}, {sala}, {protocolo} e {hospital}.</p>
+        <div class="toolbar"><button type="button" class="primary" id="mmdNovo" data-admin>Novo modelo</button><input id="mmdProto" placeholder="Protocolo do agendamento" aria-label="Protocolo do agendamento"><select id="mmdModelo" aria-label="Modelo"></select><button type="button" id="mmdUsar">Abrir no WhatsApp</button></div>
+        <div id="mmdLista"></div>
+      </section>
+      <!-- MAPA DE SALAS DO DIA (ADR-569) -->
+      <section id="tab-mapasalas" class="tab" hidden>
+        <p class="muted small">Quem atende em cada sala e em que horário, pelas grades do dia. O turno de agora fica em destaque. Imprima para a recepção e os corredores.</p>
+        <div class="toolbar"><label>Dia <input type="date" id="msdDia"></label><button type="button" id="msdAtualizar">Atualizar</button><button type="button" id="msdImprimir">Imprimir</button></div>
+        <div id="msdLista"></div>
+      </section>
+      <!-- PACIENTES QUE NÃO CHEGARAM (ADR-570) -->
+      <section id="tab-naochegaram" class="tab" hidden>
+        <p class="muted small">Agendamentos de hoje cujo horário já passou e o paciente ainda não tem senha. Mande a mensagem pronta pelo WhatsApp ou registre a falta. A teleconsulta não entra.</p>
+        <div class="toolbar"><label>Passou de <select id="nchMin"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option></select></label><button type="button" id="nchAtualizar">Atualizar</button></div>
+        <div id="nchLista"></div>
+      </section>
+      <!-- DOCUMENTOS DO ATENDIMENTO (ADR-572) -->
+      <section id="tab-docsatend" class="tab" hidden>
+        <p class="muted small">O que o paciente traz para cada procedimento (pedido médico, guia, exames anteriores). Na chegada, a recepção (ou o guichê) marca o que foi entregue e vê o obrigatório que falta.</p>
+        <div class="toolbar"><input id="dcpProto" placeholder="Protocolo do agendamento" aria-label="Protocolo do agendamento"><button type="button" class="primary" id="dcpConferir">Conferir documentos</button><button type="button" id="dcpNovo" data-admin>Novo documento</button></div>
+        <div id="dcpLista"></div>
+      </section>
+      <!-- GUICHÊS (ADR-575) -->
+      <section id="tab-guiches" class="tab" hidden>
+        <p class="muted small">Etapa opcional antes da sala: com a etapa ligada, a senha emitida na chegada espera o guichê (cadastro, guia, pagamento). O guichê chama na TV ("Senha N005, Guichê 2") e, ao liberar, a mesma senha entra na fila da sala. Desligada, a fila funciona como antes.</p>
+        <div class="toolbar"><label>Meu guichê <select id="gchMeu"></select></label><button type="button" class="primary" id="gchProximo">Chamar próximo</button><button type="button" id="gchAtualizar">Atualizar</button></div>
+        <div id="gchResumo" class="ld-resumo"></div>
+        <div id="gchLista"></div>
+        <div data-admin>
+          <h3 class="mn-h">Configuração</h3>
+          <div class="toolbar"><button type="button" id="gchEtapa">Ligar a etapa</button><button type="button" id="gchNovo">Novo guichê</button></div>
+          <div id="gchConfig"></div>
+        </div>
+      </section>
+      <!-- TEMPO DE PERMANÊNCIA (ADR-576) -->
+      <section id="tab-permanencia" class="tab" hidden>
+        <p class="muted small">Da chegada (senha) à saída: espera até a primeira chamada, duração do atendimento e permanência total (até o checkout ou o "realizado"). Médias por dia e por médico.</p>
+        <div class="toolbar"><label>De <input type="date" id="pmnDe"></label><label>Até <input type="date" id="pmnAte"></label><button type="button" id="pmnAtualizar">Atualizar</button></div>
+        <div id="pmnResumo" class="ld-resumo"></div>
+        <div id="pmnMedicos"></div>
+        <h3 class="mn-h">Por dia</h3>
+        <div id="pmnDias"></div>
+      </section>
+      <!-- ESPERA POR HORÁRIO (ADR-577) -->
+      <section id="tab-esperahora" class="tab" hidden>
+        <p class="muted small">Espera média da chegada até a primeira chamada, por dia da semana e hora da chegada. As células mais escuras mostram onde reforçar a equipe.</p>
+        <div class="toolbar"><label>De <input type="date" id="ephDe"></label><label>Até <input type="date" id="ephAte"></label><button type="button" id="ephAtualizar">Atualizar</button></div>
+        <div id="ephPior"></div>
+        <div id="ephMapa"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">

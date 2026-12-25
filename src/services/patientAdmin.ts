@@ -79,7 +79,10 @@ const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento
   -- o que falta para o cadastro ficar completo (ADR-525): a recepção completa na chegada
   array_remove(ARRAY[CASE WHEN pd.mother_name IS NULL THEN 'nome da mãe' END, CASE WHEN pd.sex IS NULL THEN 'sexo' END,
     CASE WHEN pd.race_color IS NULL THEN 'raça/cor' END, CASE WHEN pd.address_zip IS NULL OR pd.address_number IS NULL THEN 'endereço' END], NULL) AS cadastro_pendente,
-  pd.merged_into AS unificado_em`;
+  pd.merged_into AS unificado_em,
+  -- contato conferido (ADR-573) e agendamento restrito à equipe (ADR-574)
+  to_char(pd.contact_checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS contato_conferido_em, pd.contact_checked_by AS contato_conferido_por,
+  pd.booking_restricted AS agendamento_restrito, pd.booking_restricted_reason AS agendamento_restrito_motivo`;
 // nome social e acomodação ficam em patients_data, fora da view cifrada (migration 200)
 const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 

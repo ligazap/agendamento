@@ -258,7 +258,7 @@ export async function dispensarPar(db: Db, ctx: Ctx, b: z.infer<typeof dispensaS
 
 // ------------------------------------------------------------------ mensagens manuais (carteirinha, aniversário)
 const wa = (tel: string | null, texto: string) => (tel ? `https://wa.me/${tel.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}` : null);
-export const mensagemSchema = z.object({ tipo: z.enum(['carteirinha', 'aniversario', 'atraso', 'kit', 'outro']), texto: z.string().trim().min(2).max(1000) }).strict();
+export const mensagemSchema = z.object({ tipo: z.enum(['carteirinha', 'aniversario', 'atraso', 'kit', 'nao_chegou', 'modelo', 'outro']), texto: z.string().trim().min(2).max(1000) }).strict();
 export async function registrarMensagem(db: Db, ctx: Ctx, pacId: string, b: z.infer<typeof mensagemSchema>) {
   const { rows: [m] } = await db.query(
     `INSERT INTO patient_messages (tenant_id, patient_id, kind, body, sent_by) VALUES ($1,$2,$3,$4,$5) RETURNING id, sent_at`,
@@ -381,7 +381,7 @@ export async function comunicacoes(db: Db, pacId: string) {
       UNION ALL SELECT m.sent_at, 'manual', m.kind, 'enviada', m.sent_at, 1, NULL, m.body, m.sent_by FROM patient_messages m WHERE m.patient_id = ANY($1::uuid[])
       UNION ALL SELECT r.received_at, 'resposta', r.subject, r.status, NULL, 0, NULL, r.message, r.resolved_by FROM whatsapp_replies r WHERE r.patient_id = ANY($1::uuid[])
     ) x ORDER BY em DESC LIMIT 200`, [ids]);
-  const MAN: Record<string, string> = { carteirinha: 'Carteirinha a vencer', aniversario: 'Aniversário', atraso: 'Atraso do médico', kit: 'Kit da primeira consulta', outro: 'Mensagem' };
+  const MAN: Record<string, string> = { carteirinha: 'Carteirinha a vencer', aniversario: 'Aniversário', atraso: 'Atraso do médico', kit: 'Kit da primeira consulta', nao_chegou: 'Não chegou', modelo: 'Modelo de mensagem', outro: 'Mensagem' };
   return { comunicacoes: rows.map((r: any) => ({ em: r.em, tipo: r.tipo, assunto: r.tipo === 'manual' ? MAN[r.assunto] ?? r.assunto : r.tipo === 'resposta' ? `Resposta (${r.assunto})` : EVENTOS[r.assunto] ?? r.assunto,
     evento: r.tipo === 'automatica' || r.tipo === 'bloqueada' ? r.assunto : null, situacao: r.situacao, enviado_em: r.enviado_em, tentativas: r.tentativas,
     erro: r.erro, texto: r.texto, por: r.por })) };

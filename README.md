@@ -563,6 +563,17 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Atraso do médico (ADR-564):** `professional_delays`: o atraso de hoje por profissional (5 a 300 min, um em aberto por dia; informar de novo atualiza); tela **Atraso do médico** (recepção e admin).
 - **Kit da primeira consulta (ADR-565):** `first_visit_kits`: texto geral e, se quiser, por especialidade (o da especialidade substitui); tela **Kit da primeira consulta** (admin escreve).
 - **Pesquisa na saída pelo totem (ADR-566):** Pesquisa por totem (`POST /kiosks/:id/survey`, admin): a tela inicial mostra "Avalie a recepção"; `/totem/<token>/avaliar` tem 5 carinhas (formulário, sem script).
+- **Ligações recebidas (ADR-567):** `reception_calls`: motivo (agendar, remarcar, cancelar, confirmar, dúvida, resultado, financeiro, reclamação, outro), desfecho (resolvido, agendou, remarcou, cancelou, retornar, transferido, sem solução), paciente e agendamento opcionais (pelo protocolo), nome, duração e observação.
+- **Modelos de mensagem (ADR-568):** `message_templates` (admin): nome único, categoria e texto com {nome}, {data}, {hora}, {medico}, {servico}, {sala}, {protocolo} e {hospital}; variável desconhecida → 400.
+- **Mapa de salas do dia (ADR-569):** `GET /room-map?dia=`: as grades (schedule_templates) do dia por sala, com profissional, especialidade, tipo, agendados e bloqueios; o turno de agora em destaque.
+- **Pacientes que não chegaram (ADR-570):** `GET /appointments-not-arrived?minutos=15` (5 a 180): agendamentos de hoje, agendado ou confirmado, cujo horário passou da tolerância sem senha ativa; teleconsulta fica de fora.
+- **Histórico do cadastro (ADR-571):** `GET /patients/:id/registration-history`: cadastro, alterações (campo a campo, de e para), contato conferido, restrição e unificação, a partir da auditoria; CPF e telefones já são gravados mascarados.
+- **Documentos do atendimento (ADR-572):** `procedure_required_docs` (admin): documentos por procedimento, obrigatório ou "se tiver".
+- **Contato conferido (ADR-573):** `patients_data.contact_checked_at/by`: `POST /patients/:id/contact-checked` (recepção e admin), auditado.
+- **Agendamento restrito à equipe (ADR-574):** `patients_data.booking_restricted` com motivo (5 a 300), quem e quando; `POST /patients/:id/booking-restriction` (recepção e admin), auditado.
+- **Guichês da recepção (ADR-575):** Etapa opcional por hospital (`reception_desk_settings`, admin, exige um guichê ativo). Ligada, a senha nasce com `desk_stage = guiche`; desligada, nada muda.
+- **Tempo de permanência (ADR-576):** `GET /reports/length-of-stay?de=&ate=` (admin, até 92 dias): espera até a primeira chamada, atendimento (início até checkout ou "realizado") e permanência total, média e mediana, por dia e por médico.
+- **Espera por horário (ADR-577):** `GET /reports/wait-by-hour?de=&ate=` (admin, até 184 dias): espera média da chegada à primeira chamada por dia da semana e hora da chegada, com a pior combinação; mapa de calor na tela.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.
