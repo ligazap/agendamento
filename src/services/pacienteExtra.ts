@@ -9,13 +9,14 @@
  *  - Alertas (ADR-538), elegibilidade do convênio (ADR-540), linha do tempo (ADR-542), produtividade da recepção (ADR-544)
  *    e cadastros incompletos dos próximos dias (ADR-545).
  */
+import { emCarencia } from './carencias.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { audit } from './audit.js';
-import { createPatient, patientCreateSchema as createSchema, getPatient, updatePatient, patientUpdateSchema as updateSchema } from './patientAdmin.js';
+import { createPatient, patientCreateSchema as createSchema, patientCreateShape, getPatient, updatePatient, patientUpdateSchema as updateSchema } from './patientAdmin.js';
 import { getProcedure } from './catalog.js';
 import { evaluateCoverage } from './financial.js';
 
@@ -175,7 +176,7 @@ export async function conferirPreCadastro(db: Db, ctx: Ctx, id: string, b: z.inf
   if (!r) throw new AppError(404, 'PRE_CADASTRO_NAO_ENCONTRADO', 'Pré-cadastro não encontrado');
   if (r.status !== 'preenchido') throw new AppError(409, 'PRE_CADASTRO_NAO_PREENCHIDO', 'O paciente ainda não preencheu (ou já foi conferido)');
   const alvo = b.paciente_id ?? r.patient_id;
-  const campos = new Set(Object.keys(createSchema.shape));   // só os campos do cadastro (o convênio informado é lido pela recepção)
+  const campos = new Set(Object.keys(patientCreateShape));   // só os campos do cadastro (o convênio informado é lido pela recepção)
   const limpo = Object.fromEntries(Object.entries(b.dados).filter(([k, v]) => campos.has(k) && v !== '' && v != null));
   const pac = alvo ? await updatePatient(db, ctx, alvo, updateSchema.parse(limpo)) : await createPatient(db, ctx, createSchema.parse(limpo));
   await db.query(`UPDATE patient_preregistrations SET status = 'conferido', patient_id = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [id, pac.id, ator(ctx)]);
@@ -264,6 +265,9 @@ export async function elegibilidade(db: Db, ctx: Ctx, pacId: string, q: z.infer<
       if (cov.exige_autorizacao) add('atencao', `Exige autorização prévia${cov.prazo_autorizacao_dias ? ` (prazo de ${cov.prazo_autorizacao_dias} dia(s))` : ''}`);
       for (const b of cov.bloqueios) add('erro', b.mensagem);
     }
+    // carência do convênio (ADR-563): conta da data de adesão do cadastro
+    const tipo = q.procedimento_id ? (await getProcedure(db, q.procedimento_id)).appointment_type : null;
+    for (const c of await emCarencia(db, { patientId: pacId, insurerId: convenioId, planId: planoId, tipo, data })) add('erro', c.texto);
   }
   const resultado = motivos.some((m) => m.nivel === 'erro') ? 'inelegivel' : motivos.some((m) => m.nivel === 'atencao') ? 'atencao' : 'elegivel';
   const { rows: [r] } = await db.query(`INSERT INTO eligibility_checks (tenant_id, patient_id, insurer_id, plan_id, procedure_id, service_date, result, reasons, checked_by)

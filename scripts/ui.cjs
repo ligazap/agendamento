@@ -109,7 +109,7 @@ async function axe(p, seletor) {
     check('exame mostra o campo Exame', await p.locator('#nvProcWrap').isVisible());
     await p.selectOption('#nvTipo', 'consulta'); await p.waitForTimeout(400);
     check('o médico é um campo de texto (a lista fica escondida)', (await p.locator('#nvProfTxt').isVisible()) && (await p.locator('#nvProf').isHidden()));
-    check('Encaixe e Jornada são botões com ícone', (await p.locator('.aa-extra .aa-icobtn svg').count()) === 2);
+    check('Encaixe, Chegou sem agendamento e Jornada são botões com ícone', (await p.locator('.aa-extra .aa-icobtn svg').count()) === 3);
     await abrirGrade(p);
     check('o nome digitado (sem acento e minúsculo) escolhe a Dra. Ana Souza', (await p.inputValue('#nvProf')) === ANA, await p.inputValue('#nvProf'));
     check('sem a tabela das agendas', (await p.locator('#searchResult .aa-tabela').count()) === 0);

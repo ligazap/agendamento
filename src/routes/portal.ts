@@ -33,6 +33,7 @@ import * as rlg from '../services/retornoLigacao.js';
 import { corpoDocumento, corpoFechado } from './assinar.js';
 import * as pex2 from '../services/pacienteExtra.js';
 import { qrCartao } from '../services/recepcaoExtra.js';
+import * as rfila from '../services/recepcaoFila.js';
 
 export const portalRouter = express.Router();
 portalRouter.use(express.urlencoded({ extended: false, limit: '32kb' }));   // o questionário pré-consulta tem textos livres
@@ -415,7 +416,8 @@ async function comSessao(req: Request, res: Response, fn: (db: any, s: portal.Se
 
 const ASSUNTO_LIG: Record<string, string> = { agendamento: 'Marcar ou remarcar', resultado: 'Resultado de exame', financeiro: 'Financeiro',
   documentos: 'Documentos e laudos', outro: 'Outro assunto' };
-function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof portal.painel>>, csrf: string, m?: string, qr = '') {
+function home(res: Response, s: portal.Sessao, p: Awaited<ReturnType<typeof portal.painel>>, csrf: string, m?: string, qr = '',
+              av: ReturnType<typeof rfila.portalAvisos> = { atrasos: [], kits: [] }) {
   const tz = s.ctx.timezone, f = (acao: string, corpo: string, extra = '') => `<form method="post" action="/portal/${acao}"${extra}><input type="hidden" name="csrf" value="${csrf}">${corpo}</form>`;
   const msg = m && MSG[m] ? `<div class="card ${MSG[m][1] ? 'erro' : 'ok'}">${esc(MSG[m][0])}</div>` : '';
   const prox = p.proximos.length ? p.proximos.map((a) => `<div class="card"><div class="topo"><div><b>${esc(a.procedimento)}</b>${a.teleconsulta ? '<span class="tag">teleconsulta</span>' : ''}
@@ -458,7 +460,7 @@ ${f('consentimento', `<input type="hidden" name="finalidade" value="${esc(c.fina
   const tipos = Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   pagina(res, 200, 'Portal do paciente', `<div class="topo"><div><p class="muted">${esc(s.ctx.tenantName)}</p><h1>Olá, ${esc(s.paciente.nome.split(' ')[0])}</h1>
 <p class="muted">Prontuário ${esc(s.paciente.prontuario)} · link válido até ${esc(dia(s.vence_em, tz))}</p></div>${f('sair', '<button type="submit" class="sec">Sair</button>')}</div>
-${msg}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
+${msg}${av.atrasos.map((a) => `<div class="card aviso"><b>Atraso hoje</b><p>${esc(a.profissional)} está com atraso de cerca de ${a.minutos} minutos. Seu horário: ${esc(a.hora)}. Pedimos desculpas.</p></div>`).join('')}${av.kits.slice(0, 1).map((k) => `<details class="card" open><summary>Sua primeira consulta${k.especialidade ? ` de ${esc(k.especialidade)}` : ''} (${esc(k.dia)}): o que levar e como se preparar</summary><p>${esc(k.texto).replace(/\n/g, '<br>')}</p></details>`).join('')}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
 <div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Prefere que a gente ligue?</h2><details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
 <label>Melhor turno</label><select name="periodo"><option value="qualquer">Qualquer horário</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select>
 <label>Detalhes (opcional)</label><input type="text" name="detalhes" maxlength="300"><button type="submit">Pedir ligação</button><p class="muted">Ligamos para o telefone do seu cadastro em até 24 horas.</p>`)}</details><h2>Financeiro</h2>${fin}
@@ -471,7 +473,8 @@ ${qr ? `<details class="card"><summary>Meu cartão (QR para o totem)</summary><p
 
 portalRouter.get(['/', ''], (req, res) => comSessao(req, res, async (db, s, tok) => {
   const m = typeof req.query.m === 'string' ? req.query.m : undefined;
-  home(res, s, await portal.painel(db, s), csrfDe(tok), m, s.paciente.prontuario ? await qrCartao(s.paciente.prontuario) : '');
+  const pn = await portal.painel(db, s);
+  home(res, s, pn, csrfDe(tok), m, s.paciente.prontuario ? await qrCartao(s.paciente.prontuario) : '', rfila.portalAvisos(pn.proximos, s.ctx.timezone));
 }));
 
 /** Ação do paciente: confere o CSRF, executa e volta para o painel com uma mensagem de código fixo. */
@@ -703,7 +706,7 @@ portalRouter.get('/comprovante/:id', (req, res) => comSessao(req, res, async (db
   }
   if (!c) return void simples(res, 404, 'Comprovante', 'Agendamento não encontrado.');
   res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
-  res.send(cmp.paginaImpressa(c, s.ctx.tenantName, s.ctx.timezone, c.url, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
+  res.send(cmp.paginaImpressa(c, s.ctx.tenantName, s.ctx.timezone, c.url, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>', await rfila.kitHtml(db, c.agendamento.id)));
 }));
 
 // Atestado e declaração (ADR-096): o paciente abre e imprime os seus, válidos

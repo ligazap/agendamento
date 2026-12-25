@@ -42,7 +42,7 @@ const idade = (nasc: string | null, hoje: string) => {
 
 // ------------------------------------------------------------------ totem de autoatendimento (ADR-546)
 export const totemSchema = z.object({ nome: z.string().trim().min(2).max(80) }).strict();
-const totemView = (k: any) => ({ id: k.id as string, nome: k.name as string, ativo: !k.revoked_at, usos: k.uses as number,
+const totemView = (k: any) => ({ id: k.id as string, nome: k.name as string, ativo: !k.revoked_at, usos: k.uses as number, pesquisa: k.survey as boolean,
   ultimo_uso: k.last_used_at as Date | null, criado: { em: k.created_at as Date, por: k.created_by as string },
   revogado: k.revoked_at ? { em: k.revoked_at as Date, por: k.revoked_by as string } : null });
 export async function totens(db: Db) {
@@ -70,8 +70,8 @@ export async function localizarTotem(db: Db, token: string) {
   return (r ?? null) as { kiosk_id: string; tenant_id: string } | null;
 }
 export async function infoTotem(db: Db, kioskId: string) {
-  const { rows: [k] } = await db.query(`SELECT k.name, t.name AS hospital FROM checkin_kiosks k JOIN tenants t ON t.id = k.tenant_id WHERE k.id = $1`, [kioskId]);
-  return { totem: k.name as string, hospital: k.hospital as string };
+  const { rows: [k] } = await db.query(`SELECT k.name, k.survey, t.name AS hospital FROM checkin_kiosks k JOIN tenants t ON t.id = k.tenant_id WHERE k.id = $1`, [kioskId]);
+  return { totem: k.name as string, hospital: k.hospital as string, pesquisa: k.survey as boolean };
 }
 
 /** Erros por totem (memória do processo): 8 em 10 minutos travam o totem por 10 minutos. */
@@ -99,7 +99,8 @@ export async function checkinTotem(db: Db, kioskId: string, b: z.infer<typeof ch
   const doc = b.documento.trim(), digitos = doc.replace(/\D/g, '');
   const { rows: pacs } = await db.query(
     `SELECT p.id, p.name, p.birth_date::text AS nasc FROM patients p JOIN patients_data pd ON pd.id = p.id
-      WHERE pd.merged_into IS NULL AND (($1 <> '' AND p.cpf_hash = private.pii_hash($1)) OR upper(p.medical_record) = upper($2))`,
+      WHERE pd.merged_into IS NULL AND (($1 <> '' AND p.cpf_hash = private.pii_hash($1)) OR upper(p.medical_record) = upper($2)
+        OR pd.foreign_doc_number = upper(regexp_replace($2, '\s', '', 'g')))`,
     [digitos.length === 11 ? digitos : '', doc]);
   const p = pacs.find((x: any) => x.nasc === b.nascimento);
   const naoAchou = (): ResultadoTotem => { anotarErro(kioskId); return { ok: false, codigo: 'NAO_ENCONTRADO', mensagem: 'Não encontramos atendimento para hoje com esses dados. Confira e tente de novo, ou procure a recepção.' }; };
@@ -257,7 +258,7 @@ export async function dispensarPar(db: Db, ctx: Ctx, b: z.infer<typeof dispensaS
 
 // ------------------------------------------------------------------ mensagens manuais (carteirinha, aniversário)
 const wa = (tel: string | null, texto: string) => (tel ? `https://wa.me/${tel.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}` : null);
-export const mensagemSchema = z.object({ tipo: z.enum(['carteirinha', 'aniversario', 'outro']), texto: z.string().trim().min(2).max(1000) }).strict();
+export const mensagemSchema = z.object({ tipo: z.enum(['carteirinha', 'aniversario', 'atraso', 'kit', 'outro']), texto: z.string().trim().min(2).max(1000) }).strict();
 export async function registrarMensagem(db: Db, ctx: Ctx, pacId: string, b: z.infer<typeof mensagemSchema>) {
   const { rows: [m] } = await db.query(
     `INSERT INTO patient_messages (tenant_id, patient_id, kind, body, sent_by) VALUES ($1,$2,$3,$4,$5) RETURNING id, sent_at`,
@@ -380,7 +381,7 @@ export async function comunicacoes(db: Db, pacId: string) {
       UNION ALL SELECT m.sent_at, 'manual', m.kind, 'enviada', m.sent_at, 1, NULL, m.body, m.sent_by FROM patient_messages m WHERE m.patient_id = ANY($1::uuid[])
       UNION ALL SELECT r.received_at, 'resposta', r.subject, r.status, NULL, 0, NULL, r.message, r.resolved_by FROM whatsapp_replies r WHERE r.patient_id = ANY($1::uuid[])
     ) x ORDER BY em DESC LIMIT 200`, [ids]);
-  const MAN: Record<string, string> = { carteirinha: 'Carteirinha a vencer', aniversario: 'Aniversário', outro: 'Mensagem' };
+  const MAN: Record<string, string> = { carteirinha: 'Carteirinha a vencer', aniversario: 'Aniversário', atraso: 'Atraso do médico', kit: 'Kit da primeira consulta', outro: 'Mensagem' };
   return { comunicacoes: rows.map((r: any) => ({ em: r.em, tipo: r.tipo, assunto: r.tipo === 'manual' ? MAN[r.assunto] ?? r.assunto : r.tipo === 'resposta' ? `Resposta (${r.assunto})` : EVENTOS[r.assunto] ?? r.assunto,
     evento: r.tipo === 'automatica' || r.tipo === 'bloqueada' ? r.assunto : null, situacao: r.situacao, enviado_em: r.enviado_em, tentativas: r.tentativas,
     erro: r.erro, texto: r.texto, por: r.por })) };

@@ -35,6 +35,7 @@ import * as intervalos from './intervaloExames.js';
 import * as sessoes from './saldoSessoes.js';
 import * as avisosAgenda from './avisosAgenda.js';
 import * as limiteFuturo from './limiteFuturo.js';
+import * as carencias from './carencias.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as debito from './bloqueioDebito.js';
 import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
@@ -357,6 +358,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
       perfil: await cotas.perfil(db, cov, subtype), livres: livresDe(db, ctx, p) });
   // Pendência financeira: a regra do bloqueio por débito (ADR-200) ou, sem ela, a configuração geral
   cov.avisos.push(...debito.verificar(ctx, await umaVez(memo, `debito:${patient.id}`, () => debito.avaliar(db, ctx, patient.id))));
+  // Carência do convênio (ADR-563): aviso para a equipe; não bloqueia (o convênio pode liberar)
+  if (cov.tipo_pagamento === 'convenio' && cov.convenio && !serie)
+    cov.avisos.push(...await carencias.avisos(db, ctx, { patientId: patient.id, insurerId: cov.convenio.id, planId: cov.plano?.id ?? null, tipo: p.appointment_type, start: slot.start }));
   let finStatus = cov.status_financeiro_inicial as FinancialStatus;
   if (finStatus === 'pendente_autorizacao' && b.guia?.senha && !ctx.isBot) finStatus = 'autorizado';
   // Taxa de falta e cancelamento tardio (ADR-175): o particular é avisado da política.

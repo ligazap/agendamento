@@ -2,7 +2,10 @@
  * TV do painel de chamada (ADR-099): página pública pelo token do link, sem login e sem script. Atualiza sozinha
  * (meta refresh) e mostra só a senha, a sala e, se o painel permitir, o primeiro nome e a inicial do sobrenome.
  * Com a chegada pelo portal ligada (ADR-104), mostra também o QR e o código de 6 letras que mudam a cada 5 minutos.
+ * Com a voz ligada (ADR-557), troca o meta refresh por /painel-voz.js (script do próprio site, sem inline: CSP), que
+ * busca a página a cada 6 s, troca o #tela e fala a senha nova. O atraso do médico informado hoje aparece no rodapé (ADR-564).
  */
+import { falaDaSenha } from '../services/recepcaoFila.js';
 import express from 'express';
 import QRCode from 'qrcode';
 import { pool, withTenantTx } from '../db.js';
@@ -25,12 +28,14 @@ td{padding:12px 8px;border-bottom:1px solid #1e3a4a}td.s{font-weight:700;width:2
 .com-qr .atual,.com-qr h2,.com-qr table,.com-qr .vazio{margin-right:332px}.com-qr table{width:calc(100% - 364px)}
 .qr{position:fixed;right:24px;bottom:24px;width:280px;background:#fff;color:#0b1f2a;border-radius:16px;padding:14px;text-align:center}
 .qr svg{width:220px;height:220px;display:block;margin:6px auto}.qr .cod{font-size:2.2rem;font-weight:800;letter-spacing:.12em}.qr .t{font-size:1.05rem;font-weight:600}
-.qr .p{font-size:.85rem;color:#475569}`;
+.qr .p{font-size:.85rem;color:#475569}
+.atrasos{position:fixed;left:0;right:0;bottom:0;background:#92400e;color:#fff;font-size:1.6rem;padding:10px 32px}.com-qr .atrasos{right:332px}
+#ativarVoz{position:fixed;left:24px;bottom:72px;font-size:1.3rem;padding:12px 20px;border-radius:12px;border:0;background:#f1f5f9;color:#0b1f2a;cursor:pointer}`;
 
-function html(res: express.Response, status: number, titulo: string, corpo: string, refresh = true, classe = '') {
+function html(res: express.Response, status: number, titulo: string, corpo: string, refresh = true, classe = '', voz = false) {
   res.status(status).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-${refresh ? `<meta http-equiv="refresh" content="${ATUALIZA_S}">` : ''}<meta name="robots" content="noindex"><title>${esc(titulo)}</title><style>${ESTILO}</style></head><body${classe ? ` class="${classe}"` : ''}>${corpo}</body></html>`);
+${refresh ? `<meta http-equiv="refresh" content="${ATUALIZA_S}">` : ''}<meta name="robots" content="noindex"><title>${esc(titulo)}</title><style>${ESTILO}</style>${voz ? '<script src="/painel-voz.js" defer></script>' : ''}</head><body${classe ? ` class="${classe}"` : ''}>${corpo}</body></html>`);
 }
 
 painelRouter.get('/:token', async (req, res, next) => {
@@ -55,6 +60,12 @@ ${antes.length ? `<h2>Chamadas anteriores</h2><table>${antes.map((x) => `<tr><td
       qr = `<aside class="qr"><div class="t">Chegou? Pegue sua senha pelo celular</div>${svg}<div class="p">ou digite no portal o código</div>
 <div class="cod">${esc(t.chegada.codigo)}</div><div class="p">muda a cada ${t.chegada.muda_a_cada_min} minutos</div></aside>`;
     }
-    html(res, 200, `Chamada · ${t.painel}`, corpo + qr, true, qr ? 'com-qr' : '');
+    const atrasos = t.atrasos.length ? `<div class="atrasos">Atraso: ${t.atrasos.map((a) => `${esc(a.profissional)} (cerca de ${a.minutos} min)`).join(' · ')}</div>` : '';
+    if (!t.voz) return html(res, 200, `Chamada · ${t.painel}`, corpo + qr + atrasos, true, qr ? 'com-qr' : '');
+    // voz: o script troca o #tela e fala quando a chave (senha, hora e vezes) muda
+    const chave = atual ? `${atual.senha}|${new Date(atual.em).getTime()}|${atual.vezes ?? 1}` : '';
+    const fala = atual ? falaDaSenha(atual.senha, atual.sala, atual.nome ?? null) : '';
+    html(res, 200, `Chamada · ${t.painel}`, `<div id="tela" class="${qr ? 'com-qr' : ''}" data-chave="${esc(chave)}" data-falar="${esc(fala)}" data-atualiza="${ATUALIZA_S}">${corpo + qr + atrasos}</div>
+<button id="ativarVoz" type="button">Ativar a voz</button>`, false, '', true);
   } catch (e) { next(e); }
 });

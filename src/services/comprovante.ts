@@ -85,7 +85,8 @@ export async function doPaciente(db: Db, ctx: Ctx, patientId: string, appointmen
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const diaBR = (d: Date | string, tz: string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: tz });
 
-export function paginaImpressa(c: Comprovante, hospital: string, tz: string, url: string, topo = '') {
+/** `rodape`: bloco fora do texto congelado (o kit da primeira consulta, ADR-565). */
+export function paginaImpressa(c: Comprovante, hospital: string, tz: string, url: string, topo = '', rodape = '') {
   const aviso = c.situacao === 'valido' ? '' : `<div class="card">Atenção: este agendamento está ${esc(c.situacao.replace('_', ' '))}. O comprovante não vale mais.</div>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Comprovante ${esc(c.codigo)}</title>
@@ -93,7 +94,7 @@ export function paginaImpressa(c: Comprovante, hospital: string, tz: string, url
 .muted{color:#5f6b76}.card{border:1px solid #f3b2b2;background:#fdecec;border-radius:12px;padding:10px 14px;margin:10px 0}${ESTILO_IMPRESSO}</style></head>
 <body>${topo}<div class="doc">${aviso}<p class="muted">${esc(hospital)}</p><h1>Comprovante de agendamento</h1>
 <p class="texto">${esc(c.texto).replace(/\n/g, '<br>')}</p><p>Emitido em ${esc(diaBR(c.emitido.em, tz))}.</p>
-<p class="muted small">Comprovante ${esc(c.codigo)} · código de verificação <b>${esc(c.verificacao)}</b> · confira em ${esc(url)}</p></div>
+<p class="muted small">Comprovante ${esc(c.codigo)} · código de verificação <b>${esc(c.verificacao)}</b> · confira em ${esc(url)}</p></div>${rodape}
 <p class="muted small naoimprime">Imprima pelo navegador (Ctrl+P). Hash do conteúdo: ${esc(c.hash)}</p></body></html>`;
 }
 

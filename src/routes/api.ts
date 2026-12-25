@@ -402,6 +402,8 @@ import { buscarCep } from '../services/cep.js';
 import * as fichaPac from '../services/fichaPaciente.js';
 import * as pex2 from '../services/pacienteExtra.js';
 import * as rx from '../services/recepcaoExtra.js';
+import * as rf from '../services/recepcaoFila.js';
+import * as carc from '../services/carencias.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -732,6 +734,69 @@ api.get('/patients/:id/termos', allow(...STAFF), h(async (req, res) => {
 api.get('/reception/registration-quality', allow('admin'), h(async (req, res) => {
   const q = rx.qualidadeSchema.parse(req.query);
   res.json(await tx(req, (db) => rx.qualidadeCadastro(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- recepção e fila, leva ADR-557 a 566
+api.post('/queue/panels/:id/voice', allow('admin'), h(async (req, res) => {   // ADR-557
+  const id = uuidParam(req); const b = rf.vozSchema.parse(req.body);
+  res.json(await tx(req, (db) => rf.alterarVoz(db, req.ctx, id, b)));
+}));
+api.post('/queue/walk-in', allow('recepcao'), h(async (req, res) => {   // ADR-558
+  const b = rf.espontaneaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rf.chegadaEspontanea(db, req.ctx, b)));
+}));
+api.get('/queue/wait-limits', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rf.limitesEspera(db))); }));   // ADR-559
+api.put('/queue/wait-limits', allow('admin'), h(async (req, res) => {
+  const b = rf.limitesSchema.parse(req.body);
+  res.json(await tx(req, (db) => rf.gravarLimites(db, req.ctx, b)));
+}));
+api.get('/queue/tickets/:id/impressao', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {   // ADR-560
+  const id = uuidParam(req);
+  const html = await tx(req, (db) => rf.paginaSenha(db, req.ctx, id));
+  res.type('html').setHeader('Cache-Control', 'no-store').send(html);
+}));
+api.get('/reports/patient-origin', allow('admin'), h(async (req, res) => {   // ADR-562
+  const q = rf.origemSchema.parse(req.query);
+  res.json(await tx(req, (db) => rf.relatorioOrigem(db, req.ctx, q)));
+}));
+api.get('/insurer-waiting-periods', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => carc.lista(db))); }));   // ADR-563
+api.post('/insurer-waiting-periods', allow('admin'), h(async (req, res) => {
+  const b = carc.carenciaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => carc.criar(db, req.ctx, b)));
+}));
+api.post('/insurer-waiting-periods/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => carc.desativar(db, req.ctx, id)));
+}));
+api.get('/professional-delays', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rf.atrasos(db, req.ctx))); }));   // ADR-564
+api.post('/professional-delays', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const b = rf.atrasoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rf.registrarAtraso(db, req.ctx, b)));
+}));
+api.post('/professional-delays/:id/clear', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rf.encerrarAtraso(db, req.ctx, id)));
+}));
+api.get('/professional-delays/:id/patients', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rf.pacientesDoAtraso(db, req.ctx, id)));
+}));
+api.get('/first-visit-kits', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => rf.kits(db))); }));   // ADR-565
+api.put('/first-visit-kits', allow('admin'), h(async (req, res) => {
+  const b = rf.kitSchema.parse(req.body);
+  res.json(await tx(req, (db) => rf.gravarKit(db, req.ctx, b)));
+}));
+api.get('/appointments/:id/kit', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rf.kitDoAgendamento(db, req.ctx, id)));
+}));
+api.post('/kiosks/:id/survey', allow('admin'), h(async (req, res) => {   // ADR-566
+  const id = uuidParam(req); const b = rf.pesquisaSchema.parse(req.body);
+  res.json(await tx(req, (db) => rf.alterarPesquisa(db, req.ctx, id, b)));
+}));
+api.get('/kiosk-feedback', allow('admin'), h(async (req, res) => {
+  const q = rf.resultadoSchema.parse(req.query);
+  res.json(await tx(req, (db) => rf.resultadoPesquisa(db, req.ctx, q)));
 }));
 const base = (req: any) => process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
 api.post('/patients/:id/unificar', allow('admin'), h(async (req, res) => {
@@ -4401,7 +4466,8 @@ api.get('/appointments/:id/receipt/print', allow(...STAFF), h(async (req, res) =
   const id = uuidParam(req);
   const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
   res.type('html').setHeader('Content-Disposition', `inline; filename="${r.codigo}.html"`);
-  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url));
+  const kit = await tx(req, (db) => rf.kitHtml(db, id));
+  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url, '', kit));
 }));
 
 // ---------------------------------------------------------------- check-out da consulta (ADR-184)

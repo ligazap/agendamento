@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zf', data: 'dezembro de 2026', titulo: 'Fila com voz, chegada sem agendamento e cadastro do estrangeiro', itens: [
+    'A TV do painel pode falar a senha e a sala; senha impressa (com 2ª via) e destaque de espera longa na fila e no Início.',
+    'Chegou sem agendamento: em Novo agendamento, um botão faz o encaixe de agora e já gera a senha.',
+    'Cadastro: paciente estrangeiro (passaporte ou RNE), origem do paciente com relatório e data de adesão ao plano para as carências do convênio.',
+    'Atraso do médico na TV, no portal e com aviso pronto para o WhatsApp; kit da primeira consulta; pesquisa de satisfação no totem.',
+  ] },
   { versao: '2026-12-ze', data: 'dezembro de 2026', titulo: 'Totem, impressos da recepção e contato do paciente', itens: [
     'Totem de autoatendimento: o paciente digita o CPF (ou lê o QR do cartão) e a data de nascimento e pega a senha sozinho.',
     'Ficha de atendimento, cartão do paciente com QR e agenda do médico para imprimir.',

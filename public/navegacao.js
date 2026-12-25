@@ -52,10 +52,10 @@ export const MODULOS = [
   { id: 'atendimento', nome: 'Atendimento', icone: 'agenda', secao: 'atendimento', plano: 'clinicas', roda: true,
     descricao: 'Porta de entrada do paciente: agenda, recepção, fila e relacionamento.', telas: [
       t('Agenda', 'agenda', ['novo', 'pacientes', 'agendaprof', 'calendario', 'mapaocupacao', 'sobreaviso', 'reservas', 'remarcacao', 'retornos',
-        'trocahorario', 'cedervaga', 'antecipacao', 'series', 'grupos', 'mutirao', 'familia', 'convites', 'respostaszap', 'avisoatraso', 'faltosos',
+        'trocahorario', 'cedervaga', 'antecipacao', 'series', 'grupos', 'mutirao', 'familia', 'convites', 'respostaszap', 'avisoatraso', 'atrasomedico', 'faltosos',
         'reativacao', 'checkout', 'teleconsulta', 'portal', 'interconsulta', 'segundaopiniao', 'prazoclinico', 'consultaresultado', 'valorcritico', 'posalta'],
       { desc: 'Agenda do dia com confirmação, check-in, falta e cancelamento.' }),
-      t('Recepção e Internação', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'prodrecepcao', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
+      t('Recepção e Internação', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'prodrecepcao', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'kitprimeira'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
       t('SAC', 'sac', ['ligacoes'], { desc: 'Ouvidoria com protocolo e prazo, resposta, reabertura e pesquisa de satisfação.' }),
       t('Visitas', 'visitas', [], { desc: 'Portaria: visitantes e acompanhantes com crachá, limites e restrições por paciente.' }),
       t('Classificação de Risco / Triagem', 'pa', [], { desc: 'Cor por gravidade com tempo-alvo; o sistema eleva a cor em neutropenia febril, sepse e hipóxia.' }),

@@ -11,9 +11,15 @@ const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 /** Campo opcional em que "" (input vazio no formulário) vira null. */
 const blankToNull = <T extends z.ZodTypeAny>(s: T) => z.preprocess((v) => (v === '' ? null : v), s.nullable().optional());
 
-export const patientCreateSchema = z.object({
+const cpfSchema = z.string().transform((v) => v.replace(/\D/g, '')).refine(isValidCpf, 'CPF inválido');
+/** Origem do paciente (ADR-562). */
+export const ORIGENS = { indicacao_medica: 'Indicação médica', convenio: 'Convênio', paciente_familia: 'Indicação de paciente ou familiar', site: 'Site',
+  redes_sociais: 'Redes sociais', google: 'Busca na internet', whatsapp: 'WhatsApp', outro_hospital: 'Outro hospital', evento: 'Evento ou campanha', outro: 'Outro' } as const;
+export const DOCS_ESTRANGEIRO = { passaporte: 'Passaporte', crnm: 'RNE/CRNM', outro: 'Outro documento' } as const;
+const pacienteBase = z.object({
   nome: z.string().trim().min(3, 'informe o nome completo'),
-  cpf: z.string().transform((v) => v.replace(/\D/g, '')).refine(isValidCpf, 'CPF inválido'),
+  // sem CPF só o estrangeiro com documento (ADR-561)
+  cpf: blankToNull(cpfSchema),
   data_nascimento: dateStr,
   telefone: z.string().transform(normalizePhone).refine((v) => /^\+\d{10,15}$/.test(v), 'telefone inválido (DDD + número)'),
   email: blankToNull(z.string().trim().email('e-mail inválido')),
@@ -40,21 +46,36 @@ export const patientCreateSchema = z.object({
   contato_emergencia: blankToNull(z.string().trim().min(2).max(120)),
   telefone_emergencia: blankToNull(z.string().transform(normalizePhone).refine((v) => /^\+\d{10,15}$/.test(v), 'telefone de emergência inválido (DDD + número)')),
   parentesco_emergencia: blankToNull(z.string().trim().max(40)),
+  // paciente estrangeiro (ADR-561), origem (ADR-562) e adesão ao plano para a carência (ADR-563)
+  documento_tipo: blankToNull(z.enum(['passaporte', 'crnm', 'outro'])),
+  documento_numero: blankToNull(z.string().trim().toUpperCase().regex(/^[A-Z0-9./-]{3,30}$/, 'documento com 3 a 30 letras e números')),
+  nacionalidade: blankToNull(z.string().trim().min(2).max(60)),
+  origem: blankToNull(z.enum(Object.keys(ORIGENS) as [keyof typeof ORIGENS])),
+  origem_detalhe: blankToNull(z.string().trim().min(2, 'detalhe muito curto').max(120)),
+  carteirinha_desde: blankToNull(dateStr),
 });
+const docPar = (b: { documento_tipo?: string | null; documento_numero?: string | null }) => !b.documento_tipo === !b.documento_numero;
+export const patientCreateSchema = pacienteBase
+  .refine((b) => !!b.cpf || (!!b.documento_tipo && !!b.documento_numero), { message: 'informe o CPF ou, para estrangeiro, o documento', path: ['cpf'] })
+  .refine(docPar, { message: 'informe o tipo e o número do documento', path: ['documento_numero'] });
 /** Campos que ficam em patients_data, fora da view cifrada (migrations 167, 200 e 244). */
 const EXTRAS = [['nome_social', 'social_name'], ['acomodacao', 'accommodation'], ['sexo', 'sex'], ['nome_mae', 'mother_name'],
   ['raca_cor', 'race_color'], ['cep', 'address_zip'], ['logradouro', 'address_street'], ['numero', 'address_number'],
   ['complemento', 'address_complement'], ['bairro', 'address_district'], ['cidade', 'address_city'], ['uf', 'address_state'],
   ['telefone2', 'phone2'], ['contato_emergencia', 'emergency_name'], ['telefone_emergencia', 'emergency_phone'],
-  ['parentesco_emergencia', 'emergency_relation']] as const;
-export const patientUpdateSchema = patientCreateSchema.partial();
+  ['parentesco_emergencia', 'emergency_relation'], ['documento_tipo', 'foreign_doc_type'], ['documento_numero', 'foreign_doc_number'],
+  ['nacionalidade', 'nationality'], ['origem', 'origin'], ['origem_detalhe', 'origin_detail'], ['carteirinha_desde', 'card_since']] as const;
+// na edição, o CPF vazio não apaga (fica como está)
+export const patientUpdateSchema = pacienteBase.partial().extend({ cpf: z.preprocess((v) => (v === '' || v === null ? undefined : v), cpfSchema.optional()) })
+  .refine((b) => (b.documento_tipo === undefined && b.documento_numero === undefined) || docPar(b), { message: 'informe o tipo e o número do documento', path: ['documento_numero'] });
+export const patientCreateShape = pacienteBase.shape;
 type CreateInput = z.infer<typeof patientCreateSchema>;
 type UpdateInput = z.infer<typeof patientUpdateSchema>;
 
 const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento, p.phone_whatsapp AS telefone, p.email,
   p.medical_record AS prontuario, p.insurer_id AS convenio_id, i.name AS convenio, p.plan_id AS plano_id, pl.name AS plano,
   p.card_number AS carteirinha, p.card_valid_until::text AS carteirinha_validade, p.cns,
-  ${EXTRAS.map(([k, c]) => `pd.${c} AS ${k}`).join(', ')},
+  ${EXTRAS.map(([k, c]) => (c === 'card_since' ? `pd.${c}::text AS ${k}` : `pd.${c} AS ${k}`)).join(', ')},
   -- o que falta para o cadastro ficar completo (ADR-525): a recepção completa na chegada
   array_remove(ARRAY[CASE WHEN pd.mother_name IS NULL THEN 'nome da mãe' END, CASE WHEN pd.sex IS NULL THEN 'sexo' END,
     CASE WHEN pd.race_color IS NULL THEN 'raça/cor' END, CASE WHEN pd.address_zip IS NULL OR pd.address_number IS NULL THEN 'endereço' END], NULL) AS cadastro_pendente,
@@ -79,7 +100,10 @@ export async function searchPatients(db: Db, term: string) {
     arg = soCpf ? `%${digits}%` : `%${t.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
   }
   // o cadastro unificado em outro (ADR-534) sai da busca
-  return (await db.query(`SELECT ${COLS} ${FROM} WHERE (${where}) AND pd.merged_into IS NULL ORDER BY p.name LIMIT 30`, [arg])).rows;
+  // documento de estrangeiro (ADR-561): o número exato
+  const doc = t.toUpperCase().replace(/\s+/g, '');
+  return (await db.query(`SELECT ${COLS} ${FROM} WHERE ((${where}) OR ($2 <> '' AND pd.foreign_doc_number = $2)) AND pd.merged_into IS NULL ORDER BY p.name LIMIT 30`,
+    [arg, /^[A-Z0-9./-]{3,30}$/.test(doc) && /[A-Z]/.test(doc) ? doc : ''])).rows;
 }
 
 export async function getPatient(db: Db, id: string) {
@@ -107,6 +131,8 @@ async function guarded<T>(db: Db, fn: () => Promise<T>): Promise<T> {
     await db.query('ROLLBACK TO SAVEPOINT patient_write');
     if (e?.code === '23505' && String(e.constraint).includes('cpf'))
       throw new AppError(409, 'PACIENTE_JA_EXISTE', 'Já existe paciente com este CPF');
+    if (e?.code === '23505' && String(e.constraint).includes('foreign_doc'))
+      throw new AppError(409, 'DOCUMENTO_EM_USO', 'Já existe paciente com este documento');
     if (e?.code === '23505' && String(e.constraint).includes('medical_record'))
       throw new AppError(409, 'PRONTUARIO_EM_USO', 'Este prontuário já é de outro paciente');
     throw e;
@@ -114,7 +140,7 @@ async function guarded<T>(db: Db, fn: () => Promise<T>): Promise<T> {
 }
 
 /** Grava os campos de patients_data que vieram no corpo (undefined = não mexe). */
-async function gravarExtras(db: Db, id: string, b: UpdateInput) {
+async function gravarExtras(db: Db, id: string, b: UpdateInput | CreateInput) {
   const sets: string[] = [];
   const vals: unknown[] = [id];
   for (const [k, col] of EXTRAS) {
@@ -134,7 +160,7 @@ export async function createPatient(db: Db, ctx: Ctx, b: CreateInput) {
      RETURNING id`,
     [ctx.tenantId, b.nome, b.cpf, b.data_nascimento, b.telefone, b.email ?? null, b.prontuario ?? null,
      b.convenio_id ?? null, b.plano_id ?? null, b.carteirinha ?? null, b.carteirinha_validade ?? null, b.cns ?? null])).rows[0].id);
-  await gravarExtras(db, id, b);
+  await guarded(db, () => gravarExtras(db, id, b));
   await audit(db, ctx, { entity: 'patient', entityId: id, action: 'cadastro', newStatus: 'ativo', reason: 'Cadastro pela recepção' });
   return getPatient(db, id);
 }
@@ -161,7 +187,7 @@ export async function updatePatient(db: Db, ctx: Ctx, id: string, b: UpdateInput
   vals.push(convenio ?? null); sets.push(`insurer_id = $${vals.length}`);
   vals.push(plano ?? null); sets.push(`plan_id = $${vals.length}`);
   await guarded(db, () => db.query(`UPDATE patients SET ${sets.join(', ')} WHERE id = $1`, vals));
-  await gravarExtras(db, id, b);
+  await guarded(db, () => gravarExtras(db, id, b));
 
   const after = await getPatient(db, id);
   const diff = Object.fromEntries(Object.keys(after)

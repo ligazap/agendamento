@@ -245,11 +245,17 @@ export async function painel(db: Db, s: Sessao) {
               (SELECT n.decision FROM late_arrival_notices n WHERE n.appointment_id = a.id) AS atraso,
               EXISTS (SELECT 1 FROM prep_confirmation_rules pcr WHERE pcr.preparo_id = pr.preparo_id AND pcr.active) AS preparo_confirmar,
               (SELECT c.answer FROM prep_confirmations c WHERE c.appointment_id = a.id) AS preparo_resposta,
-              (${prazoCancel.SQL_HORAS}) AS prazo_horas
+              (${prazoCancel.SQL_HORAS}) AS prazo_horas,
+              -- kit da primeira consulta (ADR-565) e atraso do médico no dia (ADR-564)
+              CASE WHEN a.subtype::text = 'primeira_consulta' THEN (SELECT k.body FROM first_visit_kits k WHERE k.active
+                     AND (k.specialty_id = pr.specialty_id OR k.specialty_id IS NULL) ORDER BY k.specialty_id NULLS LAST LIMIT 1) END AS kit,
+              (SELECT sp.name FROM specialties sp WHERE sp.id = pr.specialty_id) AS especialidade,
+              (SELECT d.minutes FROM professional_delays d WHERE d.professional_id = a.professional_id AND d.cleared_at IS NULL
+                 AND d.day = (a.start_at AT TIME ZONE $2)::date) AS atraso_medico
          FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN preparos pp ON pp.id = pr.preparo_id
         WHERE a.patient_id = $1 AND a.status IN ('agendado','confirmado','em_atendimento') AND a.end_at > now()
-        ORDER BY a.start_at LIMIT 20`, [pid]),
+        ORDER BY a.start_at LIMIT 20`, [pid, s.ctx.timezone]),
     db.query(
       `SELECT a.id, a.protocol, a.type, a.start_at, pr.name AS procedimento, pf.name AS profissional,
               e.status AS laudo, e.released_at, e.critical, e.delivered_at, e.delivery_channel
@@ -327,7 +333,8 @@ export async function painel(db: Db, s: Sessao) {
     convites: ped.rows[0].convites as { id: string; procedimento_id: string; procedimento: string; valido_ate: string; observacao: string | null }[],
     proximos: prox.rows.map((a: any) => ({
       id: a.id, protocolo: a.protocol, tipo: a.type, situacao: a.status, inicio: a.start_at, procedimento: a.procedimento, profissional: a.profissional,
-      sala: a.sala, teleconsulta: a.tele,
+      sala: a.sala, teleconsulta: a.tele, especialidade: (a.especialidade ?? null) as string | null,
+      kit_primeira_consulta: (a.kit ?? null) as string | null, atraso_medico_min: (a.atraso_medico ?? null) as number | null,
       preparo: a.preparo || a.preparo_titulo ? { titulo: a.preparo_titulo, instrucoes: a.preparo, jejum_horas: a.fasting_hours, acompanhante: a.requires_companion } : null,
       questionario: (qst.get(a.id) ?? 'pendente') as 'pendente' | 'respondido' | 'revisado', pode_responder_questionario: podeResponderPeloPortal(a),
       pode_confirmar: a.status === 'agendado' && new Date(a.start_at).getTime() > agora,

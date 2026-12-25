@@ -22,6 +22,14 @@ const INDICADORES: Indicador[] = [
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE received_at < now() - interval '24 hours')::int AS extra
             FROM whatsapp_replies WHERE status = 'pendente'`,
     descricao: (n, e) => (n ? `${n} resposta(s) a tratar${e ? `, ${e} há mais de 24 h` : ''}` : 'Nenhuma resposta pendente') },
+  // espera longa (ADR-559): o limite da sala, o padrão do hospital ou 30 minutos
+  { id: 'espera_longa', titulo: 'Espera na recepção', aba: 'chamada', perfis: ['recepcao', 'admin'], icone: 'relogio', alerta: true,
+    sql: `SELECT count(*)::int AS n,
+                 count(*) FILTER (WHERE now() - q.arrived_at >= make_interval(mins => coalesce(ls.minutes, lp.minutes, 30)))::int AS extra
+            FROM queue_tickets q LEFT JOIN queue_wait_limits ls ON ls.room_id = q.room_id
+            LEFT JOIN queue_wait_limits lp ON lp.room_id IS NULL
+           WHERE q.status = 'aguardando' AND q.day = (now() AT TIME ZONE $1)::date`,
+    descricao: (n, e) => (n ? `${n} aguardando${e ? `, ${e} além do limite de espera` : ''}` : 'Ninguém aguardando agora') },
   { id: 'encaixes', titulo: 'Pedidos de encaixe', aba: 'pedidosencaixe', perfis: ['recepcao', 'admin'], icone: 'relogio', alerta: true,
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE desired_date < (now() AT TIME ZONE $1)::date)::int AS extra
             FROM fit_in_requests WHERE status = 'pendente'`,
