@@ -25,7 +25,28 @@ export const patientCreateSchema = z.object({
   cns: blankToNull(z.string().transform((v) => v.replace(/\D/g, '')).refine(cnsValido, 'CNS inválido (15 dígitos do Cartão Nacional de Saúde)')),
   nome_social: blankToNull(z.string().trim().min(2, 'nome social muito curto').max(120)),
   acomodacao: blankToNull(z.enum(['enfermaria', 'apartamento'])),
+  // cadastro completo (ADR-525): o que o SUS, a TISS e a recepção pedem
+  sexo: blankToNull(z.enum(['F', 'M'])),
+  nome_mae: blankToNull(z.string().trim().min(3, 'informe o nome completo da mãe').max(120)),
+  raca_cor: blankToNull(z.enum(['branca', 'preta', 'parda', 'amarela', 'indigena', 'sem_informacao'])),
+  cep: blankToNull(z.string().transform((v) => v.replace(/\D/g, '')).refine((v) => /^\d{8}$/.test(v), 'CEP com 8 dígitos')),
+  logradouro: blankToNull(z.string().trim().max(150)),
+  numero: blankToNull(z.string().trim().max(15)),
+  complemento: blankToNull(z.string().trim().max(80)),
+  bairro: blankToNull(z.string().trim().max(80)),
+  cidade: blankToNull(z.string().trim().max(80)),
+  uf: blankToNull(z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'UF com 2 letras')),
+  telefone2: blankToNull(z.string().transform(normalizePhone).refine((v) => /^\+\d{10,15}$/.test(v), 'segundo telefone inválido (DDD + número)')),
+  contato_emergencia: blankToNull(z.string().trim().min(2).max(120)),
+  telefone_emergencia: blankToNull(z.string().transform(normalizePhone).refine((v) => /^\+\d{10,15}$/.test(v), 'telefone de emergência inválido (DDD + número)')),
+  parentesco_emergencia: blankToNull(z.string().trim().max(40)),
 });
+/** Campos que ficam em patients_data, fora da view cifrada (migrations 167, 200 e 244). */
+const EXTRAS = [['nome_social', 'social_name'], ['acomodacao', 'accommodation'], ['sexo', 'sex'], ['nome_mae', 'mother_name'],
+  ['raca_cor', 'race_color'], ['cep', 'address_zip'], ['logradouro', 'address_street'], ['numero', 'address_number'],
+  ['complemento', 'address_complement'], ['bairro', 'address_district'], ['cidade', 'address_city'], ['uf', 'address_state'],
+  ['telefone2', 'phone2'], ['contato_emergencia', 'emergency_name'], ['telefone_emergencia', 'emergency_phone'],
+  ['parentesco_emergencia', 'emergency_relation']] as const;
 export const patientUpdateSchema = patientCreateSchema.partial();
 type CreateInput = z.infer<typeof patientCreateSchema>;
 type UpdateInput = z.infer<typeof patientUpdateSchema>;
@@ -33,7 +54,10 @@ type UpdateInput = z.infer<typeof patientUpdateSchema>;
 const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento, p.phone_whatsapp AS telefone, p.email,
   p.medical_record AS prontuario, p.insurer_id AS convenio_id, i.name AS convenio, p.plan_id AS plano_id, pl.name AS plano,
   p.card_number AS carteirinha, p.card_valid_until::text AS carteirinha_validade, p.cns,
-  pd.social_name AS nome_social, pd.accommodation AS acomodacao`;
+  ${EXTRAS.map(([k, c]) => `pd.${c} AS ${k}`).join(', ')},
+  -- o que falta para o cadastro ficar completo (ADR-525): a recepção completa na chegada
+  array_remove(ARRAY[CASE WHEN pd.mother_name IS NULL THEN 'nome da mãe' END, CASE WHEN pd.sex IS NULL THEN 'sexo' END,
+    CASE WHEN pd.race_color IS NULL THEN 'raça/cor' END, CASE WHEN pd.address_zip IS NULL OR pd.address_number IS NULL THEN 'endereço' END], NULL) AS cadastro_pendente`;
 // nome social e acomodação ficam em patients_data, fora da view cifrada (migration 200)
 const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 
@@ -87,6 +111,18 @@ async function guarded<T>(db: Db, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Grava os campos de patients_data que vieram no corpo (undefined = não mexe). */
+async function gravarExtras(db: Db, id: string, b: UpdateInput) {
+  const sets: string[] = [];
+  const vals: unknown[] = [id];
+  for (const [k, col] of EXTRAS) {
+    const v = (b as Record<string, unknown>)[k];
+    if (v === undefined) continue;
+    vals.push(v); sets.push(`${col} = $${vals.length}`);
+  }
+  if (sets.length) await db.query(`UPDATE patients_data SET ${sets.join(', ')} WHERE id = $1`, vals);
+}
+
 export async function createPatient(db: Db, ctx: Ctx, b: CreateInput) {
   await checkPlan(db, b.convenio_id, b.plano_id);
   const id = await guarded(db, async () => (await db.query(
@@ -96,8 +132,7 @@ export async function createPatient(db: Db, ctx: Ctx, b: CreateInput) {
      RETURNING id`,
     [ctx.tenantId, b.nome, b.cpf, b.data_nascimento, b.telefone, b.email ?? null, b.prontuario ?? null,
      b.convenio_id ?? null, b.plano_id ?? null, b.carteirinha ?? null, b.carteirinha_validade ?? null, b.cns ?? null])).rows[0].id);
-  if (b.nome_social || b.acomodacao)
-    await db.query(`UPDATE patients_data SET social_name = $2, accommodation = $3 WHERE id = $1`, [id, b.nome_social ?? null, b.acomodacao ?? null]);
+  await gravarExtras(db, id, b);
   await audit(db, ctx, { entity: 'patient', entityId: id, action: 'cadastro', newStatus: 'ativo', reason: 'Cadastro pela recepção' });
   return getPatient(db, id);
 }
@@ -124,21 +159,48 @@ export async function updatePatient(db: Db, ctx: Ctx, id: string, b: UpdateInput
   vals.push(convenio ?? null); sets.push(`insurer_id = $${vals.length}`);
   vals.push(plano ?? null); sets.push(`plan_id = $${vals.length}`);
   await guarded(db, () => db.query(`UPDATE patients SET ${sets.join(', ')} WHERE id = $1`, vals));
-  const extras: string[] = [];
-  const valsExtras: unknown[] = [id];
-  for (const [k, col] of [['nome_social', 'social_name'], ['acomodacao', 'accommodation']] as const) {
-    if (b[k] === undefined) continue;
-    valsExtras.push(b[k]); extras.push(`${col} = $${valsExtras.length}`);
-  }
-  if (extras.length) await db.query(`UPDATE patients_data SET ${extras.join(', ')} WHERE id = $1`, valsExtras);
+  await gravarExtras(db, id, b);
 
   const after = await getPatient(db, id);
   const diff = Object.fromEntries(Object.keys(after)
-    .filter((k) => after[k] !== before[k])
+    .filter((k) => k !== 'cadastro_pendente' && after[k] !== before[k])
     // CPF e telefone ficam cifrados no banco: a auditoria guarda só a forma mascarada
     .map((k) => [k, k === 'cpf' ? { de: maskCpf(before[k]), para: maskCpf(after[k]) }
-                  : k === 'telefone' ? { de: maskPhone(before[k]), para: maskPhone(after[k]) } : { de: before[k], para: after[k] }]));
+                  : ['telefone', 'telefone2', 'telefone_emergencia'].includes(k) ? { de: maskPhone(before[k]), para: maskPhone(after[k]) } : { de: before[k], para: after[k] }]));
   if (Object.keys(diff).length)
     await audit(db, ctx, { entity: 'patient', entityId: id, action: 'atualizacao_cadastro', diff });
   return after;
+}
+
+// ------------------------------------------------------------------ possível cadastro duplicado (ADR-526)
+export const duplicadosSchema = z.object({
+  nome: z.string().trim().min(3).max(120),
+  data_nascimento: dateStr.optional(),
+  telefone: z.string().optional(),
+  ignorar: z.string().uuid().optional(),   // na edição, o próprio paciente
+});
+const normNome = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ')
+  .split(/\s+/).filter((t) => t.length > 2 && !['das', 'dos', 'del'].includes(t));
+/** Nomes parecidos: o mesmo primeiro nome e ao menos metade dos sobrenomes em comum (ordem e acento não importam). */
+export function nomesParecidos(a: string, b: string) {
+  const x = normNome(a), y = normNome(b);
+  if (!x.length || !y.length || x[0] !== y[0]) return false;
+  const comum = x.filter((t) => y.includes(t)).length;
+  return comum >= 2 ? comum / Math.max(x.length, y.length) >= 0.5 : x.length === 1 && y.length === 1;
+}
+/** Antes de cadastrar: pacientes com nome parecido e o mesmo nascimento, ou com o mesmo telefone. Não bloqueia: a recepção decide. */
+export async function possiveisDuplicados(db: Db, q: z.infer<typeof duplicadosSchema>) {
+  const tel = q.telefone ? normalizePhone(q.telefone) : '';
+  const { rows } = await db.query(
+    `SELECT ${COLS} ${FROM}
+      WHERE ($1::date IS NOT NULL AND p.birth_date = $1::date) OR ($2 <> '' AND p.phone_hash = private.pii_hash($2))
+      -- mesmo primeiro nome primeiro: numa data comum (01/01) há centenas de pacientes
+      ORDER BY translate(lower(p.name), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') LIKE $3 || ' %' DESC, p.name LIMIT 200`,
+    [q.data_nascimento ?? null, /^\+\d{10,15}$/.test(tel) ? tel : '', normNome(q.nome)[0] ?? '']);
+  return rows.filter((p) => p.id !== q.ignorar).map((p) => {
+    const motivos = [] as string[];
+    if (q.data_nascimento && p.data_nascimento === q.data_nascimento && nomesParecidos(q.nome, p.nome)) motivos.push('nome parecido e o mesmo nascimento');
+    if (tel && p.telefone === tel) motivos.push('o mesmo telefone');
+    return { id: p.id, nome: p.nome, cpf: maskCpf(p.cpf), data_nascimento: p.data_nascimento, prontuario: p.prontuario, motivos };
+  }).filter((p) => p.motivos.length).slice(0, 10);
 }

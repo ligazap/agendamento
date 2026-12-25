@@ -45,8 +45,9 @@ const REGRAS_AGENDA = ['cotas', 'overbooking', 'atrasos', 'acesso', 'preferencia
 /** Módulos. `roda`: aparece como círculo na tela inicial (os 11 da roda, nesta ordem a partir do topo, no sentido horário). */
 export const MODULOS = [
   { id: 'inicio', nome: 'Início', icone: 'casa', secao: 'inicio', plano: 'clinicas', telas: [
-    // Início (ADR-501): Meu dia em cima e a roda de módulos embaixo, numa tela só; #/meu-dia leva a #/inicio#meu-dia.
-    t('Início', 'inicio', ['meudia'], { desc: 'Meu dia e os módulos do sistema.' }),
+    // Início (ADR-523): a roda de módulos é a página inicial, com os alertas do dia em cima; o Meu dia tem página própria (#/meu-dia).
+    t('Início', 'inicio', [], { desc: 'Os módulos do sistema e os alertas do dia.' }),
+    t('Meu dia', 'meudia', [], { desc: 'Indicadores do dia do seu perfil e a carga da agenda na semana.' }),
   ] },
   { id: 'atendimento', nome: 'Atendimento', icone: 'agenda', secao: 'atendimento', plano: 'clinicas', roda: true,
     descricao: 'Porta de entrada do paciente: agenda, recepção, fila e relacionamento.', telas: [

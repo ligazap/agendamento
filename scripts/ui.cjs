@@ -257,7 +257,7 @@ async function axe(p, seletor) {
     const telas = await p.$$eval('#tabs button[data-tab]', (x) => [...new Set(x.map((b) => b.dataset.tab))]);
     await p.addScriptTag({ path: AXE });
     const probl = { claro: {}, escuro: {} }, dupTela = {};
-    for (const tema of ['claro', 'escuro']) {
+    for (const tema of ['claro', 'escuro'].filter((x) => !process.env.UI_TEMA || x === process.env.UI_TEMA)) {
       await p.evaluate((t) => { document.documentElement.dataset.tema = t; }, tema);
       for (const t of telas) {
         if (process.env.UI_DEBUG) console.log(`     … ${tema} ${t}`);
@@ -278,8 +278,9 @@ async function axe(p, seletor) {
     }
     await p.evaluate(() => { document.documentElement.dataset.tema = 'claro'; });
     console.log(`     ${telas.length} telas`);
-    check('tema claro: nenhuma tela com problema de acessibilidade (WCAG 2.1 AA)', !Object.keys(probl.claro).length, probl.claro);
-    check('tema escuro: nenhuma tela com problema de contraste', !Object.keys(probl.escuro).length, probl.escuro);
+    const so = process.env.UI_TEMA;   // no CI, um job por tema (ADR-522)
+    if (so !== 'escuro') check('tema claro: nenhuma tela com problema de acessibilidade (WCAG 2.1 AA)', !Object.keys(probl.claro).length, probl.claro);
+    if (so !== 'claro') check('tema escuro: nenhuma tela com problema de contraste', !Object.keys(probl.escuro).length, probl.escuro);
     check('nenhum id repetido depois de abrir cada tela', !Object.keys(dupTela).length, dupTela);
 
     }

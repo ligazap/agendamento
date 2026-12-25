@@ -8324,6 +8324,7 @@ async function main() {
     await secaoMarcadosNoCard(q1);
     await secaoBuscaCpfNome(q1);
     await secaoRealizadoFuturo(q1);
+    await secaoPacienteCompleto(q1);
   }
 
 
@@ -19031,4 +19032,73 @@ async function secaoRealizadoFuturo(q1: (sql: string, params?: unknown[]) => Pro
   const rh = await call('recepcao', 'PATCH', `/api/v1/appointments/${a.id}/status`, { status: 'realizado' });
   check(`agendamento de hoje${h.antes ? ', antes da hora marcada' : ''}: "Realizado" aceito`, rh.status === 200 && rh.body?.status === 'realizado', rh.body);
   regraRealizado.liberarFuturo = true;
+}
+
+/** Cadastro completo (ADR-525), CEP, duplicidade (ADR-526), ficha (ADR-528), histórico com filtros (ADR-531) e indicadores (ADR-532). */
+async function secaoPacienteCompleto(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Cadastro completo, duplicidade, ficha e indicadores do paciente (ADR-525 a 532)');
+  // CEP: formato errado → 400 sem ir à rede
+  const cepRuim = await call('recepcao', 'GET', '/api/v1/cep/123');
+  check('CEP com formato errado → 400 CEP_INVALIDO', cepRuim.status === 400 && cepRuim.body?.erro?.codigo === 'CEP_INVALIDO', cepRuim.body);
+  check('CEP: o bot não consulta', (await call('bot', 'GET', '/api/v1/cep/01001000')).status === 403);
+  // campos novos validados
+  const ruim = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(52501), uf: 'Sao Paulo' });
+  check('UF com mais de 2 letras → 400', ruim.status === 400, ruim.body);
+  const ruim2 = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(52502), raca_cor: 'azul' });
+  check('raça/cor fora da lista do IBGE → 400', ruim2.status === 400, ruim2.body);
+  // cadastro rápido: o que falta aparece em cadastro_pendente
+  const rap = await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(52503), nome: 'Teodoro Cadastro Rápido' });
+  check('cadastro rápido grava e aponta o que falta', rap.status === 201
+    && ['nome da mãe', 'sexo', 'raça/cor', 'endereço'].every((x) => rap.body?.cadastro_pendente?.includes(x)), rap.body);
+  const comp = await call('recepcao', 'PATCH', `/api/v1/patients/${rap.body.id}`, { nome_mae: 'Maria Teodora', sexo: 'M', raca_cor: 'parda',
+    cep: '01001-000', logradouro: 'Praça da Sé', numero: '100', bairro: 'Sé', cidade: 'São Paulo', uf: 'sp',
+    telefone2: '(11) 3333-4444', contato_emergencia: 'Ana', parentesco_emergencia: 'irmã', telefone_emergencia: '11977776666' });
+  check('completar o cadastro: CEP só dígitos, UF maiúscula e nada pendente', comp.status === 200 && comp.body?.cep === '01001000'
+    && comp.body?.uf === 'SP' && comp.body?.cadastro_pendente?.length === 0 && comp.body?.nome_mae === 'Maria Teodora', comp.body);
+  const [au] = await q1(`SELECT diff::text AS c FROM audit_logs WHERE entity = 'patient' AND entity_id = $1 ORDER BY created_at DESC LIMIT 1`, [rap.body.id]);
+  check('auditoria do cadastro: telefones de contato mascarados', !!au && !au.c.includes('977776666') && !au.c.includes('33334444'), au);
+  // duplicidade: mesmo nascimento e nome parecido
+  const dup = await call('recepcao', 'GET', `/api/v1/patients/duplicados?${new URLSearchParams({ nome: 'teodoro rapido', data_nascimento: '1970-01-01' })}`);
+  check('aviso de duplicidade: acha o paciente com nome parecido e a mesma data de nascimento', dup.status === 200
+    && dup.body?.possiveis?.some((x: any) => x.id === rap.body.id && x.motivos?.length) && dup.body.possiveis.every((x: any) => !/^\d{11}$/.test(x.cpf ?? '')), dup.body);
+  const dup2 = await call('recepcao', 'GET', `/api/v1/patients/duplicados?${new URLSearchParams({ nome: 'Zuleica Inexistente', data_nascimento: '1970-01-01' })}`);
+  check('nome diferente: sem aviso', dup2.status === 200 && !dup2.body?.possiveis?.some((x: any) => x.id === rap.body.id), dup2.body);
+  const dup3 = await call('recepcao', 'GET', `/api/v1/patients/duplicados?${new URLSearchParams({ nome: 'Teodoro Rápido', data_nascimento: '1970-01-01', ignorar: rap.body.id })}`);
+  check('duplicidade ignora o próprio paciente na edição', dup3.status === 200 && !dup3.body?.possiveis?.some((x: any) => x.id === rap.body.id), dup3.body);
+  check('duplicidade: o bot não consulta', (await call('bot', 'GET', `/api/v1/patients/duplicados?nome=x`)).status === 403);
+  // indicadores: um paciente com 3 faltas e 1 realizado (75%) falta muito
+  const [pac] = await q1(`SELECT a.patient_id AS id FROM appointments a GROUP BY a.patient_id HAVING count(*) >= 4 ORDER BY count(*) DESC LIMIT 1`);
+  const ags = await q1(`SELECT id FROM appointments WHERE patient_id = $1 AND start_at < now() ORDER BY start_at LIMIT 4`, [pac.id]);
+  const antes = await q1(`SELECT id, status::text AS status FROM appointments WHERE patient_id = $1`, [pac.id]);
+  const ind0 = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/indicadores`);
+  check('indicadores do paciente: realizados, faltas, taxa e próximo', ind0.status === 200 && typeof ind0.body?.taxa_faltas === 'number'
+    && 'proximo' in ind0.body && 'ultimo' in ind0.body, ind0.body);
+  if (ags.length === 4) {
+    await q1(`UPDATE appointments SET status = CASE WHEN id = $1 THEN 'realizado' ELSE 'faltou' END::appointment_status WHERE id = ANY($2::uuid[])`,
+      [ags[0].id, ags.map((x: any) => x.id)]);
+    await q1(`UPDATE appointments SET status = 'cancelado' WHERE patient_id = $1 AND NOT (id = ANY($2::uuid[])) AND status IN ('realizado','faltou')`,
+      [pac.id, ags.map((x: any) => x.id)]);
+    const ind = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/indicadores`);
+    check('3 faltas em 4 atendimentos: taxa de 75% e "falta muito"', ind.body?.faltas === 3 && ind.body?.realizados === 1
+      && ind.body?.taxa_faltas === 75 && ind.body?.falta_muito === true, ind.body);
+  }
+  // ficha
+  const fi = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/ficha`);
+  check('ficha do paciente: cadastro, alergias, próximos, documentos, financeiro e indicadores', fi.status === 200 && fi.body?.paciente?.id === pac.id
+    && Array.isArray(fi.body?.alergias?.ativas) && Array.isArray(fi.body?.proximos) && Array.isArray(fi.body?.documentos)
+    && typeof fi.body?.financeiro?.pendencia?.total === 'number' && fi.body?.indicadores?.falta_muito === (ags.length === 4), fi.body);
+  check('ficha: documentos só com tipo, código e data (sem o texto)', (fi.body?.documentos ?? []).every((d: any) => Object.keys(d).sort().join() === 'codigo,emitido_em,tipo'), fi.body?.documentos?.[0]);
+  check('ficha: o bot não lê', (await call('bot', 'GET', `/api/v1/patients/${pac.id}/ficha`)).status === 403);
+  check('ficha de paciente inexistente → 404', (await call('recepcao', 'GET', `/api/v1/patients/00000000-0000-4000-8000-000000000000/ficha`)).status === 404);
+  // histórico com filtros
+  const hTudo = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/appointments`);
+  const hFalta = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/appointments?status=faltou`);
+  check('histórico: filtro por situação e indicadores no topo', hFalta.status === 200 && hFalta.body.agendamentos.every((a: any) => a.status === 'faltou')
+    && hFalta.body.agendamentos.length < hTudo.body.agendamentos.length && typeof hTudo.body?.indicadores?.faltas === 'number'
+    && Array.isArray(hTudo.body?.profissionais), { tudo: hTudo.body?.agendamentos?.length, falta: hFalta.body?.agendamentos?.length });
+  const hFut = await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/appointments?de=2999-01-01`);
+  check('histórico: período sem agendamentos volta vazio', hFut.status === 200 && hFut.body.agendamentos.length === 0, hFut.body?.agendamentos?.length);
+  check('histórico: data no formato errado → 400', (await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/appointments?de=01/01/2026`)).status === 400);
+  // volta os status originais (as outras seções não dependem disso, mas o banco fica como estava)
+  for (const x of antes) await q1(`UPDATE appointments SET status = $2::appointment_status WHERE id = $1`, [x.id, x.status]);
 }

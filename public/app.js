@@ -346,7 +346,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
-  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 }
 
@@ -414,6 +414,13 @@ const doAction = run(async (act, id) => {
   toast('Operação registrada'); loadAgenda();
 });
 
+/** Abre a conversa do paciente no WhatsApp com a mensagem pronta (ADR-530): o atendente envia na hora, se quiser. */
+function waLink(tel, msg) {
+  const d = String(tel ?? '').replace(/\D/g, '');
+  if (d.length < 12) return '';
+  return ` <a class="sm botao-link" href="https://wa.me/${d}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>`;
+}
+
 function showAppointment(a) {
   const f = a.financeiro ?? {};
   $('#modalBody').innerHTML = `<h2>${esc(a.procedimento.nome)}</h2>
@@ -430,8 +437,10 @@ function showAppointment(a) {
        OPME ${a.cirurgia.opme ? 'sim' : 'não'}<br>Equipe: ${(a.cirurgia.equipe ?? []).map((m) => `${esc(m.nome)} (${esc(m.papel)})`).join(', ')}<br>
        Leito pós-op: ${a.cirurgia.leito_pos_operatorio ? `${esc(a.cirurgia.leito_pos_operatorio.leito)} (${esc(a.cirurgia.leito_pos_operatorio.tipo)})` : '—'}</p>` : ''}
     <p><b>Mensagem enviada ao paciente (WhatsApp):</b></p><pre class="wa">${esc(a.mensagem_whatsapp)}</pre>
+    ${a.mensagem_whatsapp ? `<p class="sa-wa"><button type="button" class="sm" id="saCopiar">Copiar a mensagem</button>${waLink(a.paciente?.telefone ?? state.patient?.telefone, a.mensagem_whatsapp)}</p>` : ''}
     ${['agendado', 'confirmado'].includes(a.status) ? '<p><button class="sm" id="cmpBtn">🧾 Comprovante do agendamento</button></p>' : ''}`;
   if ($('#cmpBtn')) $('#cmpBtn').onclick = run(() => cmpImprimir(a.id));
+  if ($('#saCopiar')) $('#saCopiar').onclick = () => navigator.clipboard?.writeText(a.mensagem_whatsapp).then(() => toast('Mensagem copiada'));
   $('#modalOk').hidden = true;
   $('#modal').onclose = null; $('#modal').showModal();
 }
@@ -766,6 +775,20 @@ async function nvBuscar() {
   if (nv.agendas.length === 1) await nvEscolherAgenda(nv.agendas[0].k);
 }
 
+/** Próximos horários livres (ADR-529): os 5 primeiros da busca, de qualquer agenda do filtro, para agendar em um clique. */
+function nvProximosHtml() {
+  const agora = Date.now();
+  nv.proximos = (nv.busca?.resultados ?? []).flatMap((r) => r.slots.map((s) => ({ r, s })))
+    .filter((x) => new Date(x.s.inicio).getTime() > agora && !(x.r.cobertura.tipo_pagamento !== 'particular' && !x.r.cobertura.coberto))
+    .sort((a, b) => String(a.s.inicio).localeCompare(String(b.s.inicio)))
+    .filter((x, i, l) => l.findIndex((y) => y.s.inicio === x.s.inicio && y.s.profissional?.id === x.s.profissional?.id) === i).slice(0, 5);   // um por hora e médico
+  if (!nv.proximos.length) return '';
+  const sem = (iso) => new Date(iso).toLocaleDateString('pt-BR', { weekday: 'short', timeZone: state.tz }).replace('.', '');
+  return `<section class="aa-prox" aria-label="Próximos horários livres"><b class="aa-prox-tit">Próximos horários livres</b><div class="aa-prox-l">${nv.proximos.map((x, i) => `
+    <button type="button" class="aa-prox-b" data-prox="${i}" title="Agendar ${esc(diaBR(nvDiaDe(x.s.inicio)))} às ${esc(hhmm(x.s.inicio))}${x.s.profissional ? ` com ${esc(x.s.profissional.nome)}` : ''}">
+      <span>${esc(sem(x.s.inicio))} ${esc(diaBR(nvDiaDe(x.s.inicio)).slice(0, 5))}</span><b>${esc(hhmm(x.s.inicio))}</b><small>${esc(x.s.profissional?.nome ?? x.s.local?.sala ?? '')}</small></button>`).join('')}</div></section>`;
+}
+
 function nvTabela() {
   const out = $('#searchResult');
   if (!nv.busca) return;
@@ -775,10 +798,12 @@ function nvTabela() {
   }
   const linhas = nv.agendas;
   out.innerHTML = `<div class="aa-res-topo"><b>${linhas.length} agenda(s) com vaga</b><span class="sub">de ${diaBR($('#nvIni').value)} a ${diaBR($('#nvFim').value)} · escolha ${nvConsulta() ? 'um médico' : 'uma agenda'} abaixo para ver os horários do dia</span></div>
+    ${nvProximosHtml()}
     <details class="aa-cards-box" id="nvCardsBox"${nv.cardsFechado ? '' : ' open'}><summary>${nvConsulta() ? 'Médicos que atendem no dia' : 'Agendas do dia por prestador'}</summary>
       <label class="aa-cards-dia">Dia <input type="date" id="nvCardsDia" value="${esc(nv.cardsDia)}" min="${today()}"></label><div id="nvCards"></div></details>
     <div id="nvHorarios" class="aa-horarios"></div>`;
   $('#nvCardsBox').ontoggle = () => { nv.cardsFechado = !$('#nvCardsBox').open; };
+  out.querySelectorAll('[data-prox]').forEach((b) => b.onclick = () => { const x = nv.proximos[Number(b.dataset.prox)]; book(x.r, x.s); });
   $('#nvCardsDia').onchange = () => { nv.cardsDia = $('#nvCardsDia').value; run(nvCards)(); };
   nvCards(false);
   nvHorarios();
@@ -1054,6 +1079,30 @@ document.querySelectorAll('[data-aa-aba]').forEach((b) => b.onclick = () => {
   document.querySelectorAll('[data-aa-aba]').forEach((x) => { x.classList.toggle('active', x === b); $(`#${x.dataset.aaAba}`).hidden = x !== b; });
 });
 
+/** Resumo antes de confirmar (ADR-530): paciente, quando, quem, onde, pagamento, preparo e os avisos do paciente. */
+function nvResumo(res, slot) {
+  const p = state.patient, c = res.cobertura ?? {}, ind = state.patientInd;
+  const moeda = (v) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const pag = c.tipo_pagamento === 'convenio' ? `${esc(c.convenio?.nome ?? 'Convênio')}${c.plano ? ` · ${esc(c.plano.nome)}` : ''}${c.coparticipacao ? ` · coparticipação ${esc(moeda(c.coparticipacao))}` : ''}${c.exige_autorizacao ? ' · <b>exige autorização</b>' : ''}`
+    : `Particular · ${esc(moeda(c.valor_previsto))}`;
+  const linha = (rot, html) => html ? `<div><dt>${esc(rot)}</dt><dd>${html}</dd></div>` : '';
+  const avisos = [
+    p?.cadastro_pendente?.length && `Cadastro incompleto: falta ${p.cadastro_pendente.join(', ')}.`,
+    ind?.falta_muito && `O paciente falta muito: ${ind.faltas} faltas (${String(ind.taxa_faltas).replace('.', ',')}%). Confirme a presença perto da data.`,
+    ...(c.avisos ?? []).filter((x) => !/^Coparticipação/i.test(x)),   // a coparticipação já está em Pagamento
+  ].filter(Boolean);
+  return `<dl class="nv-resumo">
+      ${linha('Paciente', p ? `<b>${esc(p.nome)}</b> · ${esc(p.prontuario)}${p.data_nascimento ? ` · ${fpIdade(p.data_nascimento)} anos` : ''}` : '')}
+      ${linha('Quando', `<b>${esc(slot.inicio_local)}</b>${res.duracao_minutos ? ` · ${res.duracao_minutos} min` : ''}`)}
+      ${linha('Procedimento', esc(res.procedimento.nome) + (res.protocolo ? ` (${esc(res.protocolo.codigo)})` : ''))}
+      ${linha('Profissional', slot.profissional ? esc(slot.profissional.nome) : '')}
+      ${linha('Local', [slot.local?.sala, slot.local?.andar && `${slot.local.andar}`, slot.local?.unidade, slot.local?.poltrona].filter(Boolean).map(esc).join(' · '))}
+      ${linha('Pagamento', pag)}
+      ${linha('Preparo', res.preparo ? `${esc(res.preparo.titulo ?? '')}${res.preparo.jejum_horas ? ` · jejum de ${res.preparo.jejum_horas} h` : ''}` : '')}
+    </dl>${avisos.map((a) => `<div class="notice warn">${esc(a)}</div>`).join('')}
+    <p class="muted small">O paciente recebe a confirmação e o preparo pelo WhatsApp ao confirmar.</p>`;
+}
+
 const book = run(async (res, slot) => {
   patientRef();   // falha cedo, antes de abrir o formulário, se não houver paciente
   const fields = [];
@@ -1069,7 +1118,7 @@ const book = run(async (res, slot) => {
   if (slot.limite_diario)
     fields.push({ name: 'limite_dispensa', label: `Acima do limite diário (${slot.limite_diario.usados}/${slot.limite_diario.maximo}, ${slot.limite_diario.turno_nome.toLowerCase()}): justificativa`, type: 'textarea', rows: 2, required: true });
   fields.push({ name: 'observacoes', label: 'Observações' });
-  const r = await ask(`Agendar ${res.procedimento.nome}`, `<p><b>${esc(slot.inicio_local)}</b> · ${esc(slot.local.sala)}${slot.profissional ? ' · ' + esc(slot.profissional.nome) : ''}</p>`, fields);
+  const r = await ask(`Confirmar o agendamento`, nvResumo(res, slot), fields);
   if (!r) return;
   const f = new FormData($('#searchForm'));
   const body = { slot_token: slot.slot_token, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
@@ -1231,22 +1280,53 @@ const fmtDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const fmtCpf = (c) => (c ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '');
 const fmtPhone = (t) => (t ? t.replace(/^\+55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '');
 
-/** Formulário de cadastro/edição. Fica aberto até salvar com sucesso ou fechar. Devolve o paciente salvo ou null. */
-function patientForm(p = null) {
+const RACA_COR = [['', '—'], ['branca', 'Branca'], ['preta', 'Preta'], ['parda', 'Parda'], ['amarela', 'Amarela'], ['indigena', 'Indígena'], ['sem_informacao', 'Sem informação']];
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+
+/** Formulário de cadastro/edição em blocos (ADR-525): Identificação, Contato, Endereço (o CEP preenche a rua, o bairro e a
+ *  cidade) e Convênio. `rapido` (ADR-527): só nome, CPF, nascimento e WhatsApp à vista, o resto recolhido para completar na
+ *  chegada. Antes de cadastrar, avisa de possível duplicidade (ADR-526). Fica aberto até salvar ou fechar; devolve o paciente ou null. */
+function patientForm(p = null, { rapido = false, inicial = {} } = {}) {
   const c = state.catalog;
-  const v = (k) => esc(p?.[k] ?? '');
-  $('#modalBody').innerHTML = `<h2>${p ? 'Editar paciente' : 'Novo paciente'}</h2>
-    <label>Nome completo <input name="nome" required value="${v('nome')}"></label>
+  const v = (k) => esc(p?.[k] ?? inicial[k] ?? '');
+  const opc = (lista, atual) => lista.map(([x, t]) => `<option value="${esc(x)}"${String(atual ?? '') === x ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const bloco = (tit, html, aberto = true) => rapido && !aberto
+    ? `<details class="pf-bloco"><summary>${esc(tit)}</summary>${html}</details>` : `<fieldset class="pf-bloco"><legend>${esc(tit)}</legend>${html}</fieldset>`;
+  $('#modalBody').innerHTML = `<h2>${p ? 'Editar paciente' : rapido ? 'Cadastro rápido do paciente' : 'Novo paciente'}</h2>
+    ${rapido ? '<p class="muted small">Só o essencial para agendar. O resto (mãe, sexo, raça/cor, endereço) a recepção completa na chegada.</p>' : ''}
+    ${bloco('Identificação', `<label>Nome completo <input name="nome" required autocomplete="off" value="${v('nome')}"></label>
     <div class="row">
       <label>CPF <input name="cpf" required inputmode="numeric" placeholder="somente números" value="${v('cpf')}"></label>
       <label>Nascimento <input name="data_nascimento" type="date" required value="${v('data_nascimento')}"></label>
     </div>
-    <div class="row">
-      <label>WhatsApp (com DDD) <input name="telefone" required inputmode="tel" placeholder="11999990000" value="${esc(fmtPhone(p?.telefone))}"></label>
+    <label>WhatsApp (com DDD) <input name="telefone" required inputmode="tel" placeholder="11999990000" value="${esc(fmtPhone(p?.telefone) || inicial.telefone || '')}"></label>`)}
+    ${bloco('Dados para o SUS e a TISS', `<div class="row">
+      <label>Sexo <select name="sexo">${opc([['', '—'], ['F', 'Feminino'], ['M', 'Masculino']], p?.sexo)}</select></label>
+      <label>Raça/cor <select name="raca_cor">${opc(RACA_COR, p?.raca_cor)}</select></label>
+    </div>
+    <label>Nome da mãe <input name="nome_mae" autocomplete="off" value="${v('nome_mae')}"></label>
+    <label>Nome social <input name="nome_social" autocomplete="off" value="${v('nome_social')}"></label>`, false)}
+    ${bloco('Contato', `<div class="row">
+      <label>Outro telefone <input name="telefone2" inputmode="tel" value="${esc(fmtPhone(p?.telefone2))}"></label>
       <label>E-mail <input name="email" type="email" value="${v('email')}"></label>
     </div>
-    <label>Prontuário <input name="prontuario" data-pb="nao" placeholder="${p ? '' : 'em branco = gerado automaticamente'}" value="${v('prontuario')}"></label>
     <div class="row">
+      <label>Contato de emergência <input name="contato_emergencia" autocomplete="off" value="${v('contato_emergencia')}"></label>
+      <label>Parentesco <input name="parentesco_emergencia" placeholder="ex.: filha" value="${v('parentesco_emergencia')}"></label>
+      <label>Telefone de emergência <input name="telefone_emergencia" inputmode="tel" value="${esc(fmtPhone(p?.telefone_emergencia))}"></label>
+    </div>`, false)}
+    ${bloco('Endereço', `<div class="row">
+      <label>CEP <input name="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="${v('cep')}" aria-describedby="pfCepMsg"></label>
+      <label class="pf-larga">Rua / logradouro <input name="logradouro" value="${v('logradouro')}"></label>
+      <label>Número <input name="numero" value="${v('numero')}"></label>
+    </div><span id="pfCepMsg" class="small muted" aria-live="polite"></span>
+    <div class="row">
+      <label>Complemento <input name="complemento" value="${v('complemento')}"></label>
+      <label>Bairro <input name="bairro" value="${v('bairro')}"></label>
+      <label>Cidade <input name="cidade" value="${v('cidade')}"></label>
+      <label>UF <select name="uf">${opc([['', '—'], ...UFS.map((u) => [u, u])], p?.uf)}</select></label>
+    </div>`, false)}
+    ${bloco('Convênio e prontuário', `<div class="row">
       <label>Convênio <select name="convenio_id"><option value="">Particular / sem convênio</option>${
         c.convenios.filter((i) => i.tipo !== 'particular').map((i) => `<option value="${i.id}" ${p?.convenio_id === i.id ? 'selected' : ''}>${esc(i.nome)}</option>`).join('')}</select></label>
       <label>Plano <select name="plano_id"></select></label>
@@ -1256,6 +1336,8 @@ function patientForm(p = null) {
       <label>Validade <input name="carteirinha_validade" type="date" value="${v('carteirinha_validade')}"></label>
     </div>
     <label>CNS: Cartão Nacional de Saúde (obrigatório para faturar pelo SUS) <input name="cns" inputmode="numeric" maxlength="18" value="${v('cns')}"></label>
+    <label>Prontuário <input name="prontuario" data-pb="nao" placeholder="${p ? '' : 'em branco = gerado automaticamente'}" value="${v('prontuario')}"></label>`, false)}
+    <div id="pfDup" class="pf-dup" role="alert" hidden></div>
     <p class="error" id="pfErr"></p>`;
   const body = $('#modalBody');
   const conv = body.querySelector('[name=convenio_id]');
@@ -1265,15 +1347,50 @@ function patientForm(p = null) {
       (ins?.planos ?? []).map((pl) => `<option value="${pl.id}" ${sel === pl.id ? 'selected' : ''}>${esc(pl.nome)}</option>`).join('');
   };
   conv.onchange = () => fillPlans(null); fillPlans(p?.plano_id);
+  // CEP (ADR-525): com 8 dígitos, o servidor consulta o ViaCEP e preenche rua, bairro, cidade e UF (o que já foi digitado fica)
+  const cep = body.querySelector('[name=cep]');
+  cep.oninput = async () => {
+    const d = cep.value.replace(/\D/g, '');
+    const msg = $('#pfCepMsg');
+    if (d.length !== 8) { msg.textContent = ''; return; }
+    msg.textContent = 'Buscando o endereço…';
+    try {
+      const e = await api('GET', `/cep/${d}`);
+      if (cep.value.replace(/\D/g, '') !== d) return;
+      for (const [k, x] of [['logradouro', e.logradouro], ['bairro', e.bairro], ['cidade', e.cidade], ['uf', e.uf]]) {
+        const el = body.querySelector(`[name=${k}]`); if (x && !el.value) el.value = x;
+      }
+      msg.textContent = 'Endereço preenchido pelo CEP: confira e informe o número.';
+      body.querySelector('[name=numero]').focus();
+    } catch (e) { msg.textContent = e.message; }
+  };
   $('#modalOk').hidden = false;
 
   return new Promise((resolve) => {
     const dlg = $('#modal');
-    let saved = null;
+    let saved = null, dupVisto = '';
     $('#modalOk').onclick = async (ev) => {
       ev.preventDefault();
       const data = Object.fromEntries([...body.querySelectorAll('[name]')].map((el) => [el.name, el.value.trim()]));
+      // no cadastro rápido, o que ficou recolhido e vazio não vai (não apaga nada)
+      for (const k of Object.keys(data)) if (data[k] === '' && !p) delete data[k];
       try {
+        // possível duplicidade (ADR-526): mostra os parecidos uma vez; o segundo clique cadastra mesmo assim
+        const chave = `${data.nome}|${data.data_nascimento}|${data.telefone}`;
+        if (!p && data.nome?.length >= 3 && dupVisto !== chave) {
+          const qs = new URLSearchParams({ nome: data.nome, ...(data.data_nascimento ? { data_nascimento: data.data_nascimento } : {}), ...(data.telefone ? { telefone: data.telefone } : {}) });
+          const { possiveis } = await api('GET', `/patients/duplicados?${qs}`).catch(() => ({ possiveis: [] }));
+          if (possiveis.length) {
+            dupVisto = chave;
+            const box = $('#pfDup'); box.hidden = false;
+            box.innerHTML = `<b>Este paciente pode já estar cadastrado:</b><ul>${possiveis.map((x) => `<li>${esc(x.nome)} · ${esc(fmtDate(x.data_nascimento))} · CPF ${esc(x.cpf)} · ${esc(x.prontuario)} <small>(${esc(x.motivos.join(' e '))})</small>
+              <button type="button" class="sm" data-dup-usar="${esc(x.id)}">Usar este</button></li>`).join('')}</ul>
+              <small>Se for outra pessoa, clique em Confirmar de novo para cadastrar.</small>`;
+            box.querySelectorAll('[data-dup-usar]').forEach((b) => b.onclick = run(async () => { saved = await api('GET', `/patients/${b.dataset.dupUsar}`); dlg.close('ok'); }));
+            box.scrollIntoView({ block: 'nearest' });
+            return;
+          }
+        }
         saved = p ? await api('PATCH', `/patients/${p.id}`, data) : await api('POST', '/patients', data);
         dlg.close('ok');
       } catch (e) {
@@ -1296,7 +1413,7 @@ const loadPatients = run(async (term) => {
   state.pacList = pacientes;
   $('#pacList').innerHTML = table([
     ['Paciente', (p) => patientCard(p)],
-    ['', (p) => `<div class="actions"><button class="sm primary" data-pac-book="${p.id}">Agendar</button><button class="sm" data-pac-hist="${p.id}">Histórico</button>${
+    ['', (p) => `<div class="actions"><button class="sm primary" data-pac-book="${p.id}">Agendar</button><button class="sm" data-pac-ficha="${p.id}">Ficha</button><button class="sm" data-pac-hist="${p.id}">Histórico</button>${
       isFront() ? `<button class="sm" data-pac-edit="${p.id}">Editar</button>` : ''}</div>`],
   ], pacientes) + (pacientes.length ? '' : `<p class="muted">Ninguém encontrado. ${isFront() ? 'Use "Novo paciente".' : ''}</p>`);
   document.querySelectorAll('[data-pac-book]').forEach((b) => b.onclick = () => {
@@ -1305,6 +1422,7 @@ const loadPatients = run(async (term) => {
     document.querySelector('#tabs [data-tab="novo"]').click();
   });
   document.querySelectorAll('[data-pac-hist]').forEach((b) => b.onclick = () => abrirHistorico(b.dataset.pacHist, 'pacientes'));
+  document.querySelectorAll('[data-pac-ficha]').forEach((b) => b.onclick = () => abrirFicha(b.dataset.pacFicha, 'pacientes'));
   document.querySelectorAll('[data-pac-edit]').forEach((b) => b.onclick = run(async () => {
     const saved = await patientForm(state.pacList.find((p) => p.id === b.dataset.pacEdit));
     if (saved) { toast('Cadastro atualizado'); if (state.patient?.id === saved.id) selectPatient(saved); loadPatients($('#pacBusca').value.trim()); }
@@ -1321,6 +1439,7 @@ $('#pacNovo').onclick = run(async () => {
 /** Paciente escolhido para o agendamento: a busca de horários já checa conflito e carteirinha dele. */
 function selectPatient(p) {
   state.patient = p;
+  state.patientInd = null;
   $('#nvPacRes').innerHTML = '';
   $('#nvPacBusca').value = '';
   $('#nvPacSel').hidden = !p;
@@ -1331,9 +1450,19 @@ function selectPatient(p) {
   if (!p) return;
   $('#nvPacSel').innerHTML = `<span>Prontuário <b>${esc(p.prontuario)}</b> · CPF ${esc(fmtCpf(p.cpf))} · ${esc(fmtPhone(p.telefone))} · ${p.convenio ? esc(p.convenio) +
     (p.plano ? ' · ' + esc(p.plano) : '') + (p.carteirinha_validade ? ` · carteirinha até ${esc(fmtDate(p.carteirinha_validade))}` : '') : 'Particular'}</span>
+    <button type="button" class="link" id="nvPacFicha">Ficha do paciente</button>
     <button type="button" class="link" id="nvPacHist">Histórico de agendamentos</button>
-    <button type="button" class="link" id="nvPacTroca">Trocar paciente</button>`;
+    <button type="button" class="link" id="nvPacTroca">Trocar paciente</button>
+    ${p.cadastro_pendente?.length ? `<span class="aa-pac-incompleto">Cadastro incompleto: falta ${esc(p.cadastro_pendente.join(', '))}${isFront() ? ' <button type="button" class="link" id="nvPacCompletar">Completar</button>' : ''}</span>` : ''}`;
   $('#nvPacHist').onclick = run(nvHistorico);
+  $('#nvPacFicha').onclick = () => abrirFicha(p.id, 'novo');
+  // quem falta muito (ADR-532): aviso no paciente escolhido e no resumo, sem bloquear
+  api('GET', `/patients/${p.id}/indicadores`).then((ind) => {
+    if (state.patient?.id !== p.id) return;
+    state.patientInd = ind;
+    if (ind.falta_muito && $('#nvPacSel')) $('#nvPacSel').insertAdjacentHTML('beforeend', `<span class="aa-pac-incompleto tom-alerta" title="Faltas ÷ (realizados + faltas)">Falta muito: ${ind.faltas} faltas (${String(ind.taxa_faltas).replace('.', ',')}%)</span>`);
+  }).catch(() => {});
+  if ($('#nvPacCompletar')) $('#nvPacCompletar').onclick = run(async () => { const s = await patientForm(p); if (s) { selectPatient(s); toast('Cadastro atualizado'); } });
   $('#nvPacTroca').onclick = () => { selectPatient(null); $('#nvPacBusca').focus(); };
 }
 
@@ -1347,12 +1476,108 @@ async function nvPacProcurar(auto = false) {
   // ao digitar, só o CPF completo escolhe sozinho; pelo nome, a lista espera o clique
   if (pacientes.length === 1 && (!auto || nvCpfCompleto(term))) { selectPatient(pacientes[0]); return 1; }
   $('#nvPacRes').innerHTML = pacientes.map((p, i) => `<button type="button" class="pick" data-i="${i}">${patientCard(p)}</button>`).join('') +
-    (isFront() ? `<button type="button" class="link" id="nvPacNovo">+ Cadastrar novo paciente</button>` : '') +
+    (isFront() ? `<button type="button" class="link" id="nvPacNovo">+ Cadastro rápido do paciente</button>` : '') +
     (pacientes.length ? '' : '<p class="muted">Ninguém encontrado.</p>');
   $('#nvPacRes').querySelectorAll('.pick').forEach((b) => b.onclick = () => selectPatient(pacientes[b.dataset.i]));
-  if ($('#nvPacNovo')) $('#nvPacNovo').onclick = run(async () => { const s = await patientForm(); if (s) selectPatient(s); });
+  if ($('#nvPacNovo')) $('#nvPacNovo').onclick = run(async () => {
+    // cadastro rápido (ADR-527): o que foi digitado entra como CPF (só dígitos) ou como nome
+    const d = term.replace(/\D/g, '');
+    const s = await patientForm(null, { rapido: true, inicial: /^[\d.\-\s]+$/.test(term) ? { cpf: d } : { nome: term } });
+    if (s) { selectPatient(s); toast(`Paciente cadastrado: ${s.prontuario}. Complete o cadastro na chegada.`); }
+  });
   return pacientes.length;
 }
+
+// ------------------------------------------------------------------ ficha do paciente (ADR-528)
+// Cabeçalho fixo com idade, convênio e os alertas (alergias, cadastro incompleto, pendência financeira, faltas) e as abas
+// Dados, Agendamentos, Documentos e Financeiro. Dados de GET /patients/:id/ficha.
+const fp = { pacId: '', volta: 'pacientes', aba: 'dados', dados: null };
+const SEXO_TXT = { F: 'Feminino', M: 'Masculino' };
+const RACA_TXT = Object.fromEntries(RACA_COR.filter(([x]) => x));
+function abrirFicha(pacId, volta = 'pacientes') {
+  Object.assign(fp, { pacId, volta, aba: 'dados' });
+  try { sessionStorage.setItem('lsFichaPac', pacId); sessionStorage.setItem('lsFichaVolta', volta); } catch { /* só na memória */ }
+  document.querySelector('#tabs button[data-tab="fichapac"]').click();
+  window.scrollTo({ top: 0 });
+}
+const fpIdade = (nasc) => { if (!nasc) return null; const [y, m, d] = nasc.split('-').map(Number); const h = new Date();
+  return h.getFullYear() - y - (h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d) ? 1 : 0); };
+const fpMoeda = (v) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function fpAlertas(f) {
+  const a = [];
+  const al = f.alergias;
+  if (al.ativas.length) a.push(`<span class="fp-alerta-chip tom-alerta" title="${esc(al.ativas.map((x) => `${x.substancia}: ${x.reacao} (${x.gravidade})`).join('; '))}">Alergia: ${esc(al.ativas.map((x) => x.substancia).join(', '))}</span>`);
+  else a.push(al.nega_alergias ? '<span class="fp-alerta-chip tom-ok">Nega alergias</span>' : '<span class="fp-alerta-chip tom-atencao">Alergias não verificadas</span>');
+  if (f.paciente.cadastro_pendente?.length) a.push(`<span class="fp-alerta-chip tom-atencao">Cadastro incompleto: falta ${esc(f.paciente.cadastro_pendente.join(', '))}</span>`);
+  if (f.financeiro.bloqueio) a.push(`<span class="fp-alerta-chip tom-alerta">Bloqueio por débito: ${esc(fpMoeda(f.financeiro.bloqueio.total))}</span>`);
+  else if (f.financeiro.pendencia.quantidade) a.push(`<span class="fp-alerta-chip tom-atencao">Pendência financeira: ${esc(fpMoeda(f.financeiro.pendencia.total))}</span>`);
+  if (f.indicadores.falta_muito) a.push(`<span class="fp-alerta-chip tom-alerta">Falta muito: ${f.indicadores.faltas} faltas (${String(f.indicadores.taxa_faltas).replace('.', ',')}%)</span>`);
+  return a.join('');
+}
+const fpLinha = (rot, val) => `<div><dt>${esc(rot)}</dt><dd>${val ? esc(val) : '<span class="muted">—</span>'}</dd></div>`;
+function fpAba(f) {
+  const p = f.paciente, i = f.indicadores;
+  if (fp.aba === 'dados') return `<div class="fp-grupos">
+      <section><h3>Identificação</h3><dl>${fpLinha('Nome', p.nome)}${fpLinha('Nome social', p.nome_social)}${fpLinha('CPF', fmtCpf(p.cpf))}
+        ${fpLinha('Nascimento', fmtDate(p.data_nascimento))}${fpLinha('Sexo', SEXO_TXT[p.sexo])}${fpLinha('Raça/cor', RACA_TXT[p.raca_cor])}${fpLinha('Nome da mãe', p.nome_mae)}${fpLinha('CNS', p.cns)}</dl></section>
+      <section><h3>Contato</h3><dl>${fpLinha('WhatsApp', fmtPhone(p.telefone))}${fpLinha('Outro telefone', fmtPhone(p.telefone2))}${fpLinha('E-mail', p.email)}
+        ${fpLinha('Emergência', [p.contato_emergencia, p.parentesco_emergencia && `(${p.parentesco_emergencia})`, fmtPhone(p.telefone_emergencia)].filter(Boolean).join(' '))}</dl></section>
+      <section><h3>Endereço</h3><dl>${fpLinha('Logradouro', [p.logradouro, p.numero, p.complemento].filter(Boolean).join(', '))}${fpLinha('Bairro', p.bairro)}
+        ${fpLinha('Cidade', [p.cidade, p.uf].filter(Boolean).join(' / '))}${fpLinha('CEP', p.cep && p.cep.replace(/(\d{5})(\d{3})/, '$1-$2'))}</dl></section>
+      <section><h3>Convênio</h3><dl>${fpLinha('Convênio', p.convenio ?? 'Particular')}${fpLinha('Plano', p.plano)}${fpLinha('Carteirinha', p.carteirinha)}
+        ${fpLinha('Validade', fmtDate(p.carteirinha_validade))}${fpLinha('Acomodação', p.acomodacao)}</dl></section></div>`;
+  if (fp.aba === 'agendamentos') return `<div class="fp-ind">
+      <div><span>Realizados</span><b>${i.realizados}</b></div><div><span>Faltas</span><b>${i.faltas}</b></div>
+      <div class="${i.falta_muito ? 'tom-alerta' : ''}"><span>Taxa de faltas</span><b>${String(i.taxa_faltas).replace('.', ',')}%</b></div>
+      <div><span>Último atendimento</span><b class="fp-ind-txt">${i.ultimo ? `${esc(fmtDate(i.ultimo.data))} · ${esc(i.ultimo.servico)}` : '—'}</b></div>
+      <div><span>Próximo</span><b class="fp-ind-txt">${i.proximo ? `${esc(fmtDate(i.proximo.data))} ${esc(i.proximo.hora)} · ${esc(i.proximo.servico)}` : '—'}</b></div></div>
+    <h3 class="fp-sub">Próximos agendamentos</h3>
+    ${f.proximos.length ? table([['Data', (a) => `${esc(fmtDate(a.data))} ${esc(a.hora)}`], ['Serviço', (a) => esc(a.servico)], ['Profissional', (a) => esc(a.prestador ?? '—')],
+      ['Sala', (a) => esc(a.sala)], ['Situação', (a) => badge(a.status)], ['Protocolo', (a) => `<small>${esc(a.protocolo)}</small>`]], f.proximos) : '<p class="muted">Nenhum agendamento futuro.</p>'}
+    <p><button type="button" class="sm" id="fpHist">Histórico completo</button></p>`;
+  if (fp.aba === 'documentos') return f.documentos.length ? table([['Documento', (d) => esc(d.tipo)], ['Código', (d) => `<code>${esc(d.codigo)}</code>`],
+      ['Emitido em', (d) => esc(new Date(d.emitido_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))]], f.documentos)
+    : '<p class="muted">Nenhum atestado, receita, encaminhamento ou pedido de exames emitido.</p>';
+  const fin = f.financeiro;
+  return `<div class="fp-ind"><div><span>Pendências</span><b>${fin.pendencia.quantidade}</b></div><div><span>Valor em aberto</span><b>${esc(fpMoeda(fin.pendencia.total))}</b></div></div>
+    ${fin.bloqueio ? `<div class="aa-dica">${esc(fin.bloqueio.mensagem)} (em aberto desde ${esc(fmtDate(fin.bloqueio.desde))}, há ${fin.bloqueio.dias} dia(s)).</div>`
+      : fin.pendencia.quantidade ? '<p class="muted small">Atendimentos particulares realizados e não pagos, e taxas pendentes. O setor financeiro dá baixa.</p>'
+      : '<p class="muted">Sem pendência financeira.</p>'}`;
+}
+function fpDesenhar() {
+  const f = fp.dados, p = f.paciente, idade = fpIdade(p.data_nascimento);
+  const ABAS = [['dados', 'Dados'], ['agendamentos', 'Agendamentos'], ['documentos', `Documentos (${f.documentos.length})`], ['financeiro', 'Financeiro']];
+  $('#fpRoot').innerHTML = `<header class="ha-cab">
+      <button type="button" class="ha-voltar" id="fpVoltar" aria-label="Voltar" title="Voltar">‹</button>
+      <div><h1 class="tela-titulo">Ficha do paciente</h1>
+        <nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Início</a></li><li><a href="#/pacientes">Pacientes</a></li><li aria-current="page">Ficha do paciente</li></ol></nav></div></header>
+    <section class="fp-cab card" aria-label="Paciente">
+      <div class="fp-ident"><h2>${esc(p.nome_social || p.nome)}${p.nome_social ? ` <small class="muted">(${esc(p.nome)})</small>` : ''}</h2>
+        <p>${[idade != null ? `${idade} anos` : null, SEXO_TXT[p.sexo], p.prontuario, `CPF ${fmtCpf(p.cpf)}`, p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular'].filter(Boolean).map(esc).join(' · ')}</p>
+        <div class="fp-alertas">${fpAlertas(f)}</div></div>
+      <div class="fp-acoes">${isFront() ? '<button type="button" class="primary" id="fpAgendar">Agendar</button><button type="button" id="fpEditar">Editar cadastro</button>' : ''}</div>
+    </section>
+    <div class="fp-abas" role="tablist" aria-label="Seções da ficha">${ABAS.map(([k, t]) => `<button type="button" role="tab" id="fpAba-${k}" aria-controls="fpPainel" aria-selected="${fp.aba === k}" tabindex="${fp.aba === k ? 0 : -1}" data-fp-aba="${k}">${esc(t)}</button>`).join('')}</div>
+    <div id="fpPainel" class="fp-painel" role="tabpanel" aria-labelledby="fpAba-${fp.aba}">${fpAba(f)}</div>`;
+  $('#fpVoltar').onclick = () => irPara({ tab: fp.volta || 'pacientes' });
+  const abas = [...$('#fpRoot').querySelectorAll('[data-fp-aba]')];
+  abas.forEach((b, n) => {
+    b.onclick = () => { fp.aba = b.dataset.fpAba; fpDesenhar(); $(`#fpAba-${fp.aba}`).focus(); };
+    b.onkeydown = (ev) => { const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (d) { ev.preventDefault(); abas[(n + d + abas.length) % abas.length].click(); } };
+  });
+  if ($('#fpHist')) $('#fpHist').onclick = () => abrirHistorico(p.id, 'fichapac');
+  if ($('#fpAgendar')) $('#fpAgendar').onclick = () => { selectPatient(p); document.querySelector('#tabs [data-tab="novo"]').click(); };
+  if ($('#fpEditar')) $('#fpEditar').onclick = run(async () => { const s = await patientForm(p); if (s) { toast('Cadastro atualizado'); await fpCarregar(); } });
+}
+const fpCarregar = run(async () => {
+  let id = fp.pacId;
+  try { id ||= sessionStorage.getItem('lsFichaPac') ?? ''; fp.volta = fp.volta || sessionStorage.getItem('lsFichaVolta') || 'pacientes'; } catch { /* idem */ }
+  fp.pacId = id;
+  if (!id) { $('#fpRoot').innerHTML = '<div class="aa-dica">Busque o paciente em Pacientes e clique em Ficha.</div>'; return; }
+  $('#fpRoot').innerHTML = '<p class="muted">Carregando a ficha…</p>';
+  fp.dados = await api('GET', `/patients/${encodeURIComponent(id)}/ficha`);
+  fpDesenhar();
+});
 
 // ------------------------------------------------------------------ histórico de agendamento do paciente (ADR-223)
 // GET /patients/:id/appointments numa página do site (ADR-513): cabeçalho com voltar e trilha, identificação do paciente e a
@@ -1361,7 +1586,7 @@ const HIST_TIPO = { consulta: 'Consulta', exame: 'Ambulatorial', cirurgia: 'Cir�
 const HIST_COLS = [['data', 'Data do agendamento'], ['tipo', 'Tipo de agendamento'], ['status', 'Status'], ['unidade', 'Unidade'],
   ['esp', 'Especialidade'], ['prest', 'Prestador'], ['serv', 'Serviço'], ['plano', 'Plano'], ['por', 'Atualizado por'], ['em', 'Data de atualização']];
 const HIST_SEM_TODOS = new Set(['data', 'em']);
-const hist = { dados: null, linhas: [], filtros: {}, ordem: 'data', desc: true, emDia: '', volta: '', pacId: '' };
+const hist = { dados: null, linhas: [], filtros: {}, ordem: 'data', desc: true, emDia: '', volta: '', pacId: '', de: '', ate: '', vista: 'tabela' };
 const histTxtStatus = (s) => BADGE_TXT[s] ?? String(s).replace(/_/g, ' ');
 const histQuando = (iso) => `${diaBR(nvDiaDe(iso))} ${hhmm(iso)}`;
 
@@ -1383,7 +1608,7 @@ const haCabecalho = () => `<header class="ha-cab">
       <li><button type="button" class="link" id="haDetalhe">Detalhes do paciente</button></li><li aria-current="page">Histórico de agendamento</li></ol></nav></div></header>`;
 function haLigarCabecalho() {
   const voltar = () => irPara({ tab: hist.volta || 'novo' });
-  $('#haVoltar').onclick = voltar; $('#haDetalhe').onclick = voltar;
+  $('#haVoltar').onclick = voltar; $('#haDetalhe').onclick = () => (hist.pacId ? abrirFicha(hist.pacId, hist.volta || 'novo') : voltar());
 }
 const haCarregar = run(async () => {
   const root = $('#haRoot');
@@ -1415,16 +1640,54 @@ const haCarregar = run(async () => {
         ${campo('Nome completo', pc.nome, ' ha-nome')}${campo('Nome social', pc.nome_social, ' ha-nome')}
       </div>
     </section>
-    <section class="card ha-grade" aria-label="Agendamentos do paciente"><div id="haTab"></div></section>`;
+    ${haIndicadores(data.indicadores)}
+    <section class="card ha-grade" aria-label="Agendamentos do paciente">
+      <div class="ha-barra toolbar" role="group" aria-label="Filtros e visualização do histórico">
+        <label>De <input type="date" id="haDe" value="${esc(hist.de)}"></label><label>Até <input type="date" id="haAte" value="${esc(hist.ate)}"></label>
+        <span class="ha-vistas" role="group" aria-label="Visualizar como"><button type="button" class="sm" data-h-vista="tabela" aria-pressed="${hist.vista === 'tabela'}">Tabela</button><button type="button" class="sm" data-h-vista="linha" aria-pressed="${hist.vista === 'linha'}">Linha do tempo</button></span>
+        <button type="button" class="sm" id="haLimpar">Limpar filtros</button>
+        <button type="button" class="sm" id="haImprimir" title="Imprimir ou salvar em PDF">Imprimir / PDF</button>
+      </div>
+      <div id="haTab"></div></section>`;
   haLigarCabecalho();
+  $('#haDe').onchange = () => { hist.de = $('#haDe').value; haTabela(); };
+  $('#haAte').onchange = () => { hist.ate = $('#haAte').value; haTabela(); };
+  root.querySelectorAll('[data-h-vista]').forEach((b) => b.onclick = () => {
+    hist.vista = b.dataset.hVista; root.querySelectorAll('[data-h-vista]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); haTabela(); });
+  $('#haLimpar').onclick = () => { Object.assign(hist, { filtros: {}, emDia: '', de: '', ate: '' }); $('#haDe').value = ''; $('#haAte').value = ''; haTabela(); };
+  $('#haImprimir').onclick = () => print();
   haTabela();
 });
+
+/** Indicadores do paciente no topo do histórico (ADR-532): realizados, faltas, taxa de faltas, último e próximo atendimento. */
+function haIndicadores(i) {
+  if (!i) return '';
+  return `<section class="fp-ind ha-ind" aria-label="Indicadores do paciente">
+    <div><span>Realizados</span><b>${i.realizados}</b></div><div><span>Faltas</span><b>${i.faltas}</b></div>
+    <div class="${i.falta_muito ? 'tom-alerta' : ''}"><span>Taxa de faltas${i.falta_muito ? ' (alta)' : ''}</span><b>${String(i.taxa_faltas).replace('.', ',')}%</b></div>
+    <div><span>Último atendimento</span><b class="fp-ind-txt">${i.ultimo ? `${esc(fmtDate(i.ultimo.data))} · ${esc(i.ultimo.servico)}` : '—'}</b></div>
+    <div><span>Próximo</span><b class="fp-ind-txt">${i.proximo ? `${esc(fmtDate(i.proximo.data))} ${esc(i.proximo.hora)} · ${esc(i.proximo.servico)}` : '—'}</b></div></section>`;
+}
+/** Linha do tempo (ADR-531): os mesmos registros filtrados, agrupados por mês, do mais recente ao mais antigo. */
+function haLinhaDoTempo(linhas, n) {
+  if (!linhas.length) return `<p class="muted">${n ? 'Nenhum agendamento com esses filtros.' : 'Este paciente ainda não tem agendamentos.'}</p>`;
+  const meses = new Map();
+  for (const l of [...linhas].sort((x, y) => String(y.dataK).localeCompare(String(x.dataK)))) {
+    const k0 = new Date(l.dataK).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: state.tz }), k = k0[0].toUpperCase() + k0.slice(1);
+    if (!meses.has(k)) meses.set(k, []); meses.get(k).push(l);
+  }
+  return `<ol class="ha-linha">${[...meses].map(([mes, ls]) => `<li class="ha-mes"><h3>${esc(mes)}</h3><ol>${ls.map((l) => `<li class="ha-ev ha-st-${esc(l.a.status)}">
+      <span class="ha-ev-ponto" aria-hidden="true"></span><div><b>${esc(l.data)}</b> · <span class="ha-status ha-st-${esc(l.a.status)}">${esc(l.status)}</span>
+      <div>${esc(l.serv)} · ${esc(l.prest)}${l.esp !== '—' ? ` · ${esc(l.esp)}` : ''}</div><small class="muted">${esc(l.tipo)} · ${esc(l.plano)} · ${esc(l.a.protocolo)}</small></div></li>`).join('')}</ol></li>`).join('')}</ol>
+    <p class="ha-total"><b>Total de registros: ${linhas.length}</b>${linhas.length !== n ? ` de ${n}` : ''}</p>`;
+}
 
 function haTabela() {
   const box = $('#haTab');
   if (!box) return;
   const filtradas = hist.linhas.filter((l) => HIST_COLS.every(([k]) => !hist.filtros[k] || l[k] === hist.filtros[k])
-    && (!hist.emDia || nvDiaDe(l.emK) === hist.emDia));
+    && (!hist.emDia || nvDiaDe(l.emK) === hist.emDia)
+    && (!hist.de || nvDiaDe(l.dataK) >= hist.de) && (!hist.ate || nvDiaDe(l.dataK) <= hist.ate));   // período (ADR-531)
   const chave = (l) => (hist.ordem === 'data' ? l.dataK : hist.ordem === 'em' ? l.emK : l[hist.ordem]);
   filtradas.sort((x, y) => String(chave(x)).localeCompare(String(chave(y))) * (hist.desc ? -1 : 1));
   const th = ([k, rot]) => {
@@ -1436,6 +1699,7 @@ function haTabela() {
     return `<th class="ha-th-${k}"><button type="button" class="ha-ordem${hist.ordem === k ? ' is-sel' : ''}" data-h-o="${k}" aria-label="Ordenar por ${rot.toLowerCase()}">${rot}<span aria-hidden="true">${seta}</span></button>${filtro}</th>`;
   };
   const total = hist.dados.total, n = hist.linhas.length;
+  if (hist.vista === 'linha') { box.innerHTML = haLinhaDoTempo(filtradas, n); return; }
   box.innerHTML = `<div class="aa-tabela ha-tabela"><table><thead><tr>${HIST_COLS.map(th).join('')}<th>Ações</th></tr></thead><tbody>${
     filtradas.map((l) => `<tr>
       <td>${esc(l.data)}<br><small class="muted">${esc(l.a.protocolo)}</small></td><td>${esc(l.tipo)}</td>

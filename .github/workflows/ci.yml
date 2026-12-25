@@ -7,6 +7,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# um push novo no mesmo PR cancela a rodada anterior, que já não vale (ADR-522)
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   testes:
     runs-on: ubuntu-24.04   # 26.04 (o novo ubuntu-latest) não achou o libxml2-utils no apt
@@ -60,9 +64,19 @@ jobs:
           UI_SO: '2,3,5,7'   # as varreduras das ~330 telas (seções 6, 8, 9 e 10) rodam no job "telas", em paralelo
 
   telas:
-    # Em todas as telas: axe (WCAG 2.1 AA) e ids repetidos nos dois temas (ADR-519); celular, tempo de abertura e diálogos (ADR-521)
+    # Em todas as telas: axe (WCAG 2.1 AA) e ids repetidos nos dois temas (ADR-519); celular, tempo de abertura e diálogos (ADR-521).
+    # Quatro jobs em paralelo, ~10 min cada, em vez de um de ~20 min que segurava a mesclagem (ADR-522).
+    name: telas (${{ matrix.parte }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { parte: 'acessibilidade, tema claro', so: '6', tema: claro }
+          - { parte: 'contraste no escuro e tempo de abertura', so: '6,9', tema: escuro }
+          - { parte: celular, so: '8', tema: '' }
+          - { parte: 'diálogos pelo teclado', so: '10', tema: '' }
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:16
@@ -87,7 +101,8 @@ jobs:
           cp .env.example .env
       - name: Chromium
         run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
-      - name: Todas as telas (acessibilidade, ids, celular, tempo de abertura e diálogos pelo teclado)
+      - name: Todas as telas (${{ matrix.parte }})
         run: npm run ui
         env:
-          UI_SO: '6,8,9,10'
+          UI_SO: ${{ matrix.so }}
+          UI_TEMA: ${{ matrix.tema }}
