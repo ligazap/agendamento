@@ -947,3 +947,22 @@ html[data-tema="escuro"] .ha-mes h3 { color: var(--brand); }
 .nv-resumo > div { display: grid; grid-template-columns: 8rem 1fr; gap: .5rem; } .nv-resumo dt { color: var(--muted); font-size: 13px; } .nv-resumo dd { margin: 0; }
 .aa-pac-incompleto.tom-alerta { background: var(--err-bg); color: var(--err); }
 .botao-link { display: inline-flex; align-items: center; min-height: 28px; padding: .2rem .7rem; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); text-decoration: none; }
+
+/* Ficha: foto, alertas, anexos, linha do tempo (ADR-535 a 542); elegibilidade (ADR-540); atalhos (ADR-541) */
+.fp-cab { align-items: flex-start; } .fp-foto { display: grid; justify-items: center; gap: .3rem; }
+.fp-foto img, .fp-foto svg { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; background: var(--surface-2); fill: var(--muted); }
+.fp-ident { flex: 1; min-width: 240px; }
+.fp-alerta-chip.tom-info { background: var(--surface-2); color: var(--ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.fp-al-x { min-width: 24px; min-height: 24px; margin-left: .2rem; padding: 0 .3rem; border: 0; background: none; color: inherit; cursor: pointer; font-weight: 700; }
+.fp-mais { position: relative; } .fp-unif { margin: .6rem 0; }
+.fp-sub-topo { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .4rem 0; }
+.fp-video { width: 100%; max-width: 480px; border-radius: 10px; background: #000; }
+.fp-lt { list-style: none; margin: 0; padding: 0 0 0 .4rem; border-left: 2px solid var(--line); }
+.fp-lt li { display: flex; gap: .6rem; padding: .35rem 0 .45rem .6rem; } .fp-lt-ico { width: 1.4rem; text-align: center; }
+.eleg { margin: .6rem 0; padding: .6rem .8rem; border-radius: 10px; border: 1px solid var(--line); }
+.eleg ul { margin: .3rem 0 0; padding-left: 1.1rem; } .eleg-elegivel { background: var(--ok-bg); } .eleg-atencao { background: var(--warn-bg); } .eleg-inelegivel { background: var(--err-bg); }
+li.eleg-erro { color: var(--err); font-weight: 600; } li.eleg-atencao { color: var(--warn); } li.eleg-ok { color: var(--ink); }
+.aa-pac-incompleto.tom-info { background: var(--surface-2); color: var(--ink); }
+table.atalhos td { padding: .3rem .6rem; } kbd { padding: .1rem .4rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface-2); font-family: inherit; font-size: 13px; }
+@media (max-width: 560px) { .fp-foto img, .fp-foto svg { width: 56px; height: 56px; } }
+.fp-mais .aa-menu-lista { right: 0; left: auto; }

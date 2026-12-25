@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zd', data: 'dezembro de 2026', titulo: 'Ficha completa, encaixe na grade e pré-cadastro', itens: [
+    'Encaixe: escolha o médico e o dia no calendário e informe só o horário; ele entra na grade como uma vaga a mais.',
+    'Ficha do paciente com foto, alertas (intérprete, risco de queda…), documentos digitalizados, linha do tempo e responsáveis.',
+    'Pulseira e etiquetas com código de barras, conferência de elegibilidade do convênio e unificação de cadastros duplicados (admin).',
+    'Pré-cadastro por link: o paciente preenche, a recepção confere.',
+    'Novas telas: Cadastros incompletos e Produtividade da recepção. Atalhos de teclado: aperte ? para ver.',
+  ] },
   { versao: '2026-12-zc', data: 'dezembro de 2026', titulo: 'Início, atalhos e paciente', itens: [
     'O Início abre nos módulos, com os alertas do dia numa faixa; o Meu dia ganhou tela própria.',
     'Cada tela tem um painel de Atalhos à direita, recolhível, com as telas da área e as pendências.',

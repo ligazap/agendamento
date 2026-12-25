@@ -24,6 +24,8 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
     const [status, codigo, mensagem] = PG_MAP[err.code];
     return res.status(status).json({ erro: { codigo, mensagem, detalhes: err.constraint ?? err.detail }, request_id: requestId });
   }
+  if (err?.type === 'entity.too.large')
+    return res.status(413).json({ erro: { codigo: 'CORPO_GRANDE', mensagem: 'O envio passa do tamanho permitido' } });
   if (err?.type === 'entity.parse.failed')
     return res.status(400).json({ erro: { codigo: 'JSON_INVALIDO', mensagem: 'Corpo JSON inválido' } });
   console.error(`[${requestId}]`, err);

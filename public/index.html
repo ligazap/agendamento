@@ -190,6 +190,9 @@
           <button data-tab="internacao">Agenda na internação</button>
           <button data-tab="ligacoes">Pedidos de ligação</button>
           <button data-tab="acompanhante">Acompanhante</button>
+          <button data-tab="precadastro">Pré-cadastro por link</button>
+          <button data-tab="cadincompletos">Cadastros incompletos</button>
+          <button data-tab="prodrecepcao" data-role="admin">Produtividade da recepção</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -479,16 +482,7 @@
 
           <div class="aa-extra">
             <label class="check"><input type="checkbox" id="nvParticular"> Aceita particular se não houver cobertura</label>
-            <details>
-              <summary class="aa-icobtn" title="Encaixe: fora da grade, com justificativa obrigatória"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></summary>
-              <div class="row">
-                <label>Início <input type="datetime-local" id="encInicio"></label>
-                <label>Sala <select id="encSala"></select></label>
-              </div>
-              <label>Profissional <select id="encProf"><option value="">(nenhum)</option></select></label>
-              <label>Justificativa <input id="encMotivo" placeholder="Ex.: neutropenia febril, reavaliação urgente"></label>
-              <button type="button" id="encBtn">Registrar encaixe</button>
-            </details>
+            <button type="button" class="aa-icobtn" id="encAbrir" disabled title="Encaixe: escolha o médico e o dia no calendário"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></button>
             <details id="jrnBox">
               <summary class="aa-icobtn" title="Jornada multidisciplinar: várias etapas em sequência no mesmo dia ou consulta conjunta"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M18 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 15.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 6.5h8 M17 8.3l-4 7.4 M7 8.3l4 7.4"/></svg><span>Jornada multidisciplinar</span></summary>
               <label>Jornada <select id="jrnSel"></select></label>
@@ -3590,6 +3584,26 @@
         <p class="muted small">Pedidos de ligação feitos pelo WhatsApp, pelo portal ou na recepção, com prazo de 24 h. Registre cada tentativa; na 3ª sem sucesso, o paciente é avisado pelo WhatsApp.</p>
         <div id="xlResumo" class="ld-resumo"></div>
         <div id="xlList"></div>
+      </section>
+      <!-- PRÉ-CADASTRO POR LINK (ADR-537) -->
+      <section id="tab-precadastro" class="tab" hidden>
+        <p class="muted small">O paciente preenche o próprio cadastro por um link (vale 7 dias), antes da primeira consulta. A recepção confere com o documento e grava.</p>
+        <div class="toolbar"><button type="button" class="primary" id="pkNovo">Novo link de pré-cadastro</button><button type="button" id="pkAtualizar">Atualizar</button></div>
+        <div id="pkLista"></div>
+      </section>
+      <!-- CADASTROS INCOMPLETOS (ADR-545) -->
+      <section id="tab-cadincompletos" class="tab" hidden>
+        <p class="muted small">Pacientes agendados nos próximos dias com cadastro incompleto (nome da mãe, sexo, raça/cor, endereço, CPF ou carteirinha): complete antes da chegada.</p>
+        <div class="toolbar"><label>Próximos <select id="ciDias"><option value="3">3 dias</option><option value="7" selected>7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></label></div>
+        <div id="ciResumo" class="ld-resumo"></div>
+        <div id="ciLista"></div>
+      </section>
+      <!-- PRODUTIVIDADE DA RECEPÇÃO (ADR-544) -->
+      <section id="tab-prodrecepcao" class="tab" hidden>
+        <p class="muted small">Ações de cada atendente no período, pela auditoria: agendamentos, remarcações, confirmações, check-ins, cancelamentos e cadastros. "Check-in × horário" é a média entre o horário marcado e o check-in.</p>
+        <div class="toolbar"><label>De <input type="date" id="prDe"></label><label>Até <input type="date" id="prAte"></label><button type="button" id="prAtualizar">Atualizar</button></div>
+        <div id="prResumo" class="ld-resumo"></div>
+        <div id="prLista"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">

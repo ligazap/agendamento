@@ -154,14 +154,16 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
       if (!passou) { tot.livres++; if (proximos.length < 4) proximos.push({ inicio: s.start_at, hora: base.hora }); }
       linhas.push({ ...base, situacao: 'livre', passado: passou });
     }
-    for (const a of meus) if (!usados.has(a.id))   // fora da grade (encaixe)
+    for (const a of meus) if (!usados.has(a.id)) {   // fora da grade (encaixe): uma vaga a mais, já ocupada (ADR-533)
+      tot.vagas++; tot.ocupadas++;
       linhas.push({ inicio: a.start_at, fim: a.end_at, hora: hm(a.start_at), sala: (sala.get(a.room_id) as any)?.name ?? null,
         situacao: situacaoDoAgendamento(a.status, a.senha), fora_da_grade: true, agendamento: agendamento(a) });
+    }
     linhas.sort((x, y) => +new Date(x.inicio) - +new Date(y.inicio));
-    const agendas: { id: string; sala: string | null; andar: string | null; inicio: string; fim: string; vagas: number; livres: number }[] = [];
+    const agendas: { id: string; sala_id: string; sala: string | null; andar: string | null; inicio: string; fim: string; vagas: number; livres: number }[] = [];
     for (const s of g.slots) {
       let a = agendas.find((x) => x.id === s.template_id);
-      if (!a) { const r = sala.get(s.room_id) as any; a = { id: s.template_id, sala: r?.name ?? null, andar: r?.floor ?? null, inicio: hm(s.start_at), fim: '', vagas: 0, livres: 0 }; agendas.push(a); }
+      if (!a) { const r = sala.get(s.room_id) as any; a = { id: s.template_id, sala_id: s.room_id, sala: r?.name ?? null, andar: r?.floor ?? null, inicio: hm(s.start_at), fim: '', vagas: 0, livres: 0 }; agendas.push(a); }
       a.vagas++; a.fim = hm(s.end_at);
     }
     for (const l of linhas) if (l.agenda_id && l.situacao === 'livre' && !l.passado) { const a = agendas.find((x) => x.id === l.agenda_id); if (a) a.livres++; }

@@ -400,6 +400,7 @@ import {
 } from '../services/patientAdmin.js';
 import { buscarCep } from '../services/cep.js';
 import * as fichaPac from '../services/fichaPaciente.js';
+import * as pex2 from '../services/pacienteExtra.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -667,6 +668,88 @@ api.get('/patients/duplicados', allow(...STAFF), h(async (req, res) => {
 api.get('/patients/:id', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => getPatient(db, id)));
+}));
+
+// ---------------------------------------------------------------- paciente: leva ADR-534 a 545 (migration 245)
+const STAFF_FRENTE = ['recepcao', 'admin'] as const;
+const base = (req: any) => process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
+api.post('/patients/:id/unificar', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = pex2.unificarSchema.parse(req.body);
+  res.json(await tx(req, (db) => pex2.unificar(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/foto', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const f = await tx(req, (db) => pex2.foto(db, id));
+  res.type(f.mime).set('Cache-Control', 'private, max-age=300').set('ETag', `"${f.sha256}"`).send(f.conteudo);
+}));
+api.post('/patients/:id/foto', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const b = pex2.fotoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pex2.gravarFoto(db, req.ctx, id, b)));
+}));
+api.post('/patients/:id/foto/remover', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pex2.removerFoto(db, req.ctx, id)));
+}));
+api.get('/patients/:id/anexos', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json({ anexos: await tx(req, (db) => pex2.anexos(db, id, req.query.todos === '1')), tipos: pex2.TIPOS_ANEXO });
+}));
+api.post('/patients/:id/anexos', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const b = pex2.anexoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pex2.anexar(db, req.ctx, id, b)));
+}));
+api.get('/patients/:id/anexos/:anexo', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const anexo = z.string().uuid().parse(req.params.anexo);
+  const f = await tx(req, async (db) => { const a = await pex2.arquivoAnexo(db, id, anexo);
+    await audit(db, req.ctx, { entity: 'patient', entityId: id, action: 'anexo_visto', diff: { anexo_id: anexo } }); return a; });
+  res.type(f.mime).set('Content-Disposition', `inline; filename="${encodeURIComponent(f.nome)}"`).send(f.conteudo);
+}));
+api.post('/patients/:id/anexos/:anexo/retirar', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const anexo = z.string().uuid().parse(req.params.anexo); const b = pex2.retirarAnexoSchema.parse(req.body);
+  res.json(await tx(req, (db) => pex2.retirarAnexo(db, req.ctx, id, anexo, b)));
+}));
+api.get('/patients/:id/alertas', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json({ alertas: await tx(req, (db) => pex2.alertas(db, id)), tipos: pex2.ALERTAS });
+}));
+api.post('/patients/:id/alertas', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const b = pex2.alertaSchema.parse(req.body);
+  res.status(201).json({ alertas: await tx(req, (db) => pex2.criarAlerta(db, req.ctx, id, b)) });
+}));
+api.post('/patients/:id/alertas/:alerta/retirar', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const alerta = z.string().uuid().parse(req.params.alerta);
+  res.json({ alertas: await tx(req, (db) => pex2.retirarAlerta(db, req.ctx, id, alerta)) });
+}));
+api.get('/patients/:id/elegibilidade', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req); const q = pex2.elegSchema.parse(req.query);
+  res.json(await tx(req, (db) => pex2.elegibilidade(db, req.ctx, id, q)));
+}));
+api.get('/patients/:id/linha-do-tempo', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json({ eventos: await tx(req, (db) => pex2.linhaDoTempo(db, req.ctx, id)) });
+}));
+api.get('/pre-cadastros', allow(...STAFF_FRENTE), h(async (req, res) => {
+  res.json({ pre_cadastros: await tx(req, (db) => pex2.listaPreCadastros(db)) });
+}));
+api.post('/pre-cadastros', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const b = pex2.preCriarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pex2.criarPreCadastro(db, req.ctx, b, base(req))));
+}));
+api.post('/pre-cadastros/:id/conferir', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req); const b = pex2.conferirPreSchema.parse(req.body);
+  res.json(await tx(req, (db) => pex2.conferirPreCadastro(db, req.ctx, id, b)));
+}));
+api.post('/pre-cadastros/:id/cancelar', allow(...STAFF_FRENTE), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pex2.cancelarPreCadastro(db, req.ctx, id)));
+}));
+api.get('/reception/productivity', allow('admin'), h(async (req, res) => {
+  const q = pex2.prodSchema.parse(req.query);
+  res.json(await tx(req, (db) => pex2.produtividade(db, req.ctx, q)));
+}));
+api.get('/patients-incomplete', allow(...STAFF), h(async (req, res) => {
+  const q = pex2.incSchema.parse(req.query);
+  res.json(await tx(req, (db) => pex2.incompletos(db, req.ctx, q)));
 }));
 
 // ficha do paciente (ADR-528) e indicadores de comparecimento (ADR-532)

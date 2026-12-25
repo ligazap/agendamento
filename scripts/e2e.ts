@@ -3825,7 +3825,8 @@ async function main() {
     const q1 = async (sql: string, params: unknown[] = []) => {
       const c = await pool.connect();
       try { await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true)`);
-            const r = await c.query(sql, params); await c.query('COMMIT'); return r.rows; } finally { c.release(); }
+            const r = await c.query(sql, params); await c.query('COMMIT'); return r.rows;
+      } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
     };
 
     // RM (exame sem profissional) para a Maria, Unimed Nacional: exige autorização
@@ -8325,6 +8326,7 @@ async function main() {
     await secaoBuscaCpfNome(q1);
     await secaoRealizadoFuturo(q1);
     await secaoPacienteCompleto(q1);
+    await secaoPacienteLeva2(q1);
   }
 
 
@@ -19101,4 +19103,113 @@ async function secaoPacienteCompleto(q1: (sql: string, params?: unknown[]) => Pr
   check('histórico: data no formato errado → 400', (await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/appointments?de=01/01/2026`)).status === 400);
   // volta os status originais (as outras seções não dependem disso, mas o banco fica como estava)
   for (const x of antes) await q1(`UPDATE appointments SET status = $2::appointment_status WHERE id = $1`, [x.id, x.status]);
+}
+
+/** Encaixe na grade (ADR-533), unificação (534), foto (535), anexos (536), pré-cadastro (537), alertas (538), elegibilidade (540),
+ *  linha do tempo (542), produtividade (544) e cadastros incompletos (545). */
+async function secaoPacienteLeva2(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Encaixe na grade, unificação, foto, anexos, pré-cadastro, alertas e elegibilidade (ADR-533 a 545)');
+  const jpg = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]).toString('base64');
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(400, 32)]).toString('base64');
+  // encaixe: as agendas do dia trazem a sala, para o encaixe entrar na grade do médico
+  const [g] = await q1(`SELECT (s AT TIME ZONE t.timezone)::date::text AS dia, tpl.professional_id AS prof, tpl.appointment_type::text AS tipo
+      FROM schedule_templates tpl JOIN tenants t ON t.id = tpl.tenant_id, generate_series(now(), now() + interval '20 days', interval '1 day') s
+    WHERE tpl.active AND tpl.professional_id IS NOT NULL AND tpl.weekday = extract(isodow FROM (s AT TIME ZONE t.timezone))::int
+      AND t.id = '10000000-0000-4000-8000-000000000001' ORDER BY s LIMIT 1`).catch(() => [null]);
+  check('encaixe: há agenda de médico nos próximos dias', !!g, g);
+  if (g) {
+    const sd = await call('recepcao', 'GET', `/api/v1/schedule-day?dia=${g.dia}&tipo=${g.tipo}&profissional_id=${g.prof}`);
+    const ags = (sd.body?.prestadores ?? []).flatMap((x: any) => x.agendas ?? []);
+    check('encaixe: as agendas do dia do médico trazem a sala (sala_id)', sd.status === 200 && ags.length > 0 && ags.every((a: any) => /^[0-9a-f-]{36}$/.test(a.sala_id)), ags[0]);
+  }
+  // pacientes de teste
+  const certo = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(53401), nome: 'Gertrudes Unificada Silva' })).body;
+  const dup = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(53402), nome: 'Gertrudes U. Silva', nome_mae: 'Helena Silva', raca_cor: 'branca' })).body;
+  check('dois cadastros de teste', !!certo?.id && !!dup?.id, { certo, dup });
+  // foto
+  const fRuim = await call('recepcao', 'POST', `/api/v1/patients/${certo.id}/foto`, { mime: 'image/png', conteudo: jpg(200) });
+  check('foto: conteúdo que não bate com o tipo → 400 ARQUIVO_INVALIDO', fRuim.status === 400 && fRuim.body?.erro?.codigo === 'ARQUIVO_INVALIDO', fRuim.body);
+  const fGrande = await call('recepcao', 'POST', `/api/v1/patients/${certo.id}/foto`, { mime: 'image/jpeg', conteudo: jpg(310 * 1024) });
+  check('foto acima de 300 KB → 413', fGrande.status === 413, fGrande.body);
+  const fOk = await call('recepcao', 'POST', `/api/v1/patients/${certo.id}/foto`, { mime: 'image/jpeg', conteudo: jpg(2000) });
+  const fGet = await fetch(`${BASE}/api/v1/patients/${certo.id}/foto`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } });
+  check('foto gravada e servida como imagem', fOk.status === 201 && fGet.status === 200 && fGet.headers.get('content-type') === 'image/jpeg', { s: fOk.status, g: fGet.status });
+  check('foto: o bot não envia', (await call('bot', 'POST', `/api/v1/patients/${certo.id}/foto`, { mime: 'image/jpeg', conteudo: jpg(2000) })).status === 403);
+  // anexos
+  const an = await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/anexos`, { tipo: 'carteirinha', titulo: 'Carteirinha Unimed', nome_arquivo: 'cart.pdf', mime: 'application/pdf', conteudo: pdf, validade: '2030-01-31' });
+  check('anexo: PDF digitalizado gravado com hash', an.status === 201 && /^[0-9a-f]{64}$/.test(an.body?.sha256) && an.body?.tipo === 'carteirinha', an.body);
+  const anRuim = await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/anexos`, { tipo: 'laudo', titulo: 'Laudo', nome_arquivo: 'x.pdf', mime: 'application/pdf', conteudo: jpg(500) });
+  check('anexo que não é PDF → 400', anRuim.status === 400, anRuim.body);
+  const anBig = await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/anexos`, { tipo: 'laudo', titulo: 'Laudo', nome_arquivo: 'x.jpg', mime: 'image/jpeg', conteudo: jpg(2 * 1024 * 1024 + 10) });
+  check('anexo acima de 2 MB → 413 (o corpo de até 3 MB passa no limite da rota)', anBig.status === 413 && anBig.body?.erro?.codigo === 'ARQUIVO_GRANDE', anBig.body);
+  const imut = await q1(`UPDATE patient_attachments SET title = 'mudou' WHERE id = $1`, [an.body.id]).then(() => 'mudou', (e) => String(e.message));
+  check('anexo não muda depois de gravado (gatilho)', /não pode ser alterado/.test(imut), imut);
+  // alertas
+  const al1 = await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/alertas`, { tipo: 'interprete', nota: 'Fala só libras' });
+  const al2 = await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/alertas`, { tipo: 'interprete' });
+  const al3 = await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/alertas`, { tipo: 'outro' });
+  check('alerta: grava, não repete o mesmo tipo (409) e "outro" exige a descrição (400)', al1.status === 201 && al2.status === 409 && al3.status === 400, [al1.status, al2.status, al3.status]);
+  // unificação: só o admin, com motivo
+  check('unificar: a recepção não pode (403)', (await call('recepcao', 'POST', `/api/v1/patients/${certo.id}/unificar`, { duplicado_id: dup.id, motivo: 'Mesmo paciente, cadastrado duas vezes' })).status === 403);
+  check('unificar sem motivo → 400', (await call('admin', 'POST', `/api/v1/patients/${certo.id}/unificar`, { duplicado_id: dup.id, motivo: 'curto' })).status === 400);
+  const un = await call('admin', 'POST', `/api/v1/patients/${certo.id}/unificar`, { duplicado_id: dup.id, motivo: 'Mesmo paciente, cadastrado duas vezes' });
+  check('unificar: as linhas do duplicado passam para o certo e os campos vazios são completados', un.status === 200 && un.body?.movidos >= 2
+    && un.body?.tabelas?.patient_flags === 1 && un.body?.tabelas?.patient_attachments === 1 && un.body?.paciente?.nome_mae === 'Helena Silva', un.body);
+  const [d] = await q1(`SELECT merged_into FROM patients_data WHERE id = $1`, [dup.id]);
+  check('o duplicado aponta para o certo e não é apagado', d?.merged_into === certo.id, d);
+  const busca = await call('recepcao', 'GET', `/api/v1/patients?busca=${encodeURIComponent('Gertrudes')}`);
+  check('o duplicado sai da busca e o certo continua', busca.status === 200 && !busca.body.pacientes.some((x: any) => x.id === dup.id)
+    && busca.body.pacientes.some((x: any) => x.id === certo.id), busca.body);
+  check('unificar de novo → 409 PACIENTE_UNIFICADO', (await call('admin', 'POST', `/api/v1/patients/${certo.id}/unificar`, { duplicado_id: dup.id, motivo: 'Mesmo paciente, cadastrado duas vezes' })).body?.erro?.codigo === 'PACIENTE_UNIFICADO');
+  check('alerta no cadastro unificado → 409', (await call('recepcao', 'POST', `/api/v1/patients/${dup.id}/alertas`, { tipo: 'vip' })).status === 409);
+  const fi = await call('recepcao', 'GET', `/api/v1/patients/${certo.id}/ficha`);
+  check('ficha do certo: alerta, foto, anexo e o cadastro unificado', fi.body?.alertas_paciente?.some((x: any) => x.tipo === 'interprete') && fi.body?.tem_foto === true
+    && fi.body?.anexos === 1 && fi.body?.unificados?.[0]?.id === dup.id, { al: fi.body?.alertas_paciente, foto: fi.body?.tem_foto, an: fi.body?.anexos, un: fi.body?.unificados });
+  const lt = await call('recepcao', 'GET', `/api/v1/patients/${certo.id}/linha-do-tempo`);
+  check('linha do tempo: cadastro, unificação, alerta e anexo', lt.status === 200 && ['cadastro', 'alerta', 'anexo'].every((t) => lt.body.eventos.some((e: any) => e.tipo === t))
+    && lt.body.eventos.some((e: any) => /unificado/i.test(e.titulo)), lt.body?.eventos?.map((e: any) => e.titulo));
+  // elegibilidade
+  await q1(`UPDATE patients_data SET insurer_id = (SELECT id FROM insurers WHERE tenant_id = patients_data.tenant_id AND active AND kind = 'convenio' LIMIT 1),
+    card_number = '123', card_valid_until = current_date - 1 WHERE id = $1`, [certo.id]).catch(() => null);
+  const el = await call('recepcao', 'GET', `/api/v1/patients/${certo.id}/elegibilidade`);
+  const [elr] = await q1(`SELECT count(*)::int AS n FROM eligibility_checks WHERE patient_id = $1`, [certo.id]);
+  check('elegibilidade: carteirinha vencida → inelegível, e a conferência fica registrada', el.status === 200 && el.body?.resultado === 'inelegivel'
+    && el.body.motivos.some((m: any) => /vencida/.test(m.texto)) && elr.n === 1, el.body);
+  // pré-cadastro
+  const pc = await call('recepcao', 'POST', '/api/v1/pre-cadastros', { nome: 'Otília Pré-cadastro' });
+  const token = String(pc.body?.link ?? '').split('/portal/cadastro/')[1] ?? '';
+  const [ph] = await q1(`SELECT token_hash FROM patient_preregistrations WHERE id = $1`, [pc.body?.id]);
+  check('pré-cadastro: link de 7 dias, e o banco guarda só o hash do token', pc.status === 201 && token.length === 32 && !!ph && ph.token_hash !== token, pc.body);
+  const pg = await fetch(`${BASE}/portal/cadastro/${token}`);
+  const html = await pg.text();
+  check('a página do pré-cadastro abre sem login e sem script', pg.status === 200 && /Pré-cadastro/.test(html) && !/<script/i.test(html), pg.status);
+  const csrf = html.match(/name="csrf" value="([0-9a-f]{32})"/)?.[1] ?? '';
+  const envio = (corpo: Record<string, string>) => fetch(`${BASE}/portal/cadastro/${token}`, { method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(corpo).toString() });
+  check('envio sem o csrf → 403', (await envio({ nome: 'Otília', data_nascimento: '1980-02-02', telefone: '11988887777' })).status === 403);
+  check('envio sem o WhatsApp → 422', (await envio({ csrf, nome: 'Otília Pré-cadastro Souza', data_nascimento: '1980-02-02' })).status === 422);
+  const ok = await envio({ csrf, nome: 'Otília Pré-cadastro Souza', data_nascimento: '1980-02-02', telefone: '(11) 98888-7766', cep: '01001000', numero: '10' });
+  check('envio do paciente aceito; um segundo envio → 410', ok.status === 200 && (await envio({ csrf, nome: 'Outra', data_nascimento: '1980-02-02', telefone: '11988887777' })).status === 410, ok.status);
+  const lista = await call('recepcao', 'GET', '/api/v1/pre-cadastros');
+  const meu = lista.body?.pre_cadastros?.find((x: any) => x.id === pc.body.id);
+  check('a recepção vê o pré-cadastro preenchido com os dados', meu?.situacao === 'preenchido' && meu?.dados?.nome === 'Otília Pré-cadastro Souza', meu);
+  const conf = await call('recepcao', 'POST', `/api/v1/pre-cadastros/${pc.body.id}/conferir`, { dados: { ...meu.dados, cpf: cpf(53403) } });
+  check('conferir cria o paciente com os dados do pré-cadastro', conf.status === 200 && conf.body?.novo === true && conf.body?.paciente?.cep === '01001000', conf.body);
+  check('conferir de novo → 409', (await call('recepcao', 'POST', `/api/v1/pre-cadastros/${pc.body.id}/conferir`, { dados: meu.dados })).status === 409);
+  check('link inválido → 404', (await fetch(`${BASE}/portal/cadastro/${'x'.repeat(32)}`)).status === 404);
+  // produtividade e incompletos
+  const hoje = new Date().toISOString().slice(0, 10);
+  const pr = await call('admin', 'GET', `/api/v1/reception/productivity?de=${hoje}&ate=${hoje}`);
+  check('produtividade: por atendente, com cadastros e agendamentos', pr.status === 200 && pr.body?.atendentes?.some((x: any) => x.cadastros > 0) && typeof pr.body?.totais?.agendamentos === 'number', pr.body?.totais);
+  check('produtividade: só o admin (403 para a recepção) e até 92 dias (400)', (await call('recepcao', 'GET', `/api/v1/reception/productivity?de=${hoje}&ate=${hoje}`)).status === 403
+    && (await call('admin', 'GET', `/api/v1/reception/productivity?de=2026-01-01&ate=2026-12-31`)).status === 400);
+  const inc = await call('recepcao', 'GET', '/api/v1/patients-incomplete?dias=30');
+  check('cadastros incompletos dos próximos dias: lista com o que falta', inc.status === 200 && Array.isArray(inc.body?.incompletos) && inc.body.incompletos.every((x: any) => x.falta.length > 0), inc.body?.incompletos?.[0]);
+  // RLS e acessos das tabelas novas
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('patient_merges','patient_photos','patient_attachments','patient_preregistrations','patient_flags','eligibility_checks')`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 6 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const outro = await call('recVida', 'GET', `/api/v1/patients/${certo.id}/anexos`);
+  check('outro hospital não vê os anexos do paciente', outro.status === 404 || (outro.status === 200 && outro.body?.anexos?.length === 0), outro.body);
 }

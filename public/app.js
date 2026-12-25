@@ -346,7 +346,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
-  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 }
 
@@ -494,18 +494,19 @@ function fillNewForm() {
     const ins = c.convenios.find((i) => i.id === $('#nvConv').value);
     $('#nvPlano').innerHTML = '<option value="">—</option>' + (ins?.planos ?? []).map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   };
-  $('#encProf').innerHTML = '<option value="">(nenhum)</option>' +
-    c.profissionais.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   nvIrMes(today().slice(0, 7)).catch(() => {});
 }
 /** Depois de devolver os filtros salvos: as listas de procedimento e prestador seguem a especialidade restaurada. */
 let nvRefazListas = () => {};
 
-/** Encaixe: só as salas do tipo que o procedimento escolhido exige. */
-function fillEncSalas() {
-  const proc = state.catalog.procedimentos.find((p) => p.id === $('#nvProc').value);
-  $('#encSala').innerHTML = (state.catalog.salas ?? []).filter((s) => !proc || s.tipo === proc.tipo_sala)
-    .map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+/** Encaixe (ADR-533): só com o médico escolhido e o dia marcado no calendário (hoje ou à frente). */
+function fillEncSalas() { nvEncaixeEstado(); }
+function nvEncaixeEstado() {
+  const b = $('#encAbrir');
+  if (!b) return;
+  const ok = !!(nv.agenda?.profId && nv.dia && nv.dia >= today());
+  b.disabled = !ok;
+  b.title = ok ? `Encaixe na agenda de ${nv.agenda.prest} em ${diaBR(nv.dia)}: informe só o horário` : 'Encaixe: escolha o médico e o dia no calendário';
 }
 
 /** "2026-12-10T08:00" no fuso do hospital → instante ISO (UTC), sem depender do fuso do computador. */
@@ -852,6 +853,7 @@ async function nvEscolherDia(d) {
 
 function nvHorarios() {
   const box = $('#nvHorarios');
+  nvEncaixeEstado();
   if (!box) return;
   const ag = nv.agenda;
   if (!ag) { box.innerHTML = ''; return; }
@@ -871,6 +873,7 @@ function nvHorarios() {
   const seletor = ags.length > 1 ? `<div class="aa-agsel" role="group" aria-label="Agendas do dia"><p><b>${esc(ag.prest)} tem ${ags.length} agendas em ${diaBR(nv.dia)}.</b> ${precisa ? 'Escolha uma:' : ''}</p>${
     ags.map((a) => `<button type="button" class="aa-agsel-item${nv.agSel === a.id ? ' is-sel' : ''}" data-aa-agsel="${esc(a.id)}" aria-pressed="${nv.agSel === a.id}">
       <b>${esc(a.inicio)}–${esc(a.fim)}</b><span>${esc([a.sala, nvAndar(a.andar)].filter(Boolean).join(' · ') || 'Sala não informada')}</span><small>${a.livres} livre(s) de ${a.vagas}</small></button>`).join('')}</div>` : '';
+  nvEncaixeEstado();
   if (ag.profId) { nvGradeDia(r, seletor, precisa); return; }
   box.innerHTML = `<h3>${esc(ag.prest)} · ${esc(ag.serv)}</h3>
     <p class="sub">${esc(nvSemana(nv.dia))}, ${diaBR(nv.dia)} · ${precisa ? 'escolha a agenda' : `${visiveis.length} horário(s) livre(s)`} · ocupa ${r.duracao_minutos} min</p>
@@ -1118,7 +1121,12 @@ const book = run(async (res, slot) => {
   if (slot.limite_diario)
     fields.push({ name: 'limite_dispensa', label: `Acima do limite diário (${slot.limite_diario.usados}/${slot.limite_diario.maximo}, ${slot.limite_diario.turno_nome.toLowerCase()}): justificativa`, type: 'textarea', rows: 2, required: true });
   fields.push({ name: 'observacoes', label: 'Observações' });
-  const r = await ask(`Confirmar o agendamento`, nvResumo(res, slot), fields);
+  // elegibilidade do convênio (ADR-540) no resumo, para quem tem convênio
+  let eleg = '';
+  if (state.patient?.id && res.cobertura?.tipo_pagamento === 'convenio')
+    eleg = await api('GET', `/patients/${state.patient.id}/elegibilidade?${new URLSearchParams({ data: nvDiaDe(slot.inicio), procedimento_id: res.procedimento.id })}`)
+      .then(elegHtml).catch(() => '');
+  const r = await ask(`Confirmar o agendamento`, nvResumo(res, slot) + eleg, fields);
   if (!r) return;
   const f = new FormData($('#searchForm'));
   const body = { slot_token: slot.slot_token, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
@@ -1142,18 +1150,37 @@ const book = run(async (res, slot) => {
   if (nv.agenda && nv.dia) run(nvEscolherDia)(nv.dia);   // o horário marcado sai da lista
 });
 
-$('#encBtn').onclick = run(async () => {
-  const proc = $('#nvProc').value;
-  if (!proc) throw new Error('Escolha o procedimento do encaixe no filtro Procedimento');
-  const inicio = $('#encInicio').value;
-  if (!inicio) throw new Error('Informe o início do encaixe');
+// Encaixe na grade do médico (ADR-533): o médico, o serviço e o dia vêm da agenda aberta; a recepção informa só o horário
+// e a justificativa. A sala é a da agenda do médico naquele horário. O encaixe entra na grade como uma vaga a mais.
+$('#encAbrir').onclick = run(async () => {
+  const ag = nv.agenda, d = nv.dia;
+  if (!ag?.profId || !d) throw new Error('Escolha o médico e o dia no calendário');
+  patientRef();
+  const ags = nv.agendasDia ?? [];
+  const fields = [{ name: 'hora', label: 'Horário do encaixe', type: 'time', required: true }];
+  if (ags.length > 1) fields.push({ name: 'agenda', label: 'Agenda', value: nv.agSel || ags[0].id,
+    options: ags.map((a) => [a.id, `${a.inicio}–${a.fim}${a.sala ? ` · ${a.sala}` : ''}`]) });
+  fields.push({ name: 'motivo', label: 'Justificativa', type: 'textarea', rows: 2, required: true });
+  const r = await ask(`Encaixe na agenda de ${ag.prest}`, `<p><b>${esc(nvSemana(d))}, ${esc(diaBR(d))}</b> · ${esc(ag.serv)}</p>
+    <p class="muted small">O encaixe entra na grade do médico como uma vaga a mais, no horário informado, mesmo que ele já esteja ocupado.</p>`, fields);
+  if (!r) return;
+  if (!/^\d{2}:\d{2}$/.test(r.hora)) throw new Error('Informe o horário (HH:MM)');
+  if (r.motivo.length < 5) throw new Error('Escreva a justificativa do encaixe');
+  const inicio = localToIso(`${d}T${r.hora}`, state.tz);
+  if (Date.parse(inicio) < Date.now() - 5 * 60000) throw new Error('O horário do encaixe já passou');
+  // a sala: a agenda escolhida, a que cobre o horário ou a única do dia; sem agenda no dia, a sala do primeiro horário da busca
+  const naHora = (a) => a.inicio <= r.hora && (!a.fim || r.hora < a.fim);
+  const agenda = ags.find((a) => a.id === r.agenda) ?? ags.find(naHora) ?? ags[0];
+  const sala = agenda?.sala_id ?? nv.diaSlots[0]?.local?.sala_id;
+  if (!sala) throw new Error(`${ag.prest} não tem agenda em ${diaBR(d)}: o encaixe entra na grade de um dia com agenda`);
   const out = await api('POST', '/appointments', {
-    procedimento_id: proc, inicio: localToIso(inicio, state.tz), sala_id: $('#encSala').value,
-    profissional_id: $('#encProf').value || undefined,
+    procedimento_id: ag.procId, inicio, sala_id: sala, profissional_id: ag.profId,
     protocolo: $('#nvTipo').value === 'medicacao' ? ($('#nvProto').value || undefined) : undefined,
-    subtipo: 'encaixe', encaixe_motivo: $('#encMotivo').value, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
+    subtipo: 'encaixe', encaixe_motivo: r.motivo, paciente: patientRef(), aceita_particular: $('#nvParticular').checked,
   }, { 'idempotency-key': crypto.randomUUID() });
-  toast(`Encaixe registrado: ${out.protocolo}`); showAppointment(out);
+  toast(`Encaixe registrado às ${r.hora}: ${out.protocolo}`);
+  await nvEscolherDia(d);   // a vaga do encaixe aparece na grade
+  showAppointment(out);
 });
 
 // ------------------------------------------------------------------ jornada multidisciplinar (ADR-060)
@@ -1457,6 +1484,10 @@ function selectPatient(p) {
   $('#nvPacHist').onclick = run(nvHistorico);
   $('#nvPacFicha').onclick = () => abrirFicha(p.id, 'novo');
   // quem falta muito (ADR-532): aviso no paciente escolhido e no resumo, sem bloquear
+  api('GET', `/patients/${p.id}/alertas`).then(({ alertas }) => {   // alertas do paciente (ADR-538)
+    if (state.patient?.id !== p.id || !alertas.length || !$('#nvPacSel')) return;
+    $('#nvPacSel').insertAdjacentHTML('beforeend', alertas.map((x) => `<span class="aa-pac-incompleto tom-info" title="${esc(x.nota ?? '')}">${esc(x.nome)}</span>`).join(''));
+  }).catch(() => {});
   api('GET', `/patients/${p.id}/indicadores`).then((ind) => {
     if (state.patient?.id !== p.id) return;
     state.patientInd = ind;
@@ -1511,6 +1542,8 @@ function fpAlertas(f) {
   if (f.paciente.cadastro_pendente?.length) a.push(`<span class="fp-alerta-chip tom-atencao">Cadastro incompleto: falta ${esc(f.paciente.cadastro_pendente.join(', '))}</span>`);
   if (f.financeiro.bloqueio) a.push(`<span class="fp-alerta-chip tom-alerta">Bloqueio por débito: ${esc(fpMoeda(f.financeiro.bloqueio.total))}</span>`);
   else if (f.financeiro.pendencia.quantidade) a.push(`<span class="fp-alerta-chip tom-atencao">Pendência financeira: ${esc(fpMoeda(f.financeiro.pendencia.total))}</span>`);
+  for (const x of f.alertas_paciente ?? [])
+    a.push(`<span class="fp-alerta-chip tom-info" title="${esc(x.nota ?? '')}">${esc(x.nome)}${x.nota ? `: ${esc(x.nota)}` : ''}${isFront() ? ` <button type="button" class="fp-al-x" data-al-x="${esc(x.id)}" aria-label="Retirar o alerta ${esc(x.nome)}">×</button>` : ''}</span>`);
   if (f.indicadores.falta_muito) a.push(`<span class="fp-alerta-chip tom-alerta">Falta muito: ${f.indicadores.faltas} faltas (${String(f.indicadores.taxa_faltas).replace('.', ',')}%)</span>`);
   return a.join('');
 }
@@ -1535,9 +1568,10 @@ function fpAba(f) {
     ${f.proximos.length ? table([['Data', (a) => `${esc(fmtDate(a.data))} ${esc(a.hora)}`], ['Serviço', (a) => esc(a.servico)], ['Profissional', (a) => esc(a.prestador ?? '—')],
       ['Sala', (a) => esc(a.sala)], ['Situação', (a) => badge(a.status)], ['Protocolo', (a) => `<small>${esc(a.protocolo)}</small>`]], f.proximos) : '<p class="muted">Nenhum agendamento futuro.</p>'}
     <p><button type="button" class="sm" id="fpHist">Histórico completo</button></p>`;
-  if (fp.aba === 'documentos') return f.documentos.length ? table([['Documento', (d) => esc(d.tipo)], ['Código', (d) => `<code>${esc(d.codigo)}</code>`],
+  if (['linha', 'responsaveis'].includes(fp.aba)) return '<div id="fpAsync"><p class="muted">Carregando…</p></div>';
+  if (fp.aba === 'documentos') return `<div id="fpAnexos"><p class="muted">Carregando os documentos digitalizados…</p></div><h3 class="fp-sub">Documentos emitidos</h3>` + (f.documentos.length ? table([['Documento', (d) => esc(d.tipo)], ['Código', (d) => `<code>${esc(d.codigo)}</code>`],
       ['Emitido em', (d) => esc(new Date(d.emitido_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))]], f.documentos)
-    : '<p class="muted">Nenhum atestado, receita, encaminhamento ou pedido de exames emitido.</p>';
+    : '<p class="muted">Nenhum atestado, receita, encaminhamento ou pedido de exames emitido.</p>');
   const fin = f.financeiro;
   return `<div class="fp-ind"><div><span>Pendências</span><b>${fin.pendencia.quantidade}</b></div><div><span>Valor em aberto</span><b>${esc(fpMoeda(fin.pendencia.total))}</b></div></div>
     ${fin.bloqueio ? `<div class="aa-dica">${esc(fin.bloqueio.mensagem)} (em aberto desde ${esc(fmtDate(fin.bloqueio.desde))}, há ${fin.bloqueio.dias} dia(s)).</div>`
@@ -1546,16 +1580,27 @@ function fpAba(f) {
 }
 function fpDesenhar() {
   const f = fp.dados, p = f.paciente, idade = fpIdade(p.data_nascimento);
-  const ABAS = [['dados', 'Dados'], ['agendamentos', 'Agendamentos'], ['documentos', `Documentos (${f.documentos.length})`], ['financeiro', 'Financeiro']];
+  const ABAS = [['dados', 'Dados'], ['agendamentos', 'Agendamentos'], ['linha', 'Linha do tempo'], ['documentos', `Documentos (${f.documentos.length + (f.anexos ?? 0)})`],
+    ['responsaveis', 'Responsáveis'], ['financeiro', 'Financeiro']];
   $('#fpRoot').innerHTML = `<header class="ha-cab">
       <button type="button" class="ha-voltar" id="fpVoltar" aria-label="Voltar" title="Voltar">‹</button>
       <div><h1 class="tela-titulo">Ficha do paciente</h1>
         <nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Início</a></li><li><a href="#/pacientes">Pacientes</a></li><li aria-current="page">Ficha do paciente</li></ol></nav></div></header>
+    ${p.unificado_em ? `<div class="notice warn fp-unif">Este cadastro foi unificado em outro (duplicado). <button type="button" class="link" id="fpIrCerto">Abrir o cadastro certo</button></div>` : ''}
+    ${(f.unificados ?? []).length ? `<div class="notice info fp-unif">Cadastros unificados neste: ${f.unificados.map((u) => `${esc(u.prontuario)} (${esc(new Date(u.em).toLocaleDateString('pt-BR'))})`).join(', ')}${
+      f.unificados.some((u) => u.ficou.length) ? '. Documentos assinados ficaram no cadastro antigo e aparecem aqui.' : '.'}</div>` : ''}
     <section class="fp-cab card" aria-label="Paciente">
+      <div class="fp-foto">${f.tem_foto ? '<img id="fpFotoImg" alt="Foto do paciente">' : '<svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'}
+        ${isFront() && !p.unificado_em ? `<button type="button" class="sm" id="fpFoto">${f.tem_foto ? 'Trocar foto' : 'Foto'}</button>` : ''}</div>
       <div class="fp-ident"><h2>${esc(p.nome_social || p.nome)}${p.nome_social ? ` <small class="muted">(${esc(p.nome)})</small>` : ''}</h2>
         <p>${[idade != null ? `${idade} anos` : null, SEXO_TXT[p.sexo], p.prontuario, `CPF ${fmtCpf(p.cpf)}`, p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular'].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="fp-alertas">${fpAlertas(f)}</div></div>
-      <div class="fp-acoes">${isFront() ? '<button type="button" class="primary" id="fpAgendar">Agendar</button><button type="button" id="fpEditar">Editar cadastro</button>' : ''}</div>
+      <div class="fp-acoes">${isFront() && !p.unificado_em ? `<button type="button" class="primary" id="fpAgendar">Agendar</button><button type="button" id="fpEditar">Editar cadastro</button>
+        <details class="aa-menu fp-mais"><summary>Mais <span aria-hidden="true">▾</span></summary><div class="aa-menu-lista" role="menu">
+          <button type="button" role="menuitem" id="fpAlerta">Novo alerta</button>
+          <button type="button" role="menuitem" id="fpEleg">Conferir elegibilidade</button>
+          <button type="button" role="menuitem" id="fpPulseira">Pulseira e etiquetas</button>
+          ${state.me.papel === 'admin' ? '<button type="button" role="menuitem" id="fpUnificar">Unificar duplicado</button>' : ''}</div></details>` : ''}</div>
     </section>
     <div class="fp-abas" role="tablist" aria-label="Seções da ficha">${ABAS.map(([k, t]) => `<button type="button" role="tab" id="fpAba-${k}" aria-controls="fpPainel" aria-selected="${fp.aba === k}" tabindex="${fp.aba === k ? 0 : -1}" data-fp-aba="${k}">${esc(t)}</button>`).join('')}</div>
     <div id="fpPainel" class="fp-painel" role="tabpanel" aria-labelledby="fpAba-${fp.aba}">${fpAba(f)}</div>`;
@@ -1566,9 +1611,200 @@ function fpDesenhar() {
     b.onkeydown = (ev) => { const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (d) { ev.preventDefault(); abas[(n + d + abas.length) % abas.length].click(); } };
   });
   if ($('#fpHist')) $('#fpHist').onclick = () => abrirHistorico(p.id, 'fichapac');
+  fpLigarExtras(f, p);
   if ($('#fpAgendar')) $('#fpAgendar').onclick = () => { selectPatient(p); document.querySelector('#tabs [data-tab="novo"]').click(); };
   if ($('#fpEditar')) $('#fpEditar').onclick = run(async () => { const s = await patientForm(p); if (s) { toast('Cadastro atualizado'); await fpCarregar(); } });
 }
+// ---- extras da ficha (ADR-534 a 543): foto, alertas, anexos, linha do tempo, responsáveis, pulseira, elegibilidade e unificação
+async function apiBlob(path) {
+  const r = await fetch('/api/v1' + path, { headers: { authorization: `Bearer ${state.key}` } });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.erro?.mensagem ?? `HTTP ${r.status}`);
+  return r.blob();
+}
+const lerBase64 = (blob) => new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = erro; fr.readAsDataURL(blob); });
+/** Reduz a imagem para no máximo 480 px (JPEG 0,85): a foto fica abaixo de 300 KB. */
+async function reduzirImagem(fonte, max = 480) {
+  const img = fonte instanceof HTMLVideoElement ? fonte : await createImageBitmap(fonte);
+  const w = img.videoWidth || img.width, h = img.videoHeight || img.height, k = Math.min(1, max / Math.max(w, h));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+}
+/** Foto (ADR-535): pela câmera do computador (se houver e o navegador permitir) ou por um arquivo de imagem. */
+async function fpTirarFoto(pacId) {
+  let stream = null;
+  try { stream = await navigator.mediaDevices?.getUserMedia?.({ video: { width: 640, height: 480 } }); } catch { stream = null; }
+  $('#modalBody').innerHTML = `<h2>Foto do paciente</h2>
+    ${stream ? '<video id="fpVideo" autoplay playsinline muted class="fp-video"></video>' : '<p class="muted">Sem câmera disponível: escolha um arquivo de imagem.</p>'}
+    <label>Ou um arquivo <input type="file" id="fpArq" accept="image/jpeg,image/png,image/webp"></label>
+    <p class="muted small">A foto serve para conferir a identidade na recepção e no atendimento.</p>
+    ${stream ? '<p><button type="button" class="primary" id="fpCapturar">Tirar a foto</button></p>' : ''}`;
+  $('#modalOk').hidden = true;
+  const parar = () => stream?.getTracks().forEach((t) => t.stop());
+  const enviar = async (blob) => {
+    const conteudo = await lerBase64(await reduzirImagem(blob));
+    await api('POST', `/patients/${pacId}/foto`, { mime: 'image/jpeg', conteudo });
+    parar(); $('#modal').close(); toast('Foto gravada'); await fpCarregar();
+  };
+  if (stream) { $('#fpVideo').srcObject = stream; $('#fpCapturar').onclick = run(async () => enviar(await reduzirImagem($('#fpVideo')))); }
+  $('#fpArq').onchange = run(async () => { const f = $('#fpArq').files[0]; if (f) await enviar(f); });
+  $('#modal').onclose = parar;
+  $('#modal').showModal();
+}
+async function fpAnexos(p) {
+  const box = $('#fpAnexos');
+  if (!box) return;
+  const { anexos, tipos } = await api('GET', `/patients/${p.id}/anexos`);
+  box.innerHTML = `<div class="fp-sub-topo"><h3 class="fp-sub">Documentos digitalizados</h3>${isFront() && !p.unificado_em ? '<button type="button" class="sm" id="fpAnexar">Anexar documento</button>' : ''}</div>
+    ${anexos.length ? table([['Documento', (a) => `<b>${esc(a.titulo)}</b><br><small class="muted">${esc(a.tipo_nome)}${a.do_cadastro_unificado ? ' · do cadastro unificado' : ''}</small>`],
+      ['Validade', (a) => (a.validade ? `${esc(fmtDate(a.validade))}${a.vencido ? ' <span class="badge b-cancelado">vencido</span>' : ''}` : '—')],
+      ['Arquivo', (a) => `<small>${esc(a.nome_arquivo)} · ${Math.ceil(a.bytes / 1024)} KB</small>`],
+      ['Anexado', (a) => `<small>${esc(new Date(a.anexado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}<br>${esc(a.anexado_por)}</small>`],
+      ['', (a) => `<button type="button" class="sm" data-anx-ver="${esc(a.id)}">Abrir</button>${isFront() && !a.do_cadastro_unificado ? ` <button type="button" class="sm" data-anx-ret="${esc(a.id)}">Retirar</button>` : ''}`]], anexos)
+      : '<p class="muted">Nenhum documento digitalizado. Anexe o documento de identidade, a carteirinha e o pedido médico.</p>'}`;
+  if ($('#fpAnexar')) $('#fpAnexar').onclick = run(async () => {
+    const r = await ask('Anexar documento', '<p class="muted small">PDF ou imagem até 2 MB. Imagens grandes são reduzidas.</p><label>Arquivo <input type="file" id="anxArq" accept="application/pdf,image/jpeg,image/png,image/webp" required></label>',
+      [{ name: 'tipo', label: 'Tipo', options: Object.entries(tipos) }, { name: 'titulo', label: 'Título', required: true }, { name: 'validade', label: 'Validade (se tiver)', type: 'date' }]);
+    if (!r) return;
+    const arq = $('#anxArq')?.files?.[0] ?? null;
+    if (!arq) throw new Error('Escolha o arquivo');
+    let blob = arq, mime = arq.type;
+    if (mime.startsWith('image/') && arq.size > 1024 * 1024) { blob = await reduzirImagem(arq, 1800); mime = 'image/jpeg'; }
+    if (blob.size > 2 * 1024 * 1024) throw new Error('O arquivo passa de 2 MB: digitalize em resolução menor');
+    await api('POST', `/patients/${p.id}/anexos`, { tipo: r.tipo, titulo: r.titulo, nome_arquivo: arq.name, mime, conteudo: await lerBase64(blob), validade: r.validade || undefined });
+    toast('Documento anexado'); fp.dados = await api('GET', `/patients/${p.id}/ficha`); fpDesenhar();
+  });
+  box.querySelectorAll('[data-anx-ver]').forEach((b) => b.onclick = run(async () => {
+    const href = URL.createObjectURL(await apiBlob(`/patients/${p.id}/anexos/${b.dataset.anxVer}`));
+    if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: 'documento' }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  }));
+  box.querySelectorAll('[data-anx-ret]').forEach((b) => b.onclick = run(async () => {
+    const r = await ask('Retirar documento', '<p class="muted small">O arquivo não é apagado: sai da lista e fica no histórico.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!r) return;
+    await api('POST', `/patients/${p.id}/anexos/${b.dataset.anxRet}/retirar`, { motivo: r.motivo });
+    toast('Documento retirado'); fp.dados = await api('GET', `/patients/${p.id}/ficha`); fpDesenhar();
+  }));
+}
+const LT_ICONE = { agendamento: '📅', documento: '📄', anexo: '📎', alerta: '⚠', elegibilidade: '✔', cadastro: '👤' };
+async function fpLinhaDoTempo(p) {
+  const { eventos } = await api('GET', `/patients/${p.id}/linha-do-tempo`);
+  const box = $('#fpAsync');
+  if (!box) return;
+  box.innerHTML = eventos.length ? `<ol class="fp-lt">${eventos.map((e) => `<li class="fp-lt-${esc(e.tipo)}"><span class="fp-lt-ico" aria-hidden="true">${LT_ICONE[e.tipo] ?? '•'}</span>
+      <div><small class="muted">${esc(new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: state.tz }))}</small>
+      <div><b>${esc(e.titulo)}</b>${e.detalhe ? ` · ${e.tipo === 'agendamento' ? badge(e.detalhe) : esc(e.detalhe)}` : ''}</div></div></li>`).join('')}</ol>`
+    : '<p class="muted">Nada registrado ainda.</p>';
+}
+const PARENTESCO_TXT = { mae: 'Mãe', pai: 'Pai', tutor: 'Tutor(a)', curador: 'Curador(a)', conjuge: 'Cônjuge', filho: 'Filho(a)', irmao: 'Irmão(ã)', outro: 'Outro' };
+async function fpResponsaveis(p) {
+  const box = $('#fpAsync');
+  if (!box) return;
+  if (!isFront()) { box.innerHTML = '<p class="muted">Os responsáveis são vistos pela recepção.</p>'; return; }
+  if (!p.prontuario) { box.innerHTML = '<p class="muted">O paciente precisa de prontuário para ter responsáveis.</p>'; return; }
+  const r = await api('GET', `/guardians/patient?prontuario=${encodeURIComponent(p.prontuario)}`);
+  const lista = r.responsaveis ?? [];
+  box.innerHTML = `<div class="fp-sub-topo"><h3 class="fp-sub">Responsáveis e quem recebe as mensagens</h3><button type="button" class="sm" id="fpRspNovo">Novo responsável</button></div>
+    ${Array.isArray(lista) && lista.length ? table([['Nome', (x) => `<b>${esc(x.nome)}</b>${x.responsavel_legal ? ' <span class="badge b-confirmado">responsável legal</span>' : ''}`],
+      ['Parentesco', (x) => esc(x.parentesco_nome ?? PARENTESCO_TXT[x.parentesco] ?? x.parentesco)], ['Telefone', (x) => esc(x.telefone ?? '—')],
+      ['Mensagens', (x) => (x.recebe_mensagens ? 'Recebe' : 'Não recebe')], ['', (x) => (x.revogado ? `<small class="muted">revogado: ${esc(x.revogado.motivo)}</small>` : `<button type="button" class="sm" data-rsp-rev="${esc(x.id)}">Revogar</button>`)]], lista)
+      : '<p class="muted">Nenhum responsável cadastrado.</p>'}`;
+  $('#fpRspNovo').onclick = run(async () => {
+    const v = await ask('Novo responsável', '', [{ name: 'nome', label: 'Nome', required: true }, { name: 'parentesco', label: 'Parentesco', options: Object.entries(PARENTESCO_TXT) },
+      { name: 'telefone', label: 'Telefone (DDD + número)', required: true }, { name: 'legal', label: 'É o responsável legal?', options: [['nao', 'Não'], ['sim', 'Sim']] },
+      { name: 'msg', label: 'Recebe as mensagens do WhatsApp?', options: [['sim', 'Sim'], ['nao', 'Não']] }]);
+    if (!v) return;
+    await api('POST', '/guardians', { prontuario: p.prontuario, nome: v.nome, parentesco: v.parentesco, telefone: v.telefone, responsavel_legal: v.legal === 'sim', recebe_mensagens: v.msg === 'sim' });
+    toast('Responsável cadastrado'); await fpResponsaveis(p);
+  });
+  box.querySelectorAll('[data-rsp-rev]').forEach((b) => b.onclick = run(async () => {
+    const v = await ask('Revogar responsável', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!v) return;
+    await api('POST', `/guardians/${b.dataset.rspRev}/revoke`, { motivo: v.motivo });
+    toast('Responsável revogado'); await fpResponsaveis(p);
+  }));
+}
+/** Código 39 em SVG (prontuário na pulseira e nas etiquetas: letras, números e hífen). */
+const C39 = { 0: 'nnnwwnwnn', 1: 'wnnwnnnnw', 2: 'nnwwnnnnw', 3: 'wnwwnnnnn', 4: 'nnnwwnnnw', 5: 'wnnwwnnnn', 6: 'nnwwwnnnn', 7: 'nnnwnnwnw', 8: 'wnnwnnwnn', 9: 'nnwwnnwnn',
+  A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn',
+  K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn',
+  U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '*': 'nwnnwnwnn' };
+function codigo39(txt, alto = 40) {
+  const t = `*${String(txt).toUpperCase().replace(/[^0-9A-Z. -]/g, '')}*`;
+  let x = 0, barras = '';
+  for (const ch of t) {
+    [...C39[ch]].forEach((w, i) => { const l = w === 'w' ? 3 : 1; if (i % 2 === 0) barras += `<rect x="${x}" y="0" width="${l}" height="${alto}"/>`; x += l; });
+    x += 1;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x} ${alto}" width="${x * 1.2}" height="${alto}" role="img" aria-label="${esc(txt)}">${barras}</svg>`;
+}
+/** Pulseira e etiquetas (ADR-539): página para imprimir (Ctrl+P), sem script. */
+function fpImprimirIdentificacao(f, qtd = 6) {
+  const p = f.paciente, al = f.alergias.ativas.map((a) => a.substancia), nasc = fmtDate(p.data_nascimento);
+  const alerta = al.length ? `<div class="al">ALERGIA: ${esc(al.join(', ').toUpperCase())}</div>` : '';
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Identificação · ${esc(p.nome)}</title><style>
+    body{font-family:Arial,sans-serif;margin:12px;color:#000}h1{font-size:14px;margin:0 0 8px}.dica{font-size:12px;color:#444;margin-bottom:12px}
+    .pulseira{width:250mm;height:25mm;border:1px dashed #999;display:flex;align-items:center;gap:6mm;padding:0 6mm;box-sizing:border-box;margin-bottom:10mm}
+    .pulseira .nome{font-size:15px;font-weight:bold}.pulseira small,.et small{font-size:11px;display:block}
+    .al{background:#000;color:#fff;font-weight:bold;font-size:11px;padding:1px 4px;display:inline-block;margin-top:2px}
+    .ets{display:grid;grid-template-columns:repeat(2,90mm);gap:4mm}.et{width:90mm;height:30mm;border:1px dashed #999;padding:2mm 3mm;box-sizing:border-box;overflow:hidden}
+    .et .nome{font-size:12px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}svg{display:block}
+    @media print{.dica,h1{display:none}.pulseira,.et{border-color:transparent}}</style></head><body>
+    <h1>Pulseira e etiquetas de ${esc(p.nome)}</h1><p class="dica">Imprima com Ctrl+P (pulseira: papel de pulseira 25 mm; etiquetas: 90 × 30 mm). Confira nome e data de nascimento com o paciente.</p>
+    <div class="pulseira">${codigo39(p.prontuario ?? '', 50)}<div><div class="nome">${esc(p.nome)}</div><small>Nasc. ${esc(nasc)} · ${esc(p.prontuario ?? '')}${p.sexo ? ` · ${esc(p.sexo)}` : ''}</small>
+      <small>${esc(p.convenio ?? 'Particular')}</small>${alerta}</div></div>
+    <div class="ets">${Array.from({ length: qtd }, () => `<div class="et"><div class="nome">${esc(p.nome)}</div><small>Nasc. ${esc(nasc)} · ${esc(p.prontuario ?? '')}</small>${alerta}${codigo39(p.prontuario ?? '', 26)}</div>`).join('')}</div>
+    </body></html>`;
+  const href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: 'identificacao.html' }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
+}
+const ELEG_TXT = { elegivel: 'Elegível', atencao: 'Elegível com atenção', inelegivel: 'Inelegível' };
+const elegHtml = (e) => `<div class="eleg eleg-${esc(e.resultado)}"><b>${esc(ELEG_TXT[e.resultado])}</b> · ${esc(e.convenio)} · ${esc(fmtDate(e.data))}
+  <ul>${e.motivos.map((m) => `<li class="eleg-${esc(m.nivel)}">${esc(m.texto)}</li>`).join('')}</ul></div>`;
+function fpLigarExtras(f, p) {
+  document.querySelectorAll('.fp-mais [role=menuitem]').forEach((b) => b.addEventListener('click', () => b.closest('details').open = false));
+  if ($('#fpFotoImg')) apiBlob(`/patients/${p.id}/foto`).then((b) => { if ($('#fpFotoImg')) $('#fpFotoImg').src = URL.createObjectURL(b); }).catch(() => {});
+  if ($('#fpFoto')) $('#fpFoto').onclick = run(() => fpTirarFoto(p.id));
+  if ($('#fpIrCerto')) $('#fpIrCerto').onclick = () => abrirFicha(p.unificado_em, fp.volta);
+  document.querySelectorAll('[data-al-x]').forEach((b) => b.onclick = run(async () => {
+    if (!confirm('Retirar este alerta do paciente?')) return;
+    await api('POST', `/patients/${p.id}/alertas/${b.dataset.alX}/retirar`); toast('Alerta retirado'); await fpCarregar();
+  }));
+  if ($('#fpAlerta')) $('#fpAlerta').onclick = run(async () => {
+    const { tipos } = await api('GET', `/patients/${p.id}/alertas`);
+    const r = await ask('Novo alerta do paciente', '<p class="muted small">Aparece na ficha, no Novo agendamento e na grade do médico.</p>',
+      [{ name: 'tipo', label: 'Alerta', options: Object.entries(tipos) }, { name: 'nota', label: 'Observação (obrigatória em "Outro")' }]);
+    if (!r) return;
+    await api('POST', `/patients/${p.id}/alertas`, { tipo: r.tipo, nota: r.nota || undefined }); toast('Alerta gravado'); await fpCarregar();
+  });
+  if ($('#fpEleg')) $('#fpEleg').onclick = run(async () => {
+    const e = await api('GET', `/patients/${p.id}/elegibilidade`);
+    $('#modalBody').innerHTML = `<h2>Elegibilidade do convênio</h2>${elegHtml(e)}<p class="muted small">A conferência fica registrada na linha do tempo do paciente.</p>`;
+    $('#modalOk').hidden = true; $('#modal').onclose = null; $('#modal').showModal();
+  });
+  if ($('#fpPulseira')) $('#fpPulseira').onclick = () => fpImprimirIdentificacao(f);
+  if ($('#fpUnificar')) $('#fpUnificar').onclick = run(async () => {
+    const busca = await ask('Unificar cadastro duplicado', `<p>O cadastro <b>duplicado</b> será unificado em <b>${esc(p.nome)}</b> (${esc(p.prontuario)}). Agendamentos, alertas,
+      anexos e demais registros passam para este; documentos assinados ficam no antigo. O duplicado sai das buscas e não é apagado.</p>`,
+      [{ name: 'q', label: 'Busque o duplicado (CPF ou nome)', required: true }]);
+    if (!busca) return;
+    const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(busca.q)}`);
+    const opc = pacientes.filter((x) => x.id !== p.id);
+    if (!opc.length) throw new Error('Nenhum outro cadastro encontrado com essa busca');
+    const r = await ask('Unificar cadastro duplicado', '<div class="notice warn">A unificação não pode ser desfeita pelo sistema.</div>',
+      [{ name: 'dup', label: 'Cadastro duplicado', options: opc.map((x) => [x.id, `${x.nome} · ${x.prontuario ?? 's/ prontuário'} · CPF ${fmtCpf(x.cpf)} · nasc. ${fmtDate(x.data_nascimento)}`]) },
+       { name: 'motivo', label: 'Motivo', type: 'textarea', rows: 2, required: true }]);
+    if (!r) return;
+    const out = await api('POST', `/patients/${p.id}/unificar`, { duplicado_id: r.dup, motivo: r.motivo });
+    toast(`Unificado: ${out.movidos} registro(s) movido(s)${Object.keys(out.ficaram).length ? `; ${Object.keys(out.ficaram).length} tipo(s) ficaram no antigo` : ''}`);
+    await fpCarregar();
+  });
+  if (fp.aba === 'documentos') run(() => fpAnexos(p))();
+  if (fp.aba === 'linha') run(() => fpLinhaDoTempo(p))();
+  if (fp.aba === 'responsaveis') run(() => fpResponsaveis(p))();
+}
+
 const fpCarregar = run(async () => {
   let id = fp.pacId;
   try { id ||= sessionStorage.getItem('lsFichaPac') ?? ''; fp.volta = fp.volta || sessionStorage.getItem('lsFichaVolta') || 'pacientes'; } catch { /* idem */ }
@@ -1577,6 +1813,111 @@ const fpCarregar = run(async () => {
   $('#fpRoot').innerHTML = '<p class="muted">Carregando a ficha…</p>';
   fp.dados = await api('GET', `/patients/${encodeURIComponent(id)}/ficha`);
   fpDesenhar();
+});
+
+// ------------------------------------------------------------------ pré-cadastro por link (ADR-537)
+const PC_SIT = { pendente: 'Aguardando o paciente', preenchido: 'Preenchido: conferir', conferido: 'Conferido', cancelado: 'Cancelado', expirado: 'Expirado' };
+const PC_ROT = { nome: 'Nome', nome_social: 'Nome social', cpf: 'CPF', data_nascimento: 'Nascimento', sexo: 'Sexo', nome_mae: 'Nome da mãe', telefone: 'WhatsApp',
+  telefone2: 'Outro telefone', email: 'E-mail', cep: 'CEP', logradouro: 'Rua', numero: 'Número', complemento: 'Complemento', bairro: 'Bairro', cidade: 'Cidade', uf: 'UF',
+  contato_emergencia: 'Contato de emergência', parentesco_emergencia: 'Parentesco', telefone_emergencia: 'Telefone de emergência', convenio_informado: 'Convênio informado', carteirinha: 'Carteirinha' };
+const pcCarregar = run(async () => {
+  const { pre_cadastros: l } = await api('GET', '/pre-cadastros');
+  $('#pkLista').innerHTML = l.length ? table([['Paciente', (x) => `<b>${esc(x.nome)}</b>${x.paciente ? `<br><small class="muted">cadastro: ${esc(x.paciente.nome)}</small>` : ''}`],
+    ['Situação', (x) => `<span class="badge b-${x.situacao === 'preenchido' ? 'agendado' : x.situacao === 'conferido' ? 'realizado' : 'cancelado'}">${esc(PC_SIT[x.situacao])}</span>`],
+    ['Criado', (x) => `<small>${esc(new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}<br>${esc(x.criado_por)}</small>`],
+    ['Vence', (x) => `<small>${esc(new Date(x.expira_em).toLocaleDateString('pt-BR'))}</small>`],
+    ['', (x) => (x.situacao === 'preenchido' ? `<button type="button" class="sm primary" data-pc-conf="${esc(x.id)}">Conferir</button> ` : '')
+      + (['pendente', 'preenchido', 'expirado'].includes(x.situacao) ? `<button type="button" class="sm" data-pc-canc="${esc(x.id)}">Cancelar</button>` : '')]], l)
+    : '<p class="muted">Nenhum pré-cadastro nos últimos 30 dias.</p>';
+  document.querySelectorAll('[data-pc-conf]').forEach((b) => b.onclick = run(() => pcConferir(l.find((x) => x.id === b.dataset.pcConf))));
+  document.querySelectorAll('[data-pc-canc]').forEach((b) => b.onclick = run(async () => {
+    if (!confirm('Cancelar este pré-cadastro? O link deixa de valer.')) return;
+    await api('POST', `/pre-cadastros/${b.dataset.pcCanc}/cancelar`); toast('Pré-cadastro cancelado'); await pcCarregar();
+  }));
+});
+$('#pkNovo').onclick = run(async () => {
+  const r = await ask('Novo link de pré-cadastro', '<p class="muted small">O paciente preenche o cadastro pelo link (vale 7 dias); a recepção só confere. Envie pelo WhatsApp.</p>',
+    [{ name: 'nome', label: 'Nome do paciente (como ele será chamado no link)', required: true }]);
+  if (!r) return;
+  const out = await api('POST', '/pre-cadastros', { nome: r.nome });
+  const msg = `Olá, ${r.nome}! Para agilizar seu atendimento, preencha seu cadastro pelo link (vale 7 dias): ${out.link}`;
+  $('#modalBody').innerHTML = `<h2>Link de pré-cadastro</h2><p>Envie ao paciente:</p><pre class="wa">${esc(msg)}</pre>
+    <p class="sa-wa"><button type="button" class="sm" id="pkCopiar">Copiar a mensagem</button></p><p class="muted small">Vence em ${esc(new Date(out.expira_em).toLocaleDateString('pt-BR'))}.</p>`;
+  $('#modalOk').hidden = true; $('#modal').onclose = null; $('#modal').showModal();
+  $('#pkCopiar').onclick = () => navigator.clipboard?.writeText(msg).then(() => toast('Mensagem copiada'));
+  await pcCarregar();
+});
+async function pcConferir(x) {
+  const d = x.dados ?? {};
+  const fields = Object.keys(PC_ROT).filter((k) => !['convenio_informado', 'carteirinha'].includes(k))
+    .map((k) => ({ name: k, label: PC_ROT[k] + (k === 'cpf' ? ' (obrigatório para gravar)' : ''), value: d[k] ?? '', type: k === 'data_nascimento' ? 'date' : 'text' }));
+  const r = await ask(`Conferir o pré-cadastro de ${x.nome}`, `<p class="muted small">Confira com o documento do paciente e corrija o que precisar.${d.convenio_informado || d.carteirinha
+    ? ` Convênio informado: <b>${esc(d.convenio_informado ?? '—')}</b>, carteirinha <b>${esc(d.carteirinha ?? '—')}</b> (escolha o convênio no cadastro).` : ''}</p>`, fields);
+  if (!r) return;
+  // já existe? o aviso de duplicidade (ADR-526) evita um cadastro repetido
+  const qs = new URLSearchParams({ nome: r.nome, ...(r.data_nascimento ? { data_nascimento: r.data_nascimento } : {}), ...(r.telefone ? { telefone: r.telefone } : {}) });
+  const { possiveis } = await api('GET', `/patients/duplicados?${qs}`).catch(() => ({ possiveis: [] }));
+  let alvo;
+  if (possiveis.length) {
+    const e = await ask('Este paciente pode já estar cadastrado', '<p>Grave no cadastro existente ou crie um novo.</p>',
+      [{ name: 'alvo', label: 'Gravar em', options: [['', 'Criar um cadastro novo'], ...possiveis.map((y) => [y.id, `${y.nome} · ${y.prontuario ?? ''} · CPF ${y.cpf ?? '—'} (${y.motivos.join(', ')})`])] }]);
+    if (!e) return;
+    alvo = e.alvo || undefined;
+  }
+  const out = await api('POST', `/pre-cadastros/${x.id}/conferir`, { dados: r, paciente_id: alvo });
+  toast(out.novo ? 'Paciente cadastrado' : 'Cadastro atualizado'); await pcCarregar();
+}
+
+// ------------------------------------------------------------------ cadastros incompletos dos próximos dias (ADR-545)
+const ciCarregar = run(async () => {
+  const r = await api('GET', `/patients-incomplete?dias=${$('#ciDias').value}`);
+  $('#ciResumo').innerHTML = `<div><b>${r.incompletos.length}</b><span>com cadastro incompleto</span></div><div><b>${r.total_agendados}</b><span>pacientes agendados</span></div>`;
+  $('#ciLista').innerHTML = r.incompletos.length ? table([['Paciente', (x) => `<b>${esc(x.nome)}</b><br><small class="muted">${esc(x.prontuario)} · ${esc(fmtPhone(x.telefone))}</small>`],
+    ['Próximo agendamento', (x) => `${esc(new Date(x.proximo).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: state.tz }))}${x.agendamentos > 1 ? ` <small>(+${x.agendamentos - 1})</small>` : ''}`],
+    ['Falta', (x) => x.falta.map((t) => `<span class="aa-pac-incompleto">${esc(t)}</span>`).join(' ')],
+    ['', (x) => `<button type="button" class="sm" data-ci-ficha="${esc(x.id)}">Ficha</button>`]], r.incompletos)
+    : '<p class="muted">Todos os pacientes agendados nesse período estão com o cadastro completo.</p>';
+  document.querySelectorAll('[data-ci-ficha]').forEach((b) => b.onclick = () => abrirFicha(b.dataset.ciFicha, 'cadincompletos'));
+});
+$('#ciDias').onchange = ciCarregar;
+$('#pkAtualizar').onclick = pcCarregar;
+
+// ------------------------------------------------------------------ produtividade da recepção (ADR-544)
+const prCarregar = run(async () => {
+  if (!$('#prDe').value) { const h = today(); $('#prAte').value = h; $('#prDe').value = `${h.slice(0, 8)}01`; }
+  const r = await api('GET', `/reception/productivity?de=${$('#prDe').value}&ate=${$('#prAte').value}`);
+  const t = r.totais ?? {};
+  $('#prResumo').innerHTML = [['agendamentos', 'agendamentos'], ['cadastros', 'cadastros'], ['checkins', 'check-ins'], ['confirmacoes', 'confirmações'], ['cancelamentos', 'cancelamentos']]
+    .map(([k, rot]) => `<div><b>${t[k] ?? 0}</b><span>${rot}</span></div>`).join('');
+  $('#prLista').innerHTML = r.atendentes.length ? table([['Atendente', (x) => `<b>${esc(x.atendente)}</b><br><small class="muted">${x.dias} dia(s) com ação</small>`],
+    ['Agendamentos', (x) => x.agendamentos], ['Remarcações', (x) => x.remarcacoes], ['Confirmações', (x) => x.confirmacoes], ['Check-ins', (x) => x.checkins],
+    ['Cancelamentos', (x) => x.cancelamentos], ['Cadastros', (x) => x.cadastros], ['Atualizações', (x) => x.atualizacoes],
+    ['Check-in × horário', (x) => (x.atraso_checkin_min == null ? '—' : `${x.atraso_checkin_min > 0 ? '+' : ''}${x.atraso_checkin_min} min`)]], r.atendentes)
+    : '<p class="muted">Nenhuma ação da equipe no período.</p>';
+});
+$('#prAtualizar').onclick = prCarregar;
+
+// ------------------------------------------------------------------ atalhos de teclado da recepção (ADR-541)
+// Alt+N novo agendamento, Alt+P pacientes, Alt+F ficha do paciente escolhido, Alt+H histórico dele, Alt+A agenda, Alt+E encaixe,
+// Alt+I pré-cadastro e ? a lista. Fora de campos de texto; não substituem os atalhos do navegador (Ctrl).
+const ATALHOS = [['Alt+N', 'Novo agendamento', () => irTab('novo')], ['Alt+P', 'Pacientes (busca)', () => irTab('pacientes')],
+  ['Alt+F', 'Ficha do paciente escolhido', () => state.patient?.id && abrirFicha(state.patient.id, 'novo')],
+  ['Alt+H', 'Histórico do paciente escolhido', () => state.patient?.id && abrirHistorico(state.patient.id, 'novo')],
+  ['Alt+A', 'Agenda do dia', () => irTab('agenda')], ['Alt+E', 'Encaixe (com médico e dia escolhidos)', () => !$('#encAbrir').disabled && $('#encAbrir').click()],
+  ['Alt+I', 'Pré-cadastro por link', () => irTab('precadastro')], ['Ctrl+K', 'Buscar tela ou paciente', null], ['?', 'Esta lista de atalhos', () => mostrarAtalhos()]];
+const irTab = (t) => document.querySelector(`#tabs button[data-tab="${t}"]`)?.click();
+function mostrarAtalhos() {
+  $('#modalBody').innerHTML = `<h2>Atalhos de teclado</h2><table class="atalhos"><tbody>${ATALHOS.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small">Funcionam fora dos campos de texto.</p>`;
+  $('#modalOk').hidden = true; $('#modal').onclose = null; $('#modal').showModal();
+}
+document.addEventListener('keydown', (ev) => {
+  if (!state.me || ev.ctrlKey || ev.metaKey || $('#modal').open) return;
+  const alvo = ev.target, emCampo = alvo instanceof HTMLElement && (alvo.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName));
+  if (ev.key === '?' && !emCampo && !ev.altKey) { ev.preventDefault(); mostrarAtalhos(); return; }
+  if (!ev.altKey || ev.shiftKey) return;
+  const a = ATALHOS.find(([k]) => k === `Alt+${ev.code.replace('Key', '')}`);
+  if (a?.[2]) { ev.preventDefault(); a[2](); }
 });
 
 // ------------------------------------------------------------------ histórico de agendamento do paciente (ADR-223)

@@ -26,7 +26,9 @@ export function buildApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '256kb' }));
+  // anexos digitalizados (ADR-536) e a foto (ADR-535) chegam em base64 (até 2 MB e 300 KB); o resto da API segue com 256 KB
+  const jsonPadrao = express.json({ limit: '256kb' }), jsonAnexo = express.json({ limit: '3mb' });
+  app.use((req, res, next) => (req.method === 'POST' && /^\/api\/v1\/patients\/[0-9a-f-]{36}\/(anexos|foto)$/.test(req.path) ? jsonAnexo : jsonPadrao)(req, res, next));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
@@ -34,7 +36,7 @@ export function buildApp() {
     res.setHeader('Content-Security-Policy', CSP);
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     if (config.isProd) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();

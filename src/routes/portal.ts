@@ -31,6 +31,7 @@ import * as dt from '../services/distress.js';
 import * as sob from '../services/sobrevivencia.js';
 import * as rlg from '../services/retornoLigacao.js';
 import { corpoDocumento, corpoFechado } from './assinar.js';
+import * as pex2 from '../services/pacienteExtra.js';
 
 export const portalRouter = express.Router();
 portalRouter.use(express.urlencoded({ extended: false, limit: '32kb' }));   // o questionário pré-consulta tem textos livres
@@ -238,7 +239,7 @@ function pagina(res: Response, status: number, titulo: string, corpo: string) {
 h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1.1rem;margin:28px 0 8px}.muted{color:#5f6b76;font-size:.92rem}
 .card{background:#fff;border:1px solid #e3e8ec;border-radius:12px;padding:14px 16px;margin:10px 0}.card b{font-weight:600}
 .aviso{background:#fff7e6;border-color:#f3d19c}.ok{background:#ecfdf3;border-color:#a6e3bf}.erro{background:#fdecec;border-color:#f3b2b2}
-label{display:block;margin:10px 0 4px;font-weight:600}input[type=text],input[type=date],select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #c9d2d9;border-radius:8px;font-size:1rem;font-family:inherit}
+label{display:block;margin:10px 0 4px;font-weight:600}input[type=text],input[type=email],input[type=date],select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #c9d2d9;border-radius:8px;font-size:1rem;font-family:inherit}
 button{background:#0f766e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:.98rem;cursor:pointer;margin-top:8px}
 button.sec{background:#fff;color:#0f766e;border:1px solid #0f766e}button.perigo{background:#fff;color:#b42318;border:1px solid #b42318}
 .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.linha form{margin:0}details{margin-top:6px}summary{cursor:pointer;color:#0f766e}
@@ -285,6 +286,65 @@ ${erro ? `<div class="card erro">${esc(erro)}</div>` : ''}
 <button type="submit">Entrar</button></form></div>
 <p class="muted">O link é pessoal. Não repasse. A sessão fecha sozinha depois de ${portal.SESSAO_MIN} minutos sem uso.</p>`);
 }
+
+// ---------------------------------------------------------------- pré-cadastro por link (ADR-537)
+// Sem login: o token do link é o segredo (o banco guarda só o hash). O paciente preenche uma vez; a recepção confere.
+const csrfPre = (token: string) => createHash('sha256').update(`${token}:pre-csrf`).digest('hex').slice(0, 32);
+const RACAS_PRE: [string, string][] = [['', '—'], ['F', 'Feminino'], ['M', 'Masculino']];
+function telaPreCadastro(res: Response, status: number, token: string, r: { name_hint: string; hospital: string }, v: Record<string, string> = {}, erro?: string) {
+  const campo = (n: string, rot: string, extra = '', tipo = 'text') => `<label for="pc-${n}">${esc(rot)}</label><input type="${tipo}" id="pc-${n}" name="${n}" value="${esc(v[n] ?? '')}" ${extra}>`;
+  pagina(res, status, 'Pré-cadastro', `<h1>Pré-cadastro · ${esc(r.hospital)}</h1>
+<p class="muted">Olá, ${esc(r.name_hint)}. Preencha seus dados antes da consulta: na recepção, só conferimos. Os campos com * são obrigatórios.</p>
+${erro ? `<div class="card erro">${esc(erro)}</div>` : ''}
+<form method="post" action="/portal/cadastro/${esc(token)}" class="card"><input type="hidden" name="csrf" value="${csrfPre(token)}">
+<h2>Identificação</h2>
+${campo('nome', 'Nome completo *', 'required maxlength="120" autocomplete="name"')}${campo('nome_social', 'Nome social', 'maxlength="120"')}
+${campo('cpf', 'CPF', 'inputmode="numeric" maxlength="14"')}${campo('data_nascimento', 'Data de nascimento *', 'required', 'date')}
+<label for="pc-sexo">Sexo</label><select id="pc-sexo" name="sexo">${RACAS_PRE.map(([k, t]) => `<option value="${k}"${v.sexo === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+${campo('nome_mae', 'Nome da mãe', 'maxlength="120"')}
+<h2>Contato</h2>
+${campo('telefone', 'WhatsApp *', 'required inputmode="tel" maxlength="20" autocomplete="tel"')}${campo('telefone2', 'Outro telefone', 'inputmode="tel" maxlength="20"')}
+${campo('email', 'E-mail', 'maxlength="120" autocomplete="email"', 'email')}
+<h2>Endereço</h2>
+${campo('cep', 'CEP', 'inputmode="numeric" maxlength="9" autocomplete="postal-code"')}${campo('logradouro', 'Rua', 'maxlength="150"')}
+${campo('numero', 'Número', 'maxlength="15"')}${campo('complemento', 'Complemento', 'maxlength="80"')}${campo('bairro', 'Bairro', 'maxlength="80"')}
+${campo('cidade', 'Cidade', 'maxlength="80"')}${campo('uf', 'UF', 'maxlength="2"')}
+<h2>Contato de emergência</h2>
+${campo('contato_emergencia', 'Nome', 'maxlength="120"')}${campo('parentesco_emergencia', 'Parentesco', 'maxlength="40"')}${campo('telefone_emergencia', 'Telefone', 'inputmode="tel" maxlength="20"')}
+<h2>Convênio</h2>
+${campo('convenio_informado', 'Convênio e plano (se tiver)', 'maxlength="80"')}${campo('carteirinha', 'Número da carteirinha', 'maxlength="40"')}
+<p class="muted">Seus dados são usados só para o seu atendimento (LGPD). Leve um documento com foto no dia.</p>
+<button type="submit">Enviar pré-cadastro</button></form>`);
+}
+async function preDoToken(token: string) {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
+  const { rows: [r] } = await pool.query(`SELECT * FROM preregistration_lookup($1)`, [pex2.hashToken(token)]);
+  return r ?? null;
+}
+portalRouter.get('/cadastro/:token', async (req, res) => {
+  try {
+    const token = String(req.params.token), r = await preDoToken(token);
+    if (!r) return invalido(res);
+    if (r.status !== 'pendente') return simples(res, 410, 'Pré-cadastro enviado', 'Este pré-cadastro já foi enviado. Se precisar corrigir algo, avise a recepção.');
+    if (r.expired) return simples(res, 410, 'Link vencido', 'O link de pré-cadastro venceu (vale 7 dias). Peça um novo à recepção ou pelo WhatsApp do hospital.');
+    telaPreCadastro(res, 200, token, r);
+  } catch (e) { falha(res, e); }
+});
+portalRouter.post('/cadastro/:token', async (req, res) => {
+  try {
+    const token = String(req.params.token), r = await preDoToken(token);
+    if (!r) return invalido(res);
+    if (r.status !== 'pendente' || r.expired) return simples(res, 410, 'Link indisponível', 'Este pré-cadastro já foi enviado ou o link venceu.');
+    const corpo = (req.body ?? {}) as Record<string, string>;
+    if (corpo.csrf !== csrfPre(token)) return simples(res, 403, 'Envio recusado', 'Abra o link de novo e envie o formulário.');
+    const v = Object.fromEntries(Object.entries(corpo).filter(([k]) => k !== 'csrf').map(([k, x]) => [k, String(x ?? '').trim()]));
+    const b = pex2.preDadosSchema.safeParse(Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')));
+    if (!b.success) return telaPreCadastro(res, 422, token, r, v, 'Confira o nome, a data de nascimento e o WhatsApp.');
+    const ok = (await pool.query(`SELECT preregistration_fill($1, $2::jsonb) AS ok`, [pex2.hashToken(token), JSON.stringify(b.data)])).rows[0]?.ok;
+    if (!ok) return simples(res, 410, 'Link indisponível', 'Este pré-cadastro já foi enviado ou o link venceu.');
+    pagina(res, 200, 'Pré-cadastro enviado', `<h1>Pré-cadastro enviado</h1><div class="card ok">Obrigado, ${esc(b.data.nome)}. Recebemos seus dados: na recepção, só vamos conferir. Leve um documento com foto.</div>`);
+  } catch (e) { falha(res, e); }
+});
 
 portalRouter.get('/l/:token', async (req, res) => {
   try {

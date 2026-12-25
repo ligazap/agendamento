@@ -9,6 +9,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { getPatient } from './patientAdmin.js';
 import { avaliar } from './bloqueioDebito.js';
+import { alertas as alertasDo, idsUnificados } from './pacienteExtra.js';
 
 export const FALTA_MUITO = { faltas: 3, taxa: 0.3 };
 
@@ -35,6 +36,7 @@ export async function indicadores(db: Db, ctx: Ctx, patientId: string) {
 
 export async function ficha(db: Db, ctx: Ctx, patientId: string) {
   const paciente = await getPatient(db, patientId);
+  const ids = await idsUnificados(db, patientId);   // documentos assinados de cadastros unificados ficam neles (ADR-534)
   const [{ rows: alergias }, { rows: [sem] }, { rows: proximos }, { rows: documentos }, fin, ind] = await Promise.all([
     db.query(`SELECT substance AS substancia, category AS categoria, reaction AS reacao, severity AS gravidade
                 FROM patient_allergies WHERE patient_id = $1 AND status = 'ativa' ORDER BY (severity IN ('grave','anafilaxia')) DESC, substance`, [patientId]),
@@ -47,14 +49,19 @@ export async function ficha(db: Db, ctx: Ctx, patientId: string) {
                ORDER BY a.start_at LIMIT 5`, [patientId, ctx.timezone]),
     db.query(`SELECT * FROM (
                 SELECT CASE kind WHEN 'atestado' THEN 'Atestado' ELSE 'Declaração de comparecimento' END AS tipo, code AS codigo, issued_at AS emitido_em
-                  FROM medical_documents WHERE patient_id = $1
-                UNION ALL SELECT 'Receita', code, issued_at FROM outpatient_prescriptions WHERE patient_id = $1
-                UNION ALL SELECT 'Encaminhamento', code, issued_at FROM referrals WHERE patient_id = $1
-                UNION ALL SELECT 'Pedido de exames', code, issued_at FROM exam_requests WHERE patient_id = $1) d
-               ORDER BY emitido_em DESC LIMIT 30`, [patientId]),
+                  FROM medical_documents WHERE patient_id = ANY($1::uuid[])
+                UNION ALL SELECT 'Receita', code, issued_at FROM outpatient_prescriptions WHERE patient_id = ANY($1::uuid[])
+                UNION ALL SELECT 'Encaminhamento', code, issued_at FROM referrals WHERE patient_id = ANY($1::uuid[])
+                UNION ALL SELECT 'Pedido de exames', code, issued_at FROM exam_requests WHERE patient_id = ANY($1::uuid[])) d
+               ORDER BY emitido_em DESC LIMIT 30`, [ids]),
     avaliar(db, ctx, patientId),
     indicadores(db, ctx, patientId),
   ]);
+  const [al, { rows: [ex] }, { rows: unif }] = await Promise.all([alertasDo(db, patientId),
+    db.query(`SELECT EXISTS (SELECT 1 FROM patient_photos WHERE patient_id = $1 AND removed_at IS NULL) AS foto,
+      (SELECT count(*)::int FROM patient_attachments WHERE patient_id = ANY($2::uuid[]) AND removed_at IS NULL) AS anexos`, [patientId, ids]),
+    db.query(`SELECT m.source_id AS id, p.medical_record AS prontuario, m.merged_at AS em, m.merged_by AS por, m.kept AS ficou
+      FROM patient_merges m JOIN patients p ON p.id = m.source_id WHERE m.target_id = $1 ORDER BY m.merged_at`, [patientId])]);
   return {
     paciente,
     alergias: { ativas: alergias, nega_alergias: sem?.nega === true && !alergias.length, verificado: sem?.nega !== null && sem?.nega !== undefined || alergias.length > 0 },
@@ -62,5 +69,9 @@ export async function ficha(db: Db, ctx: Ctx, patientId: string) {
     documentos,
     financeiro: { pendencia: fin.pendencia, bloqueio: fin.bloqueio },
     indicadores: ind,
+    alertas_paciente: al,
+    tem_foto: ex.foto as boolean,
+    anexos: ex.anexos as number,
+    unificados: unif.map((u: any) => ({ id: u.id as string, prontuario: u.prontuario as string, em: u.em as Date, por: u.por as string, ficou: Object.keys(u.ficou ?? {}) })),
   };
 }
