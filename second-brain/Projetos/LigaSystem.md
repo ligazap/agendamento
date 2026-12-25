@@ -703,6 +703,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] Resumo antes de confirmar e WhatsApp na hora (ADR-530)
 - [x] Histórico com filtros, linha do tempo e impressão (ADR-531)
 - [x] Indicadores do paciente e aviso de quem falta muito (ADR-532)
+- [x] ADR-522 a 532 mesclados e no ar, migration 244 aplicada (25/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
