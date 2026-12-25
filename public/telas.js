@@ -17,9 +17,10 @@ const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Telas da navegação que não ganham o cabeçalho padrão (têm o seu próprio). */
 const ALIAS = { agenda: 'novo' };
-const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag']);
+const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag', 'fichapac']);
 /** Rotas antigas que levam ao Início (ADR-501): a tela "Liga System" e o Meu dia agora são uma tela só. */
-const PARA_O_INICIO = { 'meu-dia': 'meu-dia', meudia: 'meu-dia', 'liga-system': '', ligasystem: '', hub: '', home: '' };
+const PARA_O_INICIO = { 'liga-system': '', ligasystem: '', hub: '', home: '' };
+const ROTA_TAB = { 'meu-dia': 'meudia' };   // o Meu dia tem página própria (ADR-523)
 
 /** Caminho da tela: Liga System › Seção › Módulo (link para a página dele) › tela-mãe › tela. */
 function trilha(tab) {
@@ -30,18 +31,6 @@ function trilha(tab) {
   if (e.mae) partes.push(`<li>${esc(e.mae.nome)}</li>`);
   partes.push(`<li aria-current="page">${esc(e.principal ? e.nome : rotulo(tab))}</li>`);
   return `<nav class="tela-trilha" aria-label="Você está em"><ol>${partes.join('')}</ol></nav>`;
-}
-
-/** Relacionados: as RELACOES de navegacao.js, a tela-mãe, as irmãs e (na principal) as filhas; só as liberadas. */
-function relacionados(tab) {
-  const e = canonica(tab);
-  const tabs = [];
-  const mesma = (t) => t === tab || (ALIAS[t] ?? t) === (ALIAS[tab] ?? tab);   // a Agenda é o Novo agendamento (ADR-514)
-  const add = (t) => { if (t && !mesma(t) && !tabs.includes(t) && tabVisivel(t)) tabs.push(t); };
-  RELACOES.filter((g) => g.includes(tab)).flat().forEach(add);
-  if (e?.mae) { add(e.mae.tab); e.mae.filhas.forEach(add); }
-  else if (e?.tela) e.tela.filhas.forEach(add);
-  return tabs.slice(0, 8);
 }
 
 // ------------------------------------------------------------------ tema claro/escuro
@@ -92,20 +81,48 @@ function cabecalho(sec, botao) {
   sec.classList.add('tela-padrao');
 }
 
-/** Bloco "Relacionados" logo abaixo do cabeçalho (refeito a cada visita: depende do papel e do plano). */
+/** Painel de atalhos à direita (ADR-524), no lugar da linha de "Relacionados": as telas da mesma área e as que costumam ser usadas
+ *  junto, com o ícone do módulo e as pendências do dia (do Meu dia). Recolhe numa faixa estreita; abaixo de 1100 px vai para o topo. */
+const LS_ATALHOS = 'lsAtalhosRecolhidos';
+let pendPorTab = new Map();
+function gruposAtalhos(tab) {
+  const e = canonica(tab);
+  const mesma = (t) => t === tab || (ALIAS[t] ?? t) === (ALIAS[tab] ?? tab);
+  const vistos = new Set();
+  const lista = (ts) => ts.filter((t) => t && !mesma(t) && !vistos.has(t) && tabVisivel(t) && vistos.add(t));
+  const area = lista(e?.mae ? [e.mae.tab, ...e.mae.filhas] : (e?.tela?.filhas ?? []));
+  const junto = lista(RELACOES.filter((g) => g.includes(tab)).flat());
+  return [{ tit: e?.mae?.nome ?? e?.tela?.nome ?? 'Nesta área', itens: area.slice(0, 12) }, { tit: 'Usadas junto', itens: junto.slice(0, 8) }]
+    .filter((g) => g.itens.length);
+}
 function blocoRelacionados(sec, tab) {
   sec.querySelector(':scope > .tela-rel')?.remove();
-  const rel = relacionados(tab);
+  sec.classList.remove('com-atalhos');
+  const grupos = gruposAtalhos(tab);
   const cfg = (tab === 'agenda' || tab === 'novo') && papel() === 'admin';   // a Agenda abre na tela do Novo agendamento (ADR-513)
-  if (!rel.length && !cfg) return;
+  if (!grupos.length && !cfg) return;
   const nome = (t) => { const c = canonica(t); return c?.principal ? c.nome : rotulo(t); };
-  const div = document.createElement('nav');
-  div.className = 'tela-rel';
-  div.setAttribute('aria-label', 'Telas relacionadas');
-  div.innerHTML = `<span class="tela-rel-tit">Relacionados</span>${rel.map((t) => `<button type="button" class="tela-rel-item" data-rel="${esc(t)}">${esc(nome(t))}</button>`).join('')}
-    ${cfg ? `<a class="tela-rel-item tela-rel-cfg" href="#/modulo/cfg_agenda">${icone('ajustes')}Configurar agenda</a>` : ''}`;
+  const ico = (t) => icone(canonica(t)?.modulo?.icone ?? 'seta');
+  const item = (t) => { const n = pendPorTab.get(t);
+    return `<li><button type="button" class="tela-rel-item" data-rel="${esc(t)}" title="${esc(nome(t))}">${ico(t)}<span class="ta-nome">${esc(nome(t))}</span>${
+      n ? `<span class="ta-cont tom-${esc(n.tom)}" aria-label="${n.total} pendente(s)">${n.total > 99 ? '99+' : n.total}</span>` : ''}</button></li>`; };
+  let recolhido = false; try { recolhido = localStorage.getItem(LS_ATALHOS) === '1'; } catch { /* sem localStorage */ }
+  const div = document.createElement('aside');
+  div.className = `tela-rel tela-atalhos${recolhido ? ' recolhido' : ''}`;
+  div.setAttribute('aria-label', 'Atalhos: telas relacionadas');
+  div.innerHTML = `<div class="ta-cab"><span class="tela-rel-tit">Atalhos</span>
+      <button type="button" class="ta-recolher" aria-expanded="${!recolhido}" title="${recolhido ? 'Mostrar os atalhos' : 'Recolher os atalhos'}">${recolhido ? '‹' : '›'}<span class="sr-only">${recolhido ? 'Mostrar os atalhos' : 'Recolher os atalhos'}</span></button></div>
+    <div class="ta-corpo">${grupos.map((g) => `<div class="ta-grupo"><span class="ta-gtit">${esc(g.tit)}</span><ul>${g.itens.map(item).join('')}</ul></div>`).join('')}
+    ${cfg ? `<a class="tela-rel-item tela-rel-cfg" href="#/modulo/cfg_agenda">${icone('ajustes')}<span class="ta-nome">Configurar agenda</span></a>` : ''}</div>`;
   div.querySelectorAll('[data-rel]').forEach((b) => b.addEventListener('click', () => abrirGaveta(b.dataset.rel, nome(b.dataset.rel), b)));
+  div.querySelector('.ta-recolher').addEventListener('click', () => {
+    const r = !div.classList.contains('recolhido');
+    try { localStorage.setItem(LS_ATALHOS, r ? '1' : '0'); } catch { /* idem */ }
+    blocoRelacionados(sec, tab);
+    sec.querySelector('.ta-recolher')?.focus();
+  });
   sec.querySelector(':scope > .tela-cab')?.after(div);
+  sec.classList.add('com-atalhos');
 }
 
 // ------------------------------------------------------------------ painel lateral (ADR-514)
@@ -188,6 +205,19 @@ function meuDia(d, alvo, irPara) {
     <div class="md-cartoes">${d.indicadores.map((i) => `<button type="button" class="md-cartao tom-${esc(i.tom)}" data-ir="${esc(i.aba)}">
       <span class="md-ico">${icone(i.icone)}</span><span class="md-txt"><span class="md-tit">${esc(i.titulo)}</span>
       <b class="md-num">${Number(i.total)}</b><span class="md-desc">${esc(i.descricao)}</span></span></button>`).join('')}</div>${tabVisivel('agenda') ? semana(d.semana) : ''}`;
+  alvo.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irPara({ tab: b.dataset.ir })));
+}
+
+// Faixa do Início (ADR-523): saudação e só os indicadores que pedem atenção, cada um leva à sua tela; o resto fica no Meu dia
+function faixaInicio(d, alvo, irPara) {
+  if (!alvo || !d) return;
+  const pend = (d.indicadores ?? []).filter((i) => tabVisivel(i.aba) && i.tom !== 'ok' && Number(i.total) > 0)
+    .sort((a, b) => (a.tom === 'alerta' ? -1 : 0) - (b.tom === 'alerta' ? -1 : 0));
+  alvo.hidden = false;
+  alvo.innerHTML = `<div class="if-txt"><span class="md-data">${esc(d.data)}</span><h1>${esc(d.saudacao)}, ${esc(String(d.nome).split(' (')[0])}</h1></div>
+    <div class="if-alertas" role="list" aria-label="Pontos do dia">${pend.length ? pend.map((i) => `<button type="button" role="listitem" class="if-chip tom-${esc(i.tom)}" data-ir="${esc(i.aba)}" title="${esc(i.descricao)}">
+      ${icone(i.icone)}<b>${Number(i.total)}</b>${esc(i.titulo)}</button>`).join('') : `<span class="md-sinal ok" role="listitem">${icone('pulso')}Tudo em dia</span>`}</div>
+    <a class="if-meudia" href="#/meu-dia">Meu dia <span aria-hidden="true">›</span></a>`;
   alvo.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => irPara({ tab: b.dataset.ir })));
 }
 
@@ -281,8 +311,10 @@ export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
   const atualizar = async () => {
     try { ultimo = await api('GET', '/meu-dia'); } catch { return; }
     contadores(nav, ultimo);
+    pendPorTab = new Map((ultimo?.indicadores ?? []).filter((i) => i.tom !== 'ok' && Number(i.total) > 0).map((i) => [i.aba, { total: Number(i.total), tom: i.tom }]));
     document.dispatchEvent(new CustomEvent('ls:meudia', { detail: ultimo }));   // notificações e modo painel (ADR-361, ADR-362)
-    if (ativo() === 'inicio') meuDia(ultimo, document.getElementById('meuDia'), irPara);
+    if (ativo() === 'inicio') faixaInicio(ultimo, document.getElementById('inicioFaixa'), irPara);
+    if (ativo() === 'meudia') meuDia(ultimo, document.getElementById('meuDia'), irPara);
   };
   setInterval(() => { if (document.visibilityState === 'visible' && !document.body.classList.contains('protegida')) atualizar(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar(); });
@@ -292,6 +324,7 @@ export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
   let ancora = '';
   const rolar = (id) => { const el = id && document.getElementById(id); if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
   const irAoInicio = (alvo, doHistorico) => {
+    if (alvo === 'meu-dia') return abrirInterna('meudia', doHistorico);   // endereço antigo #/inicio#meu-dia (ADR-523)
     ancora = alvo;
     const b = botao('inicio');
     if (b?.classList.contains('active')) { ativa(true); return true; }
@@ -300,12 +333,12 @@ export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
   const ativa = (doHistorico = false) => {
     const tab = ativo();
     if (!tab) return;
-    if (tab === 'meudia') { irAoInicio('meu-dia', true); return; }   // rota antiga: o Meu dia agora fica no Início
     // endereço por tela (ADR-359): #/agenda abre a agenda; voltar e avançar do navegador funcionam
-    const rota = rotaDe(tab) + (tab === 'inicio' && ancora ? `#${ancora}` : '');
+    const rota = (tab === 'meudia' ? 'meu-dia' : rotaDe(tab)) + (tab === 'inicio' && ancora ? `#${ancora}` : '');
     if (!doHistorico && location.hash !== `#/${rota}`) history.pushState({ tab }, '', `#/${rota}`);
     else if (doHistorico && tab === 'inicio' && location.hash !== `#/${rota}`) history.replaceState({ tab }, '', `#/${rota}`);
-    if (tab === 'inicio') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); rolar(ancora); const a = ancora; setTimeout(() => { if (ancora === a) ancora = ''; }, 400); }   // a âncora vale para esta abertura
+    if (tab === 'meudia') { if (ultimo) meuDia(ultimo, document.getElementById('meuDia'), irPara); atualizar(); }
+    else if (tab === 'inicio') { if (ultimo) faixaInicio(ultimo, document.getElementById('inicioFaixa'), irPara); atualizar(); rolar(ancora); const a = ancora; setTimeout(() => { if (ancora === a) ancora = ''; }, 400); }   // a âncora vale para esta abertura
     else if (tab === 'licencas') { const sec = document.getElementById('tab-licencas'); cabecalho(sec, botao(tab)); telaLicencas(document.getElementById('lcRoot')); }
     else if (!SEM_CABECALHO.has(tab)) {
       const sec = document.getElementById(`tab-${tab}`);
@@ -341,7 +374,7 @@ export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
     }
     const [rota, alvo = ''] = h.split('#');
     if (rota in PARA_O_INICIO || rota === 'inicio') return irAoInicio(rota === 'inicio' ? alvo : PARA_O_INICIO[rota], true);
-    const tab = rota;
+    const tab = ROTA_TAB[rota] ?? rota;
     const b = botao(tab);
     if (!b) return false;
     if (b.dataset.semPlano) { bloqueada = { tab }; naoContratado(document.getElementById('ncRoot'), bloqueada); return abrirInterna('naocontratado', true); }

@@ -396,8 +396,10 @@ import {
   negarApac, negarSchema, obterApac, solicitarApac, solicitarSchema,
 } from '../services/apac.js';
 import {
-  createPatient, getPatient, patientCreateSchema, patientUpdateSchema, searchPatients, updatePatient,
+  createPatient, getPatient, patientCreateSchema, patientUpdateSchema, searchPatients, updatePatient, duplicadosSchema, possiveisDuplicados,
 } from '../services/patientAdmin.js';
+import { buscarCep } from '../services/cep.js';
+import * as fichaPac from '../services/fichaPaciente.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -649,9 +651,17 @@ api.get('/appointments', allow(...STAFF), h(async (req, res) => {
 }));
 
 // Pacientes (recepção): busca, cadastro e edição
+// endereço pelo CEP para o cadastro (ADR-525): o servidor consulta o ViaCEP; a página não fala com sites de fora
+api.get('/cep/:cep', allow(...STAFF), h(async (req, res) => { res.json(await buscarCep(String(req.params.cep))); }));
 api.get('/patients', allow(...STAFF), h(async (req, res) => {
   const q = z.object({ busca: z.string().trim().min(2, 'digite ao menos 2 caracteres') }).parse(req.query);
   res.json({ pacientes: await tx(req, (db) => searchPatients(db, q.busca)) });
+}));
+
+// possível cadastro duplicado, antes de salvar (ADR-526): aviso, não bloqueio
+api.get('/patients/duplicados', allow(...STAFF), h(async (req, res) => {
+  const q = duplicadosSchema.parse(req.query);
+  res.json({ possiveis: await tx(req, (db) => possiveisDuplicados(db, q)) });
 }));
 
 api.get('/patients/:id', allow(...STAFF), h(async (req, res) => {
@@ -659,11 +669,21 @@ api.get('/patients/:id', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, (db) => getPatient(db, id)));
 }));
 
+// ficha do paciente (ADR-528) e indicadores de comparecimento (ADR-532)
+api.get('/patients/:id/ficha', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => fichaPac.ficha(db, req.ctx, id)));
+}));
+api.get('/patients/:id/indicadores', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => fichaPac.indicadores(db, req.ctx, id)));
+}));
+
 // histórico de agendamentos do paciente (ADR-223)
 api.get('/patients/:id/appointments', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   const q = hpc.historicoSchema.parse(req.query);
-  res.json(await tx(req, (db) => hpc.historico(db, id, q)));
+  res.json(await tx(req, (db) => hpc.historico(db, id, q, req.ctx)));
 }));
 
 api.post('/patients', allow('recepcao'), h(async (req, res) => {

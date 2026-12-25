@@ -65,6 +65,7 @@
         <button data-tab="modulo">Módulo</button>
         <button data-tab="naocontratado">Módulo não contratado</button>
         <button data-tab="historicoag">Histórico de agendamento</button>
+        <button data-tab="fichapac">Ficha do paciente</button>
         <button data-tab="licencas" data-role="admin">Licenças</button>
         <button data-tab="agenda">Agenda</button>
         <button data-tab="pacientes">Pacientes</button>
@@ -398,15 +399,18 @@
     </header>
 
     <main>
-      <!-- INÍCIO (ADR-501): Meu dia em cima e a roda de módulos embaixo (public/telas.js, public/hub.js e public/navegacao.js) -->
+      <!-- INÍCIO (ADR-523): a roda de módulos é a página inicial; em cima, só a saudação e os alertas do dia, que levam ao Meu dia
+           (public/telas.js, public/hub.js e public/navegacao.js) -->
       <section id="tab-inicio" class="tab inicio">
-        <div class="inicio-topo"><button type="button" class="inicio-ir-mod" data-rolar="modulos">Ir para módulos <span aria-hidden="true">↓</span></button></div>
-        <section id="meu-dia" class="inicio-bloco" aria-label="Meu dia"><div id="meuDia" class="meudia" hidden></div>
-          <p id="mdVazio" class="muted md-vazio" hidden>Nenhum indicador para o seu perfil nos módulos contratados.</p></section>
+        <div id="inicioFaixa" class="inicio-faixa" hidden></div>
         <section id="modulos" class="inicio-bloco inicio-modulos" aria-labelledby="modulosTit"><h2 id="modulosTit" class="inicio-tit">Módulos</h2><div id="hubRoot"></div></section>
       </section>
-      <!-- Meu dia: a rota antiga (#/meu-dia) leva ao Início (ADR-501). Página de cada módulo (#/modulo/<id>) e módulo fora do plano (ADR-480) -->
-      <section id="tab-meudia" class="tab" hidden></section>
+      <!-- MEU DIA (ADR-523): página própria (#/meu-dia) com os indicadores e a carga da semana -->
+      <section id="tab-meudia" class="tab" hidden>
+        <section id="meu-dia" class="inicio-bloco" aria-label="Meu dia"><div id="meuDia" class="meudia" hidden></div>
+          <p id="mdVazio" class="muted md-vazio" hidden>Nenhum indicador para o seu perfil nos módulos contratados.</p></section>
+      </section>
+      <!-- Página de cada módulo (#/modulo/<id>) e módulo fora do plano (ADR-480) -->
       <section id="tab-modulo" class="tab" hidden><div id="moduloRoot" class="modulo-pagina"></div></section>
       <section id="tab-naocontratado" class="tab" hidden><div id="ncRoot"></div></section>
       <section id="tab-licencas" class="tab" hidden>
@@ -416,6 +420,11 @@
       </section>
 
       <!-- AGENDA -->
+
+      <!-- FICHA DO PACIENTE (ADR-528): cabeçalho com alergias e pendências e as abas Dados, Agendamentos, Documentos e Financeiro -->
+      <section id="tab-fichapac" class="tab aa" hidden>
+        <div id="fpRoot"></div>
+      </section>
 
       <!-- HISTÓRICO DE AGENDAMENTO DO PACIENTE (ADR-223, página própria no site: ADR-513) -->
       <section id="tab-historicoag" class="tab aa" hidden>

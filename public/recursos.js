@@ -217,6 +217,14 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zc', data: 'dezembro de 2026', titulo: 'Início, atalhos e paciente', itens: [
+    'O Início abre nos módulos, com os alertas do dia numa faixa; o Meu dia ganhou tela própria.',
+    'Cada tela tem um painel de Atalhos à direita, recolhível, com as telas da área e as pendências.',
+    'Cadastro completo do paciente (nome da mãe, raça/cor, endereço pelo CEP, contato de emergência), com aviso de cadastro duplicado.',
+    'Nova Ficha do paciente: alergias e pendências em destaque, e abas Dados, Agendamentos, Documentos e Financeiro.',
+    'No Novo agendamento: cadastro rápido, próximos horários livres, resumo antes de confirmar e a mensagem pronta para o WhatsApp.',
+    'Histórico com período, linha do tempo e impressão; aviso de paciente que falta muito.',
+  ] },
   { versao: '2026-12-zb', data: 'dezembro de 2026', titulo: 'Celular, diálogos e teclado', itens: [
     'No celular, os títulos dos blocos recolhíveis, os links de navegação e o indicador de painel ficaram com área de toque de pelo menos 24 px.',
     'Os diálogos (agendar, confirmar, novo cadastro…) agora são anunciados pelo título no leitor de tela.',

@@ -518,6 +518,17 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Busca única "Buscar tela ou paciente" (Ctrl K); vazia, mostra as últimas 5 telas e os favoritos.
   - Rodapé numa linha com menu do usuário para cima (conta, novidades, preferências, tema, senha e sair).
 - **Celular, diálogos e teclado (ADR-521):** as ~330 telas no celular (sem rolagem lateral, toque de 24 px), o primeiro diálogo de cada tela pelo teclado e o tempo de abertura, no CI.
+- **CI mais rápido (ADR-522):** o teste de tela em 4 jobs paralelos e execuções antigas do PR canceladas.
+- **Início com os módulos (ADR-523):** a roda de módulos é a página inicial, com os alertas do dia numa faixa; o Meu dia virou tela própria.
+- **Painel de atalhos (ADR-524):** coluna recolhível à direita com as telas da área e as usadas junto, com ícone e pendências.
+- **Cadastro completo do paciente (ADR-525):** nome da mãe, sexo, raça/cor, endereço com busca pelo CEP, segundo telefone e contato de emergência; o sistema aponta o que falta.
+- **Aviso de duplicidade (ADR-526):** nome parecido com o mesmo nascimento, ou o mesmo telefone, antes de cadastrar.
+- **Cadastro rápido no Novo agendamento (ADR-527):** cadastra sem sair da tela, e o paciente já fica escolhido.
+- **Ficha do paciente (ADR-528):** cabeçalho fixo com alergias e pendências, e abas Dados, Agendamentos, Documentos e Financeiro.
+- **Próximos horários livres (ADR-529):** os 5 primeiros horários da busca, para agendar em um clique.
+- **Resumo antes de confirmar (ADR-530):** paciente, quando, quem, onde, pagamento e preparo; depois, a mensagem pronta para o WhatsApp.
+- **Histórico com filtros (ADR-531):** período, linha do tempo e impressão em PDF.
+- **Indicadores do paciente (ADR-532):** realizados, faltas, taxa de faltas, último e próximo atendimento; aviso de quem falta muito.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.
