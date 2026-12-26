@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zs', data: 'dezembro de 2026', titulo: 'Bloqueios, cotas e feriados da agenda', itens: [
+    'Bloqueio recorrente: repita o bloqueio nos dias da semana (ex.: toda terça de manhã) num período, de uma vez.',
+    'Ao bloquear, dá para mandar os agendamentos afetados direto para a Remarcação em lote.',
+    'Cota de retorno: reserve vagas do médico para retornos, ao lado da reserva de 1ª consulta.',
+    'Feriados locais: cadastre feriados municipais, estaduais ou do hospital (data única ou todo ano) e bloqueie num clique.',
+  ] },
   { versao: '2026-12-zr', data: 'dezembro de 2026', titulo: 'Novo agendamento mais rápido', itens: [
     'Ao escolher a especialidade (ou digitar o médico, o exame ou o protocolo), a busca já roda sozinha e o calendário pinta todos os dias com vaga.',
     'Clicar num dia mostra só a lista de médicos; a agenda do médico abre quando você clica nele.',

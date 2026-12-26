@@ -4901,41 +4901,83 @@ const loadBlocks = run(async () => {
 const avisoAfetados = (lista) => lista.length
   ? `Atenção: ${lista.length} agendamento(s) já marcado(s) nesse período precisam ser remarcados (veja na lista).` : '';
 
+// ADR-627: depois de bloquear, oferece mandar os afetados direto para a Remarcação em lote (ADR-142).
+const blMandarLote = async (afetados, motivo) => {
+  if (!afetados.length || !isFront()) return;
+  const f = await ask('Remarcar os afetados?', `<p class="muted small">${afetados.length} agendamento(s) ficaram dentro do bloqueio. Posso criar um lote de remarcação (o sistema propõe novos horários e você confirma).</p>`, [
+    { name: 'criar', label: 'Criar o lote?', options: [['nao', 'Agora não'], ['sim', `Sim, mandar ${Math.min(afetados.length, 100)} para a remarcação em lote`]], value: 'sim' },
+    { name: 'mesmo', label: 'Novos horários', options: [['sim', 'Com o mesmo médico'], ['nao', 'Com qualquer médico da especialidade']], value: 'sim' }]);
+  if (!f || f.criar !== 'sim') return;
+  const l = await api('POST', '/reschedule-batches', { origem: 'manual', motivo: `Bloqueio: ${motivo}`.slice(0, 300),
+    agendamentos: afetados.slice(0, 100).map((a) => a.protocolo), mesmo_profissional: f.mesmo === 'sim' });
+  toast(`Lote ${l.codigo} criado: confira as propostas`);
+  document.querySelector('[data-tab="remarcacao"]')?.click();
+};
+
 $('#blNovo').onclick = run(async () => {
   if (!blRecursos.salas.length) await loadBlocks();
   const opcoes = [['hospital', 'Todo o hospital (todas as salas)'],
     ...blRecursos.salas.map((x) => [`sala:${x.id}`, `Sala: ${x.nome}`]),
     ...blRecursos.equipamentos.map((x) => [`equipamento:${x.id}`, `Equipamento: ${x.nome}`]),
     ...blRecursos.profissionais.map((x) => [`profissional:${x.id}`, `Profissional: ${x.nome}`])];
-  const r = await ask('Novo bloqueio de agenda', '<p class="muted">Sem horário = dias inteiros. Com horário, vale do início no primeiro dia até o fim no último.</p>', [
+  const dow = [['1', 'Seg'], ['2', 'Ter'], ['3', 'Qua'], ['4', 'Qui'], ['5', 'Sex'], ['6', 'Sáb'], ['0', 'Dom']];
+  const r = await ask('Novo bloqueio de agenda', '<p class="muted">Sem horário = dias inteiros. Com horário, vale do início ao fim. Marque dias da semana para <b>repetir</b> o bloqueio (ex.: toda terça de manhã) no período.</p>', [
     { name: 'alvo', label: 'Bloquear', options: opcoes },
     { name: 'motivo', label: 'Motivo (manutenção, férias, congresso, feriado municipal…)', required: true },
     { name: 'data_inicio', label: 'De', type: 'date', required: true, value: today() },
     { name: 'data_fim', label: 'Até', type: 'date', required: true, value: today() },
     { name: 'hora_inicio', label: 'Hora inicial (opcional)', type: 'time' }, { name: 'hora_fim', label: 'Hora final (opcional)', type: 'time' },
+    { name: 'dias', label: 'Repetir nos dias (deixe vazio = período corrido)', type: 'checks', options: dow, value: [] },
   ]);
   if (!r) return;
   const [escopo, recurso_id] = r.alvo.split(':');
-  const out = await api('POST', '/blocks', { escopo, recurso_id, motivo: r.motivo, data_inicio: r.data_inicio, data_fim: r.data_fim,
-                                             hora_inicio: r.hora_inicio || undefined, hora_fim: r.hora_fim || undefined });
-  toast(out.criados ? `Bloqueio criado. ${avisoAfetados(out.agendamentos_afetados)}` : 'Esse bloqueio já existia', !!out.agendamentos_afetados.length);
+  const base = { escopo, recurso_id, motivo: r.motivo, data_inicio: r.data_inicio, data_fim: r.data_fim,
+                 hora_inicio: r.hora_inicio || undefined, hora_fim: r.hora_fim || undefined };
+  const out = (r.dias?.length)
+    ? await api('POST', '/blocks/recurring', { ...base, dias_semana: r.dias.map(Number) })
+    : await api('POST', '/blocks', base);
+  const nota = out.dias != null ? `Bloqueio recorrente: ${out.criados} criado(s) em ${out.dias} dia(s). ` : (out.criados ? 'Bloqueio criado. ' : 'Esse bloqueio já existia. ');
+  toast(`${nota}${avisoAfetados(out.agendamentos_afetados)}`, !!out.agendamentos_afetados.length);
   loadBlocks();
+  await blMandarLote(out.agendamentos_afetados, r.motivo);
 });
 
 $('#blFeriados').onclick = run(async () => {
   const ano = Number(today().slice(0, 4));
   const desenhar = async (a) => {
-    const { feriados } = await api('GET', `/holidays?ano=${a}`);
-    $('#modalBody').innerHTML = `<h2>Feriados nacionais</h2>
+    const [{ feriados }, { feriados: locais }] = await Promise.all([api('GET', `/holidays?ano=${a}`), api('GET', `/holidays/local?ano=${a}`)]);
+    const linhaFer = (f, nome, extra, rm) => { const passou = f.data < today(); return `<label class="check${passou ? ' muted' : ''}"><input type="checkbox" name="${f.local ? 'ferloc' : 'fer'}" value="${f.local ? f.id : f.data}" ${
+        f.ja_bloqueado ? 'checked disabled' : passou ? 'disabled' : f.local ? '' : f.tipo === 'nacional' ? 'checked' : ''}>
+      ${f.data.split('-').reverse().join('/')} (${esc(f.dia_semana)}) · ${esc(nome)}${extra}${
+        f.ja_bloqueado ? ' <span class="badge b-ok">já bloqueado</span>' : passou ? ' <span class="badge">já passou</span>' : ''}${rm ?? ''}</label>`; };
+    $('#modalBody').innerHTML = `<h2>Feriados</h2>
       <div class="toolbar"><button type="button" class="sm" id="ferAnt">◀ ${a - 1}</button><b>${a}</b><button type="button" class="sm" id="ferProx">${a + 1} ▶</button></div>
-      <p class="muted small">Marque os dias em que o hospital não atende: o bloqueio vale para todas as salas, o dia inteiro.
-        Feriados estaduais e municipais: use "Novo bloqueio".</p>
-      ${feriados.map((f) => { const passou = f.data < today(); return `<label class="check${passou ? ' muted' : ''}"><input type="checkbox" name="fer" value="${f.data}" ${
-          f.ja_bloqueado ? 'checked disabled' : passou ? 'disabled' : f.tipo === 'nacional' ? 'checked' : ''}>
-        ${f.data.split('-').reverse().join('/')} (${esc(f.dia_semana)}) · ${esc(f.nome)}${f.tipo === 'facultativo' ? ' <span class="badge">ponto facultativo</span>' : ''}${
-          f.ja_bloqueado ? ' <span class="badge b-ok">já bloqueado</span>' : passou ? ' <span class="badge">já passou</span>' : ''}</label>`; }).join('')}`;
+      <p class="muted small">Marque os dias em que o hospital não atende: o bloqueio vale para todas as salas, o dia inteiro.</p>
+      <h3 class="small">Nacionais e pontos facultativos</h3>
+      ${feriados.map((f) => linhaFer(f, f.nome, f.tipo === 'facultativo' ? ' <span class="badge">ponto facultativo</span>' : '')).join('')}
+      <h3 class="small">Locais do hospital (estaduais, municipais e próprios)</h3>
+      ${locais.length ? locais.map((f) => linhaFer({ ...f, local: true }, f.nome,
+          f.recorrente ? ' <span class="badge">todo ano</span>' : '',
+          f.ja_bloqueado ? '' : ` <button type="button" class="link sm" data-ferloc-rm="${f.id}">remover</button>`)).join('')
+        : '<p class="muted small">Nenhum feriado local cadastrado.</p>'}
+      <div class="fl-novo" style="margin-top:.5rem;display:flex;flex-wrap:wrap;gap:.4rem;align-items:end">
+        <label class="small">Nome<br><input id="flNome" placeholder="Ex.: Aniversário da cidade"></label>
+        <label class="small">Data<br><input id="flData" type="date" min="${a}-01-01" max="${a}-12-31" value="${a}-01-01"></label>
+        <label class="check small"><input type="checkbox" id="flRec"> Repete todo ano</label>
+        <button type="button" class="sm primary" id="flAdd">Adicionar feriado local</button>
+      </div>`;
     $('#modalOk').hidden = false;
     $('#ferAnt').onclick = () => desenhar(a - 1); $('#ferProx').onclick = () => desenhar(a + 1);
+    $('#flAdd').onclick = run(async () => {
+      const nome = $('#flNome').value.trim(); const data = $('#flData').value;
+      if (nome.length < 2 || !data) return toast('Informe o nome e a data', true);
+      await api('POST', '/holidays/local', { nome, data, recorrente: $('#flRec').checked });
+      toast('Feriado local cadastrado'); await desenhar(a);
+    });
+    document.querySelectorAll('[data-ferloc-rm]').forEach((b) => b.onclick = run(async () => {
+      await api('POST', `/holidays/local/${b.dataset.ferlocRm}/deactivate`, {});
+      toast('Feriado local removido'); await desenhar(a);
+    }));
     $('#modal').dataset.ano = a;
   };
   await desenhar(ano);
@@ -4944,11 +4986,16 @@ $('#blFeriados').onclick = run(async () => {
   dlg.onclose = run(async () => {
     dlg.onclose = null;   // o modal é compartilhado: não deixa este tratamento para o próximo
     if (dlg.returnValue !== 'ok') return;
+    const ano2 = Number(dlg.dataset.ano);
     const datas = [...$('#modalBody').querySelectorAll('input[name="fer"]:checked:not(:disabled)')].map((x) => x.value);
-    if (!datas.length) return toast('Nenhum feriado novo marcado');
-    const out = await api('POST', '/holidays/apply', { ano: Number(dlg.dataset.ano), datas });
-    toast(`${out.feriados} feriado(s) bloqueado(s). ${avisoAfetados(out.agendamentos_afetados)}`, !!out.agendamentos_afetados.length);
+    const ids = [...$('#modalBody').querySelectorAll('input[name="ferloc"]:checked:not(:disabled)')].map((x) => x.value);
+    if (!datas.length && !ids.length) return toast('Nenhum feriado novo marcado');
+    let bloq = 0; const afet = [];
+    if (datas.length) { const o = await api('POST', '/holidays/apply', { ano: ano2, datas }); bloq += o.feriados; afet.push(...o.agendamentos_afetados); }
+    if (ids.length) { const o = await api('POST', '/holidays/local/apply', { ano: ano2, ids }); bloq += o.feriados; afet.push(...o.agendamentos_afetados); }
+    toast(`${bloq} feriado(s) bloqueado(s). ${avisoAfetados(afet)}`, !!afet.length);
     loadBlocks();
+    await blMandarLote(afet, 'Feriados');
   });
   dlg.showModal();
 });
@@ -12339,7 +12386,7 @@ $('#sqNovo').onclick = run(async () => {
     { name: 'profissional_id', label: 'Profissional', options: cat.profissionais.map((p) => [p.id, p.nome]) },
     { name: 'procedimento', label: 'Procedimento', options: [['', 'Todas as consultas'], ...cat.procedimentos.filter((p) => p.tipo === 'consulta').map((p) => [p.codigo, p.nome])] },
     { name: 'dia_semana', label: 'Dia', options: [['', 'Todos os dias'], ['1', 'Segunda'], ['2', 'Terça'], ['3', 'Quarta'], ['4', 'Quinta'], ['5', 'Sexta'], ['6', 'Sábado']] },
-    { name: 'categoria', label: 'Reservada para', options: [['convenio', 'Um convênio'], ['sus', 'SUS'], ['particular', 'Particular'], ['primeira_consulta', 'Primeira consulta']] },
+    { name: 'categoria', label: 'Reservada para', options: [['convenio', 'Um convênio'], ['sus', 'SUS'], ['particular', 'Particular'], ['primeira_consulta', 'Primeira consulta'], ['retorno', 'Retorno']] },
     { name: 'convenio_id', label: 'Convênio (se a categoria for convênio)', options: [['', '-'], ...cat.convenios.filter((i) => i.tipo === 'convenio').map((i) => [i.id, i.nome])] },
     { name: 'vagas', label: 'Vagas por dia', type: 'number', required: true, value: '4' }, { name: 'liberar_dias_antes', label: 'Liberar a sobra (dias antes)', type: 'number', value: '2' },
     { name: 'observacao', label: 'Observação' }]);

@@ -8340,6 +8340,8 @@ async function main() {
     await secaoGradeQuinzenal(q1);
     await secaoPapelSuporte(q1);
     await secaoGradeLeva(q1);
+    await secaoBloqueioRecorrente(q1);
+    await secaoFeriadosLocais(q1);
   }
 
 
@@ -9946,6 +9948,27 @@ async function secaoCotas(q1: (sql: string, params?: unknown[]) => Promise<any[]
   const trava = await tentarAlterar([`UPDATE schedule_quotas SET slots = 1 WHERE id = '${c.body?.id}'`,
     `UPDATE schedule_quotas SET active = true, deactivated_at = NULL, deactivated_by = NULL WHERE id = '${c.body?.id}'`]);
   check('o banco trava a cota', trava.every((x) => x.includes('não pode ser alterad')), trava);
+  // ADR-628: cota de retorno (categoria 'retorno'), ao lado da 1ª consulta
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6531), nome: 'Paciente Retorno Cota' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6532), nome: 'Paciente Primeira Cota' });
+  await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(6533), nome: 'Paciente Primeira Cota 2' });
+  const DIAr = weekday(61); const dowr = new Date(DIAr + 'T12:00:00Z').getUTCDay();
+  const livresR = async (n: number, subtipo?: string) => (await avail('recepcao', { tipo: 'consulta', procedimento_codigo: '10101012-ONC1', profissional_id: ANA,
+    cpf: newPatient(n).cpf, data_inicio: DIAr, data_fim: DIAr, limite: 50, max_por_dia: 50, ...(subtipo ? { subtipo } : {}) })).body?.resultados?.[0];
+  const Lr0 = (await livresR(6531))?.slots ?? []; const Nr = semSobrepor(Lr0).length;
+  const crr = await call('admin', 'POST', '/api/v1/schedule-quotas', { profissional_id: ANA, procedimento: '10101012-ONC1', dia_semana: dowr, categoria: 'retorno', vagas: Nr - 1, liberar_dias_antes: 0 });
+  check(`cota de retorno criada (categoria Retorno), ${Nr - 1} vaga(s)`, Nr >= 3 && crr.status === 201 && crr.body?.categoria_nome === 'Retorno' && crr.body.vagas === Nr - 1, crr.body?.erro ?? crr.body);
+  const Lr1 = await livresR(6532, 'primeira_consulta');
+  const pp1 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: Lr1?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(6532).cpf }, subtipo: 'primeira_consulta', aceita_particular: true });
+  const Lr2 = await livresR(6533, 'primeira_consulta');
+  const pp2 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: semSobrepor(Lr1?.slots ?? [])[1]?.slot_token, paciente: { cpf: newPatient(6533).cpf }, subtipo: 'primeira_consulta', aceita_particular: true });
+  check('1ª consulta pega a sobra; a próxima não vê o dia e → 409 COTA_RESERVADA (reservado p/ retorno)', pp1.status === 201 && (Lr2?.slots ?? []).length === 0
+    && (Lr2?.cotas?.some((c: any) => /Retorno/.test(c)) ?? false) && pp2.body?.erro?.codigo === 'COTA_RESERVADA', [pp1.body?.erro, Lr2?.cotas, pp2.body?.erro]);
+  const Lr3 = await livresR(6531, 'retorno');
+  const rr1 = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: Lr3?.slots?.[0]?.slot_token, paciente: { cpf: newPatient(6531).cpf }, subtipo: 'retorno', aceita_particular: true });
+  check('o retorno enxerga e agenda na vaga reservada', (Lr3?.slots ?? []).length >= 1 && rr1.status === 201, [Lr3?.slots?.length, rr1.body?.erro]);
+  await call('admin', 'POST', `/api/v1/schedule-quotas/${crr.body?.id}/deactivate`, {});
+
   const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE entity = 'schedule_quota'`)).map((x: any) => x.a);
   const rls = await linhasOutroTenant(['schedule_quotas']);
   check('auditoria (criação, desativação) e isolamento (RLS)', aud.includes('schedule_quota:criacao') && aud.includes('schedule_quota:desativacao') && rls === 0, { aud, rls });
@@ -20644,4 +20667,98 @@ async function secaoGradeLeva(q1: (sql: string, params?: unknown[]) => Promise<a
     && (outroBoard.body?.dias ?? []).every((d: any) => (d.blocos ?? []).every((b: any) => b.recurso !== 'Dra. Fila Leva Doze')));
   const [vaz] = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'aviso_fila_grade' AND tenant_id <> $1`, [T]);
   check('nenhum aviso de fila vazou para outro tenant', vaz.n === 0);
+}
+
+async function secaoBloqueioRecorrente(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Bloqueio recorrente por dias da semana (ADR-627)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay(); // 0=domingo … 2=terça
+  let ter = addD(hojeSp, 1); while (dow(ter) !== 2) ter = addD(ter, 1);   // próxima terça-feira
+  const fim = addD(ter, 21);                                              // cobre 4 terças (0,7,14,21)
+  const [P] = await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, 'Dr. Bloqueio Recorrente', 'medico', '20000000-0000-4000-8000-000000000001') RETURNING id`, [T]);
+  const [S] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Recorrente', 'consultorio') RETURNING id`, [T]);
+  const pacB = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(59640), nome: 'Afetado Recorrente' })).body;
+  const pacId = pacB.paciente?.id ?? pacB.id;
+  // agendamento numa terça, dentro da janela que será bloqueada (09:00), para aparecer nos afetados
+  const [ag] = await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'primeira_consulta', 'agendado', $2, '70000000-0000-4000-8000-000000000001', $3, $4,
+             ($5::date + time '09:00') AT TIME ZONE 'America/Sao_Paulo', ($5::date + time '09:30') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e') RETURNING protocol`,
+    [T, pacId, P.id, S.id, ter]);
+
+  const cr = await call('recepcao', 'POST', '/api/v1/blocks/recurring', {
+    escopo: 'profissional', recurso_id: P.id, data_inicio: ter, data_fim: fim, dias_semana: [2],
+    hora_inicio: '08:00', hora_fim: '12:00', motivo: 'Reunião clínica semanal' });
+  check('bloqueio recorrente: 4 terças no período, cada uma vira um bloqueio', cr.status === 201 && cr.body?.criados === 4 && cr.body?.dias === 4, cr.body?.criados ?? cr.body?.erro);
+  check('bloqueio recorrente: o agendamento da terça entra nos afetados', (cr.body?.agendamentos_afetados ?? []).some((a: any) => a.protocolo === ag.protocol), cr.body?.agendamentos_afetados?.length);
+  const [bc] = await q1(`SELECT count(*)::int AS n FROM schedule_blocks WHERE tenant_id = $1 AND professional_id = $2 AND reason = 'Reunião clínica semanal' AND NOT isempty(period)`, [T, P.id]);
+  check('bloqueio recorrente: 4 linhas gravadas em schedule_blocks', bc.n === 4, bc.n);
+  const [au] = await q1(`SELECT count(*)::int AS n, max(actor_name) AS ator FROM audit_logs WHERE tenant_id = $1 AND action = 'bloqueio_recorrente'`, [T]);
+  check('bloqueio recorrente auditado com o papel de quem criou', au.n === 1 && /\(recepcao\)$/.test(au.ator), au);
+
+  // a busca de horários respeita o bloqueio (a terça de manhã some)
+  const idemp = await call('recepcao', 'POST', '/api/v1/blocks/recurring', {
+    escopo: 'profissional', recurso_id: P.id, data_inicio: ter, data_fim: fim, dias_semana: [2],
+    hora_inicio: '08:00', hora_fim: '12:00', motivo: 'Reunião clínica semanal' });
+  check('bloqueio recorrente é idempotente: repetir não cria de novo', idemp.status === 201 && idemp.body?.criados === 0, idemp.body?.criados);
+
+  // validações
+  const semData = await call('recepcao', 'POST', '/api/v1/blocks/recurring', { escopo: 'profissional', recurso_id: P.id, data_inicio: addD(ter, 1), data_fim: addD(ter, 1), dias_semana: [2], motivo: 'nada cai aqui' });
+  check('nenhuma data nos dias escolhidos → 422', semData.status === 422 && semData.body?.erro?.codigo === 'SEM_DATAS', semData.body?.erro?.codigo);
+  const longo = await call('recepcao', 'POST', '/api/v1/blocks/recurring', { escopo: 'profissional', recurso_id: P.id, data_inicio: ter, data_fim: addD(ter, 400), dias_semana: [2], motivo: 'período longo demais' });
+  check('período maior que 1 ano → 422', longo.status === 422 && longo.body?.erro?.codigo === 'PERIODO_LONGO', longo.body?.erro?.codigo);
+  const semDia = await call('recepcao', 'POST', '/api/v1/blocks/recurring', { escopo: 'profissional', recurso_id: P.id, data_inicio: ter, data_fim: fim, dias_semana: [], motivo: 'sem dia' });
+  check('sem dias da semana → 400 (validação)', semDia.status === 400, semDia.status);
+  const bot = await call('recepcao', 'POST', '/api/v1/blocks/recurring', { escopo: 'profissional', recurso_id: P.id, data_inicio: ter, data_fim: fim, dias_semana: [2], hora_inicio: '12:00', hora_fim: '08:00', motivo: 'hora invertida' });
+  check('hora final antes da inicial → 400', bot.status === 400, bot.status);
+
+  // RLS: outro hospital não cria nem vê estes bloqueios
+  const outro = await call('recVida', 'POST', '/api/v1/blocks/recurring', { escopo: 'profissional', recurso_id: P.id, data_inicio: ter, data_fim: fim, dias_semana: [2], motivo: 'invasor' });
+  check('outro hospital não bloqueia profissional alheio (404)', outro.status === 404, outro.status);
+  const [vaz] = await q1(`SELECT count(*)::int AS n FROM schedule_blocks WHERE reason = 'Reunião clínica semanal' AND tenant_id <> $1`, [T]);
+  check('nenhum bloqueio recorrente vazou para outro tenant', vaz.n === 0);
+}
+
+async function secaoFeriadosLocais(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Feriados locais do hospital (ADR-629)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const Y = new Date().getFullYear() + 1;
+  const flGet = async (ano: number, key: Parameters<typeof call>[0] = 'recepcao') => (await call(key, 'GET', `/api/v1/holidays/local?ano=${ano}`)).body?.feriados ?? [];
+
+  const f1 = await call('recepcao', 'POST', '/api/v1/holidays/local', { nome: 'Aniversário da Cidade E2E', data: `${Y}-06-10`, recorrente: false });
+  const f2 = await call('recepcao', 'POST', '/api/v1/holidays/local', { nome: 'Padroeiro E2E', data: `${Y}-08-15`, recorrente: true });
+  check('cadastra feriado local (data única e recorrente)', f1.status === 201 && f2.status === 201 && !!f1.body?.id && !!f2.body?.id, [f1.body?.erro, f2.body?.erro]);
+  const dup = await call('recepcao', 'POST', '/api/v1/holidays/local', { nome: 'Aniversário da Cidade E2E', data: `${Y}-06-10` });
+  check('mesmo nome e data → 409 FERIADO_EXISTENTE', dup.status === 409 && dup.body?.erro?.codigo === 'FERIADO_EXISTENTE', dup.body?.erro?.codigo);
+  const semNome = await call('recepcao', 'POST', '/api/v1/holidays/local', { nome: 'x', data: `${Y}-06-11` });
+  check('nome curto → 400', semNome.status === 400, semNome.status);
+
+  const L = await flGet(Y);
+  const l1 = L.find((f: any) => f.id === f1.body.id), l2 = L.find((f: any) => f.id === f2.body.id);
+  check('lista do ano traz os dois, com dia da semana e sem bloqueio ainda', l1?.data === `${Y}-06-10` && l1?.ja_bloqueado === false && !!l1?.dia_semana
+    && l2?.data === `${Y}-08-15` && l2?.recorrente === true, [l1, l2]);
+  const Lnext = await flGet(Y + 1);
+  check('recorrente projeta no ano seguinte; o de data única não aparece', Lnext.some((f: any) => f.id === f2.body.id && f.data === `${Y + 1}-08-15`)
+    && !Lnext.some((f: any) => f.id === f1.body.id), Lnext.map((f: any) => f.data));
+
+  const ap = await call('recepcao', 'POST', '/api/v1/holidays/local/apply', { ano: Y, ids: [f1.body.id] });
+  check('aplicar bloqueia o hospital no dia do feriado local', ap.status === 201 && ap.body?.feriados === 1 && ap.body?.bloqueios_criados >= 1, ap.body?.erro ?? ap.body);
+  const [bl] = await q1(`SELECT count(*)::int AS n FROM schedule_blocks WHERE tenant_id = $1 AND reason = 'Feriado: Aniversário da Cidade E2E' AND NOT isempty(period)`, [T]);
+  check('bloqueio gravado em schedule_blocks (uma linha por sala ativa)', bl.n >= 1, bl.n);
+  const L2 = await flGet(Y);
+  check('depois de aplicar, o feriado local aparece como já bloqueado', L2.find((f: any) => f.id === f1.body.id)?.ja_bloqueado === true, L2.find((f: any) => f.id === f1.body.id));
+
+  const dv = await call('recepcao', 'POST', `/api/v1/holidays/local/${f2.body.id}/deactivate`, {});
+  const dv2 = await call('recepcao', 'POST', `/api/v1/holidays/local/${f2.body.id}/deactivate`, {});
+  check('desativa o feriado local; desativar de novo → 409', dv.status === 200 && dv2.status === 409 && !(await flGet(Y)).some((f: any) => f.id === f2.body.id), [dv.status, dv2.status]);
+  const trava = await tentarAlterar([`UPDATE tenant_holidays SET name = 'hack' WHERE id = '${f1.body.id}'`]);
+  check('o banco trava a edição do feriado local', trava.every((x) => x.includes('não pode ser alterad')), trava);
+
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'tenant_holiday'`)).map((x: any) => x.action);
+  const rls = await linhasOutroTenant(['tenant_holidays']);
+  const outro = await flGet(Y, 'recVida');
+  check('auditoria (inclusão, aplicação, desativação) e isolamento (RLS)', aud.includes('inclusao') && aud.includes('aplicar') && aud.includes('desativacao')
+    && rls === 0 && !outro.some((f: any) => /E2E/.test(f.nome)), { aud, rls });
 }

@@ -388,8 +388,9 @@ import {
   criarCurso, cursoSchema, listaCursosSchema, listarCursos, obterCurso, reporFracoes, suspenderCurso, suspenderSchema,
 } from '../services/radioterapia.js';
 import {
-  aplicarFeriados, aplicarFeriadosSchema, bloqueioSchema, criarBloqueio, feriadosSchema, listaBloqueiosSchema, listarBloqueios,
-  listarFeriados, removerBloqueios, removerSchema,
+  aplicarFeriados, aplicarFeriadosSchema, bloqueioSchema, bloqueioRecorrenteSchema, criarBloqueio, criarBloqueioRecorrente,
+  feriadosSchema, listaBloqueiosSchema, listarBloqueios, listarFeriados, removerBloqueios, removerSchema,
+  feriadoLocalSchema, aplicarLocalSchema, listarFeriadosLocais, criarFeriadoLocal, desativarFeriadoLocal, aplicarFeriadosLocais,
 } from '../services/bloqueios.js';
 import {
   autorizarApac, autorizarSchema, encerrarApac, encerrarSchema, exportarCompetencia, exportarSchema, listaApacSchema, listarApacs,
@@ -1376,6 +1377,11 @@ api.post('/blocks', allow('recepcao'), h(async (req, res) => {
   res.status(201).json(await tx(req, (db) => criarBloqueio(db, req.ctx, b)));
 }));
 
+api.post('/blocks/recurring', allow('recepcao'), h(async (req, res) => {   // ADR-627: bloqueio recorrente por dias da semana
+  const b = bloqueioRecorrenteSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => criarBloqueioRecorrente(db, req.ctx, b)));
+}));
+
 // abertura da grade do profissional (ADR-605) e secretária por médico (ADR-606)
 api.get('/schedule-grid', allow(...STAFF), h(async (req, res) => {
   const q = grade.listaSchema.parse(req.query);
@@ -1453,6 +1459,23 @@ api.get('/holidays', allow(...STAFF), h(async (req, res) => {
 api.post('/holidays/apply', allow('recepcao'), h(async (req, res) => {
   const b = aplicarFeriadosSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => aplicarFeriados(db, req.ctx, b)));
+}));
+
+// Feriados locais do hospital (ADR-629): estaduais, municipais e próprios, além dos nacionais
+api.get('/holidays/local', allow(...STAFF), h(async (req, res) => {
+  const q = feriadosSchema.parse(req.query);
+  res.json(await tx(req, (db) => listarFeriadosLocais(db, req.ctx, q)));
+}));
+api.post('/holidays/local', allow('recepcao'), h(async (req, res) => {
+  const b = feriadoLocalSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => criarFeriadoLocal(db, req.ctx, b)));
+}));
+api.post('/holidays/local/apply', allow('recepcao'), h(async (req, res) => {
+  const b = aplicarLocalSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => aplicarFeriadosLocais(db, req.ctx, b)));
+}));
+api.post('/holidays/local/:id/deactivate', allow('recepcao'), h(async (req, res) => {
+  res.json(await tx(req, (db) => desativarFeriadoLocal(db, req.ctx, uuidParam(req))));
 }));
 
 // SUS APAC (oncologia): a recepção solicita; o faturamento registra a decisão do gestor, encerra e exporta a competência

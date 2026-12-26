@@ -24,8 +24,27 @@ export const bloqueioSchema = z.object({
   .refine((b) => b.escopo === 'hospital' || !!b.recurso_id, 'escolha a sala, o equipamento ou o profissional')
   .refine((b) => !!b.hora_inicio === !!b.hora_fim, 'informe hora inicial e final, ou nenhuma (dia inteiro)')
   .refine((b) => !b.hora_inicio || b.data_inicio < b.data_fim || b.hora_inicio < b.hora_fim!, 'a hora final deve vir depois da inicial');
+// Bloqueio recorrente (ADR-627): o mesmo bloqueio repetido nos dias da semana escolhidos, de uma data a outra.
+export const bloqueioRecorrenteSchema = z.object({
+  escopo: z.enum(['hospital', 'sala', 'equipamento', 'profissional']),
+  recurso_id: z.string().uuid().optional(),
+  data_inicio: dia, data_fim: dia,
+  dias_semana: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  hora_inicio: hora.optional(), hora_fim: hora.optional(),     // sem horas = dias inteiros
+  motivo: z.string().trim().min(3, 'informe o motivo').max(200),
+}).refine((b) => b.data_inicio <= b.data_fim, 'a data inicial deve vir antes da final')
+  .refine((b) => b.escopo === 'hospital' || !!b.recurso_id, 'escolha a sala, o equipamento ou o profissional')
+  .refine((b) => !!b.hora_inicio === !!b.hora_fim, 'informe hora inicial e final, ou nenhuma (dia inteiro)')
+  .refine((b) => !b.hora_inicio || b.hora_inicio < b.hora_fim!, 'a hora final deve vir depois da inicial');
 export const removerSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(500), motivo: z.string().trim().min(3).max(200) });
 export const feriadosSchema = z.object({ ano: z.coerce.number().int().min(2000).max(2100) });
+// Feriados locais do hospital (ADR-629): estaduais, municipais ou próprios, além dos nacionais calculados em código.
+export const feriadoLocalSchema = z.object({
+  nome: z.string().trim().min(2, 'informe o nome').max(120),
+  data: dia,
+  recorrente: z.boolean().default(false),   // repete todo ano no mesmo dia/mês
+}).strict();
+export const aplicarLocalSchema = z.object({ ano: z.coerce.number().int().min(2000).max(2100), ids: z.array(z.string().uuid()).min(1).max(50) });
 export const aplicarFeriadosSchema = z.object({ ano: z.number().int().min(2000).max(2100), datas: z.array(dia).min(1).max(20) });
 
 // =====================================================================================
@@ -162,6 +181,30 @@ export async function criarBloqueio(db: Db, ctx: Ctx, b: z.infer<typeof bloqueio
   return { criados: ids.length, agendamentos_afetados: af };
 }
 
+/** Cria um bloqueio por dia que, no período, caia num dos dias da semana escolhidos (ADR-627). */
+export async function criarBloqueioRecorrente(db: Db, ctx: Ctx, b: z.infer<typeof bloqueioRecorrenteSchema>) {
+  const start = Date.parse(`${b.data_inicio}T12:00:00Z`), end = Date.parse(`${b.data_fim}T12:00:00Z`);
+  const spanDias = Math.round((end - start) / 86_400_000);
+  if (spanDias > 366) throw new AppError(422, 'PERIODO_LONGO', 'O período de um bloqueio recorrente é de no máximo 1 ano');
+  const dows = new Set(b.dias_semana);
+  const datas: string[] = [];
+  for (let i = 0; i <= spanDias; i++) {
+    const d = new Date(start + i * 86_400_000);
+    if (dows.has(d.getUTCDay())) datas.push(d.toISOString().slice(0, 10));
+  }
+  if (!datas.length) throw new AppError(422, 'SEM_DATAS', 'Nenhuma data do período cai nos dias da semana escolhidos');
+  const ids: string[] = [];
+  for (const d of datas) {
+    const r = await criar(db, ctx, { escopo: b.escopo, recurso_id: b.recurso_id, data_inicio: d, data_fim: d,
+                                     hora_inicio: b.hora_inicio, hora_fim: b.hora_fim, motivo: b.motivo });
+    ids.push(...r.ids);
+  }
+  const af = await afetados(db, ids);
+  if (ids.length) await audit(db, ctx, { entity: 'schedule_block', entityId: ids[0], action: 'bloqueio_recorrente', reason: b.motivo,
+                                         diff: { ...b, dias: datas.length, bloqueios: ids.length, agendamentos_afetados: af.length } });
+  return { criados: ids.length, dias: datas.length, agendamentos_afetados: af };
+}
+
 export async function removerBloqueios(db: Db, ctx: Ctx, b: z.infer<typeof removerSchema>) {
   const os = (await db.query(`SELECT code FROM maintenance_orders WHERE block_id = ANY($1) AND status IN ('aberta','em_andamento') LIMIT 1`, [b.ids])).rows[0];
   if (os) throw new AppError(409, 'BLOQUEIO_DE_OS', `Este bloqueio é da ${os.code}: conclua, cancele ou prorrogue a OS na aba Manutenção`);
@@ -203,4 +246,71 @@ export async function aplicarFeriados(db: Db, ctx: Ctx, b: z.infer<typeof aplica
   await audit(db, ctx, { entity: 'schedule_block', entityId: `feriados-${b.ano}`, action: 'feriados',
                          diff: { ano: b.ano, datas: b.datas, bloqueios: criados, agendamentos_afetados: af.length } });
   return { feriados: escolhidos.length, bloqueios_criados: criados, agendamentos_afetados: af };
+}
+
+// =====================================================================================
+// Feriados locais do hospital (ADR-629)
+// =====================================================================================
+const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
+const diaSemanaDe = (data: string) => ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][new Date(`${data}T12:00:00Z`).getUTCDay()];
+
+/** Lista os feriados locais já projetados no ano pedido (recorrentes caem no mesmo dia/mês). */
+export async function listarFeriadosLocais(db: Db, ctx: Ctx, q: z.infer<typeof feriadosSchema>) {
+  const { rows } = await db.query(
+    `SELECT id, name, recurring,
+            (CASE WHEN recurring THEN make_date($1, extract(month FROM holiday_date)::int, extract(day FROM holiday_date)::int)
+                  ELSE holiday_date END)::text AS data
+       FROM tenant_holidays
+      WHERE active AND (recurring OR extract(year FROM holiday_date)::int = $1)
+        AND NOT (recurring AND extract(month FROM holiday_date) = 2 AND extract(day FROM holiday_date) = 29
+                 AND NOT (($1 % 4 = 0 AND $1 % 100 <> 0) OR $1 % 400 = 0))
+      ORDER BY data, name`, [q.ano]);
+  const feriados = [];
+  for (const r of rows) {
+    const { rowCount } = await db.query(
+      `SELECT 1 FROM schedule_blocks WHERE NOT isempty(period) AND reason = $1
+          AND period && tstzrange(($2::date)::timestamp AT TIME ZONE $3, ($2::date + 1)::timestamp AT TIME ZONE $3) LIMIT 1`,
+      [motivoFeriado(r.name), r.data, ctx.timezone]);
+    feriados.push({ id: r.id, nome: r.name, data: r.data, recorrente: r.recurring,
+                    dia_semana: diaSemanaDe(r.data), ja_bloqueado: !!rowCount });
+  }
+  return { ano: q.ano, feriados };
+}
+
+export async function criarFeriadoLocal(db: Db, ctx: Ctx, b: z.infer<typeof feriadoLocalSchema>) {
+  const dup = (await db.query(`SELECT 1 FROM tenant_holidays WHERE active AND lower(name) = lower($1) AND holiday_date = $2`, [b.nome, b.data])).rowCount;
+  if (dup) throw new AppError(409, 'FERIADO_EXISTENTE', 'Já existe um feriado local com esse nome nessa data');
+  const { rows: [r] } = await db.query(
+    `INSERT INTO tenant_holidays (tenant_id, name, holiday_date, recurring, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [ctx.tenantId, b.nome, b.data, b.recorrente, ator(ctx)]);
+  await audit(db, ctx, { entity: 'tenant_holiday', entityId: r.id, action: 'inclusao', diff: { ...b } });
+  return { id: r.id, nome: b.nome, data: b.data, recorrente: b.recorrente };
+}
+
+export async function desativarFeriadoLocal(db: Db, ctx: Ctx, id: string) {
+  const { rows: [r] } = await db.query(`SELECT active FROM tenant_holidays WHERE id = $1 FOR UPDATE`, [id]);
+  if (!r) throw notFound('Feriado local');
+  if (!r.active) throw new AppError(409, 'JA_DESATIVADO', 'O feriado local já está desativado');
+  await db.query(`UPDATE tenant_holidays SET active = false, deactivated_at = now(), deactivated_by = $2 WHERE id = $1`, [id, ator(ctx)]);
+  await audit(db, ctx, { entity: 'tenant_holiday', entityId: id, action: 'desativacao' });
+  return { id };
+}
+
+/** Bloqueia o hospital inteiro (dia inteiro) nas datas dos feriados locais escolhidos, no ano pedido. */
+export async function aplicarFeriadosLocais(db: Db, ctx: Ctx, b: z.infer<typeof aplicarLocalSchema>) {
+  const { rows } = await db.query(
+    `SELECT id, name,
+            (CASE WHEN recurring THEN make_date($2, extract(month FROM holiday_date)::int, extract(day FROM holiday_date)::int)
+                  ELSE holiday_date END)::text AS data
+       FROM tenant_holidays WHERE active AND id = ANY($1)`, [b.ids, b.ano]);
+  if (!rows.length) throw notFound('Feriado local');
+  let criados = 0; const todos: string[] = [];
+  for (const f of rows) {
+    const r = await criar(db, ctx, { escopo: 'hospital', data_inicio: f.data, data_fim: f.data, motivo: motivoFeriado(f.name) });
+    criados += r.ids.length; todos.push(...r.ids);
+  }
+  const af = await afetados(db, todos);
+  await audit(db, ctx, { entity: 'tenant_holiday', entityId: `aplicar-${b.ano}`, action: 'aplicar',
+                         diff: { ano: b.ano, ids: b.ids, bloqueios: criados, agendamentos_afetados: af.length } });
+  return { feriados: rows.length, bloqueios_criados: criados, agendamentos_afetados: af };
 }
