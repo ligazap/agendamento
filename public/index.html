@@ -219,6 +219,10 @@
           <button data-tab="recadossala">Recados ao consultório</button>
           <button data-tab="filacaixa">Fila do caixa</button>
           <button data-tab="escalaguiches">Escala dos guichês</button>
+          <button data-tab="presencamedicos">Presença dos médicos</button>
+          <button data-tab="desistenciasfila">Desistências da fila</button>
+          <button data-tab="esperaprioritarios">Espera dos prioritários</button>
+          <button data-tab="balcao">Atendimentos de balcão</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3789,7 +3793,7 @@
       <!-- AVISOS DA FILA E DA TV (ADR-580, ADR-581) -->
       <section id="tab-avisosfila" class="tab" hidden>
         <p class="muted small">Letreiro com avisos do hospital nas TVs da recepção (vacinação, horário de visita) e o aviso de vez pelo WhatsApp: quando faltam poucas senhas na sala, o paciente recebe uma mensagem (só a senha e a sala).</p>
-        <div class="toolbar" data-admin><button type="button" class="primary" id="aflNovo">Novo aviso na TV</button><button type="button" id="aflVez">Aviso de vez pelo WhatsApp</button><button type="button" id="aflAusente">Ausente automático</button></div>
+        <div class="toolbar" data-admin><button type="button" class="primary" id="aflNovo">Novo aviso na TV</button><button type="button" id="aflVez">Aviso de vez pelo WhatsApp</button><button type="button" id="aflWhats">Senha pelo WhatsApp</button><button type="button" id="aflAusente">Ausente automático</button></div>
         <div id="aflVezInfo"></div>
         <div id="aflLista"></div>
       </section>
@@ -3827,6 +3831,37 @@
           <button type="button" class="primary" id="egcNovo" data-admin>Escalar</button><button type="button" id="egcMinimo" data-admin>Cobertura mínima</button></div>
         <div id="egcFaltas"></div>
         <div id="egcGrade"></div>
+      </section>
+      <!-- PRESENÇA DOS MÉDICOS (ADR-602) -->
+      <section id="tab-presencamedicos" class="tab" hidden>
+        <p class="muted small">Chegada e saída dos médicos no dia. Quem tem agenda hoje e ainda não chegou depois do primeiro horário fica em atraso, para a recepção avisar os pacientes (Atraso do médico) ou remarcar.</p>
+        <div class="toolbar"><label>Dia <input type="date" id="pmdDia"></label><button type="button" id="pmdAtualizar">Atualizar</button></div>
+        <div id="pmdResumo"></div>
+        <div id="pmdLista"></div>
+      </section>
+      <!-- DESISTÊNCIAS DA FILA (ADR-603) -->
+      <section id="tab-desistenciasfila" class="tab" hidden>
+        <p class="muted small">Pacientes que chegaram, pegaram a senha e foram embora sem atendimento, com o motivo. A desistência é registrada na tela da fila (botão Desistiu); aqui ficam a taxa por dia e sala e os motivos.</p>
+        <div class="toolbar"><label>De <input type="date" id="dsfDe"></label><label>Até <input type="date" id="dsfAte"></label><button type="button" id="dsfAtualizar">Atualizar</button></div>
+        <div id="dsfResumo"></div>
+        <div id="dsfMotivos"></div>
+        <div id="dsfLista"></div>
+      </section>
+      <!-- ESPERA DOS PRIORITÁRIOS (ADR-601) -->
+      <section id="tab-esperaprioritarios" class="tab" hidden>
+        <p class="muted small">Lei 10.048/2000: a espera até a primeira chamada dos prioritários (60+, gestante, lactante, criança de colo, PcD e obesidade) comparada à dos demais, por dia e sala. Prioritário esperando mais que os demais fica em destaque.</p>
+        <div class="toolbar"><label>De <input type="date" id="eprDe"></label><label>Até <input type="date" id="eprAte"></label>
+          <label>Limite (min) <input type="number" id="eprLimite" min="5" max="240" value="30" style="width:6em"></label><button type="button" id="eprAtualizar">Atualizar</button></div>
+        <div id="eprResumo"></div>
+        <div id="eprLista"></div>
+      </section>
+      <!-- ATENDIMENTOS DE BALCÃO (ADR-604) -->
+      <section id="tab-balcao" class="tab" hidden>
+        <p class="muted small">Registro rápido do que é resolvido no balcão sem senha (informação, entrega de documento, dúvida de convênio), para medir a demanda por tipo e hora.</p>
+        <div class="toolbar" id="abcRapido"></div>
+        <div class="toolbar"><label>De <input type="date" id="abcDe"></label><label>Até <input type="date" id="abcAte"></label><button type="button" id="abcAtualizar">Atualizar</button></div>
+        <div id="abcResumo"></div>
+        <div id="abcLista"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">

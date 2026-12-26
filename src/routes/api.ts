@@ -409,6 +409,7 @@ import * as rt from '../services/recepcaoTurno.js';
 import * as fav from '../services/filaAvisos.js';
 import * as fg from '../services/filaGuiche.js';
 import * as rmt from '../services/remarcacaoTela.js';
+import * as fa from '../services/filaAssistida.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -1032,6 +1033,46 @@ api.post('/reception-desk-roster/:id/remove', allow('admin'), h(async (req, res)
 api.put('/reception-desk-roster/coverage', allow('admin'), h(async (req, res) => {
   const b = fg.coberturaSchema.parse(req.body);
   res.json(await tx(req, (db) => fg.definirCobertura(db, req.ctx, b)));
+}));
+// Fila e recepção, leva 8 (ADR-598 a 604)
+api.post('/queue/tickets/:id/assisted', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fa.assistidaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fa.assistida(db, req.ctx, id, b)));
+}));
+api.post('/queue/tickets/:id/return', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fa.voltaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fa.voltarSala(db, req.ctx, id, b)));
+}));
+api.post('/queue/tickets/:id/give-up', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = fa.desistenciaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fa.desistir(db, req.ctx, id, b)));
+}));
+api.get('/queue/give-ups', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = fa.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => fa.desistencias(db, req.ctx, q)));
+}));
+api.get('/queue/priority-wait', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = fa.relatorioSchema.parse(req.query);
+  res.json(await tx(req, (db) => fa.esperaPrioritarios(db, req.ctx, q)));
+}));
+api.get('/professional-presence', allow(...STAFF), h(async (req, res) => {
+  const q = fa.presencaQuerySchema.parse(req.query);
+  res.json(await tx(req, (db) => fa.presenca(db, req.ctx, q)));
+}));
+api.post('/professional-presence', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = fa.presencaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fa.registrarPresenca(db, req.ctx, b)));
+}));
+api.get('/counter-services', allow(...STAFF), h(async (req, res) => {
+  const q = fa.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => fa.balcao(db, req.ctx, q)));
+}));
+api.post('/counter-services', allow(...STAFF), h(async (req, res) => {
+  const b = fa.balcaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fa.registrarBalcao(db, req.ctx, b)));
 }));
 const base = (req: any) => process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
 api.post('/patients/:id/unificar', allow('admin'), h(async (req, res) => {

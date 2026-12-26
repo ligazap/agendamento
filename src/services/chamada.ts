@@ -21,6 +21,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { enqueue } from './outbox.js';
 import { changeStatus } from './appointments.js';
 import { diaIso } from './atestados.js';
 import { avisarVez } from './filaAvisos.js';
@@ -94,6 +95,10 @@ const view = (q: any) => ({
   chamada: q.called_at ? { em: q.called_at as Date, primeira_em: q.first_called_at as Date, sala: q.sala_chamada as string, vezes: q.call_count as number, por: q.called_by as string } : null,
   transferencias: q.transfer_count as number, aviso_de_vez_em: q.turn_notified_at as Date | null,
   ausente_automatico: q.auto_absent as boolean, fila_encerrada: q.day_closed as boolean,
+  // chamada assistida (ADR-599), volta à sala (ADR-600) e desistência (ADR-603)
+  assistida: q.assisted_need ? { tipo: q.assisted_need as string, obs: (q.assisted_note ?? null) as string | null } : null,
+  volta: q.return_count ? { vezes: q.return_count as number, em: q.returned_at as Date, motivo: q.return_reason as string } : null,
+  desistencia: q.gave_up ? { motivo: q.give_up_reason as string } : null,
   caixa: q.cashier_called_at ? { nome: (q.caixa ?? null) as string | null, chamado_em: q.cashier_called_at as Date, vezes: q.cashier_call_count as number } : null,
   chegada_em: q.arrived_at as Date, chegada_por: q.checkin_channel as 'recepcao' | 'portal' | 'totem', sem_agendamento: q.walk_in as boolean, impressa: q.printed_count as number, inicio_atendimento_em: q.served_at as Date | null,
   espera_min: minutos(q.arrived_at, q.first_called_at ?? (q.status === 'aguardando' ? new Date() : q.served_at)),
@@ -150,7 +155,25 @@ export async function gerarSenha(db: Db, ctx: Ctx, a: any, hoje: string, marcado
      guiche ? 'guiche' : null]);
   await audit(db, ctx, { entity: 'queue_ticket', entityId: q.id, action: 'chegada', newStatus: 'aguardando',
     diff: { senha: code, protocolo: a.protocol, prioridade: motivo, canal } });
+  await senhaPeloWhatsapp(db, ctx, q.id);   // ADR-598
   return q.id as string;
+}
+
+/** Senha pelo WhatsApp (ADR-598): com a regra ligada e o telefone no cadastro, a senha e o link de acompanhamento saem pelo LigaZap. */
+async function senhaPeloWhatsapp(db: Db, ctx: Ctx, id: string) {
+  const { rows: [r] } = await db.query(`SELECT whatsapp_ticket FROM queue_rules`);
+  if (!r?.whatsapp_ticket) return;
+  const { rows: [q] } = await db.query(
+    `SELECT q.code, r.name AS sala, p.name, p.phone_whatsapp AS tel FROM queue_tickets q JOIN rooms r ON r.id = q.room_id JOIN patients p ON p.id = q.patient_id
+      WHERE q.id = $1`, [id]);
+  if (!q?.tel) return;
+  const base = process.env.PUBLIC_BASE_URL?.replace(/\/$/, '');
+  const link = base ? `${base}/senha/${await codigoPublico(db, id)}` : null;
+  const mensagem = `Olá, ${String(q.name).trim().split(/\s+/)[0]}! Sua senha é ${q.code} (${q.sala}). Aguarde a chamada na TV.`
+    + (link ? ` Acompanhe a sua vez pelo celular: ${link}` : '');
+  await enqueue(db, ctx.tenantId, 'queue.ticket_issued', { senha: { id, codigo: q.code, sala: q.sala, link }, paciente: { nome: q.name, telefone: q.tel },
+    mensagem_whatsapp: mensagem });
+  await audit(db, ctx, { entity: 'queue_ticket', entityId: id, action: 'senha_whatsapp', diff: { senha: q.code } });
 }
 
 /** A recepção marca o motivo de prioridade (Lei 10.048) numa senha que ainda espera; a de 80+ continua na frente. */
@@ -171,7 +194,7 @@ export async function fila(db: Db, ctx: Ctx, q: z.infer<typeof filaSchema>) {
   const { rows } = await db.query(
     `${SQL} WHERE q.day = $1 AND ($2::uuid IS NULL OR q.room_id = $2 OR q.called_room_id = $2)
       ORDER BY CASE q.status WHEN 'chamado' THEN 0 WHEN 'aguardando' THEN 1 WHEN 'em_atendimento' THEN 2 WHEN 'ausente' THEN 3 ELSE 4 END,
-               q.priority DESC, a.start_at, q.arrived_at LIMIT 500`, [dia, q.sala_id ?? null]);
+               q.returned_at IS NOT NULL DESC, q.priority DESC, a.start_at, q.arrived_at LIMIT 500`, [dia, q.sala_id ?? null]);
   // espera longa (ADR-559): limite da sala ou o padrão do hospital (30 min sem configuração)
   const { rows: lim } = await db.query(`SELECT room_id, minutes FROM queue_wait_limits WHERE minutes IS NOT NULL`);
   const padrao = lim.find((l: any) => !l.room_id)?.minutes ?? ESPERA_PADRAO_MIN;
@@ -238,7 +261,7 @@ export async function proximo(db: Db, ctx: Ctx, b: z.infer<typeof proximoSchema>
   const { rows: [q] } = await db.query(
     `SELECT q.id FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id
       WHERE q.day = $1 AND q.room_id = $2 AND q.status = 'aguardando' AND (q.desk_stage IS NULL OR q.desk_stage = 'liberado')
-      ORDER BY q.priority DESC, a.start_at, q.arrived_at LIMIT 1 FOR UPDATE OF q SKIP LOCKED`, [diaIso(new Date(), ctx.timezone), s.id]);
+      ORDER BY q.returned_at IS NOT NULL DESC, q.priority DESC, a.start_at, q.arrived_at LIMIT 1 FOR UPDATE OF q SKIP LOCKED`, [diaIso(new Date(), ctx.timezone), s.id]);
   if (!q) throw new AppError(404, 'FILA_VAZIA', `Ninguém aguardando para ${s.name}`);
   return chamar(db, ctx, q.id, { sala_id: s.id });
 }

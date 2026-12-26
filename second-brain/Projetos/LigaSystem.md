@@ -729,6 +729,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-586 a 593: encerrar a fila do dia, ausente automático, senha no celular, espera estimada na TV, pausa do guichê, recado ao consultório, fila do caixa, escala dos guichês (migration 250)
 - [x] ADR-586 a 593 mesclados e no ar, migration 250 aplicada (25/12/2026)
 - [x] ADR-594 a 597: remarcar pela tela, ações nos detalhes, reagendar falta ou cancelamento, desfazer engano no dia (sem migration)
+- [x] ADR-594 a 597 mesclados e no ar (26/12/2026)
+- [x] ADR-598 a 604: senha pelo WhatsApp, chamada assistida, volta à sala, espera dos prioritários, presença dos médicos, desistências da fila, atendimentos de balcão (migration 251)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
