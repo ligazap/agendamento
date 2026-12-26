@@ -1389,6 +1389,14 @@ api.get('/schedule-grid/occupancy', allow(...STAFF), h(async (req, res) => {   /
   const q = grade.ocupacaoSchema.parse(req.query);
   res.json(await tx(req, (db) => grade.ocupacao(db, req.ctx, q)));
 }));
+api.get('/schedule-grid/idle', allow(...STAFF), h(async (req, res) => {   // ADR-625: painel de grades ociosas
+  const q = grade.ocupacaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => grade.gradesOciosas(db, req.ctx, q)));
+}));
+api.get('/schedule-board', allow(...STAFF), h(async (req, res) => {   // ADR-624: quadro de horários do mês
+  const q = grade.quadroSchema.parse(req.query);
+  res.json(await tx(req, (db) => grade.quadroHorarios(db, req.ctx, q)));
+}));
 api.post('/schedule-grid/preview', allow('recepcao', 'admin'), h(async (req, res) => {
   const b = grade.gradeSchema.parse(req.body);
   res.json(await tx(req, (db) => grade.previa(db, req.ctx, b)));

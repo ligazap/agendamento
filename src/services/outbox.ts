@@ -5,7 +5,7 @@ export type EventType =
   | 'appointment.rescheduled' | 'appointment.no_show' | 'appointment.completed' | 'appointment.reminder' | 'appointment.same_day_reminder' | 'appointment.release_warning' | 'waitlist.slot_offered' | 'appointment.family_booked' | 'booking.invitation' | 'appointment.earlier_slot_offered' | 'appointment.transferred' | 'standby.slot_available' | 'professional.daily_agenda' | 'appointment.swapped' | 'second_opinion.triaged' | 'waitlist.deadline_near'
   | 'discharge.followup_needed' | 'callback.unreachable' | 'appointment.companion_reminder' | 'appointment.prep_check' | 'lab.critical_followup'
   | 'appointment.pharma_validated' | 'appointment.authorization_updated' | 'waitlist.slot_available'
-  | 'waitlist.added' | 'inventory.low_stock' | 'report.ready' | 'billing.reminder'
+  | 'waitlist.added' | 'waitlist.grade_opened' | 'inventory.low_stock' | 'report.ready' | 'billing.reminder'
   | 'appointment.telehealth' | 'patient.portal' | 'document.signature_requested'
   | 'quote.sent' | 'follow_up.due' | 'screening.invitation' | 'appointment.delayed' | 'group_session.notice'
   | 'fit_in_request.declined' | 'patient.deceased' | 'walk_in.booked'

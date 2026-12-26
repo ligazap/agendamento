@@ -741,6 +741,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-619: revisão de segurança e LGPD — sistema sólido; fixado o search_path da trigger de documentos (migration 255); zod 4 como acompanhamento
 - [x] ADR-620: papel Suporte (acesso amplo, espelha o admin) sempre auditável; migration 256 aplicada e no ar (26/12/2026)
 - [x] ADR-619 a 621 mesclados e no ar: segurança (migration 255), papel Suporte (migration 256) e rebranding para Croft (26/12/2026)
+- [x] ADR-622 a 625: avisar a fila ao abrir grade, ocupação por equipamento, quadro de horários do mês e painel de grades ociosas (26/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

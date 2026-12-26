@@ -20,6 +20,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { enqueue } from './outbox.js';
 import { diaIso } from './atestados.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -110,6 +111,7 @@ export const gradeSchema = z.object({
   procedimento_ids: z.array(uuid).max(50).nullable().optional(),
   permite_bot: z.boolean().default(true),
   teleconsulta: z.boolean().default(false),
+  avisar_fila: z.boolean().default(true),
 }).strict()
   .refine((b) => !!b.profissional_id !== !!b.equipamento_id, { message: 'Escolha o médico ou o equipamento', path: ['profissional_id'] })
   .refine((b) => !b.equipamento_id || b.tipo === 'exame', { message: 'A grade de equipamento é de exames', path: ['tipo'] })
@@ -275,8 +277,10 @@ export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof gradeSchema>) {
     diff: { profissional: pf.name, sala: sala.name, dias: [...new Set(blocos.map((x) => DIAS[x.dia]))], turnos: turnosDe(b), intervalo: b.intervalo_minutos,
             de: blocos[0].de, ate: blocos[0].ate, ...(b.teleconsulta ? { teleconsulta: true } : {}), ...(b.a_cada_semanas > 1 ? { a_cada_semanas: b.a_cada_semanas } : {}),
             ...(b.equipamento_id ? { equipamento: pf.name } : {}) } });
+  // Avisar a fila de espera (ADR-622): quem aguarda esse médico/especialidade (ou os exames do equipamento) recebe o aviso de novos horários.
+  const avisados = b.avisar_fila ? await avisarFila(db, ctx, { professional_id: pf.id ?? null, specialty_id: pf.specialty_id ?? null, equipment_id: b.equipamento_id ?? null, procedure_ids: blocos[0].procedimento_ids ?? [] }) : 0;
   const filtro = b.equipamento_id ? { equipamento_id: b.equipamento_id } : { profissional_id: pf.id! };
-  return { grupo: g, blocos: (await listar(db, ctx, { ...filtro, encerradas: 'nao' })).blocos.filter((x) => ids.includes(x.id)) };
+  return { grupo: g, avisados, blocos: (await listar(db, ctx, { ...filtro, encerradas: 'nao' })).blocos.filter((x) => ids.includes(x.id)) };
 }
 
 export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
@@ -466,51 +470,61 @@ export async function blocoTeleconsulta(db: Db, ctx: Pick<Ctx, 'timezone'>, prof
 }
 
 // ------------------------------------------------------------------ ocupação por médico (ADR-614)
-export const ocupacaoSchema = z.object({ profissional_id: uuid.optional(), semanas: z.coerce.number().int().min(1).max(8).default(4) });
+export const ocupacaoSchema = z.object({ profissional_id: uuid.optional(), equipamento_id: uuid.optional(), semanas: z.coerce.number().int().min(1).max(8).default(4) });
 const LOTADA = 90, OCIOSA = 40;
-/** Por médico e dia: vagas que a grade abre (pelo intervalo) e consultas/exames marcados nelas. Bloqueios de agenda tiram as vagas do dia. */
+/** Por recurso (médico ou equipamento) e dia: vagas que a grade abre (pelo intervalo) e consultas/exames marcados nelas.
+ *  Bloqueios de agenda (do profissional, da sala ou do equipamento) tiram as vagas do dia (ADR-614, ADR-623). */
 export async function ocupacao(db: Db, ctx: Ctx, q: z.infer<typeof ocupacaoSchema>) {
   const de = diaIso(new Date(), ctx.timezone);
   const ate = somaDias(de, q.semanas * 7 - 1);
   const { rows } = await db.query(
     `WITH tpl AS (
-       SELECT t.* FROM schedule_templates t
-        WHERE t.active AND t.professional_id IS NOT NULL AND t.appointment_type IN ('consulta','exame') AND ($3::uuid IS NULL OR t.professional_id = $3)
+       SELECT t.*, CASE WHEN t.professional_id IS NOT NULL THEN 'medico' ELSE 'equipamento' END AS rec_tipo,
+              coalesce(t.professional_id, t.equipment_id) AS rec_id
+         FROM schedule_templates t
+        WHERE t.active AND (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND t.appointment_type IN ('consulta','exame')
+          AND ($3::uuid IS NULL OR t.professional_id = $3) AND ($5::uuid IS NULL OR t.equipment_id = $5)
+          AND ($3::uuid IS NULL OR t.equipment_id IS NULL) AND ($5::uuid IS NULL OR t.professional_id IS NULL)
      ),
      vagas AS (
-       SELECT tpl.professional_id, d.day::date AS dia,
+       SELECT tpl.rec_tipo, tpl.rec_id, d.day::date AS dia,
               sum(floor(extract(epoch FROM (tpl.end_time - tpl.start_time)) / 60 / tpl.slot_minutes))::int AS vagas
          FROM tpl JOIN generate_series($1::date, $2::date, interval '1 day') d(day)
            ON extract(isodow FROM d.day) = tpl.weekday AND d.day::date BETWEEN tpl.valid_from AND coalesce(tpl.valid_until, 'infinity')
           AND grade_semana_ok(tpl.valid_from, tpl.week_interval, d.day::date)
         WHERE NOT EXISTS (SELECT 1 FROM schedule_blocks b
-                           WHERE (b.professional_id = tpl.professional_id OR b.room_id = tpl.room_id)
+                           WHERE (b.professional_id = tpl.professional_id OR b.room_id = tpl.room_id OR b.equipment_id = tpl.equipment_id)
                              AND b.period @> tstzrange((d.day::date + tpl.start_time) AT TIME ZONE $4, (d.day::date + tpl.end_time) AT TIME ZONE $4))
-        GROUP BY 1, 2
+        GROUP BY 1, 2, 3
      ),
      marc AS (
-       SELECT a.professional_id, (a.start_at AT TIME ZONE $4)::date AS dia, count(*)::int AS marcados
+       SELECT CASE WHEN a.professional_id IS NOT NULL THEN 'medico' ELSE 'equipamento' END AS rec_tipo,
+              coalesce(a.professional_id, a.equipment_id) AS rec_id, (a.start_at AT TIME ZONE $4)::date AS dia, count(*)::int AS marcados
          FROM appointments a
-        WHERE a.professional_id IS NOT NULL AND a.type IN ('consulta','exame')
-          AND a.status NOT IN ('cancelado','reagendado')
+        WHERE a.type IN ('consulta','exame') AND a.status NOT IN ('cancelado','reagendado')
+          AND (a.professional_id IS NOT NULL OR a.equipment_id IS NOT NULL)
           AND a.start_at >= ($1::date AT TIME ZONE $4) AND a.start_at < (($2::date + 1) AT TIME ZONE $4)
-          AND ($3::uuid IS NULL OR a.professional_id = $3)
-        GROUP BY 1, 2
+          AND ($3::uuid IS NULL OR a.professional_id = $3) AND ($5::uuid IS NULL OR a.equipment_id = $5)
+        GROUP BY 1, 2, 3
      )
-     SELECT v.professional_id, pf.name AS prof, to_char(v.dia, 'YYYY-MM-DD') AS dia, v.vagas, coalesce(m.marcados, 0) AS marcados
-       FROM vagas v JOIN professionals pf ON pf.id = v.professional_id
-       LEFT JOIN marc m ON m.professional_id = v.professional_id AND m.dia = v.dia
+     SELECT v.rec_tipo, v.rec_id, coalesce(pf.name, e.name) AS nome, to_char(v.dia, 'YYYY-MM-DD') AS dia, v.vagas, coalesce(m.marcados, 0) AS marcados
+       FROM vagas v
+       LEFT JOIN professionals pf ON pf.id = v.rec_id AND v.rec_tipo = 'medico'
+       LEFT JOIN equipments e ON e.id = v.rec_id AND v.rec_tipo = 'equipamento'
+       LEFT JOIN marc m ON m.rec_tipo = v.rec_tipo AND m.rec_id = v.rec_id AND m.dia = v.dia
       WHERE v.vagas > 0
-      ORDER BY pf.name, v.dia`, [de, ate, q.profissional_id ?? null, ctx.timezone]);
+      ORDER BY v.rec_tipo, nome, v.dia`, [de, ate, q.profissional_id ?? null, ctx.timezone, q.equipamento_id ?? null]);
   const pct = (m: number, v: number) => (v ? Math.min(100, Math.round((m / v) * 100)) : 0);
   type Dia = { dia: string; dia_nome: string; vagas: number; marcados: number; livres: number; pct: number };
-  const porProf = new Map<string, { id: string; nome: string; dias: Dia[] }>();
+  type Rec = { id: string; nome: string; tipo: string; dias: Dia[] };
+  const porRec = new Map<string, Rec>();
   for (const r of rows) {
-    const p = porProf.get(r.professional_id) ?? { id: r.professional_id as string, nome: r.prof as string, dias: [] as Dia[] };
+    const key = `${r.rec_tipo}:${r.rec_id}`;
+    const p = porRec.get(key) ?? { id: r.rec_id as string, nome: r.nome as string, tipo: r.rec_tipo as string, dias: [] as Dia[] };
     p.dias.push({ dia: r.dia, dia_nome: DIAS[isoDow(r.dia)], vagas: r.vagas, marcados: Math.min(r.marcados, r.vagas), livres: Math.max(0, r.vagas - r.marcados), pct: pct(r.marcados, r.vagas) });
-    porProf.set(r.professional_id, p);
+    porRec.set(key, p);
   }
-  const profissionais = [...porProf.values()].map((p) => {
+  const montarRec = (p: Rec) => {
     const vagas = p.dias.reduce((s, d) => s + d.vagas, 0), marcados = p.dias.reduce((s, d) => s + d.marcados, 0);
     const semanas = Array.from({ length: q.semanas }, (_, i) => {
       const ini = somaDias(de, i * 7), fim = somaDias(de, i * 7 + 6);
@@ -519,10 +533,69 @@ export async function ocupacao(db: Db, ctx: Ctx, q: z.infer<typeof ocupacaoSchem
       return { de: ini, ate: fim, vagas: v, marcados: m, pct: pct(m, v) };
     });
     const p0 = pct(marcados, vagas);
-    return { ...p, vagas, marcados, livres: vagas - marcados, pct: p0, semanas,
+    return { id: p.id, nome: p.nome, tipo: p.tipo, dias: p.dias, vagas, marcados, livres: vagas - marcados, pct: p0, semanas,
       situacao: p0 >= LOTADA ? 'lotada' : p0 < OCIOSA ? 'ociosa' : 'equilibrada',
       primeira_vaga: p.dias.find((d) => d.livres > 0)?.dia ?? null };
-  });
-  return { de, ate, semanas: q.semanas, limites: { lotada: LOTADA, ociosa: OCIOSA }, profissionais,
-    resumo: { lotadas: profissionais.filter((p) => p.situacao === 'lotada').length, ociosas: profissionais.filter((p) => p.situacao === 'ociosa').length } };
+  };
+  const todos = [...porRec.values()].map(montarRec);
+  const profissionais = todos.filter((p) => p.tipo === 'medico');
+  const equipamentos = todos.filter((p) => p.tipo === 'equipamento');
+  return { de, ate, semanas: q.semanas, limites: { lotada: LOTADA, ociosa: OCIOSA }, profissionais, equipamentos,
+    resumo: { lotadas: todos.filter((p) => p.situacao === 'lotada').length, ociosas: todos.filter((p) => p.situacao === 'ociosa').length } };
+}
+
+/** Painel de grades ociosas (ADR-625): médicos e equipamentos com ocupação abaixo do mínimo nas próximas semanas. */
+export async function gradesOciosas(db: Db, ctx: Ctx, q: z.infer<typeof ocupacaoSchema>) {
+  const o = await ocupacao(db, ctx, q);
+  const ociosas = [...o.profissionais, ...o.equipamentos].filter((p) => p.situacao === 'ociosa').sort((a, b) => a.pct - b.pct);
+  return { de: o.de, ate: o.ate, semanas: o.semanas, limites: o.limites, ociosas };
+}
+
+/** Quadro de horários (ADR-624): a escala do mês por especialidade — quem atende em cada dia da semana e horário, para imprimir. */
+export const quadroSchema = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'use AAAA-MM'), especialidade_id: uuid.optional() });
+export async function quadroHorarios(db: Db, ctx: Ctx, q: z.infer<typeof quadroSchema>) {
+  const [y, m] = q.mes.split('-').map(Number);
+  const de = `${q.mes}-01`;
+  const ultimo = `${q.mes}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+  const { rows } = await db.query(
+    `SELECT t.weekday, to_char(t.start_time, 'HH24:MI') AS ini, to_char(t.end_time, 'HH24:MI') AS fim,
+            coalesce(pf.name, e.name) AS recurso, (t.professional_id IS NULL) AS equipamento,
+            s.name AS especialidade, r.name AS sala, t.week_interval AS semanas
+       FROM schedule_templates t JOIN rooms r ON r.id = t.room_id
+       LEFT JOIN professionals pf ON pf.id = t.professional_id
+       LEFT JOIN equipments e ON e.id = t.equipment_id
+       LEFT JOIN specialties s ON s.id = t.specialty_id
+      WHERE t.active AND (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND t.appointment_type IN ('consulta','exame')
+        AND t.valid_from <= $2::date AND coalesce(t.valid_until, 'infinity') >= $1::date
+        AND ($3::uuid IS NULL OR t.specialty_id = $3)
+      ORDER BY t.weekday, t.start_time, recurso`,
+    [de, ultimo, q.especialidade_id ?? null]);
+  const dias = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ dia: d, nome: DIAS[d], blocos: rows.filter((r: any) => r.weekday === d).map((r: any) => ({
+    inicio: r.ini as string, fim: r.fim as string, recurso: r.recurso as string, equipamento: r.equipamento as boolean,
+    especialidade: (r.especialidade ?? null) as string | null, sala: r.sala as string, quinzenal: r.semanas > 1 ? (r.semanas as number) : null })) }));
+  return { mes: q.mes, de, ate: ultimo, dias };
+}
+
+/** Avisa a fila de espera (ADR-622) quando abre grade/dia extra: quem aguarda o médico/especialidade (ou os exames do equipamento). Não consome a fila. */
+export async function avisarFila(db: Db, ctx: Ctx, g: { professional_id: string | null; specialty_id: string | null; equipment_id: string | null; procedure_ids: string[] }) {
+  const procs = g.procedure_ids ?? [];
+  const { rows } = await db.query(
+    `SELECT w.id, p.name, p.phone_whatsapp FROM waitlist w JOIN patients p ON p.id = w.patient_id
+      WHERE w.status = 'aguardando'
+        AND ( (cardinality($1::uuid[]) > 0 AND w.procedure_id = ANY($1::uuid[]))
+              OR (w.procedure_id IS NULL AND $2::uuid IS NOT NULL AND w.specialty_id IS NOT DISTINCT FROM $2) )
+        AND ($3::uuid IS NULL OR w.professional_id IS NULL OR w.professional_id = $3)
+        AND (w.notified_at IS NULL OR w.notified_at < now() - interval '3 days')
+      ORDER BY CASE w.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 ELSE 2 END, w.created_at
+      LIMIT 20 FOR UPDATE OF w SKIP LOCKED`,
+    [procs, g.specialty_id, g.professional_id]);
+  for (const w of rows) {
+    await db.query(`UPDATE waitlist SET notified_at = now() WHERE id = $1`, [w.id]);
+    await enqueue(db, ctx.tenantId, 'waitlist.grade_opened', {
+      waitlist_id: w.id, paciente: { nome: w.name, telefone: w.phone_whatsapp },
+      grade: { profissional_id: g.professional_id, especialidade_id: g.specialty_id, equipamento_id: g.equipment_id, procedimentos: procs },
+      acao_sugerida: 'Avisar o paciente que abriram novos horários; consultar GET /api/v1/availability e agendar com waitlist_id.' });
+  }
+  if (rows.length) await audit(db, ctx, { entity: 'waitlist', entityId: g.professional_id ?? g.equipment_id ?? '-', action: 'aviso_fila_grade', diff: { avisados: rows.length } });
+  return rows.length;
 }

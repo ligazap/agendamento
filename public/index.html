@@ -225,6 +225,8 @@
           <button data-tab="balcao">Atendimentos de balcão</button>
           <button data-tab="gradeagenda">Grade dos médicos</button>
           <button data-tab="fechamentodia">Fechamento do dia</button>
+          <button data-tab="quadrohorarios">Quadro de horários</button>
+          <button data-tab="gradesociosas">Grades ociosas</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3890,6 +3892,18 @@
         <div class="toolbar"><label>Dia <input type="date" id="fcdDia"></label><button type="button" id="fcdAtualizar">Atualizar</button><button type="button" class="primary" id="fcdFechar">Fechar o dia</button></div>
         <div id="fcdResumo"></div>
         <div id="fcdLista"></div>
+      </section>
+      <!-- QUADRO DE HORÁRIOS (ADR-624) -->
+      <section id="tab-quadrohorarios" class="tab" hidden>
+        <p class="muted small">A escala do mês: em cada dia da semana, quem atende, em que horário, de qual especialidade e em que sala. Filtre por especialidade e imprima para afixar na recepção ou enviar à equipe. Sai da grade vigente no mês escolhido.</p>
+        <div class="toolbar"><label>Mês <input type="month" id="qhMes"></label><label>Especialidade <select id="qhEsp"><option value="">Todas</option></select></label><button type="button" id="qhAtualizar">Atualizar</button><button type="button" id="qhImprimir">Imprimir</button></div>
+        <div id="qhOut"></div>
+      </section>
+      <!-- PAINEL DE GRADES OCIOSAS (ADR-625) -->
+      <section id="tab-gradesociosas" class="tab" hidden>
+        <p class="muted small">Médicos e equipamentos com a agenda pouco preenchida nas próximas semanas (abaixo de 40% de ocupação). Veja a primeira vaga livre e os horários em aberto para remanejar pacientes, reduzir a grade ou divulgar os horários.</p>
+        <div class="toolbar"><label>Período <select id="goSemanas"><option value="2">2 semanas</option><option value="4" selected>4 semanas</option><option value="6">6 semanas</option><option value="8">8 semanas</option></select></label><button type="button" id="goAtualizar">Atualizar</button></div>
+        <div id="goOut"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">

@@ -348,7 +348,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
-  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 }
 
@@ -2895,7 +2895,8 @@ $('#gdaNova').onclick = run(async () => {
     { name: 'intervalo', label: 'Intervalo entre horários (min)', type: 'number', value: 20, required: true },
     { name: 'tele', label: 'Atendimento (consulta)', options: [['nao', 'Presencial'], ['sim', 'Teleconsulta (por vídeo)']], value: 'nao' },
     { name: 'de', label: 'A partir de', type: 'date', value: today(), required: true }, { name: 'ate', label: 'Até (vazio = sem fim)', type: 'date' },
-    { name: 'procs', label: 'Só estes procedimentos (nenhum = todos da especialidade)', type: 'checks', options: procs.map((p) => [p.id, p.nome]) }]);
+    { name: 'procs', label: 'Só estes procedimentos (nenhum = todos da especialidade)', type: 'checks', options: procs.map((p) => [p.id, p.nome]) },
+    { name: 'avisar', label: 'Fila de espera', type: 'checks', options: [['sim', 'Avisar quem aguarda esse médico/exame (ADR-622)']], value: ['sim'] }]);
   if (!f) return;
   const turnos = gdaTurnos(f);
   if (!turnos) return;
@@ -2903,7 +2904,7 @@ $('#gdaNova').onclick = run(async () => {
   // o equipamento fica numa sala: a grade dele usa essa sala
   const salaEq = eq ? (state.gdaEquip ?? []).find((e) => e.id === f.prof.slice(3))?.sala_id : null;
   const corpo = { ...(eq ? { equipamento_id: f.prof.slice(3), tipo: 'exame' } : { profissional_id: f.prof, tipo: f.tipo }), sala_id: salaEq ?? f.sala, dias: f.dias.map(Number), turnos,
-    intervalo_minutos: Number(f.intervalo), a_cada_semanas: Number(f.repete), teleconsulta: !eq && f.tele === 'sim' && f.tipo === 'consulta', vigencia_de: f.de, ...(f.ate ? { vigencia_ate: f.ate } : {}), ...(f.procs.length ? { procedimento_ids: f.procs } : {}) };
+    intervalo_minutos: Number(f.intervalo), a_cada_semanas: Number(f.repete), avisar_fila: (f.avisar ?? []).includes('sim'), teleconsulta: !eq && f.tele === 'sim' && f.tipo === 'consulta', vigencia_de: f.de, ...(f.ate ? { vigencia_ate: f.ate } : {}), ...(f.procs.length ? { procedimento_ids: f.procs } : {}) };
   if (!corpo.dias.length) return toast('Escolha ao menos um dia');
   await gdaPreviaSalvar(corpo, f.prof);
 });
@@ -2925,7 +2926,8 @@ const gdaPreviaSalvar = async (corpo, prof) => {
   if (!pv.pode_salvar) { await ask('Prévia da grade', resumo, []); return; }
   if (!(await ask('Prévia da grade: salvar?', resumo, []))) return;
   const out = await api('POST', '/schedule-grid', corpo);
-  toast(corpo.dia_extra ? 'Dia extra aberto' : `Grade aberta: ${out.blocos.length} bloco(s)`); $('#gdaProf').value = prof; gdaCarregar();
+  const fila = out.avisados ? ` · ${out.avisados} da fila avisado(s)` : '';
+  toast((corpo.dia_extra ? 'Dia extra aberto' : `Grade aberta: ${out.blocos.length} bloco(s)`) + fila); $('#gdaProf').value = prof; gdaCarregar();
 };
 $('#gdaExtra').onclick = run(async () => {   // dia extra (ADR-612)
   const f = await ask('Dia extra', '<p class="muted small">Um dia avulso fora da grade da semana (um sábado, um feriado trabalhado). Vale só nesse dia.</p>', [
@@ -2935,24 +2937,30 @@ $('#gdaExtra').onclick = run(async () => {   // dia extra (ADR-612)
     { name: 'inicio', label: 'Das', type: 'time', value: '08:00', required: true }, { name: 'fim', label: 'Até', type: 'time', value: '12:00', required: true },
     { name: 'pausa_ini', label: 'Pausa: das (vazio = sem pausa)', type: 'time' }, { name: 'pausa_fim', label: 'Pausa: até', type: 'time' },
     { name: 'intervalo', label: 'Intervalo entre horários (min)', type: 'number', value: 20, required: true },
-    { name: 'tele', label: 'Atendimento', options: [['nao', 'Presencial'], ['sim', 'Teleconsulta (por vídeo)']], value: 'nao' }]);
+    { name: 'tele', label: 'Atendimento', options: [['nao', 'Presencial'], ['sim', 'Teleconsulta (por vídeo)']], value: 'nao' },
+    { name: 'avisar', label: 'Fila de espera', type: 'checks', options: [['sim', 'Avisar quem aguarda esse médico (ADR-622)']], value: ['sim'] }]);
   if (!f) return;
   const turnos = gdaTurnos(f);
   if (!turnos) return;
-  await gdaPreviaSalvar({ profissional_id: f.prof, sala_id: f.sala, dia_extra: f.dia, turnos, intervalo_minutos: Number(f.intervalo), teleconsulta: f.tele === 'sim' }, f.prof);
+  await gdaPreviaSalvar({ profissional_id: f.prof, sala_id: f.sala, dia_extra: f.dia, turnos, intervalo_minutos: Number(f.intervalo), avisar_fila: (f.avisar ?? []).includes('sim'), teleconsulta: f.tele === 'sim' }, f.prof);
 });
 // ocupação por médico (ADR-614)
 const GDA_OCUP = { lotada: ['atrasado', 'lotada'], ociosa: ['agendado', 'ociosa'], equilibrada: ['confirmado', 'equilibrada'] };
+const gdaOcupTab = (lista, rot) => table([
+  [rot, (p) => `<b>${esc(p.nome)}</b>`],
+  ['Ocupação', (p) => `<b>${p.pct}%</b><div class="sub">${p.marcados}/${p.vagas}</div> <span class="badge b-${GDA_OCUP[p.situacao][0]}">${GDA_OCUP[p.situacao][1]}</span>`],
+  ...lista[0].semanas.map((w, i) => [`Semana ${i + 1}`, (p) => (p.semanas[i].vagas ? `<b>${p.semanas[i].pct}%</b><div class="sub">${p.semanas[i].marcados}/${p.semanas[i].vagas}</div>` : '<span class="muted">sem grade</span>')]),
+  ['Primeira vaga', (p) => (p.primeira_vaga ? esc(diaBR(p.primeira_vaga)) : '<span class="muted">sem vaga</span>')],
+], lista);
+// ocupação por médico (ADR-614) e por equipamento (ADR-623)
 const gdaOcupacao = async () => {
-  const r = await api('GET', `/schedule-grid/occupancy?semanas=4${gdaFiltro().profissional_id ? `&profissional_id=${gdaFiltro().profissional_id}` : ''}`);
-  const pctCel = (x) => `<b>${x.pct}%</b><div class="sub">${x.marcados}/${x.vagas}</div>`;
-  $('#gdaOcup').innerHTML = (r.profissionais.length ? `<div class="ld-resumo"><div><b>${r.profissionais.length}</b><span>médico(s) com grade</span></div><div><b>${r.resumo.lotadas}</b><span>lotada(s)</span></div><div><b>${r.resumo.ociosas}</b><span>ociosa(s)</span></div></div>` : '')
-    + (r.profissionais.length ? table([
-      ['Médico', (p) => `<b>${esc(p.nome)}</b>`],
-      ['Ocupação', (p) => `${pctCel(p)} <span class="badge b-${GDA_OCUP[p.situacao][0]}">${GDA_OCUP[p.situacao][1]}</span>`],
-      ...r.profissionais[0].semanas.map((w, i) => [`Semana ${i + 1}`, (p) => (p.semanas[i].vagas ? pctCel(p.semanas[i]) : '<span class="muted">sem grade</span>')]),
-      ['Primeira vaga', (p) => (p.primeira_vaga ? esc(diaBR(p.primeira_vaga)) : '<span class="muted">sem vaga</span>')],
-    ], r.profissionais) : '<p class="muted">Nenhum médico com grade nas próximas 4 semanas.</p>');
+  const qs = new URLSearchParams({ semanas: '4', ...gdaFiltro() });
+  const r = await api('GET', `/schedule-grid/occupancy?${qs}`);
+  const total = r.profissionais.length + (r.equipamentos?.length ?? 0);
+  $('#gdaOcup').innerHTML = (total ? `<div class="ld-resumo"><div><b>${total}</b><span>recurso(s) com grade</span></div><div><b>${r.resumo.lotadas}</b><span>lotada(s)</span></div><div><b>${r.resumo.ociosas}</b><span>ociosa(s)</span></div></div>` : '')
+    + (r.profissionais.length ? gdaOcupTab(r.profissionais, 'Médico') : '')
+    + (r.equipamentos?.length ? `<h4>Equipamentos</h4>${gdaOcupTab(r.equipamentos, 'Equipamento')}` : '')
+    + (total ? '' : '<p class="muted">Nenhum médico ou equipamento com grade nas próximas 4 semanas.</p>');
 };
 $('#gdaCopiar').onclick = run(async () => {
   const meds = gdaMedicos().map((p) => [p.id, p.nome]);
@@ -2973,6 +2981,35 @@ $('#gdaHist').onclick = run(async () => {   // histórico da grade (ADR-617)
     : '<p class="muted">Nenhuma alteração registrada pela tela da grade.</p>', []);
 });
 $('#gdaAtualizar').onclick = gdaCarregar; $('#gdaProf').onchange = gdaCarregar; $('#gdaEnc').onchange = gdaCarregar;
+// Quadro de horários do mês por especialidade (ADR-624)
+const QH_BADGE = { true: ' <span class="badge b-pendente">equipamento</span>', false: '' };
+const qhCarregar = run(async () => {
+  if (!$('#qhMes').value) $('#qhMes').value = today().slice(0, 7);
+  if ($('#qhEsp').options.length <= 1) for (const e of (state.catalog?.especialidades ?? [])) { const o = document.createElement('option'); o.value = e.id; o.textContent = e.nome; $('#qhEsp').append(o); }
+  const esp = $('#qhEsp').value;
+  const r = await api('GET', `/schedule-board?mes=${$('#qhMes').value}${esp ? `&especialidade_id=${esp}` : ''}`);
+  const corpo = r.dias.map((d) => d.blocos.length ? `<div class="card"><h4>${esc(d.nome)}</h4>${table([
+      ['Horário', (b) => `${esc(b.inicio)}–${esc(b.fim)}`],
+      ['Quem atende', (b) => `${esc(b.recurso)}${QH_BADGE[b.equipamento]}${b.quinzenal ? ` <span class="sub">a cada ${b.quinzenal} sem</span>` : ''}`],
+      ['Especialidade', (b) => esc(b.especialidade ?? '—')],
+      ['Sala', (b) => esc(b.sala)],
+    ], d.blocos)}</div>` : '').join('') || '<p class="muted">Nenhuma grade neste mês.</p>';
+  $('#qhOut').innerHTML = `<p class="small">Escala vigente de ${esc(diaBR(r.de))} a ${esc(diaBR(r.ate))}.</p>${corpo}`;
+});
+$('#qhAtualizar').onclick = qhCarregar; $('#qhEsp').onchange = qhCarregar; $('#qhMes').onchange = qhCarregar;
+$('#qhImprimir').onclick = () => window.print();
+// Painel de grades ociosas (ADR-625)
+const goCarregar = run(async () => {
+  const sem = $('#goSemanas').value || '4';
+  const r = await api('GET', `/schedule-grid/idle?semanas=${sem}`);
+  $('#goOut').innerHTML = r.ociosas.length ? `<div class="ld-resumo"><div><b>${r.ociosas.length}</b><span>grade(s) ociosa(s)</span></div><div><b>${esc(diaBR(r.de))}</b><span>de</span></div><div><b>${esc(diaBR(r.ate))}</b><span>até</span></div></div>` + table([
+      ['Recurso', (p) => `<b>${esc(p.nome)}</b>${p.tipo === 'equipamento' ? ' <span class="badge b-pendente">equipamento</span>' : ''}`],
+      ['Ocupação', (p) => `<b>${p.pct}%</b><div class="sub">${p.marcados}/${p.vagas}</div>`],
+      ['Horários livres', (p) => `${p.livres}`],
+      ['Primeira vaga', (p) => (p.primeira_vaga ? esc(diaBR(p.primeira_vaga)) : '—')],
+    ], r.ociosas) : '<p class="muted">Nenhuma grade ociosa nas próximas semanas. 👍</p>';
+});
+$('#goAtualizar').onclick = goCarregar; $('#goSemanas').onchange = goCarregar;
 // fechamento do dia (ADR-609)
 const fcdCarregar = run(async () => {
   if (!$('#fcdDia').value) $('#fcdDia').value = today();
