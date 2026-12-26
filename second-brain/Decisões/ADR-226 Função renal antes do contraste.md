@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-19
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, laboratorio, imagem]
 ---
 # ADR-226: Função renal antes do contraste

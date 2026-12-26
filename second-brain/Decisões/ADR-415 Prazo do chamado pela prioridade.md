@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, servicos-internos, chamados]
 ---
 # ADR-415: Prazo do chamado pela prioridade

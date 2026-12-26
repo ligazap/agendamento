@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, encaixe]
 ---
 # ADR-153: Pedido de encaixe com decisão do médico

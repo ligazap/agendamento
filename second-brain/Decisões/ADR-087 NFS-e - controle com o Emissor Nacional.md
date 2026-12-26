@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, nfse, fiscal, iss, faturamento]
 ---
 # ADR-087: NFS-e – controle com o Emissor Nacional

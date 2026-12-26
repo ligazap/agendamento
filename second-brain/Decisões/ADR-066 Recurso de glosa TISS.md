@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, faturamento, convenios, tiss, glosas, ans]
 ---
 # ADR-066: Recurso de glosa no Padrão TISS (RECURSO_GLOSA)

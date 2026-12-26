@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, convenio, faturamento, ligazap]
 ---
 # ADR-186: Autorização prévia com prazo

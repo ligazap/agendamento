@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-20
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, seguranca, preparo]
 ---
 # ADR-236: Suspensão de medicamentos

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-16
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ui, agenda]
 ---
 # ADR-222: Agendas do dia por prestador e agenda completa do dia

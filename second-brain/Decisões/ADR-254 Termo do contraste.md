@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-20
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, contraste, consentimento]
 ---
 # ADR-254: Termo do contraste

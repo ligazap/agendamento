@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, utilidades, tabagismo, interface]
 ---
 # ADR-512: Resumos e contadores da leva 17

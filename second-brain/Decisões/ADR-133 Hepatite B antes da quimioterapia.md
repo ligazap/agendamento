@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, hepatite-b, reativacao, prescricao]
 ---
 # ADR-133: Triagem de hepatite B antes da quimioterapia

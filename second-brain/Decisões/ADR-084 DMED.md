@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, financeiro, fiscal, receita-federal, lgpd]
 ---
 # ADR-084: DMED

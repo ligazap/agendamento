@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, prontuario, pep, alergia, evolucao, soap, cid10, linha-do-tempo]
 ---
 # ADR-034: Prontuário eletrônico, alergias e evolução assinada com adendo

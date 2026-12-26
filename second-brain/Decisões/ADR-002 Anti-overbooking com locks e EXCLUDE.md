@@ -2,7 +2,7 @@
 tipo: adr
 status: aceita
 data: 2026-12-07
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr]
 ---
 # ADR-002 Anti-overbooking com locks e EXCLUDE

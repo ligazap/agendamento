@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-11
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, atestado, declaracao, paciente, recepcao]
 ---
 # ADR-096: Atestado médico e declaração de comparecimento

@@ -1,6 +1,6 @@
 ---
 tipo: runbook
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [runbook, ligazap, whatsapp]
 ---
 # Ligar o LigaZap ao LigaSystem

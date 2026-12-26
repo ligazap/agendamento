@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, tabagismo, assistencial, medicamentos]
 ---
 # ADR-510: Tratamento com prescrição

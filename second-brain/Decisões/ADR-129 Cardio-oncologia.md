@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, cardio-oncologia, antraciclina, anti-her2, prescricao]
 ---
 # ADR-129: Cardio-oncologia (vigilância da FEVE)

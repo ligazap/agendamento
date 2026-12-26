@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, engajamento, clima]
 ---
 # ADR-447: Resultado da pesquisa só com o grupo mínimo

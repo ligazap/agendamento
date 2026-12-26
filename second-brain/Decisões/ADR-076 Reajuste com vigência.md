@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, convenio, faturamento, tabela, migration]
 ---
 # ADR-076: Reajuste de tabela com vigência

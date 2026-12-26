@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, convenio, guia, faturamento]
 ---
 # ADR-170: Saldo de sessões autorizadas

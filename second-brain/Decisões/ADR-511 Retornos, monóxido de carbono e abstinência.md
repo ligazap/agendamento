@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, tabagismo, assistencial]
 ---
 # ADR-511: Retornos, monóxido de carbono e abstinência

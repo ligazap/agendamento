@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-20
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, laudos, seguimento]
 ---
 # ADR-261: Achado incidental

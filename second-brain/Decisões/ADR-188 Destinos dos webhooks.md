@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, webhooks, integracao, ligazap]
 ---
 # ADR-188: Destinos dos webhooks

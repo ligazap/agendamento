@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-15
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, ccih, higienizacao]
 ---
 # ADR-215: Precaução de contato na agenda

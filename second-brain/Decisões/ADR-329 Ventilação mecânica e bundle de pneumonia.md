@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, enfermagem, uti, ccih]
 ---
 # ADR-329: Ventilação mecânica e bundle de pneumonia

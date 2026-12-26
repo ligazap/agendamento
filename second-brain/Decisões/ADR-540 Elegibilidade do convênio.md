@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-25
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, convenios]
 ---
 # ADR-540: Elegibilidade do convênio

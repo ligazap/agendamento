@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-26
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, seguranca, lgpd]
 ---
 # ADR-619: Revisão de segurança e LGPD

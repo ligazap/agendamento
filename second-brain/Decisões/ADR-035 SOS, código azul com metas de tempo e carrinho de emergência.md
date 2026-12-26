@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, sos, codigo-azul, resposta-rapida, rcp, carrinho-de-emergencia]
 ---
 # ADR-035: SOS, código azul com metas de tempo e carrinho de emergência

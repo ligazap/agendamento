@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-11
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, comissao, financeiro, parceiros, folha]
 ---
 # ADR-093: Comissões de equipe e parceiros

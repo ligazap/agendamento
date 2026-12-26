@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, nausea, antiemetico, prescricao]
 ---
 # ADR-135: Risco emetogênico do protocolo e esquema antiemético

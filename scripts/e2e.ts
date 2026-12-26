@@ -8339,6 +8339,7 @@ async function main() {
     await secaoGradeTurnos(q1);
     await secaoGradeQuinzenal(q1);
     await secaoPapelSuporte(q1);
+    await secaoGradeLeva(q1);
   }
 
 
@@ -20577,4 +20578,70 @@ async function secaoPapelSuporte(q1: (sql: string, params?: unknown[]) => Promis
   // o papel existe no enum e nenhum grant de tabela foi aberto a anon/authenticated por causa dele
   const [en] = await q1(`SELECT 'suporte' = ANY(enum_range(NULL::api_role)::text[]) AS ok`);
   check('o papel suporte existe no enum api_role', en.ok === true);
+}
+
+async function secaoGradeLeva(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Fila avisada ao abrir grade, ocupação por equipamento, quadro de horários e grades ociosas (ADR-622 a 625)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const ONC = '20000000-0000-4000-8000-000000000001', ONCP = '70000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+  let seg = addD(hojeSp, 1); while (dow(seg) !== 1) seg = addD(seg, 1); // próxima segunda-feira
+  const mes = seg.slice(0, 7);
+  const [ESP] = await q1(`INSERT INTO specialties (tenant_id, code, name) VALUES ($1, 'fila12', 'Especialidade Fila 12') RETURNING id`, [T]);
+  const [P] = await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, 'Dra. Fila Leva Doze', 'medico', $2) RETURNING id`, [T, ESP.id]);
+  const [S] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Fila 12', 'consultorio') RETURNING id`, [T]);
+  const pac = async (n: number, nome: string) => { const b = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(n), nome })).body; return (b.paciente?.id ?? b.id) as string; };
+  const A = await pac(59610, 'Fila Espera Um'), B = await pac(59611, 'Fila Espera Dois'), C = await pac(59612, 'Fila Outro Medico');
+  // A: aguarda o procedimento; B: aguarda a especialidade; C: preso a OUTRO médico (não deve ser avisado)
+  const [OUTRO] = await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, 'Dr. Outro Fila 12', 'medico', $2) RETURNING id`, [T, ESP.id]);
+  await q1(`INSERT INTO waitlist (tenant_id, patient_id, type, procedure_id, specialty_id, priority, status, source) VALUES ($1, $2, 'consulta', NULL, $3, 'alta', 'aguardando', 'recepcao')`, [T, A, ESP.id]);
+  await q1(`INSERT INTO waitlist (tenant_id, patient_id, type, procedure_id, specialty_id, priority, status, source) VALUES ($1, $2, 'consulta', NULL, $3, 'normal', 'aguardando', 'recepcao')`, [T, B, ESP.id]);
+  await q1(`INSERT INTO waitlist (tenant_id, patient_id, type, procedure_id, specialty_id, professional_id, priority, status, source) VALUES ($1, $2, 'consulta', NULL, $3, $4, 'normal', 'aguardando', 'recepcao')`, [T, C, ESP.id, OUTRO.id]);
+
+  // ADR-622: abrir a grade avisa a fila (sem consumir), audita e enfileira o evento
+  const base = { sala_id: S.id, dias: [1], inicio: '08:00', fim: '12:00', intervalo_minutos: 30, vigencia_de: seg };
+  const gc = await call('admin', 'POST', '/api/v1/schedule-grid', { ...base, profissional_id: P.id });
+  check('abrir grade avisa a fila: 2 da especialidade (o 3º, preso a outro médico, não)', gc.status === 201 && gc.body?.avisados === 2, gc.body?.avisados ?? gc.body?.erro);
+  const [wl] = await q1(`SELECT count(*) FILTER (WHERE status = 'aguardando') AS aguardando, count(*) FILTER (WHERE notified_at IS NOT NULL) AS avisados FROM waitlist WHERE tenant_id = $1 AND patient_id = ANY($2::uuid[])`, [T, [A, B]]);
+  check('a fila não é consumida: seguem aguardando, só com notified_at', Number(wl.aguardando) === 2 && Number(wl.avisados) === 2, wl);
+  const [ob] = await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE tenant_id = $1 AND event_type = 'waitlist.grade_opened' AND payload->'grade'->>'profissional_id' = $2`, [T, P.id]);
+  check('evento waitlist.grade_opened enfileirado para cada avisado', ob.n === 2, ob.n);
+  const [au] = await q1(`SELECT count(*)::int AS n, max(actor_name) AS ator FROM audit_logs WHERE tenant_id = $1 AND action = 'aviso_fila_grade' AND entity_id = $2`, [T, P.id]);
+  check('o aviso da fila fica auditado com o papel de quem abriu', au.n === 1 && /\(admin\)$/.test(au.ator), au);
+  const [P2] = await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, 'Dra. Sem Aviso 12', 'medico', $2) RETURNING id`, [T, ONC]);
+  const [S2] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório SemAviso 12', 'consultorio') RETURNING id`, [T]);
+  const gc2 = await call('admin', 'POST', '/api/v1/schedule-grid', { ...base, sala_id: S2.id, profissional_id: P2.id, avisar_fila: false });
+  check('avisar_fila:false abre a grade sem avisar a fila', gc2.status === 201 && gc2.body?.avisados === 0, gc2.body?.avisados);
+
+  // ADR-623: ocupação por equipamento
+  const [px] = await q1(`SELECT id, exam_modality, room_kind FROM procedures WHERE id = '70000000-0000-4000-8000-000000000013'`);
+  const [se] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala Equip 12', $2) RETURNING id`, [T, px.room_kind]);
+  const [eq] = await q1(`INSERT INTO equipments (tenant_id, room_id, name, modality) VALUES ($1, $2, 'Aparelho Leva Doze', $3) RETURNING id`, [T, se.id, px.exam_modality]);
+  const ge = await call('admin', 'POST', '/api/v1/schedule-grid', { equipamento_id: eq.id, tipo: 'exame', sala_id: se.id, dias: [1], inicio: '14:00', fim: '16:00', intervalo_minutos: 30, procedimento_ids: [px.id], vigencia_de: seg });
+  const oc = await call('recepcao', 'GET', `/api/v1/schedule-grid/occupancy?equipamento_id=${eq.id}&semanas=4`);
+  check('ocupação por equipamento: aparece em equipamentos[], sem médicos na lista', ge.status === 201 && oc.status === 200
+    && oc.body?.equipamentos?.some((e: any) => e.id === eq.id) && (oc.body?.profissionais ?? []).length === 0, [oc.body?.equipamentos?.length, (oc.body?.profissionais ?? []).length]);
+
+  // ADR-624: quadro de horários do mês
+  const qb = await call('recepcao', 'GET', `/api/v1/schedule-board?mes=${mes}&especialidade_id=${ESP.id}`);
+  const seg2 = qb.body?.dias?.find((d: any) => d.dia === 1);
+  check('quadro de horários: a segunda traz a grade do médico na especialidade', qb.status === 200 && !!seg2
+    && seg2.blocos.some((b: any) => b.recurso === 'Dra. Fila Leva Doze' && b.inicio === '08:00' && b.especialidade), seg2?.blocos?.length);
+  check('quadro: mês inválido → 400', (await call('recepcao', 'GET', '/api/v1/schedule-board?mes=2026-13')).status === 400);
+
+  // ADR-625: painel de grades ociosas
+  const idle = await call('recepcao', 'GET', '/api/v1/schedule-grid/idle?semanas=4');
+  check('painel de grades ociosas: a grade recém-aberta (sem marcações) está ociosa', idle.status === 200
+    && idle.body?.ociosas?.some((pp: any) => pp.id === P.id && pp.situacao === 'ociosa'), idle.body?.ociosas?.length);
+
+  // RLS/isolamento: outro hospital não vê nada disto
+  const outro = await call('recVida', 'GET', '/api/v1/schedule-grid/idle?semanas=4');
+  const outroBoard = await call('recVida', 'GET', `/api/v1/schedule-board?mes=${mes}`);
+  check('outro hospital não vê as grades ociosas nem o quadro deste', outro.status === 200 && outroBoard.status === 200
+    && (outro.body?.ociosas ?? []).every((pp: any) => pp.id !== P.id)
+    && (outroBoard.body?.dias ?? []).every((d: any) => (d.blocos ?? []).every((b: any) => b.recurso !== 'Dra. Fila Leva Doze')));
+  const [vaz] = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'aviso_fila_grade' AND tenant_id <> $1`, [T]);
+  check('nenhum aviso de fila vazou para outro tenant', vaz.n === 0);
 }

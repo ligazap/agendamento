@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, rouparia, lavanderia, hotelaria, estoque]
 ---
 # ADR-044: Rouparia, enxoval por local e lavanderia

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, integracao, fhir, interoperabilidade]
 ---
 # ADR-061: FHIR R4 somente leitura para a agenda

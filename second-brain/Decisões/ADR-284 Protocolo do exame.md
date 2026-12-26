@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-21
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, sadt, preparo, laudos]
 ---
 # ADR-284: Protocolo do exame

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, tabagismo, assistencial, oncologia]
 ---
 # ADR-509: Avaliação para cessação do tabagismo

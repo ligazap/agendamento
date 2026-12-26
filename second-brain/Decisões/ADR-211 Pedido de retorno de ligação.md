@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-15
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, atendimento, whatsapp, portal]
 ---
 # ADR-211: Pedido de retorno de ligação

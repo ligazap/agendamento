@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, farmacia, seguranca-do-paciente, oncologia, portal]
 ---
 # ADR-110: Conciliação medicamentosa

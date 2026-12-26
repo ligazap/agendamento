@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, corpo-clinico, acreditacao]
 ---
 # ADR-336: Credenciamento do corpo clínico

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, resumo]
 ---
 # ADR-500: Resumo e contador de necrotério, elevadores e intérpretes

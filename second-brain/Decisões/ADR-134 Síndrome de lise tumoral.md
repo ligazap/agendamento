@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, hematologia, lise-tumoral, prescricao]
 ---
 # ADR-134: Síndrome de lise tumoral, risco e profilaxia

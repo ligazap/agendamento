@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, higienizacao, leitos, ccih]
 ---
 # ADR-023: Higienização e liberação de leitos

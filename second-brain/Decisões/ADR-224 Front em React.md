@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-16
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ui, react]
 ---
 # ADR-224: Front em React, migrado aos poucos

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-16
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ui]
 ---
 # ADR-219: Visual do mapa no sistema todo

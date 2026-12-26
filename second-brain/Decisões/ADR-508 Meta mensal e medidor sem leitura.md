@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, utilidades, apoio]
 ---
 # ADR-508: Meta mensal e medidor sem leitura

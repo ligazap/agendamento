@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, anatomia-patologica, oncologia, lei-60-dias, lei-30-dias]
 ---
 # ADR-025: Anatomia patológica e prazos legais do paciente oncológico

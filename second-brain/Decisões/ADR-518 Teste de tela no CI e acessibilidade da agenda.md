@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, testes, ci, acessibilidade, agendamento, busca]
 ---
 # ADR-518: Teste de tela no CI, acessibilidade da agenda e busca em todas as telas

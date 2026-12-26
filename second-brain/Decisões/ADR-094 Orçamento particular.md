@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-11
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, orcamento, particular, financeiro, paciente]
 ---
 # ADR-094: Orçamento particular

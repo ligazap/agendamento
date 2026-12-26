@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, geriatria, g8, prescricao]
 ---
 # ADR-132: Triagem geriátrica G8 antes da quimioterapia

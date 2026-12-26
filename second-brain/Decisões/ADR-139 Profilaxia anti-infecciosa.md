@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, infeccao, pneumocistose, herpes]
 ---
 # ADR-139: Profilaxia anti-infecciosa (pneumocistose e herpes)

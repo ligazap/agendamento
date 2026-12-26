@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, refeitorio]
 ---
 # ADR-475: Lançamento fora do horário e refeição de terceiro

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, faltas, financeiro, particular]
 ---
 # ADR-175: Taxa de falta e cancelamento tardio

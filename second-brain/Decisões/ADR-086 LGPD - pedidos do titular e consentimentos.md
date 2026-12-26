@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, lgpd, privacidade, prontuario, conformidade]
 ---
 # ADR-086: LGPD – pedidos do titular e consentimentos

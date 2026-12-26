@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-21
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, sadt, equipe, seguranca]
 ---
 # ADR-290: Habilitação do técnico

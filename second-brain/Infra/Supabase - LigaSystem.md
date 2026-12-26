@@ -1,7 +1,7 @@
 ---
 tipo: infra
 plataforma: supabase
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 supabase_project_name: LigaSystem
 supabase_project_ref: kurxfcibitxlwierplta
 supabase_region: sa-east-1
@@ -12,7 +12,7 @@ tags: [infra, supabase, banco]
 ---
 # Supabase — Agendamento (`kurxfcibitxlwierplta`)
 
-Banco gerenciado do [[LigaSystem]]. O código está em [[GitHub - ligazap-agendamento]].
+Banco gerenciado do [[Croft]]. O código está em [[GitHub - ligazap-agendamento]].
 
 ## O que foi aplicado
 Migrations, na ordem:

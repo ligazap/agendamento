@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, paliativos, prontuario, seguranca-do-paciente]
 ---
 # ADR-109: Cuidados paliativos

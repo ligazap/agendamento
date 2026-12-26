@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, internacao, seguranca-do-paciente, logistica]
 ---
 # ADR-344: Transporte interno de pacientes

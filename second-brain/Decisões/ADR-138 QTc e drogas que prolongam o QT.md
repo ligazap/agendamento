@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, qtc, ecg, cardiotoxicidade]
 ---
 # ADR-138: ECG com QTc antes de drogas que prolongam o QT

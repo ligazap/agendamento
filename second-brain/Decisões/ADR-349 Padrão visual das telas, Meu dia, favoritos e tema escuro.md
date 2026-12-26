@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, visual, acessibilidade]
 ---
 # ADR-349: Padrão visual das telas, Meu dia, favoritos e tema escuro

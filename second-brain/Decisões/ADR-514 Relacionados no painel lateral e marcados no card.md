@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, agendamento, navegacao, interface]
 ---
 # ADR-514: Relacionados no painel lateral e marcados do dia no card do médico

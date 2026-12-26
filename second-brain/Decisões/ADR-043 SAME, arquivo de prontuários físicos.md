@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, same, prontuario, arquivo, lgpd]
 ---
 # ADR-043: SAME, arquivo de prontuários físicos

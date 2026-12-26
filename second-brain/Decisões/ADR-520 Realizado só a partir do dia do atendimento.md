@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agendamento, recepcao, regra]
 ---
 # ADR-520: "Realizado" só a partir do dia do atendimento

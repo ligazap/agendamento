@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, chaves, seguranca, apoio]
 ---
 # ADR-503: Chave restrita com lista de autorizados

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, manutencao, equipamentos]
 ---
 # ADR-012: Manutenção de equipamentos com parada na agenda

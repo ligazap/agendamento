@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-20
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, medicina-nuclear, quimioterapia]
 ---
 # ADR-251: Quimioterapia antes do PET-CT

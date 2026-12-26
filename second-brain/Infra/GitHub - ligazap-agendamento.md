@@ -1,7 +1,7 @@
 ---
 tipo: infra
 plataforma: github
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 github_repo: ligazap/agendamento
 url: https://github.com/ligazap/agendamento
 branch_padrao: main
@@ -10,7 +10,7 @@ tags: [infra, github]
 ---
 # GitHub — ligazap/agendamento
 
-Repositório do código do [[LigaSystem]]. O banco correspondente é [[Supabase - LigaSystem]].
+Repositório do código do [[Croft]]. O banco correspondente é [[Supabase - LigaSystem]].
 
 - Clonar: `git clone https://github.com/ligazap/agendamento`
 - O vault `second-brain/` vive dentro deste repositório.

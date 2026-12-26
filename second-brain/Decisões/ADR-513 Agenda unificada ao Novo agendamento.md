@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, agendamento, interface]
 ---
 # ADR-513: Agenda unificada ao Novo agendamento, no próprio site

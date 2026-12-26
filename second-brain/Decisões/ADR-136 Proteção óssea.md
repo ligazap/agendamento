@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, metastase-ossea, bisfosfonato, denosumabe]
 ---
 # ADR-136: Agente de proteção óssea (ácido zoledrônico, pamidronato, denosumabe)

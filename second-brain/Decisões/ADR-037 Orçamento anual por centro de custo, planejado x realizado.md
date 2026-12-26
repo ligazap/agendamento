@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, orcamento, centro-de-custo, financeiro, planejamento]
 ---
 # ADR-037: Orçamento anual por centro de custo, planejado x realizado

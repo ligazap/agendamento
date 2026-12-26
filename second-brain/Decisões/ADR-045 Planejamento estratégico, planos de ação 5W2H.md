@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, planejamento, 5w2h, qualidade, acreditacao]
 ---
 # ADR-045: Planejamento estratégico, planos de ação 5W2H

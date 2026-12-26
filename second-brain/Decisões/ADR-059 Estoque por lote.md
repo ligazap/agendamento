@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, estoque, banco, agendamento]
 ---
 # ADR-059: Estoque por lote, validade e cota diária

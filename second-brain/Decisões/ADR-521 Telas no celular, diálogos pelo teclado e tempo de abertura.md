@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, acessibilidade, celular, testes, ci, desempenho]
 ---
 # ADR-521: Telas no celular, diálogos pelo teclado, tempo de abertura e "Realizado" no mesmo dia

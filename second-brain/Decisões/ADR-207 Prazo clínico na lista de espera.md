@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, lista-de-espera, prazo]
 ---
 # ADR-207: Prazo clínico na lista de espera

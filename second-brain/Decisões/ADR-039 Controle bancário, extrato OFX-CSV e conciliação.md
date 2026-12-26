@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, banco, conciliacao, ofx, financeiro, fluxo-de-caixa]
 ---
 # ADR-039: Controle bancário, extrato OFX/CSV e conciliação

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, licitacoes, contratos, compras, contas-a-pagar]
 ---
 # ADR-047: Licitações e contratos

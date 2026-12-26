@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, profissional, whatsapp, ligazap]
 ---
 # ADR-204: Agenda do dia do profissional

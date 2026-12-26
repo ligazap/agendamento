@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-19
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, seguranca, prontuario]
 ---
 # ADR-228: Alergia a contraste

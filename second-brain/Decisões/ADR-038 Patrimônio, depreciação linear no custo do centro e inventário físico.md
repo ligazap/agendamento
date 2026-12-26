@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, patrimonio, depreciacao, inventario, custos, financeiro]
 ---
 # ADR-038: Patrimônio, depreciação linear no custo do centro e inventário físico

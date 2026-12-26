@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zq', data: 'dezembro de 2026', titulo: 'Grade: fila avisada, equipamentos e quadro do mês', itens: [
+    'Ao abrir uma grade ou um dia extra, quem está na fila de espera por aquele médico, especialidade ou exame é avisado dos novos horários (dá para desmarcar na hora de abrir).',
+    'A ocupação agora mostra também os equipamentos, não só os médicos.',
+    'Quadro de horários: a escala do mês por especialidade, para imprimir e afixar.',
+    'Painel de grades ociosas: médicos e equipamentos com agenda pouco preenchida, para remanejar ou divulgar.',
+  ] },
   { versao: '2026-12-zp', data: 'dezembro de 2026', titulo: 'Agora somos Croft', itens: [
     'O sistema passa a se chamar Croft. É só o nome e a marca: telas, acessos e dados continuam os mesmos.',
   ] },

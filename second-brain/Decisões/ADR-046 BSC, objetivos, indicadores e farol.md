@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, bsc, indicadores, planejamento, qualidade, acreditacao]
 ---
 # ADR-046: BSC, objetivos, indicadores e farol

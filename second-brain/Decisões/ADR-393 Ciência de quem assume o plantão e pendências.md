@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, equipe, plantao]
 ---
 # ADR-393: Ciência de quem assume o plantão e pendências

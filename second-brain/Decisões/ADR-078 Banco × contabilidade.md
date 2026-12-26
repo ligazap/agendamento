@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, contabilidade, banco, conciliacao]
 ---
 # ADR-078: Banco × contabilidade

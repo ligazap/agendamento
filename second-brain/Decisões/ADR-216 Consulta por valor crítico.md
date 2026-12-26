@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-15
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, laboratorio, whatsapp]
 ---
 # ADR-216: Consulta por valor crítico

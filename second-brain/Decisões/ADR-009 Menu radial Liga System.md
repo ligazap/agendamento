@@ -2,7 +2,7 @@
 tipo: decisao
 status: substituída
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ui]
 ---
 # ADR-009: Menu radial Liga System

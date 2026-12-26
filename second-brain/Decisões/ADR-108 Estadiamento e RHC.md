@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, rhc, inca, indicadores, habilitacao]
 ---
 # ADR-108: Estadiamento e Registro Hospitalar de Câncer

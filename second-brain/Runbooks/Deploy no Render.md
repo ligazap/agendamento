@@ -1,11 +1,11 @@
 ---
 tipo: runbook
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [runbook, deploy, render]
 ---
 # Deploy no Render (gratuito)
 
-Coloca o [[LigaSystem]] online em [[Render - ligasystem-api]], usando o banco [[Supabase - LigaSystem]], sem custo ([[ADR-006 Infraestrutura 100% gratuita]]).
+Coloca o [[Croft]] online em [[Render - ligasystem-api]], usando o banco [[Supabase - LigaSystem]], sem custo ([[ADR-006 Infraestrutura 100% gratuita]]).
 
 ## Antes
 1. `npm run verify:targets` deve terminar com ✅ (confere GitHub, Supabase e `render.yaml`).
@@ -18,7 +18,7 @@ Coloca o [[LigaSystem]] online em [[Render - ligasystem-api]], usando o banco [[
    - `DATABASE_URL`: cole o que vem depois do `=` na linha do `.env`
 4. **Apply**. O primeiro build leva ~2–4 min.
 5. Copie a URL pública (ex.: `https://ligasystem-api.onrender.com`):
-   - em `api_url` no frontmatter de [[LigaSystem]];
+   - em `api_url` no frontmatter de [[Croft]];
    - no GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**, nome `API_URL`.
 6. No GitHub, **Actions → Manter API acordada → Run workflow** para testar o ping.
 

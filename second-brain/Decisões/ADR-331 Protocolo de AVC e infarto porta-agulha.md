@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, emergencia, protocolos, indicadores]
 ---
 # ADR-331: Protocolo de AVC e infarto porta-agulha
