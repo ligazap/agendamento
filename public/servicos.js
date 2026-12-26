@@ -1,4 +1,4 @@
-// Liga System — serviços internos (ADR-410 a ADR-419): reserva de salas e equipamentos, chamados entre setores
+// Croft — serviços internos (ADR-410 a ADR-419): reserva de salas e equipamentos, chamados entre setores
 // (prazo, atendimento, conclusão e avaliação), malote de documentos e contador no menu.
 import { noPlano } from './menu.js';
 import { icone } from './icones.js';

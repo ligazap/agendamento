@@ -1,4 +1,4 @@
-// Liga System — padrão das telas (ADR-349): cabeçalho com área, título e descrição; favoritos e recentes no menu;
+// Croft — padrão das telas (ADR-349): cabeçalho com área, título e descrição; favoritos e recentes no menu;
 // painel "Meu dia" (rota própria #/meu-dia, ADR-480); tema claro/escuro. Não muda o comportamento das telas: só organiza o que já existe.
 // Rotas (ADR-480): #/<tela>, #/meu-dia, #/modulo/<id>; tela fora do plano mostra "Módulo não contratado". Caminho e Relacionados
 // saem de navegacao.js.
@@ -18,11 +18,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 /** Telas da navegação que não ganham o cabeçalho padrão (têm o seu próprio). */
 const ALIAS = { agenda: 'novo' };
 const SEM_CABECALHO = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag', 'fichapac']);
-/** Rotas antigas que levam ao Início (ADR-501): a tela "Liga System" e o Meu dia agora são uma tela só. */
+/** Rotas antigas que levam ao Início (ADR-501): a tela "Croft" e o Meu dia agora são uma tela só. */
 const PARA_O_INICIO = { 'liga-system': '', ligasystem: '', hub: '', home: '' };
 const ROTA_TAB = { 'meu-dia': 'meudia' };   // o Meu dia tem página própria (ADR-523)
 
-/** Caminho da tela: Liga System › Seção › Módulo (link para a página dele) › tela-mãe › tela. */
+/** Caminho da tela: Croft › Seção › Módulo (link para a página dele) › tela-mãe › tela. */
 function trilha(tab) {
   const e = canonica(tab);
   if (!e) return '<nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Início</a></li></ol></nav>';
@@ -263,7 +263,7 @@ function prepararImpressao(getInfo) {
     if (!c) { c = document.createElement('div'); c.id = 'impCab'; c.className = 'imp-cab'; document.querySelector('main')?.prepend(c); }
     const { hospital, usuario } = getInfo();
     const sec = document.querySelector('main > .tab:not([hidden])');
-    c.innerHTML = `<b>${esc(hospital ?? 'Liga System')}</b><span>${esc(sec?.querySelector('.tela-titulo')?.textContent ?? 'Liga System')}</span>
+    c.innerHTML = `<b>${esc(hospital ?? 'Croft')}</b><span>${esc(sec?.querySelector('.tela-titulo')?.textContent ?? 'Croft')}</span>
       <small>Impresso por ${esc(usuario ?? '—')} em ${new Date().toLocaleString('pt-BR')} · documento interno, contém dados protegidos pela LGPD</small>`;
   });
 }

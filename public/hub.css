@@ -1,4 +1,4 @@
-/* Liga System — mapa de módulos da tela inicial (hub.js). Só CSS: sem fontes, imagens ou bibliotecas externas. */
+/* Croft — mapa de módulos da tela inicial (hub.js). Só CSS: sem fontes, imagens ou bibliotecas externas. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 #tab-inicio { margin: -1rem; }   /* o mapa ocupa a largura toda do <main> */

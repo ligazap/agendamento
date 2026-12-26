@@ -159,7 +159,7 @@ export function TelaAbrindo() {
     <div className="app-aurora grid min-h-dvh place-items-center" role="status" aria-live="polite">
       <div className="flex flex-col items-center gap-4 text-center">
         <Marca compacta />
-        <p className="text-sm text-ink-2">{acordando ? 'O servidor está acordando. Isso pode levar até um minuto.' : 'Abrindo o LigaSystem…'}</p>
+        <p className="text-sm text-ink-2">{acordando ? 'O servidor está acordando. Isso pode levar até um minuto.' : 'Abrindo o Croft…'}</p>
       </div>
     </div>
   );

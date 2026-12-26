@@ -2,11 +2,11 @@
 
 O LigaZap (repositório `ligazap/whatsapp`) é o atendimento de WhatsApp com assistente virtual por regras
 (botões, LGPD, triagem de emergência, lembrete na véspera). Ele tem um **conector de API sem código**
-(Configurações → Integração da agenda) que chama a agenda oficial do hospital. O LigaSystem expõe, em
+(Configurações → Integração da agenda) que chama a agenda oficial do hospital. O Croft expõe, em
 `/api/v1/ligazap`, as rotas exatamente no formato que esse conector já sabe chamar. **Nada muda no código do LigaZap.**
 
 ```
-Paciente ─WhatsApp─▶ LigaZap (assistente)  ── conector (https, Bearer) ──▶  LigaSystem /api/v1/ligazap
+Paciente ─WhatsApp─▶ LigaZap (assistente)  ── conector (https, Bearer) ──▶  Croft /api/v1/ligazap
                         ▲  catálogo (1 h) e ocupados (5 min)  ◀───────────  especialidades, convênios,
                         │                                                   profissionais, ocupados
                         └─ agendada / remarcada / cancelada / status / pedido ──▶ cria, remarca, cancela, confirma, fila de espera
@@ -30,7 +30,7 @@ Paciente ─WhatsApp─▶ LigaZap (assistente)  ── conector (https, Bearer)
 | `pedidoConversa` | `POST /conversa` | `200 { resultado, mensagem_whatsapp }`: link do portal, código de indicação, resposta à falta (ADR-345) e resposta aos convites, com assunto e referência (ADR-348) |
 | `lerConfiguracao` | `GET /configuracao` | JSON pronto para colar no LigaZap; com esta operação salva, o LigaZap relê as operações de hora em hora (ADR-346) |
 
-(*) `listarGrade` exige a versão do LigaZap com essa operação (a grade passa a ser cadastrada **só no LigaSystem** e fica
+(*) `listarGrade` exige a versão do LigaZap com essa operação (a grade passa a ser cadastrada **só no Croft** e fica
 só leitura no LigaZap). Na versão anterior, o LigaZap recusa salvar com `listarGrade`: tire esse item do JSON e cadastre a grade nos dois.
 
 Chave: papel `api_bot_whatsapp` (a chave da recepção ou de outros papéis recebe 403). Erros trazem `mensagem`
@@ -41,11 +41,11 @@ no topo do JSON, que é o que o diário do LigaZap mostra (ex.: `HORARIO_INDISPO
 - **Uma especialidade do LigaZap = um procedimento de consulta** agendável pelo WhatsApp (`bot_bookable`): o de
   primeira consulta; sem ele, o primeiro em ordem alfabética. Retorno e parecer continuam com a recepção.
 - **Grade** enviada: as grades de consulta liberadas para o WhatsApp e válidas hoje; `duracao_min` = duração da 1ª consulta,
-  com o mesmo início do LigaSystem (os horários do LigaZap caem na grade daqui).
+  com o mesmo início do Croft (os horários do LigaZap caem na grade daqui).
 - **Profissionais** enviados: médicos ativos com grade de consulta liberada para o WhatsApp (`allow_bot`).
-- **Ocupados** = o dia inteiro do profissional **menos** os horários livres do LigaSystem para aquele procedimento
+- **Ocupados** = o dia inteiro do profissional **menos** os horários livres do Croft para aquele procedimento
   (sala, bloqueios, antecedência mínima e conflitos já descontados). O LigaZap só oferece o que sobra.
-- **Agendar** exige o **início exato** de um horário livre do LigaSystem; o resto da validação é a mesma do agente
+- **Agendar** exige o **início exato** de um horário livre do Croft; o resto da validação é a mesma do agente
   (conflito do paciente, cobertura do convênio, estoque). Sem convênio = particular.
 - **Paciente:** pelo CPF; sem CPF, pelo telefone da conversa + nome (+ nascimento). Não achou: cadastro mínimo
   (se `bot_can_create_patient`), com CPF quando veio. Recomendado ligar "exigir CPF" no assistente do LigaZap.
@@ -56,12 +56,12 @@ no topo do JSON, que é o que o diário do LigaZap mostra (ex.: `HORARIO_INDISPO
 - **Remarcar:** o LigaZap cancela a consulta antiga e cria a nova, e manda os dois eventos juntos (o "cancelada" da
   antiga costuma chegar primeiro). Se a anterior ainda está ativa, é uma remarcação normal (fica "reagendado"); se já
   foi cancelada, cria a nova com o mesmo paciente e liga as duas (`rescheduled_from`); se a anterior nunca chegou ao
-  LigaSystem (caminho `/agendamentos//remarcar`), cria a nova com a especialidade e o paciente do corpo.
-- "realizada" e "faltou" vindos do LigaZap são ignorados: quem registra é a recepção do LigaSystem.
+  Croft (caminho `/agendamentos//remarcar`), cria a nova com a especialidade e o paciente do corpo.
+- "realizada" e "faltou" vindos do LigaZap são ignorados: quem registra é a recepção do Croft.
 
 ## Passo a passo
 
-1. **Chave do LigaSystem** (terminal, na pasta do projeto, com o `.env` de produção):
+1. **Chave do Croft** (terminal, na pasta do projeto, com o `.env` de produção):
    ```bash
    npm run key:create -- api_bot_whatsapp "LigaZap" hospital-exemplo
    ```
@@ -72,10 +72,10 @@ no topo do JSON, que é o que o diário do LigaZap mostra (ex.: `HORARIO_INDISPO
    - Tempo máximo: **20 s** (o Render gratuito pode demorar a acordar).
    - Ligue "sincronizar catálogo" e "sincronizar ocupados" (30 dias).
    - Operações: cole o JSON abaixo. Salve, teste `listarEspecialidades` e clique em "Sincronizar agora".
-3. **Grade:** cadastre só no LigaSystem (importador `cadastro/*.yaml`). Com a operação `listarGrade`, o LigaZap copia a grade
+3. **Grade:** cadastre só no Croft (importador `cadastro/*.yaml`). Com a operação `listarGrade`, o LigaZap copia a grade
    junto com os cadastros (de hora em hora ou em "Sincronizar agora") e a mostra só para leitura em Agenda e assistente.
    Sem ela (LigaZap antigo): cadastre no LigaZap o **mesmo início** e **duração = duração do procedimento**.
-4. Teste pelo **simulador** do LigaZap e confira o agendamento no painel do LigaSystem.
+4. Teste pelo **simulador** do LigaZap e confira o agendamento no painel do Croft.
 
 ## Operações (colar no LigaZap)
 

@@ -1,4 +1,4 @@
-// Liga System — leva 3 de melhorias (ADR-360 a ADR-369), tudo no navegador e sem serviço pago:
+// Croft — leva 3 de melhorias (ADR-360 a ADR-369), tudo no navegador e sem serviço pago:
 // aplicativo instalável, notificações, modo painel (TV), ditado por voz, leitor de código pela câmera, tour,
 // novidades e ficha rápida do paciente. Colunas das tabelas ficam em tabelas.js; carga da semana em telas.js.
 import { icone } from './icones.js';
@@ -16,7 +16,7 @@ export function registrarAplicativo() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => { /* sem SW: segue normal */ });
 }
 async function instalar() {
-  if (!pedidoInstalar) { alert('Para instalar, use o menu do navegador: "Instalar LigaSystem" ou "Adicionar à tela inicial".'); return; }
+  if (!pedidoInstalar) { alert('Para instalar, use o menu do navegador: "Instalar Croft" ou "Adicionar à tela inicial".'); return; }
   pedidoInstalar.prompt(); await pedidoInstalar.userChoice.catch(() => null); pedidoInstalar = null;
   document.getElementById('instalarBtn')?.setAttribute('hidden', '');
 }
@@ -34,7 +34,7 @@ function notificacoes() {
     for (const i of novos.slice(0, 3)) {
       // só contagem e nome da tela: nada de paciente na notificação (aparece na tela bloqueada do computador)
       const corpo = `${i.descricao} (+${i.total - (anterior[i.id]?.total ?? 0)})`;
-      const opcoes = { body: corpo, tag: `ls-${i.id}`, icon: '/app-icones/ligasystem-192.png', data: { url: `/#/${i.aba}` } };
+      const opcoes = { body: corpo, tag: `ls-${i.id}`, icon: '/app-icones/croft-192.png', data: { url: `/#/${i.aba}` } };
       try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) { await reg.showNotification(i.titulo, opcoes); continue; } } catch { /* */ }
       const n = new Notification(i.titulo, opcoes); n.onclick = () => { focus(); location.hash = `#/${i.aba}`; n.close(); };
     }
@@ -217,6 +217,9 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zp', data: 'dezembro de 2026', titulo: 'Agora somos Croft', itens: [
+    'O sistema passa a se chamar Croft. É só o nome e a marca: telas, acessos e dados continuam os mesmos.',
+  ] },
   { versao: '2026-12-zo', data: 'dezembro de 2026', titulo: 'Papel de Suporte', itens: [
     'Novo papel Suporte: acesso amplo (como o admin), para quem dá suporte ao hospital resolver qualquer coisa.',
     'Sempre auditável: toda ação do suporte entra na auditoria marcada como (suporte), e nada pode ser apagado.',
@@ -432,7 +435,7 @@ export const NOVIDADES = [
     'Busca geral encontra o atendimento pelo protocolo (também pela etiqueta).',
     'Aviso antes de a sessão expirar, barra de carregamento e aviso quando sai uma versão nova.'] },
   { versao: '2026-12-c', data: 'dezembro de 2026', titulo: 'Leva 3', itens: [
-    'Instale o LigaSystem como aplicativo (ícone próprio, abre em janela, carrega mesmo com a internet instável).',
+    'Instale o Croft como aplicativo (ícone próprio, abre em janela, carrega mesmo com a internet instável).',
     'Notificações de novos alertas quando o sistema está em outra janela (ative em Preferências).',
     'Modo painel para a TV do posto, com contagens ao vivo e sem dado de paciente.',
     'Carga da agenda dos próximos 7 dias no Meu dia.',
@@ -448,7 +451,7 @@ const LS_NOV = 'lsNovidadeVista';
 function novidades() {
   const dlg = document.createElement('dialog');
   dlg.id = 'novidades'; dlg.className = 'novidades';
-  dlg.innerHTML = `<h3>${icone('estrela')}Novidades do LigaSystem</h3>${NOVIDADES.map((n) => `<section><h4>${esc(n.titulo)} <small>${esc(n.data)}</small></h4>
+  dlg.innerHTML = `<h3>${icone('estrela')}Novidades do Croft</h3>${NOVIDADES.map((n) => `<section><h4>${esc(n.titulo)} <small>${esc(n.data)}</small></h4>
     <ul>${n.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}
     <div class="actions"><button type="button" class="primary" data-fechar>Fechar</button></div>`;
   document.body.append(dlg);

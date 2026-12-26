@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { pool } from './db.js';
 
 const server = buildApp().listen(config.port, () => {
-  console.log(`LigaSystem API em http://localhost:${config.port}  (UI: /  ·  API: /api/v1  ·  contrato: /docs/openapi.yaml)`);
+  console.log(`Croft API em http://localhost:${config.port}  (UI: /  ·  API: /api/v1  ·  contrato: /docs/openapi.yaml)`);
 });
 
 // Em hospedagem com um único serviço, o worker roda no mesmo processo (RUN_WORKER=true).

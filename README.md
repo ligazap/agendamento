@@ -1,4 +1,4 @@
-# LigaSystem — Agendamento Hospitalar Oncológico Integrado
+# Croft — Agendamento Hospitalar Oncológico Integrado
 
 Base de um sistema de agendamento oncológico multi-tenant, inspirado nas agendas do Philips Tasy:
 
@@ -18,11 +18,11 @@ Base de um sistema de agendamento oncológico multi-tenant, inspirado nas agenda
 | Plataforma | Alvo |
 |---|---|
 | GitHub | [`ligazap/agendamento`](https://github.com/ligazap/agendamento) |
-| Supabase | projeto **LigaSystem** · ref `kurxfcibitxlwierplta` · sa-east-1 |
+| Supabase | projeto **Croft** · ref `kurxfcibitxlwierplta` · sa-east-1 |
 
-O mapeamento fica registrado no **second brain** (vault do Obsidian em [`second-brain/`](second-brain/), nota `Projetos/LigaSystem.md`).
+O mapeamento fica registrado no **second brain** (vault do Obsidian em [`second-brain/`](second-brain/), nota `Projetos/Croft.md`).
 Antes de qualquer push ou migration, rode `npm run verify:targets`: o script confere o remoto git e o ref do Supabase contra essa nota.
-Setup do Supabase (papéis, senhas, pooler): `second-brain/Infra/Supabase - LigaSystem.md`.
+Setup do Supabase (papéis, senhas, pooler): `second-brain/Infra/Supabase - Croft.md`.
 
 ## Stack
 Node.js 22 + TypeScript + Express + `pg`, validação com Zod. PostgreSQL 16 com `btree_gist`, RLS, `EXCLUDE` constraints e funções SQL. A Web UI é em JavaScript puro, sem build.
@@ -87,7 +87,7 @@ src/services/                     availability, appointments, inventory, financi
 src/routes/api.ts                 /api/v1 (bot + backoffice)
 src/worker.ts                     webhooks (retry/backoff, HMAC) + lembretes D-2/D-1
 public/                           Web UI (index.html, app.js, style.css)
-public/modules.js, hub.js, hub.css  mapa de módulos Liga System (tela inicial)
+public/modules.js, hub.js, hub.css  mapa de módulos Croft (tela inicial)
 public/tema.css, menu.js            visual do sistema todo e menu lateral por área (ADR-219)
 public/icones.js                    ícones das áreas no menu e no mapa (ADR-220)
 public/agendamento.css              tela Novo agendamento no formato ambulatorial (ADR-221)
@@ -104,7 +104,7 @@ scripts/                          db-reset, mock do WhatsApp, e2e
 
 Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, `faturamento` ou `admin`.
 
-- **Liga System (tela inicial):** mapa com o logo no centro e os 10 macro-módulos de gestão hospitalar em círculos ao redor
+- **Croft (tela inicial):** mapa com o logo no centro e os 10 macro-módulos de gestão hospitalar em círculos ao redor
   (SADT, Hotelaria, Apoio, Suprimentos, Faturamento, Financeiro, Controladoria, Gerencial, Atendimento e Assistencial),
   cada um com a lista dos seus submódulos à vista. Um clique num submódulo **integrado** abre a tela certa, já filtrada
   (ex.: Quimioterapia → Agenda da central de infusão; UTI → Leitos de UTI; OPME → Estoque de OPME); **em breve** e restritos
@@ -375,7 +375,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Troca de horário entre pacientes:** dois pacientes do mesmo procedimento trocam de horário numa só operação, com o consentimento registrado. Ver ADR-205.
 - **Segunda opinião:** pedido com exames trazidos, triagem com prioridade e prazo para marcar, e aviso ao paciente. Ver ADR-206.
 - **Prazo clínico na lista de espera:** data limite por paciente; quem está perto do prazo passa à frente e a equipe é avisada. Ver ADR-207.
-- **Respostas às ofertas pelo WhatsApp:** o "1"/"2" do paciente às ofertas da fila, da antecipação e do sobreaviso volta ao LigaSystem pelo LigaZap. Ver ADR-208.
+- **Respostas às ofertas pelo WhatsApp:** o "1"/"2" do paciente às ofertas da fila, da antecipação e do sobreaviso volta ao Croft pelo LigaZap. Ver ADR-208.
 - **Retorno pós-alta:** na alta do leito, a regra da especialidade abre o retorno com prazo e avisa o paciente; marcação, dispensa e reconhecimento de consulta marcada por fora. Ver ADR-209.
 - **Agenda durante a internação:** na internação, as consultas futuras do paciente aparecem para decidir: manter (com transporte interno) ou liberar a vaga para a fila. Ver ADR-210.
 - **Pedido de retorno de ligação:** "me liguem" pelo WhatsApp, portal ou recepção, com prazo de 24 h, até 3 tentativas e aviso quando ninguém atende. Ver ADR-211.
@@ -980,13 +980,13 @@ npm run user:create -- rec@hospital.com.br "Recepção 1" hospital-exemplo recep
 
 ## Integração com o LigaZap (WhatsApp)
 
-O assistente do LigaZap agenda direto no LigaSystem pelo conector de API dele (sem mudar o código do LigaZap):
+O assistente do LigaZap agenda direto no Croft pelo conector de API dele (sem mudar o código do LigaZap):
 rotas em `/api/v1/ligazap`, chave `api_bot_whatsapp`. Passo a passo, regras e o JSON das operações:
 [docs/INTEGRACAO-LIGAZAP.md](docs/INTEGRACAO-LIGAZAP.md).
 
 ## Guias TISS (autorização dos convênios)
 
-- **Geração da guia:** o LigaSystem gera a guia de solicitação **SP/SADT no Padrão TISS 4.03.00** (XML em ISO-8859-1, com o hash do epílogo) para cada atendimento de convênio que espera autorização.
+- **Geração da guia:** o Croft gera a guia de solicitação **SP/SADT no Padrão TISS 4.03.00** (XML em ISO-8859-1, com o hash do epílogo) para cada atendimento de convênio que espera autorização.
   - O faturamento baixa o XML em **Financeiro → Guias TISS** e envia pelo portal da operadora.
   - Antes de gerar, o painel mostra o que falta: registro ANS do convênio, CNES do hospital, carteirinha, TUSS, e conselho e CBO do solicitante.
 - **Resposta da operadora:** importar o XML de resposta grava a senha, o número da guia da operadora e a validade no atendimento. Uma negativa grava os códigos de glosa.

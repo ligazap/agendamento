@@ -1,5 +1,5 @@
 /**
- * Telas de gestão do menu Liga System: Indicadores Hospitalares, Gestão de Leitos, Centro Cirúrgico e Relatórios (CSV).
+ * Telas de gestão do menu Croft: Indicadores Hospitalares, Gestão de Leitos, Centro Cirúrgico e Relatórios (CSV).
  * Tudo roda no contexto do tenant (RLS); as datas são dias LOCAIS do hospital (ctx.timezone).
  */
 import { z } from 'zod';

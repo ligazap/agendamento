@@ -1,4 +1,4 @@
-// Liga System — paleta de comandos (Ctrl+K) e atalhos de teclado (ADR-351, ADR-355).
+// Croft — paleta de comandos (Ctrl+K) e atalhos de teclado (ADR-351, ADR-355).
 // Uma busca só para ir a qualquer tela, achar paciente (nome, prontuário, CPF ou telefone) e ações rápidas.
 import { icone } from './icones.js';
 import { todas, liberada, focarBusca } from './menu.js';

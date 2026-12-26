@@ -1,4 +1,4 @@
-// Liga System — gestão administrativa (ADR-420 a ADR-429): documentos regulatórios com validade e renovação,
+// Croft — gestão administrativa (ADR-420 a ADR-429): documentos regulatórios com validade e renovação,
 // frota (saída, retorno, abastecimento e revisão) e ausências planejadas da equipe com limite por setor.
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

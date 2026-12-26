@@ -1,4 +1,4 @@
-// Liga System — leva 5 de melhorias (ADR-380 a ADR-389): mapa de calor da agenda, status do sistema, acessibilidade
+// Croft — leva 5 de melhorias (ADR-380 a ADR-389): mapa de calor da agenda, status do sistema, acessibilidade
 // (pular para o conteúdo e avisos lidos pelo leitor de tela), relógio do plantão, copiar com um clique,
 // aviso de alterações não salvas, voltar ao topo, tela cheia e tela inicial preferida.
 // O destaque do próximo atendimento fica em app.js (agenda).

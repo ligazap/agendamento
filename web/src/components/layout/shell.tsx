@@ -56,7 +56,7 @@ export function Shell({ usuario, aoSair, aoTrocarSenha, extras = [], rodapeMenu 
           </Dialog.Portal>
         </Dialog.Root>
         <Marca compacta />
-        <span className="ml-1 truncate font-semibold text-ink">LigaSystem</span>
+        <span className="ml-1 truncate font-semibold text-ink">Croft</span>
         <button type="button" onClick={() => setPaleta(true)} className="ml-auto grid size-11 place-items-center rounded-md text-ink-2 hover:bg-surface-2" aria-label="Buscar">
           <Search className="size-5" />
         </button>

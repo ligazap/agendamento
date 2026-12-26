@@ -1,4 +1,4 @@
-# LigaSystem: guia rápido para o Claude Code
+# Croft: guia rápido para o Claude Code
 
 Sistema hospitalar (agenda, prontuário, faturamento, portal do paciente) integrado ao LigaZap (WhatsApp). Respostas ao usuário em português, curtas. Projeto 100% gratuito (ADR-006): nada pago.
 
@@ -12,7 +12,7 @@ Sistema hospitalar (agenda, prontuário, faturamento, portal do paciente) integr
 
 ## Regras
 - Branch de trabalho indicada pela sessão; nunca push na main. O usuário mescla os PRs (o remoto antigo ligasystem/agendamento redireciona para ligazap/agendamento).
-- Migration em produção (Supabase do LigaSystem, nunca o projeto "Protocolo"): pergunte antes, aplique e confira RLS, política, grants e o acesso de anon/authenticated.
+- Migration em produção (Supabase do Croft, nunca o projeto "Protocolo"): pergunte antes, aplique e confira RLS, política, grants e o acesso de anon/authenticated.
 - Não grave dados de produção pelo usuário; não exponha segredos.
 - Antes de propor um módulo, confirme no código que ele não existe.
 
@@ -25,7 +25,7 @@ Sistema hospitalar (agenda, prontuário, faturamento, portal do paciente) integr
 - Interface (`public/app.js` + `index.html`): aba com `data-tab` (e o mesmo `data-tab` numa tela de `MODULOS` em `public/navegacao.js`, a fonte única do menu, roda, busca, caminho e licenças; `node scripts/check-navegacao.mjs` confere), mapa de abas perto da linha 195, helpers `ask/run/api/table/badge/toast`; prefixo de id único por módulo (ex.: `px`, `ec`, `pv`). O cabeçalho da tela é automático (`public/telas.js`): a explicação vai num `p.muted.small` no topo da `section`; cores só por variáveis de `public/visual.css` (há tema escuro). Arquivo novo da interface entra no `SHELL` de `public/sw.js`; entrega para a equipe ganha item em `NOVIDADES` (`public/recursos.js`).
 
 ## Roteiro de cada módulo
-1. ADR em `second-brain/Decisões/ADR-NNN Nome.md` (o próximo número é o maior + 1), entrada no README (lista de funcionalidades) e linha no checklist de `second-brain/Projetos/LigaSystem.md`.
+1. ADR em `second-brain/Decisões/ADR-NNN Nome.md` (o próximo número é o maior + 1), entrada no README (lista de funcionalidades) e linha no checklist de `second-brain/Projetos/Croft.md`.
 2. Seção do e2e `98z?` como IIFE depois da última, com auditoria e RLS no fim.
 3. `npm run -s check`; Playwright (Chromium já instalado) só no fluxo novo; pare o servidor que iniciar.
 4. Commit `feat: <módulo> (ADR-NNN)` e push; texto do PR no scratchpad da sessão.

@@ -1,4 +1,4 @@
-// Liga System — navegação: fonte única (ADR-480).
+// Croft — navegação: fonte única (ADR-480).
 // Daqui saem o menu lateral, a roda de módulos, a página de cada módulo, o Meu dia, a busca de telas, o Ctrl K, o caminho
 // (breadcrumb), os "Relacionados", o filtro por perfil e as licenças. Uma tela nova entra aqui, numa das listas `filhas`.
 //

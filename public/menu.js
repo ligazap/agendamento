@@ -1,4 +1,4 @@
-// Liga System — menu lateral (ADR-480). Monta seções, módulos e telas a partir de navegacao.js (fonte única).
+// Croft — menu lateral (ADR-480). Monta seções, módulos e telas a partir de navegacao.js (fonte única).
 // Os botões originais de #tabs (data-tab, data-role…) continuam no DOM, guardados num contêiner oculto: app.js segue tratando
 // clique, permissão e carga de cada tela por eles. O menu visível é feito de itens que chamam irPara(ir) do app.js.
 

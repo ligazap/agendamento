@@ -1,5 +1,5 @@
 /**
- * Cliente da API do LigaSystem. Mesma sessão do front atual: o token fica em sessionStorage
+ * Cliente da API do Croft. Mesma sessão do front atual: o token fica em sessionStorage
  * ('ligasystemKey') e vai no cabeçalho Bearer. Como o app novo é servido na mesma origem (/app/),
  * entrar num lado vale para o outro na mesma aba.
  */

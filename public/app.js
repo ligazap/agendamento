@@ -1,4 +1,4 @@
-// LigaSystem — Web UI (Recepção · Farmácia · Faturamento · Admin). Vanilla JS, consome /api/v1.
+// Croft — Web UI (Recepção · Farmácia · Faturamento · Admin). Vanilla JS, consome /api/v1.
 import { initHub } from './hub.js';
 import { montarMenu, atualizarMenu, configurarBusca } from './menu.js';
 import { montarRodape } from './rodape.js';
@@ -317,7 +317,7 @@ document.addEventListener('reset', (ev) => {   // formulário limpo depois de sa
   ev.target.querySelectorAll('[id]').forEach((el) => delete salvos[el.id]); draftStore.set(CAMPOS_KEY, salvos);
 }, true);
 
-// ------------------------------------------------------------------ menu Liga System (tela inicial)
+// ------------------------------------------------------------------ menu Croft (tela inicial)
 let hubPronto = false;
 /** Leva a um submódulo integrado: { tab, agType?, finStatus?, bedKind?, stockCat? } (ver public/modules.js). */
 function irPara(ir) {
@@ -5153,7 +5153,7 @@ const loadSso = run(async () => {
     <p>${s.configurado ? `${badge(s.ativo ? 'ativo' : 'inativo')} <b>${esc(s.emissor)}</b> · domínios: ${esc(s.dominios.join(', '))}${
       s.exigir_sso ? ' · <b>senha bloqueada</b> para quem não é admin' : ' · a senha continua valendo'}`
       : '<span class="muted">Não configurado. A equipe entra com e-mail e senha.</span>'}</p>
-    <p class="small muted">Cadastre o LigaSystem no Google Workspace, Microsoft Entra ID ou Keycloak do hospital como aplicativo web (OpenID Connect)
+    <p class="small muted">Cadastre o Croft no Google Workspace, Microsoft Entra ID ou Keycloak do hospital como aplicativo web (OpenID Connect)
       com este endereço de retorno: <code>${esc(s.redirect_uri)}</code>. Quem entra precisa já ter usuário aqui com o mesmo e-mail:
       o SSO não cria contas nem muda papéis.</p>
     <div class="actions"><button class="sm" id="ssoEdit">${s.configurado ? 'Alterar' : 'Configurar'}</button></div></div>`;
@@ -5240,7 +5240,7 @@ const loadHooks = run(async () => {
     ['Último envio', (d) => (d.ultimo_envio ? new Date(d.ultimo_envio).toLocaleString('pt-BR', { timeZone: state.tz }) : '—')
       + (d.pendentes ? `<div class="sub">${d.pendentes} na fila</div>` : '') + (d.ultimo_erro ? `<div class="sub">último erro: ${esc(d.ultimo_erro)}</div>` : '')],
     ['', (d) => `<button class="sm" data-wd-edit="${d.id}">Editar</button> ${d.ativo ? `<button class="sm" data-wd-test="${d.id}">Testar</button>` : ''}`]], destinos)
-    : '<p class="muted">Nenhum destino: nenhum evento sai do LigaSystem.</p>';
+    : '<p class="muted">Nenhum destino: nenhum evento sai do Croft.</p>';
   document.querySelectorAll('#wdList [data-wd-edit]').forEach((bt) => bt.onclick = run(async () => {
     const d = destinos.find((x) => x.id === bt.dataset.wdEdit);
     const f = await ask('Editar destino', '<p class="small">Deixe o segredo vazio para manter o atual.</p>', [

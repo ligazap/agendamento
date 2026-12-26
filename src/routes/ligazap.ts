@@ -26,7 +26,7 @@ export const ligazap = Router();
 ligazap.get('/configuracao', h(async (req, res) => {
   res.json({
     instrucoes: 'No LigaZap: Configurações → Integração da agenda. Copie base_url e operacoes; autenticação Bearer com a '
-      + 'chave do agente do WhatsApp do LigaSystem (cole a chave só no campo de segredo do LigaZap).',
+      + 'chave do agente do WhatsApp do Croft (cole a chave só no campo de segredo do LigaZap).',
     ...connectorConfig(`${req.protocol}://${req.get('host')}`),
   });
 }));
@@ -48,7 +48,7 @@ ligazap.post('/agendamentos', h(async (req, res) => {
   res.status(r.ja_existente ? 200 : 201).json(r);
 }));
 
-// "//remarcar": a consulta anterior nunca recebeu id do LigaSystem (o LigaZap manda o caminho com o id vazio).
+// "//remarcar": a consulta anterior nunca recebeu id do Croft (o LigaZap manda o caminho com o id vazio).
 ligazap.post(['/agendamentos/:id/remarcar', '/agendamentos//remarcar', '/agendamentos/remarcar'], h(async (req, res) => {
   const id = req.params.id ? idParam(req) : null;
   const b = ligazapRescheduleSchema.parse(req.body);

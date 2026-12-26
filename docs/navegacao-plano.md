@@ -1,4 +1,4 @@
-# Plano: navegação por módulo e licenciamento (LigaSystem)
+# Plano: navegação por módulo e licenciamento (Croft)
 
 ## Como está hoje
 - **Front das imagens:** `public/` (JavaScript sem framework). O React em `web/` (servido em `/app`) é uma migração parcial e fica de fora.
@@ -17,7 +17,7 @@
    - Alimenta menu, roda, página do módulo, Meu dia, busca, Ctrl K, breadcrumb, licenças e "Relacionados".
    - `menu.js` e `modules.js` passam a ler dela, sem listas duplicadas.
 2. **Menu lateral.**
-   - **Seções:** Início (Liga System, Meu dia) · Atendimento · Clínico · Apoio e logística · Gestão financeira · Configurações (no fim).
+   - **Seções:** Início (Croft, Meu dia) · Atendimento · Clínico · Apoio e logística · Gestão financeira · Configurações (no fim).
    - **Comportamento:** um grupo aberto por vez, item atual destacado, mesmos nomes e ícones da roda.
    - **Mantido:** azul-marinho, topo, Buscar tela, Busca geral, Recentes e rodapé.
 3. **Meu dia em rota própria (`#/meu-dia`).**

@@ -1,4 +1,4 @@
-// Liga System — roda de módulos da tela inicial e página de cada módulo (ADR-480). Vanilla JS, sem dependências.
+// Croft — roda de módulos da tela inicial e página de cada módulo (ADR-480). Vanilla JS, sem dependências.
 // Os 11 módulos ficam em círculos ao redor do logo, só com nome e ícone. O clique abre #/modulo/<id>: a página do módulo
 // com as telas em cartões; o mesmo grupo abre no menu. Módulo fora do plano fica cinza, com cadeado, e não abre.
 // Dados em navegacao.js; plano, papel e filtro de perfil em menu.js.
@@ -25,7 +25,7 @@ export function initHub(root) {
   const petalas = RODA.map((_, i) => `<ellipse cx="${CX}" cy="${CY - 30}" rx="7.5" ry="15" transform="rotate(${angulo(i + 0.5) + 90} ${CX} ${CY})"/>`).join('');
   root.innerHTML = `
     <div class="hub">
-      <h1 class="sr-only">Módulos do Liga System</h1>
+      <h1 class="sr-only">Módulos do Croft</h1>
       <div class="hub-head">
         <label class="hub-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -42,7 +42,7 @@ export function initHub(root) {
           <svg class="hub-petals" viewBox="0 0 100 102" aria-hidden="true"><circle class="hub-ring" cx="${CX}" cy="${CY}" r="${R}"/>${petalas}</svg>
           <div class="hub-core"><div>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#1a86bd"/><path d="M12 6v12M6 12h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
-            <b>Liga System</b><span>Gestão hospitalar</span>
+            <b>Croft</b><span>Gestão hospitalar</span>
           </div></div>
           ${RODA.map((m, i) => { const p = pos(i); return `<button type="button" class="hub-area" data-area="${m.id}" style="left:${p.x}%;top:${p.y}%">
             ${icone(m.icone, 'hub-ico')}<span class="hub-nome">${esc(m.nome)}</span><span class="hub-plano"></span></button>`; }).join('')}
@@ -145,7 +145,7 @@ export function paginaModulo(alvo, id) {
         <div class="mod-chips">${filhas.map((f) => `<button type="button" data-item="${esc(f.id)}">${esc(rotulo(f.tab))}</button>`).join('')}</div></details>` : ''}</div>`;
   }).join('');
   alvo.innerHTML = `<header class="mod-cab">
-      <nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Liga System</a></li><li>${esc(SECAO[m.secao]?.nome ?? '')}</li><li aria-current="page">${esc(m.nome)}</li></ol></nav>
+      <nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Croft</a></li><li>${esc(SECAO[m.secao]?.nome ?? '')}</li><li aria-current="page">${esc(m.nome)}</li></ol></nav>
       <h1 class="mod-titulo">${icone(m.icone)}${esc(m.nome)}</h1>
       <p class="muted small">${esc(m.descricao ?? '')}</p></header>
     <div class="mod-grade">${cartoes || '<p class="muted">Nenhuma tela deste módulo liberada para o seu perfil.</p>'}</div>`;

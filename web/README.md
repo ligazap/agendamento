@@ -1,4 +1,4 @@
-# LigaSystem — app em React (`web/`)
+# Croft — app em React (`web/`)
 
 Migração gradual do front (`public/`) para React. Ver `second-brain/Decisões/ADR-224 Front em React.md`.
 
