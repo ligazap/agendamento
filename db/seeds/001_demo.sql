@@ -21,6 +21,7 @@ SELECT t, n, p, encode(sha256(convert_to('ls_' || p || '_' || s, 'UTF8')), 'hex'
  (:A::uuid, 'Farmácia Clínica',   'faresp01', 'demoFarmacia2026',      'farmacia'),
  (:A::uuid, 'Faturamento',        'fatesp01', 'demoFaturamento2026',   'faturamento'),
  (:A::uuid, 'Administrador',      'admesp01', 'demoAdmin2026',         'admin'),
+ (:A::uuid, 'Suporte',            'supesp01', 'demoSuporte2026',       'suporte'),
  (:B::uuid, 'Agente IA WhatsApp', 'botvid01', 'demoBotVida2026',       'api_bot_whatsapp'),
  (:B::uuid, 'Recepção',           'recvid01', 'demoRecepcaoVida2026',  'recepcao')
 ) v(t, n, p, s, r);

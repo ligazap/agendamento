@@ -223,6 +223,8 @@ async function boot() {
   state.me = await api('GET', '/me');
   if (state.me.papel === 'api_bot_whatsapp') throw new Error('Chave do agente de IA não acessa a interface web');
   if (state.me.papel === 'integracao_fhir') throw new Error('Chave de integração FHIR não acessa a interface web');
+  state.me.papelReal = state.me.papel;
+  if (state.me.papel === 'suporte') state.me.papel = 'admin';   // acesso amplo na interface; o papel real (suporte) fica no crachá; a auditoria vem da sessão (ADR-620)
   if (state.me.troca_senha_obrigatoria) return showPasswordScreen(true);
   state.tz = state.me.fuso_horario;
   state.catalog = await api('GET', '/catalog');
@@ -230,7 +232,7 @@ async function boot() {
   $('#tenantName').textContent = state.me.tenant;
   $('#userName').textContent = state.me.tipo_acesso === 'usuario' ? state.me.nome : `chave: ${state.me.nome}`;
   $('#changePw').hidden = state.me.tipo_acesso !== 'usuario';
-  $('#roleBadge').textContent = state.me.papel;
+  $('#roleBadge').textContent = state.me.papelReal ?? state.me.papel;
   document.querySelectorAll('[data-role]').forEach((el) => { el.hidden = state.me.papel !== el.dataset.role; });
   document.querySelectorAll('[data-front]').forEach((el) => { el.hidden = !isFront(); });
   document.querySelectorAll('[data-apac-sol]').forEach((el) => { el.hidden = !['recepcao', 'faturamento', 'admin'].includes(state.me.papel); });
@@ -3567,7 +3569,8 @@ const loadWait = run(async () => {
 });
 
 const loadAudit = run(async () => {
-  const { eventos } = await api('GET', '/audit?limite=200');
+  const so = $('#auditSuporte')?.checked ? '&papel=suporte' : '';
+  const { eventos } = await api('GET', `/audit?limite=200${so}`);
   $('#auditList').innerHTML = table([
     ['Quando', (e) => new Date(e.created_at).toLocaleString('pt-BR', { timeZone: state.tz })],
     ['Entidade', (e) => `${esc(e.entidade)}<div class="sub">${esc(e.entidade_id)}</div>`], ['Ação', (e) => esc(e.acao)],
@@ -3575,6 +3578,8 @@ const loadAudit = run(async () => {
     ['Ator', (e) => esc(e.ator)], ['Motivo', (e) => esc(e.motivo ?? '')],
   ], eventos);
 });
+
+const auditSup = document.getElementById('auditSuporte'); if (auditSup) auditSup.onchange = loadAudit;
 
 // ------------------------------------------------------------------ centro cirúrgico
 const PAPEL_EQUIPE = { cirurgiao: 'Cirurgião', auxiliar: 'Auxiliar', anestesista: 'Anestesista', instrumentador: 'Instrumentador', enfermeiro: 'Enfermagem' };
@@ -5083,7 +5088,7 @@ function renderReports() {
 }
 
 // ------------------------------------------------------------------ usuários (admin)
-const PAPEIS = [['recepcao', 'Recepção'], ['farmacia', 'Farmácia'], ['faturamento', 'Faturamento'], ['admin', 'Administrador']];
+const PAPEIS = [['recepcao', 'Recepção'], ['farmacia', 'Farmácia'], ['faturamento', 'Faturamento'], ['suporte', 'Suporte (acesso amplo, auditado)'], ['admin', 'Administrador']];
 const papelNome = (p) => PAPEIS.find((x) => x[0] === p)?.[1] ?? p;
 
 /** Mostra a senha provisória uma única vez, com botão de copiar. */

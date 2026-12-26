@@ -1288,13 +1288,16 @@ api.get('/waitlist', allow(...STAFF), h(async (req, res) => {
 }));
 
 api.get('/audit', allow('recepcao', 'faturamento', 'farmacia'), h(async (req, res) => {
-  const q = z.object({ entidade_id: z.string().optional(), limite: z.coerce.number().int().max(500).default(100) }).parse(req.query);
+  const q = z.object({ entidade_id: z.string().optional(), papel: z.enum(['suporte']).optional(), limite: z.coerce.number().int().max(500).default(100) }).parse(req.query);
   res.json(await tx(req, async (db) => ({ eventos: (await db.query(
     `SELECT id, created_at, entity AS entidade, entity_id AS entidade_id, action AS acao, old_status AS status_anterior,
             new_status AS status_novo, reason AS motivo, origin AS origem,
             -- segurança do paciente: notificação não punitiva, o autor só aparece para o admin
             CASE WHEN entity = 'safety_event' AND $3 <> 'admin' THEN NULL ELSE actor_name END AS ator, request_id, diff
-       FROM audit_logs WHERE ($1::text IS NULL OR entity_id = $1) ORDER BY id DESC LIMIT $2`, [q.entidade_id ?? null, q.limite, req.ctx.role])).rows })));
+       -- filtro "ações do suporte" (ADR-620): o autor guarda o papel entre parênteses
+       FROM audit_logs WHERE ($1::text IS NULL OR entity_id = $1)
+         AND ($4::text IS NULL OR actor_name LIKE '% (' || $4 || ')') ORDER BY id DESC LIMIT $2`,
+    [q.entidade_id ?? null, q.limite, req.ctx.role, q.papel ?? null])).rows })));
 }));
 
 // Gestão (menu Liga System): indicadores, leitos, centro cirúrgico e relatórios

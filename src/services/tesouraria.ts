@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 import type { Db } from '../db.js';
-import type { Ctx } from '../middleware/auth.js';
+import { ehAdmin, type Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { antesDoEstorno } from './nfse.js';
 import { audit } from './audit.js';
@@ -223,7 +223,7 @@ export async function fechar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof fec
   const { rows: [s0] } = await db.query(`SELECT operator_id FROM cash_sessions WHERE id = $1`, [id]);
   if (!s0) throw notFound('Turno de caixa');
   // o admin pode fechar o turno de outro operador (ex.: esqueceu aberto)
-  const s = ctx.role === 'admin' && s0.operator_id !== ctx.actorId
+  const s = ehAdmin(ctx.role) && s0.operator_id !== ctx.actorId
     ? (await db.query(`SELECT * FROM cash_sessions WHERE id = $1 FOR UPDATE`, [id])).rows[0] : await turnoDoOperador(db, ctx, id);
   if (s.status !== 'aberto') throw new AppError(409, 'TURNO_FECHADO', `O turno ${s.code} já foi fechado`);
   const e = await esperado(db, s);
