@@ -8336,6 +8336,7 @@ async function main() {
     await secaoFilaAssistida(q1);
     await secaoGradeFechamento(q1);
     await secaoGradeTurnos(q1);
+    await secaoGradeQuinzenal(q1);
   }
 
 
@@ -20468,4 +20469,82 @@ async function secaoGradeTurnos(q1: (sql: string, params?: unknown[]) => Promise
   check('auditoria: dia extra, abertura, alteração e a teleconsulta criada', ['dia_extra_grade', 'abertura_grade', 'alteracao_grade', 'inclusao'].every((x) => aud.includes(x)), aud);
   const outro = await call('recVida', 'GET', `/api/v1/schedule-grid/occupancy?profissional_id=${P1}`);
   check('outro hospital não vê a ocupação deste', outro.status === 200 && outro.body?.profissionais?.length === 0);
+}
+
+async function secaoGradeQuinzenal(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Grade quinzenal, remarcar os fora da grade, histórico e grade de equipamento (ADR-615 a 618)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const ONCP = '70000000-0000-4000-8000-000000000001', ONCO = '20000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+  let qua = addD(hojeSp, 1); while (dow(qua) !== 3) qua = addD(qua, 1);
+  const diaSp = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const prof = async (nome: string) => (await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, $2, 'medico', $3) RETURNING id`, [T, nome, ONCO]))[0].id as string;
+  const P1 = await prof('Dra. Quinzena Leva Onze'), P2 = await prof('Dr. Alterna Leva Onze'), P3 = await prof('Dr. Semanal Leva Onze');
+  const [S] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Quinzena 11', 'consultorio') RETURNING id`, [T]);
+  const base = { sala_id: S.id, dias: [3], inicio: '08:00', fim: '10:00', intervalo_minutos: 30, procedimento_ids: [ONCP] };
+
+  // quinzenal (ADR-615)
+  const pv = await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, profissional_id: P1, a_cada_semanas: 2, vigencia_de: qua });
+  check('prévia quinzenal: as próximas datas pulam uma semana', pv.status === 200 && pv.body?.a_cada_semanas === 2
+    && pv.body.proximas_datas?.slice(0, 3).join() === [qua, addD(qua, 14), addD(qua, 28)].join(), pv.body?.proximas_datas);
+  check('a cada 5 semanas e dia extra repetido → 400', (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, profissional_id: P1, a_cada_semanas: 5 })).status === 400
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, dias: undefined, dia_extra: qua, profissional_id: P1, a_cada_semanas: 2 })).status === 400);
+  const c1 = await call('admin', 'POST', '/api/v1/schedule-grid', { ...base, profissional_id: P1, a_cada_semanas: 2, vigencia_de: qua });
+  const av = await call('recepcao', 'GET', `/api/v1/availability?tipo=consulta&procedimento_id=${ONCP}&profissional_id=${P1}&data_inicio=${qua}&data_fim=${addD(qua, 20)}&limite=50`);
+  const dias = [...new Set((av.body?.resultados?.[0]?.slots ?? []).map((x: any) => diaSp(x.inicio)))];
+  check('grade quinzenal: horários só em semanas alternadas', c1.status === 201 && c1.body?.blocos?.[0]?.a_cada_semanas === 2 && dias.join() === [qua, addD(qua, 14)].join(), dias);
+  const c2 = await call('admin', 'POST', '/api/v1/schedule-grid', { ...base, profissional_id: P2, a_cada_semanas: 2, vigencia_de: addD(qua, 7) });
+  const c3 = await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, profissional_id: P3, vigencia_de: addD(qua, 7) });
+  check('dois médicos quinzenais na mesma sala em semanas alternadas não se sobrepõem; um semanal, sim', c2.status === 201
+    && c3.body?.conflitos?.length === 2 && c3.body.conflitos.every((c: any) => c.motivo === 'sala') && c3.body.pode_salvar === false, [c2.body?.erro, c3.body?.conflitos]);
+  const oc = await call('recepcao', 'GET', `/api/v1/schedule-grid/occupancy?profissional_id=${P1}&semanas=8`);
+  const ocDias = (oc.body?.profissionais?.[0]?.dias ?? []).map((d: any) => d.dia);
+  check('ocupação conta só as semanas em que o bloco quinzenal vale', ocDias.length >= 3 && ocDias.every((d: string) => ((Date.parse(d) - Date.parse(qua)) / 864e5) % 14 === 0), ocDias);
+
+  // remarcar os fora da grade (ADR-616): a lista de protocolos vai para a remarcação em lote
+  const sl = av.body?.resultados?.[0]?.slots ?? [];
+  const ag = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sl.find((x: any) => diaSp(x.inicio) === addD(qua, 14))?.slot_token,
+    paciente: { ...newPatient(59501), nome: 'Fora Da Quinzena' }, aceita_particular: true }, { 'idempotency-key': 'quinzena-1' });
+  const en = await call('admin', 'POST', `/api/v1/schedule-grid/${c1.body?.blocos?.[0]?.id}/end`, { ate: addD(qua, 7) });
+  const fora = en.body?.fora_da_grade ?? [];
+  const lt = await call('recepcao', 'POST', '/api/v1/reschedule-batches', { origem: 'manual', motivo: 'Fim da grade quinzenal', agendamentos: fora.map((a: any) => a.protocolo), mesmo_profissional: false });
+  check('encerrar a quinzenal lista quem ficou fora, e a lista vira um lote de remarcação', ag.status === 201 && en.status === 200 && fora.length === 1
+    && fora[0].protocolo === ag.body?.protocolo && lt.status === 201 && lt.body?.itens?.length === 1, [ag.body?.erro, fora, lt.body?.erro]);
+
+  // histórico (ADR-617)
+  const hs = await call('recepcao', 'GET', `/api/v1/schedule-grid/history?profissional_id=${P1}`);
+  const ev = hs.body?.eventos ?? [];
+  check('histórico da grade do médico: quem abriu e encerrou, com o resumo', hs.status === 200 && ev.length === 2 && ev[0].acao === 'fim_grade' && ev[1].acao === 'abertura_grade'
+    && /a cada 2 semanas/.test(ev[1].resumo) && /08:00–10:00/.test(ev[1].resumo) && /admin/.test(ev[1].por) && /1 fora da grade/.test(ev[0].resumo), ev);
+  check('histórico: informe o médico ou o equipamento (um só) → 400', (await call('recepcao', 'GET', '/api/v1/schedule-grid/history')).status === 400
+    && (await call('recepcao', 'GET', `/api/v1/schedule-grid/history?profissional_id=${P1}&equipamento_id=${P2}`)).status === 400);
+
+  // grade de equipamento (ADR-618)
+  // ultrassonografia de abdome total: exame sem médico, sem pré-requisito
+  const [px] = await q1(`SELECT id, exam_modality, room_kind FROM procedures WHERE id = '70000000-0000-4000-8000-000000000013'`);
+  const [se] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala Equipamento 11', $2) RETURNING id`, [T, px.room_kind]);
+  const [eq] = await q1(`INSERT INTO equipments (tenant_id, room_id, name, modality) VALUES ($1, $2, 'Aparelho Grade Onze', $3) RETURNING id`, [T, se.id, px.exam_modality]);
+  const eb = { equipamento_id: eq.id, tipo: 'exame', sala_id: se.id, dias: [3], inicio: '14:00', fim: '16:00', intervalo_minutos: 30, procedimento_ids: [px.id], vigencia_de: qua };
+  check('grade de equipamento: só de exame (400), só o admin (403), médico e equipamento juntos → 400',
+    (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...eb, tipo: 'consulta' })).status === 400
+    && (await call('recepcao', 'POST', '/api/v1/schedule-grid', eb)).body?.erro?.codigo === 'SO_ADMIN'
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...eb, profissional_id: P1 })).status === 400);
+  const ce = await call('admin', 'POST', '/api/v1/schedule-grid', eb);
+  const ae = await call('recepcao', 'GET', `/api/v1/availability?tipo=exame&procedimento_id=${px.id}&data_inicio=${qua}&data_fim=${qua}&periodo=tarde&max_por_dia=50&limite=100`);
+  const se1 = (ae.body?.resultados?.[0]?.slots ?? []).filter((x: any) => x.local?.equipamento === 'Aparelho Grade Onze');
+  check('a grade do equipamento abre horários de exame nele, sem médico', ce.status === 201 && ce.body?.blocos?.[0]?.equipamento?.nome === 'Aparelho Grade Onze' && ce.body.blocos[0].profissional === null
+    && se1.length > 0 && se1.every((x: any) => !x.profissional), [ce.body?.erro ?? ce.body?.blocos?.[0], se1.length]);
+  check('outro bloco no mesmo equipamento e horário → 409', (await call('admin', 'POST', '/api/v1/schedule-grid', { ...eb, inicio: '15:00', fim: '17:00' })).body?.erro?.codigo === 'GRADE_SOBREPOSTA');
+  const le = await call('admin', 'GET', `/api/v1/schedule-grid?equipamento_id=${eq.id}`);
+  const ee = await call('admin', 'PATCH', `/api/v1/schedule-grid/${ce.body?.blocos?.[0]?.id}`, { fim: '15:30' });
+  const he = await call('admin', 'GET', `/api/v1/schedule-grid/history?equipamento_id=${eq.id}`);
+  check('lista, edição e histórico do equipamento; a recepção não edita', le.body?.blocos?.length === 1 && le.body.equipamentos?.some((e: any) => e.id === eq.id) && ee.status === 200
+    && he.body?.eventos?.map((e: any) => e.acao).join() === 'alteracao_grade,abertura_grade'
+    && (await call('recepcao', 'PATCH', `/api/v1/schedule-grid/${ce.body?.blocos?.[0]?.id}`, { fim: '15:00' })).body?.erro?.codigo === 'SO_ADMIN', [le.body?.blocos?.length, ee.body?.erro, he.body]);
+  const outro = await call('recVida', 'GET', `/api/v1/schedule-grid/history?profissional_id=${P1}`);
+  check('outro hospital não vê o histórico deste', outro.status === 200 && outro.body?.eventos?.length === 0);
+  const [fn] = await q1(`SELECT has_function_privilege('anon', 'grade_semana_ok(date, smallint, date)', 'EXECUTE') AS anon`).catch(() => [{ anon: false }]);
+  check('a função da quinzena não é executável por anon', fn.anon === false);
 }

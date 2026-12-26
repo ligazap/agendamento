@@ -176,6 +176,7 @@ export async function mapaSalas(db: Db, ctx: Ctx, q: z.infer<typeof mapaSchema>)
        LEFT JOIN specialties sp ON sp.id = t.specialty_id LEFT JOIN specialties sp2 ON sp2.id = pf.specialty_id
        LEFT JOIN equipments e ON e.id = t.equipment_id
       WHERE t.active AND t.weekday = extract(isodow FROM $1::date) AND $1::date >= t.valid_from AND (t.valid_until IS NULL OR $1::date <= t.valid_until)
+        AND grade_semana_ok(t.valid_from, t.week_interval, $1::date)
       ORDER BY r.floor NULLS LAST, r.name, t.start_time`, [d, ctx.timezone]);
   const agora = d === diaIso(new Date(), ctx.timezone) ? hhmm(new Date(), ctx.timezone) : null;
   const salas = new Map<string, any>();

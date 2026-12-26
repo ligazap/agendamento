@@ -32,7 +32,7 @@ export async function mapa(db: Db, ctx: Ctx, q: z.infer<typeof mapaSchema>) {
             sum(extract(epoch FROM least(t.end_time::interval, make_interval(hours => h.h + 1)) - greatest(t.start_time::interval, make_interval(hours => h.h))) / 60)::int AS minutos
        FROM schedule_templates t
        JOIN generate_series($2::date, $3::date, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
-        AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until)
+        AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until) AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)
        CROSS JOIN generate_series(0, 23) h(h)
       WHERE t.active AND t.appointment_type = $1::appointment_type AND ($4::uuid IS NULL OR t.professional_id = $4)
         AND t.start_time::interval < make_interval(hours => h.h + 1) AND t.end_time::interval > make_interval(hours => h.h)

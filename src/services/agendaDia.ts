@@ -53,7 +53,7 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
          FROM schedule_templates t LEFT JOIN professionals pf ON pf.id = t.professional_id
         WHERE t.active AND t.appointment_type = $1::appointment_type
           AND t.weekday = extract(isodow FROM $2::date)
-          AND $2::date >= t.valid_from AND (t.valid_until IS NULL OR $2::date <= t.valid_until)
+          AND $2::date >= t.valid_from AND (t.valid_until IS NULL OR $2::date <= t.valid_until) AND grade_semana_ok(t.valid_from, t.week_interval, $2::date)
           AND ($3::uuid IS NULL OR t.professional_id = $3) AND ($4::uuid IS NULL OR coalesce(t.specialty_id, pf.specialty_id) = $4)
      )
      SELECT tpl.id AS template_id, tpl.professional_id, tpl.room_id, tpl.equipment_id, tpl.specialty_id, s AS start_at, s + make_interval(mins => tpl.slot_minutes) AS end_at

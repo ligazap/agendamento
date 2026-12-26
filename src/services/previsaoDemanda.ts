@@ -49,7 +49,7 @@ export async function previsao(db: Db, ctx: Ctx, q: z.infer<typeof previsaoSchem
                      sum(floor(extract(epoch FROM t.end_time - t.start_time) / 60 / t.slot_minutes))::int AS n
                 FROM schedule_templates t LEFT JOIN professionals pf ON pf.id = t.professional_id
                 JOIN generate_series($1::date, $2::date - 1, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
-                 AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until)
+                 AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until) AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)
                WHERE t.active AND t.appointment_type = $3::appointment_type AND d.dia::date >= $5::date
                  AND ($4::uuid IS NULL OR coalesce(t.specialty_id, pf.specialty_id) = $4) GROUP BY 1, 2`,
              [semanaAtual, fim, q.tipo, esp, hoje]),

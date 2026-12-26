@@ -79,6 +79,7 @@ export async function propor(db: Db, ctx: Ctx, b: z.infer<typeof propostaSchema>
             AND t.appointment_type = $4::appointment_type AND (t.procedure_ids IS NULL OR $5 = ANY(t.procedure_ids))
             AND t.weekday = extract(isodow FROM $6::timestamptz AT TIME ZONE $11)
             AND ($6::timestamptz AT TIME ZONE $11)::date BETWEEN t.valid_from AND coalesce(t.valid_until, 'infinity'::date)
+            AND grade_semana_ok(t.valid_from, t.week_interval, ($6::timestamptz AT TIME ZONE $11)::date)
             AND ($6::timestamptz AT TIME ZONE $11)::time >= t.start_time AND ($7::timestamptz AT TIME ZONE $11)::time <= t.end_time
             AND ($7::timestamptz AT TIME ZONE $11)::date = ($6::timestamptz AT TIME ZONE $11)::date
             AND cardinality(slot_conflicts($4::appointment_type, p.id, t.room_id, $8, $9, $6, $7, $10, false, $12)) = 0

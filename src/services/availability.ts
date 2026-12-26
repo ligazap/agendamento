@@ -88,6 +88,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
          JOIN generate_series($6::date, $7::date, interval '1 day') d(day)
            ON extract(isodow FROM d.day) = tpl.weekday
           AND d.day::date >= tpl.valid_from AND (tpl.valid_until IS NULL OR d.day::date <= tpl.valid_until)
+          AND grade_semana_ok(tpl.valid_from, tpl.week_interval, d.day::date)
           AND NOT (d.day::date = ANY($20::date[]))
          CROSS JOIN LATERAL generate_series(
               (d.day::date + tpl.start_time) AT TIME ZONE $8,
