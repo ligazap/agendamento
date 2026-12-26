@@ -19663,6 +19663,8 @@ async function secaoRecepcaoLeva5(q1: (sql: string, params?: unknown[]) => Promi
     && !outroM.body?.modelos?.some((x: any) => x.id === md.body?.id), [outroL.status, outroM.status]);
 }
 
+// "now() + intervalo" não passa de 23:45 de hoje (Brasília): perto da meia-noite o horário cairia amanhã e a senha seria recusada
+const hojeAinda = (sql: string) => (/^now\(\) \+/.test(sql) ? `LEAST(${sql}, ((now() AT TIME ZONE 'America/Sao_Paulo')::date + time '23:45') AT TIME ZONE 'America/Sao_Paulo')` : sql);
 async function secaoRecepcaoLeva6(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
   section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Trocar sala, avisos na TV, aviso de vez, posição na senha, passagem de turno, pendências de amanhã, faltas por hora e cortesia (ADR-578 a 585)');
   const T = '10000000-0000-4000-8000-000000000001', UNIMED = '50000000-0000-4000-8000-000000000002';
@@ -19674,7 +19676,7 @@ async function secaoRecepcaoLeva6(q1: (sql: string, params?: unknown[]) => Promi
   const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
   const ag = async (pid: string, sala: string, inicio: string, status = 'agendado') => (await q1(
     `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
-     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${inicio}, ${inicio} + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${hojeAinda(inicio)}, ${hojeAinda(inicio)} + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
     [T, status, pid, proc.id, sala]))[0] as { id: string; protocol: string };
   const senha = async (protocolo: string) => (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo })).body as any;
 
@@ -19814,7 +19816,7 @@ async function secaoFilaGuicheCaixa(q1: (sql: string, params?: unknown[]) => Pro
   const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
   const ag = async (pid: string, sala: string, inicio: string, status = 'agendado', tenant = T, procId = proc.id, exec = q1) => (await exec(
     `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
-     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${inicio}, ${inicio} + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${hojeAinda(inicio)}, ${hojeAinda(inicio)} + interval '10 minutes', 'recepcao', 'e2e') RETURNING id, protocol`,
     [tenant, status, pid, procId, sala]))[0] as { id: string; protocol: string };
   const senha = async (protocolo: string) => (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo })).body as any;
 
