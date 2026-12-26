@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, financeiro, fluxo-de-caixa]
 ---
 # ADR-020: Fluxo de caixa a partir do que já está registrado

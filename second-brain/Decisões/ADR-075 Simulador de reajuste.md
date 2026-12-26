@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, faturamento, convenio, negociacao]
 ---
 # ADR-075: Simulador de reajuste

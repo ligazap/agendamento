@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, sus, bpa, faturamento]
 ---
 # ADR-017: SUS BPA a partir dos atendimentos realizados

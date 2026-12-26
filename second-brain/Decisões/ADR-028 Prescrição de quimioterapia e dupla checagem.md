@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, quimioterapia, prescricao, dose, dupla-checagem, farmacia]
 ---
 # ADR-028: Prescrição de quimioterapia e dupla checagem

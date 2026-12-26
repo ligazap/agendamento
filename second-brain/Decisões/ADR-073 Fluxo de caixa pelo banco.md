@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, financeiro, fluxo-de-caixa, banco, convenio]
 ---
 # ADR-073: Fluxo de caixa pelo banco

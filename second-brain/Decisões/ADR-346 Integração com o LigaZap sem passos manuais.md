@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ligazap, integracao, ci]
 ---
 # ADR-346: Integração com o LigaZap sem passos manuais

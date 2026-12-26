@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, utilidades, apoio, custos]
 ---
 # ADR-506: Medidores de energia, água e gás

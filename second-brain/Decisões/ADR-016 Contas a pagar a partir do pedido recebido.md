@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, financeiro, contas-a-pagar, compras]
 ---
 # ADR-016: Contas a pagar a partir do pedido recebido

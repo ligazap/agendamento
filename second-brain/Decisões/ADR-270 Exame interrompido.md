@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-21
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, sadt]
 ---
 # ADR-270: Exame interrompido

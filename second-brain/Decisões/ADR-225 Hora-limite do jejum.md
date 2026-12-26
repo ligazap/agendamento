@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-19
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, preparo]
 ---
 # ADR-225: Hora-limite do jejum

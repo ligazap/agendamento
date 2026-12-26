@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, laudo, resultado]
 ---
 # ADR-167: Consulta de resultado

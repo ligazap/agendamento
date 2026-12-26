@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, checkup, pacotes, agenda, particular]
 ---
 # ADR-049: Check-up, pacotes com devolutiva

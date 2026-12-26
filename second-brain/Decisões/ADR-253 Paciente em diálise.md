@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-20
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, hemodialise, contraste]
 ---
 # ADR-253: Paciente em diálise

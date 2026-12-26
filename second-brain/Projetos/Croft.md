@@ -22,7 +22,7 @@ stack: [Node.js 22, TypeScript, Express, PostgreSQL, Supabase]
 revisado_em: 2026-12-07
 tags: [projeto, oncologia, his, whatsapp, multi-tenant]
 ---
-# LigaSystem
+# Croft
 
 Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa Cirúrgico e Central de Infusão, com Estoque e Financeiro integrados. Expõe uma API para o agente de IA no WhatsApp.
 
@@ -739,8 +739,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-615 a 618: grade quinzenal, remarcar os fora da grade, histórico da grade, grade de equipamento (migration 254)
 - [x] ADR-615 a 618 mesclados e no ar, migration 254 aplicada (26/12/2026)
 - [x] ADR-619: revisão de segurança e LGPD — sistema sólido; fixado o search_path da trigger de documentos (migration 255); zod 4 como acompanhamento
-- [ ] ADR-620: papel Suporte (acesso amplo, espelha o admin) sempre auditável; migration 256
-- [ ] ADR-621: rebranding de LigaSystem para Croft (interface, docs e marca; plumbing de produção mantido)
+- [x] ADR-620: papel Suporte (acesso amplo, espelha o admin) sempre auditável; migration 256 aplicada e no ar (26/12/2026)
+- [x] ADR-619 a 621 mesclados e no ar: segurança (migration 255), papel Suporte (migration 256) e rebranding para Croft (26/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

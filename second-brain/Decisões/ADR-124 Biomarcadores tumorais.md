@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, biomarcadores, terapia-alvo, prontuario]
 ---
 # ADR-124: Biomarcadores tumorais

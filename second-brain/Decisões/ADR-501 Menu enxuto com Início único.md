@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, navegacao, menu, acessibilidade]
 ---
 # ADR-501: Menu enxuto com Início único ("opção A")

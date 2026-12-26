@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, cancelamento, portal, whatsapp]
 ---
 # ADR-193: Prazo para cancelar por especialidade ou tipo

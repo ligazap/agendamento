@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-25
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, navegacao]
 ---
 # ADR-523: Início com os módulos no topo

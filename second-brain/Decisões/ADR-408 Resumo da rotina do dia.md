@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, rotina, resumo]
 ---
 # ADR-408: Resumo da rotina do dia

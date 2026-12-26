@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, compras, estoque, farmacia]
 ---
 # ADR-015: Compras com entrada pelo ledger do estoque

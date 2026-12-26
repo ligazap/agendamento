@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, farmacia, quimioterapia, seguranca]
 ---
 # ADR-126: Manipulação de quimioterapia na farmácia oncológica

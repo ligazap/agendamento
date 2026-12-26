@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-15
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, checkin, whatsapp, portal]
 ---
 # ADR-214: Preparo confirmado

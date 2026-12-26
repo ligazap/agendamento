@@ -1,6 +1,6 @@
 ---
 tipo: runbook
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [runbook, cadastro, tenant]
 ---
 # Cadastrar hospital (tenant real)

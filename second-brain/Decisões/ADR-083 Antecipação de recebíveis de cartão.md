@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, financeiro, cartao, banco, contabilidade, fluxo-de-caixa]
 ---
 # ADR-083: Antecipação de recebíveis de cartão

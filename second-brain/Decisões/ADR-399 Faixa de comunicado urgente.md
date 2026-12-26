@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, equipe, urgente]
 ---
 # ADR-399: Faixa de comunicado urgente

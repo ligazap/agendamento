@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, jornada, recepcao]
 ---
 # ADR-190: Espera mínima entre etapas da jornada

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, ficha]
 ---
 # ADR-369: Ficha rápida do paciente

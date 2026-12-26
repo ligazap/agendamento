@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, acessibilidade, testes, ci, agendamento]
 ---
 # ADR-519: Acessibilidade de todas as telas, teste de tela da recepção e ids criados pelo JS

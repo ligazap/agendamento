@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-26
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, recepcao]
 ---
 # ADR-602: Presença dos médicos

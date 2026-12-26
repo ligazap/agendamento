@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, multidisciplinar]
 ---
 # ADR-060: Agenda multidisciplinar (jornadas)

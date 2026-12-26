@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-25
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, pacientes, cadastro, migration]
 ---
 # ADR-525: Cadastro completo do paciente

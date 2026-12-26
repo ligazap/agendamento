@@ -1,6 +1,6 @@
 ---
 tipo: runbook
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [runbook, seguranca, lgpd]
 ---
 # Trocar a chave de cifra de CPF e telefone

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-25
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, interface, navegacao]
 ---
 # ADR-524: Painel de atalhos à direita

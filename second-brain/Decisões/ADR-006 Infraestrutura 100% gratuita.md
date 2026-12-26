@@ -2,7 +2,7 @@
 tipo: adr
 status: aceita
 data: 2026-12-07
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, custo, infra]
 ---
 # ADR-006 Infraestrutura 100% gratuita

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, pessoas, nr-32, sesmt]
 ---
 # ADR-338: Saúde ocupacional

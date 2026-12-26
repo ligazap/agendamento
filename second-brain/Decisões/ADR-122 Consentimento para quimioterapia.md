@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, quimioterapia, consentimento, assinatura]
 ---
 # ADR-122: Consentimento para quimioterapia

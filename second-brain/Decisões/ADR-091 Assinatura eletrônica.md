@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, assinatura, consentimento, tcle, lgpd, portal]
 ---
 # ADR-091: Assinatura eletrônica de documentos pelo paciente

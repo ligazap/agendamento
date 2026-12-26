@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-26
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, marca, rebranding]
 ---
 # ADR-621: Rebranding de LigaSystem para Croft

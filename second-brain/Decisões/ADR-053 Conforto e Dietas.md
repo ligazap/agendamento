@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, dietas, hotelaria, acompanhante, apoio]
 ---
 # ADR-053: Conforto e Dietas

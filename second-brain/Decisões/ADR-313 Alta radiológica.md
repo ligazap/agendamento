@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, medicina-nuclear, radioprotecao]
 ---
 # ADR-313: Alta radiológica

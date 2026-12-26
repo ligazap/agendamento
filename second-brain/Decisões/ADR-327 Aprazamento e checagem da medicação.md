@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, enfermagem, farmacia, seguranca-do-paciente]
 ---
 # ADR-327: Aprazamento e checagem da medicação

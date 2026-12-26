@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agendamento, pacientes, interface, busca]
 ---
 # ADR-516: Paciente por CPF ou nome em todo o sistema e filtros do Novo agendamento

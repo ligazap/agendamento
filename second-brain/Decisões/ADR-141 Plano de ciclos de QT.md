@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, quimioterapia, ciclos, central-de-infusao]
 ---
 # ADR-141: Plano de ciclos de QT

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-26
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, seguranca, papeis, rbac]
 ---
 # ADR-620: Papel de Suporte (acesso amplo, sempre auditável)

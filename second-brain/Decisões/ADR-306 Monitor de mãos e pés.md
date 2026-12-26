@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, radioprotecao, medicina-nuclear]
 ---
 # ADR-306: Monitor de mãos e pés

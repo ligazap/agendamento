@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, recepcao, documentos, portal, agenda, exames, lgpd]
 ---
 # ADR-102: Pedido de exames

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, faturamento, banco, contabilidade, exportacao, lgpd]
 ---
 # ADR-071: Planilhas (CSV) das telas financeiras

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, sem-hora-marcada, whatsapp, recepcao]
 ---
 # ADR-174: Atendimento sem hora marcada

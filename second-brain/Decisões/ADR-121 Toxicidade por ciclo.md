@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, quimioterapia, toxicidade, ctcae, prontuario]
 ---
 # ADR-121: Avaliação de toxicidade antes de cada ciclo

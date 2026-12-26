@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, recist, resposta, prontuario]
 ---
 # ADR-125: Resposta ao tratamento pelo RECIST 1.1

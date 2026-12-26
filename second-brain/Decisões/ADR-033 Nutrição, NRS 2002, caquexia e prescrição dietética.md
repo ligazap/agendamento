@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, nutricao, nrs-2002, caquexia, dieta, enteral, quimioterapia]
 ---
 # ADR-033: Nutrição, NRS 2002, caquexia e prescrição dietética

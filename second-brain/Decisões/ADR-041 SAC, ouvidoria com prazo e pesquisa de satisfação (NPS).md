@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, sac, ouvidoria, satisfacao, nps, qualidade]
 ---
 # ADR-041: SAC, ouvidoria com prazo e pesquisa de satisfação (NPS)

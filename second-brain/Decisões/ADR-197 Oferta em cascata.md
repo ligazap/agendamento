@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, lista-de-espera, whatsapp, ligazap]
 ---
 # ADR-197: Oferta em cascata da vaga liberada

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, resumo]
 ---
 # ADR-479: Resumo e contador de voluntariado, refeitório e empréstimos

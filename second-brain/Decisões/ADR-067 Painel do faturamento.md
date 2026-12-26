@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, faturamento, convenios, tiss, painel]
 ---
 # ADR-067: Painel do faturamento de convênios

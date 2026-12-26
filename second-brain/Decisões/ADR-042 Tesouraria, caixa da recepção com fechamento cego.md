@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, tesouraria, caixa, financeiro, particular, controle-interno]
 ---
 # ADR-042: Tesouraria, caixa da recepção com fechamento cego

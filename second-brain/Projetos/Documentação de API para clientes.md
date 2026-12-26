@@ -2,7 +2,7 @@
 tipo: referencia
 status: a-avaliar
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [api, documentacao, clientes, integracao]
 ---
 # Documentação de API para clientes

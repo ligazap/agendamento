@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, portal, whatsapp, ligazap]
 ---
 # ADR-199: Convite para marcar pelo portal

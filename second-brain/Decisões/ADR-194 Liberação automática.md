@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, confirmacao, lista-de-espera, whatsapp, ligazap]
 ---
 # ADR-194: Liberação automática de vagas não confirmadas

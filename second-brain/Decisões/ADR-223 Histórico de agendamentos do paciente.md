@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-16
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ui, agenda, paciente]
 ---
 # ADR-223: Histórico de agendamentos do paciente

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, remarcacao, bloqueio, ausencia]
 ---
 # ADR-142: Remarcação em lote

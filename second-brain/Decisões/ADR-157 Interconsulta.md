@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, interconsulta, parecer]
 ---
 # ADR-157: Interconsulta (pedido de parecer)

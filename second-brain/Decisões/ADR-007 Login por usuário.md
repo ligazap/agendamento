@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-07
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, seguranca, autenticacao, lgpd]
 ---
 # ADR-007: Login por usuário (e-mail e senha) no painel

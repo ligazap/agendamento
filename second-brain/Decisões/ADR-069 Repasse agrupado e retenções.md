@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, banco, conciliacao, convenios, impostos]
 ---
 # ADR-069: Conciliação de repasse agrupado e líquido de impostos

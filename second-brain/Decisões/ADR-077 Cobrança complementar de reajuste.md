@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, convenio, faturamento, tiss, migration]
 ---
 # ADR-077: Cobrança complementar de reajuste

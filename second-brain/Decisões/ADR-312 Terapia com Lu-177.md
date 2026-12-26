@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, medicina-nuclear, terapia]
 ---
 # ADR-312: Terapia com Lu-177

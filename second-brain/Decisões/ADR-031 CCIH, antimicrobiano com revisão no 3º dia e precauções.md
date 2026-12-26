@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, ccih, antimicrobiano, iras, multirresistente, precaucao, isolamento]
 ---
 # ADR-031: CCIH, antimicrobiano com revisão no 3º dia e precauções

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, recepcao, portal, fila, chamada]
 ---
 # ADR-104: Chegada por QR code

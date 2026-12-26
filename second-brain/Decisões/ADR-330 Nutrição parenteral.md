@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, farmacia, nutricao, seguranca-do-paciente]
 ---
 # ADR-330: Nutrição parenteral

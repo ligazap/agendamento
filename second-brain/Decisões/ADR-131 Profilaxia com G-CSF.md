@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, neutropenia-febril, g-csf, prescricao]
 ---
 # ADR-131: Profilaxia primária com G-CSF

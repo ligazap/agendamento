@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, portal, quimioterapia, seguranca-do-paciente, enfermagem]
 ---
 # ADR-105: Diário de sintomas

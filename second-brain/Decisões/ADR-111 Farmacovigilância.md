@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, farmacia, seguranca-do-paciente, oncologia, anvisa]
 ---
 # ADR-111: Farmacovigilância

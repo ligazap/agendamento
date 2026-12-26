@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, pesquisa-clinica, oncologia, cep, prontuario]
 ---
 # ADR-114: Pesquisa clínica

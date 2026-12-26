@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, recepcao, portal, adesao, quimioterapia]
 ---
 # ADR-106: Busca ativa de faltosos

@@ -1,7 +1,7 @@
 ---
 tipo: infra
 plataforma: render
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 render_servico: ligasystem-api
 render_regiao: virginia
 render_plano: free
@@ -11,7 +11,7 @@ tags: [infra, render, hospedagem]
 ---
 # Render — `ligasystem-api` (plano gratuito)
 
-Hospeda **só a API e a Web UI** do [[LigaSystem]]. O worker (webhooks e lembretes) roda no [[Supabase - LigaSystem]] via `pg_cron` + `pg_net` ([[ADR-006 Infraestrutura 100% gratuita]]).
+Hospeda **só a API e a Web UI** do [[Croft]]. O worker (webhooks e lembretes) roda no [[Supabase - LigaSystem]] via `pg_cron` + `pg_net` ([[ADR-006 Infraestrutura 100% gratuita]]).
 O código vem de [[GitHub - ligazap-agendamento]], com deploy automático a cada push na `main`.
 
 ## Configuração (`render.yaml`)

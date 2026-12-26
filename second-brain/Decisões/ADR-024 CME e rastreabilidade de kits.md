@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, cme, esterilizacao, rastreabilidade, ccih]
 ---
 # ADR-024: CME e rastreabilidade de kits

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-21
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, sadt, laudos]
 ---
 # ADR-272: Laudo urgente

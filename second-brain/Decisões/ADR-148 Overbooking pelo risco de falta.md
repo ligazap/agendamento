@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, overbooking, absenteismo, faltas]
 ---
 # ADR-148: Overbooking pelo risco de falta

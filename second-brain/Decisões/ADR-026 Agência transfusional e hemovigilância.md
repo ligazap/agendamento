@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agencia-transfusional, banco-de-sangue, hemovigilancia, seguranca]
 ---
 # ADR-026: Agência transfusional e hemovigilância

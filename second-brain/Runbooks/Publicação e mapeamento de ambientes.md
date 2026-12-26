@@ -1,12 +1,12 @@
 ---
 tipo: runbook
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [runbook, deploy]
 ---
 # Publicação e mapeamento de ambientes
 
 ## Checklist antes de publicar
-1. Abra a nota do projeto ([[LigaSystem]]) e confira `github_repo` e `supabase_project_ref`.
+1. Abra a nota do projeto ([[Croft]]) e confira `github_repo` e `supabase_project_ref`.
 2. Rode `npm run verify:targets`. O script compara:
    - o remoto `origin` do git com `github_repo`;
    - `SUPABASE_PROJECT_REF` do `.env` com `supabase_project_ref`;

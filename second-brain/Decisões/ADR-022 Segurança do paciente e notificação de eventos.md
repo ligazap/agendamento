@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, seguranca-do-paciente, rdc-36, notivisa]
 ---
 # ADR-022: Segurança do paciente e notificação de eventos

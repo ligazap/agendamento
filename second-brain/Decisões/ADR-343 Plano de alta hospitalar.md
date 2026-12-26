@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-22
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, internacao, gestao-de-leitos, seguranca-do-paciente]
 ---
 # ADR-343: Plano de alta hospitalar

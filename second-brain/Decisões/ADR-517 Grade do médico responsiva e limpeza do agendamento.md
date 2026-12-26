@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-24
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agendamento, interface, celular, busca]
 ---
 # ADR-517: Grade do médico responsiva, busca testada nas outras telas e limpeza do agendamento

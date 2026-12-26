@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, enfermagem, oncologia, seguranca-do-paciente, portal]
 ---
 # ADR-113: Cateter de longa permanência

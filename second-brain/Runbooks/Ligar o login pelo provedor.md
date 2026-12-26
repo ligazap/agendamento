@@ -1,6 +1,6 @@
 ---
 tipo: runbook
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [runbook, sso, oidc, login]
 ---
 # Ligar o login pelo provedor do hospital (SSO)

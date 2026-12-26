@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, faturamento, convenios, tiss, glosas, ans]
 ---
 # ADR-065: Importação do demonstrativo de análise de conta TISS

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-07
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, integracao, whatsapp, ligazap]
 ---
 # ADR-008: Integração com o LigaZap pelo conector de API dele

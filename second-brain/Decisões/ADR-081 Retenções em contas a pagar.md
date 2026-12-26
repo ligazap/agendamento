@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-10
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, financeiro, contas-a-pagar, tributos, contabilidade]
 ---
 # ADR-081: Retenções na fonte em contas a pagar

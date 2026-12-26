@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, visitas, acompanhante, portaria, ccih, seguranca]
 ---
 # ADR-040: Visitas, portaria com crachá, precauções e restrições

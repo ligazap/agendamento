@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, investimentos, capex, vpl, tir, financeiro]
 ---
 # ADR-048: Projetos de investimento

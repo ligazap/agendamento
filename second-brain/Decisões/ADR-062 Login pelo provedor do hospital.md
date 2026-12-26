@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, seguranca, login, sso, oidc]
 ---
 # ADR-062: Login pelo provedor do hospital (SSO com OpenID Connect)

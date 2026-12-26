@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, mama, linfedema, reabilitacao]
 ---
 # ADR-128: Acompanhamento de linfedema

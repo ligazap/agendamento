@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-15
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, internacao]
 ---
 # ADR-210: Agenda durante a internação

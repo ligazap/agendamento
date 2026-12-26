@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, imunizacao, vacina, lote, rede-de-frio, quimioterapia]
 ---
 # ADR-032: Imunização, vacina viva na quimioterapia e rede de frio

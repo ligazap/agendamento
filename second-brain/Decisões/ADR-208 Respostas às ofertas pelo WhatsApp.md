@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-14
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, whatsapp, ligazap, ofertas]
 ---
 # ADR-208: Respostas às ofertas pelo WhatsApp

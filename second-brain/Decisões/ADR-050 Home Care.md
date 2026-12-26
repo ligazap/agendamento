@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-09
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, home-care, atendimento-domiciliar, estoque, assistencial]
 ---
 # ADR-050: Home Care

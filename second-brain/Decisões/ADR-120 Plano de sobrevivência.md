@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-12
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, sobrevivencia, portal, prontuario]
 ---
 # ADR-120: Plano de cuidados de sobrevivência

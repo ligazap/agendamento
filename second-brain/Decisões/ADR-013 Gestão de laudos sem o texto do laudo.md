@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, laudos, exames, whatsapp]
 ---
 # ADR-013: Gestão de laudos sem o texto do laudo

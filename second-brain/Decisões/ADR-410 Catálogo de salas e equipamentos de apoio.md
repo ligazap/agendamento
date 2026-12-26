@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-23
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, apoio, servicos-internos, reservas]
 ---
 # ADR-410: Catálogo de salas e equipamentos de apoio

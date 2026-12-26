@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, enfermagem, infusao, dupla-checagem, extravasamento, seguranca-do-paciente]
 ---
 # ADR-029: Enfermagem na central de infusão e checagem à beira do leito

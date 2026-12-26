@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-08
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, pronto-atendimento, classificacao-de-risco, neutropenia-febril, sepse]
 ---
 # ADR-027: Pronto-atendimento oncológico e classificação de risco

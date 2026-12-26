@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, agenda, cirurgia, fila, pre-operatorio]
 ---
 # ADR-145: Fila cirúrgica

@@ -2,7 +2,7 @@
 tipo: decisao
 status: aceita
 data: 2026-12-13
-projeto: "[[LigaSystem]]"
+projeto: "[[Croft]]"
 tags: [adr, oncologia, trombose, khorana, prescricao]
 ---
 # ADR-130: Risco de trombose antes da quimioterapia (escore de Khorana)
