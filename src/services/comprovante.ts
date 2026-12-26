@@ -7,11 +7,13 @@
  *  - Equipe imprime; o LigaZap recebe o texto e o link de conferência; o paciente abre no portal.
  */
 import { createHash } from 'node:crypto';
+import QRCode from 'qrcode';
 import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
 import { audit } from './audit.js';
+import { getPreparo } from './catalog.js';
 import { ESTILO_IMPRESSO, abreviar, codigoVerificacao, diaIso, formatarVerificacao } from './atestados.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -85,16 +87,63 @@ export async function doPaciente(db: Db, ctx: Ctx, patientId: string, appointmen
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const diaBR = (d: Date | string, tz: string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: tz });
 
-/** `rodape`: bloco fora do texto congelado (o kit da primeira consulta, ADR-565). */
-export function paginaImpressa(c: Comprovante, hospital: string, tz: string, url: string, topo = '', rodape = '') {
+/**
+ * Blocos fora do texto congelado (não entram no hash): o QR da verificação, "Local e como chegar" e
+ * "Preparo e orientações" do procedimento. São informativos e podem mudar sem invalidar o comprovante (ADR-633).
+ */
+export async function extrasImpressos(db: Db, ctx: Ctx, appointmentId: string, url: string) {
+  const { rows: [a] } = await db.query(
+    `SELECT a.start_at, pr.preparo_id, rm.name AS sala, rm.floor AS andar,
+            EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS teleconsulta
+       FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN rooms rm ON rm.id = a.room_id WHERE a.id = $1`, [appointmentId]);
+  const { rows: [t] } = await db.query(`SELECT name, settings FROM tenants WHERE id = $1`, [ctx.tenantId]);
+  const cfg = (t?.settings ?? {}) as Record<string, unknown>;
+  const endereco = typeof cfg.endereco === 'string' ? cfg.endereco : '';
+  const telefone = typeof cfg.telefone === 'string' ? cfg.telefone : '';
+  const andar = a?.andar ? (/\d/.test(a.andar) ? `${a.andar} andar` : a.andar) : '';
+  const qr = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).catch(() => '');
+  const linhasLocal = a?.teleconsulta
+    ? ['Atendimento por <b>teleconsulta</b>: entre na sala de vídeo pelo link enviado no WhatsApp, alguns minutos antes.']
+    : [a?.sala ? `Sala: <b>${esc(a.sala)}</b>${andar ? ` · ${esc(andar)}` : ''}` : '', endereco ? `Endereço: ${esc(endereco)}` : '', telefone ? `Telefone: ${esc(telefone)}` : ''].filter(Boolean);
+  const localHtml = linhasLocal.length
+    ? `<section class="bloco"><h2>Local e como chegar</h2><p class="muted">${esc(t?.name ?? ctx.tenantName)}</p><ul>${linhasLocal.map((l) => `<li>${l}</li>`).join('')}</ul></section>`
+    : '';
+
+  const prep = await getPreparo(db, a?.preparo_id ?? null);
+  const orient: string[] = a?.teleconsulta
+    ? ['Teste a câmera e o microfone antes do horário.']
+    : ['Chegue com <b>15 minutos de antecedência</b>.', 'Leve documento com foto e a carteirinha do convênio, se houver.'];
+  if (prep) {
+    if (prep.jejum_horas) orient.push(`Jejum de <b>${prep.jejum_horas} horas</b> antes do exame.`);
+    if (prep.suspender_medicamentos) orient.push('Pode ser necessário suspender alguns medicamentos: siga a orientação médica.');
+    if (prep.exige_acompanhante) orient.push('Venha com <b>acompanhante</b>.');
+    if (prep.usa_contraste) orient.push('O exame pode usar contraste: informe alergias e a função dos rins.');
+    if (prep.instrucoes) orient.push(esc(prep.instrucoes));
+  }
+  const preparoHtml = `<section class="bloco"><h2>Preparo e orientações${prep?.titulo ? ` · ${esc(prep.titulo)}` : ''}</h2><ul>${orient.map((l) => `<li>${l}</li>`).join('')}</ul>${
+    prep?.texto_whatsapp ? `<p class="texto">${esc(prep.texto_whatsapp).replace(/\n/g, '<br>')}</p>` : ''}</section>`;
+
+  const qrHtml = qr ? `<div class="qr" aria-hidden="true">${qr}</div>` : '';
+  return { qrHtml, localHtml, preparoHtml };
+}
+
+/** `rodape`: bloco fora do texto congelado (o kit da primeira consulta, ADR-565). `extras`: QR, local e preparo (ADR-633). */
+export function paginaImpressa(c: Comprovante, hospital: string, tz: string, url: string, topo = '', rodape = '',
+  extras: { qrHtml?: string; localHtml?: string; preparoHtml?: string } = {}) {
   const aviso = c.situacao === 'valido' ? '' : `<div class="card">Atenção: este agendamento está ${esc(c.situacao.replace('_', ' '))}. O comprovante não vale mais.</div>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Comprovante ${esc(c.codigo)}</title>
 <style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:20px 16px 48px;color:#1f2933;background:#f7f9fa;line-height:1.5}
-.muted{color:#5f6b76}.card{border:1px solid #f3b2b2;background:#fdecec;border-radius:12px;padding:10px 14px;margin:10px 0}${ESTILO_IMPRESSO}</style></head>
+.muted{color:#5f6b76}.card{border:1px solid #f3b2b2;background:#fdecec;border-radius:12px;padding:10px 14px;margin:10px 0}
+.verif{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid #d6e0e6;border-radius:12px;padding:10px 14px;margin:14px 0;background:#fff}
+.verif .qr{width:104px;height:104px;flex:0 0 auto}.verif .qr svg{width:100%;height:100%}
+.bloco{border:1px solid #d6e0e6;border-radius:12px;padding:10px 16px;margin:12px 0;background:#fff}
+.bloco h2{font-size:15px;margin:.2rem 0 .4rem}.bloco ul{margin:.2rem 0;padding-left:1.1rem}.bloco li{margin:2px 0}${ESTILO_IMPRESSO}</style></head>
 <body>${topo}<div class="doc">${aviso}<p class="muted">${esc(hospital)}</p><h1>Comprovante de agendamento</h1>
 <p class="texto">${esc(c.texto).replace(/\n/g, '<br>')}</p><p>Emitido em ${esc(diaBR(c.emitido.em, tz))}.</p>
-<p class="muted small">Comprovante ${esc(c.codigo)} · código de verificação <b>${esc(c.verificacao)}</b> · confira em ${esc(url)}</p></div>${rodape}
+<div class="verif">${extras.qrHtml ?? ''}<div><p class="muted small" style="margin:0">Comprovante ${esc(c.codigo)}</p>
+<p style="margin:2px 0"><b>Verificação ${esc(c.verificacao)}</b></p><p class="muted small" style="margin:0">Confira em ${esc(url)}</p></div></div>
+${extras.localHtml ?? ''}${extras.preparoHtml ?? ''}</div>${rodape}
 <p class="muted small naoimprime">Imprima pelo navegador (Ctrl+P). Hash do conteúdo: ${esc(c.hash)}</p></body></html>`;
 }
 

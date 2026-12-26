@@ -228,6 +228,13 @@ label.inline > input { margin-top: 0; width: auto; }
 .pp-ev { border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .pp-ev p { margin: 4px 0; }
 .pp-adendo { background: #f8fafc; border-left: 3px solid #94a3b8; padding: 4px 8px; }
+/* Resumo clínico do PEP (ADR-632) */
+.pp-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0; }
+.pp-rc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface-2); }
+.pp-rc h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.pp-rc > div { font-size: 13px; }
+.pp-rc > div > div { margin: 2px 0; }
+.pp-docs { margin: 10px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 /* SOS */
 .so-cor { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: #fff; }

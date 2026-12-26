@@ -66,8 +66,8 @@ export const MODULOS = [
   { id: 'assistencial', nome: 'Assistencial', icone: 'coracao', secao: 'clinico', plano: 'clinicas', roda: true,
     descricao: 'Cuidado direto ao paciente: atendimento médico, enfermagem, internação crítica e prontuário.', telas: [
       t('Prontuário Eletrônico (PEP)', 'prontuario', ['planoalta', 'sintomas', 'tabagismo'], { desc: 'Alergias, problemas por CID-10, evoluções SOAP assinadas e linha do tempo.' }),
-      t('Consultório Médico', 'agenda', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos'],
-        { ir: { agType: 'consulta' }, desc: 'Agenda de consultas e os documentos médicos: atestados, receitas, encaminhamentos e pedidos.' }),
+      t('Consultório Médico', 'prontuario', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos'],
+        { desc: 'A área do médico: prontuário do paciente, evolução SOAP e os documentos (atestado, receita, encaminhamento, pedido de exames).' }),
       t('Pronto-Atendimento', 'pa', ['portaagulha'], { desc: 'Urgência: chegada, classificação de risco, sepse com antibiótico em 60 min e desfecho.' }),
       t('Enfermagem', 'enfermagem', ['aprazamento', 'balancohidrico', 'glasgow', 'news', 'sondavesical', 'contencao', 'transporteinterno', 'escala'],
         { desc: 'Sinais vitais, checagem à beira do leito, escalas, balanço hídrico e escala de plantão.' }),
