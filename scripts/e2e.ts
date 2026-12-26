@@ -13458,6 +13458,19 @@ async function secaoLote24(q1: (sql: string, params?: unknown[]) => Promise<any[
   check('resumo do dia (sem prestador): cards com totais e próximos horários, sem dado de paciente',
     resumo.status === 200 && !!anaR && anaR.totais?.vagas === ana2?.totais?.vagas && resumo.body.prestadores.every((p: any) => !('linhas' in p))
     && !JSON.stringify(resumo.body).includes('Paciente Lote24'), resumo.body?.prestadores?.map((p: any) => [p.profissional?.nome, p.totais]));
+  // encaixe não assume nem vira "continuação" do horário vigente: entra como vaga a mais (fora da grade), e o agendamento do slot permanece (ADR-634)
+  const proc1 = (await q1(`SELECT procedure_id FROM appointments WHERE id = $1`, [A1.id]))[0]?.procedure_id;
+  const EC = await call('recepcao', 'POST', '/api/v1/appointments', { procedimento_id: proc1, inicio: A1.inicio, sala_id: sala,
+    profissional_id: ANA, subtipo: 'encaixe', encaixe_motivo: 'Urgência — reavaliação no mesmo horário', paciente: { id: P2 }, aceita_particular: true },
+    { 'idempotency-key': crypto.randomUUID() });
+  const rEnc = await dia({ dia: D, profissional_id: ANA });
+  const lEnc: any[] = rEnc.body?.prestadores?.find((p: any) => p.profissional?.id === ANA)?.linhas ?? [];
+  const linhasEnc = lEnc.filter((l: any) => l.agendamento?.id === EC.body?.id);
+  check('encaixe no horário de um agendamento vigente: entra como vaga a mais (fora da grade), sem assumir nem virar continuação, e o vigente permanece',
+    EC.status === 201 && linhasEnc.length === 1 && linhasEnc[0].fora_da_grade === true && linhasEnc[0].agendamento?.encaixe === true && !linhasEnc[0].continuacao
+    && lEnc.some((l: any) => l.agendamento?.id === A1.id && !l.fora_da_grade && !l.continuacao && l.situacao === 'presente'),
+    { st: EC.status, enc: linhasEnc.map((l: any) => [l.hora, l.situacao, l.fora_da_grade, l.continuacao]), a1: lEnc.find((l: any) => l.agendamento?.id === A1.id) });
+
   check('dia inválido → 400; bot não vê a agenda do dia → 403',
     (await dia({ dia: '16/12/2026' })).status === 400 && (await dia({ dia: D }, 'bot')).status === 403);
 }
