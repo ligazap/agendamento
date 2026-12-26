@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zr', data: 'dezembro de 2026', titulo: 'Novo agendamento mais rápido', itens: [
+    'Ao escolher a especialidade (ou digitar o médico, o exame ou o protocolo), a busca já roda sozinha e o calendário pinta todos os dias com vaga.',
+    'Clicar num dia mostra só a lista de médicos; a agenda do médico abre quando você clica nele.',
+    'A tela se adapta ao tipo (consulta, exame, cirurgia, medicação): os campos e os atalhos mudam conforme o caso.',
+    'As ações do paciente (ficha, histórico, trocar) viraram ícones, mais à mão.',
+  ] },
   { versao: '2026-12-zq', data: 'dezembro de 2026', titulo: 'Grade: fila avisada, equipamentos e quadro do mês', itens: [
     'Ao abrir uma grade ou um dia extra, quem está na fila de espera por aquele médico, especialidade ou exame é avisado dos novos horários (dá para desmarcar na hora de abrir).',
     'A ocupação agora mostra também os equipamentos, não só os médicos.',
