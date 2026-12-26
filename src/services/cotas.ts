@@ -19,23 +19,24 @@ const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: 
 const addD = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
 const diaDe = (x: Date, tz: string) => new Date(x).toLocaleDateString('sv-SE', { timeZone: tz });
 const br = (d: string) => d.split('-').reverse().join('/');
-export const CATEGORIAS = { convenio: 'Convênio', particular: 'Particular', sus: 'SUS', primeira_consulta: 'Primeira consulta' } as const;
+export const CATEGORIAS = { convenio: 'Convênio', particular: 'Particular', sus: 'SUS', primeira_consulta: 'Primeira consulta', retorno: 'Retorno' } as const;
 export const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 export const cotaSchema = z.object({
   profissional_id: z.string().uuid(),
   procedimento: z.string().trim().min(1).max(40).optional(),
   dia_semana: z.number().int().min(0).max(6).optional(),
-  categoria: z.enum(['convenio', 'particular', 'sus', 'primeira_consulta']),
+  categoria: z.enum(['convenio', 'particular', 'sus', 'primeira_consulta', 'retorno']),
   convenio_id: z.string().uuid().optional(),
   vagas: z.number().int().min(1).max(50),
   liberar_dias_antes: z.number().int().min(0).max(30).default(2),
   observacao: z.string().trim().max(300).optional(),
 }).strict().refine((b) => (b.categoria === 'convenio') === !!b.convenio_id, { message: 'Convênio: informe o convenio_id (e só nele)', path: ['convenio_id'] });
 
-/** Categoria do paciente num agendamento: tipo de pagamento, convênio e se é primeira consulta. */
-export interface Perfil { tipo: 'convenio' | 'particular' | 'sus'; convenioId: string | null; primeira: boolean }
+/** Categoria do paciente num agendamento: tipo de pagamento, convênio e se é 1ª consulta ou retorno (ADR-628). */
+export interface Perfil { tipo: 'convenio' | 'particular' | 'sus'; convenioId: string | null; primeira: boolean; retorno: boolean }
 const combina = (r: any, x: Perfil) => (r.category === 'primeira_consulta' ? x.primeira
+  : r.category === 'retorno' ? x.retorno
   : r.category === 'convenio' ? x.tipo === 'convenio' && x.convenioId === r.insurer_id : r.category === x.tipo);
 
 /** Perfil a partir da cobertura avaliada (convênio ou particular) e do subtipo. */
@@ -47,7 +48,7 @@ export async function perfil(db: Db, cov: { tipo_pagamento: string; convenio?: {
     if (i?.kind === 'sus') tipo = 'sus';
     else if (i?.kind === 'particular') tipo = 'particular';
   }
-  return { tipo, convenioId: tipo === 'convenio' ? id : null, primeira: subtipo === 'primeira_consulta' };
+  return { tipo, convenioId: tipo === 'convenio' ? id : null, primeira: subtipo === 'primeira_consulta', retorno: subtipo === 'retorno' };
 }
 
 async function regras(db: Db, professionalIds: string[], procedureId: string) {
@@ -67,7 +68,7 @@ const SQL_USO = `SELECT a.professional_id, a.procedure_id, a.subtype, f.insurer_
 const contar = (regs: any[], ags: any[], professionalId: string, dia: string) => {
   const perfis = ags.filter((a) => a.professional_id === professionalId && a.dia === dia).map((a) => ({ proc: a.procedure_id, p: {
     tipo: (a.kind === 'sus' ? 'sus' : a.insurer_id && a.kind === 'convenio' ? 'convenio' : 'particular') as Perfil['tipo'],
-    convenioId: a.kind === 'convenio' ? a.insurer_id : null, primeira: a.subtype === 'primeira_consulta' } }));
+    convenioId: a.kind === 'convenio' ? a.insurer_id : null, primeira: a.subtype === 'primeira_consulta', retorno: a.subtype === 'retorno' } }));
   return regs.map((r) => perfis.filter((x) => (!r.procedure_id || r.procedure_id === x.proc) && combina(r, x.p)).length);
 };
 async function usadas(db: Db, ctx: Ctx, regs: any[], professionalId: string, dia: string, ignoreId?: string | null) {

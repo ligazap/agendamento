@@ -621,6 +621,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Quadro de horários (ADR-624):** `GET /schedule-board?mes=AAAA-MM&especialidade_id?`: a escala vigente do mês por dia da semana (horário, quem atende, especialidade, sala), para imprimir.
 - **Painel de grades ociosas (ADR-625):** `GET /schedule-grid/idle?semanas=`: só os recursos ociosos (< 40%), do menor ocupado ao maior, com horários livres e a primeira vaga.
 - **Novo agendamento otimizado (ADR-626):** busca automática ao escolher especialidade/médico/exame/protocolo, calendário pinta todos os dias com vaga, a grade do médico abre só ao clicar nele, campos e atalhos por tipo (consulta/exame/cirurgia/medicação) e ações do paciente em ícones.
+- **Bloqueio recorrente (ADR-627):** `POST /blocks/recurring` repete o bloqueio nos dias da semana escolhidos (ex.: toda terça de manhã) no período; os afetados vão direto para a Remarcação em lote.
+- **Cota de retorno (ADR-628):** reserva vagas do profissional para retorno, ao lado da 1ª consulta (categoria `retorno` nas cotas, ADR-146); a busca aceita `subtipo` para casar a vaga com a intenção.
+- **Feriados locais do hospital (ADR-629):** cadastro de feriados estaduais, municipais e próprios (data única ou todo ano), que aparecem na aba Feriados e bloqueiam o hospital num clique.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.

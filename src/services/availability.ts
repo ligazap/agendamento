@@ -43,6 +43,7 @@ export const availabilityQuerySchema = z.object({
   data_inicio: isoDate,
   data_fim: isoDate,
   periodo: z.enum(['manha', 'tarde', 'qualquer']).optional(),
+  subtipo: z.enum(['primeira_consulta', 'retorno', 'parecer']).optional(),   // ADR-628: casa com a cota de 1ª consulta/retorno
   limite: z.coerce.number().int().min(1).max(100).default(20),
   max_por_dia: z.coerce.number().int().min(1).max(50).default(6),
   preferencias: z.enum(['usar', 'ignorar']).default('usar'),   // preferências do paciente (ADR-152)
@@ -208,7 +209,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays, minStart: jan?.min_horas ? jan.desde : undefined,
     });
     // Cotas de vagas por convênio (ADR-146): some o dia em que as vagas restantes são de outra categoria.
-    const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, p.default_subtype),
+    const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, q.subtipo ?? p.default_subtype),
       livres: async (pf, dia) => cotas.capacidade(await findSlots(db, ctx, { procedure: p, protocol: null, professionalId: pf, from: dia, to: dia, limit: 500, perDay: 500 })) });
     // Preferências do paciente (ADR-152): os horários preferidos primeiro, marcados.
     const pref = patient && q.preferencias !== 'ignorar' ? await preferencias.dePaciente(db, patient.id) : null;
