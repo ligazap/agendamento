@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zj', data: 'dezembro de 2026', titulo: 'Remarcar pela agenda e desfazer engano', itens: [
+    'Remarcar direto no agendamento: os próximos horários livres do mesmo médico (ou de qualquer um), com filtro de data e período.',
+    'A janela de detalhes do agendamento traz todas as ações: confirmar, chegada, remarcar, falta e cancelar.',
+    'Falta e cancelamento podem ser reagendados, ligados ao original.',
+    'Falta ou check-in marcados por engano podem ser desfeitos no mesmo dia, com motivo.',
+  ] },
   { versao: '2026-12-zi', data: 'dezembro de 2026', titulo: 'Fila do caixa, pausa do guichê e senha no celular', itens: [
     'Encerrar a fila do dia (senhas não atendidas) e ausente automático depois de N chamadas.',
     'Senha no celular: o QR da senha impressa mostra a posição e a espera, sem login; a TV pode mostrar a espera estimada por sala.',

@@ -375,12 +375,20 @@ function acoesDe(a, role) {
   if (['farmacia', 'admin'].includes(role) && a.validacao_farmaceutica === 'pendente') out.push(btn('pharma', 'Validar prescrição'));
   if (['faturamento', 'recepcao', 'admin'].includes(role) && a.status_financeiro === 'pendente_autorizacao') out.push(btn('auth', 'Autorizar guia'));
   if (front && (active || a.status === 'em_atendimento')) out.push(btn('faa', 'Ficha de atendimento'));   // ADR-547
+  // remarcar, reagendar a falta ou o cancelamento e desfazer engano no dia (ADR-594 a 597)
+  const doDia = a.start_at && new Date(a.start_at).toLocaleDateString('en-CA', { timeZone: state.tz }) === new Date().toLocaleDateString('en-CA', { timeZone: state.tz });
+  if (front && active && a.tipo !== 'cirurgia') out.push(btn('resched', 'Remarcar'));
+  if (front && ['faltou', 'cancelado'].includes(a.status) && a.tipo !== 'cirurgia') out.push(btn('rebook', 'Reagendar'));
+  if (front && doDia && a.status === 'faltou') out.push(btn('undo', 'Desfazer falta'));
+  if (front && doDia && a.status === 'em_atendimento' && a.tipo !== 'cirurgia') out.push(btn('undo', 'Desfazer check-in'));
   return out;
 }
 
 const doAction = run(async (act, id) => {
   if (act === 'ver') return showAppointment(await api('GET', `/appointments/${id}`));
   if (act === 'faa') return abrirHtml(`/appointments/${id}/faa`, 'ficha-atendimento.html');
+  if (act === 'resched' || act === 'rebook') return rmtRemarcar(id, act);
+  if (act === 'undo') return rmtDesfazer(id);
   if (act === 'confirm') await api('PATCH', `/appointments/${id}/confirm`, {});
   if (act === 'checkin') await api('PATCH', `/appointments/${id}/status`, { status: 'em_atendimento' });
   if (act === 'arrive') return qcChegada((await api('GET', `/appointments/${id}`)).protocolo);
@@ -442,11 +450,55 @@ function showAppointment(a) {
     ${a.mensagem_whatsapp ? `<p class="sa-wa"><button type="button" class="sm" id="saCopiar">Copiar a mensagem</button>${waLink(a.paciente?.telefone ?? state.patient?.telefone, a.mensagem_whatsapp)}</p>` : ''}
     ${['agendado', 'confirmado'].includes(a.status) ? '<p><button class="sm" id="cmpBtn">🧾 Comprovante do agendamento</button></p>' : ''}
     ${['agendado', 'confirmado', 'em_atendimento'].includes(a.status) && isFront() ? '<p><button class="sm" id="faaBtn">Ficha de atendimento</button></p>' : ''}`;
+  const acoesDet = state.me ? acoesDe({ ...a, start_at: a.inicio }, state.me.papel).filter(([x]) => !['ver', 'faa'].includes(x)) : [];
+  if (acoesDet.length) $('#modalBody').insertAdjacentHTML('beforeend', `<div class="actions sa-acoes" role="group" aria-label="Ações do agendamento">${acoesDet.map(([x, rot]) =>
+    `<button type="button" class="sm${['cancel', 'noshow'].includes(x) ? ' danger' : ''}" data-sa-act="${x}">${esc(rot)}</button>`).join('')}</div>`);
+  $('#modalBody').querySelectorAll('[data-sa-act]').forEach((b) => b.onclick = () => { $('#modal').close(); doAction(b.dataset.saAct, a.id); });
   if ($('#cmpBtn')) $('#cmpBtn').onclick = run(() => cmpImprimir(a.id));
   if ($('#faaBtn')) $('#faaBtn').onclick = run(() => abrirHtml(`/appointments/${a.id}/faa`, 'ficha-atendimento.html'));
   if ($('#saCopiar')) $('#saCopiar').onclick = () => navigator.clipboard?.writeText(a.mensagem_whatsapp).then(() => toast('Mensagem copiada'));
   $('#modalOk').hidden = true;
   $('#modal').onclose = null; $('#modal').showModal();
+}
+
+// Remarcar pela tela (ADR-594) e reagendar a falta ou o cancelamento (ADR-596): os próximos horários livres do mesmo serviço.
+async function rmtRemarcar(id, act) {
+  let filtro = { de: today(), mesmo_profissional: 'sim', periodo: 'qualquer' };
+  for (;;) {
+    const o = await api('GET', `/appointments/${id}/reschedule-options?${new URLSearchParams(filtro)}`);
+    const ops = o.opcoes.map((x, i) => [String(i), `${x.inicio_local}${x.profissional ? ` · ${x.profissional}` : ''}${x.sala ? ` · ${x.sala}` : ''}`]);
+    const titulo = o.modo === 'remarcar' ? 'Remarcar agendamento' : `Reagendar ${o.agendamento.status === 'faltou' ? 'a falta' : 'o cancelamento'}`;
+    const r = await ask(titulo, `<p><b>${esc(o.agendamento.procedimento)}</b> · ${esc(o.agendamento.inicio_local)} <span class="muted">${esc(o.agendamento.protocolo)}</span></p>
+      <p class="muted small">${o.modo === 'remarcar' ? 'O horário atual volta para a agenda; a autorização do convênio é aproveitada.' : 'O novo agendamento fica ligado ao original, que continua no histórico.'}
+      ${ops.length ? '' : '<br><b>Nenhum horário livre com esses filtros:</b> mude a data, o médico ou o período e escolha "Buscar de novo".'}</p>`, [
+      { name: 'slot', label: 'Novo horário', options: [...ops, ['', '(buscar de novo com os filtros abaixo)']], value: ops.length ? '0' : '' },
+      { name: 'de', label: 'A partir de', type: 'date', value: filtro.de },
+      { name: 'mesmo_profissional', label: 'Médico', options: [['sim', 'O mesmo médico'], ['nao', 'Qualquer médico do serviço']], value: filtro.mesmo_profissional },
+      { name: 'periodo', label: 'Período', options: [['qualquer', 'Qualquer'], ['manha', 'Manhã'], ['tarde', 'Tarde']], value: filtro.periodo },
+      { name: 'motivo', label: 'Motivo', placeholder: 'Ex.: pedido do paciente' }]);
+    if (!r) return;
+    if (r.slot === '') { filtro = { de: r.de || today(), mesmo_profissional: r.mesmo_profissional, periodo: r.periodo }; continue; }
+    if (!r.motivo || r.motivo.trim().length < 3) { toast('Informe o motivo'); continue; }
+    const x = o.opcoes[Number(r.slot)];
+    const out = o.modo === 'remarcar'
+      ? await api('PATCH', `/appointments/${id}/reschedule`, { slot_token: x.slot_token, motivo: r.motivo }, { 'idempotency-key': crypto.randomUUID() })
+      : await api('POST', `/appointments/${id}/rebook`, { slot_token: x.slot_token, motivo: r.motivo }, { 'idempotency-key': crypto.randomUUID() });
+    toast(`${o.modo === 'remarcar' ? 'Remarcado' : 'Reagendado'}: ${out.novo_agendamento.protocolo} · ${x.inicio_local}`);
+    showAppointment(out.novo_agendamento); loadAgenda();
+    return;
+  }
+}
+// Desfazer engano no dia (ADR-597): a falta volta ao mesmo horário; o check-in volta para agendado ou confirmado.
+async function rmtDesfazer(id) {
+  const a = await api('GET', `/appointments/${id}`);
+  const falta = a.status === 'faltou';
+  const r = await ask(falta ? 'Desfazer a falta' : 'Desfazer o check-in', `<p><b>${esc(a.paciente.nome)}</b> · ${esc(a.procedimento.nome)} · ${esc(a.inicio_local)}</p>
+    <p class="muted small">${falta ? 'O paciente volta para o mesmo horário (se ainda estiver livre) e a taxa de falta pendente fica isenta.' : 'O agendamento volta para confirmado (ou agendado) e a senha volta a aguardar.'}</p>`,
+    [{ name: 'motivo', label: 'Motivo', type: 'textarea', rows: 2, required: true }]);
+  if (!r) return;
+  const out = await api('POST', `/appointments/${id}/undo`, { motivo: r.motivo });
+  toast(falta ? `Falta desfeita: ${out.novo_agendamento.protocolo}${out.taxa_isenta ? ' (taxa isenta)' : ''}` : 'Check-in desfeito');
+  showAppointment(falta ? out.novo_agendamento : out); loadAgenda();
 }
 
 // ------------------------------------------------------------------ novo agendamento

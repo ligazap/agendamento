@@ -408,6 +408,7 @@ import * as rm from '../services/recepcaoMais.js';
 import * as rt from '../services/recepcaoTurno.js';
 import * as fav from '../services/filaAvisos.js';
 import * as fg from '../services/filaGuiche.js';
+import * as rmt from '../services/remarcacaoTela.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -627,6 +628,23 @@ api.patch('/appointments/:id/reschedule', allow(...BOT_AND_STAFF), idempotency({
   const id = uuidParam(req);
   const b = rescheduleSchema.parse(req.body);
   res.json(await tx(req, (db) => rescheduleAppointment(db, req.ctx, id, b)));
+}));
+
+// Remarcação pela tela, reagendar falta ou cancelamento e desfazer engano (ADR-594 a 597)
+api.get('/appointments/:id/reschedule-options', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const q = rmt.opcoesSchema.parse(req.query);
+  res.json(await tx(req, (db) => rmt.opcoes(db, req.ctx, id, q)));
+}));
+api.post('/appointments/:id/rebook', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmt.reagendarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rmt.reagendar(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/undo', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = rmt.desfazerSchema.parse(req.body);
+  res.json(await tx(req, (db) => rmt.desfazer(db, req.ctx, id, b)));
 }));
 
 api.post('/waitlist', allow(...BOT_AND_STAFF), idempotency(), h(async (req, res) => {

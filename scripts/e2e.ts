@@ -8332,6 +8332,7 @@ async function main() {
     await secaoRecepcaoLeva5(q1);
     await secaoRecepcaoLeva6(q1);
     await secaoFilaGuicheCaixa(q1);
+    await secaoRemarcacaoTela(q1);
   }
 
 
@@ -19175,7 +19176,7 @@ async function secaoPacienteLeva2(q1: (sql: string, params?: unknown[]) => Promi
     && lt.body.eventos.some((e: any) => /unificado/i.test(e.titulo)), lt.body?.eventos?.map((e: any) => e.titulo));
   // elegibilidade
   await q1(`UPDATE patients_data SET insurer_id = (SELECT id FROM insurers WHERE tenant_id = patients_data.tenant_id AND active AND kind = 'convenio' LIMIT 1),
-    card_number = '123', card_valid_until = current_date - 1 WHERE id = $1`, [certo.id]).catch(() => null);
+    card_number = '123', card_valid_until = (now() AT TIME ZONE 'America/Sao_Paulo')::date - 1 WHERE id = $1`, [certo.id]).catch(() => null);
   const el = await call('recepcao', 'GET', `/api/v1/patients/${certo.id}/elegibilidade`);
   const [elr] = await q1(`SELECT count(*)::int AS n FROM eligibility_checks WHERE patient_id = $1`, [certo.id]);
   check('elegibilidade: carteirinha vencida → inelegível, e a conferência fica registrada', el.status === 200 && el.body?.resultado === 'inelegivel'
@@ -19203,7 +19204,7 @@ async function secaoPacienteLeva2(q1: (sql: string, params?: unknown[]) => Promi
   check('conferir de novo → 409', (await call('recepcao', 'POST', `/api/v1/pre-cadastros/${pc.body.id}/conferir`, { dados: meu.dados })).status === 409);
   check('link inválido → 404', (await fetch(`${BASE}/portal/cadastro/${'x'.repeat(32)}`)).status === 404);
   // produtividade e incompletos
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const pr = await call('admin', 'GET', `/api/v1/reception/productivity?de=${hoje}&ate=${hoje}`);
   check('produtividade: por atendente, com cadastros e agendamentos', pr.status === 200 && pr.body?.atendentes?.some((x: any) => x.cadastros > 0) && typeof pr.body?.totais?.agendamentos === 'number', pr.body?.totais);
   check('produtividade: só o admin (403 para a recepção) e até 92 dias (400)', (await call('recepcao', 'GET', `/api/v1/reception/productivity?de=${hoje}&ate=${hoje}`)).status === 403
@@ -19981,4 +19982,110 @@ async function secaoFilaGuicheCaixa(q1: (sql: string, params?: unknown[]) => Pro
   check('queue_ticket_lookup: SECURITY DEFINER, só o app executa', fn?.prosecdef && fn.app && !fn.pub, fn);
   const outro = await call('recVida', 'GET', '/api/v1/room-messages');
   check('outro hospital não vê os recados deste', outro.status === 200 && !outro.body?.recados?.some((x: any) => x.id === rc.body?.id));
+}
+
+async function secaoRemarcacaoTela(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Remarcar pela tela, reagendar falta ou cancelamento e desfazer engano (ADR-594 a 597)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const desloca = (n: number) => new Date(Date.parse(`${hojeSp}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [sala] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Remarcação', 'consultorio') RETURNING id`, [T]);
+  const ag = async (pid: string, inicio: string, status = 'agendado', extra = '') => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by${extra ? ', confirmed_at' : ''})
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ${inicio}, ${inicio} + make_interval(mins => (SELECT duration_minutes + turnover_minutes FROM procedures WHERE id = $4)), 'recepcao', 'e2e'${extra ? ', now()' : ''}) RETURNING id, protocol`,
+    [T, status, pid, proc.id, sala.id]))[0] as { id: string; protocol: string };
+
+  // marca uma consulta pela busca (mesmo caminho da tela)
+  const p1 = await pac(59101, 'Otávio Remarca Lima');
+  const busca = await avail('recepcao', { tipo: 'consulta', procedimento_id: proc.id, data_inicio: desloca(3), data_fim: desloca(10), limite: 3, max_por_dia: 1 });
+  const r0 = busca.body?.resultados?.find((r: any) => r.slots.length);
+  const marca = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: r0?.slots[0]?.slot_token, paciente: { id: p1.id }, aceita_particular: true },
+    { 'idempotency-key': crypto.randomUUID() });
+  check('consulta marcada pela busca', marca.status === 201, marca.body);
+  const id1 = marca.body?.id;
+
+  // remarcar pela tela (ADR-594)
+  check('opções: só a recepção e o admin', (await call('faturamento', 'GET', `/api/v1/appointments/${id1}/reschedule-options`)).status === 403);
+  const op = await call('recepcao', 'GET', `/api/v1/appointments/${id1}/reschedule-options?mesmo_profissional=sim`);
+  const mesmo = op.body?.opcoes ?? [];
+  check('opções de remarcação: mesmo médico, a partir de hoje, sem o horário atual', op.status === 200 && op.body?.modo === 'remarcar' && mesmo.length > 0
+    && mesmo.every((x: any) => x.profissional === marca.body?.profissional?.nome) && !mesmo.some((x: any) => x.inicio === marca.body?.inicio), op.body);
+  const tarde = await call('recepcao', 'GET', `/api/v1/appointments/${id1}/reschedule-options?periodo=tarde&de=${desloca(5)}&mesmo_profissional=nao`);
+  check('filtros: a partir da data e só à tarde', tarde.status === 200 && (tarde.body?.opcoes ?? []).every((x: any) =>
+    new Date(x.inicio).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) >= desloca(5)
+    && Number(new Date(x.inicio).toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit' })) >= 12), tarde.body?.opcoes?.slice(0, 2));
+  check('filtro inválido → 400', (await call('recepcao', 'GET', `/api/v1/appointments/${id1}/reschedule-options?periodo=noite`)).status === 400);
+  const rm = await call('recepcao', 'PATCH', `/api/v1/appointments/${id1}/reschedule`, { slot_token: mesmo[0]?.slot_token, motivo: 'Pedido do paciente' },
+    { 'idempotency-key': crypto.randomUUID() });
+  check('remarcado com a opção escolhida', rm.status === 200 && rm.body?.novo_agendamento?.inicio === mesmo[0]?.inicio && rm.body?.agendamento_anterior?.status === 'reagendado', rm.body);
+  const id2 = rm.body?.novo_agendamento?.id;
+  check('o reagendado não tem mais opções', (await call('recepcao', 'GET', `/api/v1/appointments/${id1}/reschedule-options`)).body?.erro?.codigo === 'NAO_REMARCAVEL');
+
+  // reagendar o cancelamento (ADR-596)
+  check('reagendar o ativo → 409 (é remarcação)', (await call('recepcao', 'POST', `/api/v1/appointments/${id2}/rebook`, { slot_token: mesmo[1]?.slot_token ?? 'x'.repeat(20), motivo: 'Teste' })).status === 409);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${id2}/cancel`, { motivo: 'Paciente viajou' }, { 'idempotency-key': crypto.randomUUID() });
+  const oc = await call('recepcao', 'GET', `/api/v1/appointments/${id2}/reschedule-options`);
+  check('o cancelado oferece reagendar', oc.status === 200 && oc.body?.modo === 'reagendar' && oc.body?.opcoes?.length > 0, oc.body);
+  const rb = await call('recepcao', 'POST', `/api/v1/appointments/${id2}/rebook`, { slot_token: oc.body?.opcoes?.[0]?.slot_token, motivo: 'Voltou de viagem' });
+  const [lig] = await q1(`SELECT rescheduled_from, status FROM appointments WHERE id = $1`, [rb.body?.novo_agendamento?.id]);
+  const [orig] = await q1(`SELECT status FROM appointments WHERE id = $1`, [id2]);
+  check('reagendado: novo ligado ao original, que segue cancelado', rb.status === 201 && lig?.rescheduled_from === id2 && orig?.status === 'cancelado', [rb.body, lig, orig]);
+  const rb2 = await call('recepcao', 'POST', `/api/v1/appointments/${id2}/rebook`, { slot_token: oc.body?.opcoes?.[1]?.slot_token, motivo: 'De novo' });
+  check('um reagendamento por agendamento → 409 JA_REAGENDADO', rb2.status === 409 && rb2.body?.erro?.codigo === 'JA_REAGENDADO', rb2.body);
+  check('opções do já reagendado → 409', (await call('recepcao', 'GET', `/api/v1/appointments/${id2}/reschedule-options`)).body?.erro?.codigo === 'JA_REAGENDADO');
+
+  // desfazer a falta (ADR-597)
+  const hora = Number(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit' }));
+  const hojeIni = hora >= 1 ? `now() - interval '20 minutes'` : `now() + interval '5 minutes'`;
+  const p2 = await pac(59102, 'Paula Falta Engano');
+  const f1 = await ag(p2.id, hojeIni);
+  const mf = await call('recepcao', 'PATCH', `/api/v1/appointments/${f1.id}/status`, { status: 'faltou' });
+  check('falta marcada', mf.status === 200 && mf.body?.status === 'faltou', mf.body);
+  check('desfazer: motivo obrigatório → 400', (await call('recepcao', 'POST', `/api/v1/appointments/${f1.id}/undo`, { motivo: 'x' })).status === 400);
+  check('desfazer: faturamento → 403', (await call('faturamento', 'POST', `/api/v1/appointments/${f1.id}/undo`, { motivo: 'Paciente estava na sala' })).status === 403);
+  const df = await call('recepcao', 'POST', `/api/v1/appointments/${f1.id}/undo`, { motivo: 'Paciente estava na sala de espera' });
+  const [fo] = await q1(`SELECT status, cancel_reason FROM appointments WHERE id = $1`, [f1.id]);
+  const [fn] = await q1(`SELECT status, start_at, rescheduled_from FROM appointments WHERE id = $1`, [df.body?.novo_agendamento?.id]);
+  const [fv] = await q1(`SELECT start_at FROM appointments WHERE id = $1`, [f1.id]);
+  check('falta desfeita: mesmo horário, ligado ao original; o original vira reagendado', df.status === 200 && df.body?.desfeito === 'falta'
+    && fn?.status === 'agendado' && new Date(fn.start_at).getTime() === new Date(fv.start_at).getTime() && fn.rescheduled_from === f1.id
+    && fo?.status === 'reagendado' && /Falta desfeita/.test(fo.cancel_reason), [df.body, fo, fn]);
+  check('desfazer de novo → 409 NADA_A_DESFAZER', (await call('recepcao', 'POST', `/api/v1/appointments/${f1.id}/undo`, { motivo: 'Mais uma vez' })).body?.erro?.codigo === 'NADA_A_DESFAZER');
+  // horário já ocupado
+  const p3 = await pac(59103, 'Quésia Horário Ocupado');
+  const f2 = await ag(p3.id, `now() + interval '3 minutes'`);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${f2.id}/status`, { status: 'faltou' });
+  const p3b = await pac(59104, 'Rui Ocupou Horário');
+  const occ = await ag(p3b.id, `(SELECT start_at FROM appointments WHERE id = '${f2.id}')`);
+  await q1(`UPDATE appointments SET professional_id = (SELECT id FROM professionals WHERE tenant_id = $1 AND active ORDER BY name LIMIT 1) WHERE id = ANY($2::uuid[])`, [T, [f2.id, occ.id]]);
+  const oc2 = await call('recepcao', 'POST', `/api/v1/appointments/${f2.id}/undo`, { motivo: 'Paciente chegou atrasado' });
+  const [f2s] = await q1(`SELECT status FROM appointments WHERE id = $1`, [f2.id]);
+  check('horário ocupado → 409 HORARIO_OCUPADO e a falta continua', oc2.body?.erro?.codigo === 'HORARIO_OCUPADO' && f2s?.status === 'faltou', [oc2.body, f2s]);
+  // outro dia
+  const p4 = await pac(59105, 'Sara Outro Dia');
+  const f3 = await ag(p4.id, `now() - interval '2 days'`, 'faltou');
+  check('falta de outro dia → 422 FORA_DO_DIA', (await call('recepcao', 'POST', `/api/v1/appointments/${f3.id}/undo`, { motivo: 'Paciente estava na sala' })).body?.erro?.codigo === 'FORA_DO_DIA');
+
+  // desfazer o check-in (ADR-597)
+  const p5 = await pac(59106, 'Tiago Check Engano');
+  const c1 = await ag(p5.id, `now() + interval '4 minutes'`, 'confirmado', 'conf');
+  const ci = await call('recepcao', 'PATCH', `/api/v1/appointments/${c1.id}/status`, { status: 'em_atendimento' });
+  const dc = await call('recepcao', 'POST', `/api/v1/appointments/${c1.id}/undo`, { motivo: 'Check-in no paciente errado' });
+  const [cs] = await q1(`SELECT status, started_at FROM appointments WHERE id = $1`, [c1.id]);
+  check('check-in desfeito: volta para confirmado, sem o início', ci.status === 200 && dc.status === 200 && dc.body?.desfeito === 'check-in'
+    && cs?.status === 'confirmado' && cs.started_at === null, [ci.body?.status, dc.body, cs]);
+  const p6 = await pac(59107, 'Úrsula Sem Confirmar');
+  const c2 = await ag(p6.id, `now() + interval '6 minutes'`);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${c2.id}/status`, { status: 'em_atendimento' });
+  await call('recepcao', 'POST', `/api/v1/appointments/${c2.id}/undo`, { motivo: 'Check-in por engano' });
+  check('sem confirmação, volta para agendado', (await q1(`SELECT status FROM appointments WHERE id = $1`, [c2.id]))[0]?.status === 'agendado');
+  check('agendado não tem o que desfazer → 409', (await call('recepcao', 'POST', `/api/v1/appointments/${c2.id}/undo`, { motivo: 'Nada a desfazer' })).status === 409);
+
+  // auditoria
+  const aud = await q1(`SELECT action FROM audit_logs WHERE entity = 'appointment' AND entity_id = ANY($1::text[]) ORDER BY created_at`, [[id2, f1.id, c1.id]]);
+  const acs = aud.map((x: any) => x.action);
+  check('auditoria: reagendamento de cancelamento, falta desfeita e check-in desfeito',
+    ['reagendamento_de_cancelamento', 'falta_desfeita', 'checkin_desfeito'].every((x) => acs.includes(x)), acs);
 }
