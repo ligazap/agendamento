@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zk', data: 'dezembro de 2026', titulo: 'Chamada assistida, presença dos médicos e balcão', itens: [
+    'Senha pelo WhatsApp com o link para acompanhar a vez (ligar nos Avisos da fila).',
+    'Chamada assistida: a senha marcada avisa a recepção para buscar o paciente pessoalmente.',
+    'Volta à sala: quem saiu para exame volta com a mesma senha, na frente da fila.',
+    'Desistências da fila com motivo e taxa; espera dos prioritários x demais (Lei 10.048).',
+    'Presença dos médicos (chegada, saída e atraso) e atendimentos de balcão por tipo e hora.',
+  ] },
   { versao: '2026-12-zj', data: 'dezembro de 2026', titulo: 'Remarcar pela agenda e desfazer engano', itens: [
     'Remarcar direto no agendamento: os próximos horários livres do mesmo médico (ou de qualquer um), com filtro de data e período.',
     'A janela de detalhes do agendamento traz todas as ações: confirmar, chegada, remarcar, falta e cancelar.',

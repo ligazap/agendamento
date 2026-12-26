@@ -26,16 +26,21 @@ const minDe = (de: Date | string, ate: Date | string = new Date()) => Math.max(0
 const somaDias = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
 // ------------------------------------------------------------------ regras da fila (ADR-587)
-export const regrasSchema = z.object({ ausente_apos: z.number().int().min(2).max(10).nullable() }).strict();
+export const regrasSchema = z.object({ ausente_apos: z.number().int().min(2).max(10).nullable().optional(), senha_whatsapp: z.boolean().optional() }).strict()
+  .refine((b) => b.ausente_apos !== undefined || b.senha_whatsapp !== undefined, { message: 'Informe ausente_apos ou senha_whatsapp' });
 export async function regras(db: Db) {
   const { rows: [r] } = await db.query(`SELECT * FROM queue_rules`);
-  return { ausente_apos: (r?.auto_absent_calls ?? null) as number | null, alterado: r ? { em: r.updated_at as Date, por: r.updated_by as string } : null };
+  return { ausente_apos: (r?.auto_absent_calls ?? null) as number | null, senha_whatsapp: !!r?.whatsapp_ticket, alterado: r ? { em: r.updated_at as Date, por: r.updated_by as string } : null };
 }
 export async function definirRegras(db: Db, ctx: Ctx, b: z.infer<typeof regrasSchema>) {
-  await db.query(`INSERT INTO queue_rules (tenant_id, auto_absent_calls, updated_by) VALUES ($1,$2,$3)
-                  ON CONFLICT (tenant_id) DO UPDATE SET auto_absent_calls = EXCLUDED.auto_absent_calls, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-    [ctx.tenantId, b.ausente_apos, ator(ctx)]);
-  await audit(db, ctx, { entity: 'queue_rules', entityId: ctx.tenantId, action: 'alteracao', diff: { ausente_apos: b.ausente_apos } });
+  const atual = await regras(db);
+  const ausente = b.ausente_apos === undefined ? atual.ausente_apos : b.ausente_apos;
+  const whats = b.senha_whatsapp ?? atual.senha_whatsapp;
+  await db.query(`INSERT INTO queue_rules (tenant_id, auto_absent_calls, whatsapp_ticket, updated_by) VALUES ($1,$2,$3,$4)
+                  ON CONFLICT (tenant_id) DO UPDATE SET auto_absent_calls = EXCLUDED.auto_absent_calls, whatsapp_ticket = EXCLUDED.whatsapp_ticket,
+                         updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [ctx.tenantId, ausente, whats, ator(ctx)]);
+  await audit(db, ctx, { entity: 'queue_rules', entityId: ctx.tenantId, action: 'alteracao', diff: { ausente_apos: ausente, senha_whatsapp: whats } });
   return regras(db);
 }
 
