@@ -306,7 +306,7 @@ export async function painel(db: Db, s: Sessao) {
   const sintomas = { pode: sd.pode, relatos: sd.relatos.slice(0, 5).map((r) => ({
     em: r.relatado_em, severidade: r.severidade, alerta: r.alerta?.situacao ?? null, contato_em: r.alerta?.contato?.em ?? null,
     temperatura: r.temperatura, sintomas: r.itens.filter((i) => i.grau > 0).map((i) => `${i.nome} (${i.grau_nome})`) })) };
-  const faltas = (await faltasDoPaciente(db, pid)).map((f) => ({ em: f.data, procedimento: f.procedimento.nome, procedimento_id: f.procedimento.id,
+  const faltas = (await faltasDoPaciente(db, pid)).map((f) => ({ id: f.id, em: f.data, procedimento: f.procedimento.nome, procedimento_id: f.procedimento.id,
     marcar_pelo_portal: f.procedimento.portal }));
   const remedios = await remediosDoPaciente(db, pid);
   const cateteres = (await cateteresDoPaciente(db, pid)).map((c) => ({ nome: c.nome, local: c.local, proxima_manutencao: c.proxima_manutencao, vencido: c.vencido }));
@@ -349,6 +349,9 @@ export async function painel(db: Db, s: Sessao) {
       // preparo confirmado (ADR-214)
       preparo_confirmacao: a.preparo_confirmar && ['agendado', 'confirmado'].includes(a.status) ? { resposta: (a.preparo_resposta ?? null) as string | null } : null,
       pode_cancelar: ['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at).getTime() - agora >= (prazos.get(a.id) ?? cancelMin) * 3_600_000,
+      // remarcar pelo portal (ADR-607): no mesmo prazo do cancelamento, consulta e exame
+      pode_remarcar: ['agendado', 'confirmado'].includes(a.status) && ['consulta', 'exame'].includes(a.type)
+        && new Date(a.start_at).getTime() - agora >= (prazos.get(a.id) ?? cancelMin) * 3_600_000,
     })),
     cancelamento_ate_horas: cancelMin,
     historico: hist.rows.map((a: any) => ({

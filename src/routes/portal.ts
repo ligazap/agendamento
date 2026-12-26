@@ -90,7 +90,7 @@ function faltasDoPortal(fs: Awaited<ReturnType<typeof portal.painel>>['faltas'],
   const quando = (d: Date | string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: tz });
   return `<h2>Sentimos sua falta</h2>${fs.map((f) => `<div class="card aviso"><b>${esc(f.procedimento)}</b> · ${esc(quando(f.em))}
 <div class="muted">Você não veio a este atendimento. Seguir o tratamento é importante: vamos remarcar.</div>
-${f.marcar_pelo_portal ? `<p><a href="/portal/marcar?proc=${esc(f.procedimento_id)}">Remarcar</a></p>`
+${f.marcar_pelo_portal ? `<p><a href="/portal/reagendar/${esc(f.id)}">Escolher um novo horário</a></p>`
   : '<p class="muted">Para remarcar, fale com a recepção ou responda pelo WhatsApp.</p>'}</div>`).join('')}`;
 }
 /** Conciliação medicamentosa (ADR-110): a última lista conferida pela farmácia. */
@@ -175,6 +175,15 @@ const csrfDe = (sessao: string) => createHash('sha256').update(`${sessao}:csrf`)
 
 const MSG: Record<string, [string, boolean]> = {
   confirmado: ['Presença confirmada. Obrigado!', false],
+  remarcado: ['Pronto: seu horário foi trocado. O anterior foi liberado.', false],
+  reagendado: ['Pronto: o novo horário está marcado. Obrigado por retomar o atendimento.', false],
+  NAO_REMARCAVEL: ['Este agendamento não pode mais ser remarcado por aqui. Fale com a recepção.', true],
+  NAO_E_FALTA: ['Só a falta é reagendada por aqui.', true],
+  JA_REAGENDADO: ['Essa falta já tem um novo horário.', true],
+  FALTA_ANTIGA: ['Essa falta é antiga: fale com a recepção para reagendar.', true],
+  OUTRO_PROCEDIMENTO: ['Escolha um horário do mesmo atendimento.', true],
+  REAGENDAMENTO_FORA_DO_PRAZO: ['Este agendamento está perto demais para remarcar pelo portal. Fale com a recepção.', true],
+  LIMITE_REMARCACOES: ['Este agendamento já foi remarcado o máximo de vezes por aqui. Fale com a recepção.', true],
   atraso_dentro: ['Aviso recebido: dentro da tolerância, seu horário fica mantido. A recepção já sabe.', false],
   atraso_fora: ['Aviso recebido. O atraso passa da tolerância: a recepção vai falar com você pelo WhatsApp para combinar um novo horário.', true],
   AVISO_FORA_DA_JANELA: ['O aviso de atraso vale nas 12 horas antes do horário.', true],
@@ -243,7 +252,7 @@ h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1.1rem;margin:28px 0 8px}.muted
 .aviso{background:#fff7e6;border-color:#f3d19c}.ok{background:#ecfdf3;border-color:#a6e3bf}.erro{background:#fdecec;border-color:#f3b2b2}
 label{display:block;margin:10px 0 4px;font-weight:600}input[type=text],input[type=email],input[type=date],select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #c9d2d9;border-radius:8px;font-size:1rem;font-family:inherit}
 button{background:#0f766e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:.98rem;cursor:pointer;margin-top:8px}
-button.sec{background:#fff;color:#0f766e;border:1px solid #0f766e}button.perigo{background:#fff;color:#b42318;border:1px solid #b42318}
+button.sec{background:#fff;color:#0f766e;border:1px solid #0f766e}a.botao{display:inline-block;border-radius:8px;padding:9px 16px;margin-top:8px;text-decoration:none}a.botao.sec{background:#fff;color:#0f766e;border:1px solid #0f766e}button.perigo{background:#fff;color:#b42318;border:1px solid #b42318}
 .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.linha form{margin:0}details{margin-top:6px}summary{cursor:pointer;color:#0f766e}
 .tag{display:inline-block;font-size:.8rem;padding:1px 8px;border-radius:10px;background:#e8eef2;margin-left:6px}.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .pre{white-space:pre-line}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #eef1f3;vertical-align:top}td.v{text-align:right;white-space:nowrap}</style>
@@ -439,6 +448,7 @@ ${a.preparo_confirmacao ? `<details><summary>Preparo${a.preparo_confirmacao.resp
 ${a.pode_avisar_atraso ? `<details><summary>Vou me atrasar${a.atraso_avisado ? ' (aviso enviado)' : ''}</summary>${f(`atraso/${a.id}`,
   '<label>Quantos minutos de atraso?</label><input type="number" name="minutos" min="1" max="240" required><button type="submit">Avisar a recepção</button>')}</details>` : ''}
 <div class="linha">${a.pode_confirmar ? f(`confirmar/${a.id}`, '<button type="submit">Confirmar presença</button>') : ''}
+${a.pode_remarcar ? `<a class="botao sec" href="/portal/remarcar/${a.id}">Remarcar</a>` : ''}
 ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`, '<label>Motivo</label><input type="text" name="motivo" required minlength="3" maxlength="200"><button type="submit" class="perigo">Cancelar este agendamento</button>')}</details>` : ''}</div></div>`).join('')
     : '<div class="card muted">Nenhum agendamento futuro.</div>';
   // prazo por especialidade ou tipo (ADR-193): a nota geral só quando todos os próximos seguem o mesmo prazo
@@ -826,7 +836,7 @@ portalRouter.get('/marcar', (req, res) => comSessao(req, res, async (db, s, tok)
 }));
 
 /** Ação de agendamento: savepoint para que um erro no meio (estoque, conflito) não deixe nada gravado. */
-function acaoAgenda(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => Promise<string>) {
+function acaoAgenda(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => Promise<string>, voltar?: (req: Request) => string) {
   portalRouter.post(caminho, (req, res) => comSessao(req, res, async (db, s, tok) => {
     if (req.body?.csrf !== csrfDe(tok)) return void simples(res, 403, 'Ação recusada', 'Abra o portal de novo e repita a ação.');
     const proc = /^[0-9a-f-]{36}$/.test(String(req.body?.proc ?? '')) ? String(req.body.proc) : '';
@@ -840,12 +850,56 @@ function acaoAgenda(caminho: string, fn: (db: any, s: portal.Sessao, req: Reques
       const code = e instanceof AppError ? (MSG[e.code] ? e.code : 'erro') : (e as any)?.name === 'ZodError' ? 'VALIDACAO'
         : (e as any)?.code === '23P01' ? 'SLOT_INDISPONIVEL' : null;
       if (!code) throw e;
-      res.redirect(303, `/portal/marcar?${proc ? `proc=${proc}&` : ''}m=${code}`);
+      res.redirect(303, voltar ? `${voltar(req)}?m=${code}` : `/portal/marcar?${proc ? `proc=${proc}&` : ''}m=${code}`);
     }
   }));
 }
 acaoAgenda('/marcar', async (db, s, req) => { await agenda.marcar(db, s, agenda.marcarSchema.parse(req.body)); return 'agendado'; });
 acaoAgenda('/fila', async (db, s, req) => { await agenda.entrarNaFila(db, s, agenda.filaSchema.parse(req.body)); return 'fila'; });
+
+// remarcar (ADR-607) e reagendar a falta (ADR-608) pelo portal: os horários livres do mesmo procedimento
+const TROCA = { remarcar: ['Remarcar', 'remarcado'], reagendar: ['Novo horário para a falta', 'reagendado'] } as const;
+function telaTroca(res: Response, s: portal.Sessao, h: Awaited<ReturnType<typeof agenda.trocaOpcoes>> | null, modo: 'remarcar' | 'reagendar',
+                   id: string, q: { de?: string; periodo?: string }, csrf: string, m?: string) {
+  const tz = s.ctx.timezone;
+  const msg = m && MSG[m] ? `<div class="card ${MSG[m][1] ? 'erro' : 'ok'}">${esc(MSG[m][0])}</div>` : '';
+  const topo = `<p><a href="/portal/">← Voltar ao portal</a></p><h1>${TROCA[modo][0]}</h1>${msg}`;
+  if (!h) return pagina(res, 200, TROCA[modo][0], `${topo}<div class="card aviso">Não dá para escolher outro horário por aqui. Fale com a recepção ou responda pelo WhatsApp.</div>`);
+  const atual = modo === 'remarcar' ? `Seu horário atual: <b>${esc(quando(h.agendamento.inicio, tz))}</b>. Ele só é liberado quando você escolher o novo.`
+    : `Você faltou em ${esc(dia(h.agendamento.inicio, tz))}. Escolha um novo horário: a equipe vê que a falta foi reagendada.`;
+  const busca = `<form method="get" action="/portal/${modo}/${esc(id)}" class="card">
+<label for="de">A partir de</label><input type="date" id="de" name="de" value="${esc(h.de)}" min="${agenda.hojeLocal(tz)}">
+<label for="periodo">Período</label><select id="periodo" name="periodo">${Object.entries(PERIODOS).map(([k, v]) => `<option value="${k}"${(q.periodo ?? 'qualquer') === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+<button type="submit">Ver horários livres</button></form>`;
+  const avisos = h.bloqueios.map((b) => MSG[b.codigo]?.[0] ?? 'Esse atendimento não pode ser marcado pelo portal agora. Fale com a recepção.');
+  const dias = new Map<string, typeof h.slots>();
+  for (const x of h.slots) { const k = diaLongo(x.inicio, tz); dias.set(k, [...(dias.get(k) ?? []), x]); }
+  const ocultos = `<input type="hidden" name="csrf" value="${csrf}">`;
+  const lista = avisos.length ? '' : h.slots.length ? [...dias].map(([d, xs]) => `<div class="card"><b>${esc(d)}</b><div class="linha">${xs.map((x) =>
+    `<form method="post" action="/portal/${modo}/${esc(id)}">${ocultos}<input type="hidden" name="slot" value="${esc(x.token)}"><button type="submit" class="sec">${esc(hora(x.inicio, tz))}${x.profissional ? ` · ${esc(x.profissional)}` : ''}</button></form>`).join('')}</div></div>`).join('')
+    : `<div class="card aviso">Sem horário livre entre ${esc(dia(`${h.de}T12:00:00Z`, 'UTC'))} e ${esc(dia(`${h.ate}T12:00:00Z`, 'UTC'))}. Tente outras semanas ou fale com a recepção.</div>`;
+  const nav = (de: string | null, rot: string) => de ? `<a href="/portal/${modo}/${esc(id)}?de=${de}&amp;periodo=${esc(h.periodo)}">${rot}</a>` : '';
+  pagina(res, 200, TROCA[modo][0], `${topo}<h2>${esc(h.agendamento.procedimento)}</h2><p class="muted">${atual}</p>
+${avisos.map((a) => `<div class="card aviso">${esc(a)}</div>`).join('')}${busca}
+${avisos.length ? '' : '<p class="muted">Toque no horário para escolher.</p>'}${lista}
+<div class="linha" style="justify-content:space-between">${nav(h.anterior_de, '← Semanas anteriores')}${nav(h.proximo_de, 'Próximas semanas →')}</div>`);
+}
+for (const modo of ['remarcar', 'reagendar'] as const) {
+  portalRouter.get(`/${modo}/:id`, (req, res) => comSessao(req, res, async (db, s, tok) => {
+    const m = typeof req.query.m === 'string' ? req.query.m : undefined;
+    const raw = { de: typeof req.query.de === 'string' ? req.query.de : undefined, periodo: typeof req.query.periodo === 'string' ? req.query.periodo : undefined };
+    const q = agenda.trocaBuscaSchema.safeParse(raw);
+    let h = null, erro: string | undefined;
+    try { h = await agenda.trocaOpcoes(db, s, String(req.params.id), modo, q.success ? q.data : { periodo: 'qualquer' }); } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      if (e.status === 404) return void simples(res, 404, 'Não encontrado', 'Agendamento não encontrado.');
+      erro = MSG[e.code] ? e.code : 'erro';
+    }
+    telaTroca(res, s, h, modo, String(req.params.id), raw, csrfDe(tok), erro ?? m);
+  }));
+  acaoAgenda(`/${modo}/:id`, async (db, s, req) => { await agenda.trocar(db, s, String(req.params.id), modo, agenda.trocaSchema.parse(req.body)); return TROCA[modo][1]; },
+    (req) => `/portal/${modo}/${encodeURIComponent(String(req.params.id))}`);
+}
 
 portalRouter.post('/sair', (req, res) => comSessao(req, res, async (db, s, tok) => {
   if (req.body?.csrf !== csrfDe(tok)) return void simples(res, 403, 'Ação recusada', 'Abra o portal de novo e repita a ação.');

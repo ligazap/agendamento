@@ -346,7 +346,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
-  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 }
 
@@ -2785,6 +2785,141 @@ const abcCarregar = run(async () => {
     ['Tipo', (x) => esc(x.nome)], ['Detalhe', (x) => esc([x.obs, x.paciente].filter(Boolean).join(' · ') || '—')], ['Por', (x) => esc(x.por)]], r.lista)}` : '<p class="muted">Nenhum registro no período.</p>';
 });
 $('#abcAtualizar').onclick = abcCarregar;
+
+// ------------------------------------------------------------------ grade dos médicos e fechamento do dia (ADR-605 a 610)
+const GDA_DIAS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
+const GDA_SIT = { vigente: ['confirmado', 'vigente'], futura: ['agendado', 'a partir de'], encerrada: ['cancelado', 'encerrada'], inativa: ['cancelado', 'inativa'] };
+const gdaMedicos = () => (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico');
+const gdaForaHtml = (fora, titulo) => (fora?.length ? `<div class="notice warn"><b>${titulo}: ${fora.length} agendamento(s) ficaram fora da grade</b> (continuam marcados; use a <a href="#" data-tab-ir="remarcacao">Remarcação em lote</a>).
+  ${table([['Quando', (a) => esc(new Date(a.inicio).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' }))], ['Paciente', (a) => esc(a.paciente)], ['Serviço', (a) => esc(a.servico)], ['Protocolo', (a) => esc(a.protocolo)]], fora)}</div>` : '');
+const gdaMostrarFora = (fora, titulo) => {
+  $('#gdaFora').innerHTML = gdaForaHtml(fora, titulo);
+  $('#gdaFora').querySelectorAll('[data-tab-ir]').forEach((a) => a.onclick = (e) => { e.preventDefault(); document.querySelector(`[data-tab="${a.dataset.tabIr}"]`)?.click(); });
+};
+const gdaCarregar = run(async () => {
+  if (!$('#gdaProf').options.length)
+    $('#gdaProf').innerHTML = '<option value="">Todos os médicos</option>' + gdaMedicos().map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+  const qs = new URLSearchParams({ ...($('#gdaProf').value ? { profissional_id: $('#gdaProf').value } : {}), encerradas: $('#gdaEnc').checked ? 'sim' : 'nao' });
+  const r = await api('GET', `/schedule-grid?${qs}`);
+  const ed = r.editaveis, podeAbrir = ed === 'todos' || ed.length > 0;
+  $('#gdaNova').hidden = !podeAbrir; $('#gdaCopiar').hidden = !podeAbrir;
+  $('#gdaInfo').innerHTML = ed === 'todos' ? '' : ed.length
+    ? `<p class="notice info">Você cuida da grade de: <b>${ed.map((id) => esc(gdaMedicos().find((p) => p.id === id)?.nome ?? '')).join(', ')}</b>.</p>`
+    : '<p class="notice info">Só o admin ou a secretária vinculada ao médico altera a grade. Aqui você consulta.</p>';
+  $('#gdaLista').innerHTML = r.blocos.length ? table([
+    ['Médico', (b) => `<b>${esc(b.profissional.nome)}</b>${b.mutirao ? '<div class="sub">mutirão</div>' : ''}`],
+    ['Dia', (b) => esc(b.dia_nome)],
+    ['Horário', (b) => `${esc(b.inicio)}–${esc(b.fim)}<div class="sub">a cada ${b.intervalo_minutos} min · ${b.horarios_por_dia} horário(s)${b.permite_bot ? '' : ' · fora do WhatsApp'}</div>`],
+    ['Sala', (b) => esc(b.sala.nome)],
+    ['Atende', (b) => (b.procedimentos ? esc(b.procedimentos.map((p) => p.nome).join(', ')) : `<span class="muted">${b.tipo === 'exame' ? 'exames' : 'consultas'} da especialidade</span>`)],
+    ['Vigência', (b) => (b.vigencia.de <= '2001-01-01' && !b.vigencia.ate ? 'sem data de fim' : `${b.vigencia.de <= '2001-01-01' ? 'até' : esc(diaBR(b.vigencia.de))}${b.vigencia.ate ? `${b.vigencia.de <= '2001-01-01' ? '' : ' a'} ${esc(diaBR(b.vigencia.ate))}` : ' em diante'}`)],
+    ['Situação', (b) => `<span class="badge b-${GDA_SIT[b.situacao][0]}">${GDA_SIT[b.situacao][1]}</span>`],
+    ['', (b) => (b.pode_editar ? `<div class="actions"><button class="sm" data-gda-ed="${b.id}">Editar</button><button class="sm" data-gda-fim="${b.id}" data-grupo="${b.grupo ?? ''}">Encerrar</button></div>` : '')],
+  ], r.blocos) : '<p class="muted">Nenhuma grade para o filtro.</p>';
+  const porId = new Map(r.blocos.map((b) => [b.id, b]));
+  document.querySelectorAll('#gdaLista [data-gda-ed]').forEach((x) => x.onclick = run(async () => {
+    const b = porId.get(x.dataset.gdaEd);
+    const f = await ask(`Editar ${b.dia_nome.toLowerCase()} de ${b.profissional.nome}`, '<p class="muted small">Vale de hoje em diante. Os agendamentos já marcados não mudam.</p>', [
+      { name: 'inicio', label: 'Das', type: 'time', value: b.inicio, required: true }, { name: 'fim', label: 'Até', type: 'time', value: b.fim, required: true },
+      { name: 'intervalo', label: 'Intervalo (min)', type: 'number', value: b.intervalo_minutos, required: true },
+      { name: 'sala', label: 'Sala', options: (state.catalog?.salas ?? []).map((s) => [s.id, s.nome]), value: b.sala.id },
+      { name: 'bot', label: 'Marcação pelo WhatsApp e portal', options: [['sim', 'Sim'], ['nao', 'Não']], value: b.permite_bot ? 'sim' : 'nao' }]);
+    if (!f) return;
+    const out = await api('PATCH', `/schedule-grid/${b.id}`, { inicio: f.inicio, fim: f.fim, intervalo_minutos: Number(f.intervalo), sala_id: f.sala, permite_bot: f.bot === 'sim' });
+    toast('Grade atualizada'); await gdaCarregar(); gdaMostrarFora(out.fora_da_grade, `${b.profissional.nome}, ${b.dia_nome.toLowerCase()}`);
+  }));
+  document.querySelectorAll('#gdaLista [data-gda-fim]').forEach((x) => x.onclick = run(async () => {
+    const b = porId.get(x.dataset.gdaFim);
+    const f = await ask(`Encerrar a grade de ${b.profissional.nome}`, '<p class="muted small">A grade atende até o dia escolhido. Os agendamentos depois dele continuam marcados e aparecem para remarcar.</p>', [
+      { name: 'ate', label: 'Último dia de atendimento', type: 'date', value: today(), required: true },
+      ...(x.dataset.grupo ? [{ name: 'grupo', label: 'O que encerrar', options: [['nao', `Só ${b.dia_nome.toLowerCase()}`], ['sim', 'Todos os dias abertos juntos']], value: 'sim' }] : [])]);
+    if (!f) return;
+    const out = await api('POST', `/schedule-grid/${b.id}/end`, { ate: f.ate, grupo: f.grupo === 'sim' });
+    toast(`${out.encerrados} bloco(s) encerrado(s)`); await gdaCarregar(); gdaMostrarFora(out.fora_da_grade, `Grade de ${b.profissional.nome}`);
+  }));
+  if (state.me?.papel === 'admin') await gdaSecCarregar();
+});
+const gdaSecCarregar = async () => {
+  const r = await api('GET', '/agenda-delegates');
+  $('#gdaSec').innerHTML = r.delegacoes.length ? table([['Secretária', (d) => `${esc(d.usuario.nome)}<div class="sub">${esc(d.usuario.email)}</div>`], ['Médico', (d) => esc(d.profissional.nome)],
+    ['Desde', (d) => esc(new Date(d.criado.em).toLocaleDateString('pt-BR', { timeZone: state.tz }))], ['', (d) => `<button class="sm" data-gda-sfim="${d.id}">Encerrar</button>`]], r.delegacoes)
+    : '<p class="muted">Nenhuma secretária vinculada.</p>';
+  document.querySelectorAll('#gdaSec [data-gda-sfim]').forEach((x) => x.onclick = run(async () => {
+    await api('POST', `/agenda-delegates/${x.dataset.gdaSfim}/end`, {}); toast('Vínculo encerrado'); gdaSecCarregar();
+  }));
+};
+$('#gdaSecNova').onclick = run(async () => {
+  const { usuarios } = await api('GET', '/users');
+  const rec = usuarios.filter((u) => u.papel === 'recepcao' && u.ativo);
+  if (!rec.length) return toast('Cadastre antes um usuário da recepção (Usuários)');
+  const f = await ask('Vincular secretária', '', [
+    { name: 'usuario', label: 'Usuário da recepção', options: rec.map((u) => [u.id, `${u.nome} (${u.email})`]), required: true },
+    { name: 'prof', label: 'Médico', options: gdaMedicos().map((p) => [p.id, p.nome]), required: true }]);
+  if (!f) return;
+  await api('POST', '/agenda-delegates', { usuario_id: f.usuario, profissional_id: f.prof }); toast('Secretária vinculada'); gdaSecCarregar();
+});
+$('#gdaNova').onclick = run(async () => {
+  const procs = state.catalog.procedimentos.filter((p) => ['consulta', 'exame'].includes(p.tipo));
+  const f = await ask('Abrir grade', '<p class="muted small">Escolha os dias e o horário. Antes de salvar, você vê os horários que vão abrir e se algo se sobrepõe.</p>', [
+    { name: 'prof', label: 'Médico', options: gdaMedicos().map((p) => [p.id, p.nome]), value: $('#gdaProf').value || undefined, required: true },
+    { name: 'sala', label: 'Sala', options: (state.catalog?.salas ?? []).map((s) => [s.id, s.nome]), required: true },
+    { name: 'tipo', label: 'Atendimento', options: [['consulta', 'Consulta'], ['exame', 'Exame']], value: 'consulta' },
+    { name: 'dias', label: 'Dias da semana', type: 'checks', options: GDA_DIAS, value: [1, 2, 3, 4, 5] },
+    { name: 'inicio', label: 'Das', type: 'time', value: '08:00', required: true }, { name: 'fim', label: 'Até', type: 'time', value: '12:00', required: true },
+    { name: 'intervalo', label: 'Intervalo entre horários (min)', type: 'number', value: 20, required: true },
+    { name: 'de', label: 'A partir de', type: 'date', value: today(), required: true }, { name: 'ate', label: 'Até (vazio = sem fim)', type: 'date' },
+    { name: 'procs', label: 'Só estes procedimentos (nenhum = todos da especialidade)', type: 'checks', options: procs.map((p) => [p.id, p.nome]) }]);
+  if (!f) return;
+  const corpo = { profissional_id: f.prof, sala_id: f.sala, tipo: f.tipo, dias: f.dias.map(Number), inicio: f.inicio, fim: f.fim, intervalo_minutos: Number(f.intervalo),
+    vigencia_de: f.de, ...(f.ate ? { vigencia_ate: f.ate } : {}), ...(f.procs.length ? { procedimento_ids: f.procs } : {}) };
+  if (!corpo.dias.length) return toast('Escolha ao menos um dia');
+  const pv = await api('POST', '/schedule-grid/preview', corpo);
+  const resumo = `<p><b>${esc(pv.profissional.nome)}</b> · ${esc(pv.sala.nome)} · ${pv.vigencia.ate ? `de ${esc(diaBR(pv.vigencia.de))} a ${esc(diaBR(pv.vigencia.ate))}` : `a partir de ${esc(diaBR(pv.vigencia.de))}`}</p>
+    ${table([['Dia', (d) => esc(d.nome)], ['Horários', (d) => `${d.total}: ${esc(d.horarios.join(', '))}`]], pv.dias)}
+    <p><b>${pv.por_semana}</b> horário(s) por semana. O último horário de cada dia depende da duração do procedimento.</p>
+    ${pv.conflitos.length ? `<div class="notice warn"><b>Sobreposição: ajuste antes de salvar</b><ul>${pv.conflitos.map((c) => `<li>${esc(c.mensagem)}</li>`).join('')}</ul></div>` : ''}`;
+  if (!pv.pode_salvar) { await ask('Prévia da grade', resumo, []); return; }
+  if (!(await ask('Prévia da grade: salvar?', resumo, []))) return;
+  const out = await api('POST', '/schedule-grid', corpo);
+  toast(`Grade aberta: ${out.blocos.length} dia(s)`); $('#gdaProf').value = f.prof; gdaCarregar();
+});
+$('#gdaCopiar').onclick = run(async () => {
+  const meds = gdaMedicos().map((p) => [p.id, p.nome]);
+  const f = await ask('Copiar a grade de outro médico', '<p class="muted small">Copia os dias e horários vigentes. A sala pode ser outra.</p>', [
+    { name: 'de', label: 'Copiar de', options: meds, required: true }, { name: 'para', label: 'Para', options: meds, value: $('#gdaProf').value || undefined, required: true },
+    { name: 'sala', label: 'Sala', options: [['', 'A mesma de cada dia'], ...(state.catalog?.salas ?? []).map((s) => [s.id, s.nome])] },
+    { name: 'inicio', label: 'A partir de', type: 'date', value: today(), required: true }]);
+  if (!f) return;
+  const out = await api('POST', '/schedule-grid/copy', { de_profissional_id: f.de, para_profissional_id: f.para, vigencia_de: f.inicio, ...(f.sala ? { sala_id: f.sala } : {}) });
+  toast(`Grade copiada: ${out.blocos.length} dia(s)`); $('#gdaProf').value = f.para; gdaCarregar();
+});
+$('#gdaAtualizar').onclick = gdaCarregar; $('#gdaProf').onchange = gdaCarregar; $('#gdaEnc').onchange = gdaCarregar;
+// fechamento do dia (ADR-609)
+const fcdCarregar = run(async () => {
+  if (!$('#fcdDia').value) $('#fcdDia').value = today();
+  const r = await api('GET', `/agenda-close?dia=${$('#fcdDia').value}`);
+  const f = r.fechamento;
+  $('#fcdFechar').hidden = !!f || !r.sem_chegada.length;
+  $('#fcdResumo').innerHTML = f
+    ? `<p class="notice info">Dia fechado por <b>${esc(f.por)}</b> em ${esc(new Date(f.em).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' }))}: ${f.faltas} falta(s) marcada(s), ${f.mantidos} mantido(s)${f.obs ? ` · ${esc(f.obs)}` : ''}.</p>`
+    : `<p class="notice ${r.sem_chegada.length ? 'warn' : 'info'}"><b>${r.sem_chegada.length}</b> passaram da hora sem chegar${r.ainda_por_vir ? ` · ${r.ainda_por_vir} ainda por vir hoje` : ''}${r.em_atendimento_aberto ? ` · ${r.em_atendimento_aberto} em atendimento sem encerrar` : ''}${r.com_senha.length ? ` · ${r.com_senha.length} com senha (chegaram, não entram)` : ''}</p>`;
+  const quando = (a) => esc(new Date(a.inicio).toLocaleTimeString('pt-BR', { timeZone: state.tz, hour: '2-digit', minute: '2-digit' }));
+  $('#fcdLista').innerHTML = r.sem_chegada.length && !f ? table([
+    ['Manter', (a) => `<input type="checkbox" data-fcd-manter="${a.id}" aria-label="Manter ${esc(a.paciente.nome)} sem falta">`],
+    ['Hora', quando], ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}${a.paciente.whatsapp ? '' : ' · sem WhatsApp'}</div>`],
+    ['Serviço', (a) => `${esc(a.servico)}${a.medico ? `<div class="sub">${esc(a.medico)}</div>` : ''}`], ['Situação', (a) => badge(a.situacao)]], r.sem_chegada)
+    : (!f ? '<p class="muted">Ninguém sem chegada até agora.</p>' : '');
+});
+$('#fcdFechar').onclick = run(async () => {
+  const manter = [...document.querySelectorAll('#fcdLista [data-fcd-manter]:checked')].map((c) => c.dataset.fcdManter);
+  const n = document.querySelectorAll('#fcdLista [data-fcd-manter]').length - manter.length;
+  const f = await ask('Fechar o dia', `<p>${n} falta(s) serão marcadas${manter.length ? ` e ${manter.length} mantido(s)` : ''}. Cada paciente recebe a mensagem de falta com a oferta de remarcar.</p>`,
+    [{ name: 'obs', label: 'Observação (opcional)' }]);
+  if (!f) return;
+  const out = await api('POST', '/agenda-close', { dia: $('#fcdDia').value, manter_ids: manter, ...(f.obs ? { obs: f.obs } : {}) });
+  toast(`Dia fechado: ${out.faltas} falta(s)`); fcdCarregar();
+});
+$('#fcdAtualizar').onclick = fcdCarregar; $('#fcdDia').onchange = fcdCarregar;
 
 // ------------------------------------------------------------------ atraso do médico (ADR-564)
 const atmCarregar = run(async () => {
@@ -9008,7 +9143,8 @@ const QC_MOTIVO = { idoso_80: '80+', idoso_60: '60+', gestante: 'gestante', lact
 const qcPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
 const QC_ASSIST = { visual: 'Deficiência visual', auditiva: 'Deficiência auditiva', mobilidade: 'Mobilidade reduzida', cognitiva: 'Deficiência cognitiva', outro: 'Outro' };
 const QC_DESIST = { demora: 'Demora no atendimento', mal_estar: 'Passou mal', compromisso: 'Outro compromisso', outro_servico: 'Foi atendido em outro serviço', sem_motivo: 'Saiu sem avisar', outro: 'Outro' };
-const qcAssistTxt = (q) => (q.assistida ? `. Chamada assistida (${QC_ASSIST[q.assistida.tipo]}): busque o paciente pessoalmente` : '');
+const qcAssistTxt = (q) => (q.assistida ? `. Chamada assistida (${QC_ASSIST[q.assistida.tipo]}): busque o paciente pessoalmente` : '')
+  + (q.pendencias?.length ? `. Antes do atendimento: ${q.pendencias.map((p) => p.nome.toLowerCase()).join(', ')}` : '');   // pronto para chamar (ADR-610)
 const qcNoGuiche = (x) => x.situacao === 'aguardando' && ['guiche', 'chamado'].includes(x.guiche?.etapa);   // ADR-575
 const loadQueue = run(async () => {
   const salas = state.catalog?.salas ?? [];
@@ -9021,7 +9157,7 @@ const loadQueue = run(async () => {
   const hh = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: state.tz, hour: '2-digit', minute: '2-digit' });
   $('#qcList').innerHTML = r.senhas.length ? table([
     ['Senha', (x) => `<b style="font-size:1.2em">${esc(x.senha)}</b>${x.assistida ? `<div><span class="badge b-atrasado" title="${esc(x.assistida.obs ?? '')}">assistida: ${esc(QC_ASSIST[x.assistida.tipo])}</span></div>` : ''}${x.volta ? `<div class="sub">voltou à sala (${x.volta.vezes}x): ${esc(x.volta.motivo)}</div>` : ''}${x.motivo_prioridade ? `<div class="sub">prioridade: ${esc(QC_MOTIVO[x.motivo_prioridade])}</div>` : ''}${x.chegada_por === 'portal' ? '<div class="sub">chegou pelo portal</div>' : ''}${x.sem_agendamento ? '<div class="sub">sem agendamento</div>' : ''}`],
-    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)} · ${esc(x.agendamento.protocolo)} · ${hh(x.agendamento.inicio)}</div>`],
+    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)} · ${esc(x.agendamento.protocolo)} · ${hh(x.agendamento.inicio)}</div>${x.pendencias?.length ? `<div>${x.pendencias.map((p) => `<span class="badge b-pendente" title="Resolver antes do atendimento">${esc(p.nome)}</span>`).join(' ')}</div>` : ''}`],
     ['Sala', (x) => `${esc(x.chamada?.sala ?? x.sala.nome)}<div class="sub">${esc(x.agendamento.procedimento)}</div>`],
     ['Situação', (x) => `${badge(QC_SIT[x.situacao])}${qcNoGuiche(x) ? ` <span class="badge b-agendado">${x.guiche.etapa === 'chamado' ? `no ${esc(x.guiche.nome ?? 'guichê')}` : 'aguarda o guichê'}</span>` : ''}${x.espera_longa ? ` <span class="badge b-atrasado" title="Limite: ${x.limite_espera_min} min">espera longa</span>` : ''}<div class="sub">chegou ${hh(x.chegada_em)}${x.espera_min != null ? ` · espera ${x.espera_min} min` : ''}${x.chamada ? ` · chamado ${x.chamada.vezes}x` : ''}</div>`],
     ['', (x) => !qcPode() ? '' : `<div class="actions">${x.situacao !== 'cancelado' ? `<button class="sm" data-qc-imp="${x.id}" title="${x.impressa ? `Já impressa ${x.impressa}x` : 'Imprimir a senha'}">${x.impressa ? '2ª via' : 'Imprimir'}</button>` : ''}${['aguardando', 'ausente'].includes(x.situacao) && !qcNoGuiche(x) ? `<button class="sm" data-qc-ch="${x.id}">Chamar</button>` : ''}${x.situacao === 'chamado' ? `<button class="sm" data-qc-ch="${x.id}">Rechamar</button><button class="sm" data-qc-ini="${x.id}">Iniciar atendimento</button><button class="sm" data-qc-aus="${x.id}">Não apareceu</button>` : ''}${x.situacao === 'ausente' ? `<button class="sm" data-qc-vol="${x.id}">Voltar à fila</button>` : ''}${['aguardando', 'ausente'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-qc-tr="${x.id}">Trocar sala</button>` : ''}${['aguardando', 'ausente'].includes(x.situacao) && x.motivo_prioridade !== 'idoso_80' && mdPodeEmitir() ? `<button class="sm" data-qc-pr="${x.id}">Prioridade</button>` : ''}${['aguardando', 'chamado', 'ausente'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-qc-cn="${x.id}">Cancelar</button><button class="sm" data-qc-des="${x.id}">Desistiu</button>` : ''}${x.situacao === 'em_atendimento' ? `<button class="sm" data-qc-ret="${x.id}" title="Sai para exame ou medicação e volta com a mesma senha">Volta à sala</button>` : ''}${!['cancelado', 'concluido'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-qc-ass="${x.id}" aria-pressed="${!!x.assistida}">${x.assistida ? 'Assistida ✓' : 'Assistida'}</button>` : ''}</div>`],

@@ -15,11 +15,12 @@ import type { Db } from '../db.js';
 import { AppError } from '../lib/errors.js';
 import { decodeSlot } from '../lib/slotToken.js';
 import { getAvailability } from './availability.js';
-import { createAppointment, createAppointmentSchema } from './appointments.js';
+import { createAppointment, createAppointmentSchema, rescheduleAppointment } from './appointments.js';
 import { addToWaitlist, waitlistSchema } from './waitlist.js';
 import type { Sessao } from './portal.js';
 import * as debito from './bloqueioDebito.js';
 import * as convitesSvc from './convites.js';
+import * as rmt from './remarcacaoTela.js';
 
 export const MAX_PADRAO = 3;
 export const JANELA_DIAS = 14;
@@ -142,4 +143,59 @@ export async function entrarNaFila(db: Db, s: Sessao, b: z.infer<typeof filaSche
     paciente: { prontuario: s.paciente.prontuario }, tipo: p.appointment_type, procedimento_id: p.id,
     periodo_preferido: b.periodo, observacoes: 'Pedido pelo portal do paciente (sem horário livre no período)',
   }));
+}
+
+// ------------------------------------------------------------------ remarcar e reagendar a falta pelo portal (ADR-607 e 608)
+/**
+ * Remarcar (ADR-607): o paciente troca o horário de um agendamento futuro dele pelos horários livres do mesmo
+ * procedimento. Valem as regras do canal automático: o limite de remarcações (ADR-165), o prazo do cancelamento
+ * (ADR-193) e o slot revalidado sob lock.
+ * Reagendar a falta (ADR-608): quem faltou nos últimos 60 dias escolhe o novo horário; o novo agendamento fica ligado
+ * à falta (a busca ativa vê como remarcado).
+ */
+export const FALTA_DIAS = 60;
+export const trocaBuscaSchema = z.object({ de: isoDia.optional(), periodo: z.enum(['manha', 'tarde', 'qualquer']).default('qualquer') });
+export const trocaSchema = z.object({ slot: z.string().min(20).max(2000) });
+const titularDe = (s: Sessao) => (s.paciente.telefone ? { telefone: s.paciente.telefone } : { cpf: s.paciente.cpf ?? '' });
+
+async function doPortal(db: Db, s: Sessao, id: string) {
+  if (!z.string().uuid().safeParse(id).success) throw new AppError(404, 'NAO_ENCONTRADO', 'Agendamento não encontrado');
+  const { rows: [a] } = await db.query(
+    `SELECT a.id, a.protocol, a.status::text AS status, a.type::text AS tipo, a.start_at, a.procedure_id, pr.name AS procedimento,
+            pr.bot_bookable, a.start_at > now() - make_interval(days => $3) AS recente,
+            (SELECT n.protocol FROM appointments n WHERE n.rescheduled_from = a.id LIMIT 1) AS reagendado_em
+       FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id WHERE a.id = $1 AND a.patient_id = $2`, [id, s.paciente.id, FALTA_DIAS]);
+  if (!a) throw new AppError(404, 'NAO_ENCONTRADO', 'Agendamento não encontrado');
+  if (!a.bot_bookable || !(TIPOS as readonly string[]).includes(a.tipo))
+    throw new AppError(403, 'REQUER_ATENDIMENTO_HUMANO', 'Este atendimento é remarcado somente pela equipe');
+  return a;
+}
+function exigirModo(a: any, modo: 'remarcar' | 'reagendar') {
+  if (modo === 'remarcar' && !(['agendado', 'confirmado'].includes(a.status) && new Date(a.start_at) > new Date()))
+    throw new AppError(409, 'NAO_REMARCAVEL', 'Só um agendamento futuro e ativo é remarcado');
+  if (modo === 'reagendar') {
+    if (a.status !== 'faltou') throw new AppError(409, 'NAO_E_FALTA', 'Só a falta é reagendada por aqui');
+    if (a.reagendado_em) throw new AppError(409, 'JA_REAGENDADO', 'Essa falta já foi reagendada');
+    if (!a.recente) throw new AppError(422, 'FALTA_ANTIGA', `Faltas de mais de ${FALTA_DIAS} dias são reagendadas com a recepção`);
+  }
+}
+
+export async function trocaOpcoes(db: Db, s: Sessao, id: string, modo: 'remarcar' | 'reagendar', q: z.infer<typeof trocaBuscaSchema>) {
+  const a = await doPortal(db, s, id);
+  exigirModo(a, modo);
+  const h = await horarios(db, s, { proc: a.procedure_id, de: q.de, periodo: q.periodo });
+  const atual = new Date(a.start_at).getTime();
+  return { modo, agendamento: { id: a.id as string, protocolo: a.protocol as string, inicio: a.start_at as Date, procedimento: a.procedimento as string },
+    ...h, slots: h.slots.filter((x) => new Date(x.inicio).getTime() !== atual) };
+}
+
+export async function trocar(db: Db, s: Sessao, id: string, modo: 'remarcar' | 'reagendar', b: z.infer<typeof trocaSchema>) {
+  await db.query(`SELECT pg_advisory_xact_lock(hashtext('portal-agenda:' || $1::text))`, [s.paciente.id]);
+  const a = await doPortal(db, s, id);
+  exigirModo(a, modo);
+  const slot = decodeSlot(b.slot, s.ctx.tenantId);
+  if (slot.pc !== a.procedure_id) throw new AppError(422, 'OUTRO_PROCEDIMENTO', 'Escolha um horário do mesmo atendimento');
+  if (modo === 'remarcar')
+    return rescheduleAppointment(db, s.ctx, id, { ...titularDe(s), slot_token: b.slot, motivo: 'Remarcado pelo portal do paciente' } as any);
+  return rmt.reagendar(db, s.ctx, id, { slot_token: b.slot, motivo: 'Pelo portal do paciente' });
 }

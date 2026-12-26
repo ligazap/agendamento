@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zl', data: 'dezembro de 2026', titulo: 'Grade dos médicos, fechamento do dia e remarcar pelo portal', itens: [
+    'Grade dos médicos: abra os dias e horários com prévia, copie de outro médico, ajuste ou encerre; quem ficar fora aparece para remarcar.',
+    'Secretária por médico: o admin vincula um usuário da recepção à grade dos médicos que ele cuida.',
+    'Fechamento do dia: as faltas de quem não chegou marcadas de uma vez, com a oferta de remarcar pelo WhatsApp.',
+    'Pronto para chamar: a fila mostra o que trava o atendimento (guia, carteirinha, documento, débito, preparo, termo).',
+    'No portal, o paciente remarca o próprio horário e escolhe um novo horário para a falta.',
+  ] },
   { versao: '2026-12-zk', data: 'dezembro de 2026', titulo: 'Chamada assistida, presença dos médicos e balcão', itens: [
     'Senha pelo WhatsApp com o link para acompanhar a vez (ligar nos Avisos da fila).',
     'Chamada assistida: a senha marcada avisa a recepção para buscar o paciente pessoalmente.',
