@@ -1378,6 +1378,10 @@ api.get('/schedule-grid', allow(...STAFF), h(async (req, res) => {
   const q = grade.listaSchema.parse(req.query);
   res.json(await tx(req, (db) => grade.listar(db, req.ctx, q)));
 }));
+api.get('/schedule-grid/occupancy', allow(...STAFF), h(async (req, res) => {   // ADR-614
+  const q = grade.ocupacaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => grade.ocupacao(db, req.ctx, q)));
+}));
 api.post('/schedule-grid/preview', allow('recepcao', 'admin'), h(async (req, res) => {
   const b = grade.gradeSchema.parse(req.body);
   res.json(await tx(req, (db) => grade.previa(db, req.ctx, b)));

@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zm', data: 'dezembro de 2026', titulo: 'Grade: pausa, dia extra, teleconsulta e ocupação', itens: [
+    'Abra a grade com pausa (manhã e tarde) de uma vez só.',
+    'Dia extra: um dia avulso para um médico, sem mexer na grade da semana.',
+    'Teleconsulta na grade: a consulta marcada no bloco já sai com o link de vídeo; a busca e o portal mostram "por vídeo".',
+    'Ocupação por médico nas próximas 4 semanas: lotada, equilibrada ou ociosa, com a primeira vaga.',
+  ] },
   { versao: '2026-12-zl', data: 'dezembro de 2026', titulo: 'Grade dos médicos, fechamento do dia e remarcar pelo portal', itens: [
     'Grade dos médicos: abra os dias e horários com prévia, copie de outro médico, ajuste ou encerre; quem ficar fora aparece para remarcar.',
     'Secretária por médico: o admin vincula um usuário da recepção à grade dos médicos que ele cuida.',

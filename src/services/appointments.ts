@@ -516,6 +516,13 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   await enqueue(db, ctx.tenantId, opts.rescheduledFrom ? 'appointment.rescheduled' : 'appointment.created',
                 webhookData(dto, { agendamento_anterior_id: opts.rescheduledFrom }));
   if (dto.preparo) await enqueue(db, ctx.tenantId, 'appointment.preparo', webhookData(dto));
+  // bloco de teleconsulta da grade (ADR-613): a sala de vídeo e o link do paciente saem junto
+  if (p.appointment_type === 'consulta' && await (await import('./agendaGrade.js')).blocoTeleconsulta(db, ctx, slot.professionalId, slot.roomId, slot.start)) {
+    const tele = await import('./teleconsulta.js');
+    const base = (process.env.PUBLIC_BASE_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${process.env.PORT ?? 3000}`).replace(/\/$/, '');
+    const t = await tele.criar(db, ctx, { protocolo: ap.protocol, enviar_link: true }, base);
+    return { id: dto.id, protocolo: dto.protocolo, inicio: dto.inicio, dto: { ...dto, teleconsulta: { id: t.id, link_paciente: t.link_paciente } } };
+  }
   return { id: dto.id, protocolo: dto.protocolo, inicio: dto.inicio, dto };
 }
 

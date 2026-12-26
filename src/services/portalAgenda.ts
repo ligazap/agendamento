@@ -112,7 +112,7 @@ export async function horarios(db: Db, s: Sessao, q: z.infer<typeof buscaSchema>
                  coparticipacao: res.cobertura.coparticipacao || null, exige_autorizacao: res.cobertura.exige_autorizacao,
                  prazo_autorizacao_dias: res.cobertura.prazo_autorizacao_dias },
     preparo: res.preparo,
-    slots: res.slots.map((x) => ({ token: x.slot_token, inicio: x.inicio, profissional: x.profissional?.nome ?? null, sala: x.local.sala })),
+    slots: res.slots.map((x) => ({ token: x.slot_token, inicio: x.inicio, profissional: x.profissional?.nome ?? null, sala: x.local.sala, video: x.modalidade === 'teleconsulta' })),
   };
 }
 

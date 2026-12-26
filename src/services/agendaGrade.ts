@@ -7,6 +7,10 @@
  *    resposta lista quem ficou fora da nova grade, para a remarcação em lote (ADR-142).
  *  - Quem altera: o admin, ou o usuário da recepção que o admin vinculou ao médico (a secretária). A grade do mutirão
  *    (ADR-168) continua na tela do mutirão.
+ *  - Até 3 turnos por dia numa abertura só (ex.: 08–12 e 14–18), um bloco por dia e turno no mesmo grupo (ADR-611).
+ *  - Dia extra: um dia avulso (um sábado, um feriado trabalhado) é um bloco com a vigência de um dia só (ADR-612).
+ *  - Bloco de teleconsulta: a consulta marcada nele já nasce teleconsulta, com o link do paciente (ADR-613).
+ *  - Ocupação por médico: vagas da grade x marcados nas próximas semanas, por dia (ADR-614).
  */
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -79,27 +83,38 @@ export async function encerrarDelegacao(db: Db, ctx: Ctx, id: string) {
 }
 
 // ------------------------------------------------------------------ grade (ADR-605)
-const blocoBase = {
+const faixaOk = (b: { inicio: string; fim: string; intervalo_minutos: number }) => min(b.fim) - min(b.inicio) >= b.intervalo_minutos;
+const turnoSchema = z.object({ inicio: hora, fim: hora }).strict();
+/** Os turnos do dia: `turnos` (até 3, ADR-611) ou o par inicio/fim de antes. */
+const turnosDe = (b: { turnos?: { inicio: string; fim: string }[]; inicio?: string; fim?: string }) =>
+  (b.turnos?.length ? b.turnos : b.inicio && b.fim ? [{ inicio: b.inicio, fim: b.fim }] : []).slice().sort((x, y) => x.inicio.localeCompare(y.inicio));
+export const gradeSchema = z.object({
+  profissional_id: uuid, tipo: z.enum(['consulta', 'exame']).default('consulta'),
+  dias: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+  dia_extra: dia.optional(),
+  vigencia_de: dia.optional(), vigencia_ate: dia.nullable().optional(),
+  nome: z.string().trim().min(3).max(120).optional(),
   sala_id: uuid,
-  inicio: hora, fim: hora,
+  inicio: hora.optional(), fim: hora.optional(),
+  turnos: z.array(turnoSchema).min(1).max(3).optional(),
   intervalo_minutos: z.number().int().min(5).max(240),
   procedimento_ids: z.array(uuid).max(50).nullable().optional(),
   permite_bot: z.boolean().default(true),
-};
-const faixaOk = (b: { inicio: string; fim: string; intervalo_minutos: number }) => min(b.fim) - min(b.inicio) >= b.intervalo_minutos;
-export const gradeSchema = z.object({
-  profissional_id: uuid, tipo: z.enum(['consulta', 'exame']).default('consulta'),
-  dias: z.array(z.number().int().min(1).max(7)).min(1).max(7),
-  vigencia_de: dia.optional(), vigencia_ate: dia.nullable().optional(),
-  nome: z.string().trim().min(3).max(120).optional(),
-  ...blocoBase,
+  teleconsulta: z.boolean().default(false),
 }).strict()
-  .refine((b) => b.inicio < b.fim, { message: 'O fim deve ser depois do início', path: ['fim'] })
-  .refine(faixaOk, { message: 'O período não comporta nenhum horário com esse intervalo', path: ['intervalo_minutos'] })
+  .refine((b) => !!b.dias?.length !== !!b.dia_extra, { message: 'Informe os dias da semana ou um dia extra', path: ['dias'] })
+  .refine((b) => !b.dia_extra || (!b.vigencia_de && !b.vigencia_ate), { message: 'O dia extra já é a vigência', path: ['vigencia_de'] })
+  .refine((b) => !(b.turnos && (b.inicio || b.fim)), { message: 'Use os turnos ou o par início/fim', path: ['turnos'] })
+  .refine((b) => turnosDe(b).length > 0, { message: 'Informe o horário (início e fim)', path: ['inicio'] })
+  .refine((b) => turnosDe(b).every((t) => t.inicio < t.fim), { message: 'O fim deve ser depois do início', path: ['fim'] })
+  .refine((b) => turnosDe(b).every((t) => faixaOk({ ...t, intervalo_minutos: b.intervalo_minutos })), { message: 'O período não comporta nenhum horário com esse intervalo', path: ['intervalo_minutos'] })
+  .refine((b) => turnosDe(b).every((t, i, a) => i === 0 || a[i - 1].fim <= t.inicio), { message: 'Os turnos não podem se sobrepor', path: ['turnos'] })
+  .refine((b) => !b.teleconsulta || b.tipo === 'consulta', { message: 'Teleconsulta é só para consultas', path: ['teleconsulta'] })
   .refine((b) => !b.vigencia_ate || !b.vigencia_de || b.vigencia_de <= b.vigencia_ate, { message: 'O fim da vigência deve ser depois do início', path: ['vigencia_ate'] });
 export const editarSchema = z.object({
   inicio: hora.optional(), fim: hora.optional(), intervalo_minutos: z.number().int().min(5).max(240).optional(),
   sala_id: uuid.optional(), procedimento_ids: z.array(uuid).max(50).nullable().optional(), permite_bot: z.boolean().optional(),
+  teleconsulta: z.boolean().optional(),
 }).strict().refine((b) => Object.keys(b).length > 0, 'Informe o que mudar');
 export const encerrarSchema = z.object({ ate: dia, grupo: z.boolean().default(false) }).strict();
 export const copiarSchema = z.object({
@@ -108,7 +123,8 @@ export const copiarSchema = z.object({
 export const listaSchema = z.object({ profissional_id: uuid.optional(), encerradas: z.enum(['sim', 'nao']).default('nao') });
 
 type Bloco = { profissional_id: string; sala_id: string; tipo: string; dia: number; inicio: string; fim: string; intervalo_minutos: number;
-  procedimento_ids: string[] | null; permite_bot: boolean; de: string; ate: string | null };
+  procedimento_ids: string[] | null; permite_bot: boolean; de: string; ate: string | null; teleconsulta?: boolean };
+const isoDow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
 
 async function profissional(db: Db, id: string) {
   const { rows: [p] } = await db.query(`SELECT id, name, specialty_id FROM professionals WHERE id = $1 AND active`, [id]);
@@ -157,26 +173,30 @@ const motivoTxt = (s: Awaited<ReturnType<typeof sobreposicoes>>[number]) => s.mo
 
 async function montar(db: Db, ctx: Ctx, b: z.infer<typeof gradeSchema>) {
   const hoje = diaIso(new Date(), ctx.timezone);
-  const de = b.vigencia_de ?? hoje;
-  if (de < hoje) throw new AppError(422, 'VIGENCIA_PASSADA', 'A grade começa hoje ou depois');
-  if (b.vigencia_ate && b.vigencia_ate < de) throw new AppError(422, 'VALIDACAO', 'O fim da vigência deve ser depois do início');
+  const de = b.dia_extra ?? b.vigencia_de ?? hoje;
+  const ate = b.dia_extra ?? b.vigencia_ate ?? null;
+  if (de < hoje) throw new AppError(422, 'VIGENCIA_PASSADA', b.dia_extra ? 'O dia extra é hoje ou depois' : 'A grade começa hoje ou depois');
+  if (ate && ate < de) throw new AppError(422, 'VALIDACAO', 'O fim da vigência deve ser depois do início');
   const [pf, sala, procs] = [await profissional(db, b.profissional_id), await salaAtiva(db, b.sala_id), await procedimentos(db, b.procedimento_ids, b.tipo)];
-  const dias = [...new Set(b.dias)].sort();
-  const blocos: Bloco[] = dias.map((d) => ({ profissional_id: pf.id, sala_id: sala.id, tipo: b.tipo, dia: d, inicio: b.inicio, fim: b.fim,
-    intervalo_minutos: b.intervalo_minutos, procedimento_ids: procs?.map((p) => p.id) ?? null, permite_bot: b.permite_bot, de, ate: b.vigencia_ate ?? null }));
-  return { pf, sala, procs, blocos, de };
+  const dias = b.dia_extra ? [isoDow(b.dia_extra)] : [...new Set(b.dias)].sort();
+  const turnos = turnosDe(b);
+  const blocos: Bloco[] = dias.flatMap((d) => turnos.map((t) => ({ profissional_id: pf.id, sala_id: sala.id, tipo: b.tipo, dia: d, inicio: t.inicio, fim: t.fim,
+    intervalo_minutos: b.intervalo_minutos, procedimento_ids: procs?.map((p) => p.id) ?? null, permite_bot: b.permite_bot, de, ate, teleconsulta: b.teleconsulta })));
+  return { pf, sala, procs, blocos, de, ate, turnos };
 }
 
 export async function previa(db: Db, ctx: Ctx, b: z.infer<typeof gradeSchema>) {
-  const { pf, sala, procs, blocos, de } = await montar(db, ctx, b);
-  const h = horarios(b.inicio, b.fim, b.intervalo_minutos);
+  const { pf, sala, procs, blocos, de, ate, turnos } = await montar(db, ctx, b);
+  const h = turnos.flatMap((t) => horarios(t.inicio, t.fim, b.intervalo_minutos));
   const conflitos = await sobreposicoes(db, blocos);
+  const dias = [...new Set(blocos.map((x) => x.dia))];
   return {
-    profissional: { id: pf.id, nome: pf.name }, sala: { id: sala.id, nome: sala.name }, tipo: b.tipo,
+    profissional: { id: pf.id, nome: pf.name }, sala: { id: sala.id, nome: sala.name }, tipo: b.tipo, teleconsulta: b.teleconsulta,
     procedimentos: procs ? procs.map((p) => ({ id: p.id, nome: p.name })) : null,
-    vigencia: { de, ate: b.vigencia_ate ?? null },
-    dias: blocos.map((x) => ({ dia: x.dia, nome: DIAS[x.dia], horarios: h, total: h.length })),
-    por_semana: h.length * blocos.length,
+    vigencia: { de, ate }, dia_extra: b.dia_extra ?? null,
+    turnos,
+    dias: dias.map((d) => ({ dia: d, nome: DIAS[d], horarios: h, total: h.length })),
+    por_semana: h.length * dias.length,
     conflitos: conflitos.map((c) => ({ ...c, mensagem: motivoTxt(c) })),
     pode_salvar: conflitos.length === 0,
   };
@@ -187,10 +207,10 @@ async function inserir(db: Db, ctx: Ctx, blocos: Bloco[], nome: string, grupo: s
   for (const x of blocos) {
     const { rows: [t] } = await db.query(
       `INSERT INTO schedule_templates (tenant_id, name, appointment_type, professional_id, specialty_id, room_id, procedure_ids, weekday,
-                                       start_time, end_time, slot_minutes, allow_bot, valid_from, valid_until, grid_group, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+                                       start_time, end_time, slot_minutes, allow_bot, valid_from, valid_until, grid_group, created_by, telehealth)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
       [ctx.tenantId, nome, x.tipo, x.profissional_id, specialty, x.sala_id, x.procedimento_ids, x.dia, x.inicio, x.fim,
-       x.intervalo_minutos, x.permite_bot, x.de, x.ate, grupo, ator(ctx)]);
+       x.intervalo_minutos, x.permite_bot, x.de, x.ate, grupo, ator(ctx), !!x.teleconsulta]);
     ids.push(t.id);
   }
   return ids;
@@ -204,9 +224,11 @@ export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof gradeSchema>) {
   const c = await sobreposicoes(db, blocos);
   if (c.length) throw conflitoErro(c);
   const { rows: [{ g }] } = await db.query(`SELECT gen_random_uuid() AS g`);
-  const ids = await inserir(db, ctx, blocos, b.nome ?? `${pf.name} - ${sala.name}`.slice(0, 120), g, pf.specialty_id);
-  await audit(db, ctx, { entity: 'schedule_grid', entityId: g, action: 'abertura_grade',
-    diff: { profissional: pf.name, sala: sala.name, dias: blocos.map((x) => DIAS[x.dia]), inicio: b.inicio, fim: b.fim, intervalo: b.intervalo_minutos, de: blocos[0].de, ate: blocos[0].ate } });
+  const nome = b.nome ?? `${pf.name} - ${b.dia_extra ? `dia extra ${b.dia_extra.split('-').reverse().join('/')}` : sala.name}`;
+  const ids = await inserir(db, ctx, blocos, nome.slice(0, 120), g, pf.specialty_id);
+  await audit(db, ctx, { entity: 'schedule_grid', entityId: g, action: b.dia_extra ? 'dia_extra_grade' : 'abertura_grade',
+    diff: { profissional: pf.name, sala: sala.name, dias: [...new Set(blocos.map((x) => DIAS[x.dia]))], turnos: turnosDe(b), intervalo: b.intervalo_minutos,
+            de: blocos[0].de, ate: blocos[0].ate, ...(b.teleconsulta ? { teleconsulta: true } : {}) } });
   return { grupo: g, blocos: (await listar(db, ctx, { profissional_id: pf.id, encerradas: 'nao' })).blocos.filter((x) => ids.includes(x.id)) };
 }
 
@@ -224,9 +246,10 @@ export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
   const pode = (p: string) => ed === 'todos' || ed.includes(p);
   const blocos = rows.map((t: any) => {
     const situacao = !t.active ? 'inativa' : t.valid_until && t.valid_until < hoje ? 'encerrada' : t.valid_from > hoje ? 'futura' : 'vigente';
+    const extra = !!t.valid_until && t.valid_until === t.valid_from;
     return { id: t.id as string, grupo: (t.grid_group ?? null) as string | null, nome: t.name as string, tipo: t.appointment_type as string,
       profissional: { id: t.professional_id as string, nome: t.prof as string }, sala: { id: t.room_id as string, nome: t.sala as string },
-      dia: t.weekday as number, dia_nome: DIAS[t.weekday], inicio: t.ini as string, fim: t.fim as string, intervalo_minutos: t.slot_minutes as number,
+      dia: t.weekday as number, dia_nome: DIAS[t.weekday], dia_extra: extra ? t.valid_from as string : null, teleconsulta: t.telehealth as boolean, inicio: t.ini as string, fim: t.fim as string, intervalo_minutos: t.slot_minutes as number,
       horarios_por_dia: horarios(t.ini, t.fim, t.slot_minutes).length,
       procedimentos: (t.procs ?? null) as { id: string; nome: string }[] | null, permite_bot: t.allow_bot as boolean,
       vigencia: { de: t.valid_from as string, ate: (t.valid_until ?? null) as string | null }, situacao, mutirao: t.mutirao as boolean,
@@ -267,7 +290,9 @@ export async function editar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof edi
   const hoje = diaIso(new Date(), ctx.timezone);
   if (!t.active || (t.valid_until && t.valid_until < hoje)) throw new AppError(409, 'GRADE_ENCERRADA', 'Este bloco da grade já foi encerrado');
   const n = { inicio: b.inicio ?? t.ini, fim: b.fim ?? t.fim, intervalo_minutos: b.intervalo_minutos ?? t.slot_minutes, sala_id: b.sala_id ?? t.room_id,
-    procedimento_ids: b.procedimento_ids === undefined ? t.procedure_ids : b.procedimento_ids, permite_bot: b.permite_bot ?? t.allow_bot };
+    procedimento_ids: b.procedimento_ids === undefined ? t.procedure_ids : b.procedimento_ids, permite_bot: b.permite_bot ?? t.allow_bot,
+    teleconsulta: b.teleconsulta ?? t.telehealth };
+  if (n.teleconsulta && t.appointment_type !== 'consulta') throw new AppError(422, 'SO_CONSULTA', 'Teleconsulta é só para consultas');
   if (n.inicio >= n.fim) throw new AppError(400, 'VALIDACAO', 'O fim deve ser depois do início');
   if (!faixaOk(n)) throw new AppError(400, 'VALIDACAO', 'O período não comporta nenhum horário com esse intervalo');
   if (b.sala_id) await salaAtiva(db, b.sala_id);
@@ -278,10 +303,11 @@ export async function editar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof edi
   const fora = await foraDaGrade(db, ctx, t, { inicio: n.inicio, fim: n.fim }, null);
   await db.query(
     `UPDATE schedule_templates SET start_time = $2, end_time = $3, slot_minutes = $4, room_id = $5, procedure_ids = $6, allow_bot = $7,
-            updated_at = now(), updated_by = $8 WHERE id = $1`,
-    [id, n.inicio, n.fim, n.intervalo_minutos, n.sala_id, procs === undefined ? t.procedure_ids : procs?.map((p) => p.id) ?? null, n.permite_bot, ator(ctx)]);
+            updated_at = now(), updated_by = $8, telehealth = $9 WHERE id = $1`,
+    [id, n.inicio, n.fim, n.intervalo_minutos, n.sala_id, procs === undefined ? t.procedure_ids : procs?.map((p) => p.id) ?? null, n.permite_bot, ator(ctx), n.teleconsulta]);
   await audit(db, ctx, { entity: 'schedule_template', entityId: id, action: 'alteracao_grade',
-    diff: { antes: { inicio: t.ini, fim: t.fim, intervalo: t.slot_minutes, sala_id: t.room_id }, depois: { inicio: n.inicio, fim: n.fim, intervalo: n.intervalo_minutos, sala_id: n.sala_id }, fora_da_grade: fora.length } });
+    diff: { antes: { inicio: t.ini, fim: t.fim, intervalo: t.slot_minutes, sala_id: t.room_id, teleconsulta: t.telehealth },
+            depois: { inicio: n.inicio, fim: n.fim, intervalo: n.intervalo_minutos, sala_id: n.sala_id, teleconsulta: n.teleconsulta }, fora_da_grade: fora.length } });
   const bl = (await listar(db, ctx, { profissional_id: t.professional_id, encerradas: 'nao' })).blocos.find((x) => x.id === id)!;
   return { bloco: bl, fora_da_grade: fora };
 }
@@ -322,15 +348,92 @@ export async function copiar(db: Db, ctx: Ctx, b: z.infer<typeof copiarSchema>) 
   const { rows } = await db.query(
     `SELECT t.*, to_char(t.start_time, 'HH24:MI') AS ini, to_char(t.end_time, 'HH24:MI') AS fim FROM schedule_templates t
       WHERE t.professional_id = $1 AND t.active AND coalesce(t.valid_until, 'infinity') >= $2::date
+        AND (t.valid_until IS NULL OR t.valid_until <> t.valid_from)
         AND NOT EXISTS (SELECT 1 FROM task_forces f WHERE f.template_id = t.id)
       ORDER BY t.weekday, t.start_time`, [origem.id, de]);
   if (!rows.length) throw new AppError(422, 'SEM_GRADE', `${origem.name} não tem grade vigente para copiar`);
   const blocos: Bloco[] = rows.map((t: any) => ({ profissional_id: destino.id, sala_id: sala?.id ?? t.room_id, tipo: t.appointment_type, dia: t.weekday,
-    inicio: t.ini, fim: t.fim, intervalo_minutos: t.slot_minutes, procedimento_ids: t.procedure_ids, permite_bot: t.allow_bot, de, ate: b.vigencia_ate ?? null }));
+    inicio: t.ini, fim: t.fim, intervalo_minutos: t.slot_minutes, procedimento_ids: t.procedure_ids, permite_bot: t.allow_bot, de, ate: b.vigencia_ate ?? null,
+    teleconsulta: t.telehealth }));
   const c = await sobreposicoes(db, blocos);
   if (c.length) throw conflitoErro(c);
   const { rows: [{ g }] } = await db.query(`SELECT gen_random_uuid() AS g`);
   const ids = await inserir(db, ctx, blocos, `${destino.name} (cópia de ${origem.name})`.slice(0, 120), g, destino.specialty_id);
   await audit(db, ctx, { entity: 'schedule_grid', entityId: g, action: 'copia_grade', diff: { de: origem.name, para: destino.name, blocos: ids.length, vigencia_de: de } });
   return { grupo: g, blocos: (await listar(db, ctx, { profissional_id: destino.id, encerradas: 'nao' })).blocos.filter((x) => ids.includes(x.id)) };
+}
+
+// ------------------------------------------------------------------ teleconsulta na grade (ADR-613)
+/** O horário (médico, sala, início) cai num bloco de teleconsulta da grade? */
+export async function blocoTeleconsulta(db: Db, ctx: Pick<Ctx, 'timezone'>, profissionalId: string | null, salaId: string, inicio: Date) {
+  if (!profissionalId) return false;
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM schedule_templates t
+      WHERE t.telehealth AND t.active AND t.professional_id = $1 AND t.room_id = $2
+        AND extract(isodow FROM $3::timestamptz AT TIME ZONE $4) = t.weekday
+        AND ($3::timestamptz AT TIME ZONE $4)::date BETWEEN t.valid_from AND coalesce(t.valid_until, 'infinity')
+        AND ($3::timestamptz AT TIME ZONE $4)::time >= t.start_time AND ($3::timestamptz AT TIME ZONE $4)::time < t.end_time
+      LIMIT 1`, [profissionalId, salaId, inicio, ctx.timezone]);
+  return !!rowCount;
+}
+
+// ------------------------------------------------------------------ ocupação por médico (ADR-614)
+export const ocupacaoSchema = z.object({ profissional_id: uuid.optional(), semanas: z.coerce.number().int().min(1).max(8).default(4) });
+const LOTADA = 90, OCIOSA = 40;
+/** Por médico e dia: vagas que a grade abre (pelo intervalo) e consultas/exames marcados nelas. Bloqueios de agenda tiram as vagas do dia. */
+export async function ocupacao(db: Db, ctx: Ctx, q: z.infer<typeof ocupacaoSchema>) {
+  const de = diaIso(new Date(), ctx.timezone);
+  const ate = somaDias(de, q.semanas * 7 - 1);
+  const { rows } = await db.query(
+    `WITH tpl AS (
+       SELECT t.* FROM schedule_templates t
+        WHERE t.active AND t.professional_id IS NOT NULL AND t.appointment_type IN ('consulta','exame') AND ($3::uuid IS NULL OR t.professional_id = $3)
+     ),
+     vagas AS (
+       SELECT tpl.professional_id, d.day::date AS dia,
+              sum(floor(extract(epoch FROM (tpl.end_time - tpl.start_time)) / 60 / tpl.slot_minutes))::int AS vagas
+         FROM tpl JOIN generate_series($1::date, $2::date, interval '1 day') d(day)
+           ON extract(isodow FROM d.day) = tpl.weekday AND d.day::date BETWEEN tpl.valid_from AND coalesce(tpl.valid_until, 'infinity')
+        WHERE NOT EXISTS (SELECT 1 FROM schedule_blocks b
+                           WHERE (b.professional_id = tpl.professional_id OR b.room_id = tpl.room_id)
+                             AND b.period @> tstzrange((d.day::date + tpl.start_time) AT TIME ZONE $4, (d.day::date + tpl.end_time) AT TIME ZONE $4))
+        GROUP BY 1, 2
+     ),
+     marc AS (
+       SELECT a.professional_id, (a.start_at AT TIME ZONE $4)::date AS dia, count(*)::int AS marcados
+         FROM appointments a
+        WHERE a.professional_id IS NOT NULL AND a.type IN ('consulta','exame')
+          AND a.status NOT IN ('cancelado','reagendado')
+          AND a.start_at >= ($1::date AT TIME ZONE $4) AND a.start_at < (($2::date + 1) AT TIME ZONE $4)
+          AND ($3::uuid IS NULL OR a.professional_id = $3)
+        GROUP BY 1, 2
+     )
+     SELECT v.professional_id, pf.name AS prof, to_char(v.dia, 'YYYY-MM-DD') AS dia, v.vagas, coalesce(m.marcados, 0) AS marcados
+       FROM vagas v JOIN professionals pf ON pf.id = v.professional_id
+       LEFT JOIN marc m ON m.professional_id = v.professional_id AND m.dia = v.dia
+      WHERE v.vagas > 0
+      ORDER BY pf.name, v.dia`, [de, ate, q.profissional_id ?? null, ctx.timezone]);
+  const pct = (m: number, v: number) => (v ? Math.min(100, Math.round((m / v) * 100)) : 0);
+  type Dia = { dia: string; dia_nome: string; vagas: number; marcados: number; livres: number; pct: number };
+  const porProf = new Map<string, { id: string; nome: string; dias: Dia[] }>();
+  for (const r of rows) {
+    const p = porProf.get(r.professional_id) ?? { id: r.professional_id as string, nome: r.prof as string, dias: [] as Dia[] };
+    p.dias.push({ dia: r.dia, dia_nome: DIAS[isoDow(r.dia)], vagas: r.vagas, marcados: Math.min(r.marcados, r.vagas), livres: Math.max(0, r.vagas - r.marcados), pct: pct(r.marcados, r.vagas) });
+    porProf.set(r.professional_id, p);
+  }
+  const profissionais = [...porProf.values()].map((p) => {
+    const vagas = p.dias.reduce((s, d) => s + d.vagas, 0), marcados = p.dias.reduce((s, d) => s + d.marcados, 0);
+    const semanas = Array.from({ length: q.semanas }, (_, i) => {
+      const ini = somaDias(de, i * 7), fim = somaDias(de, i * 7 + 6);
+      const ds = p.dias.filter((d) => d.dia >= ini && d.dia <= fim);
+      const v = ds.reduce((s, d) => s + d.vagas, 0), m = ds.reduce((s, d) => s + d.marcados, 0);
+      return { de: ini, ate: fim, vagas: v, marcados: m, pct: pct(m, v) };
+    });
+    const p0 = pct(marcados, vagas);
+    return { ...p, vagas, marcados, livres: vagas - marcados, pct: p0, semanas,
+      situacao: p0 >= LOTADA ? 'lotada' : p0 < OCIOSA ? 'ociosa' : 'equilibrada',
+      primeira_vaga: p.dias.find((d) => d.livres > 0)?.dia ?? null };
+  });
+  return { de, ate, semanas: q.semanas, limites: { lotada: LOTADA, ociosa: OCIOSA }, profissionais,
+    resumo: { lotadas: profissionais.filter((p) => p.situacao === 'lotada').length, ociosas: profissionais.filter((p) => p.situacao === 'ociosa').length } };
 }

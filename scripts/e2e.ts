@@ -8335,6 +8335,7 @@ async function main() {
     await secaoRemarcacaoTela(q1);
     await secaoFilaAssistida(q1);
     await secaoGradeFechamento(q1);
+    await secaoGradeTurnos(q1);
   }
 
 
@@ -20387,4 +20388,84 @@ async function secaoGradeFechamento(q1: (sql: string, params?: unknown[]) => Pro
   const outroG = await call('recVida', 'GET', `/api/v1/schedule-grid?profissional_id=${P1}`);
   check('outro hospital não vê o fechamento nem a grade deste', outro.status === 200 && outro.body?.fechamento === null && outro.body.sem_chegada.length === 0
     && outroG.status === 200 && outroG.body?.blocos?.length === 0);
+}
+
+async function secaoGradeTurnos(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Grade em dois turnos, dia extra, teleconsulta na grade e ocupação por médico (ADR-611 a 614)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const ONCP = '70000000-0000-4000-8000-000000000001', ONCO = '20000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+  const proxDow = (n: number) => { let d = addD(hojeSp, 1); while (dow(d) !== n) d = addD(d, 1); return d; };
+  const ter = proxDow(2), sab = proxDow(6), qui = proxDow(4);
+  const prof = async (nome: string) => (await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, $2, 'medico', $3) RETURNING id`, [T, nome, ONCO]))[0].id as string;
+  const sala = async (nome: string) => (await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, $2, 'consultorio') RETURNING id`, [T, nome]))[0].id as string;
+  const P1 = await prof('Dra. Turnos Leva Dez'), P2 = await prof('Dr. Extra Leva Dez'), P3 = await prof('Dra. Video Leva Dez');
+  const S1 = await sala('Consultório Turnos 10'), S2 = await sala('Consultório Extra 10'), S3 = await sala('Consultório Vídeo 10');
+  const horas = (slots: any[]) => slots.map((x: any) => new Date(x.inicio).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }));
+  const busca = (pf: string, de: string, ate: string) => call('recepcao', 'GET', `/api/v1/availability?tipo=consulta&procedimento_id=${ONCP}&profissional_id=${pf}&data_inicio=${de}&data_fim=${ate}&limite=50`);
+
+  // dois turnos (ADR-611)
+  const tb = { profissional_id: P1, sala_id: S1, dias: [2], turnos: [{ inicio: '13:00', fim: '15:00' }, { inicio: '08:00', fim: '10:00' }], intervalo_minutos: 60, procedimento_ids: [ONCP] };
+  const pv = await call('admin', 'POST', '/api/v1/schedule-grid/preview', tb);
+  check('prévia em dois turnos: manhã e tarde no mesmo dia, sem os horários da pausa', pv.status === 200 && pv.body?.dias?.[0]?.horarios?.join() === '08:00,09:00,13:00,14:00'
+    && pv.body.por_semana === 4 && pv.body.turnos?.length === 2 && pv.body.pode_salvar, pv.body);
+  check('turnos sobrepostos, ou turnos junto com início/fim → 400',
+    (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...tb, turnos: [{ inicio: '08:00', fim: '12:00' }, { inicio: '11:00', fim: '14:00' }] })).status === 400
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...tb, inicio: '08:00', fim: '09:00' })).status === 400
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...tb, turnos: undefined })).status === 400);
+  const cg = await call('admin', 'POST', '/api/v1/schedule-grid', tb);
+  const bT = await busca(P1, ter, ter);
+  check('grade em dois turnos: um bloco por turno no mesmo grupo; a busca pula a pausa', cg.status === 201 && cg.body?.blocos?.length === 2
+    && cg.body.blocos.every((b: any) => b.grupo === cg.body.grupo) && cg.body.blocos.map((b: any) => b.inicio).join() === '08:00,13:00'
+    && horas(bT.body?.resultados?.[0]?.slots ?? []).every((h: string) => !h.startsWith('10') && !h.startsWith('11') && !h.startsWith('12')), [cg.body?.blocos?.map((b: any) => b.inicio), horas(bT.body?.resultados?.[0]?.slots ?? [])]);
+
+  // dia extra (ADR-612)
+  check('dia extra: no passado → 422; com vigência ou com dias da semana → 400',
+    (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { profissional_id: P2, sala_id: S2, dia_extra: addD(hojeSp, -2), inicio: '08:00', fim: '10:00', intervalo_minutos: 30 })).body?.erro?.codigo === 'VIGENCIA_PASSADA'
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { profissional_id: P2, sala_id: S2, dia_extra: sab, vigencia_de: sab, inicio: '08:00', fim: '10:00', intervalo_minutos: 30 })).status === 400
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { profissional_id: P2, sala_id: S2, dia_extra: sab, dias: [6], inicio: '08:00', fim: '10:00', intervalo_minutos: 30 })).status === 400);
+  const ex = await call('admin', 'POST', '/api/v1/schedule-grid', { profissional_id: P2, sala_id: S2, dia_extra: sab, inicio: '08:00', fim: '10:00', intervalo_minutos: 30, procedimento_ids: [ONCP] });
+  const bE = await busca(P2, sab, addD(sab, 7));
+  const diasE = [...new Set((bE.body?.resultados?.[0]?.slots ?? []).map((x: any) => new Date(x.inicio).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })))];
+  check('dia extra: um bloco de um dia só, e os horários só naquele sábado (não no seguinte)', ex.status === 201 && ex.body?.blocos?.length === 1
+    && ex.body.blocos[0].dia_extra === sab && ex.body.blocos[0].vigencia.ate === sab && /dia extra/.test(ex.body.blocos[0].nome) && diasE.join() === sab, [ex.body?.blocos, diasE]);
+  check('copiar a grade de quem só tem dia extra → 422 (o dia extra não é copiado)',
+    (await call('admin', 'POST', '/api/v1/schedule-grid/copy', { de_profissional_id: P2, para_profissional_id: P3 })).body?.erro?.codigo === 'SEM_GRADE');
+
+  // teleconsulta na grade (ADR-613)
+  check('teleconsulta num bloco de exame → 400', (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { profissional_id: P3, sala_id: S3, tipo: 'exame', dias: [4], inicio: '08:00', fim: '10:00', intervalo_minutos: 30, teleconsulta: true })).status === 400);
+  const tg = await call('admin', 'POST', '/api/v1/schedule-grid', { profissional_id: P3, sala_id: S3, dias: [4], inicio: '08:00', fim: '10:00', intervalo_minutos: 30, procedimento_ids: [ONCP], teleconsulta: true });
+  const bV = await busca(P3, qui, qui);
+  const sV = bV.body?.resultados?.[0]?.slots ?? [];
+  check('bloco de teleconsulta: a busca mostra a modalidade', tg.status === 201 && tg.body?.blocos?.[0]?.teleconsulta === true && sV.length > 0 && sV.every((x: any) => x.modalidade === 'teleconsulta')
+    && (bT.body?.resultados?.[0]?.slots ?? []).every((x: any) => x.modalidade === 'presencial'), [tg.body?.blocos?.[0], sV[0]]);
+  const mv = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: sV[0]?.slot_token, paciente: { ...newPatient(59410), nome: 'Valéria Vídeo Grade' }, aceita_particular: true }, { 'idempotency-key': 'grade-tele-1' });
+  const [ts] = await q1(`SELECT t.status, t.room_name FROM telehealth_sessions t JOIN appointments a ON a.id = t.appointment_id WHERE a.protocol = $1`, [mv.body?.protocolo]);
+  const [ev] = await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = 'appointment.telehealth' AND payload->>'protocolo' = $1`, [mv.body?.protocolo]);
+  check('a consulta marcada no bloco já nasce teleconsulta: sala de vídeo e link enviado ao paciente', mv.status === 201 && ts?.status === 'agendada' && /^ls-/.test(ts.room_name)
+    && ev.n === 1 && /\/tele\//.test(mv.body?.teleconsulta?.link_paciente ?? ''), [mv.status, mv.body?.erro, ts, ev]);
+  const mp = await call('recepcao', 'POST', '/api/v1/appointments', { slot_token: bT.body?.resultados?.[0]?.slots?.[0]?.slot_token, paciente: { ...newPatient(59411), nome: 'Paulo Presencial Grade' }, aceita_particular: true }, { 'idempotency-key': 'grade-tele-2' });
+  check('no bloco presencial a consulta continua presencial', mp.status === 201 && !mp.body?.teleconsulta
+    && (await q1(`SELECT count(*)::int AS n FROM telehealth_sessions t JOIN appointments a ON a.id = t.appointment_id WHERE a.protocol = $1`, [mp.body?.protocolo]))[0].n === 0, mp.body?.erro);
+  const ed = await call('admin', 'PATCH', `/api/v1/schedule-grid/${cg.body?.blocos?.[1]?.id}`, { teleconsulta: true });
+  check('editar: o turno da tarde vira teleconsulta', ed.status === 200 && ed.body?.bloco?.teleconsulta === true, ed.body);
+
+  // ocupação por médico (ADR-614)
+  const oc = await call('recepcao', 'GET', `/api/v1/schedule-grid/occupancy?profissional_id=${P1}&semanas=1`);
+  const o1 = oc.body?.profissionais?.[0];
+  check('ocupação: vagas da grade x marcados no dia, por semana, com a situação', oc.status === 200 && o1?.id === P1 && o1.vagas === 4 && o1.marcados === 1 && o1.livres === 3
+    && o1.pct === 25 && o1.situacao === 'ociosa' && o1.dias?.[0]?.dia === ter && o1.primeira_vaga === ter && o1.semanas?.length === 1, o1);
+  const bl = await call('admin', 'POST', '/api/v1/blocks', { escopo: 'profissional', recurso_id: P1, data_inicio: ter, data_fim: ter, motivo: 'Congresso médico' });
+  const oc2 = await call('recepcao', 'GET', `/api/v1/schedule-grid/occupancy?profissional_id=${P1}&semanas=1`);
+  check('bloqueio de agenda do médico no dia inteiro tira as vagas do dia', bl.status === 201 && oc2.body?.profissionais?.length === 0, [bl.status, bl.body?.erro, oc2.body?.profissionais]);
+  const todos = await call('recepcao', 'GET', '/api/v1/schedule-grid/occupancy');
+  check('ocupação de todos os médicos (4 semanas) e o resumo', todos.status === 200 && todos.body?.semanas === 4 && todos.body.profissionais?.length >= 3
+    && typeof todos.body.resumo?.lotadas === 'number' && (await call('recepcao', 'GET', '/api/v1/schedule-grid/occupancy?semanas=9')).status === 400);
+
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE created_at > now() - interval '1 hour' AND entity IN ('schedule_grid','schedule_template','telehealth_session')`)).map((x: any) => x.action);
+  check('auditoria: dia extra, abertura, alteração e a teleconsulta criada', ['dia_extra_grade', 'abertura_grade', 'alteracao_grade', 'inclusao'].every((x) => aud.includes(x)), aud);
+  const outro = await call('recVida', 'GET', `/api/v1/schedule-grid/occupancy?profissional_id=${P1}`);
+  check('outro hospital não vê a ocupação deste', outro.status === 200 && outro.body?.profissionais?.length === 0);
 }

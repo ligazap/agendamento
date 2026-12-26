@@ -56,7 +56,7 @@ export interface SlotRow {
   room_id: string; room_name: string; room_floor: string | null;
   equipment_id: string | null; equipment_name: string | null;
   chair_id: string | null; chair_code: string | null; bed_id: string | null;
-  start_at: Date; end_at: Date;
+  start_at: Date; end_at: Date; telehealth?: boolean;
 }
 
 /** Gera os slots livres no fuso do tenant direto no Postgres (generate_series + slot_conflicts). */
@@ -82,7 +82,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
           AND ($15::text IS NULL OR t.equipment_id IS NULL OR e.modality = $15)
      ),
      cand AS (
-       SELECT tpl.id AS template_id, tpl.professional_id, tpl.room_id, tpl.equipment_id,
+       SELECT tpl.id AS template_id, tpl.professional_id, tpl.room_id, tpl.equipment_id, tpl.telehealth,
               s AS start_at, s + make_interval(mins => $9) AS end_at
          FROM tpl
          JOIN generate_series($6::date, $7::date, interval '1 day') d(day)
@@ -116,7 +116,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
          FROM free f WHERE $13::bed_kind IS NULL OR f.bed_id IS NOT NULL
      )
      SELECT r.template_id, r.professional_id, pr.name AS professional_name, r.room_id, rm.name AS room_name, rm.floor AS room_floor,
-            r.equipment_id, eq.name AS equipment_name, r.chair_id, r.chair_code, r.bed_id, r.start_at, r.end_at
+            r.equipment_id, eq.name AS equipment_name, r.chair_id, r.chair_code, r.bed_id, r.start_at, r.end_at, r.telehealth
        FROM ranked r
        JOIN rooms rm ON rm.id = r.room_id
        LEFT JOIN professionals pr ON pr.id = r.professional_id
@@ -274,6 +274,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
         dia_semana: weekdayLocal(s.start_at, ctx.timezone),
         profissional: s.professional_id ? { id: s.professional_id, nome: s.professional_name } : null,
         local: { sala: s.room_name, andar: s.room_floor, equipamento: s.equipment_name, poltrona: s.chair_code },
+        modalidade: s.telehealth ? 'teleconsulta' : 'presencial',   // ADR-613
         leito_pos_operatorio_reservavel: p.postop_bed_kind ? !!s.bed_id : undefined,
         preferido: pref ? preferencias.atende(pref, s, ctx.timezone) : undefined,
         vaga_protegida: ctx.isBot ? undefined : protDe(s) ?? undefined,
