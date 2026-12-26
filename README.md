@@ -624,6 +624,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Bloqueio recorrente (ADR-627):** `POST /blocks/recurring` repete o bloqueio nos dias da semana escolhidos (ex.: toda terça de manhã) no período; os afetados vão direto para a Remarcação em lote.
 - **Cota de retorno (ADR-628):** reserva vagas do profissional para retorno, ao lado da 1ª consulta (categoria `retorno` nas cotas, ADR-146); a busca aceita `subtipo` para casar a vaga com a intenção.
 - **Feriados locais do hospital (ADR-629):** cadastro de feriados estaduais, municipais e próprios (data única ou todo ano), que aparecem na aba Feriados e bloqueiam o hospital num clique.
+- **Agenda: trocar data e próximos horários (ADR-630):** trocar a data no calendário mostra os médicos do dia (não reabre a agenda do médico aberto antes); "Próximos horários livres" traz uma vaga por dia e médico.
+- **Consultório Médico como área do médico (ADR-631):** o cartão abre o Prontuário Eletrônico (não mais a Agenda), com os documentos médicos ao lado.
+- **PEP otimizado (ADR-632):** resumo clínico no topo (alergias, problemas ativos, em tratamento, última evolução), atalhos para emitir documentos e modelos de evolução SOAP.
+- **Comprovante de agendamento melhorado (ADR-633):** QR da verificação, "Local e como chegar" e "Preparo e orientações" na folha impressa.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.

@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zt', data: 'dezembro de 2026', titulo: 'Agenda, Consultório Médico, PEP e comprovante', itens: [
+    'Na agenda, trocar a data mostra os médicos daquele dia (não abre mais a agenda do médico aberto antes).',
+    '"Próximos horários livres" agora traz uma vaga por dia e por médico.',
+    'Consultório Médico abre o Prontuário Eletrônico, com os documentos do médico ao lado.',
+    'PEP com resumo clínico no topo, atalhos para emitir documentos e modelos de evolução (digite menos).',
+    'Comprovante de agendamento com QR de verificação, "Local e como chegar" e o preparo do exame.',
+  ] },
   { versao: '2026-12-zs', data: 'dezembro de 2026', titulo: 'Bloqueios, cotas e feriados da agenda', itens: [
     'Bloqueio recorrente: repita o bloqueio nos dias da semana (ex.: toda terça de manhã) num período, de uma vez.',
     'Ao bloquear, dá para mandar os agendamentos afetados direto para a Remarcação em lote.',

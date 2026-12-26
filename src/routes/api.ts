@@ -4836,7 +4836,8 @@ api.get('/appointments/:id/receipt/print', allow(...STAFF), h(async (req, res) =
   const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
   res.type('html').setHeader('Content-Disposition', `inline; filename="${r.codigo}.html"`);
   const kit = await tx(req, (db) => rf.kitHtml(db, id));
-  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url, '', kit));
+  const extras = await tx(req, (db) => cmp.extrasImpressos(db, req.ctx, id, r.url));
+  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url, '', kit, extras));
 }));
 
 // ---------------------------------------------------------------- check-out da consulta (ADR-184)
