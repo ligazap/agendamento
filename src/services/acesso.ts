@@ -46,6 +46,7 @@ export async function indicadores(db: Db, ctx: Ctx, q: z.infer<typeof acessoSche
     `SELECT t.professional_id, date_trunc('week', d.dia)::date::text AS semana, sum(extract(epoch FROM t.end_time - t.start_time) / 60)::int AS minutos
        FROM schedule_templates t JOIN generate_series($1::date, $2::date, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
       WHERE t.active AND t.appointment_type = 'consulta' AND t.professional_id = ANY($4) AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until)
+        AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)
         AND $3::text IS NOT NULL
       GROUP BY 1, 2`, args);
   const { rows: uso } = await db.query(

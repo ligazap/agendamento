@@ -58,6 +58,7 @@ export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSch
          FROM schedule_templates t
          JOIN generate_series($1::date, $2::date, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
         WHERE t.active AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until)
+          AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)
         GROUP BY 1),
      uso AS (
        SELECT a.type AS tipo, count(*)::int AS agendamentos,

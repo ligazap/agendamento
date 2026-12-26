@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zn', data: 'dezembro de 2026', titulo: 'Grade quinzenal, de equipamento e histórico', itens: [
+    'Grade quinzenal: o bloco vale a cada 2, 3 ou 4 semanas, com as próximas datas na prévia.',
+    'Quem ficou fora da grade vai, num clique, para a Remarcação em lote.',
+    'Histórico da grade: quem abriu, alterou, encerrou ou copiou, e o que mudou.',
+    'Grade de equipamento: o admin abre os horários dos exames sem médico (tomógrafo, ultrassom) no mesmo assistente.',
+  ] },
   { versao: '2026-12-zm', data: 'dezembro de 2026', titulo: 'Grade: pausa, dia extra, teleconsulta e ocupação', itens: [
     'Abra a grade com pausa (manhã e tarde) de uma vez só.',
     'Dia extra: um dia avulso para um médico, sem mexer na grade da semana.',
