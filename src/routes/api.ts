@@ -410,6 +410,8 @@ import * as fav from '../services/filaAvisos.js';
 import * as fg from '../services/filaGuiche.js';
 import * as rmt from '../services/remarcacaoTela.js';
 import * as fa from '../services/filaAssistida.js';
+import * as grade from '../services/agendaGrade.js';
+import * as fch from '../services/fechamentoAgenda.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -1371,6 +1373,54 @@ api.post('/blocks', allow('recepcao'), h(async (req, res) => {
   res.status(201).json(await tx(req, (db) => criarBloqueio(db, req.ctx, b)));
 }));
 
+// abertura da grade do profissional (ADR-605) e secretária por médico (ADR-606)
+api.get('/schedule-grid', allow(...STAFF), h(async (req, res) => {
+  const q = grade.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => grade.listar(db, req.ctx, q)));
+}));
+api.post('/schedule-grid/preview', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = grade.gradeSchema.parse(req.body);
+  res.json(await tx(req, (db) => grade.previa(db, req.ctx, b)));
+}));
+api.post('/schedule-grid/copy', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = grade.copiarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => grade.copiar(db, req.ctx, b)));
+}));
+api.post('/schedule-grid', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = grade.gradeSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => grade.criar(db, req.ctx, b)));
+}));
+api.patch('/schedule-grid/:id', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = grade.editarSchema.parse(req.body);
+  res.json(await tx(req, (db) => grade.editar(db, req.ctx, id, b)));
+}));
+api.post('/schedule-grid/:id/end', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = grade.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => grade.encerrar(db, req.ctx, id, b)));
+}));
+api.get('/agenda-delegates', allow('recepcao', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => grade.delegados(db, req.ctx)));
+}));
+api.post('/agenda-delegates', allow('admin'), h(async (req, res) => {
+  const b = grade.delegarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => grade.delegar(db, req.ctx, b)));
+}));
+api.post('/agenda-delegates/:id/end', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => grade.encerrarDelegacao(db, req.ctx, id)));
+}));
+// fechamento da agenda do dia (ADR-609)
+api.get('/agenda-close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = fch.fechamentoQuerySchema.parse(req.query);
+  res.json(await tx(req, (db) => fch.fechamento(db, req.ctx, q)));
+}));
+api.post('/agenda-close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = fch.fecharSchema.parse(req.body);
+  res.json(await tx(req, (db) => fch.fechar(db, req.ctx, b)));
+}));
+
 api.post('/blocks/remove', allow('recepcao'), h(async (req, res) => {
   const b = removerSchema.parse(req.body);
   res.json(await tx(req, (db) => removerBloqueios(db, req.ctx, b)));
@@ -2330,7 +2380,8 @@ api.post('/pre-visits/:id/review', allow('recepcao', 'farmacia'), h(async (req, 
 const FRENTE = ['recepcao', 'farmacia'] as const;
 api.get('/queue', allow(...STAFF), h(async (req, res) => {
   const q = ch.filaSchema.parse(req.query);
-  res.json(await tx(req, (db) => ch.fila(db, req.ctx, q)));
+  // pronto para chamar (ADR-610): o que trava o atendimento de cada senha que ainda vai ser chamada
+  res.json(await tx(req, async (db) => { const f = await ch.fila(db, req.ctx, q); return { ...f, senhas: await fch.comPendencias(db, req.ctx, f.senhas) }; }));
 }));
 api.post('/queue/tickets', allow('recepcao'), h(async (req, res) => {
   const b = ch.chegadaSchema.parse(req.body);
@@ -2338,12 +2389,12 @@ api.post('/queue/tickets', allow('recepcao'), h(async (req, res) => {
 }));
 api.post('/queue/next', allow(...FRENTE), h(async (req, res) => {
   const b = ch.proximoSchema.parse(req.body);
-  res.json(await tx(req, (db) => ch.proximo(db, req.ctx, b)));
+  res.json(await tx(req, async (db) => { const r: any = await ch.proximo(db, req.ctx, b); return r?.agendamento ? (await fch.comPendencias(db, req.ctx, [r]))[0] : r; }));
 }));
 api.post('/queue/tickets/:id/call', allow(...FRENTE), h(async (req, res) => {
   const id = uuidParam(req);
   const b = ch.chamarSchema.parse(req.body ?? {});
-  res.json(await tx(req, (db) => ch.chamar(db, req.ctx, id, b)));
+  res.json(await tx(req, async (db) => { const r: any = await ch.chamar(db, req.ctx, id, b); return r?.agendamento ? (await fch.comPendencias(db, req.ctx, [r]))[0] : r; }));
 }));
 api.post('/queue/tickets/:id/start', allow(...FRENTE), h(async (req, res) => {
   const id = uuidParam(req);

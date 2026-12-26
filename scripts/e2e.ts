@@ -7213,7 +7213,7 @@ async function main() {
       const ck = `lsportal=${(lr.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? ''}`;
       const home = await (await fetch(`${BASE}/portal/`, { headers: { cookie: ck } })).text();
       check('portal: "Sentimos sua falta" com o link de remarcar o exame; a radioterapia (fora do portal) pede para falar com a recepção; a remarcada não aparece',
-            home.includes('Sentimos sua falta') && home.includes(`/portal/marcar?proc=${US}`) && home.includes('Radioterapia IMRT') && home.includes('Para remarcar, fale com a recepção')
+            home.includes('Sentimos sua falta') && home.includes('/portal/reagendar/') && home.includes('Escolher um novo horário') && home.includes('Radioterapia IMRT') && home.includes('Para remarcar, fale com a recepção')
             && !home.includes('Primeira consulta - Oncologia Clínica</b> ·'), home.slice(home.indexOf('Sentimos'), home.indexOf('Sentimos') + 600));
       void fU2;
       const bfAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'no_show'`)).map((e: any) => e.action);
@@ -8334,6 +8334,7 @@ async function main() {
     await secaoFilaGuicheCaixa(q1);
     await secaoRemarcacaoTela(q1);
     await secaoFilaAssistida(q1);
+    await secaoGradeFechamento(q1);
   }
 
 
@@ -20205,4 +20206,185 @@ async function secaoFilaAssistida(q1: (sql: string, params?: unknown[]) => Promi
   check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 2 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
   const outro = await call('recVida', 'GET', `/api/v1/counter-services?de=${hojeSp}&ate=${hojeSp}`);
   check('outro hospital não vê o balcão deste', outro.status === 200 && !outro.body?.lista?.some((x: any) => x.id === b1.body?.id));
+}
+
+async function secaoGradeFechamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Abertura de grade, secretária por médico, remarcar e reagendar pelo portal, fechamento do dia e pronto para chamar (ADR-605 a 610)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const ONCP = '70000000-0000-4000-8000-000000000001', ANA = '30000000-0000-4000-8000-000000000001', ONCO = '20000000-0000-4000-8000-000000000001';
+  const hojeSp = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+  let seg = addD(hojeSp, 1); while (dow(seg) !== 1) seg = addD(seg, 1);
+  const raw = async (method: string, path: string, token: string, body?: unknown) => {
+    const r = await fetch(BASE + path, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` } });
+    return { status: r.status, body: (await r.json().catch(() => null)) as any };
+  };
+  const prof = async (nome: string) => (await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, $2, 'medico', $3) RETURNING id`, [T, nome, ONCO]))[0].id as string;
+  const P1 = await prof('Dra. Grade Leva Nove'), P2 = await prof('Dr. Sala Leva Nove'), P3 = await prof('Dra. Copia Leva Nove');
+  const [sG] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Grade 9A', 'consultorio') RETURNING id`, [T]);
+  const [sC] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Grade 9C', 'consultorio') RETURNING id`, [T]);
+  const base = { profissional_id: P1, sala_id: sG.id, dias: [1, 3], inicio: '08:00', fim: '10:00', intervalo_minutos: 30, procedimento_ids: [ONCP] };
+
+  // abertura de grade (ADR-605)
+  const pv = await call('admin', 'POST', '/api/v1/schedule-grid/preview', base);
+  check('prévia: 4 horários por dia, 8 por semana, sem sobreposição', pv.status === 200 && pv.body?.dias?.length === 2 && pv.body.dias[0].horarios.join() === '08:00,08:30,09:00,09:30'
+    && pv.body.por_semana === 8 && pv.body.pode_salvar === true, pv.body);
+  check('validação: fim antes do início e intervalo maior que o período → 400; vigência no passado → 422',
+    (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, fim: '07:00' })).status === 400
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, intervalo_minutos: 150 })).status === 400
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, vigencia_de: addD(hojeSp, -3) })).body?.erro?.codigo === 'VIGENCIA_PASSADA');
+  check('recepção sem vínculo com o médico não abre a grade (403 SEM_DELEGACAO)', (await call('recepcao', 'POST', '/api/v1/schedule-grid', base)).body?.erro?.codigo === 'SEM_DELEGACAO');
+  const cg = await call('admin', 'POST', '/api/v1/schedule-grid', base);
+  const blocos = cg.body?.blocos ?? [];
+  check('grade aberta: um bloco por dia, no mesmo grupo', cg.status === 201 && blocos.length === 2 && blocos.every((b: any) => b.grupo === cg.body.grupo && b.horarios_por_dia === 4
+    && b.procedimentos?.[0]?.id === ONCP && b.situacao === 'vigente'), cg.body);
+  const av = await call('recepcao', 'GET', `/api/v1/availability?tipo=consulta&procedimento_id=${ONCP}&profissional_id=${P1}&data_inicio=${seg}&data_fim=${seg}`);
+  const avH = (av.body?.resultados?.[0]?.slots ?? []).map((x: any) => new Date(x.inicio).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }));
+  // o último horário depende da duração do procedimento (com o intervalo de limpeza)
+  check('os horários da grade nova aparecem na busca', av.status === 200 && avH.slice(0, 3).join() === '08:00,08:30,09:00', [av.status, avH]);
+  const sp = await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, dias: [3], inicio: '09:00', fim: '11:00' });
+  check('mesmo médico no mesmo horário: a prévia aponta e salvar → 409 GRADE_SOBREPOSTA', sp.body?.conflitos?.[0]?.motivo === 'profissional' && sp.body.pode_salvar === false
+    && (await call('admin', 'POST', '/api/v1/schedule-grid', { ...base, dias: [3], inicio: '09:00', fim: '11:00' })).body?.erro?.codigo === 'GRADE_SOBREPOSTA', sp.body?.conflitos);
+  const ss = await call('admin', 'POST', '/api/v1/schedule-grid/preview', { ...base, profissional_id: P2, dias: [1], inicio: '09:00', fim: '12:00' });
+  check('outro médico na mesma sala e horário: sobreposição de sala', ss.body?.conflitos?.[0]?.motivo === 'sala' && /Consultório Grade 9A/.test(ss.body.conflitos[0].mensagem), ss.body?.conflitos);
+
+  // secretária por médico (ADR-606)
+  const nu = await call('admin', 'POST', '/api/v1/users', { nome: 'Sônia Secretária', email: 'sonia.grade@hospital.test', papel: 'recepcao' });
+  // IP próprio: o e2e já passou do limite de logins por IP (o app confia no proxy)
+  const lg = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.60.5.9' }, body: JSON.stringify({ email: 'sonia.grade@hospital.test', senha: nu.body?.senha_provisoria }) }).then((r) => r.json()) as any;
+  await raw('POST', '/api/v1/auth/password', lg.token, { senha_atual: nu.body?.senha_provisoria, nova_senha: 'SoniaGrade2026' });
+  const fu = await call('admin', 'POST', '/api/v1/users', { nome: 'Fábio Farmácia', email: 'fabio.grade@hospital.test', papel: 'farmacia' });
+  check('delegar: recepção → 403; usuário que não é da recepção → 422', (await call('recepcao', 'POST', '/api/v1/agenda-delegates', { usuario_id: nu.body?.usuario?.id, profissional_id: P1 })).status === 403
+    && (await call('admin', 'POST', '/api/v1/agenda-delegates', { usuario_id: fu.body?.usuario?.id, profissional_id: P1 })).body?.erro?.codigo === 'USUARIO_INVALIDO');
+  const dl = await call('admin', 'POST', '/api/v1/agenda-delegates', { usuario_id: nu.body?.usuario?.id, profissional_id: P1 });
+  check('secretária vinculada ao médico; de novo → 409', dl.status === 201 && dl.body?.profissional?.nome === 'Dra. Grade Leva Nove' && dl.body.usuario.nome === 'Sônia Secretária'
+    && (await call('admin', 'POST', '/api/v1/agenda-delegates', { usuario_id: nu.body?.usuario?.id, profissional_id: P1 })).body?.erro?.codigo === 'JA_DELEGADO', dl.body);
+  const minha = await raw('GET', '/api/v1/agenda-delegates', lg.token);
+  check('a secretária vê só as próprias delegações', minha.status === 200 && minha.body?.delegacoes?.length === 1 && minha.body.delegacoes[0].profissional.id === P1, minha.body);
+  const [agSeg] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+    SELECT $1, next_protocol(), 'consulta', 'retorno', 'agendado', (SELECT id FROM patients WHERE tenant_id = $1 ORDER BY created_at LIMIT 1), $2, $3, $4,
+           ($5::date + time '09:30') AT TIME ZONE 'America/Sao_Paulo', ($5::date + time '10:00') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e' RETURNING id, protocol`,
+    [T, ONCP, P1, sG.id, seg]);
+  const bSeg = blocos.find((b: any) => b.dia === 1);
+  const ed = await raw('PATCH', `/api/v1/schedule-grid/${bSeg?.id}`, lg.token, { fim: '09:00' });
+  check('a secretária edita a grade do médico; a resposta lista quem ficou fora (o agendamento não muda)', ed.status === 200 && ed.body?.bloco?.fim === '09:00'
+    && ed.body.fora_da_grade?.some((a: any) => a.id === agSeg.id) && (await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [agSeg.id]))[0].s === 'agendado', ed.body);
+  check('…mas não a de outro médico (403)', (await raw('POST', '/api/v1/schedule-grid', lg.token, { ...base, profissional_id: P2, sala_id: sC.id })).body?.erro?.codigo === 'SEM_DELEGACAO');
+  check('encerrar: último dia antes de ontem → 422', (await raw('POST', `/api/v1/schedule-grid/${bSeg?.id}/end`, lg.token, { ate: addD(hojeSp, -3) })).body?.erro?.codigo === 'VIGENCIA_PASSADA');
+  const en = await raw('POST', `/api/v1/schedule-grid/${bSeg?.id}/end`, lg.token, { ate: hojeSp, grupo: true });
+  const lst = await call('recepcao', 'GET', `/api/v1/schedule-grid?profissional_id=${P1}`);
+  check('encerrar a grade inteira (o grupo): os dois blocos terminam hoje', en.status === 200 && en.body?.encerrados === 2
+    && lst.body?.blocos?.length === 2 && lst.body.blocos.every((b: any) => b.vigencia.ate === hojeSp) && lst.body.editaveis?.length === 0, [en.body, lst.body?.blocos?.map((b: any) => b.vigencia)]);
+  const nd = await call('admin', 'POST', `/api/v1/agenda-delegates/${dl.body?.id}/end`, {});
+  check('fim da delegação: a secretária perde o acesso; de novo → 409', nd.status === 200
+    && (await raw('PATCH', `/api/v1/schedule-grid/${blocos[1]?.id}`, lg.token, { permite_bot: false })).body?.erro?.codigo === 'SEM_DELEGACAO'
+    && (await call('admin', 'POST', `/api/v1/agenda-delegates/${dl.body?.id}/end`, {})).status === 409);
+  const cp = await call('admin', 'POST', '/api/v1/schedule-grid/copy', { de_profissional_id: ANA, para_profissional_id: P3, sala_id: sC.id, vigencia_de: addD(hojeSp, 7) });
+  check('copiar a grade de outro médico (outra sala, a partir de uma data)', cp.status === 201 && cp.body?.blocos?.length >= 5
+    && cp.body.blocos.every((b: any) => b.profissional.id === P3 && b.sala.id === sC.id && b.vigencia.de === addD(hojeSp, 7) && b.situacao === 'futura'), cp.body?.blocos?.length);
+  check('copiar de novo → 409; de quem não tem grade → 422', (await call('admin', 'POST', '/api/v1/schedule-grid/copy', { de_profissional_id: ANA, para_profissional_id: P3, sala_id: sC.id, vigencia_de: addD(hojeSp, 7) })).body?.erro?.codigo === 'GRADE_SOBREPOSTA'
+    && (await call('admin', 'POST', '/api/v1/schedule-grid/copy', { de_profissional_id: P2, para_profissional_id: P3 })).body?.erro?.codigo === 'SEM_GRADE');
+
+  // pronto para chamar (ADR-610)
+  const pac = async (i: number, nome: string) => (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+  const agHj = async (pid: string, min: number) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+     SELECT $1, next_protocol(), 'consulta', 'retorno', 'agendado', $2, $3, $4, x.ini, x.ini + interval '10 minutes', 'recepcao', 'e2e'
+       FROM (SELECT LEAST(now() + make_interval(mins => $5), ((now() AT TIME ZONE 'America/Sao_Paulo')::date + time '23:45') AT TIME ZONE 'America/Sao_Paulo') AS ini) x
+     RETURNING id, protocol`, [T, pid, ONCP, sG.id, min]))[0] as { id: string; protocol: string };
+  const pp = await pac(59301, 'Paula Guia Pendente');
+  const apP = await agHj(pp.id, 40);
+  await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'pendente_autorizacao', 0)`, [T, apP.id, pp.id]);
+  const pq = await pac(59302, 'Quintino Sem Pendencia');
+  const apQ = await agHj(pq.id, 45);
+  const tP = (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo: apP.protocol })).body;
+  const tQ = (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo: apQ.protocol })).body;
+  const fl = await call('recepcao', 'GET', `/api/v1/queue?sala_id=${sG.id}`);
+  const sP = fl.body?.senhas?.find((x: any) => x.id === tP?.id), sQ = fl.body?.senhas?.find((x: any) => x.id === tQ?.id);
+  check('na fila, a senha mostra o que trava o atendimento (guia aguardando); a outra, sem guia pendente', sP?.pendencias?.some((p: any) => p.codigo === 'guia_pendente')
+    && Array.isArray(sQ?.pendencias) && !sQ.pendencias.some((p: any) => p.codigo === 'guia_pendente'), [sP?.pendencias, sQ?.pendencias]);
+  const chP = await call('recepcao', 'POST', `/api/v1/queue/tickets/${tP?.id}/call`, {});
+  check('a chamada não é bloqueada e traz as pendências', chP.status === 200 && chP.body?.situacao === 'chamado' && chP.body.pendencias?.some((p: any) => p.codigo === 'guia_pendente'), chP.body?.pendencias);
+
+  // fechamento da agenda do dia (ADR-609): um dia passado só deste teste
+  const dF = addD(hojeSp, -400);
+  const agF = async (pid: string, st: string, h: string) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, ($6::date + $7::time) AT TIME ZONE 'America/Sao_Paulo', ($6::date + $7::time + interval '20 minutes') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e')
+     RETURNING id, protocol`, [T, st, pid, ONCP, sG.id, dF, h]))[0] as { id: string };
+  const f1 = await agF(pp.id, 'agendado', '09:00'), f2 = await agF(pq.id, 'confirmado', '10:00');
+  check('fechamento: dia futuro → 422; farmácia → 403', (await call('recepcao', 'GET', `/api/v1/agenda-close?dia=${addD(hojeSp, 1)}`)).body?.erro?.codigo === 'DIA_FUTURO'
+    && (await call('farmacia', 'GET', `/api/v1/agenda-close?dia=${dF}`)).status === 403);
+  const fv = await call('recepcao', 'GET', `/api/v1/agenda-close?dia=${dF}`);
+  check('a revisão lista quem não chegou', fv.status === 200 && fv.body?.fechamento === null && fv.body.sem_chegada?.length === 2
+    && fv.body.sem_chegada.some((a: any) => a.id === f1.id), fv.body);
+  const fc = await call('recepcao', 'POST', '/api/v1/agenda-close', { dia: dF, manter_ids: [f2.id], obs: 'Paciente avisou por telefone' });
+  const [s1] = await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [f1.id]);
+  const [s2] = await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [f2.id]);
+  check('fechar: marca as faltas de uma vez e mantém o escolhido; a mensagem de falta oferece remarcar', fc.status === 200 && fc.body?.faltas === 1 && fc.body.mantidos === 1
+    && s1.s === 'faltou' && s2.s === 'confirmado'
+    && (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = 'appointment.no_show' AND payload->>'id' = $1 AND payload->>'mensagem_whatsapp' LIKE '%remarcar%'`, [f1.id]))[0].n === 1, fc.body);
+  const fv2 = await call('recepcao', 'GET', `/api/v1/agenda-close?dia=${dF}`);
+  check('dia fechado: aparece quem fechou; fechar de novo → 409', fv2.body?.fechamento?.faltas === 1 && /\(recepcao\)/.test(fv2.body.fechamento.por)
+    && (await call('recepcao', 'POST', '/api/v1/agenda-close', { dia: dF })).body?.erro?.codigo === 'DIA_FECHADO', fv2.body?.fechamento);
+
+  // remarcar (ADR-607) e reagendar a falta (ADR-608) pelo portal
+  const [rp] = await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, 'Rita Remarca Portal', '+5511988887601', 'RMP-E2E-A', '1975-04-09') RETURNING id`, [T]);
+  const lk = (await call('recepcao', 'POST', '/api/v1/portal/links', { prontuario: 'RMP-E2E-A', enviar_link: false })).body.link as string;
+  const ok = await fetch(`${BASE}/portal/l/${lk.split('/portal/l/')[1]}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1975-04-09', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  const ses = (ok.headers.get('set-cookie') ?? '').match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? '';
+  const csrf = createHash('sha256').update(`${ses}:csrf`).digest('hex').slice(0, 32);
+  const pGet = async (path: string) => { const r = await fetch(`${BASE}/portal/${path}`, { headers: { cookie: `lsportal=${ses}` } }); return { status: r.status, html: await r.text() }; };
+  const pPost = async (path: string, campos: Record<string, string>) => (await fetch(`${BASE}/portal/${path}`, { method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: `lsportal=${ses}` }, body: new URLSearchParams({ csrf, ...campos }).toString() })).headers.get('location') ?? '';
+  const slots = (html: string) => [...html.matchAll(/name="slot" value="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+  const agP = async (st: string, quando: string, proc = ONCP) => {
+    const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+      SELECT $1, next_protocol(), 'consulta', 'retorno', $2, $3, $4, $5, t.room_id, ${quando}, ${quando} + interval '20 minutes', 'recepcao', 'e2e'
+        FROM schedule_templates t WHERE t.professional_id = $5 AND t.active LIMIT 1 RETURNING id, protocol`, [T, st, rp.id, proc, ANA]);
+    await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', 100)`, [T, a.id, rp.id]);
+    return a as { id: string; protocol: string };
+  };
+  const fut = await agP('agendado', `((current_date + 30) + time '07:00') AT TIME ZONE 'America/Sao_Paulo'`);
+  const home = await pGet('');
+  check('portal: o agendamento futuro tem o botão Remarcar', home.status === 200 && home.html.includes(`/portal/remarcar/${fut.id}`), home.html.slice(0, 200));
+  const rg = await pGet(`remarcar/${fut.id}?de=${addD(hojeSp, 21)}`);
+  const rs = slots(rg.html);
+  check('remarcar: mostra o horário atual e os horários livres do mesmo atendimento', rg.status === 200 && rg.html.includes('Seu horário atual') && rs.length >= 1 && !rg.html.includes('<script'), rg.html.slice(0, 300));
+  check('agendamento de outro paciente → 404', (await pGet(`remarcar/${agSeg.id}`)).status === 404);
+  const rr = await pPost(`remarcar/${fut.id}`, { slot: rs[0] });
+  const [nv] = await q1(`SELECT id, status::text AS s, created_by FROM appointments WHERE rescheduled_from = $1`, [fut.id]);
+  const [old] = await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [fut.id]);
+  check('remarcado pelo portal: o anterior vira "reagendado" e o novo fica ligado a ele', rr === '/portal/?m=remarcado' && old.s === 'reagendado' && nv?.s === 'agendado', { rr, old, nv });
+  check('remarcar de novo o anterior → volta com NAO_REMARCAVEL', (await pPost(`remarcar/${fut.id}`, { slot: rs[1] ?? rs[0] })) === `/portal/remarcar/${fut.id}?m=NAO_REMARCAVEL`
+    && (await pGet(`remarcar/${fut.id}`)).html.includes('não pode mais ser remarcado'));
+  // outro procedimento: a remarcação acima conta como retorno para o mesmo procedimento na busca ativa
+  const ONCRT = '70000000-0000-4000-8000-000000000002';
+  const fal = await agP('faltou', `now() - interval '3 days'`, ONCRT);
+  const antiga = await agP('faltou', `now() - interval '90 days'`, ONCRT);
+  const home2 = await pGet('');
+  check('portal: a falta recente oferece escolher um novo horário', home2.html.includes(`/portal/reagendar/${fal.id}`), home2.html.match(/Sentimos sua falta[\s\S]{0,300}/)?.[0]);
+  const rgF = await pGet(`reagendar/${fal.id}?de=${addD(hojeSp, 21)}`);
+  const fs = slots(rgF.html);
+  const rf = await pPost(`reagendar/${fal.id}`, { slot: fs[0] });
+  const [nf] = await q1(`SELECT id, status::text AS s FROM appointments WHERE rescheduled_from = $1`, [fal.id]);
+  check('reagendar a falta pelo portal: novo horário ligado à falta (a falta continua falta)', rgF.status === 200 && rf === '/portal/?m=reagendado' && nf?.s === 'agendado'
+    && (await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [fal.id]))[0].s === 'faltou', { rf, nf });
+  check('falta já reagendada, falta antiga e agendamento que não é falta → recusados', (await pPost(`reagendar/${fal.id}`, { slot: fs[1] ?? fs[0] })).endsWith('m=JA_REAGENDADO')
+    && (await pPost(`reagendar/${antiga.id}`, { slot: fs[1] ?? fs[0] })).endsWith('m=FALTA_ANTIGA') && (await pPost(`reagendar/${nv.id}`, { slot: fs[1] ?? fs[0] })).endsWith('m=NAO_E_FALTA'));
+
+  // auditoria e RLS
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE created_at > now() - interval '1 hour'
+    AND entity IN ('schedule_grid','schedule_template','agenda_delegate','agenda_closure')`)).map((x: any) => x.action);
+  const falta = ['abertura_grade', 'alteracao_grade', 'fim_grade', 'copia_grade', 'delegacao_agenda', 'fim_delegacao_agenda', 'fechamento_agenda'].filter((x) => !aud.includes(x));
+  check('auditoria de cada ação', falta.length === 0, falta);
+  const rls = await q1(`SELECT c.relname, c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+      has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del
+    FROM pg_class c WHERE c.relname IN ('agenda_delegates','agenda_closures') AND c.relkind = 'r'`);
+  check('tabelas novas: RLS com tenant_isolation e sem DELETE para o app', rls.length === 2 && rls.every((r: any) => r.rls && r.pol && !r.del), rls);
+  const outro = await call('recVida', 'GET', `/api/v1/agenda-close?dia=${dF}`);
+  const outroG = await call('recVida', 'GET', `/api/v1/schedule-grid?profissional_id=${P1}`);
+  check('outro hospital não vê o fechamento nem a grade deste', outro.status === 200 && outro.body?.fechamento === null && outro.body.sem_chegada.length === 0
+    && outroG.status === 200 && outroG.body?.blocos?.length === 0);
 }

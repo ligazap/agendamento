@@ -223,6 +223,8 @@
           <button data-tab="desistenciasfila">Desistências da fila</button>
           <button data-tab="esperaprioritarios">Espera dos prioritários</button>
           <button data-tab="balcao">Atendimentos de balcão</button>
+          <button data-tab="gradeagenda">Grade dos médicos</button>
+          <button data-tab="fechamentodia">Fechamento do dia</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
           <button data-tab="preparoconf">Preparo confirmado</button>
           <button data-tab="precaucaosala">Precaução na agenda</button>
@@ -3862,6 +3864,28 @@
         <div class="toolbar"><label>De <input type="date" id="abcDe"></label><label>Até <input type="date" id="abcAte"></label><button type="button" id="abcAtualizar">Atualizar</button></div>
         <div id="abcResumo"></div>
         <div id="abcLista"></div>
+      </section>
+      <!-- GRADE DOS MÉDICOS (ADR-605 e 606) -->
+      <section id="tab-gradeagenda" class="tab" hidden>
+        <p class="muted small">Os dias e horários em que cada médico atende: é deles que saem os horários livres da recepção, do WhatsApp e do portal. Abra a grade com a prévia dos horários, copie de outro médico, ajuste ou encerre um dia. Os agendamentos já marcados não mudam: quem ficar fora da nova grade aparece para a remarcação em lote. O admin altera todas as grades; a secretária, só a dos médicos a que está vinculada.</p>
+        <div class="toolbar"><label>Médico <select id="gdaProf"></select></label><label class="small"><input type="checkbox" id="gdaEnc"> Mostrar encerradas</label>
+          <button type="button" class="primary" id="gdaNova">Abrir grade</button><button type="button" id="gdaCopiar">Copiar de outro médico</button><button type="button" id="gdaAtualizar">Atualizar</button></div>
+        <div id="gdaInfo"></div>
+        <div id="gdaFora"></div>
+        <div id="gdaLista"></div>
+        <div data-admin>
+          <h3>Secretárias dos médicos</h3>
+          <p class="muted small">Vincule um usuário da recepção aos médicos cuja grade ele cuida. A recepção continua marcando em todas as agendas.</p>
+          <div class="toolbar"><button type="button" id="gdaSecNova">Vincular secretária</button></div>
+          <div id="gdaSec"></div>
+        </div>
+      </section>
+      <!-- FECHAMENTO DO DIA (ADR-609) -->
+      <section id="tab-fechamentodia" class="tab" hidden>
+        <p class="muted small">No fim do expediente, revise quem passou da hora sem chegar e marque as faltas de uma vez. Quem tem senha no dia não entra. Marque "manter" para quem avisou ou ainda vai ser atendido. Cada falta segue a regra de sempre: taxa de falta, fila de espera avisada e a mensagem do WhatsApp oferecendo remarcar (o paciente também reagenda pelo portal).</p>
+        <div class="toolbar"><label>Dia <input type="date" id="fcdDia"></label><button type="button" id="fcdAtualizar">Atualizar</button><button type="button" class="primary" id="fcdFechar">Fechar o dia</button></div>
+        <div id="fcdResumo"></div>
+        <div id="fcdLista"></div>
       </section>
       <section id="tab-acompanhante" class="tab" hidden>
         <div class="toolbar">
