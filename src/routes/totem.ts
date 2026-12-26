@@ -51,7 +51,7 @@ async function totem(token: string) {
 totemRouter.get('/:token', async (req, res, next) => {
   try {
     const k = await totem(req.params.token);
-    if (!k) return pagina(res, 404, 'Totem desativado', 'LigaSystem', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
+    if (!k) return pagina(res, 404, 'Totem desativado', 'Croft', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
     const t = await withTenantTx(k.tenant_id, (db) => rx.infoTotem(db, k.kiosk_id), 'totem');
     pagina(res, 200, `Autoatendimento · ${t.hospital}`, t.hospital, formulario(req.originalUrl.split('?')[0], undefined, '', t.pesquisa));
   } catch (e) { next(e); }
@@ -61,7 +61,7 @@ totemRouter.get('/:token', async (req, res, next) => {
 totemRouter.get('/:token/avaliar', async (req, res, next) => {
   try {
     const k = await totem(req.params.token);
-    if (!k) return pagina(res, 404, 'Totem desativado', 'LigaSystem', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
+    if (!k) return pagina(res, 404, 'Totem desativado', 'Croft', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
     const t = await withTenantTx(k.tenant_id, (db) => rx.infoTotem(db, k.kiosk_id), 'totem');
     const inicio = req.originalUrl.split('?')[0].replace(/\/avaliar$/, '');
     if (!t.pesquisa) return pagina(res, 404, 'Autoatendimento', t.hospital, `<h1>Pesquisa desligada</h1><a class="bt" href="${esc(inicio)}">Voltar</a>`, inicio);
@@ -73,7 +73,7 @@ totemRouter.get('/:token/avaliar', async (req, res, next) => {
 totemRouter.post('/:token/avaliar', async (req, res, next) => {
   try {
     const k = await totem(req.params.token);
-    if (!k) return pagina(res, 404, 'Totem desativado', 'LigaSystem', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
+    if (!k) return pagina(res, 404, 'Totem desativado', 'Croft', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
     const inicio = req.originalUrl.split('?')[0].replace(/\/avaliar$/, '');
     const t = await withTenantTx(k.tenant_id, (db) => rx.infoTotem(db, k.kiosk_id), 'totem');
     const b = rf.avaliacaoSchema.safeParse(req.body ?? {});
@@ -88,7 +88,7 @@ totemRouter.post('/:token/avaliar', async (req, res, next) => {
 totemRouter.post('/:token', async (req, res, next) => {
   try {
     const k = await totem(req.params.token);
-    if (!k) return pagina(res, 404, 'Totem desativado', 'LigaSystem', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
+    if (!k) return pagina(res, 404, 'Totem desativado', 'Croft', '<h1>Totem desativado</h1><p>Procure a recepção.</p>');
     const url = req.originalUrl.split('?')[0];
     const t = await withTenantTx(k.tenant_id, (db) => rx.infoTotem(db, k.kiosk_id), 'totem');
     const b = rx.checkinTotemSchema.safeParse(req.body ?? {});

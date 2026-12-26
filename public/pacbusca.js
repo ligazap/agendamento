@@ -1,4 +1,4 @@
-// Liga System — busca de paciente por CPF ou nome em todo o sistema (ADR-516).
+// Croft — busca de paciente por CPF ou nome em todo o sistema (ADR-516).
 // Os campos que pediam o prontuário (placeholder "Prontuário…" ou name="prontuario", também nos diálogos) passam a aceitar
 // o CPF ou o nome: aparece a lista dos pacientes (GET /patients?busca=) e, ao escolher, o campo recebe o prontuário que a
 // tela já espera, com o nome do paciente logo abaixo. Protocolos e códigos (ONC-…, REC-…) seguem como antes.

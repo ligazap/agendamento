@@ -1,7 +1,7 @@
 /**
  * Login pelo provedor do hospital: OpenID Connect, fluxo authorization code com PKCE (ADR-062).
  * Sem dependências novas: descoberta e JWKS por fetch, assinatura do id_token conferida com node:crypto (RS256/ES256).
- * O usuário precisa existir no LigaSystem (mesmo e-mail); o SSO só substitui a senha, não cria contas nem muda papéis.
+ * O usuário precisa existir no Croft (mesmo e-mail); o SSO só substitui a senha, não cria contas nem muda papéis.
  */
 import crypto from 'node:crypto';
 import { z } from 'zod';

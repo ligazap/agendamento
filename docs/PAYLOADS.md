@@ -251,9 +251,9 @@ Headers:
 ```
 POST /webhooks/ligasystem
 Content-Type: application/json
-X-LigaSystem-Event: appointment.created
-X-LigaSystem-Event-Id: 0d0a5c3e-...
-X-LigaSystem-Signature: t=1765065817,v1=5f2a...  (HMAC-SHA256(secret, t + "." + body))
+X-Croft-Event: appointment.created
+X-Croft-Event-Id: 0d0a5c3e-...
+X-Croft-Signature: t=1765065817,v1=5f2a...  (HMAC-SHA256(secret, t + "." + body))
 ```
 Corpo:
 ```json

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn';
 
-/** Marca do LigaSystem: um traço de pulso (ECG) que se desenha uma vez ao abrir. */
+/** Marca do Croft: um traço de pulso (ECG) que se desenha uma vez ao abrir. */
 export function Marca({ className, compacta }: { className?: string; compacta?: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>

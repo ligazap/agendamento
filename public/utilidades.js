@@ -1,4 +1,4 @@
-// Liga System — utilidades: energia, água e gás (ADR-506 a ADR-508 e ADR-512).
+// Croft — utilidades: energia, água e gás (ADR-506 a ADR-508 e ADR-512).
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');

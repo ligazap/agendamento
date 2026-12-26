@@ -1,4 +1,4 @@
-// Liga System — tabelas inteligentes (ADR-350): toda tabela das telas ganha, sem mexer em cada tela,
+// Croft — tabelas inteligentes (ADR-350): toda tabela das telas ganha, sem mexer em cada tela,
 // ordenação pela coluna, filtro ao digitar, contagem de linhas e exportação em CSV (abre no Excel/LibreOffice).
 // Observa o <main>: tabelas desenhadas depois (ao atualizar a tela) são melhoradas na hora.
 

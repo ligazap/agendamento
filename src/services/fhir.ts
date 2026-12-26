@@ -403,7 +403,7 @@ export function capabilityStatement(base: string) {
   return {
     resourceType: 'CapabilityStatement', status: 'active', date: '2026-12-09', kind: 'instance', fhirVersion: '4.0.1',
     format: ['application/fhir+json', 'json'],
-    software: { name: 'LigaSystem' }, implementation: { description: 'Agenda do hospital, somente leitura', url: base },
+    software: { name: 'Croft' }, implementation: { description: 'Agenda do hospital, somente leitura', url: base },
     rest: [{
       mode: 'server',
       security: { description: 'Authorization: Bearer <chave de API ou sessão>. Use uma chave com papel integracao_fhir.' },

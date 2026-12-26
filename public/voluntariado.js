@@ -1,4 +1,4 @@
-// Liga System — voluntariado, refeitório da equipe e empréstimo de itens (ADR-470 a ADR-479).
+// Croft — voluntariado, refeitório da equipe e empréstimo de itens (ADR-470 a ADR-479).
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');

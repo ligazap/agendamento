@@ -1,4 +1,4 @@
-// Liga System — documentos da qualidade e reuniões de comissões (ADR-430 a ADR-439): POPs e protocolos com versão,
+// Croft — documentos da qualidade e reuniões de comissões (ADR-430 a ADR-439): POPs e protocolos com versão,
 // aprovação (quem escreveu não aprova), texto congelado, leitura obrigatória e revisão periódica; atas e encaminhamentos.
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

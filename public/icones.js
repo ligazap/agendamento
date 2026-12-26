@@ -1,4 +1,4 @@
-// Liga System — ícones de traço (24×24), sem biblioteca externa. Usados no menu lateral (menu.js) e no mapa da tela inicial (hub.js).
+// Croft — ícones de traço (24×24), sem biblioteca externa. Usados no menu lateral (menu.js) e no mapa da tela inicial (hub.js).
 // Ícone só para as áreas e ações do rodapé: as ~190 telas e os submódulos ficam só com texto (ver ADR-220).
 export const ICONES = {
   coracao: 'M12 20s-7-4.4-9.2-8.8A5 5 0 0 1 12 6.3a5 5 0 0 1 9.2 4.9C19 15.6 12 20 12 20z M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17',

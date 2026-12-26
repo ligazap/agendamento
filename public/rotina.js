@@ -1,4 +1,4 @@
-// Liga System — rotina do setor (ADR-400 a ADR-409): checklists de abertura e fechamento, livro de ocorrências,
+// Croft — rotina do setor (ADR-400 a ADR-409): checklists de abertura e fechamento, livro de ocorrências,
 // achados e perdidos, controle de chaves, resumo do dia e contador no menu.
 import { noPlano } from './menu.js';
 import { icone } from './icones.js';

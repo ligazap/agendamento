@@ -1,4 +1,4 @@
-// Liga System — comunicação interna da equipe (ADR-390 a ADR-399): mural de comunicados com ciência, passagem de
+// Croft — comunicação interna da equipe (ADR-390 a ADR-399): mural de comunicados com ciência, passagem de
 // plantão com pendências, ramais internos, busca de ramais na busca geral, atalhos Alt+1…9 para as favoritas,
 // ajuda da tela (F1), aviso de comunicados não lidos e faixa de comunicado urgente.
 import { icone } from './icones.js';

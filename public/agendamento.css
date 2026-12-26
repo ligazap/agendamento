@@ -1,4 +1,4 @@
-/* Liga System — Novo agendamento no formato de agendamento ambulatorial (ADR-221).
+/* Croft — Novo agendamento no formato de agendamento ambulatorial (ADR-221).
    Filtros em duas linhas no topo; embaixo, o calendário do mês (com vaga, hoje, feriado) e as abas Avisos/Feriados à esquerda,
    e as agendas disponíveis com filtro "TODOS" por coluna à direita. Usa as cores do tema (tema.css). Só CSS, sem fontes externas. */
 

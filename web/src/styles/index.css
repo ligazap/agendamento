@@ -1,4 +1,4 @@
-/* LigaSystem — sistema de design (ADR-224).
+/* Croft — sistema de design (ADR-224).
    Tokens em variáveis CSS (cores em OKLCH): o Tailwind lê daqui (@theme inline), e o tema escuro e o modo compacto só trocam
    as variáveis. Fonte variável própria (sem CDN, por causa da CSP). */
 @import "tailwindcss";

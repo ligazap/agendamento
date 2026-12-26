@@ -1,4 +1,4 @@
-// Liga System — nome acessível para os campos sem rótulo (ADR-519).
+// Croft — nome acessível para os campos sem rótulo (ADR-519).
 // Filtros das telas (situação, data, período, convênio…) costumam ser um <select> ou <input type="date"> soltos na barra,
 // sem <label>: o leitor de tela anunciava só "caixa de combinação". Aqui cada campo sem nome ganha um aria-label tirado do
 // próprio id ou name (o sufixo depois do prefixo do módulo: stSituacao → "Situação"), do placeholder, do title ou da

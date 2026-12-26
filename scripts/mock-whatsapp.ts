@@ -1,5 +1,5 @@
 /**
- * Simulador da plataforma WhatsApp: recebe os webhooks do LigaSystem, valida a assinatura
+ * Simulador da plataforma WhatsApp: recebe os webhooks do Croft, valida a assinatura
  * HMAC-SHA256 (com proteção contra replay) e imprime a mensagem que seria enviada ao paciente.
  *
  *   npm run mock:whatsapp        (porta 4010, secret whsec_demo_esperanca)

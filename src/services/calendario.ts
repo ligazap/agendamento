@@ -102,7 +102,7 @@ export async function ics(db: Db, feedId: string, tenantId: string) {
     'BEGIN:VEVENT', `UID:${uid}@ligasystem`, `DTSTAMP:${agora}`, `DTSTART:${icsData(ini)}`, `DTEND:${icsData(fim)}`,
     `SUMMARY:${icsEsc(resumo)}`, ...(local ? [`LOCATION:${icsEsc(local)}`] : []), `DESCRIPTION:${icsEsc(desc)}`, ...extra, 'END:VEVENT'];
   const linhas = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LigaSystem//Agenda do profissional//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Croft//Agenda do profissional//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     `X-WR-CALNAME:${icsEsc(`${f.profissional} · ${t.name}`)}`, `X-WR-TIMEZONE:${t.timezone}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
     ...aps.flatMap((a: any) => ev(`ap-${a.id}`, a.start_at, a.end_at, `${TIPOS[a.tipo] ?? a.tipo}${a.is_encaixe ? ' (encaixe)' : ''}: ${a.procedimento}`, a.sala,
       `Protocolo ${a.protocol} · ${a.status}`, a.status === 'confirmado' || a.status === 'realizado' ? ['STATUS:CONFIRMED'] : ['STATUS:TENTATIVE'])),

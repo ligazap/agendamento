@@ -2,7 +2,7 @@
   "name": "ligasystem-web",
   "private": true,
   "version": "0.1.0",
-  "description": "LigaSystem: front em React (migração gradual do public/, ADR-224)",
+  "description": "Croft: front em React (migração gradual do public/, ADR-224)",
   "type": "module",
   "scripts": {
     "dev": "vite",

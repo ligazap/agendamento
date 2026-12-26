@@ -1,4 +1,4 @@
-// Liga System — engajamento da equipe (ADR-440 a ADR-449): banco de ideias com votos e avaliação, mural de
+// Croft — engajamento da equipe (ADR-440 a ADR-449): banco de ideias com votos e avaliação, mural de
 // reconhecimento entre colegas e pesquisa de clima anônima (eNPS) com resultado só a partir do grupo mínimo.
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

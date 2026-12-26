@@ -1,4 +1,4 @@
-// Liga System — prestadores terceirizados, obras com avaliação de risco (ICRA) e capelania (ADR-481 a ADR-490).
+// Croft — prestadores terceirizados, obras com avaliação de risco (ICRA) e capelania (ADR-481 a ADR-490).
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');

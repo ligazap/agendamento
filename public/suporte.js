@@ -1,4 +1,4 @@
-// Liga System — leva 4 de melhorias (ADR-370 a ADR-378): relato de problema, minha atividade, meus acessos,
+// Croft — leva 4 de melhorias (ADR-370 a ADR-378): relato de problema, minha atividade, meus acessos,
 // aviso de sessão expirando, barra de carregamento, modo foco, aviso de versão nova e lembretes do plantão.
 // O calendário do mês fica em app.js (agenda) e a busca por protocolo em paleta.js.
 import { icone } from './icones.js';
@@ -151,7 +151,7 @@ function modoFoco() {
 // ------------------------------------------------------------------ ADR-377: aviso de versão nova
 function versaoNova() {
   const faixa = document.createElement('div'); faixa.className = 'sp-versao'; faixa.hidden = true; faixa.setAttribute('role', 'status');
-  faixa.innerHTML = `${icone('estrela')}<span>Uma nova versão do LigaSystem foi publicada.</span><button type="button" class="primary sm">Atualizar agora</button>`;
+  faixa.innerHTML = `${icone('estrela')}<span>Uma nova versão do Croft foi publicada.</span><button type="button" class="primary sm">Atualizar agora</button>`;
   faixa.querySelector('button').addEventListener('click', () => location.reload());
   document.body.append(faixa);
   const checar = async () => {

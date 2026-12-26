@@ -1,4 +1,4 @@
-// Liga System — pertences do paciente, achados e perdidos e uniformes (ADR-460 a ADR-469).
+// Croft — pertences do paciente, achados e perdidos e uniformes (ADR-460 a ADR-469).
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');

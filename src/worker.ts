@@ -94,7 +94,7 @@ async function loop() {
 }
 
 export function startWorker() {
-  console.log('LigaSystem worker iniciado (webhooks + lembretes)');
+  console.log('Croft worker iniciado (webhooks + lembretes)');
   void loop();
 }
 

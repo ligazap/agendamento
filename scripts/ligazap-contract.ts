@@ -67,7 +67,7 @@ async function main() {
       && oc.itens.every((i: any) => i.profissional_id && Date.parse(i.fim) > Date.parse(i.inicio) && Date.parse(i.fim) - Date.parse(i.inicio) <= 864e5),
       oc.itens.slice(0, 3));
 
-    // Um horário livre do LigaSystem (o mesmo que o LigaZap ofereceria)
+    // Um horário livre do Croft (o mesmo que o LigaZap ofereceria)
     const av = await (await fetch(`${local}/api/v1/availability?tipo=consulta&especialidade=ONC_CLIN&procedimento_codigo=10101012-ONC1`
       + `&data_inicio=${de.toISOString().slice(0, 10)}&data_fim=${ate.toISOString().slice(0, 10)}`, { headers: { authorization: `Bearer ${BOT}` } })).json();
     const slots = av.resultados[0].slots;
@@ -129,7 +129,7 @@ async function main() {
     const c5 = crypto.randomUUID();
     const rem4 = await chamar('remarcarAgendamento', { ...base, consulta_id: c5, anterior_externo_id: null,
                                                        profissional_id: s5.profissional.id, inicio: s5.inicio, motivo: null });
-    check('anterior sem id do LigaSystem: remarcar cria a nova com os dados enviados', !!rem4.itens[0]?.externo_id && rem4.status === 201, rem4.json);
+    check('anterior sem id do Croft: remarcar cria a nova com os dados enviados', !!rem4.itens[0]?.externo_id && rem4.status === 201, rem4.json);
     const canc5 = await chamar('cancelarAgendamento', { externo_id: rem4.itens[0]?.externo_id, motivo: null });
     check('e a nova pode ser cancelada depois', canc5.json?.status === 'cancelado', canc5.json);
 

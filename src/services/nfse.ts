@@ -1,6 +1,6 @@
 /**
  * NFS-e: controle das notas emitidas no Emissor Nacional (ADR-087).
- * Sem certificado digital e sem custo: o LigaSystem monta a DPS (série e número próprios, tomador, discriminação,
+ * Sem certificado digital e sem custo: o Croft monta a DPS (série e número próprios, tomador, discriminação,
  * valores, ISS e retenções) e mostra os dados prontos para copiar no Emissor Nacional; depois de emitida, o faturamento
  * registra o número e a chave de acesso. O envio automático (DPS assinada para a Sefin Nacional) fica para depois.
  *  - Particular: uma nota por conta paga (particular_pago); o tomador é o responsável financeiro (o mesmo da DMED) ou o

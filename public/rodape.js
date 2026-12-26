@@ -1,4 +1,4 @@
-// Liga System — rodapé do menu lateral (ADR-501): uma linha compacta com avatar, nome, perfil, conexão, hora e plantão;
+// Croft — rodapé do menu lateral (ADR-501): uma linha compacta com avatar, nome, perfil, conexão, hora e plantão;
 // o clique abre, para cima, o menu do usuário com os botões que os outros módulos já põem em `.user-acoes`
 // (Minha conta, Novidades, Instalar aplicativo, Preferências, Tema, Trocar senha e Sair). Esc, clique fora ou a escolha
 // fecham o menu; setas, Home, End e Enter funcionam pelo teclado. Nada de banco nem de API.

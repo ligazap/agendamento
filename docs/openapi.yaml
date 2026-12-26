@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: LigaSystem — API do Agente de IA (WhatsApp)
+  title: Croft — API do Agente de IA (WhatsApp)
   version: 1.0.0
   description: |
     Contrato das operações usadas pelo agente de IA no WhatsApp. Cada operação pode ser registrada

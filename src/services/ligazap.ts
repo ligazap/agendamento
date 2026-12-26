@@ -9,11 +9,11 @@
  * Regras:
  *  - Cada especialidade do LigaZap corresponde a UM procedimento de consulta agendável pelo WhatsApp
  *    (o de "primeira consulta"; sem ele, o primeiro em ordem alfabética). Retorno e parecer ficam com a recepção.
- *  - "Ocupado" = o dia inteiro do profissional MENOS os horários que o LigaSystem tem livres para esse
+ *  - "Ocupado" = o dia inteiro do profissional MENOS os horários que o Croft tem livres para esse
  *    procedimento (salas, bloqueios, antecedência mínima e regras do WhatsApp já aplicadas). Assim o LigaZap
- *    só oferece o que o LigaSystem aceita.
+ *    só oferece o que o Croft aceita.
  *  - O agendamento é refeito aqui com a mesma checagem do agente (slot livre, cobertura, conflito do paciente,
- *    estoque) e só aceita o início exato de um horário livre do LigaSystem.
+ *    estoque) e só aceita o início exato de um horário livre do Croft.
  *  - Idempotência pela referência externa (id da consulta ou do pedido no LigaZap): reenvio = mesma resposta.
  *  - Cancelar e confirmar só valem para agendamentos que vieram do LigaZap. Os prazos de cancelamento são
  *    do LigaZap (o paciente já foi avisado lá): aqui o cancelamento sempre é aceito e fica na auditoria.
@@ -53,7 +53,7 @@ export const ligazapCreateSchema = z.object({
   consulta_id: z.string().uuid({ message: 'consulta_id (id da consulta no LigaZap) obrigatório' }),
   codigo: optText(20),
   especialidade_id: z.string().trim().min(1, 'especialidade_id obrigatório'),
-  profissional_id: z.string().uuid({ message: 'profissional_id inválido (use o id do LigaSystem)' }),
+  profissional_id: z.string().uuid({ message: 'profissional_id inválido (use o id do Croft)' }),
   convenio_id: z.string().uuid().nullish().transform((v) => v || undefined),
   inicio: isoDateTime,
   observacao: optText(500),
@@ -64,7 +64,7 @@ export const ligazapRescheduleSchema = z.object({
   profissional_id: z.string().uuid(),
   inicio: isoDateTime,
   motivo: optText(300),
-  // Opcionais: usados quando o LigaSystem não tem a consulta anterior (ela nunca chegou aqui).
+  // Opcionais: usados quando o Croft não tem a consulta anterior (ela nunca chegou aqui).
   codigo: optText(20),
   especialidade_id: z.string().trim().nullish().transform((v) => v || undefined),
   convenio_id: z.string().uuid().nullish().or(z.literal('')).transform((v) => v || undefined),
@@ -107,7 +107,7 @@ async function mainProcedures(db: Db): Promise<Map<string, Procedure & { special
 async function procedureForSpecialty(db: Db, code: string) {
   const p = (await mainProcedures(db)).get(code);
   if (!p) throw new AppError(422, 'ESPECIALIDADE_SEM_AGENDA',
-    `A especialidade '${code}' não tem consulta agendável pelo WhatsApp no LigaSystem. Sincronize o catálogo no LigaZap.`);
+    `A especialidade '${code}' não tem consulta agendável pelo WhatsApp no Croft. Sincronize o catálogo no LigaZap.`);
   return p;
 }
 
@@ -138,7 +138,7 @@ async function bookableProfessionals(db: Db) {
 export const listProfessionals = bookableProfessionals;
 
 // =====================================================================================
-// Grade (a grade é cadastrada só no LigaSystem; o LigaZap copia de hora em hora)
+// Grade (a grade é cadastrada só no Croft; o LigaZap copia de hora em hora)
 // =====================================================================================
 /**
  * Uma linha por grade de consulta liberada para o WhatsApp e válida hoje. dia_semana no padrão do LigaZap
@@ -234,7 +234,7 @@ async function resolveLigazapPatient(db: Db, ctx: Ctx, b: { paciente_nome: strin
       return (await db.query(`SELECT * FROM patients WHERE id = $1 FOR UPDATE`, [same[0].id])).rows[0];
   }
   if (!ctx.settings.bot_can_create_patient)
-    throw new AppError(404, 'PACIENTE_NAO_ENCONTRADO', 'Paciente não cadastrado no LigaSystem e o cadastro pelo WhatsApp está desligado.');
+    throw new AppError(404, 'PACIENTE_NAO_ENCONTRADO', 'Paciente não cadastrado no Croft e o cadastro pelo WhatsApp está desligado.');
   if (!phone) throw new AppError(422, 'TELEFONE_OBRIGATORIO', 'Sem CPF, o telefone da conversa é obrigatório para identificar o paciente.');
   const { rows: [p] } = await db.query(
     `INSERT INTO patients (tenant_id, name, cpf, birth_date, phone_whatsapp, medical_record)
@@ -260,14 +260,14 @@ async function ligazapAppointment(db: Db, id: string) {
   return a as { id: string; status: string };
 }
 
-/** Horário livre do LigaSystem que começa exatamente em `inicio` para o profissional. */
+/** Horário livre do Croft que começa exatamente em `inicio` para o profissional. */
 async function exactSlot(db: Db, ctx: Ctx, p: Procedure, professionalId: string, inicio: string, dayLocal: string): Promise<SlotRow> {
   const start = new Date(inicio);
   const slots = await findSlots(db, ctx, { procedure: p, protocol: null, professionalId, from: dayLocal, to: dayLocal,
                                            limit: 500, perDay: 500, minStart: start });
   const s = slots.find((x) => x.start_at.getTime() === start.getTime());
   if (!s) throw new AppError(409, 'HORARIO_INDISPONIVEL',
-    'Este horário não está livre no LigaSystem (já ocupado ou fora da grade). A recepção precisa remarcar com o paciente.');
+    'Este horário não está livre no Croft (já ocupado ou fora da grade). A recepção precisa remarcar com o paciente.');
   return s;
 }
 
@@ -310,7 +310,7 @@ async function book(db: Db, ctx: Ctx, ref: string, p: Procedure, slot: SlotRow,
 /**
  * O LigaZap remarca cancelando a consulta antiga e criando outra; os dois eventos saem juntos e o
  * "cancelada" da antiga costuma chegar primeiro. Por isso:
- *  - anterior ainda ativa → remarcação normal do LigaSystem (libera o horário e cria o novo);
+ *  - anterior ainda ativa → remarcação normal do Croft (libera o horário e cria o novo);
  *  - anterior já cancelada/remarcada, ou desconhecida (nunca chegou aqui) → cria a nova consulta,
  *    com o paciente e a especialidade da anterior quando houver, senão com os dados enviados.
  */
@@ -337,7 +337,7 @@ export async function ligazapReschedule(db: Db, ctx: Ctx, oldId: string | null, 
 
   const code = b.especialidade_id ?? old?.specialty_code;
   if (!code) throw new AppError(422, 'ESPECIALIDADE_OBRIGATORIA',
-    'A consulta anterior não está no LigaSystem: envie especialidade_id e os dados do paciente na operação remarcarAgendamento.');
+    'A consulta anterior não está no Croft: envie especialidade_id e os dados do paciente na operação remarcarAgendamento.');
   const p = await procedureForSpecialty(db, code);
   const slot = await exactSlot(db, ctx, p, b.profissional_id, b.inicio, await localDay(db, ctx, b.inicio));
   let patient: { id: string; insurer_id?: string | null; plan_id?: string | null };
@@ -345,7 +345,7 @@ export async function ligazapReschedule(db: Db, ctx: Ctx, oldId: string | null, 
     patient = (await db.query(`SELECT id, insurer_id, plan_id FROM patients WHERE id = $1`, [old.patient_id])).rows[0];
   } else {
     if (!b.paciente_nome) throw new AppError(422, 'PACIENTE_OBRIGATORIO',
-      'A consulta anterior não está no LigaSystem: envie paciente_nome (e telefone ou CPF) na operação remarcarAgendamento.');
+      'A consulta anterior não está no Croft: envie paciente_nome (e telefone ou CPF) na operação remarcarAgendamento.');
     patient = await resolveLigazapPatient(db, ctx, { ...b, paciente_nome: b.paciente_nome });
   }
   const convenio = b.convenio_id ?? (old?.insurer_id || undefined);
@@ -363,7 +363,7 @@ export async function ligazapCancel(db: Db, ctx: Ctx, id: string, b: z.infer<typ
   return { id, status: r.status, ja_cancelado: false };
 }
 
-/** Do LigaZap só vem a confirmação do paciente; realizado e falta são registrados pela recepção do LigaSystem. */
+/** Do LigaZap só vem a confirmação do paciente; realizado e falta são registrados pela recepção do Croft. */
 export async function ligazapStatus(db: Db, ctx: Ctx, id: string, b: z.infer<typeof ligazapStatusSchema>) {
   const a = await ligazapAppointment(db, id);
   const s = b.status.toLowerCase();

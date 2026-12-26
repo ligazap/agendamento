@@ -1,4 +1,4 @@
-// Liga System — preferências de exibição, proteção de tela por inatividade e indicador de conexão (ADR-354, ADR-356, ADR-357).
+// Croft — preferências de exibição, proteção de tela por inatividade e indicador de conexão (ADR-354, ADR-356, ADR-357).
 // Tudo no navegador (localStorage), sem servidor: cada computador guarda o seu jeito.
 import { icone } from './icones.js';
 

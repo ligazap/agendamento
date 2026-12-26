@@ -1300,7 +1300,7 @@ api.get('/audit', allow('recepcao', 'faturamento', 'farmacia'), h(async (req, re
     [q.entidade_id ?? null, q.limite, req.ctx.role, q.papel ?? null])).rows })));
 }));
 
-// Gestão (menu Liga System): indicadores, leitos, centro cirúrgico e relatórios
+// Gestão (menu Croft): indicadores, leitos, centro cirúrgico e relatórios
 api.get('/indicators', allow(...STAFF), h(async (req, res) => {
   const q = periodoSchema.parse(req.query);
   res.json(await tx(req, (db) => indicadores(db, req.ctx, q)));

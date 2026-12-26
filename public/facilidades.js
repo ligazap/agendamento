@@ -1,4 +1,4 @@
-// Liga System — facilidades da equipe (ADR-450 a ADR-459): estacionamento (vagas, autorização de veículo e consulta
+// Croft — facilidades da equipe (ADR-450 a ADR-459): estacionamento (vagas, autorização de veículo e consulta
 // da placa), armários dos vestiários (atribuição e devolução com chave) e crachás funcionais (emissão, bloqueio, 2ª via).
 import { noPlano } from './menu.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
