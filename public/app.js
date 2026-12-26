@@ -943,7 +943,7 @@ function nvHorarios() {
     ${seletor}
     ${r.bloqueios.map((b) => `<div class="notice err"><b>${esc(b.codigo)}</b> — ${esc(b.mensagem)}</div>`).join('')}
     ${precisa ? '' : `<div class="slots">${nv.diaSlots.map((s, j) => !nvSlotNaAgenda(s) ? '' : `<button type="button" class="slot" data-aa-h="${j}">
-      <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b><br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
+      <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b>${s.modalidade === 'teleconsulta' ? ' <span class="badge b-agendado">vídeo</span>' : ''}<br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
       ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${
       s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('') ||
       '<p class="muted">Sem horário livre nesta agenda. Escolha outra agenda ou outro dia.</p>'}</div>`}`;
@@ -2802,17 +2802,18 @@ const gdaCarregar = run(async () => {
   const qs = new URLSearchParams({ ...($('#gdaProf').value ? { profissional_id: $('#gdaProf').value } : {}), encerradas: $('#gdaEnc').checked ? 'sim' : 'nao' });
   const r = await api('GET', `/schedule-grid?${qs}`);
   const ed = r.editaveis, podeAbrir = ed === 'todos' || ed.length > 0;
-  $('#gdaNova').hidden = !podeAbrir; $('#gdaCopiar').hidden = !podeAbrir;
+  $('#gdaNova').hidden = !podeAbrir; $('#gdaCopiar').hidden = !podeAbrir; $('#gdaExtra').hidden = !podeAbrir;
+  await gdaOcupacao();
   $('#gdaInfo').innerHTML = ed === 'todos' ? '' : ed.length
     ? `<p class="notice info">Você cuida da grade de: <b>${ed.map((id) => esc(gdaMedicos().find((p) => p.id === id)?.nome ?? '')).join(', ')}</b>.</p>`
     : '<p class="notice info">Só o admin ou a secretária vinculada ao médico altera a grade. Aqui você consulta.</p>';
   $('#gdaLista').innerHTML = r.blocos.length ? table([
     ['Médico', (b) => `<b>${esc(b.profissional.nome)}</b>${b.mutirao ? '<div class="sub">mutirão</div>' : ''}`],
-    ['Dia', (b) => esc(b.dia_nome)],
-    ['Horário', (b) => `${esc(b.inicio)}–${esc(b.fim)}<div class="sub">a cada ${b.intervalo_minutos} min · ${b.horarios_por_dia} horário(s)${b.permite_bot ? '' : ' · fora do WhatsApp'}</div>`],
+    ['Dia', (b) => (b.dia_extra ? `<b>${esc(diaBR(b.dia_extra))}</b><div class="sub">dia extra (${esc(b.dia_nome.toLowerCase())})</div>` : esc(b.dia_nome))],
+    ['Horário', (b) => `${esc(b.inicio)}–${esc(b.fim)}${b.teleconsulta ? ' <span class="badge b-agendado">teleconsulta</span>' : ''}<div class="sub">a cada ${b.intervalo_minutos} min · ${b.horarios_por_dia} horário(s)${b.permite_bot ? '' : ' · fora do WhatsApp'}</div>`],
     ['Sala', (b) => esc(b.sala.nome)],
     ['Atende', (b) => (b.procedimentos ? esc(b.procedimentos.map((p) => p.nome).join(', ')) : `<span class="muted">${b.tipo === 'exame' ? 'exames' : 'consultas'} da especialidade</span>`)],
-    ['Vigência', (b) => (b.vigencia.de <= '2001-01-01' && !b.vigencia.ate ? 'sem data de fim' : `${b.vigencia.de <= '2001-01-01' ? 'até' : esc(diaBR(b.vigencia.de))}${b.vigencia.ate ? `${b.vigencia.de <= '2001-01-01' ? '' : ' a'} ${esc(diaBR(b.vigencia.ate))}` : ' em diante'}`)],
+    ['Vigência', (b) => (b.dia_extra ? 'só neste dia' : b.vigencia.de <= '2001-01-01' && !b.vigencia.ate ? 'sem data de fim' : `${b.vigencia.de <= '2001-01-01' ? 'até' : esc(diaBR(b.vigencia.de))}${b.vigencia.ate ? `${b.vigencia.de <= '2001-01-01' ? '' : ' a'} ${esc(diaBR(b.vigencia.ate))}` : ' em diante'}`)],
     ['Situação', (b) => `<span class="badge b-${GDA_SIT[b.situacao][0]}">${GDA_SIT[b.situacao][1]}</span>`],
     ['', (b) => (b.pode_editar ? `<div class="actions"><button class="sm" data-gda-ed="${b.id}">Editar</button><button class="sm" data-gda-fim="${b.id}" data-grupo="${b.grupo ?? ''}">Encerrar</button></div>` : '')],
   ], r.blocos) : '<p class="muted">Nenhuma grade para o filtro.</p>';
@@ -2823,9 +2824,11 @@ const gdaCarregar = run(async () => {
       { name: 'inicio', label: 'Das', type: 'time', value: b.inicio, required: true }, { name: 'fim', label: 'Até', type: 'time', value: b.fim, required: true },
       { name: 'intervalo', label: 'Intervalo (min)', type: 'number', value: b.intervalo_minutos, required: true },
       { name: 'sala', label: 'Sala', options: (state.catalog?.salas ?? []).map((s) => [s.id, s.nome]), value: b.sala.id },
-      { name: 'bot', label: 'Marcação pelo WhatsApp e portal', options: [['sim', 'Sim'], ['nao', 'Não']], value: b.permite_bot ? 'sim' : 'nao' }]);
+      { name: 'bot', label: 'Marcação pelo WhatsApp e portal', options: [['sim', 'Sim'], ['nao', 'Não']], value: b.permite_bot ? 'sim' : 'nao' },
+      ...(b.tipo === 'consulta' ? [{ name: 'tele', label: 'Atendimento', options: [['nao', 'Presencial'], ['sim', 'Teleconsulta (por vídeo)']], value: b.teleconsulta ? 'sim' : 'nao' }] : [])]);
     if (!f) return;
-    const out = await api('PATCH', `/schedule-grid/${b.id}`, { inicio: f.inicio, fim: f.fim, intervalo_minutos: Number(f.intervalo), sala_id: f.sala, permite_bot: f.bot === 'sim' });
+    const out = await api('PATCH', `/schedule-grid/${b.id}`, { inicio: f.inicio, fim: f.fim, intervalo_minutos: Number(f.intervalo), sala_id: f.sala, permite_bot: f.bot === 'sim',
+      ...(f.tele ? { teleconsulta: f.tele === 'sim' } : {}) });
     toast('Grade atualizada'); await gdaCarregar(); gdaMostrarFora(out.fora_da_grade, `${b.profissional.nome}, ${b.dia_nome.toLowerCase()}`);
   }));
   document.querySelectorAll('#gdaLista [data-gda-fim]').forEach((x) => x.onclick = run(async () => {
@@ -2865,24 +2868,66 @@ $('#gdaNova').onclick = run(async () => {
     { name: 'sala', label: 'Sala', options: (state.catalog?.salas ?? []).map((s) => [s.id, s.nome]), required: true },
     { name: 'tipo', label: 'Atendimento', options: [['consulta', 'Consulta'], ['exame', 'Exame']], value: 'consulta' },
     { name: 'dias', label: 'Dias da semana', type: 'checks', options: GDA_DIAS, value: [1, 2, 3, 4, 5] },
-    { name: 'inicio', label: 'Das', type: 'time', value: '08:00', required: true }, { name: 'fim', label: 'Até', type: 'time', value: '12:00', required: true },
+    { name: 'inicio', label: 'Das', type: 'time', value: '08:00', required: true }, { name: 'fim', label: 'Até', type: 'time', value: '18:00', required: true },
+    { name: 'pausa_ini', label: 'Pausa: das (vazio = sem pausa)', type: 'time', value: '12:00' }, { name: 'pausa_fim', label: 'Pausa: até', type: 'time', value: '14:00' },
     { name: 'intervalo', label: 'Intervalo entre horários (min)', type: 'number', value: 20, required: true },
+    { name: 'tele', label: 'Atendimento (consulta)', options: [['nao', 'Presencial'], ['sim', 'Teleconsulta (por vídeo)']], value: 'nao' },
     { name: 'de', label: 'A partir de', type: 'date', value: today(), required: true }, { name: 'ate', label: 'Até (vazio = sem fim)', type: 'date' },
     { name: 'procs', label: 'Só estes procedimentos (nenhum = todos da especialidade)', type: 'checks', options: procs.map((p) => [p.id, p.nome]) }]);
   if (!f) return;
-  const corpo = { profissional_id: f.prof, sala_id: f.sala, tipo: f.tipo, dias: f.dias.map(Number), inicio: f.inicio, fim: f.fim, intervalo_minutos: Number(f.intervalo),
-    vigencia_de: f.de, ...(f.ate ? { vigencia_ate: f.ate } : {}), ...(f.procs.length ? { procedimento_ids: f.procs } : {}) };
+  const turnos = gdaTurnos(f);
+  if (!turnos) return;
+  const corpo = { profissional_id: f.prof, sala_id: f.sala, tipo: f.tipo, dias: f.dias.map(Number), turnos, intervalo_minutos: Number(f.intervalo),
+    teleconsulta: f.tele === 'sim' && f.tipo === 'consulta', vigencia_de: f.de, ...(f.ate ? { vigencia_ate: f.ate } : {}), ...(f.procs.length ? { procedimento_ids: f.procs } : {}) };
   if (!corpo.dias.length) return toast('Escolha ao menos um dia');
+  await gdaPreviaSalvar(corpo, f.prof);
+});
+/** Pausa (ADR-611): dois turnos, antes e depois dela. */
+const gdaTurnos = (f) => {
+  if (!f.pausa_ini || !f.pausa_fim) return [{ inicio: f.inicio, fim: f.fim }];
+  if (!(f.inicio < f.pausa_ini && f.pausa_ini < f.pausa_fim && f.pausa_fim < f.fim)) { toast('A pausa precisa ficar dentro do horário'); return null; }
+  return [{ inicio: f.inicio, fim: f.pausa_ini }, { inicio: f.pausa_fim, fim: f.fim }];
+};
+const gdaPreviaSalvar = async (corpo, prof) => {
   const pv = await api('POST', '/schedule-grid/preview', corpo);
-  const resumo = `<p><b>${esc(pv.profissional.nome)}</b> · ${esc(pv.sala.nome)} · ${pv.vigencia.ate ? `de ${esc(diaBR(pv.vigencia.de))} a ${esc(diaBR(pv.vigencia.ate))}` : `a partir de ${esc(diaBR(pv.vigencia.de))}`}</p>
+  const quando = pv.dia_extra ? `dia extra: ${esc(diaBR(pv.dia_extra))}` : pv.vigencia.ate ? `de ${esc(diaBR(pv.vigencia.de))} a ${esc(diaBR(pv.vigencia.ate))}` : `a partir de ${esc(diaBR(pv.vigencia.de))}`;
+  const resumo = `<p><b>${esc(pv.profissional.nome)}</b> · ${esc(pv.sala.nome)} · ${quando}${pv.teleconsulta ? ' · <b>teleconsulta</b> (o link de vídeo sai com cada consulta)' : ''}</p>
+    <p class="small">Turnos: ${pv.turnos.map((t) => `${esc(t.inicio)}–${esc(t.fim)}`).join(' e ')}</p>
     ${table([['Dia', (d) => esc(d.nome)], ['Horários', (d) => `${d.total}: ${esc(d.horarios.join(', '))}`]], pv.dias)}
     <p><b>${pv.por_semana}</b> horário(s) por semana. O último horário de cada dia depende da duração do procedimento.</p>
     ${pv.conflitos.length ? `<div class="notice warn"><b>Sobreposição: ajuste antes de salvar</b><ul>${pv.conflitos.map((c) => `<li>${esc(c.mensagem)}</li>`).join('')}</ul></div>` : ''}`;
   if (!pv.pode_salvar) { await ask('Prévia da grade', resumo, []); return; }
   if (!(await ask('Prévia da grade: salvar?', resumo, []))) return;
   const out = await api('POST', '/schedule-grid', corpo);
-  toast(`Grade aberta: ${out.blocos.length} dia(s)`); $('#gdaProf').value = f.prof; gdaCarregar();
+  toast(corpo.dia_extra ? 'Dia extra aberto' : `Grade aberta: ${out.blocos.length} bloco(s)`); $('#gdaProf').value = prof; gdaCarregar();
+};
+$('#gdaExtra').onclick = run(async () => {   // dia extra (ADR-612)
+  const f = await ask('Dia extra', '<p class="muted small">Um dia avulso fora da grade da semana (um sábado, um feriado trabalhado). Vale só nesse dia.</p>', [
+    { name: 'prof', label: 'Médico', options: gdaMedicos().map((p) => [p.id, p.nome]), value: $('#gdaProf').value || undefined, required: true },
+    { name: 'dia', label: 'Dia', type: 'date', value: today(), required: true },
+    { name: 'sala', label: 'Sala', options: (state.catalog?.salas ?? []).map((s) => [s.id, s.nome]), required: true },
+    { name: 'inicio', label: 'Das', type: 'time', value: '08:00', required: true }, { name: 'fim', label: 'Até', type: 'time', value: '12:00', required: true },
+    { name: 'pausa_ini', label: 'Pausa: das (vazio = sem pausa)', type: 'time' }, { name: 'pausa_fim', label: 'Pausa: até', type: 'time' },
+    { name: 'intervalo', label: 'Intervalo entre horários (min)', type: 'number', value: 20, required: true },
+    { name: 'tele', label: 'Atendimento', options: [['nao', 'Presencial'], ['sim', 'Teleconsulta (por vídeo)']], value: 'nao' }]);
+  if (!f) return;
+  const turnos = gdaTurnos(f);
+  if (!turnos) return;
+  await gdaPreviaSalvar({ profissional_id: f.prof, sala_id: f.sala, dia_extra: f.dia, turnos, intervalo_minutos: Number(f.intervalo), teleconsulta: f.tele === 'sim' }, f.prof);
 });
+// ocupação por médico (ADR-614)
+const GDA_OCUP = { lotada: ['atrasado', 'lotada'], ociosa: ['agendado', 'ociosa'], equilibrada: ['confirmado', 'equilibrada'] };
+const gdaOcupacao = async () => {
+  const r = await api('GET', `/schedule-grid/occupancy?semanas=4${$('#gdaProf').value ? `&profissional_id=${$('#gdaProf').value}` : ''}`);
+  const pctCel = (x) => `<b>${x.pct}%</b><div class="sub">${x.marcados}/${x.vagas}</div>`;
+  $('#gdaOcup').innerHTML = (r.profissionais.length ? `<div class="ld-resumo"><div><b>${r.profissionais.length}</b><span>médico(s) com grade</span></div><div><b>${r.resumo.lotadas}</b><span>lotada(s)</span></div><div><b>${r.resumo.ociosas}</b><span>ociosa(s)</span></div></div>` : '')
+    + (r.profissionais.length ? table([
+      ['Médico', (p) => `<b>${esc(p.nome)}</b>`],
+      ['Ocupação', (p) => `${pctCel(p)} <span class="badge b-${GDA_OCUP[p.situacao][0]}">${GDA_OCUP[p.situacao][1]}</span>`],
+      ...r.profissionais[0].semanas.map((w, i) => [`Semana ${i + 1}`, (p) => (p.semanas[i].vagas ? pctCel(p.semanas[i]) : '<span class="muted">sem grade</span>')]),
+      ['Primeira vaga', (p) => (p.primeira_vaga ? esc(diaBR(p.primeira_vaga)) : '<span class="muted">sem vaga</span>')],
+    ], r.profissionais) : '<p class="muted">Nenhum médico com grade nas próximas 4 semanas.</p>');
+};
 $('#gdaCopiar').onclick = run(async () => {
   const meds = gdaMedicos().map((p) => [p.id, p.nome]);
   const f = await ask('Copiar a grade de outro médico', '<p class="muted small">Copia os dias e horários vigentes. A sala pode ser outra.</p>', [

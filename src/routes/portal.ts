@@ -806,7 +806,7 @@ function telaMarcar(res: Response, s: portal.Sessao, o: Awaited<ReturnType<typeo
     const dias = new Map<string, typeof h.slots>();
     for (const x of h.slots) { const k = diaLongo(x.inicio, tz); dias.set(k, [...(dias.get(k) ?? []), x]); }
     const lista = travado ? '' : h.slots.length ? [...dias].map(([d, xs]) => `<div class="card"><b>${esc(d)}</b><div class="linha">${xs.map((x) =>
-      `<form method="post" action="/portal/marcar">${ocultos}<input type="hidden" name="slot" value="${esc(x.token)}"><button type="submit" class="sec" title="${esc(x.profissional ?? '')}">${esc(hora(x.inicio, tz))}${x.profissional ? ` · ${esc(x.profissional)}` : ''}</button></form>`).join('')}</div></div>`).join('')
+      `<form method="post" action="/portal/marcar">${ocultos}<input type="hidden" name="slot" value="${esc(x.token)}"><button type="submit" class="sec" title="${esc(x.profissional ?? '')}">${esc(hora(x.inicio, tz))}${x.profissional ? ` · ${esc(x.profissional)}` : ''}${x.video ? ' · por vídeo' : ''}</button></form>`).join('')}</div></div>`).join('')
       : `<div class="card aviso">Sem horário livre entre ${esc(dia(`${h.de}T12:00:00Z`, 'UTC'))} e ${esc(dia(`${h.ate}T12:00:00Z`, 'UTC'))}${h.periodo !== 'qualquer' ? ` (${esc(PERIODOS[h.periodo].toLowerCase())})` : ''}.
 <form method="post" action="/portal/fila">${ocultos}<input type="hidden" name="periodo" value="${esc(h.periodo)}"><button type="submit">Entrar na fila de espera</button></form></div>`;
     const nav = (de: string | null, rot: string) => de ? `<a href="/portal/marcar?proc=${h.procedimento.id}&amp;de=${de}&amp;periodo=${esc(h.periodo)}">${rot}</a>` : '';
@@ -876,7 +876,7 @@ function telaTroca(res: Response, s: portal.Sessao, h: Awaited<ReturnType<typeof
   for (const x of h.slots) { const k = diaLongo(x.inicio, tz); dias.set(k, [...(dias.get(k) ?? []), x]); }
   const ocultos = `<input type="hidden" name="csrf" value="${csrf}">`;
   const lista = avisos.length ? '' : h.slots.length ? [...dias].map(([d, xs]) => `<div class="card"><b>${esc(d)}</b><div class="linha">${xs.map((x) =>
-    `<form method="post" action="/portal/${modo}/${esc(id)}">${ocultos}<input type="hidden" name="slot" value="${esc(x.token)}"><button type="submit" class="sec">${esc(hora(x.inicio, tz))}${x.profissional ? ` · ${esc(x.profissional)}` : ''}</button></form>`).join('')}</div></div>`).join('')
+    `<form method="post" action="/portal/${modo}/${esc(id)}">${ocultos}<input type="hidden" name="slot" value="${esc(x.token)}"><button type="submit" class="sec">${esc(hora(x.inicio, tz))}${x.profissional ? ` · ${esc(x.profissional)}` : ''}${x.video ? ' · por vídeo' : ''}</button></form>`).join('')}</div></div>`).join('')
     : `<div class="card aviso">Sem horário livre entre ${esc(dia(`${h.de}T12:00:00Z`, 'UTC'))} e ${esc(dia(`${h.ate}T12:00:00Z`, 'UTC'))}. Tente outras semanas ou fale com a recepção.</div>`;
   const nav = (de: string | null, rot: string) => de ? `<a href="/portal/${modo}/${esc(id)}?de=${de}&amp;periodo=${esc(h.periodo)}">${rot}</a>` : '';
   pagina(res, 200, TROCA[modo][0], `${topo}<h2>${esc(h.agendamento.procedimento)}</h2><p class="muted">${atual}</p>

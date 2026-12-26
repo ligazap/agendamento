@@ -3869,9 +3869,13 @@
       <section id="tab-gradeagenda" class="tab" hidden>
         <p class="muted small">Os dias e horários em que cada médico atende: é deles que saem os horários livres da recepção, do WhatsApp e do portal. Abra a grade com a prévia dos horários, copie de outro médico, ajuste ou encerre um dia. Os agendamentos já marcados não mudam: quem ficar fora da nova grade aparece para a remarcação em lote. O admin altera todas as grades; a secretária, só a dos médicos a que está vinculada.</p>
         <div class="toolbar"><label>Médico <select id="gdaProf"></select></label><label class="small"><input type="checkbox" id="gdaEnc"> Mostrar encerradas</label>
-          <button type="button" class="primary" id="gdaNova">Abrir grade</button><button type="button" id="gdaCopiar">Copiar de outro médico</button><button type="button" id="gdaAtualizar">Atualizar</button></div>
+          <button type="button" class="primary" id="gdaNova">Abrir grade</button><button type="button" id="gdaExtra">Dia extra</button><button type="button" id="gdaCopiar">Copiar de outro médico</button><button type="button" id="gdaAtualizar">Atualizar</button></div>
         <div id="gdaInfo"></div>
         <div id="gdaFora"></div>
+        <h3>Ocupação nas próximas 4 semanas</h3>
+        <p class="muted small">Vagas que a grade abre x consultas e exames marcados. Lotada (90% ou mais): pense em abrir horários ou um dia extra. Ociosa (menos de 40%): avalie reduzir a grade.</p>
+        <div id="gdaOcup"></div>
+        <h3>Blocos da grade</h3>
         <div id="gdaLista"></div>
         <div data-admin>
           <h3>Secretárias dos médicos</h3>
