@@ -135,7 +135,8 @@ export async function agendaDoDia(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>
     const proximos: { inicio: Date; hora: string }[] = [];
     for (const s of g.slots) {
       const base = { inicio: s.start_at as Date, fim: s.end_at as Date, hora: hm(s.start_at), sala: (sala.get(s.room_id) as any)?.name ?? null, agenda_id: s.template_id as string };
-      const noSlot = meus.filter((a: any) => cruza(s.start_at, s.end_at, a.start_at, a.end_at));
+      // o encaixe nunca ocupa um horário da grade: fica como vaga a mais (fora_da_grade), sem assumir ou cobrir a vaga vigente (ADR-634)
+      const noSlot = meus.filter((a: any) => a.subtipo !== 'encaixe' && cruza(s.start_at, s.end_at, a.start_at, a.end_at));
       if (noSlot.length) {
         tot.ocupadas++;
         const comecam = noSlot.filter((a: any) => +a.start_at >= +s.start_at && !usados.has(a.id));

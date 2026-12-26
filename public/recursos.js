@@ -217,6 +217,9 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zu', data: 'dezembro de 2026', titulo: 'Encaixe é uma vaga a mais', itens: [
+    'O encaixe entra na grade como um horário extra e não assume mais nem cobre o agendamento que já estava no horário.',
+  ] },
   { versao: '2026-12-zt', data: 'dezembro de 2026', titulo: 'Agenda, Consultório Médico, PEP e comprovante', itens: [
     'Na agenda, trocar a data mostra os médicos daquele dia (não abre mais a agenda do médico aberto antes).',
     '"Próximos horários livres" agora traz uma vaga por dia e por médico.',
