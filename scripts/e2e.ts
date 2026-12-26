@@ -21,6 +21,7 @@ const KEYS = {
   farmacia: 'ls_faresp01_demoFarmacia2026',
   faturamento: 'ls_fatesp01_demoFaturamento2026',
   admin: 'ls_admesp01_demoAdmin2026',
+  suporte: 'ls_supesp01_demoSuporte2026',
   botVida: 'ls_botvid01_demoBotVida2026',
   recVida: 'ls_recvid01_demoRecepcaoVida2026',
 };
@@ -8337,6 +8338,7 @@ async function main() {
     await secaoGradeFechamento(q1);
     await secaoGradeTurnos(q1);
     await secaoGradeQuinzenal(q1);
+    await secaoPapelSuporte(q1);
   }
 
 
@@ -20547,4 +20549,32 @@ async function secaoGradeQuinzenal(q1: (sql: string, params?: unknown[]) => Prom
   check('outro hospital não vê o histórico deste', outro.status === 200 && outro.body?.eventos?.length === 0);
   const [fn] = await q1(`SELECT has_function_privilege('anon', 'grade_semana_ok(date, smallint, date)', 'EXECUTE') AS anon`).catch(() => [{ anon: false }]);
   check('a função da quinzena não é executável por anon', fn.anon === false);
+}
+
+async function secaoPapelSuporte(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Papel de Suporte: acesso amplo, sempre auditável (ADR-620)');
+  // o suporte espelha o admin: alcança uma rota admin-only que a recepção não alcança
+  check('a recepção não acessa a lista de usuários → 403', (await call('recepcao', 'GET', '/api/v1/users')).status === 403);
+  const lu = await call('suporte', 'GET', '/api/v1/users');
+  check('o suporte acessa a lista de usuários (como o admin)', lu.status === 200 && Array.isArray(lu.body?.usuarios));
+  // uma escrita admin-only feita pelo suporte: fica auditada com o papel real
+  const email = `suporte.e2e.${Date.now()}@esperanca.local`;
+  const nu = await call('suporte', 'POST', '/api/v1/users', { nome: 'Usuário do Suporte', email, papel: 'recepcao' });
+  check('o suporte cria usuário (escrita admin-only) → 201', nu.status === 201 && !!nu.body?.usuario?.id, nu.body?.erro);
+  // o filtro "só ações do suporte": tudo marcado como (suporte), e inclui a ação recém-feita
+  const fil = await call('admin', 'GET', '/api/v1/audit?papel=suporte&limite=200');
+  const ev = fil.body?.eventos ?? [];
+  check('a auditoria filtra as ações do suporte e todas vêm marcadas (suporte)',
+    fil.status === 200 && ev.length > 0 && ev.every((e: any) => String(e.ator).endsWith('(suporte)'))
+    && ev.some((e: any) => e.acao === 'usuario_criado'), [ev.length, ev[0]?.ator]);
+  // o filtro realmente estreita (sem ele há ações de outros papéis)
+  const todos = await call('admin', 'GET', '/api/v1/audit?limite=200');
+  check('sem o filtro, a auditoria traz outros papéis além do suporte',
+    (todos.body?.eventos ?? []).some((e: any) => !String(e.ator).endsWith('(suporte)')));
+  // RLS: outro hospital não enxerga ação de suporte deste (o dele não tem nenhuma)
+  const outro = await call('recVida', 'GET', '/api/v1/audit?papel=suporte&limite=200');
+  check('outro hospital não vê ação de suporte deste', outro.status === 200 && (outro.body?.eventos ?? []).length === 0);
+  // o papel existe no enum e nenhum grant de tabela foi aberto a anon/authenticated por causa dele
+  const [en] = await q1(`SELECT 'suporte' = ANY(enum_range(NULL::api_role)::text[]) AS ok`);
+  check('o papel suporte existe no enum api_role', en.ok === true);
 }

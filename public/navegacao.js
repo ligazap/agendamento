@@ -197,6 +197,7 @@ export const PERFIS = [
   { id: 'farmacia', nome: 'Farmácia', modulos: ['suprimentos', 'oncologia', 'sadt', 'assistencial'] },
   { id: 'faturamento', nome: 'Faturamento', modulos: ['faturamento', 'financeiro', 'controladoria'] },
   { id: 'gestor', nome: 'Gestor', modulos: ['gerencial', 'controladoria', 'financeiro', 'hotelaria'] },
+  { id: 'suporte', nome: 'Suporte', modulos: null },
   { id: 'admin', nome: 'Administrador', modulos: null },
 ];
 

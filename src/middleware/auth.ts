@@ -4,7 +4,7 @@ import { pool } from '../db.js';
 import { AppError, forbidden } from '../lib/errors.js';
 import { SESSION_TOKEN_RE, sessionFromToken } from '../services/users.js';
 
-export type Role = 'api_bot_whatsapp' | 'recepcao' | 'farmacia' | 'faturamento' | 'admin' | 'integracao_fhir';
+export type Role = 'api_bot_whatsapp' | 'recepcao' | 'farmacia' | 'faturamento' | 'admin' | 'suporte' | 'integracao_fhir';
 export type Origin = 'whatsapp_ia' | 'recepcao' | 'sistema';
 
 export interface TenantSettings {
@@ -93,8 +93,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   } catch (e) { next(e); }
 }
 
+// O suporte (ADR-620) espelha o admin: acesso amplo, mas o papel real vai na sessão e em toda auditoria.
+export const ehAdmin = (role: Role) => role === 'admin' || role === 'suporte';
 export const allow = (...roles: Role[]) => (req: Request, _res: Response, next: NextFunction) =>
-  roles.includes(req.ctx.role) || req.ctx.role === 'admin' ? next() : next(forbidden());
+  roles.includes(req.ctx.role) || ehAdmin(req.ctx.role) ? next() : next(forbidden());
 
 export const BOT_AND_STAFF: Role[] = ['api_bot_whatsapp', 'recepcao', 'admin'];
 export const STAFF: Role[] = ['recepcao', 'farmacia', 'faturamento', 'admin'];

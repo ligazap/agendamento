@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zo', data: 'dezembro de 2026', titulo: 'Papel de Suporte', itens: [
+    'Novo papel Suporte: acesso amplo (como o admin), para quem dá suporte ao hospital resolver qualquer coisa.',
+    'Sempre auditável: toda ação do suporte entra na auditoria marcada como (suporte), e nada pode ser apagado.',
+    'Na Auditoria, o filtro "Só ações do suporte" lista tudo o que o suporte fez.',
+  ] },
   { versao: '2026-12-zn', data: 'dezembro de 2026', titulo: 'Grade quinzenal, de equipamento e histórico', itens: [
     'Grade quinzenal: o bloco vale a cada 2, 3 ou 4 semanas, com as próximas datas na prévia.',
     'Quem ficou fora da grade vai, num clique, para a Remarcação em lote.',

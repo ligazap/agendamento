@@ -10,7 +10,7 @@ import { audit } from './audit.js';
 export const SESSION_TTL_HOURS = 12;
 export const SESSION_IDLE_MINUTES = 120;
 export const SESSION_TOKEN_RE = /^lss_[A-Za-z0-9]{43}$/;
-const ROLES = ['recepcao', 'farmacia', 'faturamento', 'admin'] as const;
+const ROLES = ['recepcao', 'farmacia', 'faturamento', 'suporte', 'admin'] as const;
 
 const email = z.string().trim().toLowerCase().email('e-mail inválido').max(200);
 

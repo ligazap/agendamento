@@ -10,7 +10,7 @@
  */
 import { z } from 'zod';
 import type { Db } from '../db.js';
-import type { Ctx } from '../middleware/auth.js';
+import { ehAdmin, type Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { assertOwnership, getAppointment } from './appointments.js';   // importação circular: só usado dentro das funções
@@ -55,7 +55,7 @@ export async function registrarConduta(db: Db, ctx: Ctx, id: string, b: z.infer<
   if (t.status !== 'sintomatico') throw new AppError(422, 'CONDUTA_INVALIDA', 'A conduta é registrada só para o paciente com sintomas');
   if (t.conduct) throw new AppError(409, 'CONDUTA_JA_REGISTRADA', 'A conduta desta triagem já foi registrada', { conduta: t.conduct });
   if (b.conduta === 'liberado_medico') {
-    if (ctx.role !== 'admin') throw new AppError(403, 'FORBIDDEN', 'Só o admin registra a liberação médica');
+    if (!ehAdmin(ctx.role)) throw new AppError(403, 'FORBIDDEN', 'Só o admin (ou o suporte) registra a liberação médica');
     if (!b.observacao) throw new AppError(422, 'OBSERVACAO_OBRIGATORIA', 'Informe o médico e o motivo da liberação');
   }
   await db.query(`UPDATE respiratory_screenings SET conduct = $2, conduct_notes = $3, conduct_by = $4, conduct_at = now() WHERE id = $1`,
