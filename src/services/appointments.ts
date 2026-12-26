@@ -240,7 +240,7 @@ async function lockResources(db: Db, s: { professionalId: string | null; roomId:
 }
 
 export async function createAppointment(db: Db, ctx: Ctx, b: CreateAppointmentInput,
-                                        opts: { rescheduledFrom?: string; ignoreId?: string; silent?: boolean; memo?: Memo; grupo?: EtapaDeGrupo } = {}) {
+                                        opts: { rescheduledFrom?: string; ignoreId?: string; silent?: boolean; memo?: Memo; grupo?: EtapaDeGrupo; desfazerFalta?: boolean } = {}) {
   const r = await criarAgendamento(db, ctx, b, opts);
   return r.dto ?? getAppointment(db, ctx, r.id);
 }
@@ -258,7 +258,7 @@ export async function createAppointmentResumo(db: Db, ctx: Ctx, b: CreateAppoint
 export interface EtapaDeGrupo { id: string; irmaos: string[] }
 
 async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
-                                opts: { rescheduledFrom?: string; ignoreId?: string; silent?: boolean; memo?: Memo; grupo?: EtapaDeGrupo }) {
+                                opts: { rescheduledFrom?: string; ignoreId?: string; silent?: boolean; memo?: Memo; grupo?: EtapaDeGrupo; desfazerFalta?: boolean }) {
   const memo = opts.memo;
   // 1. Slot (token assinado ou modo explícito da equipe)
   const slot = await resolveSlot(db, ctx, b, memo);
@@ -277,9 +277,10 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   if (isEncaixe && p.appointment_type !== 'consulta') throw new AppError(422, 'ENCAIXE_INVALIDO', 'Encaixe aplica-se a consultas.');
   if (['primeira_consulta', 'retorno', 'parecer'].includes(subtype) && p.appointment_type !== 'consulta')
     throw new AppError(422, 'SUBTIPO_INVALIDO', `Subtipo ${subtype} só se aplica a consultas.`);
-  if (slot.start.getTime() < Date.now() - 5 * 60_000) throw new AppError(422, 'HORARIO_PASSADO', 'Horário no passado');
+  // Falta desfeita (ADR-597): o mesmo horário de hoje volta, mesmo que já tenha passado; a janela não se aplica.
+  if (!opts.desfazerFalta && slot.start.getTime() < Date.now() - 5 * 60_000) throw new AppError(422, 'HORARIO_PASSADO', 'Horário no passado');
   // Janela de agendamento (ADR-163): o encaixe e as séries não seguem a janela.
-  const serie = !!(memo || opts.grupo);
+  const serie = !!(memo || opts.grupo || opts.desfazerFalta);
   if (!isEncaixe && !serie) await janela.verificar(db, ctx, p, slot.start);
   // Vagas protegidas (ADR-173): o canal automático não marca o horário reservado pela equipe.
   if (!isEncaixe) await vagasProt.verificar(db, ctx, { professionalId: slot.professionalId, start: slot.start });
