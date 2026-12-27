@@ -9310,6 +9310,33 @@ api.post('/lab/results/:id/communicate', allow(...STAFF), h(async (req, res) => 
   const b = lab.comunicacaoSchema.parse(req.body);
   res.json(await tx(req, (db) => lab.comunicarCritico(db, req.ctx, id, b)));
 }));
+// Laboratório, da coleta à liberação (ADR-661 a 664)
+api.post('/lab/orders/:id/reject', allow(...STAFF), h(async (req, res) => {   // rejeição de amostra e recoleta (ADR-661)
+  const id = uuidParam(req);
+  const b = lab.rejeitarSchema.parse(req.body);
+  res.json(await tx(req, (db) => lab.rejeitarAmostra(db, req.ctx, id, b)));
+}));
+api.post('/lab/results/:id/delta-ack', allow(...STAFF), h(async (req, res) => {   // conferência do delta check (ADR-663)
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lab.conferirDelta(db, req.ctx, id)));
+}));
+api.get('/lab/collection-map', allow(...STAFF), h(async (req, res) => {   // mapa de coleta (ADR-662)
+  res.json(await tx(req, (db) => lab.mapaColeta(db, req.ctx)));
+}));
+api.post('/lab/orders/:id/store', allow(...STAFF), h(async (req, res) => {   // soroteca: guardar amostra (ADR-664)
+  const id = uuidParam(req);
+  const b = lab.guardarSchema.parse(req.body);
+  res.json(await tx(req, (db) => lab.guardarAmostra(db, req.ctx, id, b)));
+}));
+api.get('/lab/storage', allow(...STAFF), h(async (req, res) => {   // soroteca: painel (ADR-664)
+  const q = lab.sorotecaSchema.parse(req.query);
+  res.json(await tx(req, (db) => lab.sorotecaPainel(db, req.ctx, q)));
+}));
+api.post('/lab/storage/:id/discard', allow(...STAFF), h(async (req, res) => {   // soroteca: descartar amostra (ADR-664)
+  const id = uuidParam(req);
+  const b = lab.descartarSchema.parse(req.body);
+  res.json(await tx(req, (db) => lab.descartarAmostra(db, req.ctx, id, b)));
+}));
 
 // Enfermagem na central de infusão: sinais vitais, checagem à beira do leito com dupla conferência, reações e extravasamento
 api.get('/nursing', allow(...STAFF), h(async (req, res) => {

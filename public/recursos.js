@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzf', data: 'dezembro de 2026', titulo: 'Laboratório: da coleta à liberação com mais segurança', aba: 'laboratorio', itens: [
+    'Rejeição de amostra e recoleta: rejeite a amostra imprópria (hemólise, coágulo, volume, identificação) com motivo; o pedido volta para nova coleta, com histórico.',
+    'Etiqueta de tubo e mapa de coleta: imprima a etiqueta por tubo (código da amostra em barras) e o mapa de quem coletar no posto, com os tubos.',
+    'Delta check: avisa quando o resultado varia muito do anterior do paciente; a liberação só sai depois de conferir a variação.',
+    'Soroteca: guarde a amostra após o laudo com local e prazo, veja as vencidas e registre o descarte com motivo.',
+  ] },
   { versao: '2026-12-zze', data: 'dezembro de 2026', titulo: 'Consultório Médico ágil: chamar e abrir a ficha num passo', itens: [
     'Painel de chamada › Iniciar atendimento: ao iniciar, a ficha completa do paciente abre na hora (prontuário já carregado), sem digitar nada.',
     'Linha em atendimento › Abrir ficha: reabra a ficha do paciente a qualquer momento, direto da fila.',

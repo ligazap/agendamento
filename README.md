@@ -192,6 +192,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Reembolso ao paciente:** devolução pelo caixa (dinheiro ou Pix) do saldo que o paciente tem a receber (sobra de adiantamento ou pagamento a maior), com motivo e autorização do admin. Ver ADR-658.
 - **Reapresentação de conta de convênio:** glosa mantida ou parcial pode ser reapresentada num novo lote TISS, com prazo, histórico e vínculo ao número do lote. Ver ADR-659.
 - **Consultório Médico ágil:** no painel de chamada, "Iniciar atendimento" (ou "Abrir ficha") abre a ficha completa do paciente num passo, sem digitar o prontuário; inicia o atendimento e é auditado. Ver ADR-660.
+- **Laboratório, da coleta à liberação com segurança:** rejeição de amostra e recoleta com histórico (ADR-661); tubo por exame, etiqueta de tubo imprimível (código da amostra em barras) e mapa de coleta do posto (ADR-662); delta check, que acusa variação grande vs. o resultado anterior do paciente e só libera após conferir (ADR-663); soroteca, guarda da amostra com local e prazo, vencidas e descarte com motivo (ADR-664).
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

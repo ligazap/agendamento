@@ -13,31 +13,33 @@ import * as valorCritico from './valorCritico.js';
 import { audit } from './audit.js';
 
 type Padrao = [exam: string, examName: string, code: string, name: string, unit: string, dec: number,
-               refLow: number | null, refHigh: number | null, critLow: number | null, critHigh: number | null];
-/** Valores de referência usuais de adulto: ponto de partida, o laboratório revisa conforme o próprio método. */
+               refLow: number | null, refHigh: number | null, critLow: number | null, critHigh: number | null,
+               tube: string | null, deltaLimit: number | null];
+/** Valores de referência usuais de adulto: ponto de partida, o laboratório revisa conforme o próprio método.
+ *  tube: tubo de coleta (ADR-662); deltaLimit: variação % que dispara o delta check (ADR-663). */
 export const CATALOGO_PADRAO: Padrao[] = [
-  ['HEMOGRAMA', 'Hemograma', 'HB', 'Hemoglobina', 'g/dL', 1, 12, 16, 7, 20],
-  ['HEMOGRAMA', 'Hemograma', 'HT', 'Hematócrito', '%', 1, 36, 48, 20, 60],
-  ['HEMOGRAMA', 'Hemograma', 'LEUC', 'Leucócitos', '/mm³', 0, 4000, 11000, 1000, 50000],
-  ['HEMOGRAMA', 'Hemograma', 'NEUT', 'Neutrófilos', '/mm³', 0, 1500, 7500, 500, null],
-  ['HEMOGRAMA', 'Hemograma', 'LINF', 'Linfócitos', '/mm³', 0, 1000, 4000, null, null],
-  ['HEMOGRAMA', 'Hemograma', 'PLAQ', 'Plaquetas', '/mm³', 0, 150000, 450000, 20000, 1000000],
-  ['CREATININA', 'Creatinina', 'CREAT', 'Creatinina', 'mg/dL', 2, 0.6, 1.2, null, 5],
-  ['UREIA', 'Ureia', 'UREIA', 'Ureia', 'mg/dL', 0, 15, 45, null, 200],
-  ['ELETROLITOS', 'Eletrólitos', 'NA', 'Sódio', 'mmol/L', 0, 135, 145, 120, 160],
-  ['ELETROLITOS', 'Eletrólitos', 'K', 'Potássio', 'mmol/L', 1, 3.5, 5.1, 2.8, 6.2],
-  ['ELETROLITOS', 'Eletrólitos', 'MG', 'Magnésio', 'mg/dL', 1, 1.6, 2.6, 1, null],
-  ['HEPATICA', 'Função hepática', 'TGO', 'TGO (AST)', 'U/L', 0, 0, 40, null, null],
-  ['HEPATICA', 'Função hepática', 'TGP', 'TGP (ALT)', 'U/L', 0, 0, 41, null, null],
-  ['HEPATICA', 'Função hepática', 'BT', 'Bilirrubina total', 'mg/dL', 2, 0.2, 1.2, null, 15],
-  ['HEPATICA', 'Função hepática', 'FA', 'Fosfatase alcalina', 'U/L', 0, 40, 129, null, null],
-  ['GLICEMIA', 'Glicemia', 'GLI', 'Glicose', 'mg/dL', 0, 70, 99, 50, 400],
-  ['MARCADORES', 'Marcadores tumorais', 'CEA', 'CEA', 'ng/mL', 1, 0, 5, null, null],
-  ['MARCADORES', 'Marcadores tumorais', 'CA125', 'CA 125', 'U/mL', 1, 0, 35, null, null],
-  ['MARCADORES', 'Marcadores tumorais', 'CA153', 'CA 15-3', 'U/mL', 1, 0, 31, null, null],
-  ['MARCADORES', 'Marcadores tumorais', 'CA199', 'CA 19-9', 'U/mL', 1, 0, 37, null, null],
-  ['MARCADORES', 'Marcadores tumorais', 'PSA', 'PSA total', 'ng/mL', 2, 0, 4, null, null],
-  ['COAGULOGRAMA', 'Coagulograma', 'INR', 'INR (tempo de protrombina)', 'razão', 2, 0.8, 1.2, null, 5],   // procedimento invasivo (ADR-233)
+  ['HEMOGRAMA', 'Hemograma', 'HB', 'Hemoglobina', 'g/dL', 1, 12, 16, 7, 20, 'edta', 50],
+  ['HEMOGRAMA', 'Hemograma', 'HT', 'Hematócrito', '%', 1, 36, 48, 20, 60, 'edta', null],
+  ['HEMOGRAMA', 'Hemograma', 'LEUC', 'Leucócitos', '/mm³', 0, 4000, 11000, 1000, 50000, 'edta', 50],
+  ['HEMOGRAMA', 'Hemograma', 'NEUT', 'Neutrófilos', '/mm³', 0, 1500, 7500, 500, null, 'edta', 50],
+  ['HEMOGRAMA', 'Hemograma', 'LINF', 'Linfócitos', '/mm³', 0, 1000, 4000, null, null, 'edta', null],
+  ['HEMOGRAMA', 'Hemograma', 'PLAQ', 'Plaquetas', '/mm³', 0, 150000, 450000, 20000, 1000000, 'edta', 50],
+  ['CREATININA', 'Creatinina', 'CREAT', 'Creatinina', 'mg/dL', 2, 0.6, 1.2, null, 5, 'soro', 50],
+  ['UREIA', 'Ureia', 'UREIA', 'Ureia', 'mg/dL', 0, 15, 45, null, 200, 'soro', null],
+  ['ELETROLITOS', 'Eletrólitos', 'NA', 'Sódio', 'mmol/L', 0, 135, 145, 120, 160, 'soro', 50],
+  ['ELETROLITOS', 'Eletrólitos', 'K', 'Potássio', 'mmol/L', 1, 3.5, 5.1, 2.8, 6.2, 'soro', 50],
+  ['ELETROLITOS', 'Eletrólitos', 'MG', 'Magnésio', 'mg/dL', 1, 1.6, 2.6, 1, null, 'soro', null],
+  ['HEPATICA', 'Função hepática', 'TGO', 'TGO (AST)', 'U/L', 0, 0, 40, null, null, 'soro', null],
+  ['HEPATICA', 'Função hepática', 'TGP', 'TGP (ALT)', 'U/L', 0, 0, 41, null, null, 'soro', null],
+  ['HEPATICA', 'Função hepática', 'BT', 'Bilirrubina total', 'mg/dL', 2, 0.2, 1.2, null, 15, 'soro', null],
+  ['HEPATICA', 'Função hepática', 'FA', 'Fosfatase alcalina', 'U/L', 0, 40, 129, null, null, 'soro', null],
+  ['GLICEMIA', 'Glicemia', 'GLI', 'Glicose', 'mg/dL', 0, 70, 99, 50, 400, 'fluoreto', null],
+  ['MARCADORES', 'Marcadores tumorais', 'CEA', 'CEA', 'ng/mL', 1, 0, 5, null, null, 'soro', null],
+  ['MARCADORES', 'Marcadores tumorais', 'CA125', 'CA 125', 'U/mL', 1, 0, 35, null, null, 'soro', null],
+  ['MARCADORES', 'Marcadores tumorais', 'CA153', 'CA 15-3', 'U/mL', 1, 0, 31, null, null, 'soro', null],
+  ['MARCADORES', 'Marcadores tumorais', 'CA199', 'CA 19-9', 'U/mL', 1, 0, 37, null, null, 'soro', null],
+  ['MARCADORES', 'Marcadores tumorais', 'PSA', 'PSA total', 'ng/mL', 2, 0, 4, null, null, 'soro', null],
+  ['COAGULOGRAMA', 'Coagulograma', 'INR', 'INR (tempo de protrombina)', 'razão', 2, 0.8, 1.2, null, 5, 'citrato', null],   // procedimento invasivo (ADR-233)
 ];
 
 const num = z.number().min(-100000).max(10000000);
@@ -89,8 +91,8 @@ export async function carregarPadrao(db: Db, ctx: Ctx) {
   let incluidos = 0;
   for (const [i, p] of CATALOGO_PADRAO.entries()) {
     const r = await db.query(
-      `INSERT INTO lab_analytes (tenant_id, exam_code, exam_name, code, name, unit, decimals, ref_low, ref_high, critical_low, critical_high, position)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (tenant_id, code) DO NOTHING`,
+      `INSERT INTO lab_analytes (tenant_id, exam_code, exam_name, code, name, unit, decimals, ref_low, ref_high, critical_low, critical_high, tube, delta_limit_pct, position)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (tenant_id, code) DO NOTHING`,
       [ctx.tenantId, ...p, i + 1]);
     incluidos += r.rowCount ?? 0;
   }
@@ -135,8 +137,9 @@ const PEDIDO_SQL = `
     FROM lab_orders o JOIN patients p ON p.id = o.patient_id JOIN professionals pr ON pr.id = o.requester_id
     LEFT JOIN appointments a ON a.id = o.appointment_id`;
 
+type PedidoRes = { linhas: any[]; tubos: string[] };
 async function resultadosDe(db: Db, pedidos: any[]) {
-  const m = new Map<string, any[]>();
+  const m = new Map<string, PedidoRes>();
   if (!pedidos.length) return m;
   const exames = [...new Set(pedidos.flatMap((o) => o.exams))];
   const [{ rows: analitos }, { rows: res }] = await Promise.all([
@@ -144,35 +147,50 @@ async function resultadosDe(db: Db, pedidos: any[]) {
     db.query(`SELECT * FROM lab_results WHERE order_id = ANY($1)`, [pedidos.map((o) => o.id)]),
   ]);
   for (const o of pedidos) {
-    const linhas = analitos.filter((a: any) => o.exams.includes(a.exam_code) && (a.active || res.some((r: any) => r.order_id === o.id && r.analyte_id === a.id)))
+    const temRes = !!o.resulted_at;   // pós-rejeição (resulted_at nulo) não mostra resultado antigo
+    const dos = analitos.filter((a: any) => o.exams.includes(a.exam_code));
+    const linhas = dos.filter((a: any) => a.active || (temRes && res.some((r: any) => r.order_id === o.id && r.analyte_id === a.id)))
       .map((a: any) => {
-        const r = res.find((x: any) => x.order_id === o.id && x.analyte_id === a.id);
+        const r = temRes ? res.find((x: any) => x.order_id === o.id && x.analyte_id === a.id) : null;
         return { analito_id: a.id, exame: a.exam_code, codigo: a.code, nome: a.name, unidade: a.unit, casas: a.decimals,
                  ref_min: n(a.ref_low), ref_max: n(a.ref_high), resultado_id: r?.id ?? null, valor: r ? Number(r.value) : null, sinal: r?.flag ?? null,
-                 comunicacao: r?.communicated_at ? { a: r.communicated_to, em: r.communicated_at, por: r.communicated_by, leitura_confirmada: r.read_back } : null };
+                 comunicacao: r?.communicated_at ? { a: r.communicated_to, em: r.communicated_at, por: r.communicated_by, leitura_confirmada: r.read_back } : null,
+                 delta_alerta: !!r?.delta_alert, delta_conferido: !!r?.delta_ack_at,
+                 delta: r?.delta_alert ? { anterior: n(r.prev_value), em: r.prev_at, variacao_pct: n(r.delta_pct) } : null };
       });
-    m.set(o.id, linhas);
+    const tubos = [...new Set(dos.map((a: any) => a.tube).filter(Boolean))].sort();
+    m.set(o.id, { linhas, tubos });
   }
   return m;
 }
 
-const pedidoView = (o: any, linhas: any[]) => ({
-  id: o.id, codigo: o.code, situacao: o.status, prioridade: o.priority, exames: o.exams, observacao: o.notes,
+const pedidoView = (o: any, linhas: any[], tubos: string[] = []) => ({
+  id: o.id, codigo: o.code, situacao: o.status, prioridade: o.priority, exames: o.exams, observacao: o.notes, tubos,
   paciente: { id: o.patient_id, nome: o.paciente, prontuario: o.prontuario }, atendimento: o.atendimento, solicitante: o.solicitante,
   solicitado: { por: o.requested_by, em: o.requested_at },
   coleta: o.collected_at ? { por: o.collected_by, em: o.collected_at, amostra: o.sample_id } : null,
+  recoletas: o.recollection_count ?? 0,
   resultado: o.resulted_at ? { por: o.resulted_by, em: o.resulted_at } : null,
   liberacao: o.released_at ? { por: o.released_by, em: o.released_at } : null,
   cancelamento: o.cancelled_at ? { por: o.cancelled_by, em: o.cancelled_at, motivo: o.cancel_reason } : null,
   resultados: linhas,
   criticos_pendentes: linhas.filter((l) => l.sinal?.startsWith('critico') && !l.comunicacao).length,
+  deltas_pendentes: linhas.filter((l) => l.delta_alerta && !l.delta_conferido).length,
   alterados: linhas.filter((l) => l.sinal && l.sinal !== 'normal').length,
 });
 
 export async function obterPedido(db: Db, ctx: Ctx, id: string) {
   const { rows: [o] } = await db.query(`${PEDIDO_SQL} WHERE o.id = $1`, [id]);
   if (!o) throw notFound('Pedido de exame');
-  return pedidoView(o, (await resultadosDe(db, [o])).get(o.id) ?? []);
+  const r = (await resultadosDe(db, [o])).get(o.id) ?? { linhas: [], tubos: [] };
+  const [{ rows: [st] }, { rows: rej }] = await Promise.all([
+    db.query(`SELECT * FROM lab_sample_storage WHERE order_id = $1 AND discarded_at IS NULL`, [id]),
+    db.query(`SELECT reason, note, rejected_by, rejected_at FROM lab_sample_rejections WHERE order_id = $1 ORDER BY rejected_at DESC`, [id]),
+  ]);
+  return { ...pedidoView(o, r.linhas, r.tubos),
+    soroteca: st ? { id: st.id, local: st.location, guardado_por: st.stored_by, em: st.stored_at, vence_em: st.expires_at, vencida: new Date(st.expires_at) < new Date() } : null,
+    rejeicoes: rej.map((x: any) => ({ motivo: x.reason, observacao: x.note, por: x.rejected_by, em: x.rejected_at })),
+  };
 }
 
 export async function solicitar(db: Db, ctx: Ctx, b: z.infer<typeof pedidoSchema>) {
@@ -228,19 +246,41 @@ export async function lancarResultados(db: Db, ctx: Ctx, id: string, b: z.infer<
   const { rows: analitos } = await db.query(`SELECT * FROM lab_analytes WHERE code = ANY($1) AND exam_code = ANY($2)`, [codigos, o.exams]);
   const fora = codigos.filter((c) => !analitos.some((a: any) => a.code === c));
   if (fora.length) throw new AppError(422, 'ANALITO_FORA_DO_PEDIDO', `Analito que não é dos exames do pedido: ${fora.join(', ')}`, { fora });
+  // delta check (ADR-663): valor anterior liberado do paciente, por analito com limite configurado
+  const comDelta = analitos.filter((a: any) => a.delta_limit_pct !== null);
+  const anterior = new Map<string, { valor: number; em: any }>();
+  if (comDelta.length) {
+    const { rows: prev } = await db.query(
+      `SELECT DISTINCT ON (r.analyte_id) r.analyte_id, r.value, o2.released_at
+         FROM lab_results r JOIN lab_orders o2 ON o2.id = r.order_id
+        WHERE o2.patient_id = $1 AND o2.status = 'liberado' AND o2.id <> $2 AND r.analyte_id = ANY($3)
+        ORDER BY r.analyte_id, o2.released_at DESC`,
+      [o.patient_id, id, comDelta.map((a: any) => a.id)]);
+    for (const p of prev) anterior.set(p.analyte_id, { valor: Number(p.value), em: p.released_at });
+  }
   const sinais: Record<string, string> = {};
   for (const a of analitos) {
     const v = b.valores[a.code], flag = sinalizar(v, a);
     sinais[a.code] = flag;
-    // valor alterado depois de comunicado: a comunicação anterior deixa de valer
+    let prevValue: number | null = null, prevAt: any = null, deltaPct: number | null = null, deltaAlert = false;
+    const pr = anterior.get(a.id);
+    if (a.delta_limit_pct !== null && pr && pr.valor !== 0) {
+      prevValue = pr.valor; prevAt = pr.em;
+      deltaPct = Math.round(Math.abs((v - pr.valor) / pr.valor) * 10000) / 100;
+      deltaAlert = deltaPct > Number(a.delta_limit_pct);
+    }
+    // valor alterado depois de comunicado/conferido: a comunicação e a conferência anteriores deixam de valer
     await db.query(
-      `INSERT INTO lab_results (tenant_id, order_id, analyte_id, value, flag) VALUES ($1,$2,$3,$4,$5)
+      `INSERT INTO lab_results (tenant_id, order_id, analyte_id, value, flag, prev_value, prev_at, delta_pct, delta_alert) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        ON CONFLICT (tenant_id, order_id, analyte_id) DO UPDATE SET value = EXCLUDED.value, flag = EXCLUDED.flag,
+         prev_value = EXCLUDED.prev_value, prev_at = EXCLUDED.prev_at, delta_pct = EXCLUDED.delta_pct, delta_alert = EXCLUDED.delta_alert,
+         delta_ack_by = CASE WHEN lab_results.value = EXCLUDED.value THEN lab_results.delta_ack_by END,
+         delta_ack_at = CASE WHEN lab_results.value = EXCLUDED.value THEN lab_results.delta_ack_at END,
          communicated_to = CASE WHEN lab_results.value = EXCLUDED.value THEN lab_results.communicated_to END,
          communicated_at = CASE WHEN lab_results.value = EXCLUDED.value THEN lab_results.communicated_at END,
          communicated_by = CASE WHEN lab_results.value = EXCLUDED.value THEN lab_results.communicated_by END,
          read_back = CASE WHEN lab_results.value = EXCLUDED.value THEN lab_results.read_back END`,
-      [ctx.tenantId, id, a.id, v, flag]);
+      [ctx.tenantId, id, a.id, v, flag, prevValue, prevAt, deltaPct, deltaAlert]);
   }
   await db.query(`UPDATE lab_orders SET status = 'em_analise', resulted_at = now(), resulted_by = $2 WHERE id = $1`, [id, ator(ctx)]);
   await audit(db, ctx, { entity: 'lab_order', entityId: id, action: 'resultado', oldStatus: o.status, newStatus: 'em_analise', diff: { valores: b.valores, sinais } });
@@ -268,11 +308,13 @@ export async function liberar(db: Db, ctx: Ctx, id: string) {
   const o = await pedidoParaAlterar(db, id);
   if (o.status !== 'em_analise') throw new AppError(422, 'SITUACAO_INVALIDA', `O pedido está ${o.status}`);
   if (o.resulted_by === ator(ctx)) throw new AppError(422, 'MESMO_RESPONSAVEL', 'Quem lançou os resultados não libera o laudo: peça a outra pessoa que confira');
-  const linhas = (await resultadosDe(db, [o])).get(o.id) ?? [];
+  const linhas = ((await resultadosDe(db, [o])).get(o.id) ?? { linhas: [] }).linhas;
   const faltam = linhas.filter((l) => l.valor === null).map((l) => l.codigo);
   if (faltam.length) throw new AppError(422, 'RESULTADOS_INCOMPLETOS', `Faltam resultados: ${faltam.join(', ')}`, { faltam });
   const criticos = linhas.filter((l) => l.sinal?.startsWith('critico') && !l.comunicacao).map((l) => l.codigo);
   if (criticos.length) throw new AppError(422, 'CRITICO_NAO_COMUNICADO', `Valor crítico sem comunicação registrada: ${criticos.join(', ')}`, { criticos });
+  const deltas = linhas.filter((l) => l.delta_alerta && !l.delta_conferido).map((l) => l.codigo);
+  if (deltas.length) throw new AppError(422, 'DELTA_NAO_CONFERIDO', `Variação acima do limite (delta check) sem conferência: ${deltas.join(', ')}`, { deltas });
   await db.query(`UPDATE lab_orders SET status = 'liberado', released_at = now(), released_by = $2 WHERE id = $1`, [id, ator(ctx)]);
   await audit(db, ctx, { entity: 'lab_order', entityId: id, action: 'liberacao', oldStatus: 'em_analise', newStatus: 'liberado' });
   return obterPedido(db, ctx, id);
@@ -291,7 +333,7 @@ export async function painelLaboratorio(db: Db, ctx: Ctx, q: z.infer<typeof pain
     : q.situacao === 'liberados' ? `o.status = 'liberado' AND o.released_at > now() - interval '30 days'` : `o.requested_at > now() - interval '30 days'`;
   const { rows } = await db.query(`${PEDIDO_SQL} WHERE ${filtro} ORDER BY (o.priority = 'urgente') DESC, o.requested_at LIMIT 300`);
   const res = await resultadosDe(db, rows);
-  const pedidos = rows.map((o: any) => pedidoView(o, res.get(o.id) ?? []));
+  const pedidos = rows.map((o: any) => { const r = res.get(o.id) ?? { linhas: [], tubos: [] }; return pedidoView(o, r.linhas, r.tubos); });
   const { rows: [m] } = await db.query(
     `SELECT count(*) FILTER (WHERE status = 'solicitado')::int AS solicitados, count(*) FILTER (WHERE status = 'coletado')::int AS coletados,
             count(*) FILTER (WHERE status = 'em_analise')::int AS em_analise,
@@ -307,6 +349,93 @@ export async function painelLaboratorio(db: Db, ctx: Ctx, q: z.infer<typeof pain
               liberados_hoje: m.liberados_hoje, tempo_medio_coleta_liberacao_min: m.tat_min },
     pedidos,
   };
+}
+
+// ---------------------------------------------------------------- rejeição e recoleta (ADR-661)
+export const rejeitarSchema = z.object({
+  motivo: z.enum(['hemolise', 'coagulo', 'volume_insuficiente', 'identificacao', 'material_improprio', 'amostra_vencida', 'outro']),
+  observacao: z.string().trim().min(1).max(300).optional(),
+}).refine((b) => b.motivo !== 'outro' || !!b.observacao, { message: 'motivo "outro": descreva em observação' });
+
+export async function rejeitarAmostra(db: Db, ctx: Ctx, id: string, b: z.infer<typeof rejeitarSchema>) {
+  const o = await pedidoParaAlterar(db, id);
+  if (!['coletado', 'em_analise'].includes(o.status)) throw new AppError(422, 'SITUACAO_INVALIDA', `O pedido está ${o.status}: só rejeita amostra já coletada`);
+  await db.query(`INSERT INTO lab_sample_rejections (tenant_id, order_id, sample_code, reason, note, rejected_by) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [ctx.tenantId, id, o.sample_id, b.motivo, b.observacao ?? null, ator(ctx)]);
+  // volta para coletar de novo; os resultados (se houver) ficam ocultos até o novo lançamento (resulted_at nulo)
+  await db.query(`UPDATE lab_orders SET status = 'solicitado', collected_at = NULL, collected_by = NULL, sample_id = NULL,
+                    resulted_at = NULL, resulted_by = NULL, recollection_count = recollection_count + 1 WHERE id = $1`, [id]);
+  await audit(db, ctx, { entity: 'lab_order', entityId: id, action: 'rejeicao_amostra', oldStatus: o.status, newStatus: 'solicitado', diff: { motivo: b.motivo, observacao: b.observacao ?? null } });
+  return obterPedido(db, ctx, id);
+}
+
+// ---------------------------------------------------------------- delta check (ADR-663)
+export async function conferirDelta(db: Db, ctx: Ctx, resultadoId: string) {
+  const { rows: [r] } = await db.query(
+    `SELECT r.*, a.code, a.name FROM lab_results r JOIN lab_analytes a ON a.id = r.analyte_id WHERE r.id = $1 FOR UPDATE OF r`, [resultadoId]);
+  if (!r) throw notFound('Resultado');
+  if (!r.delta_alert) throw new AppError(422, 'SEM_DELTA', `${r.name} não tem alerta de variação`);
+  if (!r.delta_ack_at) {
+    await db.query(`UPDATE lab_results SET delta_ack_by = $2, delta_ack_at = now() WHERE id = $1`, [resultadoId, ator(ctx)]);
+    await audit(db, ctx, { entity: 'lab_order', entityId: r.order_id, action: 'delta_conferido',
+                           diff: { analito: r.code, variacao_pct: Number(r.delta_pct), anterior: Number(r.prev_value), atual: Number(r.value) } });
+  }
+  return obterPedido(db, ctx, r.order_id);
+}
+
+// ---------------------------------------------------------------- etiqueta e mapa de coleta (ADR-662)
+export async function mapaColeta(db: Db, ctx: Ctx) {
+  const { rows } = await db.query(`${PEDIDO_SQL} WHERE o.status = 'solicitado' ORDER BY (o.priority = 'urgente') DESC, o.requested_at LIMIT 300`);
+  const res = await resultadosDe(db, rows);
+  return {
+    gerado_em: new Date().toISOString(),
+    coletas: rows.map((o: any) => ({ id: o.id, codigo: o.code, prioridade: o.priority, paciente: { nome: o.paciente, prontuario: o.prontuario },
+      exames: o.exams, tubos: (res.get(o.id) ?? { tubos: [] }).tubos, recoletas: o.recollection_count ?? 0, solicitado_em: o.requested_at })),
+  };
+}
+
+// ---------------------------------------------------------------- soroteca (ADR-664)
+export const guardarSchema = z.object({ local: z.string().trim().min(1).max(60), dias: z.number().int().min(1).max(365).default(7) });
+export const descartarSchema = z.object({ motivo: z.string().trim().min(3).max(300) });
+export const sorotecaSchema = z.object({ situacao: z.enum(['guardadas', 'vencidas', 'todas']).default('guardadas') });
+
+export async function guardarAmostra(db: Db, ctx: Ctx, id: string, b: z.infer<typeof guardarSchema>) {
+  const o = await pedidoParaAlterar(db, id);
+  if (o.status !== 'liberado') throw new AppError(422, 'SITUACAO_INVALIDA', 'A amostra entra na soroteca depois do laudo liberado');
+  const { rows: [ja] } = await db.query(`SELECT 1 FROM lab_sample_storage WHERE order_id = $1 AND discarded_at IS NULL`, [id]);
+  if (ja) throw new AppError(409, 'JA_GUARDADA', 'Esta amostra já está na soroteca');
+  const { rows: [s] } = await db.query(
+    `INSERT INTO lab_sample_storage (tenant_id, order_id, sample_code, location, stored_by, expires_at)
+     VALUES ($1,$2,$3,$4,$5, now() + ($6 || ' days')::interval) RETURNING id`,
+    [ctx.tenantId, id, o.sample_id ?? o.code, b.local, ator(ctx), String(b.dias)]);
+  await audit(db, ctx, { entity: 'lab_sample_storage', entityId: s.id, action: 'guarda', diff: { pedido: o.code, local: b.local, dias: b.dias } });
+  return obterPedido(db, ctx, id);
+}
+
+export async function descartarAmostra(db: Db, ctx: Ctx, storageId: string, b: z.infer<typeof descartarSchema>) {
+  const { rows: [s] } = await db.query(`SELECT * FROM lab_sample_storage WHERE id = $1 FOR UPDATE`, [storageId]);
+  if (!s) throw notFound('Amostra na soroteca');
+  if (s.discarded_at) throw new AppError(422, 'JA_DESCARTADA', 'Esta amostra já foi descartada');
+  await db.query(`UPDATE lab_sample_storage SET discarded_by = $2, discarded_at = now(), discard_reason = $3 WHERE id = $1`, [storageId, ator(ctx), b.motivo]);
+  await audit(db, ctx, { entity: 'lab_sample_storage', entityId: storageId, action: 'descarte', reason: b.motivo });
+  return { ok: true };
+}
+
+export async function sorotecaPainel(db: Db, ctx: Ctx, q: z.infer<typeof sorotecaSchema>) {
+  const filtro = q.situacao === 'guardadas' ? `s.discarded_at IS NULL`
+    : q.situacao === 'vencidas' ? `s.discarded_at IS NULL AND s.expires_at < now()` : `s.stored_at > now() - interval '90 days'`;
+  const { rows } = await db.query(
+    `SELECT s.*, o.code AS pedido, p.name AS paciente, p.medical_record AS prontuario
+       FROM lab_sample_storage s JOIN lab_orders o ON o.id = s.order_id JOIN patients p ON p.id = o.patient_id
+      WHERE ${filtro} ORDER BY s.discarded_at IS NOT NULL, s.expires_at LIMIT 300`);
+  const amostras = rows.map((s: any) => ({ id: s.id, pedido: s.pedido, amostra: s.sample_code, local: s.location,
+    paciente: { nome: s.paciente, prontuario: s.prontuario }, guardado: { por: s.stored_by, em: s.stored_at }, vence_em: s.expires_at,
+    vencida: !s.discarded_at && new Date(s.expires_at) < new Date(),
+    descarte: s.discarded_at ? { por: s.discarded_by, em: s.discarded_at, motivo: s.discard_reason } : null }));
+  const { rows: [m] } = await db.query(
+    `SELECT count(*) FILTER (WHERE discarded_at IS NULL)::int AS guardadas,
+            count(*) FILTER (WHERE discarded_at IS NULL AND expires_at < now())::int AS vencidas FROM lab_sample_storage`);
+  return { situacao: q.situacao, resumo: { guardadas: m.guardadas, vencidas: m.vencidas }, amostras };
 }
 
 /** Últimos valores liberados (até 7 dias) de hemograma e creatinina, para a prescrição de quimioterapia. */
