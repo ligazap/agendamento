@@ -78,6 +78,20 @@ export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSch
             extract(epoch FROM upper(${JANELA}) - lower(${JANELA})) / 3600 AS horas_periodo`, args);
   const horasLeito = l.leitos * Number(l.horas_periodo);
 
+  // Entradas (internações), altas, permanência média (TMP) e giro, pelas transições auditadas do leito (tempos reais).
+  const { rows: [m] } = await db.query(
+    `WITH estadias AS (
+       SELECT entity_id,
+              min(created_at) FILTER (WHERE action = 'internacao') AS internado,
+              min(created_at) FILTER (WHERE action = 'liberacao')  AS alta
+         FROM audit_logs WHERE entity = 'bed_reservation' AND action IN ('internacao', 'liberacao')
+        GROUP BY entity_id)
+     SELECT count(*) FILTER (WHERE internado <@ ${JANELA})::int AS entradas,
+            count(*) FILTER (WHERE internado IS NOT NULL AND alta <@ ${JANELA})::int AS altas,
+            round(avg(extract(epoch FROM alta - internado) / 86400)
+                    FILTER (WHERE internado IS NOT NULL AND alta <@ ${JANELA})::numeric, 1)::float AS permanencia_media_dias
+       FROM estadias`, args);
+
   const fechados = g.realizados + g.faltas;
   return {
     periodo: { de: p.de, ate: p.ate },
@@ -90,7 +104,9 @@ export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSch
     },
     origem: porOrigem.map((o: any) => ({ ...o, participacao_pct: pct(o.total, g.total) })),
     ocupacao,
-    leitos: { ativos: l.leitos, horas_ocupadas: Math.round(Number(l.horas_ocupadas)), ocupacao_pct: pct(Number(l.horas_ocupadas), horasLeito) },
+    leitos: { ativos: l.leitos, horas_ocupadas: Math.round(Number(l.horas_ocupadas)), ocupacao_pct: pct(Number(l.horas_ocupadas), horasLeito),
+              entradas: m.entradas, altas: m.altas, permanencia_media_dias: m.permanencia_media_dias,
+              giro: l.leitos ? Math.round((m.altas / l.leitos) * 100) / 100 : null },
   };
 }
 

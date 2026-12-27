@@ -751,6 +751,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-637: repasse por eixo (relatório do repasse médico por forma de recebimento, profissional e convênio) — leva Conceive (27/12/2026)
 - [x] ADR-638: painel por área (hub com agendamentos, assistência, exames e repasse num só lugar) — leva Conceive (27/12/2026)
 - [x] ADR-639: reestruturação do menu (Recepção e Internação → Paciente; novo card Recepção; grade na Agenda; fila na Fila de Espera) (27/12/2026)
+- [x] ADR-640: DRE comparativa (mês × mês anterior, variação R$ e %; só interface) (27/12/2026)
+- [x] ADR-641: permanência média (TMP) e giro de leitos nos Indicadores Hospitalares (só leitura) (27/12/2026)
+- [x] ADR-642: densidade de IRAS por 1000 pacientes-dia no painel da CCIH (só leitura) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

@@ -5146,6 +5146,8 @@ const loadKpi = run(async () => {
       ${card(fmtPct(t.confirmacao_pct), 'confirmados (entre os não cancelados)')}
       ${card(a.antecedencia_media_dias === null ? '—' : String(a.antecedencia_media_dias).replace('.', ',') + ' d', 'antecedência média (lead time)')}
       ${card(fmtPct(k.leitos.ocupacao_pct), `ocupação de leitos (${k.leitos.ativos} ativos)`)}
+      ${card(k.leitos.permanencia_media_dias === null ? '—' : String(k.leitos.permanencia_media_dias).replace('.', ',') + ' d', `permanência média (${k.leitos.altas} alta(s) no período)`)}
+      ${card(k.leitos.giro === null ? '—' : String(k.leitos.giro).replace('.', ','), `giro de leitos (altas ÷ leito · ${k.leitos.entradas} entrada(s))`)}
     </div>
     <div class="grid2">
       <div class="card"><h3 class="group-title" style="margin-top:0">Ocupação da grade</h3>${table([
@@ -5919,12 +5921,35 @@ const loadAccounting = run(async () => {
       ['Débito', (m) => (m.debito ? ctMoeda(m.debito) : '')], ['Crédito', (m) => (m.credito ? ctMoeda(m.credito) : '')], ['Saldo', (m) => `<b>${ctMoeda(m.saldo)}</b>`],
     ], r.movimentos) : '<p class="muted small">Sem movimento na competência.</p>');
   } else if (vis === 'dre') {
-    const r = await api('GET', `/accounting/reports/income?de=${comp}&ate=${comp}`);
-    const bloco = (g) => `<tr class="ct-g"><td>${esc(g.codigo)} ${esc(g.nome)}</td><td>${ctMoeda(g.valor)}</td></tr>` + g.contas.map((c) => `<tr><td class="ct-n4">${esc(c.codigo)} ${esc(c.nome)}</td><td>${ctMoeda(c.valor)}</td></tr>`).join('');
-    alvo.innerHTML = `<table class="ct-dre"><tbody>${r.receitas.map(bloco).join('')}<tr class="ct-t"><td>Receita total</td><td>${ctMoeda(r.total_receitas)}</td></tr>
-      <tr class="ct-t"><td>Resultado bruto (receitas − custos dos serviços)</td><td>${ctMoeda(r.resultado_bruto)}</td></tr>${r.despesas.map(bloco).join('')}
-      <tr class="ct-t"><td>Custos e despesas</td><td>${ctMoeda(r.total_custos_despesas)}</td></tr>
-      <tr class="ct-t ${r.resultado < 0 ? 'ps-alerta' : ''}"><td>Resultado do período${r.margem_pct != null ? ` (margem ${num(r.margem_pct)}%)` : ''}</td><td>${ctMoeda(r.resultado)}</td></tr></tbody></table>`;
+    // DRE do mês; com o toggle, compara com o mês anterior (variação R$ e %) — ADR-640.
+    const comparar = !!ctState.dreComp;
+    const prev = (() => { const [y, m] = comp.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); })();
+    const [r, ra] = await Promise.all([
+      api('GET', `/accounting/reports/income?de=${comp}&ate=${comp}`),
+      comparar ? api('GET', `/accounting/reports/income?de=${prev}&ate=${prev}`) : Promise.resolve(null),
+    ]);
+    const toggle = `<label class="ct-dre-comp small"><input type="checkbox" id="ctDreComp" ${comparar ? 'checked' : ''}> comparar com ${fmtComp(prev)}</label>`;
+    if (!comparar) {
+      const bloco = (g) => `<tr class="ct-g"><td>${esc(g.codigo)} ${esc(g.nome)}</td><td>${ctMoeda(g.valor)}</td></tr>` + g.contas.map((c) => `<tr><td class="ct-n4">${esc(c.codigo)} ${esc(c.nome)}</td><td>${ctMoeda(c.valor)}</td></tr>`).join('');
+      alvo.innerHTML = toggle + `<table class="ct-dre"><tbody>${r.receitas.map(bloco).join('')}<tr class="ct-t"><td>Receita total</td><td>${ctMoeda(r.total_receitas)}</td></tr>
+        <tr class="ct-t"><td>Resultado bruto (receitas − custos dos serviços)</td><td>${ctMoeda(r.resultado_bruto)}</td></tr>${r.despesas.map(bloco).join('')}
+        <tr class="ct-t"><td>Custos e despesas</td><td>${ctMoeda(r.total_custos_despesas)}</td></tr>
+        <tr class="ct-t ${r.resultado < 0 ? 'ps-alerta' : ''}"><td>Resultado do período${r.margem_pct != null ? ` (margem ${num(r.margem_pct)}%)` : ''}</td><td>${ctMoeda(r.resultado)}</td></tr></tbody></table>`;
+    } else {
+      const ant = {};
+      for (const g of [...ra.receitas, ...ra.despesas]) { ant[g.codigo] = g.valor; for (const c of g.contas) ant[c.codigo] = c.valor; }
+      const dois = (atual, anterior) => { const d = Math.round((atual - anterior) * 100) / 100; const pct = anterior ? Math.round((d / Math.abs(anterior)) * 1000) / 10 : null; return `<td>${ctMoeda(anterior)}</td><td>${ctMoeda(d)}${pct != null ? ` <span class="sub">(${pct > 0 ? '+' : ''}${num(pct)}%)</span>` : ''}</td>`; };
+      const linha = (cod, rotulo, atual, cls) => `<tr class="${cls}"><td>${rotulo}</td><td>${ctMoeda(atual)}</td>${dois(atual, ant[cod] ?? 0)}</tr>`;
+      const bloco = (g) => linha(g.codigo, `${esc(g.codigo)} ${esc(g.nome)}`, g.valor, 'ct-g')
+        + g.contas.map((c) => linha(c.codigo, `<span class="ct-n4">${esc(c.codigo)} ${esc(c.nome)}</span>`, c.valor, '')).join('');
+      const tot = (rotulo, atual, anterior, cls) => `<tr class="${cls}"><td>${rotulo}</td><td>${ctMoeda(atual)}</td>${dois(atual, anterior)}</tr>`;
+      alvo.innerHTML = toggle + `<table class="ct-dre ct-dre-comp-t"><thead><tr><th>Conta</th><th>${fmtComp(comp)}</th><th>${fmtComp(prev)}</th><th>Variação</th></tr></thead><tbody>
+        ${r.receitas.map(bloco).join('')}${tot('Receita total', r.total_receitas, ra.total_receitas, 'ct-t')}
+        ${tot('Resultado bruto (receitas − custos dos serviços)', r.resultado_bruto, ra.resultado_bruto, 'ct-t')}
+        ${r.despesas.map(bloco).join('')}${tot('Custos e despesas', r.total_custos_despesas, ra.total_custos_despesas, 'ct-t')}
+        ${tot('Resultado do período', r.resultado, ra.resultado, 'ct-t ' + (r.resultado < 0 ? 'ps-alerta' : ''))}</tbody></table>`;
+    }
+    $('#ctDreComp').onchange = (e) => { ctState.dreComp = e.target.checked; loadAccounting(); };
   } else if (vis === 'balanco') {
     const r = await api('GET', `/accounting/reports/balance-sheet?competencia=${comp}`);
     const col = (t, g, extra = '') => `<div><h3 class="mn-h">${t} · ${ctMoeda(g.total)}</h3><table class="ct-dre"><tbody>${g.contas.map((c) => `<tr class="${c.nivel < 3 ? 'ct-g' : ''}"><td class="ct-n${c.nivel}">${esc(c.codigo)} ${esc(c.nome)}</td><td>${ctMoeda(c.saldo)}</td></tr>`).join('')}${extra}</tbody></table></div>`;
@@ -20333,7 +20358,10 @@ const loadCcih = run(async () => {
   $('#ihResumo').innerHTML = `<div class="${s.atb_aguardando ? 'err' : ''}"><b>${s.atb_aguardando}</b>antimicrobianos aguardando</div><div><b>${s.atb_em_uso}</b>em uso</div>
     <div class="${s.revisao_3_dia_pendente ? 'err' : ''}"><b>${s.revisao_3_dia_pendente}</b>revisão do 3º dia pendente</div><div class="${s.passou_da_duracao ? 'err' : ''}"><b>${s.passou_da_duracao}</b>passaram da duração</div>
     <div><b>${s.iras_em_investigacao}</b>IRAS em investigação</div><div><b>${s.ics_cateter_30_dias}</b>infecção de cateter (30 d)</div>
-    <div><b>${s.germes_mr_30_dias}</b>germes multirresistentes (30 d)</div><div><b>${s.precaucoes_ativas}</b>precauções ativas</div>`;
+    <div><b>${s.germes_mr_30_dias}</b>germes multirresistentes (30 d)</div><div><b>${s.precaucoes_ativas}</b>precauções ativas</div>
+    <div><b>${s.densidade_iras_1000 === null ? '—' : String(s.densidade_iras_1000).replace('.', ',')}</b>IRAS / 1000 pac.-dia (30 d)</div>
+    <div><b>${s.densidade_ics_cateter_1000 === null ? '—' : String(s.densidade_ics_cateter_1000).replace('.', ',')}</b>ICS de cateter / 1000 pac.-dia</div>
+    <div><b>${num(s.pacientes_dia_30_dias)}</b>pacientes-dia (30 d)</div>`;
   $('#ihAtbLista').innerHTML = table([
     ['Pedido', (a) => `<b>${esc(a.codigo)}</b><div class="sub">${dataHora(a.solicitado.em)} · ${esc(a.prescritor)}</div>`],
     ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario ?? '')}</div>`],
