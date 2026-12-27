@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zy', data: 'dezembro de 2026', titulo: 'Prontuário: modelos de evolução e gráfico de sinais vitais', itens: [
+    'Evolução (SOAP): além dos modelos fixos, agora o hospital cadastra os seus próprios textos padrão (botão Modelos no prontuário).',
+    'Prontuário: nova seção Sinais vitais, com o último valor e a tendência (gráfico) de temperatura, FC, FR, PA, SpO₂, dor e peso.',
+  ] },
   { versao: '2026-12-zx', data: 'dezembro de 2026', titulo: 'Telas próprias de Infusão, Exames e Farmácia', itens: [
     'Central de Infusão: tela própria com o mapa das poltronas em uso no dia (protocolo, status e validação da farmácia), em vez de abrir a Agenda.',
     'Exames (Imagem e Análises Clínicas): worklist do dia por situação, com sala e equipamento.',

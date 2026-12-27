@@ -20087,10 +20087,46 @@ function ppResumoGrid(r) {
     <div class="pp-rc"><h4>Última evolução</h4><div>${evolucao}</div></div>
   </div>`;
 }
+// Gráfico de sinais vitais (ADR-649): minissérie temporal por sinal, sem biblioteca.
+function ppSpark(vals) {           // vals em ordem cronológica; nulos ignorados na escala
+  const pts = vals.map((v, i) => [i, v]).filter((p) => p[1] != null);
+  if (pts.length < 2) return '';
+  const ys = pts.map((p) => p[1]);
+  const maxX = vals.length - 1, minY = Math.min(...ys), maxY = Math.max(...ys);
+  const W = 140, H = 30, pad = 3;
+  const sx = (x) => pad + (maxX === 0 ? 0 : (x / maxX) * (W - 2 * pad));
+  const sy = (y) => H - pad - (maxY === minY ? (H - 2 * pad) / 2 : ((y - minY) / (maxY - minY)) * (H - 2 * pad));
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
+  return `<svg class="pp-spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="tendência"><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+}
+function ppRenderVitais(afericoes) {
+  const el = $('#ppVitais');
+  if (!afericoes.length) { el.innerHTML = '<p class="muted">Sem aferições de sinais vitais.</p>'; return; }
+  const cron = [...afericoes].reverse();   // do mais antigo ao mais recente
+  const ult = afericoes[0];
+  const metricas = [
+    ['Temperatura', '°C', (a) => a.temperatura, 1], ['FC', 'bpm', (a) => a.fc, 0], ['FR', 'irpm', (a) => a.fr, 0],
+    ['PA sistólica', 'mmHg', (a) => a.pas, 0], ['SpO₂', '%', (a) => a.spo2, 0], ['Dor', '0–10', (a) => a.dor, 0], ['Peso', 'kg', (a) => a.peso, 1],
+  ];
+  el.innerHTML = `<p class="muted small">${afericoes.length} aferição(ões); última em ${dataHora(ult.em)}${ult.pas && ult.pad ? ` · PA ${ult.pas}/${ult.pad} mmHg` : ''}.</p>` + table([
+    ['Sinal', (m) => `${esc(m[0])} <span class="sub">${esc(m[1])}</span>`],
+    ['Último', (m) => { const v = m[2](ult); return v == null ? '—' : num(v, m[3]); }],
+    ['Tendência', (m) => ppSpark(cron.map((a) => m[2](a))) || '<span class="muted">—</span>'],
+  ], metricas);
+}
+// Modelos de evolução (ADR-648): os fixos (PP_MODELOS) mais os cadastrados pelo hospital (banco).
+let ppModelosDb = [];
+const ppModelosOpcoes = () => [
+  ...Object.entries(PP_MODELOS).map(([k, v]) => [k, v.nome]),
+  ...ppModelosDb.map((m) => [`db:${m.id}`, `${m.nome} · hospital`]),
+];
+const ppModeloPor = (chave) => (chave?.startsWith('db:') ? (ppModelosDb.find((m) => `db:${m.id}` === chave) ?? {}) : (PP_MODELOS[chave] ?? {}));
+
 let ppAtual = null;
 const ppAbrir = async (pr) => {
-  const [r, tl] = await Promise.all([api('GET', `/records?prontuario=${encodeURIComponent(pr)}`),
-    api('GET', `/records/timeline?prontuario=${encodeURIComponent(pr)}${$('#ppTipo').value ? `&tipo=${$('#ppTipo').value}` : ''}`)]);
+  const [r, tl, sv] = await Promise.all([api('GET', `/records?prontuario=${encodeURIComponent(pr)}`),
+    api('GET', `/records/timeline?prontuario=${encodeURIComponent(pr)}${$('#ppTipo').value ? `&tipo=${$('#ppTipo').value}` : ''}`),
+    api('GET', `/records/vital-signs?prontuario=${encodeURIComponent(pr)}`)]);
   ppAtual = r.paciente.prontuario;
   $('#ppAcoes').hidden = false;
   const al = r.alergias;
@@ -20123,6 +20159,7 @@ const ppAbrir = async (pr) => {
     ['Registro', (x) => `${esc(x.titulo ?? '')}${x.ref ? ` <span class="sub">${esc(x.ref)}</span>` : ''}${x.detalhe ? `<div class="sub">${esc(x.detalhe)}</div>` : ''}`],
     ['Situação', (x) => (x.situacao ? badge(x.situacao) : '')],
   ], tl.eventos);
+  ppRenderVitais(sv.afericoes);
   const q = (sel, fn) => document.querySelectorAll(`#tab-prontuario ${sel}`).forEach((b) => b.onclick = run(() => fn(b)));
   q('[data-pp-ainat]', async (b) => {
     const f = await ask('Inativar alergia', '<p class="muted small">Ex.: registrada por engano, teste de provocação negativo.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
@@ -20164,10 +20201,11 @@ $('#ppProblema').onclick = run(async () => {
   await api('POST', '/records/problems', { prontuario: ppAtual, cid10: f.cid10, descricao: f.descricao, inicio: f.inicio || undefined }); toast('Problema registrado'); ppAbrir(ppAtual);
 });
 $('#ppEvoluir').onclick = run(async () => {
-  const m = await ask('Nova evolução', '<p class="muted small">Escolha um modelo para começar já preenchido (tudo editável) ou comece em branco.</p>',
-    [{ name: 'modelo', label: 'Modelo', options: Object.entries(PP_MODELOS).map(([k, v]) => [k, v.nome]) }]);
+  ppModelosDb = (await api('GET', '/records/note-templates')).modelos;
+  const m = await ask('Nova evolução', '<p class="muted small">Escolha um modelo para começar já preenchido (tudo editável) ou comece em branco. Modelos "hospital" são os cadastrados aqui.</p>',
+    [{ name: 'modelo', label: 'Modelo', options: ppModelosOpcoes() }]);
   if (!m) return;
-  const mod = PP_MODELOS[m.modelo] ?? {};
+  const mod = ppModeloPor(m.modelo);
   const f = await ask('Evolução clínica (SOAP)', '<p class="muted small">Ao salvar, a evolução fica assinada e não se altera; correções entram como adendo.</p>', [
     { name: 'profissional_id', label: 'Profissional', options: (state.catalog?.profissionais ?? []).map((m) => [m.id, m.nome]) },
     { name: 'tipo', label: 'Tipo', options: Object.entries(PP_TIPO), value: mod.tipo },
@@ -20179,6 +20217,34 @@ $('#ppEvoluir').onclick = run(async () => {
   const e = await api('POST', '/records/notes', { prontuario: ppAtual, profissional_id: f.profissional_id, tipo: f.tipo, subjetivo: f.subjetivo || undefined,
     objetivo: f.objetivo || undefined, avaliacao: f.avaliacao, plano: f.plano });
   toast(`${e.codigo} assinada`); ppAbrir(ppAtual);
+});
+$('#ppModelos').onclick = run(async () => {
+  const { modelos } = await api('GET', '/records/note-templates');
+  ppModelosDb = modelos;
+  const lista = modelos.length ? modelos.map((m) => `<li>${esc(m.nome)} <span class="muted small">· ${esc(PP_TIPO[m.tipo] ?? m.tipo)}${m.especialidade ? ` · ${esc(m.especialidade)}` : ''}</span></li>`).join('') : '<li class="muted">Nenhum modelo do hospital ainda.</li>';
+  const op = await ask('Modelos de evolução (hospital)',
+    `<p class="muted small">Textos padrão de SOAP que aparecem no seletor da Evolução, além dos modelos fixos do sistema.</p><ul class="pp-modelos">${lista}</ul>`,
+    [{ name: 'acao', label: 'Ação', options: [['novo', 'Cadastrar novo modelo'], ...modelos.map((m) => [`inativar:${m.id}`, `Inativar: ${m.nome}`])] }]);
+  if (!op) return;
+  if (op.acao === 'novo') {
+    const f = await ask('Novo modelo de evolução', '<p class="muted small">Preencha ao menos um campo (S, O, A ou P). Tudo editável na hora de evoluir.</p>', [
+      { name: 'nome', label: 'Nome do modelo', required: true },
+      { name: 'tipo', label: 'Tipo', options: Object.entries(PP_TIPO) },
+      { name: 'especialidade', label: 'Especialidade (opcional)' },
+      { name: 'subjetivo', label: 'S · subjetivo', type: 'textarea', rows: 2 },
+      { name: 'objetivo', label: 'O · objetivo', type: 'textarea', rows: 2 },
+      { name: 'avaliacao', label: 'A · avaliação', type: 'textarea', rows: 2 },
+      { name: 'plano', label: 'P · plano', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    await api('POST', '/records/note-templates', { nome: f.nome, tipo: f.tipo, especialidade: f.especialidade || undefined,
+      subjetivo: f.subjetivo || undefined, objetivo: f.objetivo || undefined, avaliacao: f.avaliacao || undefined, plano: f.plano || undefined });
+    toast('Modelo cadastrado');
+  } else if (op.acao.startsWith('inativar:')) {
+    const c = await ask('Inativar modelo', '<p>Deixar de oferecer este modelo no seletor?</p>', []);
+    if (!c) return;
+    await api('POST', `/records/note-templates/${op.acao.slice(9)}/inactivate`, {});
+    toast('Modelo inativado');
+  }
 });
 
 // ------------------------------------------------------------------ Nutrição

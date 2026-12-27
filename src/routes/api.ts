@@ -9015,6 +9015,21 @@ api.post('/records/notes/:id/addendum', allow(...STAFF), h(async (req, res) => {
   const b = pep.adendoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => pep.adendo(db, req.ctx, id, b)));
 }));
+api.get('/records/note-templates', allow(...STAFF), h(async (req, res) => {   // ADR-648: modelos de evolução (SOAP)
+  res.json(await tx(req, (db) => pep.listarModelos(db, req.ctx)));
+}));
+api.post('/records/note-templates', allow(...STAFF), h(async (req, res) => {
+  const b = pep.modeloEvolucaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pep.criarModelo(db, req.ctx, b)));
+}));
+api.post('/records/note-templates/:id/inactivate', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => pep.inativarModelo(db, req.ctx, id)));
+}));
+api.get('/records/vital-signs', allow(...STAFF), h(async (req, res) => {   // ADR-649: série p/ gráfico de sinais vitais
+  const q = z.object({ prontuario: z.string().trim().min(1).max(40) }).parse(req.query);
+  res.json(await tx(req, (db) => pep.sinaisVitais(db, req.ctx, q)));
+}));
 
 // Nutrição: avaliação com NRS 2002 e caquexia, metas de energia e proteína, prescrição dietética
 api.get('/nutrition', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => nut.painelNutricao(db, req.ctx))); }));
