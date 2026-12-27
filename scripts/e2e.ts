@@ -381,6 +381,7 @@ async function main() {
                                                                   procedimento_sigtap: '0304020000', procedimento_nome: 'Quimioterapia (teste e2e)' });
   check('mesmo número em outra APAC → 409', (await call('faturamento', 'PATCH', `/api/v1/apac/${ap2.body?.id}/authorize`, { numero: '3526100012345', competencia_inicial: compIni })).body?.erro?.codigo === 'NUMERO_DUPLICADO');
   check('gestor nega a segunda', (await call('faturamento', 'PATCH', `/api/v1/apac/${ap2.body?.id}/deny`, { motivo: 'Laudo incompleto' })).body?.situacao === 'negada');
+  await call('recepcao', 'POST', `/api/v1/radiotherapy/fractions/${rtF.body.sessoes[0].id}/timeout`, { paciente: true, sitio: true, plano: true, posicionamento: true, imagem: true, dose: true });
   await call('recepcao', 'PATCH', `/api/v1/appointments/${rtF.body.sessoes[0].id}/status`, { status: 'realizado' });
   const ver = await call('farmacia', 'GET', `/api/v1/apac/${ap1.body.id}`);
   check('produção: sessão realizada conta na competência inicial', ver.body?.sessoes_realizadas === 1 && ver.body.competencias[0].sessoes === 1, ver.body);
@@ -8469,6 +8470,7 @@ async function main() {
     await secaoConsultorioAgil(q1);
     await secaoLaboratorioColeta(q1);
     await secaoAcessoNotaTecnica(q1);
+    await secaoEstoqueContagemRt(q1);
   }
 
 
@@ -21560,4 +21562,77 @@ async function secaoAcessoNotaTecnica(q1: (sql: string, params?: unknown[]) => P
     const a = await c.query(`SELECT count(*) AS n FROM vascular_accesses`); const b = await c.query(`SELECT count(*) AS n FROM exam_technical_notes`);
     await c.query('ROLLBACK'); return Number(a.rows[0].n) + Number(b.rows[0].n); } finally { c.release(); } })();
   check('auditoria (punção, avaliação, retirada, nota técnica) e isolamento (RLS)', ['puncao', 'avaliacao', 'retirada'].every((x) => aud.includes(x)) && audNt >= 2 && rls === 0, { aud, audNt, rls });
+}
+
+async function secaoEstoqueContagemRt(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzM. Contagem de estoque / inventário cíclico (ADR-669) e time-out de posicionamento na radioterapia (ADR-670)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [prof] = await q1(`SELECT id FROM professionals WHERE tenant_id = $1 AND kind = 'medico' AND active LIMIT 1`, [T]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const [room] = await q1(`SELECT id FROM rooms WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const pac = ((await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(66901), nome: 'Estoque Radio E2E' })).body as any);
+
+  // ---- contagem de estoque (ADR-669) ----
+  const [item] = await q1(`INSERT INTO inventory_items (tenant_id, code, name, category, unit, min_stock) VALUES ($1, 'CG-E2E', 'Item Contagem E2E', 'kit', 'un', 0) RETURNING id`, [T]);
+  await call('farmacia', 'POST', `/api/v1/inventory/${item.id}/entries`, { quantidade: 10, lote: 'CG-A' });
+  await call('farmacia', 'POST', `/api/v1/inventory/${item.id}/entries`, { quantidade: 5, lote: 'CG-B' });
+  const saldo = async () => Number(((await call('farmacia', 'GET', '/api/v1/inventory')).body.itens as any[]).find((i) => i.id === item.id).saldo);
+  check('recepção não abre contagem de estoque → 403', (await call('recepcao', 'POST', '/api/v1/inventory/counts', { categoria: 'kit' })).status === 403);
+  const ct = await call('farmacia', 'POST', '/api/v1/inventory/counts', { categoria: 'kit', observacao: 'Inventário mensal' });
+  const meus = (b: any) => (b.itens as any[]).filter((l) => l.codigo === 'CG-E2E');
+  check('contagem aberta com os 2 lotes do item no escopo', ct.status === 201 && ct.body.status === 'aberta' && meus(ct.body).length === 2, ct.body?.resumo);
+  check('segunda contagem no mesmo escopo → 409', (await call('farmacia', 'POST', '/api/v1/inventory/counts', { categoria: 'kit' })).body?.erro?.codigo === 'CONTAGEM_ABERTA');
+  check('fechar contagem incompleta → 409', (await call('farmacia', 'POST', `/api/v1/inventory/counts/${ct.body.id}/close`, {})).body?.erro?.codigo === 'CONTAGEM_INCOMPLETA');
+  for (const l of ct.body.itens as any[]) {   // conta todas as linhas; diverge só o lote CG-B (+2)
+    const q = (l.codigo === 'CG-E2E' && l.lote === 'CG-B') ? l.sistema + 2 : l.sistema;
+    await call('farmacia', 'POST', `/api/v1/inventory/counts/${ct.body.id}/lines/${l.id}`, { quantidade: q });
+  }
+  const vista = await call('farmacia', 'GET', `/api/v1/inventory/counts/${ct.body.id}`);
+  const lb = (vista.body.itens as any[]).find((l) => l.codigo === 'CG-E2E' && l.lote === 'CG-B');
+  check('linha divergente marcada como sobra (+2) e sem pendentes', lb?.situacao === 'sobra' && lb?.divergencia === 2 && vista.body.resumo.pendentes === 0, vista.body.resumo);
+  const fe = await call('farmacia', 'POST', `/api/v1/inventory/counts/${ct.body.id}/close`, { observacao: 'conferido' });
+  check('fechamento acerta o lote e grava acurácia (<100%)', fe.status === 200 && fe.body.status === 'fechada' && fe.body.acuracia != null && fe.body.acuracia < 100, fe.body?.acuracia);
+  check('acerto subiu o saldo do item de 15 para 17', (await saldo()) === 17);
+  check('contar em contagem fechada → 409', (await call('farmacia', 'POST', `/api/v1/inventory/counts/${ct.body.id}/lines/${lb.id}`, { quantidade: 1 })).body?.erro?.codigo === 'CONTAGEM_FECHADA');
+  const ct2 = await call('farmacia', 'POST', '/api/v1/inventory/counts', { categoria: 'kit' });
+  const cc = await call('farmacia', 'POST', `/api/v1/inventory/counts/${ct2.body.id}/cancel`, { motivo: 'teste de cancelamento' });
+  check('cancelar contagem aberta deixa como cancelada', cc.status === 200 && cc.body.status === 'cancelada', cc.body?.status);
+
+  // ---- time-out de posicionamento na radioterapia (ADR-670) ----
+  const [cur] = await q1(`INSERT INTO radiotherapy_courses (tenant_id, patient_id, procedure_id, room_id, cid, target, total_dose_gy, fractions, start_date, preferred_time, created_by)
+    VALUES ($1, $2, $3, $4, 'C50.9', 'Mama esquerda', 2, 1, current_date, '08:00', 'e2e') RETURNING id`, [T, pac.id, proc.id, room.id]);
+  const novoAp = async (protocolo: string, course: string | null, fn: number | null, horas: number) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by, radiotherapy_course_id, fraction_number)
+     VALUES ($1, $2, 'exame'::appointment_type, 'exame'::appointment_subtype, 'agendado', $3, $4, $5, $6, now() - make_interval(hours => $9), now() - make_interval(hours => $9 - 1), 'recepcao', 'e2e', $7, $8) RETURNING id`,
+    [T, protocolo, pac.id, proc.id, prof.id, room.id, course, fn, horas]))[0].id as string;
+  const fr = await novoAp('RT-TO-1', cur.id, 1, 26);
+  const todosOk = { paciente: true, sitio: true, plano: true, posicionamento: true, imagem: true, dose: true };
+  check('fração de RT sem time-out não vira realizado → 422',
+    (await call('recepcao', 'PATCH', `/api/v1/appointments/${fr}/status`, { status: 'realizado' })).body?.erro?.codigo === 'TIMEOUT_RADIOTERAPIA_PENDENTE');
+  check('time-out não conforme sem observação → 400',
+    (await call('recepcao', 'POST', `/api/v1/radiotherapy/fractions/${fr}/timeout`, { ...todosOk, sitio: false })).status === 400);
+  const toNc = await call('recepcao', 'POST', `/api/v1/radiotherapy/fractions/${fr}/timeout`, { ...todosOk, sitio: false, observacao: 'Lateralidade a confirmar com o físico' });
+  check('time-out não conforme registrado', toNc.status === 201 && toNc.body?.time_out?.conforme === false, toNc.body?.time_out);
+  check('fração com time-out não conforme não vira realizado → 422',
+    (await call('recepcao', 'PATCH', `/api/v1/appointments/${fr}/status`, { status: 'realizado' })).body?.erro?.codigo === 'TIMEOUT_RADIOTERAPIA_NAO_CONFORME');
+  const toOk = await call('recepcao', 'POST', `/api/v1/radiotherapy/fractions/${fr}/timeout`, todosOk);
+  check('time-out conforme refaz o registro da fração', toOk.status === 201 && toOk.body?.time_out?.conforme === true);
+  const real = await call('recepcao', 'PATCH', `/api/v1/appointments/${fr}/status`, { status: 'realizado' });
+  check('com o time-out conforme a sessão é concluída', real.status === 200 && real.body?.status === 'realizado', real.body?.erro ?? real.body?.status);
+  check('refazer time-out de fração já realizada → 409',
+    (await call('recepcao', 'POST', `/api/v1/radiotherapy/fractions/${fr}/timeout`, todosOk)).body?.erro?.codigo === 'FRACAO_ENCERRADA');
+  const exPlain = await novoAp('RT-TO-NAORT', null, null, 24);
+  check('time-out em agendamento que não é de RT → 422',
+    (await call('recepcao', 'POST', `/api/v1/radiotherapy/fractions/${exPlain}/timeout`, todosOk)).body?.erro?.codigo === 'NAO_E_RADIOTERAPIA');
+
+  // ---- auditoria e isolamento (RLS) ----
+  const audC = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'inventory_count'`)).map((e: any) => e.action);
+  const audT = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'radiotherapy_timeout' AND action = 'registro'`))[0]?.n;
+  const aj = (await q1(`SELECT count(*)::int AS n FROM inventory_movements WHERE inventory_item_id = $1 AND type = 'ajuste'`, [item.id]))[0]?.n;
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const a = await c.query(`SELECT count(*) AS n FROM inventory_counts`); const b = await c.query(`SELECT count(*) AS n FROM radiotherapy_timeouts`);
+    await c.query('ROLLBACK'); return Number(a.rows[0].n) + Number(b.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (abertura/fechamento/cancelamento + time-out), ajuste por lote e isolamento (RLS)',
+    ['abertura', 'fechamento', 'cancelamento'].every((x) => audC.includes(x)) && audT >= 2 && aj === 1 && rls === 0, { audC, audT, aj, rls });
 }

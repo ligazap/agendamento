@@ -89,6 +89,7 @@ import * as preparoIntestinal from './preparoIntestinal.js';
 import * as transdutor from './transdutor.js';
 import * as angioCoronaria from './angioCoronaria.js';
 import * as tecnicoHabilitado from './tecnicoHabilitado.js';
+import * as rtTimeout from './rtTimeout.js';
 import * as tatuagemRm from './tatuagemRm.js';
 import * as cafeinaEstresse from './cafeinaEstresse.js';
 import * as radiologistaContraste from './radiologistaContraste.js';
@@ -932,6 +933,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     return { ...publicView(out), fila_espera_notificados: r.notified, taxa };
   }
   if (b.status === 'realizado') await tecnicoHabilitado.exigirNoRealizado(db, id);   // técnico habilitado (ADR-290)
+  if (b.status === 'realizado') await rtTimeout.exigirAntesDaSessao(db, id);         // time-out de posicionamento na radioterapia (ADR-670)
   await setStatus(db, id, b.status);
   if (b.status === 'realizado') {
     await settle(db, ctx, id, 'baixa');

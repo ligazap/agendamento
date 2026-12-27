@@ -15,6 +15,8 @@ import {
 } from '../services/appointments.js';
 import { audit } from '../services/audit.js';
 import { definirCota, descartarLote, entrada, lotesDoItem, lotesVencendo } from '../services/inventory.js';
+import * as contagem from '../services/contagemEstoque.js';
+import * as rtTimeout from '../services/rtTimeout.js';
 import { ligazap } from './ligazap.js';
 import {
   abrirOs, ativarPlano, cancelarOs, cancelarSchema, concluirOs, concluirSchema, criarPlano, iniciarOs, iniciarSchema,
@@ -1236,6 +1238,37 @@ api.get('/inventory', allow(...STAFF), h(async (req, res) => {
        FROM inventory_items WHERE active ORDER BY category, name`)).rows })));
 }));
 
+// Contagem de estoque / inventário cíclico (ADR-669)
+api.get('/inventory/counts', allow(...STAFF), h(async (req, res) => {
+  const q = contagem.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => contagem.listar(db, q)));
+}));
+
+api.post('/inventory/counts', allow('farmacia'), h(async (req, res) => {
+  const b = contagem.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => contagem.abrir(db, req.ctx, b)));
+}));
+
+api.get('/inventory/counts/:id', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => contagem.ver(db, uuidParam(req))));
+}));
+
+api.post('/inventory/counts/:id/lines/:lineId', allow('farmacia'), h(async (req, res) => {
+  const b = contagem.contarSchema.parse(req.body);
+  const lineId = z.string().uuid().parse(req.params.lineId);
+  res.json(await tx(req, (db) => contagem.contar(db, req.ctx, uuidParam(req), lineId, b)));
+}));
+
+api.post('/inventory/counts/:id/close', allow('farmacia'), h(async (req, res) => {
+  const b = contagem.fecharSchema.parse(req.body);
+  res.json(await tx(req, (db) => contagem.fechar(db, req.ctx, uuidParam(req), b)));
+}));
+
+api.post('/inventory/counts/:id/cancel', allow('farmacia'), h(async (req, res) => {
+  const b = contagem.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => contagem.cancelar(db, req.ctx, uuidParam(req), b)));
+}));
+
 api.post('/inventory/:id/entries', allow('farmacia'), h(async (req, res) => {
   const id = uuidParam(req);
   const b = z.object({ quantidade: z.number().positive(), lote: z.string().optional(), validade: z.string().optional(),
@@ -1377,6 +1410,16 @@ api.patch('/radiotherapy/courses/:id/suspend', allow('recepcao'), h(async (req, 
   const id = uuidParam(req);
   const b = suspenderSchema.parse(req.body);
   res.json(await tx(req, (db) => suspenderCurso(db, req.ctx, id, b)));
+}));
+
+// Time-out de posicionamento de cada fração (ADR-670)
+api.get('/radiotherapy/fractions/:id/timeout', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => rtTimeout.verPorFracao(db, uuidParam(req))));
+}));
+
+api.post('/radiotherapy/fractions/:id/timeout', allow(...STAFF), h(async (req, res) => {
+  const b = rtTimeout.timeoutSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rtTimeout.registrar(db, req.ctx, uuidParam(req), b)));
 }));
 
 // Feriados e bloqueios de agenda (valem para a busca de horários, o bot, o LigaZap, o encaixe e a radioterapia)

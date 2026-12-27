@@ -3370,7 +3370,79 @@ const loadStock = run(async () => {
   }));
   document.querySelectorAll('[data-lots]').forEach((b) => b.onclick = run(() => lotesDoItem(b.dataset.lots)));
   document.querySelectorAll('[data-discard]').forEach((b) => b.onclick = run(() => descartarLote(b.dataset.discard)));
+  cgCarregar();
 });
+
+// Contagem de estoque / inventário cíclico (ADR-669), prefixo cg
+const CG_CAT = [['', 'Estoque geral (todas as categorias)'], ['medicamento', 'Medicamentos'], ['quimioterapico', 'Quimioterápicos'],
+  ['contraste', 'Contrastes'], ['radiofarmaco', 'Radiofármacos'], ['insumo', 'Insumos'], ['opme', 'OPME'], ['kit', 'Kits']];
+const cgEscopo = (c) => c.categoria ? esc(c.categoria) : 'geral';
+
+async function cgCarregar() {
+  const el = $('#stockCounts'); if (!el) return;
+  const { contagens } = await api('GET', '/inventory/counts?status=todas');
+  el.innerHTML = `<div class="card"><div class="toolbar"><h3>Contagem de estoque</h3>
+      ${podeEstoque() ? '<button class="sm primary" id="cgNova">Nova contagem</button>' : ''}</div>
+    <p class="muted small">Inventário cíclico: conte os lotes e feche para acertar o saldo (um ajuste por lote divergente).</p>
+    ${contagens.length ? table([
+      ['Escopo', cgEscopo], ['Situação', (c) => badge(c.status)],
+      ['Progresso', (c) => `${c.contados}/${c.lotes} lote(s)`],
+      ['Acurácia', (c) => c.acuracia != null ? `<b>${String(c.acuracia).replace('.', ',')}%</b>` : '—'],
+      ['Aberta', (c) => `${esc(c.aberta_por)}<div class="sub">${dataBr(c.aberta_em)}</div>`],
+      ['', (c) => `<button class="sm" data-cg="${c.id}">${c.status === 'aberta' ? 'Contar' : 'Ver'}</button>`],
+    ], contagens) : '<p class="muted">Nenhuma contagem registrada.</p>'}</div>`;
+  if ($('#cgNova')) $('#cgNova').onclick = run(async () => {
+    const r = await ask('Nova contagem de estoque', '<p class="muted">Tira uma foto do saldo de cada lote com saldo no escopo escolhido.</p>',
+      [{ name: 'categoria', label: 'Escopo', options: CG_CAT }, { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!r) return;
+    const c = await api('POST', '/inventory/counts', { categoria: r.categoria || undefined, observacao: r.observacao || undefined });
+    toast('Contagem aberta'); cgDetalhe(c.id);
+  });
+  document.querySelectorAll('[data-cg]').forEach((b) => b.onclick = run(() => cgDetalhe(b.dataset.cg)));
+}
+
+async function cgDetalhe(id) {
+  const c = await api('GET', `/inventory/counts/${id}`);
+  const aberta = c.status === 'aberta', pode = aberta && podeEstoque();
+  const el = $('#stockCounts');
+  el.innerHTML = `<div class="card"><div class="toolbar"><button class="sm" id="cgVoltar">← Contagens</button>
+      <h3>Contagem · ${cgEscopo(c)}</h3>
+      ${pode ? `<button class="sm primary" id="cgFechar">Fechar e acertar</button> <button class="sm" id="cgCancelar">Cancelar</button>` : ''}</div>
+    <p class="muted small">${badge(c.status)} · ${c.resumo.lotes} lote(s) · ${c.resumo.contados} contado(s) · ${c.resumo.pendentes} pendente(s) · ${c.resumo.divergentes} divergente(s)${
+      c.acuracia != null ? ` · acurácia ${String(c.acuracia).replace('.', ',')}%` : ''}</p>` + table([
+    ['Item', (l) => `${esc(l.item)}<div class="sub">${esc(l.codigo)}</div>`],
+    ['Lote', (l) => `${esc(l.lote ?? 'sem lote')}${l.validade ? `<div class="sub">val. ${dataBr(l.validade)}</div>` : ''}`],
+    ['Sistema', (l) => `${num(l.sistema)} ${esc(l.unidade)}`],
+    ['Contado', (l) => l.contado == null ? '<span class="sub">—</span>' : `${num(l.contado)} ${esc(l.unidade)}`],
+    ['Divergência', (l) => l.contado == null ? badge('pendente') : l.divergencia === 0 ? badge('ok')
+      : `${badge(l.situacao)} ${l.divergencia > 0 ? '+' : ''}${num(l.divergencia)}`],
+    ['', (l) => pode ? `<button class="sm" data-cgline="${l.id}">${l.contado == null ? 'Contar' : 'Corrigir'}</button>` : ''],
+  ], c.itens) + '</div>';
+  $('#cgVoltar').onclick = run(cgCarregar);
+  document.querySelectorAll('[data-cgline]').forEach((b) => b.onclick = run(async () => {
+    const linha = c.itens.find((l) => l.id === b.dataset.cgline);
+    const r = await ask(`Contar · ${linha.item}`, `<p class="muted">Lote ${esc(linha.lote ?? 'sem lote')} · sistema ${num(linha.sistema)} ${esc(linha.unidade)}.</p>`,
+      [{ name: 'quantidade', label: `Quantidade física (${linha.unidade})`, type: 'number', required: true, value: linha.contado ?? '' }]);
+    if (r?.quantidade == null || r.quantidade === '') return;
+    await api('POST', `/inventory/counts/${id}/lines/${b.dataset.cgline}`, { quantidade: Number(r.quantidade) });
+    cgDetalhe(id);
+  }));
+  if ($('#cgFechar')) $('#cgFechar').onclick = run(async () => {
+    if (c.resumo.pendentes) return toast(`Faltam ${c.resumo.pendentes} lote(s) para contar`, true);
+    const r = await ask('Fechar contagem', `<p class="muted">O saldo de cada lote divergente passa a ser o contado (acerto), com um ajuste registrado. ${c.resumo.divergentes} lote(s) divergente(s).</p>`,
+      [{ name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!r) return;
+    const out = await api('POST', `/inventory/counts/${id}/close`, { observacao: r.observacao || undefined });
+    toast(`Contagem fechada · acurácia ${String(out.acuracia).replace('.', ',')}%`); loadStock();
+  });
+  if ($('#cgCancelar')) $('#cgCancelar').onclick = run(async () => {
+    const r = await ask('Cancelar contagem', '<p class="muted">A contagem é descartada sem acertar o estoque.</p>',
+      [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!r?.motivo) return;
+    await api('POST', `/inventory/counts/${id}/cancel`, { motivo: r.motivo });
+    toast('Contagem cancelada'); cgCarregar();
+  });
+}
 
 async function descartarLote(loteId, itemId) {
   const r = await ask('Descartar lote', '<p class="muted">O saldo do lote sai do estoque e o descarte fica registrado com o motivo.</p>',
@@ -5151,14 +5223,25 @@ $('#rtSituacao').onchange = loadRT; $('#rtRefresh').onclick = loadRT;
 
 /** Cronograma do plano (modal), com versão para imprimir e entregar ao paciente. */
 function cronograma(c) {
-  const linhas = c.sessoes.map((s) => `<tr><td>${s.fracao ?? '—'}</td><td>${dataBR(s.start_at)}</td><td>${hhmm(s.start_at)}</td><td>${badge(s.status)}</td></tr>`).join('');
+  const pendF = (s) => ['agendado', 'confirmado', 'em_atendimento'].includes(s.status);
+  const toCell = (s) => {
+    const st = s.time_out === 'conforme' ? badge('conforme') : s.time_out === 'nao_conforme' ? badge('não conforme') : '<span class="sub">—</span>';
+    return `${st}${pendF(s) ? ` <button class="sm" type="button" data-to="${s.id}">${s.time_out ? 'Rever' : 'Time-out'}</button>` : ''}`;
+  };
+  const linhas = c.sessoes.map((s) => `<tr><td>${s.fracao ?? '—'}</td><td>${dataBR(s.start_at)}</td><td>${hhmm(s.start_at)}</td><td>${badge(s.status)}</td><td>${toCell(s)}</td></tr>`).join('');
   const cab = `<p><b>${esc(c.paciente.nome)}</b> · ${esc(c.paciente.prontuario)}<br>${esc(c.procedimento.nome)} · CID ${esc(c.cid)} · ${esc(c.regiao)}<br>
     ${c.dose_total_gy} Gy em ${c.fracoes} frações de ${String(c.dose_por_fracao_gy).replace('.', ',')} Gy · ${esc(c.local.sala)}${c.local.equipamento ? ' · ' + esc(c.local.equipamento) : ''}</p>`;
   const desl = (c.dias_deslocados ?? []).length ? `<div class="notice warn">Dias úteis sem sessão: ${c.dias_deslocados.map((d) => `${esc(d.data.split('-').reverse().join('/'))} (${esc(d.motivo)})`).join(', ')}</div>` : '';
   $('#modalBody').innerHTML = `<h2>Cronograma de radioterapia</h2>${cab}${desl}
-    <table><thead><tr><th>Fração</th><th>Dia</th><th>Horário</th><th>Status</th></tr></thead><tbody>${linhas}</tbody></table>
+    <table><thead><tr><th>Fração</th><th>Dia</th><th>Horário</th><th>Status</th><th>Time-out</th></tr></thead><tbody>${linhas}</tbody></table>
+    <p class="sub">O time-out de posicionamento é obrigatório e precisa estar conforme para concluir a sessão.</p>
     <button type="button" id="rtPrint">Imprimir para o paciente</button>`;
   $('#modalOk').hidden = true; $('#modal').onclose = null;
+  $('#modalBody').querySelectorAll('[data-to]').forEach((b) => b.onclick = run(async () => {
+    $('#modal').close();
+    await rtTimeoutDialog(b.dataset.to);
+    cronograma(await api('GET', `/radiotherapy/courses/${c.id}`));
+  }));
   $('#rtPrint').onclick = () => {
     const w = window.open('', '_blank');
     if (!w) return toast('Libere as janelas pop-up para imprimir', true);
@@ -5171,6 +5254,28 @@ function cronograma(c) {
     w.document.close(); w.print();
   };
   $('#modal').showModal();
+}
+
+const RT_TO = [['paciente', 'Paciente identificado (nome + 2º identificador)'], ['sitio', 'Região/alvo e lateralidade conferidos'],
+  ['plano', 'Plano e número da fração conferidos'], ['posicionamento', 'Posicionamento, imobilização e acessórios'],
+  ['imagem', 'Imagem de verificação (IGRT) adquirida/conferida'], ['dose', 'Dose da fração conferida no console']];
+/** Time-out de posicionamento de uma fração (ADR-670). */
+async function rtTimeoutDialog(appointmentId) {
+  const atual = await api('GET', `/radiotherapy/fractions/${appointmentId}/timeout`);
+  const t = atual.time_out;
+  const r = await ask(`Time-out · fração ${atual.fracao ?? ''}`,
+    `<p class="muted">${esc(atual.paciente.nome)} · ${esc(atual.paciente.prontuario)}. Confira cada item no console antes de liberar a sessão; algo não conforme exige observação.</p>`,
+    [...RT_TO.map(([name, label]) => ({ name, label, options: [['sim', 'Conforme'], ['nao', 'Não conforme']], value: t ? (t[name] ? 'sim' : 'nao') : 'sim' })),
+     { name: 'observacao', label: 'Observação (se algo não conforme)', value: t?.observacao ?? '' }]);
+  if (!r) return;
+  const conforme = RT_TO.every(([name]) => r[name] === 'sim');
+  if (!conforme && !r.observacao) return toast('Time-out não conforme exige observação', true);
+  await api('POST', `/radiotherapy/fractions/${appointmentId}/timeout`, {
+    paciente: r.paciente === 'sim', sitio: r.sitio === 'sim', plano: r.plano === 'sim',
+    posicionamento: r.posicionamento === 'sim', imagem: r.imagem === 'sim', dose: r.dose === 'sim',
+    observacao: r.observacao || undefined,
+  });
+  toast(conforme ? 'Time-out conforme registrado' : 'Time-out registrado (não conforme)');
 }
 
 $('#rtNovo').onclick = run(async () => {

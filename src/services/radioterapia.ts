@@ -142,9 +142,11 @@ export async function obterCurso(db: Db, ctx: Ctx, id: string) {
        LEFT JOIN professionals pf ON pf.id = c.professional_id WHERE c.id = $1`, [id]);
   if (!c) throw notFound('Plano de radioterapia');
   const sessoes = (await db.query(
-    `SELECT a.id, a.protocol AS protocolo, a.fraction_number AS fracao, a.status, a.start_at, a.end_at
-       FROM appointments a WHERE a.radiotherapy_course_id = $1 ORDER BY a.start_at`, [id])).rows
-    .map((s: any) => ({ ...s, inicio_local: fmtLocal(s.start_at, ctx.timezone) }));
+    `SELECT a.id, a.protocol AS protocolo, a.fraction_number AS fracao, a.status, a.start_at, a.end_at, t.conforme AS timeout_conforme
+       FROM appointments a LEFT JOIN radiotherapy_timeouts t ON t.appointment_id = a.id
+      WHERE a.radiotherapy_course_id = $1 ORDER BY a.start_at`, [id])).rows
+    .map((s: any) => ({ ...s, inicio_local: fmtLocal(s.start_at, ctx.timezone),
+      time_out: s.timeout_conforme == null ? null : (s.timeout_conforme ? 'conforme' : 'nao_conforme') }));
   return { ...resumo(c, sessoes), sessoes };
 }
 
