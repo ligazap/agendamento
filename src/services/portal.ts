@@ -258,7 +258,8 @@ export async function painel(db: Db, s: Sessao) {
         ORDER BY a.start_at LIMIT 20`, [pid, s.ctx.timezone]),
     db.query(
       `SELECT a.id, a.protocol, a.type, a.start_at, pr.name AS procedimento, pf.name AS profissional,
-              e.status AS laudo, e.released_at, e.critical, e.delivered_at, e.delivery_channel
+              e.status AS laudo, e.released_at, e.critical, e.delivered_at, e.delivery_channel,
+              EXISTS (SELECT 1 FROM exam_report_files f WHERE f.appointment_id = a.id AND f.portal = true AND f.removed_at IS NULL) AS laudo_baixavel
          FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
          LEFT JOIN exam_reports e ON e.appointment_id = a.id
         WHERE a.patient_id = $1 AND a.status = 'realizado' AND a.start_at > now() - interval '12 months'
@@ -367,6 +368,7 @@ export async function painel(db: Db, s: Sessao) {
       laudo: !a.laudo ? (a.type === 'exame' ? 'aguardando' : null) : a.laudo === 'em_laudo' ? 'em_andamento'
         : a.delivered_at ? 'entregue' : a.critical ? 'contato' : 'pronto',
       laudo_entregue_em: a.delivered_at,
+      laudo_id: a.laudo_baixavel ? (a.id as string) : null,   // laudo em PDF para baixar no portal (ADR-652)
     })),
     financeiro: { total: Math.round(fin.rows.reduce((t: number, f: any) => t + f.valor, 0) * 100) / 100,
                   itens: fin.rows.map((f: any) => ({ data: f.start_at, procedimento: f.procedimento, valor: f.valor })) },

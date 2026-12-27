@@ -762,6 +762,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-648: modelos de evolução (SOAP) configuráveis pelo hospital no PEP (tabela note_templates, migration 261) (27/12/2026)
 - [x] ADR-649: gráfico de sinais vitais no PEP (série temporal de vital_signs, só leitura) (27/12/2026)
 - [x] ADR-650: sumário de alta verificável (tabela discharge_summaries, migration 262, hash+código+/verificar, portal) (27/12/2026)
+- [x] ADR-652: laudo de exame em PDF no portal (tabela exam_report_files, migration 264, liberado e não crítico, equipe anexa e paciente baixa) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

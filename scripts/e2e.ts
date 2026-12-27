@@ -5785,6 +5785,55 @@ async function main() {
     check('pedido LGPD pelo portal: titular, canal site, identidade a conferir pelo encarregado', ptPd.headers.get('location') === '/portal/?m=pedido' && ptPr?.channel === 'site'
           && ptPr.identity_checked === false && ptPr.requester_role === 'titular' && ptPr.identity_note.includes('data de nascimento')
           && (await (await ptHome()).text()).includes('LGPD-'), ptPr);
+    // laudo de exame no portal (ADR-652): a equipe anexa o PDF, o paciente baixa
+    const lpPdf = Buffer.from(`%PDF-1.4\n${'laudo e2e '.repeat(20)}\n%%EOF`).toString('base64');
+    const lpAnexar = (b: any, k: Parameters<typeof call>[0] = 'recepcao', ap = ptEx.id) => call(k, 'POST', `/api/v1/reports/${ap}/files`, b);
+    check('anexar laudo: farmácia/faturamento 403; não-PDF 400; exame não liberado 409; consulta 404',
+      (await lpAnexar({ nome_arquivo: 'l.pdf', conteudo: lpPdf }, 'farmacia')).status === 403
+      && (await lpAnexar({ nome_arquivo: 'l.pdf', conteudo: Buffer.from('nao e pdf '.repeat(20)).toString('base64') })).status === 400
+      && (await lpAnexar({ nome_arquivo: 'l.pdf', conteudo: lpPdf }, 'recepcao', (await ptAg(ptA, -60 * 24 * 9, 'realizado', 'exame')).id)).status === 409
+      && (await lpAnexar({ nome_arquivo: 'l.pdf', conteudo: lpPdf }, 'recepcao', ptLonge.id)).status === 404);
+    const lpUp = await lpAnexar({ nome_arquivo: 'laudo final.pdf', conteudo: lpPdf });
+    check('recepção anexa o PDF do laudo (no portal) ao exame liberado', lpUp.status === 201 && lpUp.body.portal === true && lpUp.body.bytes > 100, lpUp.body);
+    const lpFid = lpUp.body.id;
+    const lpLista = (await call('faturamento', 'GET', `/api/v1/reports/${ptEx.id}/files`)).body;
+    check('lista de arquivos do laudo (equipe)', Array.isArray(lpLista) && lpLista.length === 1 && lpLista[0].id === lpFid, lpLista);
+    const lpDl = await fetch(`${BASE}/api/v1/report-files/${lpFid}/download`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } });
+    check('download do laudo pela equipe é PDF', lpDl.status === 200 && (lpDl.headers.get('content-type') ?? '').includes('application/pdf'));
+    // paciente: o painel oferece o laudo e o download funciona (sessão ptSess ainda viva)
+    const lpHomeH = await (await ptHome()).text();
+    const lpBaixar = (ap: string) => fetch(`${BASE}/portal/laudo/${ap}`, { headers: { cookie: `lsportal=${ptSess}` }, redirect: 'manual' });
+    const lpBx = await lpBaixar(ptEx.id);
+    check('portal: painel mostra o laudo para baixar e o PDF abre; exame sem arquivo → 404', lpHomeH.includes('Baixar laudo (PDF)')
+      && lpBx.status === 200 && (lpBx.headers.get('content-type') ?? '').includes('application/pdf')
+      && (await lpBaixar(ptLonge.id)).status === 404, lpHomeH.slice(0, 120));
+    check('tirar do portal: paciente deixa de baixar; recolocar volta a liberar',
+      (await call('recepcao', 'POST', `/api/v1/report-files/${lpFid}/portal`, { portal: false })).body.portal === false
+      && (await lpBaixar(ptEx.id)).status === 404
+      && (await call('recepcao', 'POST', `/api/v1/report-files/${lpFid}/portal`, { portal: true })).status === 200
+      && (await lpBaixar(ptEx.id)).status === 200);
+    // achado crítico não vai ao portal
+    const lpCrit = await ptAg(ptA, -60 * 24 * 7, 'realizado', 'exame');
+    await q1(`INSERT INTO exam_reports (tenant_id, appointment_id, status, released_at, released_by, critical, critical_notified_to, critical_notified_at, created_by)
+              VALUES ($1,$2,'liberado',now(),'e2e',true,'Dr. E2E',now(),'e2e')`, [T1, lpCrit.id]);
+    check('achado crítico: anexar ao portal é recusado (409)', (await lpAnexar({ nome_arquivo: 'c.pdf', conteudo: lpPdf }, 'recepcao', lpCrit.id)).body?.erro?.codigo === 'LAUDO_CRITICO');
+    // o banco recusa alterar o conteúdo do arquivo (gatilho de imutabilidade)
+    const lpTrava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+      await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
+      try { await c.query(`UPDATE exam_report_files SET content = '\\x255044462d' WHERE id = $1`, [lpFid]); return 'alterou'; }
+      catch (e: any) { return e.message as string; } finally { await c.query('ROLLBACK'); } } finally { c.release(); } })();
+    check('o banco recusa alterar o arquivo do laudo', lpTrava.includes('não pode ser alterado'), lpTrava);
+    // retirar
+    check('retirar o arquivo: some do portal; retirar de novo → 409',
+      (await call('recepcao', 'POST', `/api/v1/report-files/${lpFid}/remove`, { motivo: 'Laudo substituído' })).body.retirado !== null
+      && (await lpBaixar(ptEx.id)).status === 404
+      && (await call('recepcao', 'POST', `/api/v1/report-files/${lpFid}/remove`, { motivo: 'De novo agora' })).status === 409);
+    const lpAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'exam_report_file'`)).map((e: any) => e.action);
+    check('arquivo de laudo auditado (anexo, portal, retirada)', ['anexo', 'portal_desligado', 'portal_ligado', 'retirada'].every((x) => lpAud.includes(x)), lpAud);
+    const [lpRls] = await q1(`SELECT relrowsecurity FROM pg_class WHERE relname = 'exam_report_files'`);
+    const lpPerms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'exam_report_files'`);
+    check('exam_report_files: RLS ligado, sem grant a anon/authenticated e sem DELETE', lpRls?.relrowsecurity === true
+      && !lpPerms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee)) && !lpPerms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), lpPerms);
     const ptSai = await ptAct('sair', {});
     check('sair encerra a sessão', ptSai.status === 200 && /Max-Age=0/.test(ptSai.headers.get('set-cookie') ?? '') && (await ptHome()).status === 401);
     // bloqueio por tentativas

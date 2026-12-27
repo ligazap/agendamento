@@ -70,7 +70,9 @@ const SELECT = `
          r.critical, r.critical_notified_to, r.critical_notified_at, r.delivered_at, r.delivery_channel, r.delivered_to, r.notes,
          lau.id AS laudador_id, lau.name AS laudador,
          ${URGENCIA('a.id')} AS urgencia, ${ATRIBUIDO('a.id')} AS atribuido,
-         ${RETIFICACOES('a.id')} AS retificacoes, ${EXAME_ANTERIOR('a.id')} AS exame_anterior
+         ${RETIFICACOES('a.id')} AS retificacoes, ${EXAME_ANTERIOR('a.id')} AS exame_anterior,
+         (SELECT count(*) FROM exam_report_files erf WHERE erf.appointment_id = a.id AND erf.removed_at IS NULL) AS arquivos_total,
+         (SELECT count(*) FROM exam_report_files erf WHERE erf.appointment_id = a.id AND erf.removed_at IS NULL AND erf.portal) AS arquivos_portal
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms rm ON rm.id = a.room_id
     LEFT JOIN professionals sol ON sol.id = a.professional_id
@@ -99,6 +101,7 @@ function visao(x: any, ctx: Ctx, hoje: string) {
     atribuido_a: x.atribuido ?? null,   // ADR-273
     retificacoes: x.retificacoes ?? 0,   // ADR-276
     aguardando_exame_anterior: x.exame_anterior ?? null,   // ADR-277
+    laudo_arquivos: { total: Number(x.arquivos_total ?? 0), no_portal: Number(x.arquivos_portal ?? 0) },   // ADR-652
   };
 }
 
