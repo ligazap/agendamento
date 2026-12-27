@@ -199,6 +199,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Resultados de laboratório no portal:** o paciente vê os resultados liberados (valor, referência e o que está alterado), só os seus e sem achado crítico. Ver ADR-668.
 - **Contagem de estoque (inventário cíclico):** conferência periódica por lote — abre por categoria ou geral, conta a quantidade física e fecha para acertar o saldo (um ajuste por lote divergente), com a acurácia registrada. Ver ADR-669.
 - **Time-out de posicionamento na radioterapia:** checagem por fração (paciente, região/lateralidade, plano, imobilização, imagem IGRT e dose no console); a sessão só é concluída com o time-out conforme. Ver ADR-670.
+- **Consultório Médico (área própria) e duas linhas do tempo no PEP:** o Consultório vira tela separada do prontuário — fila do consultório que abre a ficha num clique, resumo clínico, evolução SOAP, documentos e conclusão do atendimento; o PEP mostra "Atendimentos agendados" e "Atendimentos anteriores" em listas distintas. Ver ADR-671.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

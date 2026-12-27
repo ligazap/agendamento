@@ -575,5 +575,12 @@ const TIMELINE_SQL = `
 export async function linhaDoTempo(db: Db, _ctx: Ctx, q: z.infer<typeof linhaDoTempoSchema>) {
   const { patientId } = await paciente(db, q);
   const { rows } = await db.query(TIMELINE_SQL, [patientId, q.tipo || null]);
-  return { eventos: rows.map((r: any) => ({ em: r.em, tipo: r.tipo, titulo: r.titulo, ref: r.ref, situacao: r.situacao, detalhe: r.detalhe })) };
+  const eventos = rows.map((r: any) => ({ em: r.em, tipo: r.tipo, titulo: r.titulo, ref: r.ref, situacao: r.situacao, detalhe: r.detalhe }));
+  // Duas linhas do tempo (ADR-671): "agendados" são os atendimentos marcados ainda por vir (agenda em aberto, data futura);
+  // "anteriores" é todo o resto — o histórico clínico já ocorrido, inclusive atendimentos realizados, faltas e cancelamentos.
+  const agora = Date.now();
+  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && ['agendado', 'confirmado'].includes(e.situacao ?? '') && new Date(e.em).getTime() >= agora;
+  const agendados = eventos.filter(futuro).sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime());
+  const anteriores = eventos.filter((e) => !futuro(e));   // já vem em ordem decrescente do SQL
+  return { eventos, anteriores, agendados };
 }

@@ -1630,6 +1630,17 @@ async function main() {
         ['agendamento', 'quimioterapia', 'laboratorio', 'vacina', 'nutricao', 'dieta', 'antimicrobiano', 'evolucao', 'alergia'].every((t) => pe_tipos.has(t)), [...pe_tipos]);
   const pe_tf = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PR-000101&tipo=evolucao')).body?.eventos ?? [];
   check('linha do tempo filtrada por tipo', pe_tf.length === 2 && pe_tf.every((x: any) => x.tipo === 'evolucao'), pe_tf.length);
+  // ADR-671: a linha do tempo se divide em "anteriores" (histórico já ocorrido) e "agendados" (atendimentos futuros em aberto)
+  const pe_tls = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PR-000101')).body;
+  const pe_ag = pe_tls?.agendados ?? [], pe_an = pe_tls?.anteriores ?? [];
+  const pe_fut = (x: any) => x.tipo === 'agendamento' && ['agendado', 'confirmado'].includes(x.situacao) && new Date(x.em).getTime() >= Date.now();
+  const pe_esp = pe_tls?.eventos?.filter(pe_fut) ?? [];
+  check('agendados = atendimentos futuros em aberto da linha do tempo', pe_ag.length === pe_esp.length && pe_ag.every(pe_fut), { ag: pe_ag.length, esp: pe_esp.length });
+  check('anteriores = o restante (histórico já ocorrido), e anteriores + agendados = eventos',
+        pe_an.every((x: any) => !pe_fut(x)) && pe_ag.length + pe_an.length === pe_tl.length, { ag: pe_ag.length, an: pe_an.length, total: pe_tl.length });
+  check('agendados em ordem crescente (mais próximo primeiro) e anteriores decrescente (mais recente primeiro)',
+        pe_ag.every((x: any, i: number) => i === 0 || new Date(pe_ag[i - 1].em).getTime() <= new Date(x.em).getTime())
+        && pe_an.every((x: any, i: number) => i === 0 || new Date(pe_an[i - 1].em).getTime() >= new Date(x.em).getTime()), { ag: pe_ag.length, an: pe_an.length });
   check('prontuário inexistente → 404', (await call('recepcao', 'GET', '/api/v1/records?prontuario=PR-999999')).status === 404);
 
   section('11zd. SOS: código azul com cronologia e metas, time de resposta rápida, códigos não clínicos e carrinho de emergência');

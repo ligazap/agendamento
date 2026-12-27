@@ -396,6 +396,7 @@
         <button data-tab="imunizacao">Imunização</button>
         <button data-tab="nutricao">Nutrição</button>
         <button data-tab="prontuario">Prontuário</button>
+        <button data-tab="consultorio">Consultório Médico</button>
         <button data-tab="sos">SOS</button>
         <button data-tab="laudos">Laudos</button>
         <button data-tab="patologia">Anatomia patológica</button>
@@ -1975,7 +1976,7 @@
           </span>
           <select id="ppTipo"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select>
         </div>
-        <p class="muted small">Alergias (ou "nega alergias" registrado), lista de problemas por CID-10 e evoluções SOAP assinadas, que não se alteram: a correção é por adendo. A alergia ativa aparece na central de infusão e nos alertas da prescrição de quimioterapia. A linha do tempo junta os demais módulos.</p>
+        <p class="muted small">Alergias (ou "nega alergias" registrado), lista de problemas por CID-10 e evoluções SOAP assinadas, que não se alteram: a correção é por adendo. A alergia ativa aparece na central de infusão e nos alertas da prescrição de quimioterapia. As duas linhas do tempo separam o que já aconteceu do que ainda está marcado.</p>
         <div id="ppCab"></div>
         <h3 class="mn-h">Alergias</h3>
         <div id="ppAlergias"></div>
@@ -1985,8 +1986,24 @@
         <div id="ppEvolucoes"></div>
         <h3 class="mn-h">Sinais vitais</h3>
         <div id="ppVitais"></div>
-        <h3 class="mn-h">Linha do tempo</h3>
+        <h3 class="mn-h">Atendimentos agendados</h3>
+        <p class="muted small">Consultas, exames e medicações ainda por realizar (agenda em aberto), do mais próximo ao mais distante.</p>
+        <div id="ppAgenda"></div>
+        <h3 class="mn-h">Atendimentos anteriores</h3>
+        <p class="muted small">Tudo que já aconteceu — atendimentos realizados e o restante do histórico clínico. Use o filtro acima para focar um tipo.</p>
         <div id="ppLinha"></div>
+      </section>
+
+      <section id="tab-consultorio" class="tab" hidden>
+        <div class="toolbar">
+          <input id="cmProntuario" placeholder="Prontuário (PR-…)">
+          <button id="cmBuscar" class="primary">Abrir ficha</button>
+          <button id="cmAtualizar">Atualizar fila</button>
+        </div>
+        <p class="muted small">A área do médico para conduzir a consulta: escolha o paciente na fila (um clique abre a ficha), registre a evolução em SOAP, emita os documentos e conclua o atendimento. O prontuário completo, com todo o histórico, fica no PEP.</p>
+        <h3 class="mn-h">Fila do consultório</h3>
+        <div id="cmFila"></div>
+        <div id="cmFicha"></div>
       </section>
 
       <section id="tab-sos" class="tab" hidden>

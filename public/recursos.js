@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzi', data: 'dezembro de 2026', titulo: 'Consultório Médico com área própria e duas linhas do tempo no prontuário', aba: 'consultorio', itens: [
+    'Consultório Médico agora é uma tela só sua, separada do PEP: a fila do consultório abre a ficha num clique, com resumo clínico, sinais vitais, evolução SOAP, os documentos (atestado, receita, pedido de exames, encaminhamento, relatório, sumário) e o botão de concluir o atendimento.',
+    'Prontuário Eletrônico: a linha do tempo virou duas — "Atendimentos agendados" (o que ainda vai acontecer) e "Atendimentos anteriores" (todo o histórico já ocorrido). As duas também aparecem, compactas, no Consultório.',
+  ] },
   { versao: '2026-12-zzh', data: 'dezembro de 2026', titulo: 'Estoque e radioterapia: contagem/inventário e time-out de posicionamento', itens: [
     'Estoque: contagem de inventário cíclico — abra por categoria ou geral, conte os lotes e feche para acertar o saldo; cada lote divergente ganha um movimento de ajuste e a contagem registra a acurácia (% de lotes certos).',
     'Radioterapia: time-out diário de posicionamento por fração (paciente, região/lateralidade, plano, imobilização, imagem IGRT e dose no console); a sessão só é concluída com o time-out conforme.',
