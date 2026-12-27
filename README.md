@@ -3,6 +3,7 @@
 Base de um sistema de agendamento oncológico multi-tenant, inspirado nas agendas do Philips Tasy:
 
 - **Agendas:** Consultas (primeira, retorno, parecer, encaixe), Exames (PET-CT, TC, RM, US, mamografia, biópsia, laboratório), **Mapa Cirúrgico** (sala, RPA, equipe, OPME e leito/UTI pós-op) e **Central de Infusão** (poltrona ou leito, duração dinâmica por protocolo, validação farmacêutica).
+- **Telas próprias (worklists):** Central de Infusão (mapa das poltronas em uso no dia), Exames (worklist do dia por situação, com sala e equipamento) e Farmácia (fila das infusões a validar, com alertas de estoque) — cada submódulo abre a sua tela, não a Agenda genérica. Ver ADR-647.
 - **Estoque integrado:** reserva de radiofármacos, contrastes, quimioterápicos, kits e OPME no agendamento. Baixa na realização e estorno no cancelamento ou na falta. Ledger imutável.
   Saldo por lote e validade com baixa FEFO; lote que vence antes do dia do atendimento não conta para aquele dia; cota diária por item
   (ex.: doses de FDG-18F do cíclotron), descarte com motivo e quadro de lotes a vencer. Ver ADR-059.

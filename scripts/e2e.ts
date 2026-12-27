@@ -8367,6 +8367,7 @@ async function main() {
     await secaoOrcAvulso(q1);
     await secaoRepasseEixos(q1);
     await secaoHubDashboards(q1);
+    await secaoWorklistsLeva7(q1);
   }
 
 
@@ -20897,4 +20898,18 @@ async function secaoHubDashboards(q1: (sql: string, params?: unknown[]) => Promi
   check('agendamentos: orçamentos avulsos abertos batem com o banco', a?.agendamentos?.orcamentos_avulsos_abertos === oa, { hub: a?.agendamentos?.orcamentos_avulsos_abertos, banco: oa });
   check('números não negativos', [a?.agendamentos?.hoje, a?.agendamentos?.realizados, a?.exames?.hoje, a?.repasse?.atendimentos].every((n) => Number.isInteger(n) && n >= 0), a);
   check('recepção não vê o painel por área → 403', (await call('recepcao', 'GET', '/api/v1/dashboards/hub')).status === 403);
+}
+
+async function secaoWorklistsLeva7(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzE. Telas próprias: Central de Infusão, Exames e Validação farmacêutica (Leva 7) — GET /appointments filtra por tipo');
+  const med = await q1(`SELECT (start_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS dia FROM appointments WHERE type = 'medicacao' ORDER BY start_at DESC LIMIT 1`);
+  const exa = await q1(`SELECT (start_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS dia FROM appointments WHERE type = 'exame' ORDER BY start_at DESC LIMIT 1`);
+  check('há dia com infusão e dia com exame para os worklists', med.length === 1 && exa.length === 1, { med: med[0]?.dia, exa: exa[0]?.dia });
+  const inf = await call('farmacia', 'GET', `/api/v1/appointments?data=${med[0]?.dia}&tipo=medicacao`);
+  const infAgs = inf.body?.agendamentos ?? [];
+  check('infusão/farmácia: só agendamentos de medicação, com a validação farmacêutica no registro',
+        inf.status === 200 && infAgs.length >= 1 && infAgs.every((a: any) => a.tipo === 'medicacao' && 'validacao_farmaceutica' in a), { n: infAgs.length });
+  const ex = await call('recepcao', 'GET', `/api/v1/appointments?data=${exa[0]?.dia}&tipo=exame`);
+  const exAgs = ex.body?.agendamentos ?? [];
+  check('exames do dia: só agendamentos de exame', ex.status === 200 && exAgs.length >= 1 && exAgs.every((a: any) => a.tipo === 'exame'), { n: exAgs.length });
 }

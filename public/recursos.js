@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zx', data: 'dezembro de 2026', titulo: 'Telas próprias de Infusão, Exames e Farmácia', itens: [
+    'Central de Infusão: tela própria com o mapa das poltronas em uso no dia (protocolo, status e validação da farmácia), em vez de abrir a Agenda.',
+    'Exames (Imagem e Análises Clínicas): worklist do dia por situação, com sala e equipamento.',
+    'Farmácia: fila das infusões pendentes de validação farmacêutica, com alertas de estoque e o botão Validar na própria tela.',
+  ] },
   { versao: '2026-12-zw', data: 'dezembro de 2026', titulo: 'Menu reorganizado e DRE comparativa', itens: [
     '"Recepção e Internação" virou "Paciente" e ficou só com o cadastro e o que é do paciente.',
     'Novo item "Recepção" reúne a operação do balcão: guichês, senhas, permanência, passagem de turno e produtividade.',
