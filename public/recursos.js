@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzh', data: 'dezembro de 2026', titulo: 'Estoque e radioterapia: contagem/inventário e time-out de posicionamento', itens: [
+    'Estoque: contagem de inventário cíclico — abra por categoria ou geral, conte os lotes e feche para acertar o saldo; cada lote divergente ganha um movimento de ajuste e a contagem registra a acurácia (% de lotes certos).',
+    'Radioterapia: time-out diário de posicionamento por fração (paciente, região/lateralidade, plano, imobilização, imagem IGRT e dose no console); a sessão só é concluída com o time-out conforme.',
+  ] },
   { versao: '2026-12-zzg', data: 'dezembro de 2026', titulo: 'Farmácia, imagem, enfermagem e portal: devolução de bolsa, nota técnica, acesso venoso e resultados', itens: [
     'Quimioterapia: devolva à farmácia a bolsa liberada que não foi administrada (atendimento cancelado, dose suspensa), com motivo; reaproveite se ainda estiver na estabilidade, ou descarte.',
     'Imagem: o técnico anexa ao exame realizado uma nota técnica (limitação técnica, incidência extra, contraste e volume, intercorrência) que o radiologista vê no laudo; é imutável e auditada.',

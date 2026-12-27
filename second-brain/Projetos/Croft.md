@@ -780,6 +780,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-666: imagem — nota técnica do exame para o laudo (tabela exam_technical_notes, migration 272, só de exame realizado, imutável e auditada) (27/12/2026)
 - [x] ADR-667: enfermagem — acesso venoso periférico (tabelas vascular_accesses e vascular_access_assessments, migration 272, punção/avaliação VIP/retirada, tela nova em Enfermagem) (27/12/2026)
 - [x] ADR-668: portal — resultados de laboratório liberados ao paciente (laboratorio.doPaciente, sem schema novo, só os do paciente, sem crítico) (27/12/2026)
+- [x] ADR-669: estoque — contagem/inventário cíclico com acerto (tabelas inventory_counts e inventory_count_lines, migration 273, acerto por lote via movimento 'ajuste', acurácia) (27/12/2026)
+- [x] ADR-670: radioterapia — time-out de posicionamento por fração (tabela radiotherapy_timeouts, migration 273, gate no realizado via changeStatus, coluna no cronograma) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
