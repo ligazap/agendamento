@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzg', data: 'dezembro de 2026', titulo: 'Farmácia, imagem, enfermagem e portal: devolução de bolsa, nota técnica, acesso venoso e resultados', itens: [
+    'Quimioterapia: devolva à farmácia a bolsa liberada que não foi administrada (atendimento cancelado, dose suspensa), com motivo; reaproveite se ainda estiver na estabilidade, ou descarte.',
+    'Imagem: o técnico anexa ao exame realizado uma nota técnica (limitação técnica, incidência extra, contraste e volume, intercorrência) que o radiologista vê no laudo; é imutável e auditada.',
+    'Enfermagem: nova tela "Acesso venoso periférico" — punção (sítio, calibre, tentativas), troca programada de 96 h, avaliação por turno pela escala de flebite (VIP) e retirada com motivo.',
+    'Portal do paciente: os resultados de laboratório liberados aparecem para o próprio paciente, com valor, referência e sinalização do que está alterado.',
+  ] },
   { versao: '2026-12-zzf', data: 'dezembro de 2026', titulo: 'Laboratório: da coleta à liberação com mais segurança', aba: 'laboratorio', itens: [
     'Rejeição de amostra e recoleta: rejeite a amostra imprópria (hemólise, coágulo, volume, identificação) com motivo; o pedido volta para nova coleta, com histórico.',
     'Etiqueta de tubo e mapa de coleta: imprima a etiqueta por tubo (código da amostra em barras) e o mapa de quem coletar no posto, com os tubos.',

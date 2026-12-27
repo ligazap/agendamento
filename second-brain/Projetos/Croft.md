@@ -776,6 +776,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-662: laboratório — tubo por exame, etiqueta de tubo imprimível e mapa de coleta (coluna tube, GET /lab/collection-map) (27/12/2026)
 - [x] ADR-663: laboratório — delta check (colunas de delta em lab_results, delta_limit_pct por analito, trava a liberação até conferir) (27/12/2026)
 - [x] ADR-664: laboratório — soroteca (tabela lab_sample_storage, guarda com local/prazo, vencidas e descarte com motivo) (27/12/2026)
+- [x] ADR-665: farmácia — devolução/reaproveitamento da bolsa de QT (status devolvida + colunas returned_*, migration 272, liberada→devolvida→liberada; bloqueia administrada) (27/12/2026)
+- [x] ADR-666: imagem — nota técnica do exame para o laudo (tabela exam_technical_notes, migration 272, só de exame realizado, imutável e auditada) (27/12/2026)
+- [x] ADR-667: enfermagem — acesso venoso periférico (tabelas vascular_accesses e vascular_access_assessments, migration 272, punção/avaliação VIP/retirada, tela nova em Enfermagem) (27/12/2026)
+- [x] ADR-668: portal — resultados de laboratório liberados ao paciente (laboratorio.doPaciente, sem schema novo, só os do paciente, sem crítico) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

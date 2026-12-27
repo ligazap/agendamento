@@ -438,6 +438,21 @@ export async function sorotecaPainel(db: Db, ctx: Ctx, q: z.infer<typeof sorotec
   return { situacao: q.situacao, resumo: { guardadas: m.guardadas, vencidas: m.vencidas }, amostras };
 }
 
+/**
+ * Para o portal do paciente (ADR-668): subconsulta escalar (json) com os pedidos liberados e seus resultados (sem dado interno de crítico),
+ * embutida na consulta combinada do painel do portal — o painel tem teto de consultas, então não é uma ida ao banco à parte. Usa $1 = patient_id.
+ */
+export const SQL_PORTAL_LAB = `(SELECT coalesce(json_agg(x ORDER BY x.liberado_em DESC), '[]'::json) FROM (
+    SELECT o.id, o.code AS codigo, o.released_at AS liberado_em, o.exams AS exames,
+           coalesce(json_agg(json_build_object(
+             'nome', a.name, 'codigo', a.code, 'valor', r.value, 'unidade', a.unit, 'casas', a.decimals,
+             'ref_min', a.ref_low, 'ref_max', a.ref_high, 'alterado', (r.flag IS NOT NULL AND r.flag <> 'normal'))
+             ORDER BY a.position, a.exam_code, a.code) FILTER (WHERE r.value IS NOT NULL), '[]') AS resultados
+      FROM lab_orders o JOIN lab_results r ON r.order_id = o.id JOIN lab_analytes a ON a.id = r.analyte_id
+     WHERE o.patient_id = $1 AND o.status = 'liberado' AND o.resulted_at IS NOT NULL
+     GROUP BY o.id, o.code, o.released_at, o.exams
+     ORDER BY o.released_at DESC LIMIT 50) x)`;
+
 /** Últimos valores liberados (até 7 dias) de hemograma e creatinina, para a prescrição de quimioterapia. */
 export async function laboratorioRecente(db: Db, patientId: string) {
   const { rows } = await db.query(

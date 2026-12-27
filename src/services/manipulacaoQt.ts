@@ -41,6 +41,7 @@ export const liberacaoSchema = z.object({
   checagem: z.object(Object.fromEntries(CONFERENCIA.map((c) => [c, z.boolean()])) as Record<(typeof CONFERENCIA)[number], z.ZodBoolean>).strict(),
 }).strict();
 export const descarteSchema = z.object({ motivo: z.string().trim().min(5).max(300) }).strict();
+export const devolucaoSchema = z.object({ motivo: z.string().trim().min(5).max(300) }).strict();
 export const painelSchema = z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
 
 async function codigo(db: Db, ctx: Ctx) {
@@ -74,6 +75,7 @@ const view = (m: any) => {
     estabilidade_h: m.stability_hours as number, armazenamento: m.storage as string, fotoprotecao: m.light_protection as boolean, observacao: m.notes as string | null,
     preparo: { por: m.preparador as string, registrado_por: m.prepared_by as string, em: m.prepared_at as Date }, validade: m.expires_at as Date,
     liberacao: m.checked_at ? { conferente: m.conferente as string, por: m.checked_by as string, em: m.checked_at as Date } : null,
+    devolucao: m.returned_at ? { em: m.returned_at as Date, por: m.returned_by as string, motivo: m.return_reason as string } : null,
     descarte: m.discarded_at ? { em: m.discarded_at as Date, por: m.discarded_by as string, motivo: m.discard_reason as string } : null,
   };
 };
@@ -140,6 +142,29 @@ export async function descartar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof 
   return ver(db, ctx, id);
 }
 
+/** Devolução da bolsa liberada que não foi administrada (atendimento cancelado/faltou, dose suspensa): volta à farmácia (ADR-665). */
+export async function devolver(db: Db, ctx: Ctx, id: string, b: z.infer<typeof devolucaoSchema>) {
+  const { rows: [m] } = await db.query(`SELECT status, prescription_item_id, code FROM chemo_compoundings WHERE id = $1 FOR UPDATE`, [id]);
+  if (!m) throw notFound('Manipulação');
+  if (m.status !== 'liberada') throw new AppError(409, 'SITUACAO_INVALIDA', `A bolsa está ${m.status}: só a liberada volta para a farmácia`);
+  const { rows: [adm] } = await db.query(`SELECT 1 FROM drug_administrations WHERE prescription_item_id = $1 AND status <> 'interrompida'`, [m.prescription_item_id]);
+  if (adm) throw new AppError(409, 'JA_ADMINISTRADA', 'A bolsa já foi para a poltrona: não dá para devolver');
+  await db.query(`UPDATE chemo_compoundings SET status = 'devolvida', returned_at = now(), returned_by = $2, return_reason = $3 WHERE id = $1`, [id, ator(ctx), b.motivo]);
+  await audit(db, ctx, { entity: 'chemo_compounding', entityId: id, action: 'devolucao', oldStatus: 'liberada', newStatus: 'devolvida', reason: b.motivo });
+  return ver(db, ctx, id);
+}
+
+/** Reaproveitamento da bolsa devolvida, se ainda dentro da estabilidade: volta a liberada para o mesmo item (ADR-665). */
+export async function reaproveitar(db: Db, ctx: Ctx, id: string) {
+  const { rows: [m] } = await db.query(`SELECT status, expires_at, code FROM chemo_compoundings WHERE id = $1 FOR UPDATE`, [id]);
+  if (!m) throw notFound('Manipulação');
+  if (m.status !== 'devolvida') throw new AppError(409, 'SITUACAO_INVALIDA', `A bolsa está ${m.status}: só a devolvida pode ser reaproveitada`);
+  if (new Date(m.expires_at) < new Date()) throw new AppError(422, 'MANIPULACAO_VENCIDA', `A bolsa ${m.code} passou da estabilidade: descarte-a`);
+  await db.query(`UPDATE chemo_compoundings SET status = 'liberada', returned_at = NULL, returned_by = NULL, return_reason = NULL WHERE id = $1`, [id]);
+  await audit(db, ctx, { entity: 'chemo_compounding', entityId: id, action: 'reaproveitamento', oldStatus: 'devolvida', newStatus: 'liberada', diff: { codigo: m.code } });
+  return ver(db, ctx, id);
+}
+
 /** Painel do dia: cada droga das prescrições validadas dos atendimentos do dia, com a situação da manipulação. */
 export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) {
   const dia = q.data ?? hojeDe(ctx);
@@ -163,7 +188,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) 
   const { rows: [d] } = await db.query(
     `SELECT count(*)::int AS n FROM chemo_compoundings m JOIN appointments a ON a.id = m.appointment_id
       WHERE m.status = 'descartada' AND (a.start_at AT TIME ZONE $2)::date = $1`, [dia, ctx.timezone]);
-  const cont: Record<string, number> = { a_preparar: 0, preparada: 0, liberada: 0, vencida: 0, administrada: 0 };
+  const cont: Record<string, number> = { a_preparar: 0, preparada: 0, liberada: 0, devolvida: 0, vencida: 0, administrada: 0 };
   for (const x of itens) cont[x.situacao]++;
   return { data: dia, contagem: { ...cont, descartadas: d.n }, itens };
 }

@@ -193,6 +193,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Reapresentação de conta de convênio:** glosa mantida ou parcial pode ser reapresentada num novo lote TISS, com prazo, histórico e vínculo ao número do lote. Ver ADR-659.
 - **Consultório Médico ágil:** no painel de chamada, "Iniciar atendimento" (ou "Abrir ficha") abre a ficha completa do paciente num passo, sem digitar o prontuário; inicia o atendimento e é auditado. Ver ADR-660.
 - **Laboratório, da coleta à liberação com segurança:** rejeição de amostra e recoleta com histórico (ADR-661); tubo por exame, etiqueta de tubo imprimível (código da amostra em barras) e mapa de coleta do posto (ADR-662); delta check, que acusa variação grande vs. o resultado anterior do paciente e só libera após conferir (ADR-663); soroteca, guarda da amostra com local e prazo, vencidas e descarte com motivo (ADR-664).
+- **Devolução da bolsa de quimioterapia:** a bolsa liberada não administrada (atendimento cancelado, dose suspensa) volta à farmácia com motivo; reaproveita-se se ainda estiver na estabilidade, ou descarta-se. Ver ADR-665.
+- **Nota técnica do exame para o laudo:** o técnico anexa ao exame realizado uma ocorrência da aquisição (limitação técnica, incidência extra, contraste e volume, intercorrência) que o radiologista vê no laudo; imutável e auditada. Ver ADR-666.
+- **Acesso venoso periférico:** punção (sítio, calibre, tentativas), troca programada de 96 h, avaliação por turno pela escala de flebite (VIP) e retirada com motivo. Ver ADR-667.
+- **Resultados de laboratório no portal:** o paciente vê os resultados liberados (valor, referência e o que está alterado), só os seus e sem achado crítico. Ver ADR-668.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.
