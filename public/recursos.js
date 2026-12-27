@@ -228,6 +228,7 @@ export const NOVIDADES = [
     'Manutenção: indicadores de desempenho — tempo médio de reparo (MTTR), parada média, % de preventivas e OS abertas.',
     'Agência Transfusional: taxa de reação transfusional e taxa de descarte de bolsas (hemovigilância), além das contagens.',
     'Controle de Infecção (CCIH): densidade de uso de antimicrobianos por 1000 pacientes-dia e taxa de reprovação (stewardship).',
+    'Relatórios: novo CSV de cancelamentos do período, com o motivo, para análise e busca ativa.',
   ] },
   { versao: '2026-12-zv', data: 'dezembro de 2026', titulo: 'Caixa e repasse: adiantamento, orçamento avulso e painéis', itens: [
     'Adiantamento do paciente: ele paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.',

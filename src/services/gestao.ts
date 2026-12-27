@@ -197,7 +197,7 @@ export async function enviarRpa(db: Db, ctx: Ctx, id: string) {
 // =====================================================================================
 // Relatórios (CSV)
 // =====================================================================================
-export const RELATORIOS = ['agenda', 'faltas', 'financeiro', 'estoque', 'producao'] as const;
+export const RELATORIOS = ['agenda', 'faltas', 'cancelamentos', 'financeiro', 'estoque', 'producao'] as const;
 export const relatorioSchema = periodoSchema;
 
 const local = (col: string) => `to_char(${col} AT TIME ZONE $3, 'DD/MM/YYYY HH24:MI')`;
@@ -215,6 +215,7 @@ const AGENDA_SQL = (extra: string) => `
 const SQL: Record<(typeof RELATORIOS)[number], string> = {
   agenda: AGENDA_SQL(''),
   faltas: AGENDA_SQL(`AND a.status = 'faltou'`),
+  cancelamentos: AGENDA_SQL(`AND a.status = 'cancelado'`),
   financeiro: `
   SELECT a.protocol AS protocolo, ${local('a.start_at')} AS atendimento, p.name AS paciente, pr.name AS procedimento,
          coalesce(i.name, 'Particular') AS convenio, pl.name AS plano, f.status, f.guide_number AS guia, f.authorization_number AS senha,

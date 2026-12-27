@@ -5174,6 +5174,7 @@ const loadKpi = run(async () => {
 const RELATORIOS = [
   ['agenda', 'Agenda completa', 'Todos os agendamentos do período, com paciente, recurso, convênio e status.'],
   ['faltas', 'Faltas (absenteísmo)', 'Pacientes que não compareceram, para busca ativa e remarcação.'],
+  ['cancelamentos', 'Cancelamentos', 'Agendamentos cancelados no período, com o motivo, para análise e busca ativa.'],
   ['financeiro', 'Financeiro', 'Guias, senhas, valores previstos e coparticipação por atendimento.'],
   ['estoque', 'Movimentações de estoque', 'Entradas, reservas, baixas e estornos, com responsável e agendamento.'],
   ['producao', 'Produção por profissional', 'Atendimentos realizados por profissional e procedimento (inclui a equipe cirúrgica), base para os repasses.'],

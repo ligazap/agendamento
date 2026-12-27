@@ -255,6 +255,11 @@ async function main() {
         && csv.trim().split('\r\n').length - 1 === ind.body?.agendamentos?.total, csv.slice(0, 300));
   const csvE = await fetch(`${BASE}/api/v1/reports/estoque?de=${today()}&ate=${D2}`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } });
   check('relatório CSV do estoque traz as movimentações', csvE.status === 200 && /reserva/.test(await csvE.text()));
+  const csvC = await fetch(`${BASE}/api/v1/reports/cancelamentos?de=${today()}&ate=${D2}`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } });
+  const csvCt = await csvC.text();
+  const linhasC = csvCt.trim().split('\r\n').slice(1).filter((l) => l);
+  check('relatório CSV de cancelamentos (cabeçalho e só linhas de status cancelado)',
+        csvC.status === 200 && /^\ufeff?protocolo;inicio;/.test(csvCt) && linhasC.length >= 1 && linhasC.every((l) => l.includes(';cancelado;')), csvCt.slice(0, 300));
   check('relatório desconhecido → 404', (await call('faturamento', 'GET', `/api/v1/reports/senhas?de=${today()}&ate=${D2}`)).status === 404);
   check('bot não acessa relatórios', (await call('bot', 'GET', `/api/v1/reports/agenda?de=${today()}&ate=${D2}`)).status === 403);
   await call('recepcao', 'PATCH', `/api/v1/appointments/${cs.body?.id}/status`, { status: 'realizado' });
