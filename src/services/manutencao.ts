@@ -113,7 +113,21 @@ export async function painelManutencao(db: Db, ctx: Ctx, q: z.infer<typeof lista
   const { rows } = await db.query(`${SELECT_OS} WHERE ${filtro}
     ORDER BY (o.status IN ('aberta','em_andamento')) DESC,
              CASE o.priority WHEN 'critica' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END, o.created_at DESC LIMIT 200`);
-  return { equipamentos: await equipamentos(db, ctx), planos: await planos(db, ctx), ordens: rows.map((o: any) => visao(o, ctx.timezone)) };
+  // Indicadores da manutenção (90 dias): MTTR das corretivas, parada média, % de preventivas e OS abertas.
+  const { rows: [m] } = await db.query(
+    `SELECT count(*) FILTER (WHERE status IN ('aberta','em_andamento'))::int AS abertas,
+            count(*) FILTER (WHERE status IN ('aberta','em_andamento') AND priority IN ('critica','alta'))::int AS abertas_urgentes,
+            count(*) FILTER (WHERE status = 'concluida' AND finished_at > now() - interval '90 days')::int AS concluidas_90d,
+            count(*) FILTER (WHERE status = 'concluida' AND kind IN ('preventiva','calibracao') AND finished_at > now() - interval '90 days')::int AS preventivas_90d,
+            round(avg(extract(epoch FROM finished_at - created_at) / 3600)
+                    FILTER (WHERE status = 'concluida' AND kind = 'corretiva' AND finished_at > now() - interval '90 days')::numeric, 1)::float AS mttr_horas,
+            round(avg(extract(epoch FROM upper(downtime) - lower(downtime)) / 3600)
+                    FILTER (WHERE downtime IS NOT NULL AND finished_at > now() - interval '90 days')::numeric, 1)::float AS parada_media_horas
+       FROM maintenance_orders`);
+  const resumo = { abertas: m.abertas, abertas_urgentes: m.abertas_urgentes, concluidas_90d: m.concluidas_90d,
+                   mttr_horas: m.mttr_horas, parada_media_horas: m.parada_media_horas,
+                   preventivas_pct: m.concluidas_90d ? Math.round((m.preventivas_90d / m.concluidas_90d) * 100) : null };
+  return { resumo, equipamentos: await equipamentos(db, ctx), planos: await planos(db, ctx), ordens: rows.map((o: any) => visao(o, ctx.timezone)) };
 }
 
 async function obter(db: Db, id: string, lock = false) {

@@ -439,6 +439,9 @@ async function main() {
   await call('recepcao', 'PATCH', `/api/v1/maintenance/orders/${os3.body.id}/finish`, { solucao: 'Checklist do fabricante ok' });
   const pPet = (await call('recepcao', 'GET', '/api/v1/maintenance')).body?.planos?.find((p: any) => p.id === planoPet.id);
   check('concluir a OS do plano renova a preventiva', pPet?.ultima_execucao === today() && pPet.situacao === 'em_dia' && pPet.dias_para_vencer === 90, pPet);
+  const mnPn = (await call('recepcao', 'GET', '/api/v1/maintenance')).body?.resumo;
+  check('painel: indicadores de manutenção (MTTR, % preventivas, abertas)', !!mnPn && typeof mnPn.abertas === 'number' && mnPn.concluidas_90d >= 2
+        && (mnPn.mttr_horas === null || typeof mnPn.mttr_horas === 'number') && (mnPn.preventivas_pct === null || typeof mnPn.preventivas_pct === 'number'), mnPn);
   check('recepção não cria plano', (await call('recepcao', 'POST', '/api/v1/maintenance/plans', { equipamento_id: EQ_COLETA, nome: 'Calibração', intervalo_dias: 365 })).status === 403);
   const pl = await call('admin', 'POST', '/api/v1/maintenance/plans', { equipamento_id: EQ_COLETA, nome: 'Calibração anual', tipo: 'calibracao', intervalo_dias: 365 });
   check('admin cria plano (sem registro anterior)', pl.status === 201 && pl.body.situacao === 'sem_registro', pl.body);
@@ -1131,6 +1134,8 @@ async function main() {
   check('painel: estoque por tipo, reservas, reação e descarte no mês', pBB?.estoque?.hemacias?.['O+'] === 1 && pBB.estoque.hemacias['B+'] === 1 && pBB.estoque.hemacias['O-'] === 0
         && pBB.resumo.reservadas === 2 && pBB.resumo.reacoes_30_dias === 1 && pBB.resumo.descartes_30_dias === 1 && pBB.resumo.emergencias_abertas === 1
         && pBB.solicitacoes[0]?.urgencia === 'emergencia', { estoque: pBB?.estoque?.hemacias, resumo: pBB?.resumo });
+  check('painel: taxas de reação transfusional e de descarte de bolsas (30 d)', pBB?.resumo?.recebidas_30_dias >= 1
+        && typeof pBB.resumo.taxa_reacao_pct === 'number' && (pBB.resumo.taxa_descarte_pct === null || typeof pBB.resumo.taxa_descarte_pct === 'number'), pBB?.resumo);
   const audSt = ((await call('recepcao', 'GET', `/api/v1/audit?entidade_id=${st1.body?.id}`)).body?.eventos ?? []).map((e: any) => e.acao).reverse();
   check('auditoria da solicitação', audSt.join() === 'solicitacao,reserva,reserva,inicio_transfusao,fim_transfusao,devolucao,reserva,inicio_transfusao,reacao_transfusional', audSt);
 
