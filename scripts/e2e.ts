@@ -8456,6 +8456,7 @@ async function main() {
     await secaoWhatsappLeva10();
     await secaoFaturamentoLeva11(q1);
     await secaoConsultorioAgil(q1);
+    await secaoLaboratorioColeta(q1);
   }
 
 
@@ -21392,4 +21393,90 @@ async function secaoConsultorioAgil(q1: (sql: string, params?: unknown[]) => Pro
   check('abrir sem prontuário → 422, sem iniciar', semPr.status === 422 && semPr.body?.erro?.codigo === 'SEM_PRONTUARIO', semPr.body);
   const [st2] = await q1(`SELECT status FROM queue_tickets WHERE id = $1`, [t2.id]);
   check('paciente sem prontuário continua chamado (não iniciou)', st2?.status === 'chamado', st2);
+}
+
+async function secaoLaboratorioColeta(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzK. Laboratório da coleta à liberação: rejeição/recoleta (ADR-661), etiqueta e mapa de coleta (ADR-662), delta check (ADR-663) e soroteca (ADR-664)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  await call('admin', 'POST', '/api/v1/lab/analytes/default', {});   // idempotente
+  const [med] = await q1(`SELECT id FROM professionals WHERE tenant_id = $1 AND kind = 'medico' AND active LIMIT 1`, [T]);
+  const tubos = await q1(`SELECT tube, delta_limit_pct FROM lab_analytes WHERE tenant_id = $1 AND code IN ('HB', 'CREAT')`, [T]);
+  check('catálogo padrão já traz tubo e limite de delta', tubos.length === 2 && tubos.every((t) => t.tube) && tubos.some((t) => t.delta_limit_pct), tubos);
+
+  const novoPac = async (i: number, nome: string) => {
+    const p = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+    const [row] = await q1(`SELECT medical_record FROM patients WHERE id = $1`, [p.id]);
+    return { id: p.id, pr: row.medical_record as string };
+  };
+  const pac = await novoPac(66101, 'Laboratório Coleta Um');
+
+  // ---- rejeição e recoleta + tubos/mapa de coleta ----
+  const o1 = (await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: pac.pr, solicitante_id: med.id, exames: ['HEMOGRAMA'], prioridade: 'rotina' })).body as any;
+  check('pedido traz os tubos dos exames (ADR-662)', Array.isArray(o1.tubos) && o1.tubos.includes('edta'), o1.tubos);
+  check('rejeitar antes de coletar → 422', (await call('recepcao', 'POST', `/api/v1/lab/orders/${o1.id}/reject`, { motivo: 'hemolise' })).body?.erro?.codigo === 'SITUACAO_INVALIDA');
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${o1.id}/collect`, {});
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${o1.id}/results`, { valores: { HB: 13 } });
+  check('rejeição "outro" sem observação → 400', (await call('recepcao', 'POST', `/api/v1/lab/orders/${o1.id}/reject`, { motivo: 'outro' })).status === 400);
+  const rej = await call('recepcao', 'POST', `/api/v1/lab/orders/${o1.id}/reject`, { motivo: 'hemolise', observacao: 'Soro hemolisado na recepção da amostra' });
+  check('amostra rejeitada volta para coletar (recoleta)', rej.body?.situacao === 'solicitado' && rej.body?.recoletas === 1 && rej.body?.coleta === null, rej.body);
+  check('resultado anterior some depois da rejeição', (rej.body?.resultados ?? []).every((r: any) => r.valor === null), rej.body?.resultados);
+  check('histórico da rejeição no pedido', rej.body?.rejeicoes?.[0]?.motivo === 'hemolise', rej.body?.rejeicoes);
+  const [rejDb] = await q1(`SELECT reason, rejected_by FROM lab_sample_rejections WHERE order_id = $1`, [o1.id]);
+  check('rejeição persistida (RLS em T1)', rejDb?.reason === 'hemolise' && !!rejDb?.rejected_by, rejDb);
+  const mapa = (await call('recepcao', 'GET', '/api/v1/lab/collection-map')).body as any;
+  const noMapa = (mapa.coletas ?? []).find((c: any) => c.codigo === o1.codigo);
+  check('mapa de coleta lista o pedido a coletar com o tubo (ADR-662)', !!noMapa && noMapa.tubos.includes('edta') && noMapa.recoletas === 1, noMapa);
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${o1.id}/cancel`, { motivo: 'Encerrando o caso de teste' });
+
+  // ---- delta check (ADR-663) ----
+  const pedCreat = async () => {
+    const o = (await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: pac.pr, solicitante_id: med.id, exames: ['CREATININA'], prioridade: 'rotina' })).body as any;
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${o.id}/collect`, {});
+    return o;
+  };
+  const oc1 = await pedCreat();
+  // guardar na soroteca exige laudo liberado: aqui oc1 ainda está coletado
+  check('guardar antes de liberar → 422', (await call('recepcao', 'POST', `/api/v1/lab/orders/${oc1.id}/store`, { local: 'Freezer X' })).body?.erro?.codigo === 'SITUACAO_INVALIDA');
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${oc1.id}/results`, { valores: { CREAT: 1.0 } });
+  const lib1 = await call('farmacia', 'POST', `/api/v1/lab/orders/${oc1.id}/release`, {});
+  check('primeiro CREAT liberado (base do delta)', lib1.body?.situacao === 'liberado', lib1.body);
+
+  const oc2 = await pedCreat();
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${oc2.id}/results`, { valores: { CREAT: 2.5 } });
+  const det2 = (await call('recepcao', 'GET', `/api/v1/lab/orders/${oc2.id}`)).body as any;
+  const lin = det2.resultados.find((r: any) => r.codigo === 'CREAT');
+  check('delta check acusa variação > 50% vs. anterior', det2.deltas_pendentes === 1 && lin.delta_alerta && !lin.delta_conferido && Math.round(lin.delta.variacao_pct) === 150, lin.delta);
+  check('liberar com delta não conferido → 422', (await call('farmacia', 'POST', `/api/v1/lab/orders/${oc2.id}/release`, {})).body?.erro?.codigo === 'DELTA_NAO_CONFERIDO');
+  await call('farmacia', 'POST', `/api/v1/lab/results/${lin.resultado_id}/delta-ack`, {});
+  // mudar o valor zera a conferência
+  await call('recepcao', 'POST', `/api/v1/lab/orders/${oc2.id}/results`, { valores: { CREAT: 2.7 } });
+  const det2b = (await call('recepcao', 'GET', `/api/v1/lab/orders/${oc2.id}`)).body as any;
+  const lin2 = det2b.resultados.find((r: any) => r.codigo === 'CREAT');
+  check('alterar o valor zera a conferência do delta', lin2.delta_conferido === false && det2b.deltas_pendentes === 1, det2b.deltas_pendentes);
+  await call('farmacia', 'POST', `/api/v1/lab/results/${lin2.resultado_id}/delta-ack`, {});
+  const lib2 = await call('farmacia', 'POST', `/api/v1/lab/orders/${oc2.id}/release`, {});
+  check('depois de conferir o delta, libera', lib2.body?.situacao === 'liberado', lib2.body);
+  const [deltaDb] = await q1(`SELECT delta_alert, prev_value, delta_ack_by FROM lab_results WHERE order_id = $1 AND analyte_id = (SELECT id FROM lab_analytes WHERE tenant_id = $2 AND code = 'CREAT')`, [oc2.id, T]);
+  check('delta persistido (alerta, valor anterior, conferência, RLS)', deltaDb?.delta_alert === true && Number(deltaDb.prev_value) === 1 && !!deltaDb.delta_ack_by, deltaDb);
+
+  // ---- soroteca (ADR-664) ----
+  const guard = await call('recepcao', 'POST', `/api/v1/lab/orders/${oc1.id}/store`, { local: 'Freezer A, prateleira 3', dias: 5 });
+  check('amostra entra na soroteca com prazo', guard.body?.soroteca?.local === 'Freezer A, prateleira 3' && !!guard.body?.soroteca?.vence_em, guard.body?.soroteca);
+  check('guardar a mesma amostra de novo → 409', (await call('recepcao', 'POST', `/api/v1/lab/orders/${oc1.id}/store`, { local: 'Outro' })).body?.erro?.codigo === 'JA_GUARDADA');
+  const painel = (await call('recepcao', 'GET', '/api/v1/lab/storage?situacao=guardadas')).body as any;
+  const guardada = (painel.amostras ?? []).find((a: any) => a.pedido === oc1.codigo);
+  check('soroteca lista a amostra guardada', !!guardada && painel.resumo.guardadas >= 1, painel.resumo);
+  const desc = await call('recepcao', 'POST', `/api/v1/lab/storage/${guardada.id}/discard`, { motivo: 'Fim do prazo de guarda' });
+  check('descarte registrado', desc.body?.ok === true);
+  check('descartar de novo → 422', (await call('recepcao', 'POST', `/api/v1/lab/storage/${guardada.id}/discard`, { motivo: 'De novo' })).body?.erro?.codigo === 'JA_DESCARTADA');
+  const [stDb] = await q1(`SELECT location, discarded_by, discard_reason FROM lab_sample_storage WHERE id = $1`, [guardada.id]);
+  check('soroteca persistida com descarte (RLS em T1)', stDb?.location === 'Freezer A, prateleira 3' && !!stDb?.discarded_by && !!stDb?.discard_reason, stDb);
+
+  // ---- auditoria ----
+  const audRej = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'lab_order' AND entity_id = $1 AND action = 'rejeicao_amostra'`, [o1.id]);
+  check('rejeição auditada', audRej[0]?.n === 1, audRej[0]);
+  const audDelta = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'lab_order' AND entity_id = $1 AND action = 'delta_conferido'`, [oc2.id]);
+  check('conferência de delta auditada', audDelta[0]?.n >= 1, audDelta[0]);
+  const audSor = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'lab_sample_storage' AND action IN ('guarda', 'descarte')`);
+  check('guarda e descarte auditados', audSor[0]?.n >= 2, audSor[0]);
 }

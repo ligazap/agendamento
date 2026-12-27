@@ -20905,6 +20905,8 @@ $('#ihPrec').onclick = run(async () => {
 
 // ------------------------------------------------------------------ Laboratório
 const LB_FLAG = { baixo: '↓ baixo', alto: '↑ alto', critico_baixo: '⚠ crítico baixo', critico_alto: '⚠ crítico alto' };
+const LB_TUBO = { soro: 'Soro (tampa vermelha/amarela)', edta: 'EDTA (roxa)', citrato: 'Citrato (azul)', fluoreto: 'Fluoreto (cinza)', heparina: 'Heparina (verde)', urina: 'Urina', outro: 'Outro' };
+const LB_REJ = { hemolise: 'Hemólise', coagulo: 'Coágulo', volume_insuficiente: 'Volume insuficiente', identificacao: 'Identificação incorreta', material_improprio: 'Material impróprio', amostra_vencida: 'Amostra vencida', outro: 'Outro' };
 const lbFlag = (f) => (f && f !== 'normal' ? `<span class="lb-f lb-f-${esc(f)}">${LB_FLAG[f]}</span>` : '');
 const lbVal = (r) => (r.valor == null ? '—' : Number(r.valor).toLocaleString('pt-BR', { minimumFractionDigits: r.casas, maximumFractionDigits: r.casas }));
 const lbRef = (r) => (r.ref_min != null || r.ref_max != null ? `${r.ref_min != null ? num(r.ref_min, r.casas) : '…'} a ${r.ref_max != null ? num(r.ref_max, r.casas) : '…'} ${esc(r.unidade)}` : '');
@@ -20933,15 +20935,26 @@ async function lbDetalhe(id) {
     <p class="muted small">${esc(o.exames.join(', '))} · solicitante ${esc(o.solicitante)} · pedido por ${esc(o.solicitado.por)} em ${dataHora(o.solicitado.em)}
       ${o.coleta ? `<br>Coleta ${dataHora(o.coleta.em)} (${esc(o.coleta.por)}), amostra ${esc(o.coleta.amostra)}` : ''}
       ${o.resultado ? ` · resultados por ${esc(o.resultado.por)}` : ''}${o.liberacao ? ` · liberado por ${esc(o.liberacao.por)} em ${dataHora(o.liberacao.em)}` : ''}
-      ${o.cancelamento ? `<br><span class="ps-alerta">Cancelado: ${esc(o.cancelamento.motivo)}</span>` : ''}${o.observacao ? `<br>${esc(o.observacao)}` : ''}</p>
+      ${o.cancelamento ? `<br><span class="ps-alerta">Cancelado: ${esc(o.cancelamento.motivo)}</span>` : ''}${o.observacao ? `<br>${esc(o.observacao)}` : ''}
+      ${o.tubos?.length ? `<br>Tubos: ${o.tubos.map((t) => esc(LB_TUBO[t] ?? t)).join(' · ')}` : ''}
+      ${o.recoletas ? `<br><span class="ps-alerta">${o.recoletas} recoleta(s)</span>` : ''}
+      ${o.rejeicoes?.length ? `<br>Última rejeição: ${esc(LB_REJ[o.rejeicoes[0].motivo] ?? o.rejeicoes[0].motivo)}${o.rejeicoes[0].observacao ? ` — ${esc(o.rejeicoes[0].observacao)}` : ''} (${esc(o.rejeicoes[0].por)})` : ''}
+      ${o.soroteca ? `<br>Soroteca: ${esc(o.soroteca.local)} · vence ${dataHora(o.soroteca.vence_em)}${o.soroteca.vencida ? ' <span class="ps-alerta">(vencida)</span>' : ''}` : ''}</p>
     <div class="actions">${o.situacao === 'solicitado' ? '<button class="primary" id="lbColetar">Registrar coleta</button>' : ''}
+      ${o.coleta && o.tubos?.length ? '<button id="lbEtiqueta">Etiqueta de tubo</button>' : ''}
       ${aberto ? '<button class="primary" id="lbLancar">Lançar resultados</button>' : ''}
+      ${aberto ? '<button id="lbRejeitar">Rejeitar amostra</button>' : ''}
       ${o.situacao === 'em_analise' ? '<button id="lbLiberar">Liberar laudo</button>' : ''}
+      ${o.situacao === 'liberado' && !o.soroteca ? '<button id="lbGuardar">Guardar na soroteca</button>' : ''}
       ${['solicitado', 'coletado', 'em_analise'].includes(o.situacao) ? '<button id="lbCancelar">Cancelar</button>' : ''}</div>
+    ${o.deltas_pendentes ? `<p class="ps-alerta small">${o.deltas_pendentes} resultado(s) com variação acima do limite (delta check): confira antes de liberar.</p>` : ''}
     ${table([
       ['Exame', (r) => `<b>${esc(r.nome)}</b><div class="sub">${esc(r.exame)}</div>`],
       ['Resultado', (r) => `<span class="lb-val">${lbVal(r)}</span> ${r.valor != null ? esc(r.unidade) : ''} ${lbFlag(r.sinal)}`],
       ['Referência', (r) => lbRef(r)],
+      ['Delta check', (r) => (!r.delta_alerta ? '' : r.delta_conferido
+        ? `conferido<div class="sub">anterior ${num(r.delta.anterior, r.casas)} · +${num(r.delta.variacao_pct, 1)}%</div>`
+        : `<span class="ps-alerta">variou ${num(r.delta.variacao_pct, 1)}% (anterior ${num(r.delta.anterior, r.casas)})</span><br><button class="sm" data-lb-delta="${r.resultado_id}">Conferir</button>`)],
       ['Valor crítico', (r) => (r.comunicacao ? `comunicado a ${esc(r.comunicacao.a)}<div class="sub">${dataHora(r.comunicacao.em)} · leitura confirmada</div>`
         : r.sinal?.startsWith('critico') ? `<button class="sm primary" data-lb-com="${r.resultado_id}">Comunicar</button>` : '')],
     ], o.resultados)}`;
@@ -20973,6 +20986,94 @@ async function lbDetalhe(id) {
     if (!f) return;
     await api('POST', `/lab/results/${r.resultado_id}/communicate`, { comunicado_a: f.comunicado_a, leitura_confirmada: f.leitura === 'sim' });
     fim('Comunicação registrada');
+  }));
+  if ($('#lbEtiqueta')) $('#lbEtiqueta').onclick = () => lbImprimirEtiqueta(o);
+  if ($('#lbRejeitar')) $('#lbRejeitar').onclick = run(async () => {
+    const f = await ask(`Rejeitar amostra · ${o.codigo}`, '<p class="muted small">A amostra é descartada e o pedido volta para nova coleta (recoleta). Os resultados já lançados ficam ocultos.</p>', [
+      { name: 'motivo', label: 'Motivo', required: true, options: Object.entries(LB_REJ) },
+      { name: 'observacao', label: 'Observação (obrigatória se "Outro")' }]);
+    if (!f) return;
+    await api('POST', `/lab/orders/${id}/reject`, { motivo: f.motivo, observacao: f.observacao || undefined });
+    fim('Amostra rejeitada: refaça a coleta', true);
+  });
+  if ($('#lbGuardar')) $('#lbGuardar').onclick = run(async () => {
+    const f = await ask(`Guardar na soroteca · ${o.codigo}`, '<p class="muted small">Guarde a amostra para possível repetição ou acréscimo de exames.</p>', [
+      { name: 'local', label: 'Local (ex.: Freezer A, prateleira 3)', required: true },
+      { name: 'dias', label: 'Prazo de guarda (dias)', type: 'number', value: '7' }]);
+    if (!f) return;
+    await api('POST', `/lab/orders/${id}/store`, { local: f.local, dias: Number(f.dias) || 7 });
+    fim('Amostra guardada na soroteca');
+  });
+  document.querySelectorAll('#lbDet [data-lb-delta]').forEach((b) => b.onclick = run(async () => {
+    const r = o.resultados.find((x) => x.resultado_id === b.dataset.lbDelta);
+    if (!(await ask(`Conferir variação · ${r.nome}`, `<p class="small">Atual <b>${lbVal(r)} ${esc(r.unidade)}</b> · anterior ${num(r.delta.anterior, r.casas)} (${dataHora(r.delta.em)}) · variação +${num(r.delta.variacao_pct, 1)}%.</p>
+      <p class="muted small">Confirme que o valor é consistente com o paciente (sem troca de amostra nem erro técnico).</p>`, []))) return;
+    await api('POST', `/lab/results/${r.resultado_id}/delta-ack`, {});
+    fim('Variação conferida');
+  }));
+  $('#lbDet').scrollIntoView({ behavior: 'smooth' });
+}
+// Etiqueta de tubo (ADR-662): uma etiqueta por tubo, com o código da amostra em barras (reusa o padrão da pulseira)
+function lbImprimirEtiqueta(o) {
+  const amostra = o.coleta?.amostra ?? o.codigo;
+  const et = (tubo) => `<div class="et"><div class="nome">${esc(o.paciente.nome)}</div>
+    <small>${esc(o.paciente.prontuario ?? '')} · ${esc(o.codigo)} · ${esc(LB_TUBO[tubo] ?? tubo)}</small>
+    <small>${esc(o.exames.join(', '))}</small>${codigo39(amostra, 26)}<small>${esc(amostra)}</small></div>`;
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas · ${esc(o.codigo)}</title><style>
+    body{font-family:Arial,sans-serif;margin:12px;color:#000}h1{font-size:14px;margin:0 0 8px}.dica{font-size:12px;color:#444;margin-bottom:12px}
+    .ets{display:grid;grid-template-columns:repeat(2,90mm);gap:4mm}.et{width:90mm;height:30mm;border:1px dashed #999;padding:2mm 3mm;box-sizing:border-box;overflow:hidden}
+    .et .nome{font-size:12px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.et small{font-size:11px;display:block}svg{display:block}
+    @media print{.dica,h1{display:none}.et{border-color:transparent}}</style></head><body>
+    <h1>Etiquetas de tubo · ${esc(o.paciente.nome)}</h1><p class="dica">Imprima com Ctrl+P (etiquetas 90 × 30 mm). Confira nome, prontuário e tubo antes de colar.</p>
+    <div class="ets">${o.tubos.map(et).join('')}</div></body></html>`;
+  const href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: 'etiquetas.html' }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
+}
+// Mapa de coleta (ADR-662): pendências de coleta por tubo, para o posto; imprimível
+async function lbMapaColeta() {
+  const m = await api('GET', '/lab/collection-map');
+  $('#lbDet').hidden = false;
+  $('#lbDet').innerHTML = `<h3>Mapa de coleta <span class="muted">(${m.coletas.length})</span></h3>
+    <p class="muted small">Pedidos aguardando coleta, urgentes primeiro. ${m.coletas.length ? '<button class="sm" id="lbMapaImp">Imprimir</button>' : ''}</p>
+    ${m.coletas.length ? table([
+      ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario ?? '')}</div>`],
+      ['Pedido', (c) => `<b>${esc(c.codigo)}</b>${c.prioridade === 'urgente' ? ` ${badge('urgente')}` : ''}${c.recoletas ? ` <span class="ps-alerta">recoleta</span>` : ''}<div class="sub">${dataHora(c.solicitado_em)}</div>`],
+      ['Exames', (c) => esc(c.exames.join(', '))],
+      ['Tubos', (c) => c.tubos.map((t) => esc(LB_TUBO[t] ?? t)).join('<br>') || '—'],
+    ], m.coletas) : '<p>Nada a coletar.</p>'}`;
+  if ($('#lbMapaImp')) $('#lbMapaImp').onclick = () => {
+    const linha = (c) => `<tr><td>${esc(c.paciente.nome)}<br><small>${esc(c.paciente.prontuario ?? '')}</small></td><td>${esc(c.codigo)}${c.prioridade === 'urgente' ? ' (URGENTE)' : ''}</td><td>${esc(c.exames.join(', '))}</td><td>${c.tubos.map((t) => esc(LB_TUBO[t] ?? t)).join('; ') || '—'}</td></tr>`;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Mapa de coleta</title><style>
+      body{font-family:Arial,sans-serif;margin:16px;color:#000;font-size:12px}h1{font-size:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}small{color:#444}</style></head><body>
+      <h1>Mapa de coleta — ${new Date(m.gerado_em).toLocaleString('pt-BR')}</h1>
+      <table><thead><tr><th>Paciente</th><th>Pedido</th><th>Exames</th><th>Tubos</th></tr></thead><tbody>${m.coletas.map(linha).join('')}</tbody></table></body></html>`;
+    const href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: 'mapa-coleta.html' }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  };
+  $('#lbDet').scrollIntoView({ behavior: 'smooth' });
+}
+// Soroteca (ADR-664): amostras guardadas, vencidas e descarte auditado
+async function lbSoroteca(situacao = 'guardadas') {
+  const r = await api('GET', `/lab/storage?situacao=${situacao}`);
+  $('#lbDet').hidden = false;
+  const aba = (v, t) => `<button class="sm ${situacao === v ? 'primary' : ''}" data-lb-sor="${v}">${t}</button>`;
+  $('#lbDet').innerHTML = `<h3>Soroteca</h3>
+    <p class="muted small"><b>${r.resumo.guardadas}</b> guardada(s) · <b class="${r.resumo.vencidas ? 'err' : ''}">${r.resumo.vencidas}</b> vencida(s). Descarte a amostra vencida registrando o motivo.</p>
+    <div class="actions">${aba('guardadas', 'Guardadas')}${aba('vencidas', 'Vencidas')}${aba('todas', 'Todas (90 d)')}</div>
+    ${r.amostras.length ? table([
+      ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario ?? '')} · ${esc(a.pedido)}</div>`],
+      ['Local', (a) => esc(a.local)],
+      ['Guarda', (a) => `${dataHora(a.guardado.em)}<div class="sub">${esc(a.guardado.por)}</div>`],
+      ['Validade', (a) => a.descarte ? '—' : `${dataHora(a.vence_em)}${a.vencida ? ' <span class="ps-alerta">(vencida)</span>' : ''}`],
+      ['Situação', (a) => a.descarte ? `descartada<div class="sub">${dataHora(a.descarte.em)} · ${esc(a.descarte.por)}<br>${esc(a.descarte.motivo)}</div>` : `<button class="sm" data-lb-desc="${a.id}">Descartar</button>`],
+    ], r.amostras) : '<p>Nenhuma amostra.</p>'}`;
+  document.querySelectorAll('#lbDet [data-lb-sor]').forEach((b) => b.onclick = run(() => lbSoroteca(b.dataset.lbSor)));
+  document.querySelectorAll('#lbDet [data-lb-desc]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Descartar amostra', '<p class="muted small">Registre o motivo do descarte (vencida, sem espaço, etc.).</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/lab/storage/${b.dataset.lbDesc}/discard`, f); toast('Amostra descartada'); lbSoroteca(situacao);
   }));
   $('#lbDet').scrollIntoView({ behavior: 'smooth' });
 }
@@ -21024,6 +21125,8 @@ async function lbCatalogo() {
 $('#lbRefresh').onclick = () => loadLab();
 $('#lbSituacao').onchange = () => loadLab();
 $('#lbCatalogo').onclick = run(() => lbCatalogo());
+$('#lbMapa').onclick = run(() => lbMapaColeta());
+$('#lbSoroteca').onclick = run(() => lbSoroteca('guardadas'));
 $('#lbNovo').onclick = run(async () => {
   const { exames } = await api('GET', '/lab/analytes');
   if (!exames.length) return toast('Nenhum exame no catálogo: o administrador carrega em "Catálogo de exames"', true);
