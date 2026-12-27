@@ -73,6 +73,7 @@
         <button data-tab="estoque">Estoque</button>
         <button data-tab="financeiro">Financeiro</button>
         <button data-tab="adiantamento">Adiantamento</button>
+        <button data-tab="orcavulso">Orçamento avulso</button>
         <button data-tab="tesouraria" data-apac-sol>Caixa</button>
         <button data-tab="apac">SUS APAC</button>
         <button data-tab="aih">SUS AIH</button>
@@ -5266,6 +5267,16 @@
           <button id="adcRefresh">Atualizar</button>
         </div>
         <div id="adcCorpo"></div>
+      </section>
+
+      <section id="tab-orcavulso" class="tab" hidden>
+        <div class="toolbar">
+          <button id="oaNovo" class="primary">Novo orçamento</button>
+          <input id="oaBusca" type="search" placeholder="Nome, CPF ou código" aria-label="Buscar orçamento avulso">
+          <select id="oaSit" aria-label="Situação"><option value="">Todos</option><option value="aberto">Abertos</option><option value="fechado">Fechados</option></select>
+          <button id="oaRefresh">Buscar</button>
+        </div>
+        <div id="oaCorpo"></div>
       </section>
 
       <section id="tab-retornos" class="tab" hidden>

@@ -8343,6 +8343,7 @@ async function main() {
     await secaoBloqueioRecorrente(q1);
     await secaoFeriadosLocais(q1);
     await secaoAdiantamento(q1);
+    await secaoOrcAvulso(q1);
   }
 
 
@@ -20822,4 +20823,24 @@ async function secaoAdiantamento(q1: (sql: string, params?: unknown[]) => Promis
   const audc = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'patient_credit'`)).map((x: any) => x.action);
   const rlsc = await linhasOutroTenant(['patient_credits']);
   check('auditoria (adiantamento, estorno) e isolamento (RLS)', audc.includes('adiantamento') && audc.includes('estorno') && rlsc === 0, { audc, rlsc });
+}
+
+async function secaoOrcAvulso(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzB. Orçamento avulso / rápido (ADR-636): paciente não cadastrado, editável enquanto aberto, fecha e não muda mais');
+  check('orçamento sem itens → 400', (await call('recepcao', 'POST', '/api/v1/quick-quotes', { paciente_nome: 'Fulano Avulso', itens: [] })).status === 400);
+  const novo = await call('recepcao', 'POST', '/api/v1/quick-quotes', { paciente_nome: 'Fulano Avulso', cpf: '111.222.333-44', telefone: '92999990000',
+    itens: [{ descricao: 'Consulta cardiologia', quantidade: 2, valor_unitario: 150 }, { descricao: 'ECG', quantidade: 1, valor_unitario: 80 }], observacao: 'particular' });
+  const id = novo.body?.id;
+  check('cria: 201, código ORA-, total soma os itens (380)', novo.status === 201 && /^ORA-\d{4}-\d{6}$/.test(novo.body?.codigo) && novo.body?.total === 380, novo.body?.erro ?? novo.body);
+  const lista = (await call('faturamento', 'GET', `/api/v1/quick-quotes?busca=${encodeURIComponent(novo.body?.codigo)}`)).body;
+  check('busca pelo código encontra o orçamento', lista?.orcamentos?.length === 1 && lista.orcamentos[0].id === id, lista?.orcamentos?.length);
+  const ed = await call('recepcao', 'PATCH', `/api/v1/quick-quotes/${id}`, { paciente_nome: 'Fulano Avulso', itens: [{ descricao: 'Consulta cardiologia', quantidade: 1, valor_unitario: 150 }] });
+  check('edita enquanto aberto: total recalculado (150)', ed.body?.total === 150 && ed.body?.itens?.length === 1, ed.body?.erro ?? ed.body);
+  const fe = await call('recepcao', 'POST', `/api/v1/quick-quotes/${id}/close`);
+  check('fecha o orçamento', fe.body?.situacao === 'fechado', fe.body?.erro ?? fe.body);
+  check('editar depois de fechado → 409', (await call('recepcao', 'PATCH', `/api/v1/quick-quotes/${id}`, { paciente_nome: 'Fulano Avulso', itens: [{ descricao: 'Consulta', quantidade: 1, valor_unitario: 1 }] })).body?.erro?.codigo === 'ORCAMENTO_FECHADO');
+  check('fechar de novo → 409', (await call('recepcao', 'POST', `/api/v1/quick-quotes/${id}/close`)).body?.erro?.codigo === 'ORCAMENTO_FECHADO');
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'quick_quote'`)).map((x: any) => x.action);
+  const rls = await linhasOutroTenant(['quick_quotes']);
+  check('auditoria (inclusao, edicao, fechamento) e isolamento (RLS)', aud.includes('inclusao') && aud.includes('edicao') && aud.includes('fechamento') && rls === 0, { aud, rls });
 }

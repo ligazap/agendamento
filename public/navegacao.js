@@ -153,6 +153,7 @@ export const MODULOS = [
     descricao: 'Caixa do hospital: pagar, receber, bancos e repasses.', telas: [
       t('Tesouraria', 'tesouraria', ['dmed'], { desc: 'Caixa da recepção: turnos, recebimento, sangria e fechamento.' }),
       t('Adiantamento do paciente', 'adiantamento', [], { desc: 'Paciente paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto.' }),
+      t('Orçamento avulso', 'orcavulso', [], { desc: 'Orçamento rápido para quem ainda não é paciente; editável enquanto aberto, com impressão e atalho para agendar.' }),
       t('Contas a Pagar', 'contas', [], { desc: 'Títulos, parcelas, vencidos e pagamentos.' }),
       t('Contas a Receber', 'cobranca', [], { desc: 'Cobranças de particular e acompanhamento.' }),
       t('Retorno de Convênio', 'retorno', [], { desc: 'Demonstrativos de pagamento e saldo a receber por convênio.' }),

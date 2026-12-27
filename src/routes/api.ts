@@ -366,6 +366,7 @@ import * as vis from '../services/visitas.js';
 import * as ouv from '../services/ouvidoria.js';
 import * as tes from '../services/tesouraria.js';
 import * as adi from '../services/adiantamento.js';
+import * as oav from '../services/orcamentoAvulso.js';
 import * as same from '../services/same.js';
 import * as rou from '../services/rouparia.js';
 import * as pln from '../services/planejamento.js';
@@ -8721,6 +8722,27 @@ api.post('/patient-credit/apply', allow(...CAIXA), h(async (req, res) => {
 api.get('/patients/:id/credit', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => adi.extrato(db, req.ctx, id)));
+}));
+// Orçamento avulso / rápido (ADR-636)
+api.get('/quick-quotes', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const q = z.object({ busca: z.string().optional(), situacao: z.enum(['aberto', 'fechado']).optional() }).parse(req.query);
+  res.json(await tx(req, (db) => oav.listar(db, req.ctx, q)));
+}));
+api.post('/quick-quotes', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const b = oav.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => oav.criar(db, req.ctx, b)));
+}));
+api.get('/quick-quotes/:id', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oav.obter(db, req.ctx, id)));
+}));
+api.patch('/quick-quotes/:id', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = oav.editarSchema.parse(req.body);
+  res.json(await tx(req, (db) => oav.editar(db, req.ctx, id, b)));
+}));
+api.post('/quick-quotes/:id/close', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oav.fechar(db, req.ctx, id)));
 }));
 
 // SAC / Ouvidoria e pesquisa de satisfação
