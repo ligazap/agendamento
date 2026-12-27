@@ -20358,7 +20358,10 @@ const loadCcih = run(async () => {
   $('#ihResumo').innerHTML = `<div class="${s.atb_aguardando ? 'err' : ''}"><b>${s.atb_aguardando}</b>antimicrobianos aguardando</div><div><b>${s.atb_em_uso}</b>em uso</div>
     <div class="${s.revisao_3_dia_pendente ? 'err' : ''}"><b>${s.revisao_3_dia_pendente}</b>revisão do 3º dia pendente</div><div class="${s.passou_da_duracao ? 'err' : ''}"><b>${s.passou_da_duracao}</b>passaram da duração</div>
     <div><b>${s.iras_em_investigacao}</b>IRAS em investigação</div><div><b>${s.ics_cateter_30_dias}</b>infecção de cateter (30 d)</div>
-    <div><b>${s.germes_mr_30_dias}</b>germes multirresistentes (30 d)</div><div><b>${s.precaucoes_ativas}</b>precauções ativas</div>`;
+    <div><b>${s.germes_mr_30_dias}</b>germes multirresistentes (30 d)</div><div><b>${s.precaucoes_ativas}</b>precauções ativas</div>
+    <div><b>${s.densidade_iras_1000 === null ? '—' : String(s.densidade_iras_1000).replace('.', ',')}</b>IRAS / 1000 pac.-dia (30 d)</div>
+    <div><b>${s.densidade_ics_cateter_1000 === null ? '—' : String(s.densidade_ics_cateter_1000).replace('.', ',')}</b>ICS de cateter / 1000 pac.-dia</div>
+    <div><b>${num(s.pacientes_dia_30_dias)}</b>pacientes-dia (30 d)</div>`;
   $('#ihAtbLista').innerHTML = table([
     ['Pedido', (a) => `<b>${esc(a.codigo)}</b><div class="sub">${dataHora(a.solicitado.em)} · ${esc(a.prescritor)}</div>`],
     ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario ?? '')}</div>`],

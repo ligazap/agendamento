@@ -1421,6 +1421,10 @@ async function main() {
   const ih_pn2 = (await call('admin', 'GET', '/api/v1/ccih')).body;
   check('painel: infecção por cateter confirmada, germes MR e precauções ativas', ih_pn2?.resumo?.ics_cateter_30_dias === 1 && ih_pn2.resumo.germes_mr_30_dias === 2
         && ih_pn2.resumo.precaucoes_ativas === 2 && ih_pn2.resumo.iras_em_investigacao === 1, ih_pn2?.resumo);
+  check('painel: densidade de IRAS por 1000 pacientes-dia (ICS de cateter)', typeof ih_pn2.resumo.pacientes_dia_30_dias === 'number'
+        && 'densidade_iras_1000' in ih_pn2.resumo
+        && (ih_pn2.resumo.densidade_ics_cateter_1000 === null || typeof ih_pn2.resumo.densidade_ics_cateter_1000 === 'number'),
+        { pd: ih_pn2.resumo.pacientes_dia_30_dias, dens_ics: ih_pn2.resumo.densidade_ics_cateter_1000 });
   check('recepção não encerra precaução → 403', (await call('recepcao', 'POST', `/api/v1/ccih/precautions/${ih_g.body?.id}/end`, { motivo: 'Painel viral negativo' })).status === 403);
   const ih_eg = await call('admin', 'POST', `/api/v1/ccih/precautions/${ih_g.body?.id}/end`, { motivo: 'Painel viral negativo' });
   check('CCIH encerra a precaução', ih_eg.body?.encerrada === true, ih_eg.body);
