@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zw', data: 'dezembro de 2026', titulo: 'Menu reorganizado: Paciente, Recepção, Agenda e Fila', itens: [
+    '"Recepção e Internação" virou "Paciente" e ficou só com o cadastro e o que é do paciente.',
+    'Novo item "Recepção" reúne a operação do balcão: guichês, senhas, permanência, passagem de turno e produtividade.',
+    'A grade (grade da agenda, quadro de horários, fechamento do dia e grades ociosas) foi para a Agenda.',
+    'A Fila de Espera reúne agora prioridades, não chegaram, avisos e desistências.',
+  ] },
   { versao: '2026-12-zv', data: 'dezembro de 2026', titulo: 'Caixa e repasse: adiantamento, orçamento avulso e painéis', itens: [
     'Adiantamento do paciente: ele paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.',
     'Orçamento avulso: orçamento rápido para quem ainda não é paciente; editável enquanto aberto, com impressão e atalho para agendar.',
