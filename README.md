@@ -363,6 +363,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Distribuição equilibrada:** sem profissional escolhido, a busca mostra primeiro quem tem menos agendamentos na especialidade. Ver ADR-189.
 - **Limite de marcações futuras:** máximo de agendamentos futuros por paciente (total, tipo ou especialidade); o bot e o portal param no limite. Ver ADR-191.
 - **Lembrete do dia:** aviso horas antes só para quem não confirmou; a recepção libera a vaga de quem não respondeu. Ver ADR-192.
+- **Lembrete escalonado:** o hospital escolhe as horas de antecedência de cada lembrete de consulta/exame pelo WhatsApp (ex.: 72 e 24), em tela, em vez do padrão. Ver ADR-654.
 - **Prazo para cancelar:** antecedência mínima para o paciente cancelar ou remarcar pelo WhatsApp e pelo portal, por especialidade, tipo ou geral. Ver ADR-193.
 - **Liberação automática:** a vaga não confirmada até N horas antes é cancelada sozinha (com aviso antes) e volta para a agenda e a lista de espera. Ver ADR-194.
 - **Fila virtual do dia:** o paciente com senha vê no portal a posição na fila da sala e a previsão de espera. Ver ADR-195.
@@ -881,6 +882,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   identificadas ou anônimas, prazo em dias úteis (10, ou 5 na prioridade alta e na denúncia); encaminhamento à área, parecer
   obrigatório em reclamação e denúncia, resposta, encerramento com avaliação e reabertura em até 30 dias; pesquisa de
   satisfação por atendimento com NPS, e o detrator vira reclamação com um clique. Ver ADR-041.
+- **Pesquisa de satisfação (NPS) pelo WhatsApp:** horas depois do atendimento realizado, o paciente recebe o convite da pesquisa (0 a 10) pelo WhatsApp — só quem consentiu; a nota responde pelo próprio WhatsApp e entra no NPS. Ver ADR-653.
 - **Tesouraria (caixa da recepção):** turnos por guichê e operador com troco inicial; recebimento do atendimento particular em
   dinheiro (com troco), PIX ou cartão — o pagamento pelo Financeiro também entra no turno aberto; sangria e suprimento; estorno
   com motivo; fechamento cego com justificativa da diferença e conferência por outra pessoa; painel do dia com os pagamentos

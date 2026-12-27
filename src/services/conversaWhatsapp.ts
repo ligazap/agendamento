@@ -20,6 +20,7 @@ import * as portal from './portal.js';
 import * as comissoes from './comissoes.js';
 import * as buscaAtiva from './buscaAtiva.js';
 import * as respostas from './respostasWhatsapp.js';
+import * as pesquisa from './pesquisaWhatsapp.js';
 
 export const INDICACAO_DIAS = 30;
 export const FALTA_DIAS = 30;
@@ -107,6 +108,10 @@ async function responderFalta(db: Db, ctx: Ctx, b: Pedido) {
 }
 
 async function registrarResposta(db: Db, ctx: Ctx, b: Pedido) {
+  if (b.assunto === 'pesquisa') {
+    const r = await pesquisa.registrarNota(db, ctx, b.referencia, b.texto!);
+    return { assunto: b.assunto, ...r };
+  }
   const r = await respostas.registrar(db, ctx, { assunto: b.assunto!, referencia: b.referencia, telefone: b.telefone, texto: b.texto! });
   return { resultado: r.repetida ? 'complementada' : 'registrada', assunto: b.assunto, paciente_identificado: r.paciente_identificado,
     mensagem_whatsapp: r.repetida ? null

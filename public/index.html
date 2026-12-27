@@ -176,6 +176,8 @@
           <button data-tab="distribuicao">Distribuição equilibrada</button>
           <button data-tab="limitefuturo">Limite de marcações</button>
           <button data-tab="lembretedia">Lembrete do dia</button>
+          <button data-tab="lembreteescalonado">Lembrete escalonado</button>
+          <button data-tab="pesquisawhatsapp">Pesquisa por WhatsApp (NPS)</button>
           <button data-tab="prazocancel">Prazo para cancelar</button>
           <button data-tab="liberacaoauto">Liberação automática</button>
           <button data-tab="filavirtual">Fila virtual</button>
@@ -3513,6 +3515,26 @@
         <p class="muted small">Lembrete do dia: algumas horas antes, novo aviso pelo WhatsApp só para quem ainda não confirmou. Quem não respondeu aparece aqui; "Liberar vaga" cancela o agendamento e devolve o horário para encaixe e para a fila de espera.</p>
         <div id="qrInfo"></div>
         <div id="qrList"></div>
+      </section>
+      <section id="tab-lembreteescalonado" class="tab" hidden>
+        <div class="toolbar">
+          <button id="leRefresh">Atualizar</button>
+          <button id="leConfig" class="primary" data-admin>Configurar</button>
+          <button id="leOff" data-admin>Usar o padrão</button>
+        </div>
+        <p class="muted small">Lembrete escalonado: as horas de antecedência de cada lembrete de consulta/exame pelo WhatsApp (ex.: 72 e 24 = três dias antes e um dia antes). Cada janela é enviada uma vez, só para quem marcou antes dela. Sem regra, vale o padrão do hospital.</p>
+        <div id="leInfo"></div>
+        <div id="leHist"></div>
+      </section>
+      <section id="tab-pesquisawhatsapp" class="tab" hidden>
+        <div class="toolbar">
+          <button id="npsRefresh">Atualizar</button>
+          <button id="npsConfig" class="primary" data-admin>Configurar</button>
+          <button id="npsOff" data-admin>Desligar</button>
+        </div>
+        <p class="muted small">Pesquisa de satisfação (NPS) pelo WhatsApp: algumas horas depois do atendimento realizado, o paciente recebe o convite da pesquisa (0 a 10) — só quem consentiu a pesquisa de satisfação. A nota responde pelo próprio WhatsApp e entra no NPS do mês (SAC/Ouvidoria).</p>
+        <div id="npsInfo"></div>
+        <div id="npsHist"></div>
       </section>
       <section id="tab-prazocancel" class="tab" hidden>
         <div class="toolbar">

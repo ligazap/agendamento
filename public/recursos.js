@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzc', data: 'dezembro de 2026', titulo: 'WhatsApp: pesquisa de satisfação e lembrete escalonado', itens: [
+    'Configurações › Agenda › Pesquisa por WhatsApp (NPS): algumas horas depois do atendimento realizado, o paciente recebe pelo WhatsApp o convite da pesquisa (0 a 10) — só quem consentiu. A nota responde pelo próprio WhatsApp e entra no NPS do mês (SAC/Ouvidoria).',
+    'Configurações › Agenda › Lembrete escalonado: escolha as horas de antecedência de cada lembrete de consulta/exame (ex.: 72 e 24 = três dias antes e um dia antes), em vez do padrão do hospital.',
+  ] },
   { versao: '2026-12-zza', data: 'dezembro de 2026', titulo: 'Paciente atualiza o contato pelo portal', itens: [
     'Portal do paciente: "Meus dados de contato" — ele atualiza WhatsApp, e-mail, 2º telefone, endereço e contato de emergência. Nada muda no cadastro na hora: vira uma solicitação.',
     'Paciente (Atualizações do portal): a recepção confere cada solicitação e aplica no cadastro ou recusa com um motivo; o paciente pode reenviar depois. Tudo auditado.',
