@@ -379,6 +379,9 @@
         <button data-tab="transplantes">Transplantes</button>
         <button data-tab="conforto">Conforto e Dietas</button>
         <button data-tab="quimio">Prescrição de QT</button>
+        <button data-tab="infusao">Central de Infusão</button>
+        <button data-tab="examesdia">Exames do dia</button>
+        <button data-tab="validacaofarmacia">Validação farmacêutica</button>
         <button data-tab="enfermagem">Enfermagem</button>
         <button data-tab="laboratorio">Laboratório</button>
         <button data-tab="ccih">CCIH</button>
@@ -688,6 +691,40 @@
       </section>
 
       <!-- GESTÃO DE LEITOS: mapa do dia (livre, reservado, ocupado), internação e liberação -->
+      <!-- CENTRAL DE INFUSÃO: mapa das poltronas em uso no dia -->
+      <section id="tab-infusao" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="ifDate">
+          <button id="ifRefresh">Atualizar</button>
+          <span id="ifSummary" class="muted"></span>
+        </div>
+        <div id="ifList"></div>
+      </section>
+
+      <!-- EXAMES DO DIA: worklist de imagem e análises clínicas -->
+      <section id="tab-examesdia" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="exwDate">
+          <select id="exwStatus" aria-label="Situação">
+            <option value="">Todas as situações</option><option value="agendado">Agendado</option><option value="confirmado">Confirmado</option>
+            <option value="em_atendimento">Em atendimento</option><option value="realizado">Realizado</option><option value="faltou">Faltou</option><option value="cancelado">Cancelado</option>
+          </select>
+          <button id="exwRefresh">Atualizar</button>
+          <span id="exwSummary" class="muted"></span>
+        </div>
+        <div id="exwList"></div>
+      </section>
+
+      <!-- VALIDAÇÃO FARMACÊUTICA: fila das infusões a validar -->
+      <section id="tab-validacaofarmacia" class="tab" hidden>
+        <div class="toolbar">
+          <input type="date" id="vfDate">
+          <button id="vfRefresh">Atualizar</button>
+          <span id="vfSummary" class="muted"></span>
+        </div>
+        <div id="vfList"></div>
+      </section>
+
       <section id="tab-leitos" class="tab" hidden>
         <div class="toolbar">
           <input type="date" id="ltDate">
