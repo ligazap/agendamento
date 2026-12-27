@@ -8342,6 +8342,7 @@ async function main() {
     await secaoGradeLeva(q1);
     await secaoBloqueioRecorrente(q1);
     await secaoFeriadosLocais(q1);
+    await secaoAdiantamento(q1);
   }
 
 
@@ -20774,4 +20775,51 @@ async function secaoFeriadosLocais(q1: (sql: string, params?: unknown[]) => Prom
   const outro = await flGet(Y, 'recVida');
   check('auditoria (inclusão, aplicação, desativação) e isolamento (RLS)', aud.includes('inclusao') && aud.includes('aplicar') && aud.includes('desativacao')
     && rls === 0 && !outro.some((f: any) => /E2E/.test(f.nome)), { aud, rls });
+}
+
+async function secaoAdiantamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzA. Adiantamento / crédito do paciente (ADR-635): recebe no caixa, vira saldo, abate conta particular; estorno e saldo insuficiente');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [pac] = await q1(`SELECT id, name FROM patients WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`, [T]);
+  const [prof] = await q1(`SELECT id FROM professionals WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T]);
+  const [sala] = await q1(`SELECT id FROM rooms WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T]);
+  const conta = async (valor: number) => {
+    const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+      VALUES ($1, next_protocol(), 'consulta', 'primeira_consulta', 'realizado', $2, '70000000-0000-4000-8000-000000000001', $3, $4, now(), now() + interval '30 min', 'recepcao', 'e2e') RETURNING id`, [T, pac.id, prof.id, sala.id]);
+    const [f] = await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', $4) RETURNING id`, [T, a.id, pac.id, valor]);
+    return f.id as string;
+  };
+  const conta1 = await conta(300);
+  const cxList = (await call('admin', 'POST', '/api/v1/cash/registers', { nome: 'Guichê Adiantamento' })).body?.caixas ?? [];
+  const cxId = cxList.find((c: any) => c.nome === 'Guichê Adiantamento')?.id;
+  // reaproveita o turno aberto da recepção (outra seção pode tê-lo deixado aberto) ou abre um novo
+  let t = (await call('recepcao', 'POST', '/api/v1/cash/sessions', { caixa_id: cxId, troco: 0 })).body;
+  if (!t?.id) t = (await call('recepcao', 'GET', '/api/v1/cash/mine')).body?.turno;
+  const adv = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/cash/sessions/${t?.id}/advance`, b);
+  check('adiantamento sem valor → 400', (await adv({ paciente_id: pac.id, forma: 'dinheiro' })).status === 400);
+  const a1 = await adv({ paciente_id: pac.id, forma: 'dinheiro', valor: 100 });
+  check('adiantamento no caixa: 201, saldo 100, entra no turno', a1.status === 201 && a1.body?.saldo === 100 && a1.body?.caixa === t?.codigo, a1.body?.erro ?? a1.body);
+  const ap0 = await call('recepcao', 'POST', '/api/v1/patient-credit/apply', { registro_id: conta1 });
+  check('saldo não cobre a conta → 422', ap0.status === 422 && ap0.body?.erro?.codigo === 'SALDO_INSUFICIENTE', ap0.body?.erro);
+  const a2 = await adv({ paciente_id: pac.id, forma: 'pix', valor: 300 });
+  check('segundo adiantamento (PIX): saldo 400', a2.body?.saldo === 400, a2.body?.erro ?? a2.body);
+  const ap = await call('recepcao', 'POST', '/api/v1/patient-credit/apply', { registro_id: conta1 });
+  check('saldo abate a conta: paga, saldo 100', ap.body?.saldo === 100 && !!ap.body?.atendimento, ap.body?.erro ?? ap.body);
+  const [st] = await q1(`SELECT status FROM financial_records WHERE id = $1`, [conta1]);
+  check('a conta virou particular_pago sem passar pelo caixa de novo', st.status === 'particular_pago', st);
+  const apDup = await call('recepcao', 'POST', '/api/v1/patient-credit/apply', { registro_id: conta1 });
+  check('aplicar de novo na mesma conta → 409', apDup.body?.erro?.codigo === 'TRANSICAO_INVALIDA', apDup.body?.erro);
+  const turno = (await call('recepcao', 'GET', `/api/v1/cash/sessions/${t?.id}`)).body;
+  const movDin = turno.movimentos.find((m: any) => m.tipo === 'adiantamento' && m.forma === 'dinheiro');
+  const movPix = turno.movimentos.find((m: any) => m.tipo === 'adiantamento' && m.forma === 'pix');
+  const esPix = await call('recepcao', 'POST', `/api/v1/cash/movements/${movPix.id}/reverse`, { motivo: 'adiantamento lançado no paciente errado' });
+  check('não estorna adiantamento já usado → 409', esPix.body?.erro?.codigo === 'ADIANTAMENTO_USADO', esPix.body?.erro);
+  const esDin = await call('recepcao', 'POST', `/api/v1/cash/movements/${movDin.id}/reverse`, { motivo: 'adiantamento lançado por engano' });
+  check('estorna adiantamento não usado; saldo volta a 0', esDin.status === 200, esDin.body?.erro ?? esDin.status);
+  const ext = (await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/credit`)).body;
+  check('extrato: saldo 0 e lançamentos de adiantamento, uso e estorno', ext?.saldo === 0
+    && ['adiantamento', 'uso', 'estorno'].every((k) => ext.lancamentos.some((l: any) => l.tipo === k)), { saldo: ext?.saldo, tipos: ext?.lancamentos?.map((l: any) => l.tipo) });
+  const audc = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'patient_credit'`)).map((x: any) => x.action);
+  const rlsc = await linhasOutroTenant(['patient_credits']);
+  check('auditoria (adiantamento, estorno) e isolamento (RLS)', audc.includes('adiantamento') && audc.includes('estorno') && rlsc === 0, { audc, rlsc });
 }

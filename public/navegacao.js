@@ -152,6 +152,7 @@ export const MODULOS = [
   { id: 'financeiro', nome: 'Financeiro', icone: 'moedas', secao: 'financeira', plano: 'clinicas', roda: true,
     descricao: 'Caixa do hospital: pagar, receber, bancos e repasses.', telas: [
       t('Tesouraria', 'tesouraria', ['dmed'], { desc: 'Caixa da recepção: turnos, recebimento, sangria e fechamento.' }),
+      t('Adiantamento do paciente', 'adiantamento', [], { desc: 'Paciente paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto.' }),
       t('Contas a Pagar', 'contas', [], { desc: 'Títulos, parcelas, vencidos e pagamentos.' }),
       t('Contas a Receber', 'cobranca', [], { desc: 'Cobranças de particular e acompanhamento.' }),
       t('Retorno de Convênio', 'retorno', [], { desc: 'Demonstrativos de pagamento e saldo a receber por convênio.' }),

@@ -72,6 +72,7 @@
         <button data-tab="novo">Novo agendamento</button>
         <button data-tab="estoque">Estoque</button>
         <button data-tab="financeiro">Financeiro</button>
+        <button data-tab="adiantamento">Adiantamento</button>
         <button data-tab="tesouraria" data-apac-sol>Caixa</button>
         <button data-tab="apac">SUS APAC</button>
         <button data-tab="aih">SUS AIH</button>
@@ -5259,6 +5260,14 @@
           <div id="qcLimitesInfo" class="small"></div>
         </div>
       </section>
+      <section id="tab-adiantamento" class="tab" hidden>
+        <div class="toolbar">
+          <button id="adcAdiantar" class="primary">Novo adiantamento</button>
+          <button id="adcRefresh">Atualizar</button>
+        </div>
+        <div id="adcCorpo"></div>
+      </section>
+
       <section id="tab-retornos" class="tab" hidden>
         <div class="toolbar">
           <select id="rpSituacao"><option value="abertos">Pendentes e atrasados</option><option value="atrasado">Atrasados</option><option value="pendente">Pendentes</option><option value="agendado">Agendados</option><option value="realizado">Realizados</option><option value="cancelado">Cancelados</option><option value="">Todos</option></select>

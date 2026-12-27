@@ -365,6 +365,7 @@ import * as bco from '../services/banco.js';
 import * as vis from '../services/visitas.js';
 import * as ouv from '../services/ouvidoria.js';
 import * as tes from '../services/tesouraria.js';
+import * as adi from '../services/adiantamento.js';
 import * as same from '../services/same.js';
 import * as rou from '../services/rouparia.js';
 import * as pln from '../services/planejamento.js';
@@ -8707,6 +8708,19 @@ api.post('/cash/sessions/:id/review', allow('faturamento'), h(async (req, res) =
 api.post('/cash/movements/:id/reverse', allow(...CAIXA), h(async (req, res) => {
   const id = uuidParam(req); const b = tes.estornoSchema.parse(req.body);
   res.json(await tx(req, (db) => tes.estornar(db, req.ctx, id, b)));
+}));
+// Adiantamento / crédito do paciente (ADR-635)
+api.post('/cash/sessions/:id/advance', allow(...CAIXA), h(async (req, res) => {
+  const id = uuidParam(req); const b = adi.adiantarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => adi.adiantar(db, req.ctx, id, b)));
+}));
+api.post('/patient-credit/apply', allow(...CAIXA), h(async (req, res) => {
+  const b = adi.aplicarSchema.parse(req.body);
+  res.json(await tx(req, (db) => adi.aplicar(db, req.ctx, b)));
+}));
+api.get('/patients/:id/credit', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => adi.extrato(db, req.ctx, id)));
 }));
 
 // SAC / Ouvidoria e pesquisa de satisfação
