@@ -170,6 +170,8 @@ import * as avg from '../services/avisosAgenda.js';
 import * as dsq from '../services/distribuicao.js';
 import * as lmf from '../services/limiteFuturo.js';
 import * as lmd from '../services/lembreteDia.js';
+import * as pwa from '../services/pesquisaWhatsapp.js';
+import * as lesc from '../services/lembreteEscalonado.js';
 import * as pzc from '../services/prazoCancelamento.js';
 import * as lba from '../services/liberacaoAutomatica.js';
 import * as fvt from '../services/filaVirtual.js';
@@ -5035,6 +5037,26 @@ api.post('/same-day-reminders/:id/release', allow('recepcao', 'admin'), h(async 
   const id = uuidParam(req);
   const b = lmd.liberarSchema.parse(req.body ?? {});
   res.json(await tx(req, (db) => lmd.liberar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- pesquisa de satisfação (NPS) pelo WhatsApp (ADR-653)
+api.get('/satisfaction-surveys/settings', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => pwa.config(db))); }));
+api.post('/satisfaction-surveys/settings', allow('admin'), h(async (req, res) => {
+  const b = pwa.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => pwa.definir(db, req.ctx, b)));
+}));
+api.post('/satisfaction-surveys/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => pwa.desativar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- lembrete escalonado configurável (ADR-654)
+api.get('/staggered-reminders/settings', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => lesc.config(db))); }));
+api.post('/staggered-reminders/settings', allow('admin'), h(async (req, res) => {
+  const b = lesc.regraSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => lesc.definir(db, req.ctx, b)));
+}));
+api.post('/staggered-reminders/settings/deactivate', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => lesc.desativar(db, req.ctx)));
 }));
 
 // ---------------------------------------------------------------- prazo de cancelamento (ADR-193)

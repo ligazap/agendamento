@@ -762,6 +762,8 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-648: modelos de evolução (SOAP) configuráveis pelo hospital no PEP (tabela note_templates, migration 261) (27/12/2026)
 - [x] ADR-649: gráfico de sinais vitais no PEP (série temporal de vital_signs, só leitura) (27/12/2026)
 - [x] ADR-650: sumário de alta verificável (tabela discharge_summaries, migration 262, hash+código+/verificar, portal) (27/12/2026)
+- [x] ADR-653: pesquisa de satisfação (NPS) pelo WhatsApp (tabela satisfaction_survey_rules, migration 265, enqueue_satisfaction_surveys + evento appointment.survey, captura pela conversa com consentimento) (27/12/2026)
+- [x] ADR-654: lembrete escalonado configurável (tabela staggered_reminder_rules, migration 266, enqueue_reminders lê a regra; fallback settings/24h-48h) (27/12/2026)
 - [x] ADR-651: atualização de cadastro/contatos pelo portal (tabela patient_update_requests, migration 263, paciente propõe e recepção aplica/recusa, auditado) (27/12/2026)
 - [x] ADR-652: laudo de exame em PDF no portal (tabela exam_report_files, migration 264, liberado e não crítico, equipe anexa e paciente baixa) (27/12/2026)
 

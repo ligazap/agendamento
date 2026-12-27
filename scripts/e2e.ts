@@ -8453,6 +8453,7 @@ async function main() {
     await secaoWorklistsLeva7(q1);
     await secaoPepModelosVitais(q1);
     await secaoSumarioAlta(q1);
+    await secaoWhatsappLeva10();
   }
 
 
@@ -21085,4 +21086,94 @@ async function secaoSumarioAlta(q1: (sql: string, params?: unknown[]) => Promise
   const perms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'discharge_summaries'`);
   check('sem grant a anon/authenticated e sem DELETE', !perms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee))
         && !perms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), perms);
+}
+
+async function secaoWhatsappLeva10() {
+  section('98zzzzzzzzzzH. WhatsApp: lembrete escalonado configurável (ADR-654) e pesquisa de satisfação (NPS) pelo WhatsApp (ADR-653)');
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const wk = new (await import('pg')).default.Client({ connectionString: process.env.WORKER_DATABASE_URL });   // papel do worker (BYPASSRLS), como o pg_cron
+  await wk.connect();
+  const w = async (sql: string, params: unknown[] = []) => (await wk.query(sql, params)).rows as any[];
+  try {
+    // ---- Lembrete escalonado (ADR-654) ----
+    const d0 = await call('recepcao', 'GET', '/api/v1/staggered-reminders/settings');
+    check('escalonado: padrão sem regra, horas efetivas 48/24', d0.status === 200 && d0.body.regra === null
+      && JSON.stringify(d0.body.horas_efetivas) === JSON.stringify([48, 24]), d0.body);
+    check('escalonado: recepção não configura (403)', (await call('recepcao', 'POST', '/api/v1/staggered-reminders/settings', { horas: [72, 24] })).status === 403);
+    check('escalonado: horas inválidas → 400', (await call('admin', 'POST', '/api/v1/staggered-reminders/settings', { horas: [0] })).status === 400
+      && (await call('admin', 'POST', '/api/v1/staggered-reminders/settings', { horas: [721] })).status === 400
+      && (await call('admin', 'POST', '/api/v1/staggered-reminders/settings', { horas: [24, 24] })).status === 400);
+    const esSet = await call('admin', 'POST', '/api/v1/staggered-reminders/settings', { horas: [24, 72, 2] });
+    check('escalonado: admin salva; horas ordenadas e efetivas', esSet.status === 201
+      && JSON.stringify(esSet.body.regra.horas) === JSON.stringify([2, 24, 72])
+      && JSON.stringify(esSet.body.horas_efetivas) === JSON.stringify([2, 24, 72]), esSet.body);
+    const esSet2 = await call('admin', 'POST', '/api/v1/staggered-reminders/settings', { horas: [100] });
+    check('escalonado: regra nova substitui e manda a anterior ao histórico', esSet2.body.regra.horas[0] === 100 && esSet2.body.historico.length >= 1, esSet2.body.historico?.length);
+    // funcional: enqueue_reminders usa a regra (janela de 100h, fora do padrão 24/48)
+    const [ag] = await w(`SELECT id, protocol FROM appointments WHERE tenant_id = $1 AND status IN ('agendado','confirmado') ORDER BY start_at DESC LIMIT 1`, [T1]);
+    await w(`UPDATE appointments SET start_at = now() + interval '90 hours', end_at = now() + interval '91 hours', created_at = now() - interval '10 days' WHERE id = $1`, [ag.id]);
+    const [{ n }] = await w(`SELECT enqueue_reminders() AS n`);
+    const marcou = await w(`SELECT 1 FROM notification_log WHERE appointment_id = $1 AND kind = 'reminder_100h'`, [ag.id]);
+    check('escalonado: enqueue_reminders segue a regra (janela de 100h, impossível no padrão 24/48)', marcou.length === 1, { n });
+    const esOff = await call('admin', 'POST', '/api/v1/staggered-reminders/settings/deactivate');
+    check('escalonado: desativar volta ao padrão; de novo → 409', esOff.body.regra === null
+      && JSON.stringify(esOff.body.horas_efetivas) === JSON.stringify([48, 24])
+      && (await call('admin', 'POST', '/api/v1/staggered-reminders/settings/deactivate')).status === 409);
+    const esAud = (await w(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'staggered_reminder_rule'`)).map((e: any) => e.action);
+    check('escalonado auditado (inclusão e desativação)', ['inclusao', 'desativacao'].every((x) => esAud.includes(x)), esAud);
+    const [esRls] = await w(`SELECT relrowsecurity FROM pg_class WHERE relname = 'staggered_reminder_rules'`);
+    const esPerms = await w(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'staggered_reminder_rules'`);
+    check('staggered_reminder_rules: RLS ligado, sem anon/authenticated e sem DELETE no app', esRls?.relrowsecurity === true
+      && !esPerms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee)) && !esPerms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), esPerms);
+
+    // ---- Pesquisa de satisfação (NPS) por WhatsApp (ADR-653) ----
+    const npsCfg0 = await call('recepcao', 'GET', '/api/v1/satisfaction-surveys/settings');
+    check('nps: padrão desligado', npsCfg0.status === 200 && npsCfg0.body.regra === null, npsCfg0.body);
+    check('nps: recepção não configura (403)', (await call('recepcao', 'POST', '/api/v1/satisfaction-surveys/settings', { horas_apos: 24 })).status === 403);
+    const npsSet = await call('admin', 'POST', '/api/v1/satisfaction-surveys/settings', { horas_apos: 24, tipos: ['consulta', 'exame'] });
+    check('nps: admin liga a pesquisa', npsSet.status === 201 && npsSet.body.regra.horas_apos === 24, npsSet.body);
+    // funcional: atendimento realizado (30h atrás) com telefone e consentimento recebe o convite
+    const [re] = await w(`SELECT a.id, a.protocol, a.patient_id, p.medical_record FROM appointments a JOIN patients p ON p.id = a.patient_id
+       WHERE a.tenant_id = $1 AND a.status = 'realizado' AND a.type::text IN ('consulta','exame') AND p.phone_whatsapp IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM satisfaction_surveys s WHERE s.appointment_id = a.id) ORDER BY a.start_at DESC LIMIT 1`, [T1]);
+    check('nps: há atendimento realizado com telefone para o teste', !!re?.protocol, re?.protocol);
+    await w(`UPDATE appointments SET start_at = now() - interval '30 hours', end_at = now() - interval '29 hours' WHERE id = $1`, [re.id]);
+    const consent = await call('recepcao', 'POST', `/api/v1/privacy/patients/${re.medical_record}/consents`, { finalidade: 'pesquisa_satisfacao', concedido: true, canal: 'whatsapp' });
+    check('nps: consentimento de pesquisa registrado para o paciente', consent.status === 201, consent.body);
+    const [{ n: npsN }] = await w(`SELECT enqueue_satisfaction_surveys() AS n`);
+    const convidou = await w(`SELECT 1 FROM notification_log WHERE appointment_id = $1 AND kind = 'survey'`, [re.id]);
+    const [sub] = await w(`SELECT 1 FROM webhook_subscriptions WHERE tenant_id = $1 AND active AND ('*' = ANY(events) OR 'appointment.survey' = ANY(events)) LIMIT 1`, [T1]);
+    const noOutbox = await w(`SELECT 1 FROM webhook_outbox WHERE event_type = 'appointment.survey' AND (payload->>'id')::uuid = $1`, [re.id]);
+    check('nps: enqueue envia o convite (notification_log survey e webhook appointment.survey)', convidou.length === 1 && (!sub || noOutbox.length >= 1), { npsN, sub: !!sub });
+    // sem consentimento não recebe
+    const [re2] = await w(`SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id
+       WHERE a.tenant_id = $1 AND a.status = 'realizado' AND a.type::text IN ('consulta','exame') AND p.phone_whatsapp IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM satisfaction_surveys s WHERE s.appointment_id = a.id)
+         AND NOT EXISTS (SELECT 1 FROM patient_consents c WHERE c.patient_id = a.patient_id AND c.purpose = 'pesquisa_satisfacao')
+         AND a.id <> $2 ORDER BY a.start_at DESC LIMIT 1`, [T1, re.id]);
+    if (re2) {
+      await w(`UPDATE appointments SET start_at = now() - interval '30 hours', end_at = now() - interval '29 hours' WHERE id = $1`, [re2.id]);
+      await w(`SELECT enqueue_satisfaction_surveys()`);
+      const semC = await w(`SELECT 1 FROM notification_log WHERE appointment_id = $1 AND kind = 'survey'`, [re2.id]);
+      check('nps: sem consentimento de pesquisa, não recebe o convite', semC.length === 0, re2.id);
+    }
+    // captura da nota pela conversa do WhatsApp (bot, assunto 'pesquisa', referência = protocolo)
+    const npsResp = (texto: string) => call('bot', 'POST', '/api/v1/ligazap/conversa', { tipo: 'resposta', assunto: 'pesquisa', referencia: re.protocol, telefone: '+5584999990000', texto });
+    const r9 = await npsResp('9 atendimento muito bom');
+    check('nps: paciente responde a nota pelo WhatsApp e ela é gravada', r9.status === 200 && r9.body.resultado === 'registrada' && r9.body.nota === 9, r9.body);
+    const [sv] = await w(`SELECT score, comment, channel FROM satisfaction_surveys WHERE appointment_id = $1`, [re.id]);
+    check('nps: nota 9, canal whatsapp e comentário guardado', sv?.score === 9 && sv.channel === 'whatsapp' && /muito bom/.test(sv.comment ?? ''), sv);
+    check('nps: responder de novo avisa que já foi recebida', (await npsResp('10')).body.resultado === 'ja_respondida');
+    check('nps: resposta sem número pede a nota de 0 a 10', (await npsResp('não quero responder agora')).body.resultado === 'sem_nota');
+    const npsOff = await call('admin', 'POST', '/api/v1/satisfaction-surveys/settings/deactivate');
+    check('nps: desligar; de novo → 409', npsOff.body.regra === null && (await call('admin', 'POST', '/api/v1/satisfaction-surveys/settings/deactivate')).status === 409);
+    const npsAud = (await w(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'satisfaction_survey_rule'`)).map((e: any) => e.action);
+    check('nps auditado (inclusão e desativação)', ['inclusao', 'desativacao'].every((x) => npsAud.includes(x)), npsAud);
+    const [npsRls] = await w(`SELECT relrowsecurity FROM pg_class WHERE relname = 'satisfaction_survey_rules'`);
+    const npsPerms = await w(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'satisfaction_survey_rules'`);
+    check('satisfaction_survey_rules: RLS ligado, sem anon/authenticated e sem DELETE no app', npsRls?.relrowsecurity === true
+      && !npsPerms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee)) && !npsPerms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), npsPerms);
+  } finally {
+    await wk.end();
+  }
 }

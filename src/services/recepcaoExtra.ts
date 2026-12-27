@@ -362,7 +362,7 @@ export async function gravarContato(db: Db, ctx: Ctx, pacId: string, b: z.infer<
 export const EVENTOS: Record<string, string> = {
   'appointment.created': 'Agendamento criado', 'appointment.confirmed': 'Confirmação', 'appointment.cancelled': 'Cancelamento',
   'appointment.rescheduled': 'Remarcação', 'appointment.no_show': 'Falta', 'appointment.completed': 'Atendimento realizado',
-  'appointment.reminder': 'Lembrete', 'appointment.same_day_reminder': 'Lembrete do dia', 'appointment.preparo': 'Preparo do exame',
+  'appointment.reminder': 'Lembrete', 'appointment.same_day_reminder': 'Lembrete do dia', 'appointment.preparo': 'Preparo do exame', 'appointment.survey': 'Pesquisa de satisfação',
   'queue.turn_near': 'Aviso de vez na fila', 'appointment.prep_check': 'Conferência do preparo', 'appointment.companion_reminder': 'Lembrete do acompanhante', 'appointment.delayed': 'Aviso de atraso',
   'appointment.aftercare': 'Orientações pós-atendimento', 'appointment.telehealth': 'Teleconsulta', 'appointment.transferred': 'Transferência',
   'appointment.earlier_slot_offered': 'Oferta de antecipação', 'waitlist.slot_offered': 'Vaga oferecida (fila)', 'waitlist.added': 'Entrada na fila de espera',

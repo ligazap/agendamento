@@ -20,11 +20,12 @@ export const ASSUNTOS = {
   valor_critico: 'a consulta pelo resultado do exame',
   encaixe_recusado: 'o pedido de encaixe',
   laudo: 'o laudo pronto',
+  pesquisa: 'a pesquisa de satisfação',
 } as const;
 export type Assunto = keyof typeof ASSUNTOS;
 export const ABA: Record<Assunto, string> = {
   rastreamento: 'Rastreamento', reativacao: 'Reativação de pacientes', mutirao: 'Mutirão', valor_critico: 'Consulta por valor crítico',
-  encaixe_recusado: 'Pedidos de encaixe', laudo: 'Laudos',
+  encaixe_recusado: 'Pedidos de encaixe', laudo: 'Laudos', pesquisa: 'Pesquisa de satisfação',
 };
 export const assuntoSchema = z.enum(Object.keys(ASSUNTOS) as [Assunto, ...Assunto[]]);
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;

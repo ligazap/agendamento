@@ -74,6 +74,8 @@ async function enqueueReminders() {
   if (ac.n) console.log(`[acompanhante] ${ac.n} lembrete(s) de acompanhante`);
   const { rows: [pp] } = await db.query('SELECT enqueue_prep_reminders() AS n');
   if (pp.n) console.log(`[preparo] ${pp.n} pergunta(s) de preparo`);
+  const { rows: [ps] } = await db.query('SELECT enqueue_satisfaction_surveys() AS n');
+  if (ps.n) console.log(`[pesquisa] ${ps.n} convite(s) de pesquisa de satisfação`);
 }
 
 async function housekeeping() {

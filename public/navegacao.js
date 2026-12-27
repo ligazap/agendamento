@@ -37,7 +37,7 @@ const SEGURANCA_EXAME = ['preparoconf', 'alergiacontraste', 'segurancarm', 'gest
 // Regras da agenda (antes um grupo do menu): agora em Configurações › Agenda.
 const REGRAS_AGENDA = ['cotas', 'overbooking', 'atrasos', 'acesso', 'preferencias', 'substituicao', 'regrasretorno', 'politicafaltas', 'prerequisitos',
   'acessibilidade', 'janelaagenda', 'motivoscancel', 'remarcacoes', 'intervalos', 'sessoes', 'documentos', 'vagasprotegidas', 'taxas', 'limitediario',
-  'pontualidade', 'duplicidade', 'restricoes', 'janelaenvio', 'autprevia', 'avisosagenda', 'distribuicao', 'limitefuturo', 'lembretedia', 'prazocancel',
+  'pontualidade', 'duplicidade', 'restricoes', 'janelaenvio', 'autprevia', 'avisosagenda', 'distribuicao', 'limitefuturo', 'lembretedia', 'lembreteescalonado', 'pesquisawhatsapp', 'prazocancel',
   'liberacaoauto', 'demanda', 'ofertacascata', 'bloqueiodebito', 'precaucaosala', 'limitesclinicos', 'jejumhora', 'contrasterenal', 'latexsala',
   'pesoequip', 'jejumdiabetico', 'salaespera', 'sedacao', 'recuperacao', 'ordemexames', 'horachegada', 'radiofarmaco', 'quimiopet', 'captacaopet',
   'protesemamaria'];
