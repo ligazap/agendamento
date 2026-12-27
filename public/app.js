@@ -4758,8 +4758,14 @@ const avisoParada = (af) => {
 let mnCache = null;
 const loadMaint = run(async () => {
   mnCache = await api('GET', `/maintenance?situacao=${$('#mnSituacao').value}`);
-  const { equipamentos, ordens, planos } = mnCache;
+  const { equipamentos, ordens, planos, resumo } = mnCache;
   const front = isFront(), admin = state.me.papel === 'admin';
+  const hs = (v) => (v === null ? '—' : String(v).replace('.', ',') + ' h');
+  if (resumo) $('#mnResumo').innerHTML = `<div class="${resumo.abertas_urgentes ? 'err' : ''}"><b>${resumo.abertas}</b>OS abertas${resumo.abertas_urgentes ? ` · ${resumo.abertas_urgentes} urgente(s)` : ''}</div>
+    <div><b>${resumo.concluidas_90d}</b>concluídas (90 d)</div>
+    <div><b>${hs(resumo.mttr_horas)}</b>tempo médio de reparo (MTTR, corretivas)</div>
+    <div><b>${hs(resumo.parada_media_horas)}</b>parada média por OS</div>
+    <div><b>${resumo.preventivas_pct === null ? '—' : resumo.preventivas_pct + '%'}</b>preventivas (das concluídas em 90 d)</div>`;
   $('#mnEquip').innerHTML = equipamentos.map((e) => `<div class="mn-card ${e.situacao}"><b>${esc(e.nome)}</b>
     <div class="sub">${esc(e.sala)}</div>${badge(e.situacao)}
     ${e.parado ? `<div class="sub">${esc(e.parado.os)} · retorno previsto ${esc(e.parado.previsao_retorno)}</div>` : ''}

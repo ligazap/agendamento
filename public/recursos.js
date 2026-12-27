@@ -225,6 +225,7 @@ export const NOVIDADES = [
     'Contabilidade: a DRE agora compara o mês com o mês anterior, mostrando a variação em R$ e %.',
     'Indicadores Hospitalares: além da ocupação de leitos, agora a permanência média (TMP) e o giro (altas por leito).',
     'Controle de Infecção (CCIH): densidade de IRAS e de infecção de cateter por 1000 pacientes-dia, além da contagem.',
+    'Manutenção: indicadores de desempenho — tempo médio de reparo (MTTR), parada média, % de preventivas e OS abertas.',
   ] },
   { versao: '2026-12-zv', data: 'dezembro de 2026', titulo: 'Caixa e repasse: adiantamento, orçamento avulso e painéis', itens: [
     'Adiantamento do paciente: ele paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.',
