@@ -8736,7 +8736,8 @@ api.get('/patients/:id/credit', allow(...STAFF), h(async (req, res) => {
 }));
 // Orçamento avulso / rápido (ADR-636)
 api.get('/quick-quotes', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
-  const q = z.object({ busca: z.string().optional(), situacao: z.enum(['aberto', 'fechado']).optional() }).parse(req.query);
+  const vazioUndef = (v: unknown) => (v === '' ? undefined : v);
+  const q = z.object({ busca: z.string().optional(), situacao: z.preprocess(vazioUndef, z.enum(['aberto', 'fechado']).optional()) }).parse(req.query);
   res.json(await tx(req, (db) => oav.listar(db, req.ctx, q)));
 }));
 api.post('/quick-quotes', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
