@@ -51,10 +51,12 @@ export async function fluxoDeCaixa(db: Db, ctx: Ctx, q: z.infer<typeof fluxoSche
         WHERE ip.status = 'registrado') x
       WHERE x.dia BETWEEN $1 AND $2 GROUP BY 1, 2`, [de, ate])).rows, 'entrada', 'realizado');
   push((await db.query(
-    `SELECT to_char((f.billed_at AT TIME ZONE $3)::date, 'YYYY-MM-DD') AS data, 'Particular' AS origem, sum(f.amount_expected) AS valor
+    `SELECT to_char((f.billed_at AT TIME ZONE $3)::date, 'YYYY-MM-DD') AS data, 'Particular' AS origem, sum(f.amount_expected - c.bruto) AS valor
        FROM financial_records f
+       -- pagamento misto (ADR-655): só a parte do cartão sai daqui (entra pelo líquido, abaixo)
+       CROSS JOIN LATERAL (SELECT coalesce(sum(gross), 0) AS bruto FROM card_receivables WHERE financial_record_id = f.id AND status <> 'cancelado') c
       WHERE f.status = 'particular_pago' AND f.amount_expected > 0 AND (f.billed_at AT TIME ZONE $3)::date BETWEEN $1 AND $2
-        AND NOT EXISTS (SELECT 1 FROM card_receivables c WHERE c.financial_record_id = f.id AND c.status <> 'cancelado') GROUP BY 1`, [de, ate, tz])).rows,
+        AND f.amount_expected > c.bruto GROUP BY 1`, [de, ate, tz])).rows,
        'entrada', 'realizado');
   // cartão com maquininha (ADR-082): entra o líquido, na data do crédito (recebido) ou na prevista
   push((await db.query(

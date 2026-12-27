@@ -8454,6 +8454,7 @@ async function main() {
     await secaoPepModelosVitais(q1);
     await secaoSumarioAlta(q1);
     await secaoWhatsappLeva10();
+    await secaoFaturamentoLeva11(q1);
   }
 
 
@@ -21173,6 +21174,168 @@ async function secaoWhatsappLeva10() {
     const npsPerms = await w(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'satisfaction_survey_rules'`);
     check('satisfaction_survey_rules: RLS ligado, sem anon/authenticated e sem DELETE no app', npsRls?.relrowsecurity === true
       && !npsPerms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee)) && !npsPerms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), npsPerms);
+  } finally {
+    await wk.end();
+  }
+}
+
+async function secaoFaturamentoLeva11(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzI. Faturamento e cobrança: pagamento misto (ADR-655), reembolso (ADR-658), PIX de cobrança (ADR-656), acordo de parcelamento (ADR-657) e reapresentação de convênio (ADR-659)');
+  const T1 = '10000000-0000-4000-8000-000000000001';
+  const ONCP = '70000000-0000-4000-8000-000000000001';
+  const wk = new (await import('pg')).default.Client({ connectionString: process.env.WORKER_DATABASE_URL });
+  await wk.connect();
+  const w = async (sql: string, params: unknown[] = []) => (await wk.query(sql, params)).rows as any[];
+  const dia = (delta: number) => new Date(Date.now() + delta * 86400000).toISOString().slice(0, 10);
+  let seq = 0;
+  try {
+    const [prof] = await w(`SELECT id FROM professionals WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T1]);
+    const [sala] = await w(`SELECT id FROM rooms WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T1]);
+    const [conv] = await w(`SELECT id AS insurer_id FROM insurers WHERE tenant_id = $1 AND kind = 'convenio' AND active ORDER BY name LIMIT 1`, [T1]);
+    const novoPac = async (nome: string, pront: string, fone: string | null) =>
+      (await w(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record) VALUES ($1,$2,$3,$4) RETURNING id`, [T1, nome, fone, pront]))[0].id as string;
+    const conta = async (pac: string, status: string, valor: number, diasAtras = 1, insurer: string | null = null) => {
+      const d = dia(-diasAtras);
+      const [a] = await w(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+                           VALUES ($1,$2,'consulta','primeira_consulta','realizado',$3,$4,$5,$6,($7::date + time '10:00') AT TIME ZONE 'America/Sao_Paulo',($7::date + time '10:30') AT TIME ZONE 'America/Sao_Paulo','recepcao','e2e') RETURNING id, protocol`,
+                         [T1, `FAT-E2E-${++seq}`, pac, ONCP, prof.id, sala.id, d]);
+      const [f] = await w(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status, amount_expected, billed_at)
+                           VALUES ($1,$2,$3,$4,$5::financial_status,$6,$7) RETURNING id`,
+                         [T1, a.id, pac, insurer, status, valor, status === 'faturado' ? new Date().toISOString() : null]);
+      return { fid: f.id as string, protocolo: a.protocol as string };
+    };
+
+    // ---- Pagamento misto (ADR-655) e reembolso (ADR-658): admin abre turno próprio ----
+    const pA = await novoPac('Paciente Fat E2E Alfa', 'FAT-E2E-A', '+5584999990011');
+    const cA = await conta(pA, 'particular_pendente', 300);
+    const regList = await call('admin', 'POST', '/api/v1/cash/registers', { nome: 'Guichê Leva11 E2E' });
+    check('misto: caixa cadastrado', regList.status === 201, regList.body);
+    const regId = (await call('admin', 'GET', '/api/v1/cash/registers')).body?.caixas?.find((c: any) => c.nome === 'Guichê Leva11 E2E')?.id;
+    // a seção de NFS-e deixa o turno do admin aberto: fecha antes de abrir o deste teste
+    const antigo = (await call('admin', 'GET', '/api/v1/cash/mine')).body?.turno;
+    if (antigo) await call('admin', 'POST', `/api/v1/cash/sessions/${antigo.id}/close`, { dinheiro: 0, pix: 0, cartao: 0, justificativa: 'Fechado pelo teste para abrir outro turno' });
+    const turno = (await call('admin', 'POST', '/api/v1/cash/sessions', { caixa_id: regId, troco: 0 })).body;
+    check('misto: admin abre turno próprio', /^CX-\d{4}-\d{6}$/.test(turno?.codigo), turno);
+    const rcv = (b: any, role: any = 'admin') => call(role, 'POST', `/api/v1/cash/sessions/${turno.id}/receive`, b);
+    check('misto: soma diferente do valor → 422', (await rcv({ registro_id: cA.fid, pagamentos: [{ forma: 'dinheiro', valor: 100 }, { forma: 'pix', valor: 150 }] })).body?.erro?.codigo === 'SOMA_DIVERGENTE');
+    check('misto: forma repetida → 400', (await rcv({ registro_id: cA.fid, pagamentos: [{ forma: 'pix', valor: 150 }, { forma: 'pix', valor: 150 }] })).status === 400);
+    const mp = await rcv({ registro_id: cA.fid, pagamentos: [{ forma: 'dinheiro', valor: 100, valor_entregue: 100 }, { forma: 'pix', valor: 200 }] });
+    check('misto: quita com dinheiro + pix numa só transação', mp.body?.recebimento?.status === 'particular_pago' && mp.body.recebimento.misto === true
+      && mp.body.recebimento.pagamentos.length === 2, mp.body?.recebimento);
+    const linhas = await w(`SELECT method, amount::float AS v FROM cash_movements WHERE financial_record_id = $1 AND kind = 'recebimento' ORDER BY method`, [cA.fid]);
+    check('misto: duas linhas de recebimento (dinheiro 100, pix 200)', linhas.length === 2 && linhas[0].v === 100 && linhas[1].v === 200, linhas);
+    const movDin = (await w(`SELECT id FROM cash_movements WHERE financial_record_id = $1 AND kind='recebimento' AND method='dinheiro'`, [cA.fid]))[0];
+    const est = await call('admin', 'POST', `/api/v1/cash/movements/${movDin.id}/reverse`, { motivo: 'Estorno do pagamento misto no teste e2e' });
+    check('misto: estorno reverte todas as linhas e volta a pendente', est.status === 200
+      && (await w(`SELECT count(*)::int AS n FROM cash_movements WHERE financial_record_id = $1 AND kind='estorno'`, [cA.fid]))[0].n === 2
+      && (await w(`SELECT status FROM financial_records WHERE id = $1`, [cA.fid]))[0].status === 'particular_pendente', est.body?.erro);
+    // pago de novo: o movimento já estornado não reverte o pagamento novo; dinheiro + pix + cartão com maquininha
+    const maq = await call('admin', 'POST', '/api/v1/card/acquirers', { nome: 'Maquininha Leva11 E2E', debito: { taxa: 2, dias: 1 }, credito: { taxa: 3, dias: 30 },
+      parcelado: { taxa: 4, dias_por_parcela: 30, max_parcelas: 6 } });
+    const maqId = maq.body?.id;
+    const hj = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const partDoDia = async () => ((await call('faturamento', 'GET', `/api/v1/cash-flow?de=${hj}&ate=${hj}`)).body?.entradas_por_origem ?? []).find((o: any) => o.origem === 'Particular')?.realizado ?? 0;
+    const fluxoAntes = await partDoDia();
+    const m3 = await rcv({ registro_id: cA.fid, pagamentos: [{ forma: 'pix', valor: 100 }, { forma: 'dinheiro', valor: 120, valor_entregue: 150 }, { forma: 'cartao', valor: 80, cartao: { maquininha_id: maqId, modalidade: 'debito' } }] });
+    check('misto: pix + dinheiro (com troco) + cartão na maquininha', m3.body?.recebimento?.pagamentos?.length === 3 && m3.body.recebimento.pagamentos[1].troco === 30, [maq.body, m3.body?.erro ?? m3.body?.recebimento]);
+    check('misto: estornar o movimento antigo não reverte o pagamento novo → 409', (await call('admin', 'POST', `/api/v1/cash/movements/${movDin.id}/reverse`, { motivo: 'Tentativa de estornar de novo' })).body?.erro?.codigo === 'JA_ESTORNADO'
+      && (await w(`SELECT status FROM financial_records WHERE id = $1`, [cA.fid]))[0].status === 'particular_pago');
+    const fluxoDepois = await partDoDia();
+    check('misto: no fluxo de caixa entram só pix + dinheiro (R$ 220); o cartão vem pelo recebível', Math.round((fluxoDepois - fluxoAntes) * 100) === 22000, [fluxoAntes, fluxoDepois]);
+    const ctbMisto = (await call('faturamento', 'GET', `/api/v1/accounting/integration/preview?competencia=${hj.slice(0, 7)}`)).body?.fatos?.find((f: any) => /Fat E2E Alfa/.test(f.historico));
+    check('misto: na contabilidade, um fato só de R$ 300 com parte no cartão', ctbMisto?.valor === 300 && /parte no cartão/.test(ctbMisto.historico), ctbMisto);
+    // extrato: do misto só o pix (R$ 100) chega ao banco
+    const bk = await call('admin', 'POST', '/api/v1/bank/accounts', { apelido: 'Conta Leva11 E2E', banco_codigo: '341', banco_nome: 'Itaú', agencia: '0011', numero: '1111-1', saldo_abertura: 0, data_abertura: hj });
+    const bkId = bk.body?.contas?.find((c: any) => c.apelido === 'Conta Leva11 E2E')?.id;
+    const csv = `Data;Histórico;Valor\n${hj.split('-').reverse().join('/')};PIX MISTO E2E;100,00\n${hj.split('-').reverse().join('/')};PIX CHEIO E2E;300,00\n`;
+    const imp = await call('faturamento', 'POST', `/api/v1/bank/accounts/${bkId}/import`, { formato: 'csv', conteudo: csv });
+    const lin = (await call('faturamento', 'GET', `/api/v1/bank/accounts/${bkId}/statement?de=${hj}`)).body?.linhas ?? [];
+    const lp = lin.find((l: any) => l.descricao === 'PIX MISTO E2E'), lc = lin.find((l: any) => l.descricao === 'PIX CHEIO E2E');
+    const sg = (await call('faturamento', 'GET', `/api/v1/bank/lines/${lp?.id}/suggestions`)).body;
+    check('misto: o extrato sugere a conta pelo valor do pix, não pelo total', JSON.stringify(sg ?? {}).includes(cA.fid)
+      && (await call('faturamento', 'POST', `/api/v1/bank/lines/${lc?.id}/match`, { tipo: 'particular', id: cA.fid })).body?.erro?.codigo === 'VALOR_DIFERENTE', [bk.body, imp.body, sg]);
+    const mt = await call('faturamento', 'POST', `/api/v1/bank/lines/${lp?.id}/match`, { tipo: 'particular', id: cA.fid });
+    const cx = (await w(`SELECT id FROM cash_movements WHERE financial_record_id = $1 AND kind='recebimento' AND method='cartao'`, [cA.fid]))[0];
+    check('misto: conciliado no extrato não estorna → 409', mt.status === 200
+      && (await call('admin', 'POST', `/api/v1/cash/movements/${cx?.id}/reverse`, { motivo: 'Estorno com extrato conciliado' })).body?.erro?.codigo === 'CONCILIADO_NO_BANCO', mt.body);
+    await call('faturamento', 'POST', `/api/v1/bank/lines/${lp?.id}/unmatch`, { motivo: 'Desfeito pelo teste e2e' });
+    const viva = (await w(`SELECT id FROM cash_movements m WHERE financial_record_id = $1 AND kind='recebimento' AND method='cartao'`, [cA.fid]))[0];
+    const est3 = await call('admin', 'POST', `/api/v1/cash/movements/${viva?.id}/reverse`, { motivo: 'Estorno do misto com cartao no teste' });
+    check('misto: estorno das 3 formas cancela o recebível do cartão', est3.status === 200
+      && (await q1(`SELECT status FROM card_receivables WHERE financial_record_id = $1`, [cA.fid])).every((x: any) => x.status === 'cancelado'), est3.body?.erro);
+    // reembolso: adiantamento gera saldo; admin devolve parte
+    await call('admin', 'POST', `/api/v1/cash/sessions/${turno.id}/advance`, { paciente_id: pA, forma: 'dinheiro', valor: 200 });
+    check('reembolso: recepção não devolve (admin only) → 403', (await call('recepcao', 'POST', `/api/v1/cash/sessions/${turno.id}/refund`, { prontuario: 'FAT-E2E-A', valor: 50, forma: 'dinheiro', motivo: 'teste indevido' })).status === 403);
+    check('reembolso: acima do saldo → 422', (await call('admin', 'POST', `/api/v1/cash/sessions/${turno.id}/refund`, { prontuario: 'FAT-E2E-A', valor: 500, forma: 'pix', motivo: 'Devolucao acima do saldo' })).body?.erro?.codigo === 'ACIMA_DO_SALDO');
+    const rmb = await call('admin', 'POST', `/api/v1/cash/sessions/${turno.id}/refund`, { prontuario: 'FAT-E2E-A', valor: 120, forma: 'dinheiro', motivo: 'Devolucao de sobra de adiantamento' });
+    check('reembolso: devolve R$ 120 e abate o crédito (saldo 80)', rmb.status === 201 && rmb.body?.reembolso?.valor === 120 && rmb.body.reembolso.saldo === 80, rmb.body);
+    check('reembolso: patient_credits registrou a devolução (delta -120)', (await q1(`SELECT delta::float AS d FROM patient_credits WHERE patient_id=$1 AND kind='devolucao'`, [pA]))[0]?.d === -120);
+
+    // ---- PIX de cobrança (ADR-656) e acordo de parcelamento (ADR-657) ----
+    // sem PIX configurado, o lembrete (do paciente Alfa, que tem dívida) não traz copia-e-cola
+    check('pix: sem configuração, o lembrete não traz copia-e-cola', !/copia e cola/i.test(((await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-A/reminder')).body?.mensagem_whatsapp) ?? ''));
+    check('pix: recepção não configura → 403', (await call('recepcao', 'POST', '/api/v1/pix-billing/settings', { tipo: 'email', chave: 'x@x.com', beneficiario: 'X', cidade: 'Y' })).status === 403);
+    const pix = await call('faturamento', 'POST', '/api/v1/pix-billing/settings', { tipo: 'email', chave: 'cobranca@hsp.e2e', beneficiario: 'HOSPITAL CROFT E2E', cidade: 'NATAL' });
+    check('pix: faturamento cadastra a chave', pix.status === 201 && pix.body?.configurado === true, pix.body);
+    const pB = await novoPac('Paciente Fat E2E Beta', 'FAT-E2E-B', '+5584999990012');
+    await conta(pB, 'particular_pendente', 500, 60);
+    const lem = await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/reminder');
+    check('pix: com chave ativa, o lembrete traz o BR Code copia-e-cola', /copia e cola/i.test(lem.body?.mensagem_whatsapp ?? '') && /000201/.test(lem.body?.mensagem_whatsapp ?? ''), lem.body?.mensagem_whatsapp?.slice(-60));
+    const ac = await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement', { parcelas: 3, primeiro_vencimento: dia(2), intervalo_dias: 30 });
+    check('acordo: cria 3 parcelas somando 500', ac.status === 201 && ac.body?.acordo?.total === 500 && ac.body.acordo.parcelas_detalhe.length === 3
+      && Math.round(ac.body.acordo.parcelas_detalhe.reduce((s: number, p: any) => s + p.valor, 0) * 100) / 100 === 500, ac.body?.acordo);
+    check('acordo: segundo acordo ativo → 409', (await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement', { parcelas: 2, primeiro_vencimento: dia(3) })).body?.erro?.codigo === 'ACORDO_ATIVO');
+    const regua = await call('faturamento', 'POST', '/api/v1/collections/reminders', { dias_minimos: 1, intervalo_dias: 3, simular: true });
+    check('acordo: paciente com acordo em dia fica fora da régua', (regua.body?.fora_da_regua?.acordo_em_dia ?? 0) >= 1, regua.body?.fora_da_regua);
+    await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement/installments/1/pay', { forma: 'pix' });
+    const sitB = async () => (await call('faturamento', 'GET', '/api/v1/collections/patients/FAT-E2E-B')).body?.situacao;
+    const s1 = await sitB();
+    check('acordo: a parcela paga abate o que se cobra (500 − 166,66)', s1?.total === 500 && s1.pago_acordo === 166.66 && s1.a_cobrar === 333.34, s1);
+    await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement/installments/2/pay', {});
+    const quit = await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement/installments/3/pay', {});
+    check('acordo: paga todas as parcelas → quitado (sem acordo ativo)', quit.body?.acordo === null, quit.body?.acordo);
+    // quitado, mas a conta ainda pendente no caixa: não cobra de novo nem abre outro acordo
+    check('acordo: quitado sem baixa no caixa não gera cobrança nem novo acordo', (await sitB())?.a_cobrar === 0
+      && (await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/reminder')).body?.erro?.codigo === 'ACORDO_SEM_BAIXA'
+      && (await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement', { parcelas: 2, primeiro_vencimento: dia(2) })).body?.erro?.codigo === 'ACORDO_SEM_BAIXA'
+      && ((await call('faturamento', 'POST', '/api/v1/collections/reminders', { dias_minimos: 1, simular: true })).body?.fora_da_regua?.acordo_a_baixar ?? 0) >= 1);
+    await conta(pB, 'particular_pendente', 200, 1);
+    const ac2 = await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement', { parcelas: 2, primeiro_vencimento: dia(2) });
+    check('acordo: dívida nova abre acordo só do que falta (200)', ac2.status === 201 && ac2.body?.acordo?.total === 200, ac2.body);
+    const canc = await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement/cancel', { motivo: 'Paciente desistiu do parcelamento' });
+    check('acordo: cancelar encerra o acordo ativo; de novo → 409', canc.body?.acordo === null
+      && (await call('faturamento', 'POST', '/api/v1/collections/patients/FAT-E2E-B/agreement/cancel', { motivo: 'Nao ha acordo' })).body?.erro?.codigo === 'SEM_ACORDO');
+
+    // ---- Reapresentação de conta de convênio glosada (ADR-659) ----
+    const pC = await novoPac('Paciente Fat E2E Gama', 'FAT-E2E-C', null);
+    const cC = await conta(pC, 'faturado', 400, 20, conv?.insurer_id ?? null);
+    const g = await call('faturamento', 'POST', '/api/v1/denials', { atendimento: cC.protocolo, valor: 400, categoria: 'administrativa', motivo: 'Glosa administrativa total para o teste e2e' });
+    check('reapresentação: glosa registrada', g.status === 201, g.body?.erro);
+    check('reapresentação: glosa aberta não reapresenta → 409', (await call('faturamento', 'POST', `/api/v1/denials/${g.body.id}/resubmit`, {})).body?.erro?.codigo === 'GLOSA_NAO_MANTIDA');
+    await call('faturamento', 'POST', `/api/v1/denials/${g.body.id}/appeal`, { justificativa: 'Procedimento autorizado conforme contrato, segue documento' });
+    await call('faturamento', 'POST', `/api/v1/denials/${g.body.id}/decision`, { resultado: 'mantida' });
+    const rz = await call('faturamento', 'POST', `/api/v1/denials/${g.body.id}/resubmit`, {});
+    check('reapresentação: glosa mantida reapresenta (pendente, valor 400)', rz.body?.reapresentacao?.situacao === 'pendente' && rz.body.reapresentacao.valor === 400, rz.body?.reapresentacao);
+    check('reapresentação: reapresentar de novo → 409', (await call('faturamento', 'POST', `/api/v1/denials/${g.body.id}/resubmit`, {})).body?.erro?.codigo === 'JA_REAPRESENTANDO');
+    check('reapresentação: recepção não vê o painel → 403', (await call('recepcao', 'GET', '/api/v1/resubmissions')).status === 403);
+    const pend = await call('faturamento', 'GET', '/api/v1/resubmissions?situacao=pendentes');
+    const rid = pend.body?.reapresentacoes?.find((x: any) => x.atendimento === cC.protocolo)?.id;
+    check('reapresentação: aparece nas pendentes com prazo', !!rid && pend.body.reapresentacoes.find((x: any) => x.id === rid).valor === 400, pend.body?.reapresentacoes?.length);
+    const concl = await call('faturamento', 'POST', `/api/v1/resubmissions/${rid}/complete`, { numero_lote: 'LOTE-E2E-9' });
+    check('reapresentação: concluir vincula o lote e tira das pendentes', concl.status === 200
+      && (await call('faturamento', 'GET', '/api/v1/resubmissions?situacao=pendentes')).body.reapresentacoes.every((x: any) => x.id !== rid), concl.body?.erro);
+
+    // auditoria
+    const acts = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE action IN ('reembolso','acordo_criado','acordo_parcela','acordo_cancelado','pix_cobranca_config','reapresentacao_aberta','reapresentacao_concluida')`)).map((e: any) => e.action);
+    check('faturamento leva 11: ações auditadas', ['reembolso', 'acordo_criado', 'pix_cobranca_config', 'reapresentacao_aberta', 'reapresentacao_concluida'].every((x) => acts.includes(x)), acts);
+    // RLS e grants das tabelas novas
+    for (const tb of ['pix_billing_config', 'payment_agreements', 'payment_agreement_installments', 'claim_resubmissions']) {
+      const [rls] = await q1(`SELECT c.relrowsecurity AS rls, EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS pol,
+          has_table_privilege('ligasystem_app', c.oid, 'SELECT, INSERT') AS app, has_table_privilege('ligasystem_app', c.oid, 'DELETE') AS del,
+          EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon','authenticated') AND has_table_privilege(r.oid, c.oid, 'SELECT')) AS anon
+        FROM pg_class c WHERE c.relname = $1 AND c.relkind = 'r'`, [tb]);
+      check(`${tb}: RLS com tenant_isolation, sem anon/authenticated e sem DELETE no app`, !!rls?.rls && rls.pol && rls.app && !rls.del && !rls.anon, rls);
+    }
   } finally {
     await wk.end();
   }

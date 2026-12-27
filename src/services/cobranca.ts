@@ -16,6 +16,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
+import * as pixCobranca from './pixCobranca.js';
 import { semConsentimento } from './lgpd.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -48,6 +49,19 @@ export const descontoSchema = z.object({
   valor: z.number().positive().max(1_000_000).multipleOf(0.01),
   motivo: z.string().trim().min(5).max(300),
 });
+// Acordo de parcelamento (ADR-657)
+export const acordoSchema = z.object({
+  parcelas: z.number().int().min(1).max(36),
+  primeiro_vencimento: dia,
+  intervalo_dias: z.number().int().min(7).max(60).default(30),
+  valor: z.number().positive().max(1_000_000).multipleOf(0.01).optional(),   // padrão: todo o saldo
+  observacao: z.string().trim().min(1).max(300).optional(),
+}).strict();
+export const parcelaPagaSchema = z.object({
+  valor: z.number().positive().max(1_000_000).multipleOf(0.01).optional(),   // padrão: o que falta na parcela
+  forma: z.enum(['dinheiro', 'pix', 'cartao', 'boleto']).optional(),
+}).strict();
+export const cancelarAcordoSchema = z.object({ motivo: z.string().trim().min(5).max(300) }).strict();
 
 const faixaDe = (d: number) => (d <= 30 ? 'ate_30' : d <= 60 ? '31_60' : d <= 90 ? '61_90' : 'acima_90');
 
@@ -62,12 +76,20 @@ async function devedores(db: Db, ctx: Ctx, pacienteId?: string) {
         GROUP BY f.patient_id)
      SELECT d.*, to_char(d.desde, 'YYYY-MM-DD') AS desde_s, p.name, p.medical_record, p.phone_whatsapp IS NOT NULL AS tem_whatsapp,
             c.created_at AS c_em, c.channel AS c_canal, c.outcome AS c_res, c.created_by AS c_por,
-            l.created_at AS l_em, to_char(pm.promised_on, 'YYYY-MM-DD') AS pm_data, pm.promised_amount::float AS pm_valor
+            l.created_at AS l_em, coalesce(ac.pago, 0)::float AS pago_acordo, to_char(pm.promised_on, 'YYYY-MM-DD') AS pm_data, pm.promised_amount::float AS pm_valor
        FROM d JOIN patients p ON p.id = d.patient_id
        LEFT JOIN LATERAL (SELECT * FROM collection_contacts x WHERE x.patient_id = d.patient_id AND NOT x.automatic ORDER BY x.created_at DESC LIMIT 1) c ON true
        LEFT JOIN LATERAL (SELECT created_at FROM collection_contacts x WHERE x.patient_id = d.patient_id AND x.outcome = 'lembrete' ORDER BY x.created_at DESC LIMIT 1) l ON true
        LEFT JOIN LATERAL (SELECT promised_on, promised_amount FROM collection_contacts x WHERE x.patient_id = d.patient_id AND x.outcome = 'promessa'
                            ORDER BY x.created_at DESC LIMIT 1) pm ON true
+       -- pago em acordo (ADR-657) e ainda sem baixa no caixa: das contas que o acordo cobria, o que o caixa já baixou não abate de novo
+       LEFT JOIN LATERAL (
+         SELECT sum(least(y.cobertas, greatest(0, y.pago - greatest(0, y.total - y.cobertas)))) AS pago FROM (
+           SELECT g.total, (SELECT coalesce(sum(i.paid_amount), 0) FROM payment_agreement_installments i WHERE i.agreement_id = g.id) AS pago,
+                  (SELECT coalesce(sum(f.amount_expected), 0) FROM financial_records f JOIN appointments a ON a.id = f.appointment_id
+                    WHERE f.patient_id = g.patient_id AND f.status = 'particular_pendente' AND a.status = 'realizado' AND f.amount_expected > 0
+                      AND a.start_at <= g.created_at) AS cobertas
+             FROM payment_agreements g WHERE g.patient_id = d.patient_id) y) ac ON true
       ORDER BY d.desde, d.total DESC LIMIT 2000`, [ctx.timezone, pacienteId ?? null]);
   const hoje = hojeDe(ctx), hojeMs = Date.parse(`${hoje}T12:00:00Z`);
   return rows.map((r: any) => {
@@ -76,7 +98,8 @@ async function devedores(db: Db, ctx: Ctx, pacienteId?: string) {
     const promessaAtiva = r.pm_data && r.c_res === 'promessa';
     return {
       paciente_id: r.patient_id, paciente: r.name, prontuario: r.medical_record, tem_whatsapp: r.tem_whatsapp,
-      atendimentos: r.n, total: r2(r.total), desde: r.desde_s, dias, faixa: faixaDe(dias),
+      atendimentos: r.n, total: r2(r.total),
+      pago_acordo: r2(Math.min(r.pago_acordo, r.total)), a_cobrar: r2(Math.max(0, r.total - r.pago_acordo)), desde: r.desde_s, dias, faixa: faixaDe(dias),
       ultimo_contato: r.c_em ? { em: r.c_em, canal: r.c_canal, resultado: r.c_res, por: r.c_por } : null,
       ultimo_lembrete: r.l_em,
       promessa: promessaAtiva ? { data: r.pm_data, valor: r.pm_valor, situacao: r.pm_data >= hoje ? 'em_dia' : 'quebrada' } : null,
@@ -130,9 +153,12 @@ export async function detalhe(db: Db, ctx: Ctx, prontuario: string) {
                                       desconto: c.desconto || null, motivo_desconto: c.discount_reason })),
     contatos: cs.map((c: any) => ({ canal: c.channel, resultado: c.outcome, promessa_data: c.promessa_data, promessa_valor: c.promessa_valor, saldo: c.saldo,
                                     automatico: c.automatic, observacao: c.note, por: c.created_by, em: c.created_at })),
+    acordo: await acordoAtivo(db, ctx, p.id),
   };
 }
 
+// o acordo foi todo pago, mas a conta segue pendente: quem baixa a conta é o caixa
+const semBaixa = () => new AppError(409, 'ACORDO_SEM_BAIXA', 'A dívida já foi paga no acordo de parcelamento: dê baixa das contas no caixa');
 const saldo = async (db: Db, ctx: Ctx, pacienteId: string) => (await devedores(db, ctx, pacienteId))[0]?.total ?? 0;
 
 export async function registrarContato(db: Db, ctx: Ctx, prontuario: string, b: z.infer<typeof contatoSchema>) {
@@ -153,15 +179,17 @@ export async function registrarContato(db: Db, ctx: Ctx, prontuario: string, b: 
 async function lembrar(db: Db, ctx: Ctx, d: Awaited<ReturnType<typeof devedores>>[number], telefone: string) {
   const { rows: [t] } = await db.query(`SELECT name FROM tenants WHERE id = $1`, [ctx.tenantId]);
   const nome = d.paciente.split(' ')[0];
-  const msg = `💳 *Pagamento em aberto*\nOlá, ${nome}! Consta em aberto ${brl(d.total)} de ${d.atendimentos === 1 ? 'atendimento particular' : `${d.atendimentos} atendimentos particulares`}`
+  const pix = await pixCobranca.copiaCola(db, d.a_cobrar);   // PIX copia-e-cola (ADR-656), se o hospital configurou
+  let msg = `💳 *Pagamento em aberto*\nOlá, ${nome}! Consta em aberto ${brl(d.a_cobrar)} de ${d.atendimentos === 1 ? 'atendimento particular' : `${d.atendimentos} atendimentos particulares`}`
     + ` desde ${br(d.desde)} no ${t.name}.\nVocê pode pagar na recepção (Pix, cartão ou dinheiro) ou responder aqui para combinarmos. Se já pagou, desconsidere.`;
+  if (pix) msg += `\n\n📲 *Pague pelo Pix* (copia e cola):\n${pix.pix_copia_cola}`;
   await enqueue(db, ctx.tenantId, 'billing.reminder', {
-    paciente: { nome: d.paciente, telefone, prontuario: d.prontuario }, valor_em_aberto: d.total, atendimentos: d.atendimentos, desde: d.desde,
-    mensagem_whatsapp: msg,
+    paciente: { nome: d.paciente, telefone, prontuario: d.prontuario }, valor_em_aberto: d.a_cobrar, atendimentos: d.atendimentos, desde: d.desde,
+    mensagem_whatsapp: msg, ...(pix ? { pix_copia_cola: pix.pix_copia_cola } : {}),
   });
   await db.query(
     `INSERT INTO collection_contacts (tenant_id, patient_id, channel, outcome, debt_amount, automatic, created_by) VALUES ($1,$2,'whatsapp','lembrete',$3,true,$4)`,
-    [ctx.tenantId, d.paciente_id, d.total, ator(ctx)]);
+    [ctx.tenantId, d.paciente_id, d.a_cobrar, ator(ctx)]);
   return msg;
 }
 
@@ -170,6 +198,7 @@ export async function enviarLembrete(db: Db, ctx: Ctx, prontuario: string) {
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('cobranca:' || $1))`, [p.id]);
   const [d] = await devedores(db, ctx, p.id);
   if (!d) throw new AppError(422, 'SEM_DIVIDA', 'O paciente não tem atendimento particular em aberto');
+  if (!(d.a_cobrar > 0)) throw semBaixa();
   if (!p.phone_whatsapp) throw new AppError(422, 'SEM_WHATSAPP', 'Paciente sem WhatsApp cadastrado');
   const { rows: [ob] } = await db.query(`SELECT 1 FROM patient_deaths WHERE patient_id = $1 AND revoked_at IS NULL`, [p.id]);
   if (ob) throw new AppError(422, 'PACIENTE_FALECIDO', 'Há registro de óbito do paciente: não se envia cobrança pelo WhatsApp');
@@ -189,8 +218,14 @@ export async function regua(db: Db, ctx: Ctx, b: z.infer<typeof reguaSchema>) {
   const oposicao = await semConsentimento(db, todos.map((d) => d.paciente_id), 'whatsapp_nao_essencial');
   // Registro de óbito (ADR-172): fora da régua
   const falecidos = new Set((await db.query(`SELECT patient_id FROM patient_deaths WHERE revoked_at IS NULL AND patient_id = ANY($1::uuid[])`, [todos.map((d) => d.paciente_id)])).rows.map((r: any) => r.patient_id));
+  // Acordo de parcelamento em dia (ADR-657): fica fora da régua enquanto não vence parcela
+  const hoje = hojeDe(ctx);
+  const acordoEmDia = new Set((await db.query(
+    `SELECT a.patient_id FROM payment_agreements a WHERE a.status = 'ativo' AND a.patient_id = ANY($1::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM payment_agreement_installments i WHERE i.agreement_id = a.id AND i.due_date < $2 AND i.paid_amount < i.amount - 0.004)`,
+    [todos.map((d) => d.paciente_id), hoje])).rows.map((r: any) => r.patient_id));
   const motivo = (d: (typeof todos)[number]) => (falecidos.has(d.paciente_id) ? 'obito' : d.dias < b.dias_minimos ? 'recente' : !d.tem_whatsapp ? 'sem_whatsapp' : oposicao.has(d.paciente_id) ? 'oposicao_lgpd' : d.contestacao ? 'contestacao'
-    : d.promessa?.situacao === 'em_dia' ? 'promessa_em_dia' : d.ultimo_lembrete && new Date(d.ultimo_lembrete).getTime() > corte ? 'lembrete_recente' : null);
+    : !(d.a_cobrar > 0) ? 'acordo_a_baixar' : acordoEmDia.has(d.paciente_id) ? 'acordo_em_dia' : d.promessa?.situacao === 'em_dia' ? 'promessa_em_dia' : d.ultimo_lembrete && new Date(d.ultimo_lembrete).getTime() > corte ? 'lembrete_recente' : null);
   const alvo = todos.filter((d) => !motivo(d));
   const fora: Record<string, number> = {};
   for (const d of todos) { const m = motivo(d); if (m) fora[m] = (fora[m] ?? 0) + 1; }
@@ -201,8 +236,8 @@ export async function regua(db: Db, ctx: Ctx, b: z.infer<typeof reguaSchema>) {
     for (const d of alvo) await lembrar(db, ctx, d, tel.get(d.paciente_id));
     if (alvo.length) await audit(db, ctx, { entity: 'tenant', entityId: ctx.tenantId, action: 'regua_cobranca', diff: { enviados: alvo.length, dias_minimos: b.dias_minimos, intervalo_dias: b.intervalo_dias } });
   }
-  return { simulacao: b.simular, enviados: b.simular ? 0 : alvo.length, alvo: alvo.length, valor: r2(alvo.reduce((s, d) => s + d.total, 0)), fora_da_regua: fora,
-           pacientes: alvo.map((d) => ({ paciente: d.paciente, prontuario: d.prontuario, total: d.total, dias: d.dias })) };
+  return { simulacao: b.simular, enviados: b.simular ? 0 : alvo.length, alvo: alvo.length, valor: r2(alvo.reduce((s, d) => s + d.a_cobrar, 0)), fora_da_regua: fora,
+           pacientes: alvo.map((d) => ({ paciente: d.paciente, prontuario: d.prontuario, total: d.a_cobrar, dias: d.dias })) };
 }
 
 /** Desconto negociado no atendimento particular pendente. */
@@ -221,4 +256,89 @@ export async function darDesconto(db: Db, ctx: Ctx, registroId: string, b: z.inf
   await audit(db, ctx, { entity: 'financial_record', entityId: registroId, action: 'desconto', reason: b.motivo,
                          diff: { de: f.v, para: r2(f.v - b.valor), desconto: b.valor, desconto_total: totalDesc, percentual: r2(pct) } });
   return { id: registroId, valor_original: r2(original), desconto: totalDesc, percentual: r2(pct), valor: r2(f.v - b.valor) };
+}
+
+// ===== Acordo de parcelamento (ADR-657) =====
+/** Acordo ativo do paciente com as parcelas e a situação calculada (em_dia/quebrado). */
+async function acordoAtivo(db: Db, ctx: Ctx, pacienteId: string) {
+  const { rows: [a] } = await db.query(
+    `SELECT id, total::float AS total, installments, note, created_by, created_at FROM payment_agreements
+      WHERE patient_id = $1 AND status = 'ativo'`, [pacienteId]);
+  if (!a) return null;
+  const { rows: ps } = await db.query(
+    `SELECT n, to_char(due_date, 'YYYY-MM-DD') AS vencimento, amount::float AS valor, paid_amount::float AS pago, paid_at, method
+       FROM payment_agreement_installments WHERE agreement_id = $1 ORDER BY n`, [a.id]);
+  const hoje = hojeDe(ctx);
+  const parcelas = ps.map((p: any) => ({ n: p.n, vencimento: p.vencimento, valor: p.valor, pago: p.pago, forma: p.method,
+    situacao: p.pago >= p.valor - 0.004 ? 'paga' : p.vencimento < hoje ? 'atrasada' : 'em_aberto' }));
+  const quebrado = parcelas.some((p) => p.situacao === 'atrasada');
+  const pago = r2(parcelas.reduce((s, p) => s + p.pago, 0));
+  return { id: a.id, total: a.total, parcelas: a.installments, observacao: a.note, criado_por: a.created_by, criado_em: a.created_at,
+           pago, saldo: r2(a.total - pago), situacao: quebrado ? 'quebrado' : 'em_dia', parcelas_detalhe: parcelas };
+}
+
+export async function verAcordo(db: Db, ctx: Ctx, prontuario: string) {
+  const p = await paciente(db, prontuario);
+  return { paciente: { nome: p.name, prontuario: p.medical_record }, acordo: await acordoAtivo(db, ctx, p.id), saldo_aberto: await saldo(db, ctx, p.id) };
+}
+
+export async function criarAcordo(db: Db, ctx: Ctx, prontuario: string, b: z.infer<typeof acordoSchema>) {
+  const p = await paciente(db, prontuario);
+  await db.query(`SELECT pg_advisory_xact_lock(hashtext('cobranca:acordo:' || $1))`, [p.id]);
+  const [d] = await devedores(db, ctx, p.id);
+  if (!d) throw new AppError(422, 'SEM_DIVIDA', 'O paciente não tem atendimento particular em aberto');
+  if (await acordoAtivo(db, ctx, p.id)) throw new AppError(409, 'ACORDO_ATIVO', 'Já há um acordo ativo: quite, cancele ou aguarde antes de abrir outro');
+  const s = d.a_cobrar;
+  if (!(s > 0)) throw semBaixa();
+  const total = r2(b.valor ?? s);
+  if (total > s + 0.004) throw new AppError(422, 'ACIMA_DO_SALDO', `O saldo em aberto é ${brl(s)}`);
+  if (b.primeiro_vencimento < hojeDe(ctx)) throw new AppError(422, 'VENCIMENTO_NO_PASSADO', 'O primeiro vencimento não pode ser passado');
+  const base = Math.floor((total / b.parcelas) * 100) / 100;
+  const parcelas = Array.from({ length: b.parcelas }, (_, i) => i === b.parcelas - 1 ? r2(total - base * (b.parcelas - 1)) : base);
+  if (parcelas.some((v) => !(v > 0))) throw new AppError(422, 'PARCELA_ZERADA', 'Parcelas demais para esse valor');
+  const { rows: [a] } = await db.query(
+    `INSERT INTO payment_agreements (tenant_id, patient_id, total, installments, note, created_by)
+     VALUES (current_tenant(), $1, $2, $3, $4, $5) RETURNING id`, [p.id, total, b.parcelas, b.observacao ?? null, ator(ctx)]);
+  for (let i = 0; i < b.parcelas; i++) {
+    const venc = new Date(`${b.primeiro_vencimento}T12:00:00Z`); venc.setUTCDate(venc.getUTCDate() + i * b.intervalo_dias);
+    await db.query(
+      `INSERT INTO payment_agreement_installments (tenant_id, agreement_id, n, due_date, amount) VALUES (current_tenant(), $1, $2, $3, $4)`,
+      [a.id, i + 1, venc.toISOString().slice(0, 10), parcelas[i]]);
+  }
+  await audit(db, ctx, { entity: 'patient', entityId: p.id, action: 'acordo_criado', diff: { total, parcelas: b.parcelas, primeiro_vencimento: b.primeiro_vencimento, intervalo_dias: b.intervalo_dias } });
+  return verAcordo(db, ctx, prontuario);
+}
+
+export async function marcarParcela(db: Db, ctx: Ctx, prontuario: string, n: number, b: z.infer<typeof parcelaPagaSchema>) {
+  const p = await paciente(db, prontuario);
+  await db.query(`SELECT pg_advisory_xact_lock(hashtext('cobranca:acordo:' || $1))`, [p.id]);
+  const { rows: [a] } = await db.query(`SELECT id FROM payment_agreements WHERE patient_id = $1 AND status = 'ativo'`, [p.id]);
+  if (!a) throw new AppError(409, 'SEM_ACORDO', 'O paciente não tem acordo ativo');
+  const { rows: [pc] } = await db.query(
+    `SELECT amount::float AS valor, paid_amount::float AS pago FROM payment_agreement_installments WHERE agreement_id = $1 AND n = $2 FOR UPDATE`, [a.id, n]);
+  if (!pc) throw notFound('Parcela');
+  const falta = r2(pc.valor - pc.pago);
+  if (falta <= 0) throw new AppError(409, 'PARCELA_PAGA', 'Parcela já quitada');
+  const valor = r2(b.valor ?? falta);
+  if (valor > falta + 0.004) throw new AppError(422, 'ACIMA_DA_PARCELA', `Falta ${brl(falta)} nessa parcela`);
+  const novo = r2(pc.pago + valor);
+  await db.query(
+    `UPDATE payment_agreement_installments SET paid_amount = $3, paid_at = now(), paid_by = $4, method = coalesce($5, method)
+      WHERE agreement_id = $1 AND n = $2`, [a.id, n, novo, ator(ctx), b.forma ?? null]);
+  const { rows: [resto] } = await db.query(
+    `SELECT count(*) FILTER (WHERE paid_amount < amount - 0.004)::int AS abertas FROM payment_agreement_installments WHERE agreement_id = $1`, [a.id]);
+  if (resto.abertas === 0)
+    await db.query(`UPDATE payment_agreements SET status = 'quitado', closed_by = $2, closed_at = now(), close_reason = 'Quitado' WHERE id = $1`, [a.id, ator(ctx)]);
+  await audit(db, ctx, { entity: 'patient', entityId: p.id, action: 'acordo_parcela', diff: { parcela: n, valor, quitado: resto.abertas === 0 } });
+  return verAcordo(db, ctx, prontuario);
+}
+
+export async function cancelarAcordo(db: Db, ctx: Ctx, prontuario: string, b: z.infer<typeof cancelarAcordoSchema>) {
+  const p = await paciente(db, prontuario);
+  const { rowCount } = await db.query(
+    `UPDATE payment_agreements SET status = 'cancelado', closed_by = $2, closed_at = now(), close_reason = $3 WHERE patient_id = $1 AND status = 'ativo'`,
+    [p.id, ator(ctx), b.motivo.slice(0, 300)]);
+  if (!rowCount) throw new AppError(409, 'SEM_ACORDO', 'O paciente não tem acordo ativo');
+  await audit(db, ctx, { entity: 'patient', entityId: p.id, action: 'acordo_cancelado', reason: b.motivo });
+  return verAcordo(db, ctx, prontuario);
 }

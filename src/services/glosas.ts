@@ -132,7 +132,9 @@ async function obter(db: Db, id: string, lock = false) {
   if (!g) throw notFound('Glosa');
   return g;
 }
-export async function obterGlosa(db: Db, ctx: Ctx, id: string) { return visao(await obter(db, id), ctx, hojeLocal(ctx)); }
+export async function obterGlosa(db: Db, ctx: Ctx, id: string) {
+  return { ...visao(await obter(db, id), ctx, hojeLocal(ctx)), reapresentacao: await reapresentacaoDaGlosa(db, id) };
+}
 
 export async function registrarGlosa(db: Db, ctx: Ctx, b: z.infer<typeof glosaSchema>) {
   const { rows } = await db.query(
@@ -194,4 +196,89 @@ export async function decidirRecurso(db: Db, ctx: Ctx, id: string, b: z.infer<ty
   await audit(db, ctx, { entity: 'claim_denial', entityId: id, action: 'decisao_recurso', oldStatus: 'recorrida', newStatus: b.resultado,
                          diff: { valor_glosa: valorGlosa, valor_recuperado: recuperado } });
   return obterGlosa(db, ctx, id);
+}
+
+// ===== Reapresentação de conta de convênio glosada (ADR-659) =====
+export const PRAZO_REAPRESENTACAO_PADRAO = 60;   // dias corridos; contrato pode mudar em settings.resubmission_days
+export const reapresentarSchema = z.object({
+  valor: valor.optional(),                        // padrão: o valor glosado não recuperado
+  prazo: dia.optional(),                          // padrão: hoje + PRAZO_REAPRESENTACAO_PADRAO
+  observacao: z.string().trim().min(1).max(500).optional(),
+}).strict();
+export const concluirReapresentacaoSchema = z.object({ numero_lote: z.string().trim().min(1).max(60), observacao: z.string().trim().min(1).max(500).optional() }).strict();
+export const cancelarReapresentacaoSchema = z.object({ motivo: z.string().trim().min(5).max(500) }).strict();
+export const listaReapresentacoesSchema = z.object({ situacao: z.enum(['pendentes', 'todas']).default('pendentes') });
+
+const perdidoDaGlosa = (g: any) => g.status === 'mantida' ? Number(g.amount) : g.status === 'parcial' ? Number(g.amount) - Number(g.recovered_amount ?? 0) : 0;
+
+/** Abre a reapresentação do valor glosado mantido, com prazo. */
+export async function reapresentarGlosa(db: Db, ctx: Ctx, denialId: string, b: z.infer<typeof reapresentarSchema>) {
+  const g = await obter(db, denialId, true);
+  if (!['mantida', 'parcial'].includes(g.status)) throw new AppError(409, 'GLOSA_NAO_MANTIDA', 'Só se reapresenta glosa mantida ou parcial (o valor não recuperado)');
+  const perdido = Math.round(perdidoDaGlosa(g) * 100) / 100;
+  if (!(perdido > 0)) throw new AppError(422, 'SEM_VALOR_A_REAPRESENTAR', 'Não há valor glosado a reapresentar nessa glosa');
+  const v = b.valor ?? perdido;
+  if (v > perdido + 0.004) throw new AppError(422, 'ACIMA_DO_GLOSADO', `O valor glosado a reapresentar é ${perdido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`);
+  const hoje = hojeLocal(ctx);
+  let prazo = b.prazo;
+  if (!prazo) { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + PRAZO_REAPRESENTACAO_PADRAO); prazo = d.toISOString().slice(0, 10); }
+  if (prazo < hoje) throw new AppError(422, 'PRAZO_NO_PASSADO', 'O prazo de reapresentação não pode ser passado');
+  const { rows: [r] } = await db.query(
+    `INSERT INTO claim_resubmissions (tenant_id, denial_id, financial_record_id, insurer_id, amount, deadline, note, created_by)
+     VALUES (current_tenant(), $1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (tenant_id, denial_id) WHERE status = 'pendente' DO NOTHING RETURNING id`,
+    [denialId, g.financial_record_id, g.insurer_id, v, prazo, b.observacao ?? null, ator(ctx)]);
+  if (!r) throw new AppError(409, 'JA_REAPRESENTANDO', 'Já há uma reapresentação pendente para essa glosa');
+  await audit(db, ctx, { entity: 'claim_denial', entityId: denialId, action: 'reapresentacao_aberta', diff: { valor: v, prazo } });
+  return obterGlosa(db, ctx, denialId);
+}
+
+export async function concluirReapresentacao(db: Db, ctx: Ctx, id: string, b: z.infer<typeof concluirReapresentacaoSchema>) {
+  const { rows: [r] } = await db.query(`SELECT denial_id, status FROM claim_resubmissions WHERE id = $1 FOR UPDATE`, [id]);
+  if (!r) throw notFound('Reapresentação');
+  if (r.status !== 'pendente') throw new AppError(409, 'REAPRESENTACAO_ENCERRADA', `A reapresentação já está ${r.status}`);
+  await db.query(
+    `UPDATE claim_resubmissions SET status = 'reapresentada', batch_number = $2, resolve_reason = $3, resolved_at = now(), resolved_by = $4 WHERE id = $1`,
+    [id, b.numero_lote.trim(), b.observacao ?? null, ator(ctx)]);
+  await audit(db, ctx, { entity: 'claim_denial', entityId: r.denial_id, action: 'reapresentacao_concluida', diff: { numero_lote: b.numero_lote } });
+  return obterGlosa(db, ctx, r.denial_id);
+}
+
+export async function cancelarReapresentacao(db: Db, ctx: Ctx, id: string, b: z.infer<typeof cancelarReapresentacaoSchema>) {
+  const { rows: [r] } = await db.query(`SELECT denial_id, status FROM claim_resubmissions WHERE id = $1 FOR UPDATE`, [id]);
+  if (!r) throw notFound('Reapresentação');
+  if (r.status !== 'pendente') throw new AppError(409, 'REAPRESENTACAO_ENCERRADA', `A reapresentação já está ${r.status}`);
+  await db.query(`UPDATE claim_resubmissions SET status = 'cancelada', resolve_reason = $2, resolved_at = now(), resolved_by = $3 WHERE id = $1`, [id, b.motivo.slice(0, 500), ator(ctx)]);
+  await audit(db, ctx, { entity: 'claim_denial', entityId: r.denial_id, action: 'reapresentacao_cancelada', reason: b.motivo });
+  return obterGlosa(db, ctx, r.denial_id);
+}
+
+export async function listarReapresentacoes(db: Db, ctx: Ctx, q: z.infer<typeof listaReapresentacoesSchema>) {
+  const hoje = hojeLocal(ctx);
+  const cond = q.situacao === 'pendentes' ? `r.status = 'pendente'` : `TRUE`;
+  const { rows } = await db.query(
+    `SELECT r.id, r.status, r.amount::float AS valor, to_char(r.deadline, 'YYYY-MM-DD') AS prazo, r.batch_number, r.note, r.created_by, r.created_at,
+            r.resolved_at, r.resolved_by, r.resolve_reason, i.name AS convenio, a.protocol, pr.name AS procedimento, p.name AS paciente
+       FROM claim_resubmissions r JOIN insurers i ON i.id = r.insurer_id
+       JOIN financial_records f ON f.id = r.financial_record_id JOIN appointments a ON a.id = f.appointment_id
+       JOIN procedures pr ON pr.id = a.procedure_id JOIN patients p ON p.id = f.patient_id
+      WHERE ${cond} ORDER BY CASE WHEN r.status = 'pendente' THEN 0 ELSE 1 END, r.deadline, r.created_at DESC LIMIT 500`);
+  const dias = (d: string) => Math.ceil((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${hoje}T12:00:00Z`)) / 864e5);
+  return {
+    reapresentacoes: rows.map((r: any) => ({
+      id: r.id, situacao: r.status, valor: r.valor, prazo: r.prazo, dias_para_prazo: r.status === 'pendente' ? dias(r.prazo) : null,
+      vencido: r.status === 'pendente' && r.prazo < hoje, numero_lote: r.batch_number, observacao: r.note,
+      convenio: r.convenio, atendimento: r.protocol, procedimento: r.procedimento, paciente: r.paciente,
+      aberta_por: r.created_by, aberta_em: fmtLocal(r.created_at, ctx.timezone),
+      encerrada: r.resolved_at ? { em: fmtLocal(r.resolved_at, ctx.timezone), por: r.resolved_by, motivo: r.resolve_reason } : null,
+    })),
+  };
+}
+
+/** Reapresentação pendente de uma glosa (para a visão da glosa). */
+export async function reapresentacaoDaGlosa(db: Db, denialId: string) {
+  const { rows: [r] } = await db.query(
+    `SELECT id, status, amount::float AS valor, to_char(deadline, 'YYYY-MM-DD') AS prazo, batch_number FROM claim_resubmissions
+      WHERE denial_id = $1 ORDER BY CASE WHEN status = 'pendente' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`, [denialId]);
+  return r ? { id: r.id, situacao: r.status, valor: r.valor, prazo: r.prazo, numero_lote: r.batch_number } : null;
 }

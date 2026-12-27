@@ -217,6 +217,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzd', data: 'dezembro de 2026', titulo: 'Faturamento e cobrança: pagamento misto, PIX, acordo, reembolso e reapresentação', itens: [
+    'Caixa › Receber: escolha "Misto" para quitar um atendimento com mais de uma forma numa só vez (ex.: parte no PIX, parte em dinheiro, parte no cartão) — a soma precisa bater com o valor.',
+    'Caixa › Reembolsar paciente (admin): devolve pelo caixa o saldo que o paciente tem a receber (sobra de adiantamento ou pagamento a maior), com motivo; o dinheiro sai do seu turno.',
+    'Cobrança › PIX de cobrança: cadastre a chave PIX do hospital e o lembrete do WhatsApp passa a trazer o copia-e-cola (BR Code) já com o valor da dívida. Gratuito, sem gateway.',
+    'Cobrança › acordo de parcelamento: negocie a dívida particular em parcelas com vencimento; enquanto o acordo está em dia, o paciente fica fora da régua. Registre a baixa de cada parcela ou cancele o acordo.',
+    'Glosas › Reapresentar: quando a operadora mantém a glosa, abra a reapresentação do valor glosado (com prazo), acompanhe as pendentes e, ao gerar o novo lote TISS, informe o número.',
+  ] },
   { versao: '2026-12-zzc', data: 'dezembro de 2026', titulo: 'WhatsApp: pesquisa de satisfação e lembrete escalonado', itens: [
     'Configurações › Agenda › Pesquisa por WhatsApp (NPS): algumas horas depois do atendimento realizado, o paciente recebe pelo WhatsApp o convite da pesquisa (0 a 10) — só quem consentiu. A nota responde pelo próprio WhatsApp e entra no NPS do mês (SAC/Ouvidoria).',
     'Configurações › Agenda › Lembrete escalonado: escolha as horas de antecedência de cada lembrete de consulta/exame (ex.: 72 e 24 = três dias antes e um dia antes), em vez do padrão do hospital.',

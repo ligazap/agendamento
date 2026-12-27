@@ -19,6 +19,11 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 
+/** O que chega ao extrato por um atendimento particular: o valor todo ou, no pagamento misto (ADR-655), só a parte em pix. */
+const VALOR_NO_BANCO = `(SELECT CASE WHEN count(*) > 1 THEN coalesce(sum(cm.amount) FILTER (WHERE cm.method = 'pix'), 0) ELSE f.amount_expected END
+  FROM cash_movements cm WHERE cm.financial_record_id = f.id AND cm.kind = 'recebimento'
+   AND NOT EXISTS (SELECT 1 FROM cash_movements e WHERE e.reverses_id = cm.id))`;
+
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -338,10 +343,10 @@ async function candidatos(db: Db, ctx: Ctx, l: { posted_on: any; amount: any; ac
         ORDER BY abs(ip.credit_date - $3::date), ip.statement_number LIMIT 60`, [de, ate, d]);
     out.push(...repassesCandidatos(v, d, rep.map((r: any) => ({ ...r, data: dataStr(r.data)! }))));
     const { rows: par } = await db.query(
-      `SELECT f.id, (f.billed_at AT TIME ZONE $4)::date AS data, f.amount_expected::float AS valor,
+      `SELECT f.id, (f.billed_at AT TIME ZONE $4)::date AS data, ${VALOR_NO_BANCO}::float AS valor,
               'Particular · ' || coalesce(pt.name, '') || coalesce(' · ' || a.protocol, '') AS descricao
          FROM financial_records f LEFT JOIN appointments a ON a.id = f.appointment_id LEFT JOIN patients pt ON pt.id = a.patient_id
-        WHERE f.status = 'particular_pago' AND f.amount_expected = $1 AND (f.billed_at AT TIME ZONE $4)::date BETWEEN $2 AND $3
+        WHERE f.status = 'particular_pago' AND ${VALOR_NO_BANCO} = $1 AND (f.billed_at AT TIME ZONE $4)::date BETWEEN $2 AND $3
           AND NOT EXISTS (SELECT 1 FROM bank_statement_lines x WHERE x.financial_record_id = f.id)`, [v, de, ate, ctx.timezone]);
     par.forEach((r: any) => out.push({ tipo: 'particular', id: r.id, data: dataStr(r.data)!, valor: r.valor, descricao: r.descricao, dias: 0 }));
     // cartão: recebíveis previstos de uma maquininha (que credita nesta conta, ou sem conta definida) numa data, ou um só, somando o crédito
@@ -469,7 +474,7 @@ async function aplicar(db: Db, ctx: Ctx, l: any, b: z.infer<typeof conciliacaoSc
     if (p.status !== 'pago') throw new AppError(422, 'TITULO_NAO_PAGO', 'Registre o pagamento da conta antes de conciliar');
     valor = -p.v;
   } else {
-    const { rows: [f] } = await db.query(`SELECT status, amount_expected::float AS v FROM financial_records WHERE id = $1`, [b.id]);
+    const { rows: [f] } = await db.query(`SELECT f.status, ${VALOR_NO_BANCO}::float AS v FROM financial_records f WHERE f.id = $1`, [b.id]);
     if (!f) throw notFound('Conta do atendimento');
     if (f.status !== 'particular_pago') throw new AppError(422, 'PARTICULAR_NAO_PAGO', 'O atendimento particular não está pago');
     valor = f.v;

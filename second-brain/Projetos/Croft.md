@@ -766,6 +766,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-654: lembrete escalonado configurável (tabela staggered_reminder_rules, migration 266, enqueue_reminders lê a regra; fallback settings/24h-48h) (27/12/2026)
 - [x] ADR-651: atualização de cadastro/contatos pelo portal (tabela patient_update_requests, migration 263, paciente propõe e recepção aplica/recusa, auditado) (27/12/2026)
 - [x] ADR-652: laudo de exame em PDF no portal (tabela exam_report_files, migration 264, liberado e não crítico, equipe anexa e paciente baixa) (27/12/2026)
+- [x] ADR-655: pagamento misto no caixa (receber com várias formas numa transação, sem migration; pagarRegistroMisto, estorno reverte todas as linhas) (27/12/2026)
+- [x] ADR-656: PIX de cobrança copia-e-cola (tabela pix_billing_config, migration 267, BR Code EMV+CRC16 no lembrete billing.reminder, gratuito) (27/12/2026)
+- [x] ADR-657: acordo de parcelamento da dívida particular (tabelas payment_agreements/_installments, migration 268, régua pula acordo em dia) (27/12/2026)
+- [x] ADR-658: reembolso ao paciente (kind devolucao em cash_movements/patient_credits, migration 269, sai pelo caixa com autorização admin) (27/12/2026)
+- [x] ADR-659: reapresentação de conta de convênio glosada (tabela claim_resubmissions, migration 270, glosa mantida/parcial reapresenta com prazo e vincula o novo lote) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

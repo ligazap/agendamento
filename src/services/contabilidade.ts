@@ -411,13 +411,18 @@ async function pendenciasDe(db: Db, ctx: Ctx, comps: string[]) {
   }
   const { rows: part } = await db.query(
     `SELECT f.id, f.amount_expected::float AS v, (f.billed_at AT TIME ZONE $3)::date::text AS d, p.name,
-            EXISTS (SELECT 1 FROM card_receivables c WHERE c.financial_record_id = f.id AND c.status <> 'cancelado') AS cartao
+            (SELECT coalesce(sum(c.gross), 0) FROM card_receivables c WHERE c.financial_record_id = f.id AND c.status <> 'cancelado')::float AS cartao
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = a.patient_id
       WHERE f.status = 'particular_pago' AND f.amount_expected > 0 AND (f.billed_at AT TIME ZONE $3)::date BETWEEN $1 AND $2`, [ini, fim, ctx.timezone]);
   for (const f of part) {
     // no cartão com maquininha (ADR-082): a receber da adquirente, que liquida no crédito do extrato
-    fatos.push({ origem: 'particular', ref: f.id, data: f.d, historico: `Recebimento particular${f.cartao ? ' no cartão' : ''}: ${f.name}`,
-      partidas: [[f.cartao ? 'cartoes_receber' : 'caixa', f.v, 'D'], ['receita_particular', f.v, 'C']] });
+    // pagamento misto (ADR-655): a parte em dinheiro ou pix vai ao caixa e só a do cartão fica a receber
+    const cartao = r2(Math.min(f.cartao, f.v)), avista = r2(f.v - cartao);
+    const partidas: Fato['partidas'] = [];
+    if (avista > 0) partidas.push(['caixa', avista, 'D']);
+    if (cartao > 0) partidas.push(['cartoes_receber', cartao, 'D']);
+    partidas.push(['receita_particular', f.v, 'C']);
+    fatos.push({ origem: 'particular', ref: f.id, data: f.d, historico: `Recebimento particular${cartao > 0 ? (avista > 0 ? ' (parte no cartão)' : ' no cartão') : ''}: ${f.name}`, partidas });
   }
   const { rows: conv } = await db.query(
     `SELECT ip.id, ip.statement_number, ip.credit_date::text AS d, i.name, COALESCE(sum(pi.paid_amount), 0)::float AS v

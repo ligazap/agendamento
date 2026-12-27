@@ -3979,8 +3979,10 @@ const loadDenials = run(async () => {
       ${g.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('')}`],
     ['', (g) => `<div class="actions"><button class="sm" data-gl-ver="${g.id}">Detalhes</button>${g.situacao === 'aberta'
       ? `<button class="sm" data-gl-rec="${g.id}">Recorrer</button><button class="sm" data-gl-ace="${g.id}">Aceitar</button>` : ''}${
-      g.situacao === 'recorrida' ? `<button class="sm" data-gl-dec="${g.id}">Decisão</button>` : ''}</div>`],
+      g.situacao === 'recorrida' ? `<button class="sm" data-gl-dec="${g.id}">Decisão</button>` : ''}${
+      ['mantida', 'parcial'].includes(g.situacao) ? `<button class="sm" data-gl-reap="${g.id}">Reapresentar</button>` : ''}</div>`],
   ], r.glosas);
+  loadResubmissions();
   $('#glConv').innerHTML = table([['Convênio', (c) => esc(c.nome)], ['Glosas', (c) => c.quantidade], ['Glosado', (c) => brl(c.glosado)],
     ['Recuperado', (c) => brl(c.recuperado)], ['Perdido', (c) => brl(c.perdido)], ['Em disputa', (c) => brl(c.em_disputa)]], r.por_convenio);
 
@@ -3991,7 +3993,8 @@ const loadDenials = run(async () => {
       <p>${esc(g.atendimento.paciente)} · ${esc(g.atendimento.procedimento)} (${esc(g.atendimento.protocolo)})</p><p>${esc(g.motivo)}</p>
       <p class="muted small">Registrada por ${esc(g.registrada_por)} em ${esc(g.registrada_em)}</p>
       ${g.recurso ? `<h3>Recurso</h3><p style="white-space:pre-wrap">${esc(g.recurso.justificativa)}</p><p class="muted small">${esc(g.recurso.por)} · ${esc(g.recurso.em)}</p>` : ''}
-      ${g.decisao ? `<h3>Desfecho: ${esc(g.situacao)}</h3><p>${g.decisao.observacao ? esc(g.decisao.observacao) : ''}</p><p class="muted small">${esc(g.decisao.por)} · ${esc(g.decisao.em)}</p>` : ''}`;
+      ${g.decisao ? `<h3>Desfecho: ${esc(g.situacao)}</h3><p>${g.decisao.observacao ? esc(g.decisao.observacao) : ''}</p><p class="muted small">${esc(g.decisao.por)} · ${esc(g.decisao.em)}</p>` : ''}
+      ${g.reapresentacao ? `<h3>Reapresentação</h3><p>${badge(g.reapresentacao.situacao)} ${brl(g.reapresentacao.valor)}${g.reapresentacao.prazo ? ` · prazo ${diaBR(g.reapresentacao.prazo)}` : ''}${g.reapresentacao.numero_lote ? ` · lote ${esc(g.reapresentacao.numero_lote)}` : ''}</p>` : ''}`;
     $('#modalOk').hidden = true; $('#modal').onclose = null; $('#modal').showModal();
   });
   acao('data-gl-rec', async (id) => {
@@ -4018,6 +4021,39 @@ const loadDenials = run(async () => {
       valor_recuperado: f.resultado === 'parcial' ? Number(f.valor_recuperado.replace(',', '.')) : undefined });
     toast('Decisão registrada'); return true;
   });
+  acao('data-gl-reap', async (id) => {
+    const f = await ask('Reapresentar conta glosada', '<p class="muted small">Reapresenta o valor glosado (não recuperado) num novo lote TISS, dentro do prazo. O lote em si segue pelo fluxo de lotes; aqui você acompanha e, ao gerar o lote, informa o número.</p>', [
+      { name: 'valor', label: 'Valor a reapresentar (padrão: o glosado não recuperado)', type: 'number', step: '0.01' },
+      { name: 'prazo', label: 'Prazo (padrão: 60 dias)', type: 'date' },
+      { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!f) return false;
+    await api('POST', `/denials/${id}/resubmit`, { valor: f.valor ? Number(String(f.valor).replace(',', '.')) : undefined, prazo: f.prazo || undefined, observacao: f.observacao || undefined });
+    toast('Reapresentação aberta'); return true;
+  });
+});
+// Reapresentações de conta de convênio (ADR-659): painel das pendentes, com prazo e histórico
+const loadResubmissions = run(async () => {
+  const box = $('#glReap'); if (!box) return;
+  const r = await api('GET', '/resubmissions?situacao=pendentes');
+  box.innerHTML = `<h3 class="mn-h">Reapresentações pendentes</h3>${r.reapresentacoes.length ? table([
+    ['Atendimento', (x) => `${esc(x.paciente)}<div class="sub">${esc(x.atendimento)} · ${esc(x.procedimento)}</div>`],
+    ['Convênio', (x) => esc(x.convenio)], ['Valor', (x) => brl(x.valor)],
+    ['Prazo', (x) => `${diaBR(x.prazo)}<div class="sub${x.vencido ? '" style="color:var(--err)"' : '"'}>${x.vencido ? 'vencido' : `${x.dias_para_prazo} dia(s)`}</div>`],
+    ['', (x) => `<div class="actions"><button class="sm" data-gl-reapok="${x.id}">Reapresentada (vincular lote)</button><button class="sm" data-gl-reapcan="${x.id}">Cancelar</button></div>`],
+  ], r.reapresentacoes) : '<p class="muted">Nenhuma reapresentação pendente.</p>'}`;
+  box.querySelectorAll('[data-gl-reapok]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Concluir reapresentação', '<p class="muted small">Informe o número do lote TISS em que o valor foi reapresentado.</p>', [
+      { name: 'numero_lote', label: 'Número do lote', required: true }, { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/resubmissions/${b.dataset.glReapok}/complete`, { numero_lote: f.numero_lote.trim(), observacao: f.observacao || undefined });
+    toast('Reapresentação concluída'); loadDenials();
+  }));
+  box.querySelectorAll('[data-gl-reapcan]').forEach((b) => b.onclick = run(async () => {
+    const f = await ask('Cancelar reapresentação', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/resubmissions/${b.dataset.glReapcan}/cancel`, { motivo: f.motivo });
+    toast('Reapresentação cancelada'); loadDenials();
+  }));
 });
 // ------------------------------------------------------------------ painel do faturamento (ADR-067)
 const ETAPA_FAT = { sem_lote: 'Faturada, sem lote', em_lote: 'Em lote (sem protocolo)', protocolado: 'Protocolada (aguarda retorno)',
@@ -7870,14 +7906,37 @@ const loadCash = run(async () => {
 });
 const cxReceber = run(async (p) => {
   const f = await ask(`Receber ${brl(p.valor)} · ${p.paciente}`, `<p class="muted small">${esc(p.atendimento)} · ${esc(p.procedimento)}</p>`, [
-    { name: 'forma', label: 'Forma', options: Object.entries(CX_FORMA) }, { name: 'valor_entregue', label: 'Valor entregue em dinheiro (para calcular o troco)', type: 'number', step: '0.01' }]);
+    { name: 'forma', label: 'Forma', options: [...Object.entries(CX_FORMA), ['misto', 'Misto (várias formas)']] },
+    { name: 'valor_entregue', label: 'Valor entregue em dinheiro (para calcular o troco)', type: 'number', step: '0.01' }]);
   if (!f) return;
-  const b = { registro_id: p.id, forma: f.forma };
-  if (f.forma === 'dinheiro' && f.valor_entregue) b.valor_entregue = reaisCampo(f.valor_entregue);
-  if (f.forma === 'cartao') { const c = await pedirCartao(p.valor); if (c === null) return; if (c) b.cartao = c; }
+  let b;
+  if (f.forma === 'misto') { b = await cxMisto(p); if (!b) return; }
+  else {
+    b = { registro_id: p.id, forma: f.forma };
+    if (f.forma === 'dinheiro' && f.valor_entregue) b.valor_entregue = reaisCampo(f.valor_entregue);
+    if (f.forma === 'cartao') { const c = await pedirCartao(p.valor); if (c === null) return; if (c) b.cartao = c; }
+  }
   const r = await api('POST', `/cash/sessions/${cxTurno.id}/receive`, b);
-  toast(r.recebimento.troco ? `Recebido · troco ${brl(r.recebimento.troco)}` : r.recebimento.cartao ? `Recebido · ${cartaoTxt(r.recebimento.cartao)}` : 'Recebido'); loadCash();
+  toast(r.recebimento.misto ? 'Recebido (pagamento misto)' : r.recebimento.troco ? `Recebido · troco ${brl(r.recebimento.troco)}` : r.recebimento.cartao ? `Recebido · ${cartaoTxt(r.recebimento.cartao)}` : 'Recebido'); loadCash();
 });
+// Pagamento misto (ADR-655): o atendimento é quitado com mais de uma forma, somando o valor
+async function cxMisto(p) {
+  const f = await ask(`Pagamento misto · ${brl(p.valor)}`, `<p class="muted small">Quanto entra em cada forma. A soma precisa dar ${brl(p.valor)}.</p>`, [
+    { name: 'dinheiro', label: 'Dinheiro (R$)', type: 'number', step: '0.01' },
+    { name: 'pix', label: 'PIX (R$)', type: 'number', step: '0.01' },
+    { name: 'cartao', label: 'Cartão (R$)', type: 'number', step: '0.01' },
+    { name: 'valor_entregue', label: 'Dinheiro entregue, p/ troco (opcional)', type: 'number', step: '0.01' }]);
+  if (!f) return null;
+  const din = f.dinheiro ? reaisCampo(f.dinheiro) : 0, pix = f.pix ? reaisCampo(f.pix) : 0, car = f.cartao ? reaisCampo(f.cartao) : 0;
+  const linhas = [];
+  if (din > 0) { const l = { forma: 'dinheiro', valor: din }; if (f.valor_entregue) l.valor_entregue = reaisCampo(f.valor_entregue); linhas.push(l); }
+  if (pix > 0) linhas.push({ forma: 'pix', valor: pix });
+  if (car > 0) { const c = await pedirCartao(car); if (c === null) return null; const l = { forma: 'cartao', valor: car }; if (c) l.cartao = c; linhas.push(l); }
+  if (linhas.length < 2) { toast('No misto, informe pelo menos duas formas', true); return null; }
+  const soma = Math.round((din + pix + car) * 100) / 100;
+  if (soma !== p.valor) { toast(`As formas somam ${brl(soma)}, diferente de ${brl(p.valor)}`, true); return null; }
+  return { registro_id: p.id, pagamentos: linhas };
+}
 const cxDinheiro = run(async (tipo) => {
   const sg = tipo === 'withdrawal';
   const f = await ask(sg ? 'Sangria (retirada de dinheiro)' : 'Suprimento (entrada de troco)', '', [{ name: 'valor', label: 'Valor (R$)', type: 'number', step: '0.01', required: true },
@@ -7916,6 +7975,18 @@ $('#cxNovo').onclick = run(async () => {
   const f = await ask('Novo caixa', '', [{ name: 'nome', label: 'Nome (ex.: Guichê 1)', required: true }]);
   if (!f) return;
   await api('POST', '/cash/registers', f); toast('Caixa cadastrado'); loadCash();
+});
+// Reembolso ao paciente (ADR-658): devolução de saldo a receber, pelo caixa, com autorização do admin
+$('#cxReembolso').onclick = run(async () => {
+  if (!cxTurno) return toast('Abra um turno de caixa para reembolsar', true);
+  const f = await ask('Reembolso ao paciente', '<p class="muted small">Devolve saldo que o paciente tem a receber (sobra de adiantamento ou pagamento a maior). Sai do seu turno aberto e exige motivo.</p>', [
+    { name: 'prontuario', label: 'Prontuário do paciente', required: true },
+    { name: 'valor', label: 'Valor (R$)', type: 'number', step: '0.01', required: true },
+    { name: 'forma', label: 'Forma', options: [['dinheiro', 'Dinheiro'], ['pix', 'PIX']] },
+    { name: 'motivo', label: 'Motivo', required: true }]);
+  if (!f) return;
+  const r = await api('POST', `/cash/sessions/${cxTurno.id}/refund`, { prontuario: f.prontuario.trim(), valor: reaisCampo(f.valor), forma: f.forma, motivo: f.motivo });
+  toast(`Reembolsado ${brl(r.reembolso.valor)} · saldo ${brl(r.reembolso.saldo)}`); loadCash();
 });
 $('#cxRefresh').onclick = () => loadCash();
 $('#cxDia').onchange = () => loadCash();
@@ -8477,13 +8548,25 @@ const cbContato = run(async (prontuario) => {
     promessa_valor: f.resultado === 'promessa' && f.promessa_valor ? Number(String(f.promessa_valor).replace(',', '.')) : undefined, observacao: f.observacao || undefined });
   toast('Contato registrado'); if (!$('#tab-cobranca').hidden) loadCollections();
 });
+const CB_PARC = { paga: 'paga', atrasada: 'atrasada', em_aberto: 'em aberto' };
 const cbAbrir = run(async (prontuario) => {
   const d = await api('GET', `/collections/patients/${encodeURIComponent(prontuario)}`);
   const fat = ['faturamento', 'admin'].includes(state.me?.papel);
+  const soFat = state.me?.papel === 'faturamento' || state.me?.papel === 'admin';
+  const ac = d.acordo;
+  const acHtml = ac
+    ? `<h3 class="mn-h">Acordo de parcelamento</h3>
+       <p>${badge(ac.situacao === 'em_dia' ? 'em dia' : 'quebrado')} ${brl(ac.total)} em ${ac.parcelas}x · pago ${brl(ac.pago)} · saldo <b>${brl(ac.saldo)}</b>${ac.observacao ? `<div class="sub">${esc(ac.observacao)}</div>` : ''}</p>
+       ${table([['Parcela', (x) => `${x.n}`], ['Vencimento', (x) => diaBR(x.vencimento)], ['Valor', (x) => brl(x.valor)], ['Pago', (x) => brl(x.pago)],
+         ['Situação', (x) => badge(CB_PARC[x.situacao])],
+         ['', (x) => (soFat && x.situacao !== 'paga' ? `<button class="sm" data-cb-parc="${x.n}">Registrar pagamento</button>` : '')]], ac.parcelas_detalhe)}
+       ${soFat ? '<div class="actions"><button class="sm" data-cb-cancelar-acordo="1">Cancelar acordo</button></div>' : ''}`
+    : (soFat && d.situacao ? '<div class="actions"><button class="sm" data-cb-novo-acordo="1">Abrir acordo de parcelamento</button></div>' : '');
   const html = `<p>${d.situacao ? `Em aberto: <b>${brl(d.situacao.total)}</b> desde ${diaBR(d.situacao.desde)} (${d.situacao.dias} dia(s))` : 'Sem dívida em aberto.'}</p>
     ${d.contas.length ? table([['Atendimento', (c) => `${esc(c.atendimento)}<div class="sub">${diaBR(c.data)} · ${esc(c.procedimento)}</div>`],
       ['Valor', (c) => `${brl(c.valor)}${c.desconto ? `<div class="sub">desconto ${brl(c.desconto)}: ${esc(c.motivo_desconto)}</div>` : ''}`],
       ['', (c) => (fat ? `<button class="sm" data-cb-desc="${c.id}">Desconto</button>` : '')]], d.contas) : ''}
+    ${acHtml}
     <h3 class="mn-h">Contatos</h3>${d.contatos.length ? table([['Quando', (c) => `${new Date(c.em).toLocaleString('pt-BR')}<div class="sub">${esc(c.por)}</div>`],
       ['Contato', (c) => `${CB_RES[c.resultado]}<div class="sub">${CB_CANAL[c.canal]}${c.promessa_data ? ` · para ${diaBR(c.promessa_data)}${c.promessa_valor ? ` (${brl(c.promessa_valor)})` : ''}` : ''}</div>`],
       ['Saldo', (c) => brl(c.saldo)], ['Observação', (c) => esc(c.observacao ?? '')]], d.contatos) : '<p class="muted">Nenhum contato.</p>'}`;
@@ -8496,6 +8579,38 @@ const cbAbrir = run(async (prontuario) => {
     const r = await api('POST', `/financial/${b.dataset.cbDesc}/discount`, { valor: Number(String(f.valor).replace(',', '.')), motivo: f.motivo });
     toast(`Desconto aplicado: agora ${brl(r.valor)} (${String(r.percentual).replace('.', ',')}% de desconto)`); loadCollections();
   }));
+  const naco = $('#modalBody').querySelector('[data-cb-novo-acordo]');
+  if (naco) naco.onclick = run(async () => {
+    $('#modal').close(); await p;
+    const f = await ask('Abrir acordo de parcelamento', `<p class="muted small">Negocia a dívida em aberto em parcelas com vencimento. Enquanto o acordo está em dia, o paciente fica fora da régua. O pagamento das parcelas continua pelo caixa; aqui você registra a baixa.</p>`, [
+      { name: 'parcelas', label: 'Parcelas', type: 'number', value: '3', required: true },
+      { name: 'primeiro_vencimento', label: 'Primeiro vencimento', type: 'date', required: true },
+      { name: 'intervalo_dias', label: 'Intervalo entre parcelas (dias)', type: 'number', value: '30', required: true },
+      { name: 'valor', label: 'Valor total (padrão: todo o saldo)', type: 'number', step: '0.01' },
+      { name: 'observacao', label: 'Observação (opcional)' }]);
+    if (!f) return;
+    await api('POST', `/collections/patients/${encodeURIComponent(prontuario)}/agreement`, { parcelas: Number(f.parcelas), primeiro_vencimento: f.primeiro_vencimento,
+      intervalo_dias: Number(f.intervalo_dias), valor: f.valor ? reaisCampo(f.valor) : undefined, observacao: f.observacao || undefined });
+    toast('Acordo aberto'); loadCollections(); cbAbrir(prontuario);
+  });
+  $('#modalBody').querySelectorAll('[data-cb-parc]').forEach((b) => b.onclick = run(async () => {
+    $('#modal').close(); await p;
+    const f = await ask(`Baixa da parcela ${b.dataset.cbParc}`, '', [
+      { name: 'valor', label: 'Valor pago (padrão: o que falta na parcela)', type: 'number', step: '0.01' },
+      { name: 'forma', label: 'Forma (opcional)', options: [['', '—'], ['dinheiro', 'Dinheiro'], ['pix', 'PIX'], ['cartao', 'Cartão'], ['boleto', 'Boleto']] }]);
+    if (!f) return;
+    await api('POST', `/collections/patients/${encodeURIComponent(prontuario)}/agreement/installments/${b.dataset.cbParc}/pay`,
+      { valor: f.valor ? reaisCampo(f.valor) : undefined, forma: f.forma || undefined });
+    toast('Parcela registrada'); loadCollections(); cbAbrir(prontuario);
+  }));
+  const cac = $('#modalBody').querySelector('[data-cb-cancelar-acordo]');
+  if (cac) cac.onclick = run(async () => {
+    $('#modal').close(); await p;
+    const f = await ask('Cancelar acordo', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/collections/patients/${encodeURIComponent(prontuario)}/agreement/cancel`, { motivo: f.motivo });
+    toast('Acordo cancelado'); loadCollections(); cbAbrir(prontuario);
+  });
   await p;
 });
 $('#cbRefresh').onclick = () => loadCollections();
@@ -8513,6 +8628,21 @@ $('#cbRegua').onclick = run(async () => {
   const ok = await ask('Confirmar envio', `<p>Enviar lembrete a <b>${s.alvo}</b> paciente(s), somando ${brl(s.valor)} em aberto?</p>${table([['Paciente', (x) => esc(x.paciente)], ['Em aberto', (x) => brl(x.total)], ['Dias', (x) => x.dias]], s.pacientes.slice(0, 20))}`, []);
   if (!ok) return;
   const r = await api('POST', '/collections/reminders', b); toast(`${r.enviados} lembrete(s) enviado(s) ao LigaZap`); loadCollections();
+});
+const PIX_TIPO = { cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', telefone: 'Telefone', aleatoria: 'Aleatória' };
+$('#cbPix').onclick = run(async () => {
+  const c = await api('GET', '/pix-billing/settings');
+  const atual = c.configurado
+    ? `<p class="small">Ativo: <b>${esc(c.regra.chave)}</b> (${esc(PIX_TIPO[c.regra.tipo] ?? c.regra.tipo)}) · ${esc(c.regra.beneficiario)} · ${esc(c.regra.cidade)}</p>`
+    : '<p class="muted small">Nenhum PIX de cobrança configurado.</p>';
+  const f = await ask('PIX de cobrança', `<p class="muted small">A chave PIX do hospital gera o copia-e-cola (BR Code) com o valor da dívida, que vai no lembrete do WhatsApp. Gratuito, sem gateway.</p>${atual}`, [
+    { name: 'tipo', label: 'Tipo de chave', options: Object.entries(PIX_TIPO), value: c.regra?.tipo },
+    { name: 'chave', label: 'Chave PIX', required: true, value: c.regra?.chave },
+    { name: 'beneficiario', label: 'Nome do beneficiário (até 25)', required: true, value: c.regra?.beneficiario },
+    { name: 'cidade', label: 'Cidade (até 15)', required: true, value: c.regra?.cidade }]);
+  if (!f) return;
+  await api('POST', '/pix-billing/settings', { tipo: f.tipo, chave: f.chave.trim(), beneficiario: f.beneficiario.trim(), cidade: f.cidade.trim() });
+  toast('PIX de cobrança salvo');
 });
 
 // ------------------------------------------------------------------ NFS-e (ADR-087)

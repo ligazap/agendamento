@@ -18,6 +18,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { antesDoEstorno } from './nfse.js';
 import { audit } from './audit.js';
 import { cancelarDaVenda, cartaoVendaSchema, registrarVenda } from './cartoes.js';
+import { saldoDe } from './adiantamento.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -28,11 +29,20 @@ const FORMAS = ['dinheiro', 'pix', 'cartao'] as const;
 
 export const caixaSchema = z.object({ nome: z.string().trim().min(2).max(60) });
 export const abrirSchema = z.object({ caixa_id: z.string().uuid(), troco: reais });
-export const receberSchema = z.object({ registro_id: z.string().uuid(), forma: z.enum(FORMAS), valor_entregue: positivo.optional(),
-                                      cartao: cartaoVendaSchema.optional() });   // maquininha e modalidade (ADR-082)
+// uma linha do pagamento misto (ADR-655): uma por forma, somando o valor do atendimento
+const linhaPagamentoSchema = z.object({ forma: z.enum(FORMAS), valor: positivo, valor_entregue: positivo.optional(),
+                                        cartao: cartaoVendaSchema.optional() }).strict();
+export const receberSchema = z.object({ registro_id: z.string().uuid(), forma: z.enum(FORMAS).optional(), valor_entregue: positivo.optional(),
+                                      cartao: cartaoVendaSchema.optional(),   // maquininha e modalidade (ADR-082)
+                                      pagamentos: z.array(linhaPagamentoSchema).min(2).max(3).optional() })   // pagamento misto (ADR-655)
+  .strict().refine((b) => (!!b.forma) !== (!!b.pagamentos), 'informe a forma única OU as formas do pagamento misto')
+  .refine((b) => !b.pagamentos || new Set(b.pagamentos.map((p) => p.forma)).size === b.pagamentos.length, 'cada forma só aparece uma vez no pagamento misto');
 export const sangriaSchema = z.object({ valor: positivo, destino: z.string().trim().min(5).max(200) });
 export const suprimentoSchema = z.object({ valor: positivo, origem: z.string().trim().min(5).max(200) });
 export const estornoSchema = z.object({ motivo: z.string().trim().min(10).max(500) });
+// Reembolso ao paciente (ADR-658): devolução de saldo a receber (sobra de adiantamento ou pagamento a maior), com autorização admin
+export const devolverSchema = z.object({ prontuario: z.string().trim().min(1).max(40), valor: positivo,
+                                         forma: z.enum(['dinheiro', 'pix']), motivo: z.string().trim().min(10).max(500) }).strict();
 export const fecharSchema = z.object({ dinheiro: reais, pix: reais, cartao: reais, justificativa: z.string().trim().min(10).max(1000).optional() });
 export const conferirSchema = z.object({ observacao: z.string().trim().max(1000).optional() });
 export const diaSchema = z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
@@ -76,9 +86,9 @@ async function saldos(db: Db, sessionId: string) {
     `SELECT method, kind, coalesce(sum(amount), 0)::float AS total, count(*)::int AS n FROM cash_movements WHERE session_id = $1 GROUP BY 1, 2`, [sessionId]);
   const v = (m: string, k: string) => rows.find((r: any) => r.method === m && r.kind === k)?.total ?? 0;
   return {
-    // o adiantamento (ADR-635) é dinheiro que entra no turno, como o recebimento; o estorno (de um ou de outro) sai
-    recebido: { dinheiro: r2(v('dinheiro', 'recebimento') + v('dinheiro', 'adiantamento') - v('dinheiro', 'estorno')),
-                pix: r2(v('pix', 'recebimento') + v('pix', 'adiantamento') - v('pix', 'estorno')),
+    // o adiantamento (ADR-635) é dinheiro que entra no turno, como o recebimento; o estorno e a devolução (ADR-658) saem
+    recebido: { dinheiro: r2(v('dinheiro', 'recebimento') + v('dinheiro', 'adiantamento') - v('dinheiro', 'estorno') - v('dinheiro', 'devolucao')),
+                pix: r2(v('pix', 'recebimento') + v('pix', 'adiantamento') - v('pix', 'estorno') - v('pix', 'devolucao')),
                 cartao: r2(v('cartao', 'recebimento') + v('cartao', 'adiantamento') - v('cartao', 'estorno')) },
     sangrias: v('dinheiro', 'sangria'), suprimentos: v('dinheiro', 'suprimento'),
     recebimentos: rows.filter((r: any) => r.kind === 'recebimento').reduce((s: number, r: any) => s + r.n, 0),
@@ -172,9 +182,43 @@ async function pagarRegistro(db: Db, ctx: Ctx, registroId: string, forma: string
   return { id: registroId, status: 'particular_pago', atendimento: f.protocol, valor, caixa: mov ? sessao.code : null, troco: mov?.troco ?? null, cartao: venda };
 }
 
+/** Pagamento misto (ADR-655): o atendimento é quitado com mais de uma forma numa só transação (ex.: parte no PIX, parte em dinheiro, parte no cartão). */
+async function pagarRegistroMisto(db: Db, ctx: Ctx, registroId: string, linhas: z.infer<typeof linhaPagamentoSchema>[], sessao: any) {
+  const { rows: [f] } = await db.query(
+    `SELECT f.*, a.protocol FROM financial_records f JOIN appointments a ON a.id = f.appointment_id WHERE f.id = $1 FOR UPDATE OF f`, [registroId]);
+  if (!f) throw new AppError(404, 'NAO_ENCONTRADO', 'Registro financeiro não encontrado');
+  if (f.status !== 'particular_pendente') throw new AppError(409, 'TRANSICAO_INVALIDA', `Status atual: ${f.status}`);
+  const valor = Number(f.amount_expected);
+  if (!(valor > 0)) throw new AppError(422, 'VALOR_ZERADO', 'Atendimento sem valor a receber: confira o preço particular do procedimento');
+  const soma = r2(linhas.reduce((s, l) => s + l.valor, 0));
+  if (soma !== valor) throw new AppError(422, 'SOMA_DIVERGENTE', `As formas somam ${soma.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}, diferente do devido (${valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`);
+  for (const l of linhas) if (l.forma !== 'cartao' && l.cartao) throw new AppError(422, 'CARTAO_SEM_FORMA_CARTAO', 'Dados da maquininha só valem para a parte paga no cartão');
+  for (const l of linhas) if (l.valor_entregue != null && l.forma !== 'dinheiro') throw new AppError(422, 'TROCO_SO_DINHEIRO', 'Valor entregue só na parte em dinheiro');
+  const partes: any[] = [];
+  for (const l of linhas) {
+    let troco: number | null = null;
+    if (l.forma === 'dinheiro' && l.valor_entregue != null) {
+      if (l.valor_entregue < l.valor) throw new AppError(422, 'VALOR_INSUFICIENTE', `Dinheiro entregue menor que a parte em dinheiro (${l.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`);
+      troco = r2(l.valor_entregue - l.valor);
+    }
+    const { rows: [m] } = await db.query(
+      `INSERT INTO cash_movements (tenant_id, session_id, kind, method, amount, tendered, change_given, financial_record_id, created_by)
+       VALUES ($1,$2,'recebimento',$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [ctx.tenantId, sessao.id, l.forma, l.valor, l.forma === 'dinheiro' ? l.valor_entregue ?? null : null, troco, registroId, ator(ctx)]);
+    const venda = l.forma === 'cartao' ? await registrarVenda(db, ctx, registroId, l.valor, m.id, l.cartao) : null;
+    partes.push({ forma: l.forma, valor: l.valor, troco, ...(venda ? { cartao: { maquininha: venda.maquininha, modalidade: venda.modalidade, parcelas: venda.parcelas } } : {}) });
+  }
+  await db.query(`UPDATE financial_records SET status = 'particular_pago', billed_at = now() WHERE id = $1`, [registroId]);
+  await audit(db, ctx, { entity: 'financial_record', entityId: registroId, action: 'pagamento', oldStatus: f.status, newStatus: 'particular_pago',
+                         diff: { misto: true, valor, caixa: sessao.code, pagamentos: partes } });
+  return { id: registroId, status: 'particular_pago', atendimento: f.protocol, valor, caixa: sessao.code, misto: true, pagamentos: partes };
+}
+
 export async function receber(db: Db, ctx: Ctx, id: string, b: z.infer<typeof receberSchema>) {
   const s = await turnoDoOperador(db, ctx, id);
-  const r = await pagarRegistro(db, ctx, b.registro_id, b.forma, s, b.valor_entregue, undefined, b.cartao);
+  const r = b.pagamentos
+    ? await pagarRegistroMisto(db, ctx, b.registro_id, b.pagamentos, s)
+    : await pagarRegistro(db, ctx, b.registro_id, b.forma!, s, b.valor_entregue, undefined, b.cartao);
   return { recebimento: r, turno: await obterTurno(db, ctx, id) };
 }
 
@@ -226,21 +270,49 @@ export async function estornar(db: Db, ctx: Ctx, movId: string, b: z.infer<typeo
   if (m.kind === 'adiantamento') return estornarAdiantamento(db, ctx, m, b);
   if (m.kind !== 'recebimento') throw new AppError(422, 'SO_RECEBIMENTO', 'Só recebimento e adiantamento são estornados; sangria e suprimento se corrigem com o lançamento contrário');
   const s = await turnoDoOperador(db, ctx, m.session_id);
-  const { rows: [ja] } = await db.query(`SELECT 1 FROM cash_movements WHERE reverses_id = $1`, [movId]);
-  if (ja) throw new AppError(409, 'JA_ESTORNADO', 'Recebimento já estornado');
+  // serializa com o pagamento travando o registro financeiro (em cash_movements o app só tem SELECT e INSERT: FOR UPDATE é negado)
+  await db.query(`SELECT 1 FROM financial_records WHERE id = $1 FOR UPDATE`, [m.financial_record_id]);
+  // estorna o atendimento inteiro: todas as linhas vivas de recebimento do registro (pagamento misto tem mais de uma, ADR-655)
+  const { rows: linhas } = await db.query(
+    `SELECT cm.* FROM cash_movements cm WHERE cm.financial_record_id = $1 AND cm.kind = 'recebimento'
+        AND NOT EXISTS (SELECT 1 FROM cash_movements e WHERE e.reverses_id = cm.id)`, [m.financial_record_id]);
+  // o próprio movimento precisa estar vivo: um recebimento já estornado não pode reverter o pagamento refeito depois
+  if (!linhas.some((l: any) => l.id === movId)) throw new AppError(409, 'JA_ESTORNADO', 'Recebimento já estornado');
   const { rows: [conc] } = await db.query(`SELECT 1 FROM bank_statement_lines WHERE financial_record_id = $1`, [m.financial_record_id]);
   if (conc) throw new AppError(409, 'CONCILIADO_NO_BANCO', 'O recebimento já foi conciliado no extrato: desfaça a conciliação antes');
-  if (m.method === 'dinheiro' && Number(m.amount) > (await esperado(db, s)).dinheiro_na_gaveta)
+  const dinheiro = r2(linhas.filter((l: any) => l.method === 'dinheiro').reduce((acc: number, l: any) => acc + Number(l.amount), 0));
+  if (dinheiro > (await esperado(db, s)).dinheiro_na_gaveta)
     throw new AppError(422, 'SEM_DINHEIRO_NA_GAVETA', 'Não há dinheiro na gaveta para devolver');
   await antesDoEstorno(db, ctx, m.financial_record_id);     // NFS-e (ADR-087): emitida bloqueia; DPS pendente é descartada
-  if (m.method === 'cartao') await cancelarDaVenda(db, m.financial_record_id, b.motivo);
-  await db.query(
+  if (linhas.some((l: any) => l.method === 'cartao')) await cancelarDaVenda(db, m.financial_record_id, b.motivo);
+  for (const l of linhas) await db.query(
     `INSERT INTO cash_movements (tenant_id, session_id, kind, method, amount, financial_record_id, reverses_id, description, created_by)
-     VALUES ($1,$2,'estorno',$3,$4,$5,$6,$7,$8)`, [ctx.tenantId, s.id, m.method, m.amount, m.financial_record_id, movId, b.motivo, ator(ctx)]);
+     VALUES ($1,$2,'estorno',$3,$4,$5,$6,$7,$8)`, [ctx.tenantId, s.id, l.method, l.amount, m.financial_record_id, l.id, b.motivo, ator(ctx)]);
   await db.query(`UPDATE financial_records SET status = 'particular_pendente', billed_at = NULL WHERE id = $1 AND status = 'particular_pago'`, [m.financial_record_id]);
   await audit(db, ctx, { entity: 'financial_record', entityId: m.financial_record_id, action: 'estorno', oldStatus: 'particular_pago', newStatus: 'particular_pendente',
-                         reason: b.motivo, diff: { caixa: s.code, valor: Number(m.amount), forma: m.method } });
+                         reason: b.motivo, diff: { caixa: s.code, valor: r2(linhas.reduce((acc: number, l: any) => acc + Number(l.amount), 0)), formas: linhas.map((l: any) => l.method) } });
   return obterTurno(db, ctx, s.id);
+}
+
+/** Reembolso ao paciente (ADR-658): devolve pelo caixa um valor que o paciente tem a receber, abatendo o crédito dele. */
+export async function devolver(db: Db, ctx: Ctx, sessionId: string, b: z.infer<typeof devolverSchema>) {
+  const s = await turnoDoOperador(db, ctx, sessionId);
+  const { rows: [p] } = await db.query(`SELECT id, name, medical_record FROM patients WHERE medical_record = $1`, [b.prontuario]);
+  if (!p) throw notFound('Paciente');
+  const saldo = await saldoDe(db, p.id, true);
+  if (!(saldo > 0)) throw new AppError(422, 'SEM_SALDO', 'O paciente não tem saldo a receber (adiantamento ou pagamento a maior)');
+  if (b.valor > saldo + 0.004) throw new AppError(422, 'ACIMA_DO_SALDO', `O paciente tem ${saldo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} a receber`);
+  if (b.forma === 'dinheiro' && b.valor > (await esperado(db, s)).dinheiro_na_gaveta)
+    throw new AppError(422, 'SEM_DINHEIRO_NA_GAVETA', 'Não há dinheiro na gaveta para a devolução');
+  const { rows: [m] } = await db.query(
+    `INSERT INTO cash_movements (tenant_id, session_id, kind, method, amount, patient_id, description, created_by)
+     VALUES ($1,$2,'devolucao',$3,$4,$5,$6,$7) RETURNING id`, [ctx.tenantId, s.id, b.forma, b.valor, p.id, b.motivo, ator(ctx)]);
+  await db.query(
+    `INSERT INTO patient_credits (tenant_id, patient_id, kind, delta, method, cash_movement_id, note, created_by)
+     VALUES ($1,$2,'devolucao',$3,$4,$5,$6,$7)`, [ctx.tenantId, p.id, -b.valor, b.forma, m.id, b.motivo, ator(ctx)]);
+  await audit(db, ctx, { entity: 'patient', entityId: p.id, action: 'reembolso', reason: b.motivo,
+                         diff: { caixa: s.code, valor: b.valor, forma: b.forma, paciente: p.medical_record, saldo_antes: r2(saldo), saldo_depois: r2(saldo - b.valor) } });
+  return { reembolso: { paciente: p.name, prontuario: p.medical_record, valor: b.valor, forma: b.forma, caixa: s.code, saldo: r2(saldo - b.valor) }, turno: await obterTurno(db, ctx, s.id) };
 }
 
 export async function fechar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof fecharSchema>) {
