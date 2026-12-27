@@ -629,6 +629,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **PEP otimizado (ADR-632):** resumo clínico no topo (alergias, problemas ativos, em tratamento, última evolução), atalhos para emitir documentos e modelos de evolução SOAP.
 - **Comprovante de agendamento melhorado (ADR-633):** QR da verificação, "Local e como chegar" e "Preparo e orientações" na folha impressa.
 - **Encaixe não assume o horário vigente (ADR-634):** o encaixe entra como uma vaga a mais na grade, sem ocupar nem virar "continuação" do agendamento que já estava no horário.
+- **Adiantamento / crédito do paciente (ADR-635):** o paciente paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.
+- **Orçamento avulso / rápido (ADR-636):** orçamento para quem ainda não é paciente (nome, CPF e telefone digitados); editável enquanto aberto, com impressão e atalho para agendar.
+- **Repasse por eixo (ADR-637):** visão analítica do repasse médico (honorários) de uma competência por forma de recebimento (crédito/cartão), por profissional e por convênio; só relatório, não paga por indicação.
+- **Painel por área (ADR-638):** hub com os números-chave de agendamentos, assistência, exames e repasse médico num só lugar, com atalho para o detalhe de cada área.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.

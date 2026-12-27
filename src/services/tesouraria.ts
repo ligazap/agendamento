@@ -76,8 +76,10 @@ async function saldos(db: Db, sessionId: string) {
     `SELECT method, kind, coalesce(sum(amount), 0)::float AS total, count(*)::int AS n FROM cash_movements WHERE session_id = $1 GROUP BY 1, 2`, [sessionId]);
   const v = (m: string, k: string) => rows.find((r: any) => r.method === m && r.kind === k)?.total ?? 0;
   return {
-    recebido: { dinheiro: r2(v('dinheiro', 'recebimento') - v('dinheiro', 'estorno')), pix: r2(v('pix', 'recebimento') - v('pix', 'estorno')),
-                cartao: r2(v('cartao', 'recebimento') - v('cartao', 'estorno')) },
+    // o adiantamento (ADR-635) é dinheiro que entra no turno, como o recebimento; o estorno (de um ou de outro) sai
+    recebido: { dinheiro: r2(v('dinheiro', 'recebimento') + v('dinheiro', 'adiantamento') - v('dinheiro', 'estorno')),
+                pix: r2(v('pix', 'recebimento') + v('pix', 'adiantamento') - v('pix', 'estorno')),
+                cartao: r2(v('cartao', 'recebimento') + v('cartao', 'adiantamento') - v('cartao', 'estorno')) },
     sangrias: v('dinheiro', 'sangria'), suprimentos: v('dinheiro', 'suprimento'),
     recebimentos: rows.filter((r: any) => r.kind === 'recebimento').reduce((s: number, r: any) => s + r.n, 0),
     estornos: rows.filter((r: any) => r.kind === 'estorno').reduce((s: number, r: any) => s + r.n, 0),
@@ -95,7 +97,7 @@ export async function obterTurno(db: Db, ctx: Ctx, id: string) {
   const { rows: mv } = await db.query(
     `SELECT m.*, a.protocol, p.name AS paciente, (SELECT 1 FROM cash_movements e WHERE e.reverses_id = m.id) AS estornado
        FROM cash_movements m LEFT JOIN financial_records f ON f.id = m.financial_record_id LEFT JOIN appointments a ON a.id = f.appointment_id
-       LEFT JOIN patients p ON p.id = f.patient_id WHERE m.session_id = $1 ORDER BY m.created_at, m.id`, [id]);
+       LEFT JOIN patients p ON p.id = coalesce(f.patient_id, m.patient_id) WHERE m.session_id = $1 ORDER BY m.created_at, m.id`, [id]);
   const aberto = s.status === 'aberto';
   // fechamento cego: com o turno aberto, o operador não vê o esperado (só quem confere, e só depois de fechado)
   const e = aberto ? null : { dinheiro: Number(s.expected_cash), pix: Number(s.expected_pix), cartao: Number(s.expected_card) };
@@ -197,10 +199,32 @@ async function lancarDinheiro(db: Db, ctx: Ctx, id: string, kind: 'sangria' | 's
 export const sangria = (db: Db, ctx: Ctx, id: string, b: z.infer<typeof sangriaSchema>) => lancarDinheiro(db, ctx, id, 'sangria', b.valor, b.destino);
 export const suprimento = (db: Db, ctx: Ctx, id: string, b: z.infer<typeof suprimentoSchema>) => lancarDinheiro(db, ctx, id, 'suprimento', b.valor, b.origem);
 
+/** Estorno de um adiantamento (ADR-635) lançado por engano: só no turno aberto e enquanto o saldo ainda cobre o valor. */
+async function estornarAdiantamento(db: Db, ctx: Ctx, m: any, b: z.infer<typeof estornoSchema>) {
+  const s = await turnoDoOperador(db, ctx, m.session_id);
+  const { rows: [ja] } = await db.query(`SELECT 1 FROM cash_movements WHERE reverses_id = $1`, [m.id]);
+  if (ja) throw new AppError(409, 'JA_ESTORNADO', 'Adiantamento já estornado');
+  const { rows: sr } = await db.query(`SELECT delta FROM patient_credits WHERE patient_id = $1 FOR UPDATE`, [m.patient_id]);
+  const saldo = r2(sr.reduce((acc: number, r: any) => acc + Number(r.delta), 0));
+  if (saldo < Number(m.amount)) throw new AppError(409, 'ADIANTAMENTO_USADO', 'O adiantamento já foi usado numa conta: não dá para estornar');
+  if (m.method === 'dinheiro' && Number(m.amount) > (await esperado(db, s)).dinheiro_na_gaveta)
+    throw new AppError(422, 'SEM_DINHEIRO_NA_GAVETA', 'Não há dinheiro na gaveta para devolver');
+  const { rows: [e] } = await db.query(
+    `INSERT INTO cash_movements (tenant_id, session_id, kind, method, amount, patient_id, reverses_id, description, created_by)
+     VALUES ($1,$2,'estorno',$3,$4,$5,$6,$7,$8) RETURNING id`, [ctx.tenantId, s.id, m.method, m.amount, m.patient_id, m.id, b.motivo, ator(ctx)]);
+  const { rows: [orig] } = await db.query(`SELECT id FROM patient_credits WHERE cash_movement_id = $1 AND kind = 'adiantamento'`, [m.id]);
+  const { rows: [c] } = await db.query(
+    `INSERT INTO patient_credits (tenant_id, patient_id, kind, delta, cash_movement_id, reverses_id, note, created_by)
+     VALUES ($1,$2,'estorno',$3,$4,$5,$6,$7) RETURNING id`, [ctx.tenantId, m.patient_id, -Number(m.amount), e.id, orig?.id ?? null, b.motivo, ator(ctx)]);
+  await audit(db, ctx, { entity: 'patient_credit', entityId: c.id, action: 'estorno', reason: b.motivo, diff: { caixa: s.code, valor: Number(m.amount), forma: m.method } });
+  return obterTurno(db, ctx, s.id);
+}
+
 export async function estornar(db: Db, ctx: Ctx, movId: string, b: z.infer<typeof estornoSchema>) {
   const { rows: [m] } = await db.query(`SELECT * FROM cash_movements WHERE id = $1`, [movId]);
   if (!m) throw notFound('Movimento');
-  if (m.kind !== 'recebimento') throw new AppError(422, 'SO_RECEBIMENTO', 'Só recebimento é estornado; sangria e suprimento se corrigem com o lançamento contrário');
+  if (m.kind === 'adiantamento') return estornarAdiantamento(db, ctx, m, b);
+  if (m.kind !== 'recebimento') throw new AppError(422, 'SO_RECEBIMENTO', 'Só recebimento e adiantamento são estornados; sangria e suprimento se corrigem com o lançamento contrário');
   const s = await turnoDoOperador(db, ctx, m.session_id);
   const { rows: [ja] } = await db.query(`SELECT 1 FROM cash_movements WHERE reverses_id = $1`, [movId]);
   if (ja) throw new AppError(409, 'JA_ESTORNADO', 'Recebimento já estornado');

@@ -72,6 +72,8 @@
         <button data-tab="novo">Novo agendamento</button>
         <button data-tab="estoque">Estoque</button>
         <button data-tab="financeiro">Financeiro</button>
+        <button data-tab="adiantamento">Adiantamento</button>
+        <button data-tab="orcavulso">Orçamento avulso</button>
         <button data-tab="tesouraria" data-apac-sol>Caixa</button>
         <button data-tab="apac">SUS APAC</button>
         <button data-tab="aih">SUS AIH</button>
@@ -84,6 +86,8 @@
         <button data-tab="convenios" data-apac-fat>Convênios</button>
         <button data-tab="contas" data-apac-fat>Contas a pagar</button>
         <button data-tab="honorarios" data-apac-fat>Honorários médicos</button>
+        <button data-tab="repasseeixos" data-apac-fat>Repasse por eixo</button>
+        <button data-tab="hubdash" data-apac-fat>Painel por área</button>
         <button data-tab="comissoes" data-apac-sol>Comissões</button>
         <button data-tab="orcamentos" data-apac-sol>Orçamentos</button>
         <button data-tab="atestados" data-apac-sol>Atestados</button>
@@ -1659,6 +1663,21 @@
         <div id="coAtrib"></div>
         <h3 class="mn-h">Comissionados</h3>
         <div id="coLista"></div>
+      </section>
+
+      <section id="tab-hubdash" class="tab" hidden>
+        <div class="toolbar">
+          <button id="paRefresh" class="primary">Atualizar</button>
+        </div>
+        <div id="paCorpo"></div>
+      </section>
+
+      <section id="tab-repasseeixos" class="tab" hidden>
+        <div class="toolbar">
+          <label class="inline">Competência <input type="month" id="reComp"></label>
+          <button id="reRefresh" class="primary">Carregar</button>
+        </div>
+        <div id="reCorpo"></div>
       </section>
 
       <section id="tab-honorarios" class="tab" hidden>
@@ -5259,6 +5278,24 @@
           <div id="qcLimitesInfo" class="small"></div>
         </div>
       </section>
+      <section id="tab-adiantamento" class="tab" hidden>
+        <div class="toolbar">
+          <button id="adcAdiantar" class="primary">Novo adiantamento</button>
+          <button id="adcRefresh">Atualizar</button>
+        </div>
+        <div id="adcCorpo"></div>
+      </section>
+
+      <section id="tab-orcavulso" class="tab" hidden>
+        <div class="toolbar">
+          <button id="oaNovo" class="primary">Novo orçamento</button>
+          <input id="oaBusca" type="search" placeholder="Nome, CPF ou código" aria-label="Buscar orçamento avulso">
+          <select id="oaSit" aria-label="Situação"><option value="">Todos</option><option value="aberto">Abertos</option><option value="fechado">Fechados</option></select>
+          <button id="oaRefresh">Buscar</button>
+        </div>
+        <div id="oaCorpo"></div>
+      </section>
+
       <section id="tab-retornos" class="tab" hidden>
         <div class="toolbar">
           <select id="rpSituacao"><option value="abertos">Pendentes e atrasados</option><option value="atrasado">Atrasados</option><option value="pendente">Pendentes</option><option value="agendado">Agendados</option><option value="realizado">Realizados</option><option value="cancelado">Cancelados</option><option value="">Todos</option></select>

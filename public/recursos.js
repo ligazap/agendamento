@@ -217,6 +217,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zv', data: 'dezembro de 2026', titulo: 'Caixa e repasse: adiantamento, orçamento avulso e painéis', itens: [
+    'Adiantamento do paciente: ele paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.',
+    'Orçamento avulso: orçamento rápido para quem ainda não é paciente; editável enquanto aberto, com impressão e atalho para agendar.',
+    'Repasse por eixo: o repasse médico da competência por forma de recebimento (crédito/cartão), por profissional e por convênio.',
+    'Painel por área: os números-chave de agendamentos, assistência, exames e repasse num só lugar.',
+  ] },
   { versao: '2026-12-zu', data: 'dezembro de 2026', titulo: 'Encaixe é uma vaga a mais', itens: [
     'O encaixe entra na grade como um horário extra e não assume mais nem cobre o agendamento que já estava no horário.',
   ] },

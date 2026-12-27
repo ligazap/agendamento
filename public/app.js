@@ -348,7 +348,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
-  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, fila: loadWait, auditoria: loadAudit,
+  ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, adiantamento: adcCarregar, orcavulso: oaCarregar, repasseeixos: reCarregar, hubdash: paCarregar, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 }
 
@@ -7778,6 +7778,158 @@ $('#cxNovo').onclick = run(async () => {
 });
 $('#cxRefresh').onclick = () => loadCash();
 $('#cxDia').onchange = () => loadCash();
+
+// ------------------------------------------------------------------ adiantamento / crédito do paciente (ADR-635)
+const AD_TIPO = { adiantamento: 'Adiantamento', uso: 'Uso em conta', devolucao: 'Devolução', estorno: 'Estorno' };
+async function adcCarregar() {
+  const corpo = $('#adcCorpo'); if (!corpo) return;
+  const p = state.patient;
+  if (!p) { corpo.innerHTML = '<p class="muted">Busque e selecione um paciente (no topo da tela) para ver o saldo e lançar adiantamentos.</p>'; return; }
+  const r = await api('GET', `/patients/${p.id}/credit`);
+  const linhas = r.lancamentos.map((l) => `<tr><td>${esc(new Date(l.em).toLocaleString('pt-BR'))}</td><td>${esc(AD_TIPO[l.tipo] ?? l.tipo)}${l.forma ? ` · ${esc(l.forma)}` : ''}${l.conta ? ` · ${esc(l.conta)}` : ''}${l.observacao ? `<br><small>${esc(l.observacao)}</small>` : ''}</td><td style="text-align:right">${esc(brl(l.valor))}</td><td>${esc(l.por)}</td></tr>`).join('');
+  const pend = r.contas_pendentes.map((c) => `<tr><td>${esc(c.protocolo)}</td><td>${esc(c.procedimento)}</td><td style="text-align:right">${esc(brl(c.valor))}</td><td><button type="button" class="sm" data-adc-usar="${esc(c.id)}">Usar saldo</button></td></tr>`).join('');
+  corpo.innerHTML = `<section>
+    <p class="muted small">Adiantamento é dinheiro que o paciente paga no caixa e vira saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.</p>
+    <div class="card"><h3>${esc(p.nome ?? 'Paciente')}</h3><p>Saldo disponível: <b>${esc(brl(r.saldo))}</b></p></div>
+    ${r.contas_pendentes.length ? `<h3>Contas particulares em aberto</h3><table class="tbl"><thead><tr><th>Protocolo</th><th>Procedimento</th><th>Valor</th><th></th></tr></thead><tbody>${pend}</tbody></table>` : ''}
+    <h3>Extrato</h3>${r.lancamentos.length ? `<table class="tbl"><thead><tr><th>Quando</th><th>Lançamento</th><th>Valor</th><th>Por</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="muted">Sem lançamentos.</p>'}</section>`;
+  corpo.querySelectorAll('[data-adc-usar]').forEach((b) => b.onclick = run(() => adcUsar(b.dataset.adcUsar, r.saldo)));
+}
+async function adcUsar(registroId, saldo) {
+  const c = (await api('GET', `/patients/${state.patient.id}/credit`)).contas_pendentes.find((x) => x.id === registroId);
+  if (!c) { toast('Conta não encontrada', true); return adcCarregar(); }
+  if (saldo < c.valor) { toast('Saldo não cobre esta conta', true); return; }
+  const ok = await ask('Usar saldo', `<p>Abater a conta <b>${esc(c.protocolo)}</b> (${esc(brl(c.valor))}) do saldo do paciente?</p>`, []);
+  if (!ok) return;
+  await api('POST', '/patient-credit/apply', { registro_id: registroId });
+  toast('Saldo aplicado na conta'); adcCarregar();
+}
+async function adcAdiantar() {
+  if (!state.patient) { toast('Selecione um paciente', true); return; }
+  const mine = (await api('GET', '/cash/mine').catch(() => null))?.turno;
+  if (!mine?.id) { toast('Abra um turno de caixa para lançar o adiantamento', true); return; }
+  const r = await ask('Novo adiantamento', `<p class="muted small">Entra no seu turno de caixa aberto (${esc(mine.codigo)}).</p>`, [
+    { name: 'forma', label: 'Forma', options: [['dinheiro', 'Dinheiro'], ['pix', 'PIX'], ['cartao', 'Cartão']] },
+    { name: 'valor', label: 'Valor (R$)', type: 'number' },
+    { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 },
+  ]);
+  if (!r) return;
+  const valor = Number(r.valor);
+  if (!(valor > 0)) throw new Error('Informe um valor maior que zero');
+  await api('POST', `/cash/sessions/${mine.id}/advance`, { paciente_id: state.patient.id, forma: r.forma, valor, observacao: r.observacao || undefined });
+  toast('Adiantamento registrado'); adcCarregar();
+}
+$('#adcAdiantar').onclick = run(adcAdiantar);
+$('#adcRefresh').onclick = run(adcCarregar);
+
+// ------------------------------------------------------------------ Orçamento avulso / rápido (ADR-636)
+// Para quem ainda não é paciente: nome, CPF e telefone digitados, itens livres e total. Editável enquanto aberto.
+const OA_ITENS_DICA = 'Um item por linha: descrição; quantidade; valor unitário. Ex.: Consulta cardiologia; 1; 200,00';
+function oaParseItens(txt) {
+  const itens = (txt || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [desc, q, v] = l.split(';').map((x) => (x ?? '').trim());
+    return { descricao: desc, quantidade: Math.round(Number(q || '1')), valor_unitario: Number(String(v || '0').replace(/\./g, '').replace(',', '.')) };
+  });
+  if (!itens.length) throw new Error('Informe ao menos um item');
+  itens.forEach((i) => { if (!i.descricao || i.descricao.length < 2) throw new Error('Cada item precisa de descrição'); if (!(i.quantidade >= 1)) throw new Error('Quantidade inválida'); if (!(i.valor_unitario >= 0)) throw new Error('Valor inválido'); });
+  return itens;
+}
+const oaItensTexto = (itens) => itens.map((i) => `${i.descricao}; ${i.quantidade}; ${brl(i.valor_unitario).replace('R$', '').trim()}`).join('\n');
+async function oaCarregar() {
+  const corpo = $('#oaCorpo'); if (!corpo) return;
+  const sit = $('#oaSit').value;
+  const r = await api('GET', `/quick-quotes?busca=${encodeURIComponent($('#oaBusca').value.trim())}${sit ? `&situacao=${sit}` : ''}`);
+  if (!r.orcamentos.length) { corpo.innerHTML = '<p class="muted">Nenhum orçamento avulso. Use "Novo orçamento" para criar um.</p>'; return; }
+  corpo.innerHTML = `<section><p class="muted small">Orçamento rápido para quem ainda não é paciente. Editável enquanto aberto; "Agendar" leva ao Novo agendamento.</p>
+    <table class="tbl"><thead><tr><th>Código</th><th>Paciente</th><th>Contato</th><th>Itens</th><th>Total</th><th>Situação</th><th></th></tr></thead><tbody>${
+    r.orcamentos.map((o) => `<tr><td>${esc(o.codigo)}</td><td>${esc(o.paciente_nome)}${o.cpf ? `<br><small>${esc(o.cpf)}</small>` : ''}</td><td>${esc(o.telefone ?? '')}</td><td>${o.itens.length}</td><td style="text-align:right">${esc(brl(o.total))}</td><td>${o.situacao === 'aberto' ? badge('Aberto', 'ok') : badge('Fechado')}</td>
+      <td><button type="button" class="sm" data-oa-print="${esc(o.id)}">Imprimir</button> ${o.situacao === 'aberto' ? `<button type="button" class="sm" data-oa-edit="${esc(o.id)}">Editar</button> <button type="button" class="sm" data-oa-close="${esc(o.id)}">Fechar</button>` : ''} <button type="button" class="sm" data-oa-agendar="${esc(o.paciente_nome)}">Agendar</button></td></tr>`).join('')
+    }</tbody></table></section>`;
+  corpo.querySelectorAll('[data-oa-print]').forEach((b) => b.onclick = run(() => oaImprimir(b.dataset.oaPrint)));
+  corpo.querySelectorAll('[data-oa-edit]').forEach((b) => b.onclick = run(() => oaEditar(b.dataset.oaEdit)));
+  corpo.querySelectorAll('[data-oa-close]').forEach((b) => b.onclick = run(() => oaFechar(b.dataset.oaClose)));
+  corpo.querySelectorAll('[data-oa-agendar]').forEach((b) => b.onclick = () => oaAgendar(b.dataset.oaAgendar));
+}
+function oaCampos(o) {
+  return [
+    { name: 'paciente_nome', label: 'Nome do paciente', required: true, value: o?.paciente_nome ?? '' },
+    { name: 'cpf', label: 'CPF (opcional)', value: o?.cpf ?? '' },
+    { name: 'telefone', label: 'Telefone (opcional)', value: o?.telefone ?? '' },
+    { name: 'itens', label: 'Itens', type: 'textarea', rows: 5, placeholder: OA_ITENS_DICA, value: o ? oaItensTexto(o.itens) : '' },
+    { name: 'observacao', label: 'Observação (opcional)', type: 'textarea', rows: 2, value: o?.observacao ?? '' },
+  ];
+}
+async function oaNovo() {
+  const r = await ask('Novo orçamento avulso', `<p class="muted small">${esc(OA_ITENS_DICA)}</p>`, oaCampos());
+  if (!r) return;
+  await api('POST', '/quick-quotes', { paciente_nome: r.paciente_nome, cpf: r.cpf || undefined, telefone: r.telefone || undefined, itens: oaParseItens(r.itens), observacao: r.observacao || undefined });
+  toast('Orçamento criado'); oaCarregar();
+}
+async function oaEditar(id) {
+  const o = await api('GET', `/quick-quotes/${id}`);
+  const r = await ask(`Editar ${o.codigo}`, `<p class="muted small">${esc(OA_ITENS_DICA)}</p>`, oaCampos(o));
+  if (!r) return;
+  await api('PATCH', `/quick-quotes/${id}`, { paciente_nome: r.paciente_nome, cpf: r.cpf || undefined, telefone: r.telefone || undefined, itens: oaParseItens(r.itens), observacao: r.observacao || undefined });
+  toast('Orçamento atualizado'); oaCarregar();
+}
+async function oaFechar(id) {
+  if (!(await ask('Fechar orçamento', '<p>Fechar este orçamento? Depois de fechado ele não pode mais ser editado.</p>', []))) return;
+  await api('POST', `/quick-quotes/${id}/close`); toast('Orçamento fechado'); oaCarregar();
+}
+async function oaImprimir(id) {
+  const o = await api('GET', `/quick-quotes/${id}`);
+  const linhas = o.itens.map((i) => `<tr><td>${esc(i.descricao)}</td><td style="text-align:center">${esc(i.quantidade)}</td><td style="text-align:right">${esc(brl(i.valor_unitario))}</td><td style="text-align:right">${esc(brl(i.quantidade * i.valor_unitario))}</td></tr>`).join('');
+  const w = window.open('', '_blank'); if (!w) { toast('Permita a janela de impressão', true); return; }
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(o.codigo)}</title>
+    <style>body{font:14px system-ui,sans-serif;margin:32px;color:#111}h1{font-size:18px}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #ccc;padding:6px 8px}tfoot td{font-weight:bold}</style>
+    <h1>Orçamento ${esc(o.codigo)}</h1>
+    <p><b>Paciente:</b> ${esc(o.paciente_nome)}${o.cpf ? ` · CPF ${esc(o.cpf)}` : ''}${o.telefone ? ` · ${esc(o.telefone)}` : ''}</p>
+    <table><thead><tr><th>Item</th><th>Qtd</th><th>Valor unit.</th><th>Subtotal</th></tr></thead><tbody>${linhas}</tbody>
+    <tfoot><tr><td colspan="3" style="text-align:right">Total</td><td style="text-align:right">${esc(brl(o.total))}</td></tr></tfoot></table>
+    ${o.observacao ? `<p><b>Observação:</b> ${esc(o.observacao)}</p>` : ''}
+    <script>print()<\/script>`);
+  w.document.close();
+}
+function oaAgendar(nome) {
+  toast(`Cadastre/selecione "${nome}" para agendar`);
+  const btn = document.querySelector('[data-tab="novo"]'); if (btn) btn.click();
+}
+$('#oaNovo').onclick = run(oaNovo);
+$('#oaRefresh').onclick = run(oaCarregar);
+$('#oaBusca').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(oaCarregar)(); });
+
+// ------------------------------------------------------------------ Repasse por eixo (ADR-637)
+async function reCarregar() {
+  const corpo = $('#reCorpo'); if (!corpo) return;
+  const comp = $('#reComp').value;
+  if (!comp) { corpo.innerHTML = '<p class="muted">Escolha a competência e clique em Carregar.</p>'; return; }
+  const r = await api('GET', `/repasse/eixos?competencia=${comp}`);
+  const tabela = (titulo, col, itens) => `<h3>${esc(titulo)}</h3>${itens.length ? `<table class="tbl"><thead><tr><th>${esc(col)}</th><th>Atendimentos</th><th>Repasse</th></tr></thead><tbody>${itens.map((i) => `<tr><td>${esc(i.chave)}</td><td style="text-align:center">${i.atendimentos}</td><td style="text-align:right">${esc(brl(i.valor))}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sem repasse nesta competência.</p>'}`;
+  corpo.innerHTML = `<section><p class="muted small">Visão analítica do repasse médico (honorários) da competência, por forma de recebimento e por profissional, além do convênio. É só relatório — não paga ninguém por indicação.</p>
+    <div class="card"><p>Repasse total: <b>${esc(brl(r.total))}</b> em ${r.atendimentos} atendimento(s)</p></div>
+    ${tabela('Por forma de recebimento', 'Forma', r.por_forma)}
+    ${tabela('Por profissional', 'Profissional', r.por_profissional)}
+    ${tabela('Por convênio', 'Convênio', r.por_convenio)}</section>`;
+}
+$('#reRefresh').onclick = run(reCarregar);
+
+// ------------------------------------------------------------------ Hub de dashboards por área (ADR-638)
+async function paCarregar() {
+  const corpo = $('#paCorpo'); if (!corpo) return;
+  const r = await api('GET', '/dashboards/hub');
+  const a = r.areas;
+  const card = (titulo, tab, linhas) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>${esc(titulo)}</h3>${tab ? `<button type="button" class="sm" data-pa-ir="${esc(tab)}">Abrir</button>` : ''}</div>
+    <table class="tbl"><tbody>${linhas.map(([l, v]) => `<tr><td>${esc(l)}</td><td style="text-align:right"><b>${esc(String(v))}</b></td></tr>`).join('')}</tbody></table></div>`;
+  corpo.innerHTML = `<section><p class="muted small">Números-chave de cada área num só lugar (${esc(dataBR(r.data))}). Clique em "Abrir" para ir ao detalhe.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+      ${card('Agendamentos (hoje)', 'agenda', [['Previstos', a.agendamentos.previstos], ['Realizados', a.agendamentos.realizados], ['Faltas', a.agendamentos.faltas], ['Total do dia', a.agendamentos.hoje], ['Orçamentos avulsos abertos', a.agendamentos.orcamentos_avulsos_abertos]])}
+      ${card('Assistência', 'fila', [['Em atendimento', a.assistencia.em_atendimento], ['Contas particulares pendentes', a.assistencia.contas_particulares_pendentes]])}
+      ${card('Exames (hoje)', 'agenda', [['Agendados', a.exames.hoje], ['Realizados', a.exames.realizados]])}
+      ${card(`Repasse médico (${a.repasse.competencia})`, 'repasseeixos', [['Total', brl(a.repasse.total)], ['Atendimentos', a.repasse.atendimentos]])}
+    </div></section>`;
+  corpo.querySelectorAll('[data-pa-ir]').forEach((b) => b.onclick = () => { const t = document.querySelector(`[data-tab="${b.dataset.paIr}"]`); if (t) t.click(); });
+}
+$('#paRefresh').onclick = run(paCarregar);
 
 // ------------------------------------------------------------------ SAC / Ouvidoria e pesquisa de satisfação
 const OV_TIPO = { reclamacao: 'Reclamação', elogio: 'Elogio', sugestao: 'Sugestão', solicitacao: 'Solicitação', denuncia: 'Denúncia', informacao: 'Informação' };

@@ -53,6 +53,8 @@ import { margemPorConvenio, margemSchema, simularReajuste, simulacaoSchema } fro
 import { cancelarComplemento, cancelarComplementoSchema, complementoSchema, listaComplementosSchema, listarComplementos, registrarComplementos } from '../services/complementos.js';
 import { bancoContabil, bancoContabilSchema } from '../services/bancoContabil.js';
 import * as hon from '../services/honorarios.js';
+import * as rpe from '../services/repasseEixos.js';
+import * as hubd from '../services/hubDashboards.js';
 import * as com from '../services/comissoes.js';
 import * as orp from '../services/orcamentoParticular.js';
 import * as atd from '../services/atestados.js';
@@ -365,6 +367,8 @@ import * as bco from '../services/banco.js';
 import * as vis from '../services/visitas.js';
 import * as ouv from '../services/ouvidoria.js';
 import * as tes from '../services/tesouraria.js';
+import * as adi from '../services/adiantamento.js';
+import * as oav from '../services/orcamentoAvulso.js';
 import * as same from '../services/same.js';
 import * as rou from '../services/rouparia.js';
 import * as pln from '../services/planejamento.js';
@@ -2225,6 +2229,15 @@ api.get('/honorarios/apuracoes/:id', allow('faturamento'), h(async (req, res) =>
 api.get('/honorarios/apuracoes/:id/extrato.csv', allow('faturamento'), h(async (req, res) => {
   const id = uuidParam(req);
   enviarCsv(res, await tx(req, (db) => exp.honorariosCsv(db, req.ctx, id)));
+}));
+// Repasse por eixo (ADR-637): visão analítica do repasse médico por forma de recebimento e por profissional
+api.get('/repasse/eixos', allow('faturamento', 'admin'), h(async (req, res) => {
+  const q = rpe.eixosSchema.parse(req.query);
+  res.json(await tx(req, (db) => rpe.porEixo(db, req.ctx, q)));
+}));
+// Hub de dashboards analíticos por área (ADR-638)
+api.get('/dashboards/hub', allow('faturamento', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => hubd.hub(db, req.ctx)));
 }));
 api.post('/honorarios/apuracoes/:id/cancel', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
@@ -8707,6 +8720,41 @@ api.post('/cash/sessions/:id/review', allow('faturamento'), h(async (req, res) =
 api.post('/cash/movements/:id/reverse', allow(...CAIXA), h(async (req, res) => {
   const id = uuidParam(req); const b = tes.estornoSchema.parse(req.body);
   res.json(await tx(req, (db) => tes.estornar(db, req.ctx, id, b)));
+}));
+// Adiantamento / crédito do paciente (ADR-635)
+api.post('/cash/sessions/:id/advance', allow(...CAIXA), h(async (req, res) => {
+  const id = uuidParam(req); const b = adi.adiantarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => adi.adiantar(db, req.ctx, id, b)));
+}));
+api.post('/patient-credit/apply', allow(...CAIXA), h(async (req, res) => {
+  const b = adi.aplicarSchema.parse(req.body);
+  res.json(await tx(req, (db) => adi.aplicar(db, req.ctx, b)));
+}));
+api.get('/patients/:id/credit', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => adi.extrato(db, req.ctx, id)));
+}));
+// Orçamento avulso / rápido (ADR-636)
+api.get('/quick-quotes', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const vazioUndef = (v: unknown) => (v === '' ? undefined : v);
+  const q = z.object({ busca: z.string().optional(), situacao: z.preprocess(vazioUndef, z.enum(['aberto', 'fechado']).optional()) }).parse(req.query);
+  res.json(await tx(req, (db) => oav.listar(db, req.ctx, q)));
+}));
+api.post('/quick-quotes', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const b = oav.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => oav.criar(db, req.ctx, b)));
+}));
+api.get('/quick-quotes/:id', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oav.obter(db, req.ctx, id)));
+}));
+api.patch('/quick-quotes/:id', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = oav.editarSchema.parse(req.body);
+  res.json(await tx(req, (db) => oav.editar(db, req.ctx, id, b)));
+}));
+api.post('/quick-quotes/:id/close', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => oav.fechar(db, req.ctx, id)));
 }));
 
 // SAC / Ouvidoria e pesquisa de satisfação

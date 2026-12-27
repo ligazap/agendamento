@@ -48,6 +48,7 @@ export const MODULOS = [
     // Início (ADR-523): a roda de módulos é a página inicial, com os alertas do dia em cima; o Meu dia tem página própria (#/meu-dia).
     t('Início', 'inicio', [], { desc: 'Os módulos do sistema e os alertas do dia.' }),
     t('Meu dia', 'meudia', [], { desc: 'Indicadores do dia do seu perfil e a carga da agenda na semana.' }),
+    t('Painel por área', 'hubdash', [], { desc: 'Números-chave de cada área num só lugar: agendamentos, assistência, exames e repasse médico.' }),
   ] },
   { id: 'atendimento', nome: 'Atendimento', icone: 'agenda', secao: 'atendimento', plano: 'clinicas', roda: true,
     descricao: 'Porta de entrada do paciente: agenda, recepção, fila e relacionamento.', telas: [
@@ -152,12 +153,15 @@ export const MODULOS = [
   { id: 'financeiro', nome: 'Financeiro', icone: 'moedas', secao: 'financeira', plano: 'clinicas', roda: true,
     descricao: 'Caixa do hospital: pagar, receber, bancos e repasses.', telas: [
       t('Tesouraria', 'tesouraria', ['dmed'], { desc: 'Caixa da recepção: turnos, recebimento, sangria e fechamento.' }),
+      t('Adiantamento do paciente', 'adiantamento', [], { desc: 'Paciente paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto.' }),
+      t('Orçamento avulso', 'orcavulso', [], { desc: 'Orçamento rápido para quem ainda não é paciente; editável enquanto aberto, com impressão e atalho para agendar.' }),
       t('Contas a Pagar', 'contas', [], { desc: 'Títulos, parcelas, vencidos e pagamentos.' }),
       t('Contas a Receber', 'cobranca', [], { desc: 'Cobranças de particular e acompanhamento.' }),
       t('Retorno de Convênio', 'retorno', [], { desc: 'Demonstrativos de pagamento e saldo a receber por convênio.' }),
       t('Controle Bancário', 'banco', ['cartoes'], { desc: 'Contas, extrato e conciliação; recebíveis de cartão.' }),
       t('Fluxo de Caixa', 'fluxo', [], { desc: 'Entradas e saídas realizadas e previstas, saldo dia a dia.' }),
       t('Repasses Médicos', 'honorarios', ['comissoes'], { desc: 'Honorários e comissões por profissional.' }),
+      t('Repasse por eixo', 'repasseeixos', [], { desc: 'Visão analítica do repasse médico por forma de recebimento (crédito/cartão), por profissional e por convênio.' }),
     ] },
   { id: 'controladoria', nome: 'Controladoria', icone: 'balanca', secao: 'financeira', plano: 'hospitais', roda: true,
     descricao: 'Controle econômico: contabilidade, custos, orçamento e patrimônio.', telas: [

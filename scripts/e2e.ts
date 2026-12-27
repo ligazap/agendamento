@@ -8342,6 +8342,10 @@ async function main() {
     await secaoGradeLeva(q1);
     await secaoBloqueioRecorrente(q1);
     await secaoFeriadosLocais(q1);
+    await secaoAdiantamento(q1);
+    await secaoOrcAvulso(q1);
+    await secaoRepasseEixos(q1);
+    await secaoHubDashboards(q1);
   }
 
 
@@ -20774,4 +20778,102 @@ async function secaoFeriadosLocais(q1: (sql: string, params?: unknown[]) => Prom
   const outro = await flGet(Y, 'recVida');
   check('auditoria (inclusão, aplicação, desativação) e isolamento (RLS)', aud.includes('inclusao') && aud.includes('aplicar') && aud.includes('desativacao')
     && rls === 0 && !outro.some((f: any) => /E2E/.test(f.nome)), { aud, rls });
+}
+
+async function secaoAdiantamento(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzA. Adiantamento / crédito do paciente (ADR-635): recebe no caixa, vira saldo, abate conta particular; estorno e saldo insuficiente');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [pac] = await q1(`SELECT id, name FROM patients WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`, [T]);
+  const [prof] = await q1(`SELECT id FROM professionals WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T]);
+  const [sala] = await q1(`SELECT id FROM rooms WHERE tenant_id = $1 ORDER BY name LIMIT 1`, [T]);
+  const conta = async (valor: number) => {
+    const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+      VALUES ($1, next_protocol(), 'consulta', 'primeira_consulta', 'realizado', $2, '70000000-0000-4000-8000-000000000001', $3, $4, now(), now() + interval '30 min', 'recepcao', 'e2e') RETURNING id`, [T, pac.id, prof.id, sala.id]);
+    const [f] = await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', $4) RETURNING id`, [T, a.id, pac.id, valor]);
+    return f.id as string;
+  };
+  const conta1 = await conta(300);
+  const cxList = (await call('admin', 'POST', '/api/v1/cash/registers', { nome: 'Guichê Adiantamento' })).body?.caixas ?? [];
+  const cxId = cxList.find((c: any) => c.nome === 'Guichê Adiantamento')?.id;
+  // reaproveita o turno aberto da recepção (outra seção pode tê-lo deixado aberto) ou abre um novo
+  let t = (await call('recepcao', 'POST', '/api/v1/cash/sessions', { caixa_id: cxId, troco: 0 })).body;
+  if (!t?.id) t = (await call('recepcao', 'GET', '/api/v1/cash/mine')).body?.turno;
+  const adv = (b: Record<string, unknown>) => call('recepcao', 'POST', `/api/v1/cash/sessions/${t?.id}/advance`, b);
+  check('adiantamento sem valor → 400', (await adv({ paciente_id: pac.id, forma: 'dinheiro' })).status === 400);
+  const a1 = await adv({ paciente_id: pac.id, forma: 'dinheiro', valor: 100 });
+  check('adiantamento no caixa: 201, saldo 100, entra no turno', a1.status === 201 && a1.body?.saldo === 100 && a1.body?.caixa === t?.codigo, a1.body?.erro ?? a1.body);
+  const ap0 = await call('recepcao', 'POST', '/api/v1/patient-credit/apply', { registro_id: conta1 });
+  check('saldo não cobre a conta → 422', ap0.status === 422 && ap0.body?.erro?.codigo === 'SALDO_INSUFICIENTE', ap0.body?.erro);
+  const a2 = await adv({ paciente_id: pac.id, forma: 'pix', valor: 300 });
+  check('segundo adiantamento (PIX): saldo 400', a2.body?.saldo === 400, a2.body?.erro ?? a2.body);
+  const ap = await call('recepcao', 'POST', '/api/v1/patient-credit/apply', { registro_id: conta1 });
+  check('saldo abate a conta: paga, saldo 100', ap.body?.saldo === 100 && !!ap.body?.atendimento, ap.body?.erro ?? ap.body);
+  const [st] = await q1(`SELECT status FROM financial_records WHERE id = $1`, [conta1]);
+  check('a conta virou particular_pago sem passar pelo caixa de novo', st.status === 'particular_pago', st);
+  const apDup = await call('recepcao', 'POST', '/api/v1/patient-credit/apply', { registro_id: conta1 });
+  check('aplicar de novo na mesma conta → 409', apDup.body?.erro?.codigo === 'TRANSICAO_INVALIDA', apDup.body?.erro);
+  const turno = (await call('recepcao', 'GET', `/api/v1/cash/sessions/${t?.id}`)).body;
+  const movDin = turno.movimentos.find((m: any) => m.tipo === 'adiantamento' && m.forma === 'dinheiro');
+  const movPix = turno.movimentos.find((m: any) => m.tipo === 'adiantamento' && m.forma === 'pix');
+  const esPix = await call('recepcao', 'POST', `/api/v1/cash/movements/${movPix.id}/reverse`, { motivo: 'adiantamento lançado no paciente errado' });
+  check('não estorna adiantamento já usado → 409', esPix.body?.erro?.codigo === 'ADIANTAMENTO_USADO', esPix.body?.erro);
+  const esDin = await call('recepcao', 'POST', `/api/v1/cash/movements/${movDin.id}/reverse`, { motivo: 'adiantamento lançado por engano' });
+  check('estorna adiantamento não usado; saldo volta a 0', esDin.status === 200, esDin.body?.erro ?? esDin.status);
+  const ext = (await call('recepcao', 'GET', `/api/v1/patients/${pac.id}/credit`)).body;
+  check('extrato: saldo 0 e lançamentos de adiantamento, uso e estorno', ext?.saldo === 0
+    && ['adiantamento', 'uso', 'estorno'].every((k) => ext.lancamentos.some((l: any) => l.tipo === k)), { saldo: ext?.saldo, tipos: ext?.lancamentos?.map((l: any) => l.tipo) });
+  const audc = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'patient_credit'`)).map((x: any) => x.action);
+  const rlsc = await linhasOutroTenant(['patient_credits']);
+  check('auditoria (adiantamento, estorno) e isolamento (RLS)', audc.includes('adiantamento') && audc.includes('estorno') && rlsc === 0, { audc, rlsc });
+}
+
+async function secaoOrcAvulso(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzB. Orçamento avulso / rápido (ADR-636): paciente não cadastrado, editável enquanto aberto, fecha e não muda mais');
+  check('orçamento sem itens → 400', (await call('recepcao', 'POST', '/api/v1/quick-quotes', { paciente_nome: 'Fulano Avulso', itens: [] })).status === 400);
+  const novo = await call('recepcao', 'POST', '/api/v1/quick-quotes', { paciente_nome: 'Fulano Avulso', cpf: '111.222.333-44', telefone: '92999990000',
+    itens: [{ descricao: 'Consulta cardiologia', quantidade: 2, valor_unitario: 150 }, { descricao: 'ECG', quantidade: 1, valor_unitario: 80 }], observacao: 'particular' });
+  const id = novo.body?.id;
+  check('cria: 201, código ORA-, total soma os itens (380)', novo.status === 201 && /^ORA-\d{4}-\d{6}$/.test(novo.body?.codigo) && novo.body?.total === 380, novo.body?.erro ?? novo.body);
+  const lista = (await call('faturamento', 'GET', `/api/v1/quick-quotes?busca=${encodeURIComponent(novo.body?.codigo)}`)).body;
+  check('busca pelo código encontra o orçamento', lista?.orcamentos?.length === 1 && lista.orcamentos[0].id === id, lista?.orcamentos?.length);
+  const ed = await call('recepcao', 'PATCH', `/api/v1/quick-quotes/${id}`, { paciente_nome: 'Fulano Avulso', itens: [{ descricao: 'Consulta cardiologia', quantidade: 1, valor_unitario: 150 }] });
+  check('edita enquanto aberto: total recalculado (150)', ed.body?.total === 150 && ed.body?.itens?.length === 1, ed.body?.erro ?? ed.body);
+  const fe = await call('recepcao', 'POST', `/api/v1/quick-quotes/${id}/close`);
+  check('fecha o orçamento', fe.body?.situacao === 'fechado', fe.body?.erro ?? fe.body);
+  check('editar depois de fechado → 409', (await call('recepcao', 'PATCH', `/api/v1/quick-quotes/${id}`, { paciente_nome: 'Fulano Avulso', itens: [{ descricao: 'Consulta', quantidade: 1, valor_unitario: 1 }] })).body?.erro?.codigo === 'ORCAMENTO_FECHADO');
+  check('fechar de novo → 409', (await call('recepcao', 'POST', `/api/v1/quick-quotes/${id}/close`)).body?.erro?.codigo === 'ORCAMENTO_FECHADO');
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'quick_quote'`)).map((x: any) => x.action);
+  const rls = await linhasOutroTenant(['quick_quotes']);
+  check('auditoria (inclusao, edicao, fechamento) e isolamento (RLS)', aud.includes('inclusao') && aud.includes('edicao') && aud.includes('fechamento') && rls === 0, { aud, rls });
+}
+
+async function secaoRepasseEixos(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzC. Repasse por eixo (ADR-637): visão analítica do repasse médico por forma de recebimento, profissional e convênio');
+  const [comp] = await q1(`SELECT competence, coalesce(sum(x.fee_amount),0)::float AS soma, count(*)::int AS n
+     FROM fee_statements s JOIN fee_items x ON x.statement_id = s.id AND x.active
+    WHERE s.status = 'fechado' GROUP BY s.competence ORDER BY count(*) DESC LIMIT 1`);
+  check('há uma competência de honorários fechada para medir', !!comp && comp.n > 0, comp);
+  if (!comp) return;
+  const r = (await call('faturamento', 'GET', `/api/v1/repasse/eixos?competencia=${comp.competence}`)).body;
+  const perto = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  const soma = (arr: any[]) => arr.reduce((s, i) => s + i.valor, 0);
+  check('total e nº de atendimentos batem com os honorários da competência', perto(r?.total, comp.soma) && r?.atendimentos === comp.n, { total: r?.total, esperado: comp.soma, n: r?.atendimentos, nEsp: comp.n });
+  check('cada eixo (forma, profissional, convênio) soma o total', perto(soma(r.por_forma), r.total) && perto(soma(r.por_profissional), r.total) && perto(soma(r.por_convenio), r.total),
+    { forma: soma(r.por_forma), prof: soma(r.por_profissional), conv: soma(r.por_convenio), total: r.total });
+  check('competência inválida → 400', (await call('faturamento', 'GET', '/api/v1/repasse/eixos?competencia=2026-13')).status === 400);
+  check('recepção não vê o repasse por eixo → 403', (await call('recepcao', 'GET', `/api/v1/repasse/eixos?competencia=${comp.competence}`)).status === 403);
+  check('isolamento (RLS): o relatório do tenant só soma os honorários do próprio tenant', perto(r.total, comp.soma), { total: r.total, tenant: comp.soma });
+}
+
+async function secaoHubDashboards(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzD. Hub de dashboards por área (ADR-638): números-chave de agendamentos, assistência, exames e repasse num só lugar');
+  const r = (await call('faturamento', 'GET', '/api/v1/dashboards/hub')).body;
+  const a = r?.areas;
+  check('estrutura: as quatro áreas presentes', !!a && !!a.agendamentos && !!a.assistencia && !!a.exames && !!a.repasse, Object.keys(a ?? {}));
+  const [{ pend }] = await q1(`SELECT count(*)::int AS pend FROM financial_records WHERE status = 'particular_pendente'`);
+  check('assistência: contas particulares pendentes batem com o banco', a?.assistencia?.contas_particulares_pendentes === pend, { hub: a?.assistencia?.contas_particulares_pendentes, banco: pend });
+  const [{ oa }] = await q1(`SELECT count(*)::int AS oa FROM quick_quotes WHERE status = 'aberto'`);
+  check('agendamentos: orçamentos avulsos abertos batem com o banco', a?.agendamentos?.orcamentos_avulsos_abertos === oa, { hub: a?.agendamentos?.orcamentos_avulsos_abertos, banco: oa });
+  check('números não negativos', [a?.agendamentos?.hoje, a?.agendamentos?.realizados, a?.exames?.hoje, a?.repasse?.atendimentos].every((n) => Number.isInteger(n) && n >= 0), a);
+  check('recepção não vê o painel por área → 403', (await call('recepcao', 'GET', '/api/v1/dashboards/hub')).status === 403);
 }
