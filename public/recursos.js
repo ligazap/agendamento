@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zze', data: 'dezembro de 2026', titulo: 'Consultório Médico ágil: chamar e abrir a ficha num passo', itens: [
+    'Painel de chamada › Iniciar atendimento: ao iniciar, a ficha completa do paciente abre na hora (prontuário já carregado), sem digitar nada.',
+    'Linha em atendimento › Abrir ficha: reabra a ficha do paciente a qualquer momento, direto da fila.',
+  ] },
   { versao: '2026-12-zzd', data: 'dezembro de 2026', titulo: 'Faturamento e cobrança: pagamento misto, PIX, acordo, reembolso e reapresentação', itens: [
     'Caixa › Receber: escolha "Misto" para quitar um atendimento com mais de uma forma numa só vez (ex.: parte no PIX, parte em dinheiro, parte no cartão) — a soma precisa bater com o valor.',
     'Caixa › Reembolsar paciente (admin): devolve pelo caixa o saldo que o paciente tem a receber (sobra de adiantamento ou pagamento a maior), com motivo; o dinheiro sai do seu turno.',
