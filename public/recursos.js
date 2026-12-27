@@ -227,6 +227,7 @@ export const NOVIDADES = [
     'Controle de Infecção (CCIH): densidade de IRAS e de infecção de cateter por 1000 pacientes-dia, além da contagem.',
     'Manutenção: indicadores de desempenho — tempo médio de reparo (MTTR), parada média, % de preventivas e OS abertas.',
     'Agência Transfusional: taxa de reação transfusional e taxa de descarte de bolsas (hemovigilância), além das contagens.',
+    'Controle de Infecção (CCIH): densidade de uso de antimicrobianos por 1000 pacientes-dia e taxa de reprovação (stewardship).',
   ] },
   { versao: '2026-12-zv', data: 'dezembro de 2026', titulo: 'Caixa e repasse: adiantamento, orçamento avulso e painéis', itens: [
     'Adiantamento do paciente: ele paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.',
