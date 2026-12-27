@@ -8344,6 +8344,7 @@ async function main() {
     await secaoFeriadosLocais(q1);
     await secaoAdiantamento(q1);
     await secaoOrcAvulso(q1);
+    await secaoRepasseEixos(q1);
   }
 
 
@@ -20843,4 +20844,22 @@ async function secaoOrcAvulso(q1: (sql: string, params?: unknown[]) => Promise<a
   const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'quick_quote'`)).map((x: any) => x.action);
   const rls = await linhasOutroTenant(['quick_quotes']);
   check('auditoria (inclusao, edicao, fechamento) e isolamento (RLS)', aud.includes('inclusao') && aud.includes('edicao') && aud.includes('fechamento') && rls === 0, { aud, rls });
+}
+
+async function secaoRepasseEixos(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzC. Repasse por eixo (ADR-637): visão analítica do repasse médico por forma de recebimento, profissional e convênio');
+  const [comp] = await q1(`SELECT competence, coalesce(sum(x.fee_amount),0)::float AS soma, count(*)::int AS n
+     FROM fee_statements s JOIN fee_items x ON x.statement_id = s.id AND x.active
+    WHERE s.status = 'fechado' GROUP BY s.competence ORDER BY count(*) DESC LIMIT 1`);
+  check('há uma competência de honorários fechada para medir', !!comp && comp.n > 0, comp);
+  if (!comp) return;
+  const r = (await call('faturamento', 'GET', `/api/v1/repasse/eixos?competencia=${comp.competence}`)).body;
+  const perto = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  const soma = (arr: any[]) => arr.reduce((s, i) => s + i.valor, 0);
+  check('total e nº de atendimentos batem com os honorários da competência', perto(r?.total, comp.soma) && r?.atendimentos === comp.n, { total: r?.total, esperado: comp.soma, n: r?.atendimentos, nEsp: comp.n });
+  check('cada eixo (forma, profissional, convênio) soma o total', perto(soma(r.por_forma), r.total) && perto(soma(r.por_profissional), r.total) && perto(soma(r.por_convenio), r.total),
+    { forma: soma(r.por_forma), prof: soma(r.por_profissional), conv: soma(r.por_convenio), total: r.total });
+  check('competência inválida → 400', (await call('faturamento', 'GET', '/api/v1/repasse/eixos?competencia=2026-13')).status === 400);
+  check('recepção não vê o repasse por eixo → 403', (await call('recepcao', 'GET', `/api/v1/repasse/eixos?competencia=${comp.competence}`)).status === 403);
+  check('isolamento (RLS): o relatório do tenant só soma os honorários do próprio tenant', perto(r.total, comp.soma), { total: r.total, tenant: comp.soma });
 }

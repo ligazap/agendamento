@@ -53,6 +53,7 @@ import { margemPorConvenio, margemSchema, simularReajuste, simulacaoSchema } fro
 import { cancelarComplemento, cancelarComplementoSchema, complementoSchema, listaComplementosSchema, listarComplementos, registrarComplementos } from '../services/complementos.js';
 import { bancoContabil, bancoContabilSchema } from '../services/bancoContabil.js';
 import * as hon from '../services/honorarios.js';
+import * as rpe from '../services/repasseEixos.js';
 import * as com from '../services/comissoes.js';
 import * as orp from '../services/orcamentoParticular.js';
 import * as atd from '../services/atestados.js';
@@ -2227,6 +2228,11 @@ api.get('/honorarios/apuracoes/:id', allow('faturamento'), h(async (req, res) =>
 api.get('/honorarios/apuracoes/:id/extrato.csv', allow('faturamento'), h(async (req, res) => {
   const id = uuidParam(req);
   enviarCsv(res, await tx(req, (db) => exp.honorariosCsv(db, req.ctx, id)));
+}));
+// Repasse por eixo (ADR-637): visão analítica do repasse médico por forma de recebimento e por profissional
+api.get('/repasse/eixos', allow('faturamento', 'admin'), h(async (req, res) => {
+  const q = rpe.eixosSchema.parse(req.query);
+  res.json(await tx(req, (db) => rpe.porEixo(db, req.ctx, q)));
 }));
 api.post('/honorarios/apuracoes/:id/cancel', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);

@@ -160,6 +160,7 @@ export const MODULOS = [
       t('Controle Bancário', 'banco', ['cartoes'], { desc: 'Contas, extrato e conciliação; recebíveis de cartão.' }),
       t('Fluxo de Caixa', 'fluxo', [], { desc: 'Entradas e saídas realizadas e previstas, saldo dia a dia.' }),
       t('Repasses Médicos', 'honorarios', ['comissoes'], { desc: 'Honorários e comissões por profissional.' }),
+      t('Repasse por eixo', 'repasseeixos', [], { desc: 'Visão analítica do repasse médico por forma de recebimento (crédito/cartão), por profissional e por convênio.' }),
     ] },
   { id: 'controladoria', nome: 'Controladoria', icone: 'balanca', secao: 'financeira', plano: 'hospitais', roda: true,
     descricao: 'Controle econômico: contabilidade, custos, orçamento e patrimônio.', telas: [

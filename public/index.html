@@ -86,6 +86,7 @@
         <button data-tab="convenios" data-apac-fat>Convênios</button>
         <button data-tab="contas" data-apac-fat>Contas a pagar</button>
         <button data-tab="honorarios" data-apac-fat>Honorários médicos</button>
+        <button data-tab="repasseeixos" data-apac-fat>Repasse por eixo</button>
         <button data-tab="comissoes" data-apac-sol>Comissões</button>
         <button data-tab="orcamentos" data-apac-sol>Orçamentos</button>
         <button data-tab="atestados" data-apac-sol>Atestados</button>
@@ -1661,6 +1662,14 @@
         <div id="coAtrib"></div>
         <h3 class="mn-h">Comissionados</h3>
         <div id="coLista"></div>
+      </section>
+
+      <section id="tab-repasseeixos" class="tab" hidden>
+        <div class="toolbar">
+          <label class="inline">Competência <input type="month" id="reComp"></label>
+          <button id="reRefresh" class="primary">Carregar</button>
+        </div>
+        <div id="reCorpo"></div>
       </section>
 
       <section id="tab-honorarios" class="tab" hidden>
