@@ -4,7 +4,7 @@
  *    além do convênio: por FORMA DE RECEBIMENTO (dinheiro/pix/cartão, ou convênio quando a conta é de plano) e por
  *    PROFISSIONAL (o médico que recebe o repasse). Não cria repasse nem paga ninguém por indicação — é só a visão
  *    analítica do que já foi apurado (Código de Ética Médica: médico não recebe por encaminhar; isso continua valendo).
- *  - A forma vem do recebimento no caixa do título (cash_movements); conta de convênio entra como "convenio".
+ *  - A forma vem do recebimento no caixa do título (cash_movements; no pagamento misto, a de maior valor); conta de convênio entra como "convenio".
  */
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -36,7 +36,7 @@ export async function porEixo(db: Db, _ctx: Ctx, b: z.infer<typeof eixosSchema>)
        JOIN professionals pf ON pf.id = s.professional_id
        JOIN financial_records f ON f.id = x.financial_record_id
        LEFT JOIN insurers i ON i.id = f.insurer_id
-       LEFT JOIN LATERAL (SELECT method FROM cash_movements WHERE financial_record_id = f.id AND kind = 'recebimento' ORDER BY created_at DESC LIMIT 1) cm ON true
+       LEFT JOIN LATERAL (SELECT method FROM cash_movements WHERE financial_record_id = f.id AND kind = 'recebimento' ORDER BY created_at DESC, amount DESC, method LIMIT 1) cm ON true
       WHERE x.active`, [b.competencia]);
   const total = r2(rows.reduce((s, r) => s + r.valor, 0));
   return {

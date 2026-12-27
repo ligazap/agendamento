@@ -26,7 +26,8 @@ import {
 } from '../services/laudos.js';
 import {
   aceitarGlosa, aceiteSchema, decidirRecurso, decisaoSchema, glosaSchema, listaGlosasSchema, listarGlosas, obterGlosa, recorrerGlosa,
-  recursoSchema, registrarGlosa,
+  recursoSchema, registrarGlosa, reapresentarSchema, reapresentarGlosa, listaReapresentacoesSchema, listarReapresentacoes,
+  concluirReapresentacaoSchema, concluirReapresentacao, cancelarReapresentacaoSchema, cancelarReapresentacao,
 } from '../services/glosas.js';
 import {
   aprovarPedido, aprovarSchema, ativarFornecedor, cancelarPedido, cancelarPedidoSchema, criarFornecedor, criarPedido, enviarPedido,
@@ -328,6 +329,7 @@ import * as tele from '../services/teleconsulta.js';
 import * as portalSvc from '../services/portal.js';
 import * as assSvc from '../services/assinatura.js';
 import * as cob from '../services/cobranca.js';
+import * as pixcob from '../services/pixCobranca.js';
 import * as lgpd from '../services/lgpd.js';
 import { acaoFimSchema, acaoSchema, analiseSchema, analisarEvento, concluirEvento, criarAcao, descartarEvento, descartarSchema, encerrarAcao,
   listaEventosSchema, listarEventos, notificarEvento, notificarSchema, notivisaSchema, obterEvento, registrarNotivisa } from '../services/segurancaPaciente.js';
@@ -1678,6 +1680,20 @@ const acaoGlosa = <S extends z.ZodTypeAny>(rota: string, schema: S, fn: (db: any
 acaoGlosa('appeal', recursoSchema, recorrerGlosa);
 acaoGlosa('accept', aceiteSchema, aceitarGlosa);
 acaoGlosa('decision', decisaoSchema, decidirRecurso);
+acaoGlosa('resubmit', reapresentarSchema, reapresentarGlosa);   // reapresentação de conta glosada (ADR-659)
+// Reapresentações de conta de convênio (ADR-659)
+api.get('/resubmissions', allow('faturamento'), h(async (req, res) => {
+  const q = listaReapresentacoesSchema.parse(req.query);
+  res.json(await tx(req, (db) => listarReapresentacoes(db, req.ctx, q)));
+}));
+api.post('/resubmissions/:id/complete', allow('faturamento'), h(async (req, res) => {
+  const id = uuidParam(req); const b = concluirReapresentacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => concluirReapresentacao(db, req.ctx, id, b)));
+}));
+api.post('/resubmissions/:id/cancel', allow('faturamento'), h(async (req, res) => {
+  const id = uuidParam(req); const b = cancelarReapresentacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => cancelarReapresentacao(db, req.ctx, id, b)));
+}));
 
 // Compras (farmácia/almoxarifado): solicitação → aprovação do admin → envio → recebimento com entrada no estoque
 api.get('/suppliers', allow('farmacia'), h(async (req, res) => { res.json(await tx(req, (db) => listarFornecedores(db))); }));
@@ -1782,6 +1798,34 @@ api.post('/financial/:id/discount', allow('faturamento'), h(async (req, res) => 
   const id = uuidParam(req);
   const b = cob.descontoSchema.parse(req.body);
   res.json(await tx(req, (db) => cob.darDesconto(db, req.ctx, id, b)));
+}));
+// PIX de cobrança (ADR-656): chave do hospital e BR Code copia-e-cola no lembrete/carta/portal
+api.get('/pix-billing/settings', allow('faturamento', 'recepcao'), h(async (req, res) => {
+  res.json(await tx(req, (db) => pixcob.config(db)));
+}));
+api.post('/pix-billing/settings', allow('faturamento'), h(async (req, res) => {
+  const b = pixcob.configSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => pixcob.definir(db, req.ctx, b)));
+}));
+api.post('/pix-billing/settings/deactivate', allow('faturamento'), h(async (req, res) => {
+  res.json(await tx(req, (db) => pixcob.desativar(db, req.ctx)));
+}));
+// Acordo de parcelamento (ADR-657)
+api.get('/collections/patients/:prontuario/agreement', allow('faturamento', 'recepcao'), h(async (req, res) => {
+  res.json(await tx(req, (db) => cob.verAcordo(db, req.ctx, String(req.params.prontuario))));
+}));
+api.post('/collections/patients/:prontuario/agreement', allow('faturamento'), h(async (req, res) => {
+  const b = cob.acordoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cob.criarAcordo(db, req.ctx, String(req.params.prontuario), b)));
+}));
+api.post('/collections/patients/:prontuario/agreement/installments/:n/pay', allow('faturamento'), h(async (req, res) => {
+  const n = z.coerce.number().int().min(1).max(36).parse(req.params.n);
+  const b = cob.parcelaPagaSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => cob.marcarParcela(db, req.ctx, String(req.params.prontuario), n, b)));
+}));
+api.post('/collections/patients/:prontuario/agreement/cancel', allow('faturamento'), h(async (req, res) => {
+  const b = cob.cancelarAcordoSchema.parse(req.body);
+  res.json(await tx(req, (db) => cob.cancelarAcordo(db, req.ctx, String(req.params.prontuario), b)));
 }));
 // DMED (ADR-084): responsável financeiro do paciente, prévia do ano e arquivo do PGD
 api.get('/patients/by-record/:prontuario/payer', allow('recepcao', 'faturamento'), h(async (req, res) => {
@@ -8815,6 +8859,11 @@ api.post('/cash/movements/:id/reverse', allow(...CAIXA), h(async (req, res) => {
 api.post('/cash/sessions/:id/advance', allow(...CAIXA), h(async (req, res) => {
   const id = uuidParam(req); const b = adi.adiantarSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => adi.adiantar(db, req.ctx, id, b)));
+}));
+// Reembolso ao paciente (ADR-658): sai pelo caixa, com autorização do admin
+api.post('/cash/sessions/:id/refund', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = tes.devolverSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => tes.devolver(db, req.ctx, id, b)));
 }));
 api.post('/patient-credit/apply', allow(...CAIXA), h(async (req, res) => {
   const b = adi.aplicarSchema.parse(req.body);

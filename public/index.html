@@ -1474,6 +1474,7 @@
             <option value="promessa_quebrada">Promessa quebrada</option><option value="contestacao">Contestação</option></select>
           <input id="cbBusca" placeholder="Paciente ou prontuário">
           <button id="cbRefresh">Atualizar</button>
+          <button id="cbPix">PIX de cobrança</button>
           <button id="cbRegua" class="primary">Enviar lembretes da régua</button>
         </div>
         <p class="muted small">Atendimentos particulares realizados e não pagos, pela idade da dívida (dias desde o atendimento mais antigo). O lembrete vai pelo WhatsApp (LigaZap) só com valor e datas, no máximo um a cada 3 dias por paciente.</p>
@@ -1851,6 +1852,7 @@
         <div id="glList"></div>
         <h3 class="mn-h">Por convênio</h3>
         <div id="glConv"></div>
+        <div id="glReap"></div>
         <h3 class="mn-h">Recurso de glosa TISS</h3>
         <div class="toolbar">
           <button id="glrRecibo">Importar recibo do recurso (XML)</button>
@@ -2085,6 +2087,7 @@
             <button id="cxAbrir" class="primary">Abrir turno</button></span>
           <label class="small muted">Dia <input id="cxDia" type="date"></label>
           <button id="cxRefresh">Atualizar</button>
+          <button id="cxReembolso" data-admin>Reembolsar paciente</button>
           <button id="cxNovo" data-admin>Novo caixa</button>
         </div>
         <p class="muted small">Um turno aberto por caixa e por operador; só o operador movimenta. Recebimentos particulares em dinheiro (com troco), PIX ou cartão; o pagamento registrado no Financeiro também entra no seu turno aberto. Sangria e suprimento só em dinheiro. Fechamento cego e conferência por outra pessoa (faturamento ou admin).</p>

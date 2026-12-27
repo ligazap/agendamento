@@ -186,6 +186,11 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Contatos de cobrança com resultado e promessa de pagamento (em dia ou quebrada); recepção e faturamento registram.
   - Lembrete pelo WhatsApp (evento `billing.reminder` para o LigaZap), só com valor e datas, no máximo um a cada 3 dias; a régua envia de uma vez, com simulação.
   - Desconto negociado no atendimento pendente (faturamento até 30%; acima, o admin), com motivo. Ver ADR-085.
+  - **PIX de cobrança:** o hospital cadastra a chave PIX e o lembrete do WhatsApp passa a trazer o copia-e-cola (BR Code) com o valor da dívida — gratuito, sem gateway. Ver ADR-656.
+  - **Acordo de parcelamento:** negocia a dívida particular em parcelas com vencimento; em dia, fica fora da régua; baixa de parcela, quebra e quitação. Ver ADR-657.
+- **Pagamento misto no caixa:** um atendimento particular quitado com mais de uma forma numa só transação (ex.: parte no Pix, parte em dinheiro, parte no cartão), somando o valor. Ver ADR-655.
+- **Reembolso ao paciente:** devolução pelo caixa (dinheiro ou Pix) do saldo que o paciente tem a receber (sobra de adiantamento ou pagamento a maior), com motivo e autorização do admin. Ver ADR-658.
+- **Reapresentação de conta de convênio:** glosa mantida ou parcial pode ser reapresentada num novo lote TISS, com prazo, histórico e vínculo ao número do lote. Ver ADR-659.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.
