@@ -48,6 +48,7 @@ export const MODULOS = [
     // Início (ADR-523): a roda de módulos é a página inicial, com os alertas do dia em cima; o Meu dia tem página própria (#/meu-dia).
     t('Início', 'inicio', [], { desc: 'Os módulos do sistema e os alertas do dia.' }),
     t('Meu dia', 'meudia', [], { desc: 'Indicadores do dia do seu perfil e a carga da agenda na semana.' }),
+    t('Painel por área', 'hubdash', [], { desc: 'Números-chave de cada área num só lugar: agendamentos, assistência, exames e repasse médico.' }),
   ] },
   { id: 'atendimento', nome: 'Atendimento', icone: 'agenda', secao: 'atendimento', plano: 'clinicas', roda: true,
     descricao: 'Porta de entrada do paciente: agenda, recepção, fila e relacionamento.', telas: [

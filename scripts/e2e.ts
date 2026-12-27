@@ -8345,6 +8345,7 @@ async function main() {
     await secaoAdiantamento(q1);
     await secaoOrcAvulso(q1);
     await secaoRepasseEixos(q1);
+    await secaoHubDashboards(q1);
   }
 
 
@@ -20862,4 +20863,17 @@ async function secaoRepasseEixos(q1: (sql: string, params?: unknown[]) => Promis
   check('competência inválida → 400', (await call('faturamento', 'GET', '/api/v1/repasse/eixos?competencia=2026-13')).status === 400);
   check('recepção não vê o repasse por eixo → 403', (await call('recepcao', 'GET', `/api/v1/repasse/eixos?competencia=${comp.competence}`)).status === 403);
   check('isolamento (RLS): o relatório do tenant só soma os honorários do próprio tenant', perto(r.total, comp.soma), { total: r.total, tenant: comp.soma });
+}
+
+async function secaoHubDashboards(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzD. Hub de dashboards por área (ADR-638): números-chave de agendamentos, assistência, exames e repasse num só lugar');
+  const r = (await call('faturamento', 'GET', '/api/v1/dashboards/hub')).body;
+  const a = r?.areas;
+  check('estrutura: as quatro áreas presentes', !!a && !!a.agendamentos && !!a.assistencia && !!a.exames && !!a.repasse, Object.keys(a ?? {}));
+  const [{ pend }] = await q1(`SELECT count(*)::int AS pend FROM financial_records WHERE status = 'particular_pendente'`);
+  check('assistência: contas particulares pendentes batem com o banco', a?.assistencia?.contas_particulares_pendentes === pend, { hub: a?.assistencia?.contas_particulares_pendentes, banco: pend });
+  const [{ oa }] = await q1(`SELECT count(*)::int AS oa FROM quick_quotes WHERE status = 'aberto'`);
+  check('agendamentos: orçamentos avulsos abertos batem com o banco', a?.agendamentos?.orcamentos_avulsos_abertos === oa, { hub: a?.agendamentos?.orcamentos_avulsos_abertos, banco: oa });
+  check('números não negativos', [a?.agendamentos?.hoje, a?.agendamentos?.realizados, a?.exames?.hoje, a?.repasse?.atendimentos].every((n) => Number.isInteger(n) && n >= 0), a);
+  check('recepção não vê o painel por área → 403', (await call('recepcao', 'GET', '/api/v1/dashboards/hub')).status === 403);
 }

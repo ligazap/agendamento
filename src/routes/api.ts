@@ -54,6 +54,7 @@ import { cancelarComplemento, cancelarComplementoSchema, complementoSchema, list
 import { bancoContabil, bancoContabilSchema } from '../services/bancoContabil.js';
 import * as hon from '../services/honorarios.js';
 import * as rpe from '../services/repasseEixos.js';
+import * as hubd from '../services/hubDashboards.js';
 import * as com from '../services/comissoes.js';
 import * as orp from '../services/orcamentoParticular.js';
 import * as atd from '../services/atestados.js';
@@ -2233,6 +2234,10 @@ api.get('/honorarios/apuracoes/:id/extrato.csv', allow('faturamento'), h(async (
 api.get('/repasse/eixos', allow('faturamento', 'admin'), h(async (req, res) => {
   const q = rpe.eixosSchema.parse(req.query);
   res.json(await tx(req, (db) => rpe.porEixo(db, req.ctx, q)));
+}));
+// Hub de dashboards analíticos por área (ADR-638)
+api.get('/dashboards/hub', allow('faturamento', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => hubd.hub(db, req.ctx)));
 }));
 api.post('/honorarios/apuracoes/:id/cancel', allow('admin'), h(async (req, res) => {
   const id = uuidParam(req);
