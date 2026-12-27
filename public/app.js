@@ -20871,7 +20871,9 @@ const loadBloodBank = run(async () => {
     <div><b>${s.solicitacoes_abertas}</b>solicitações abertas</div><div class="${s.aguardando_reserva ? 'err' : ''}"><b>${s.aguardando_reserva}</b>aguardando reserva</div>
     <div class="${s.emergencias_abertas ? 'err' : ''}"><b>${s.emergencias_abertas}</b>emergências abertas</div><div><b>${s.reservadas}</b>bolsas reservadas</div>
     <div><b>${s.em_andamento}</b>transfusões em andamento</div><div><b>${s.transfusoes_30_dias}</b>transfusões em 30 dias</div>
-    <div class="${s.reacoes_30_dias ? 'err' : ''}"><b>${s.reacoes_30_dias}</b>reações em 30 dias</div><div><b>${s.descartes_30_dias}</b>descartes em 30 dias</div>`;
+    <div class="${s.reacoes_30_dias ? 'err' : ''}"><b>${s.reacoes_30_dias}</b>reações em 30 dias</div><div><b>${s.descartes_30_dias}</b>descartes em 30 dias</div>
+    <div><b>${s.taxa_reacao_pct === null ? '—' : fmtPct(s.taxa_reacao_pct)}</b>taxa de reação transfusional (30 d)</div>
+    <div><b>${s.taxa_descarte_pct === null ? '—' : fmtPct(s.taxa_descarte_pct)}</b>taxa de descarte de bolsas (30 d)</div>`;
   $('#bsEstoque').innerHTML = `<table class="bs-estoque"><thead><tr><th>Componente</th>${BS_TIPOS.map((t) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${
     Object.entries(BS_COMP).map(([c, n]) => `<tr><td>${esc(n)}</td>${BS_TIPOS.map((t) => `<td class="${r.estoque[c][t] ? '' : 'zero'}">${r.estoque[c][t]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   $('#bsSols').innerHTML = r.solicitacoes.length ? table([

@@ -1134,6 +1134,8 @@ async function main() {
   check('painel: estoque por tipo, reservas, reação e descarte no mês', pBB?.estoque?.hemacias?.['O+'] === 1 && pBB.estoque.hemacias['B+'] === 1 && pBB.estoque.hemacias['O-'] === 0
         && pBB.resumo.reservadas === 2 && pBB.resumo.reacoes_30_dias === 1 && pBB.resumo.descartes_30_dias === 1 && pBB.resumo.emergencias_abertas === 1
         && pBB.solicitacoes[0]?.urgencia === 'emergencia', { estoque: pBB?.estoque?.hemacias, resumo: pBB?.resumo });
+  check('painel: taxas de reação transfusional e de descarte de bolsas (30 d)', pBB?.resumo?.recebidas_30_dias >= 1
+        && typeof pBB.resumo.taxa_reacao_pct === 'number' && (pBB.resumo.taxa_descarte_pct === null || typeof pBB.resumo.taxa_descarte_pct === 'number'), pBB?.resumo);
   const audSt = ((await call('recepcao', 'GET', `/api/v1/audit?entidade_id=${st1.body?.id}`)).body?.eventos ?? []).map((e: any) => e.acao).reverse();
   check('auditoria da solicitação', audSt.join() === 'solicitacao,reserva,reserva,inicio_transfusao,fim_transfusao,devolucao,reserva,inicio_transfusao,reacao_transfusional', audSt);
 

@@ -160,8 +160,10 @@ export async function painelAgencia(db: Db, _ctx: Ctx) {
   const { rows: [m] } = await db.query(
     `SELECT count(*) FILTER (WHERE t.reaction AND t.finished_at > now() - interval '30 days')::int AS reacoes,
             count(*) FILTER (WHERE t.status IN ('concluida','interrompida') AND t.finished_at > now() - interval '30 days')::int AS transfusoes,
-            (SELECT count(*)::int FROM blood_units WHERE status = 'descartada' AND discarded_at > now() - interval '30 days') AS descartes
+            (SELECT count(*)::int FROM blood_units WHERE status = 'descartada' AND discarded_at > now() - interval '30 days') AS descartes,
+            (SELECT count(*)::int FROM blood_units WHERE received_at > now() - interval '30 days') AS recebidas
        FROM transfusions t`);
+  const pct = (n: number, base: number) => (base > 0 ? Math.round((n / base) * 1000) / 10 : null);
   return {
     resumo: {
       bolsas_disponiveis: bolsas.filter((b) => b.situacao === 'disponivel').length,
@@ -173,6 +175,8 @@ export async function painelAgencia(db: Db, _ctx: Ctx) {
       reservadas: todas.filter((t) => t.situacao === 'reservada').length,
       em_andamento: todas.filter((t) => t.situacao === 'em_andamento').length,
       transfusoes_30_dias: m.transfusoes, reacoes_30_dias: m.reacoes, descartes_30_dias: m.descartes,
+      recebidas_30_dias: m.recebidas,
+      taxa_reacao_pct: pct(m.reacoes, m.transfusoes), taxa_descarte_pct: pct(m.descartes, m.recebidas),
     },
     estoque, bolsas, solicitacoes: lista,
   };

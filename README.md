@@ -638,6 +638,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Permanência média e giro de leitos (ADR-641):** os Indicadores Hospitalares passam a trazer, além da ocupação, a média de permanência (TMP) e o giro (altas por leito), calculados pelas transições auditadas do leito.
 - **Densidade de IRAS (ADR-642):** o painel da CCIH passa a mostrar a densidade de incidência (IRAS e ICS de cateter por 1000 pacientes-dia), além da contagem, usando os pacientes-dia da ocupação de leitos.
 - **Indicadores da Manutenção (ADR-643):** a tela de Manutenção ganha MTTR (tempo médio de reparo das corretivas), parada média, % de preventivas e OS abertas/urgentes, pelos tempos das OS.
+- **Taxas de hemovigilância (ADR-644):** o painel da Agência Transfusional passa a mostrar a taxa de reação transfusional e a taxa de descarte de bolsas (30 dias), além das contagens.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.
