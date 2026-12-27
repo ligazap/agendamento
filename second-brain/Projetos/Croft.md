@@ -782,6 +782,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-668: portal — resultados de laboratório liberados ao paciente (laboratorio.doPaciente, sem schema novo, só os do paciente, sem crítico) (27/12/2026)
 - [x] ADR-669: estoque — contagem/inventário cíclico com acerto (tabelas inventory_counts e inventory_count_lines, migration 273, acerto por lote via movimento 'ajuste', acurácia) (27/12/2026)
 - [x] ADR-670: radioterapia — time-out de posicionamento por fração (tabela radiotherapy_timeouts, migration 273, gate no realizado via changeStatus, coluna no cronograma) (27/12/2026)
+- [x] ADR-671: Consultório Médico em tela própria (data-tab consultorio, fila do consultório, evolução/documentos/concluir) e duas linhas do tempo no PEP (agendados × anteriores; linhaDoTempo devolve anteriores/agendados, sem migration) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

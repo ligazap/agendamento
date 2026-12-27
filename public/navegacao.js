@@ -69,8 +69,8 @@ export const MODULOS = [
   { id: 'assistencial', nome: 'Assistencial', icone: 'coracao', secao: 'clinico', plano: 'clinicas', roda: true,
     descricao: 'Cuidado direto ao paciente: atendimento médico, enfermagem, internação crítica e prontuário.', telas: [
       t('Prontuário Eletrônico (PEP)', 'prontuario', ['planoalta', 'sintomas', 'tabagismo'], { desc: 'Alergias, problemas por CID-10, evoluções SOAP assinadas e linha do tempo.' }),
-      t('Consultório Médico', 'prontuario', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'sumarios'],
-        { desc: 'A área do médico: prontuário do paciente, evolução SOAP e os documentos (atestado, receita, encaminhamento, pedido de exames, relatório, sumário de alta).' }),
+      t('Consultório Médico', 'consultorio', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'sumarios'],
+        { desc: 'A área do médico para a consulta: fila do consultório, evolução SOAP, sinais vitais, os documentos (atestado, receita, encaminhamento, pedido de exames, relatório, sumário de alta) e a conclusão do atendimento.' }),
       t('Pronto-Atendimento', 'pa', ['portaagulha'], { desc: 'Urgência: chegada, classificação de risco, sepse com antibiótico em 60 min e desfecho.' }),
       t('Enfermagem', 'enfermagem', ['aprazamento', 'balancohidrico', 'glasgow', 'news', 'sondavesical', 'puncaovenosa', 'contencao', 'transporteinterno', 'escala'],
         { desc: 'Sinais vitais, checagem à beira do leito, escalas, balanço hídrico, acesso venoso periférico e escala de plantão.' }),
