@@ -756,6 +756,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-642: densidade de IRAS por 1000 pacientes-dia no painel da CCIH (só leitura) (27/12/2026)
 - [x] ADR-643: indicadores da Manutenção (MTTR, parada média, % de preventivas, OS abertas) (27/12/2026)
 - [x] ADR-644: taxas de hemovigilância (reação transfusional e descarte de bolsas) no painel da Agência (só leitura) (27/12/2026)
+- [x] ADR-645: stewardship de antimicrobianos (densidade de uso e taxa de reprovação) no painel da CCIH (só leitura) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

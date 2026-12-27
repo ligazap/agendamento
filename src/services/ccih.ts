@@ -276,7 +276,8 @@ export async function painelCcih(db: Db, ctx: Ctx) {
        FROM infection_cases`);
   const { rows: [d] } = await db.query(
     `SELECT round(avg(extract(epoch FROM decided_at - requested_at) / 3600)::numeric, 1)::float AS horas,
-            count(*) FILTER (WHERE status = 'reprovada')::int AS reprovadas, count(*) FILTER (WHERE decided_at IS NOT NULL)::int AS decididas
+            count(*) FILTER (WHERE status = 'reprovada')::int AS reprovadas, count(*) FILTER (WHERE decided_at IS NOT NULL)::int AS decididas,
+            count(*) FILTER (WHERE status = 'aprovada')::int AS aprovadas
        FROM antimicrobial_requests WHERE requested_at > now() - interval '30 days'`);
   // Pacientes-dia dos últimos 30 dias (ocupação de leitos, inclusive altas), para expressar a IRAS como densidade por 1000 pacientes-dia.
   const { rows: [pd] } = await db.query(
@@ -294,6 +295,8 @@ export async function painelCcih(db: Db, ctx: Ctx) {
       revisao_3_dia_pendente: ativos.filter((a) => !a.revisao && hoje >= a.revisao_prevista).length,
       passou_da_duracao: ativos.filter((a) => hoje > a.fim_previsto).length,
       tempo_medio_decisao_h: d.horas, reprovadas_30_dias: d.reprovadas, decididas_30_dias: d.decididas,
+      taxa_reprovacao_pct: d.decididas ? Math.round((d.reprovadas / d.decididas) * 1000) / 10 : null,
+      densidade_uso_atb_1000: dens(d.aprovadas),
       iras_em_investigacao: casos.filter((c: any) => c.status === 'investigacao').length,
       iras_confirmadas_30_dias: m.confirmadas, ics_cateter_30_dias: m.ics_cateter, germes_mr_30_dias: m.mr,
       pacientes_dia_30_dias: pacientesDia,

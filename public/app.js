@@ -20367,7 +20367,9 @@ const loadCcih = run(async () => {
     <div><b>${s.germes_mr_30_dias}</b>germes multirresistentes (30 d)</div><div><b>${s.precaucoes_ativas}</b>precauções ativas</div>
     <div><b>${s.densidade_iras_1000 === null ? '—' : String(s.densidade_iras_1000).replace('.', ',')}</b>IRAS / 1000 pac.-dia (30 d)</div>
     <div><b>${s.densidade_ics_cateter_1000 === null ? '—' : String(s.densidade_ics_cateter_1000).replace('.', ',')}</b>ICS de cateter / 1000 pac.-dia</div>
-    <div><b>${num(s.pacientes_dia_30_dias)}</b>pacientes-dia (30 d)</div>`;
+    <div><b>${num(s.pacientes_dia_30_dias)}</b>pacientes-dia (30 d)</div>
+    <div><b>${s.densidade_uso_atb_1000 === null ? '—' : String(s.densidade_uso_atb_1000).replace('.', ',')}</b>antimicrobianos / 1000 pac.-dia (30 d)</div>
+    <div><b>${s.taxa_reprovacao_pct === null ? '—' : fmtPct(s.taxa_reprovacao_pct)}</b>taxa de reprovação de antimicrobianos (30 d)</div>`;
   $('#ihAtbLista').innerHTML = table([
     ['Pedido', (a) => `<b>${esc(a.codigo)}</b><div class="sub">${dataHora(a.solicitado.em)} · ${esc(a.prescritor)}</div>`],
     ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario ?? '')}</div>`],

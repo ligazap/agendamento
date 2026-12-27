@@ -1430,6 +1430,10 @@ async function main() {
         && 'densidade_iras_1000' in ih_pn2.resumo
         && (ih_pn2.resumo.densidade_ics_cateter_1000 === null || typeof ih_pn2.resumo.densidade_ics_cateter_1000 === 'number'),
         { pd: ih_pn2.resumo.pacientes_dia_30_dias, dens_ics: ih_pn2.resumo.densidade_ics_cateter_1000 });
+  check('painel: densidade de uso de antimicrobianos e taxa de reprovação (stewardship)', 'densidade_uso_atb_1000' in ih_pn2.resumo
+        && (ih_pn2.resumo.densidade_uso_atb_1000 === null || typeof ih_pn2.resumo.densidade_uso_atb_1000 === 'number')
+        && (ih_pn2.resumo.taxa_reprovacao_pct === null || typeof ih_pn2.resumo.taxa_reprovacao_pct === 'number'),
+        { dens_atb: ih_pn2.resumo.densidade_uso_atb_1000, reprov: ih_pn2.resumo.taxa_reprovacao_pct });
   check('recepção não encerra precaução → 403', (await call('recepcao', 'POST', `/api/v1/ccih/precautions/${ih_g.body?.id}/end`, { motivo: 'Painel viral negativo' })).status === 403);
   const ih_eg = await call('admin', 'POST', `/api/v1/ccih/precautions/${ih_g.body?.id}/end`, { motivo: 'Painel viral negativo' });
   check('CCIH encerra a precaução', ih_eg.body?.encerrada === true, ih_eg.body);
