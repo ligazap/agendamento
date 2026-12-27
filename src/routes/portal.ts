@@ -25,6 +25,7 @@ import * as pre from '../services/preConsulta.js';
 import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
+import * as alta from '../services/sumarioAlta.js';
 import * as ch from '../services/chamada.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as dt from '../services/distress.js';
@@ -169,6 +170,13 @@ function relatoriosDoPortal(rs: Awaited<ReturnType<typeof portal.painel>>['relat
   const dia = (d: Date | string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: tz });
   return `<h2>Relatórios médicos (12 meses)</h2><div class="card"><table>${rs.map((r) => `<tr><td><b>${esc(r.finalidade)}</b>${r.destinatario ? ` · ${esc(r.destinatario)}` : ''}
 <div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitido_em))} · ${esc(r.medico)}</div></td><td class="v"><a href="/portal/relatorio/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>`;
+}
+
+function sumariosDoPortal(ss: Awaited<ReturnType<typeof portal.painel>>['sumarios'], tz: string) {
+  if (!ss.length) return '';
+  const dia = (d: Date | string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: tz });
+  return `<h2>Sumários de alta (12 meses)</h2><div class="card"><table>${ss.map((s) => `<tr><td><b>Sumário de alta</b> · alta em ${esc(s.alta_em.split('-').reverse().join('/'))}
+<div class="muted">${esc(s.codigo)} · ${esc(dia(s.emitido_em))} · ${esc(s.medico)}</div></td><td class="v"><a href="/portal/sumario/${s.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>`;
 }
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const csrfDe = (sessao: string) => createHash('sha256').update(`${sessao}:csrf`).digest('hex').slice(0, 32);
@@ -471,7 +479,7 @@ ${f('consentimento', `<input type="hidden" name="finalidade" value="${esc(c.fina
   pagina(res, 200, 'Portal do paciente', `<div class="topo"><div><p class="muted">${esc(s.ctx.tenantName)}</p><h1>Olá, ${esc(s.paciente.nome.split(' ')[0])}</h1>
 <p class="muted">Prontuário ${esc(s.paciente.prontuario)} · link válido até ${esc(dia(s.vence_em, tz))}</p></div>${f('sair', '<button type="submit" class="sec">Sair</button>')}</div>
 ${msg}${av.atrasos.map((a) => `<div class="card aviso"><b>Atraso hoje</b><p>${esc(a.profissional)} está com atraso de cerca de ${a.minutos} minutos. Seu horário: ${esc(a.hora)}. Pedimos desculpas.</p></div>`).join('')}${av.kits.slice(0, 1).map((k) => `<details class="card" open><summary>Sua primeira consulta${k.especialidade ? ` de ${esc(k.especialidade)}` : ''} (${esc(k.dia)}): o que levar e como se preparar</summary><p>${esc(k.texto).replace(/\n/g, '<br>')}</p></details>`).join('')}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
-<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Prefere que a gente ligue?</h2><details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${sumariosDoPortal(p.sumarios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}<h2>Prefere que a gente ligue?</h2><details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
 <label>Melhor turno</label><select name="periodo"><option value="qualquer">Qualquer horário</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select>
 <label>Detalhes (opcional)</label><input type="text" name="detalhes" maxlength="300"><button type="submit">Pedir ligação</button><p class="muted">Ligamos para o telefone do seu cadastro em até 24 horas.</p>`)}</details><h2>Financeiro</h2>${fin}
 ${qr ? `<details class="card"><summary>Meu cartão (QR para o totem)</summary><p class="muted">Mostre este QR no leitor do totem da recepção ou ao atendente: ele traz o seu prontuário.</p>
@@ -767,6 +775,16 @@ portalRouter.get('/relatorio/:id', (req, res) => comSessao(req, res, async (db, 
   const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
   res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
   res.send(rlm.paginaImpressa(r, s.ctx.tenantName, s.ctx.timezone, `${base}/verificar/${r.verificacao}`, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
+}));
+
+// Sumário de alta verificável (ADR-650): o paciente abre e imprime os seus (não cancelados, 12 meses)
+portalRouter.get('/sumario/:id', (req, res) => comSessao(req, res, async (db, s) => {
+  const id = String(req.params.id);
+  const d = /^[0-9a-f-]{36}$/.test(id) ? (await alta.doPaciente(db, s.ctx, s.paciente.id)).find((x) => x.id === id) : undefined;
+  if (!d) return void simples(res, 404, 'Sumário de alta', 'Sumário de alta não encontrado.');
+  const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
+  res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
+  res.send(alta.paginaImpressa(d, s.ctx.tenantName, s.ctx.timezone, `${base}/verificar/${d.verificacao}`, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
 }));
 
 // ---------------------------------------------------------------- autoagendamento (ADR-095)

@@ -65,6 +65,7 @@ import * as pre from '../services/preConsulta.js';
 import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
+import * as alta from '../services/sumarioAlta.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
 import * as rmd from '../services/reuniaoMultidisciplinar.js';
@@ -2410,6 +2411,30 @@ api.post('/medical-reports/:id/cancel', allow('recepcao'), h(async (req, res) =>
   const id = uuidParam(req);
   const b = rlm.cancelarSchema.parse(req.body);
   res.json(await tx(req, (db) => rlm.cancelar(db, req.ctx, id, b)));
+}));
+// ---------------------------------------------------------------- sumário de alta verificável (ADR-650)
+api.get('/discharge-summaries', allow(...STAFF), h(async (req, res) => {
+  const q = alta.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => alta.listar(db, req.ctx, q)));
+}));
+api.post('/discharge-summaries', allow('recepcao'), h(async (req, res) => {
+  const b = alta.emitirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => alta.emitir(db, req.ctx, b)));
+}));
+api.get('/discharge-summaries/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => alta.ver(db, req.ctx, id)));
+}));
+api.get('/discharge-summaries/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const r = await tx(req, (db) => alta.ver(db, req.ctx, id));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="${r.codigo}.html"`);
+  res.send(alta.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, `${baseLink(req)}/verificar/${r.verificacao}`));
+}));
+api.post('/discharge-summaries/:id/cancel', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = alta.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => alta.cancelar(db, req.ctx, id, b)));
 }));
 // ---------------------------------------------------------------- questionário pré-consulta (ADR-100)
 api.get('/pre-visits', allow(...STAFF), h(async (req, res) => {

@@ -8369,6 +8369,7 @@ async function main() {
     await secaoHubDashboards(q1);
     await secaoWorklistsLeva7(q1);
     await secaoPepModelosVitais(q1);
+    await secaoSumarioAlta(q1);
   }
 
 
@@ -20939,6 +20940,66 @@ async function secaoPepModelosVitais(q1: (sql: string, params?: unknown[]) => Pr
   const [rls] = await q1(`SELECT relrowsecurity FROM pg_class WHERE relname = 'note_templates'`);
   check('note_templates com RLS ligado', rls?.relrowsecurity === true);
   const perms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'note_templates'`);
+  check('sem grant a anon/authenticated e sem DELETE', !perms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee))
+        && !perms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), perms);
+}
+
+async function secaoSumarioAlta(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzG. Sumário de alta verificável (ADR-650): emissão, texto congelado, conferência pública sem dado clínico, cancelamento, portal, RLS');
+  // atendimento realizado, com médico (conselho), dentro do prazo e ainda sem sumário de alta ativo
+  const [at] = await q1(`SELECT a.id, a.protocol, a.tenant_id, p.name AS paciente, p.medical_record AS pr
+     FROM appointments a JOIN professionals pf ON pf.id = a.professional_id JOIN patients p ON p.id = a.patient_id
+    WHERE a.status IN ('realizado','em_atendimento') AND pf.kind IN ('medico','anestesista') AND pf.council IS NOT NULL
+      AND (a.start_at AT TIME ZONE 'America/Sao_Paulo')::date >= (now() AT TIME ZONE 'America/Sao_Paulo')::date - 30
+      AND NOT EXISTS (SELECT 1 FROM discharge_summaries d WHERE d.appointment_id = a.id AND d.cancelled_at IS NULL)
+    ORDER BY a.start_at DESC LIMIT 1`);
+  check('há atendimento realizado com médico para o sumário de alta', !!at?.protocol, { protocolo: at?.protocol });
+  if (!at?.protocol) return;
+  const saP = (b: any, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/discharge-summaries', b);
+  const saCod = async (b: any) => (await saP(b)).body?.erro?.codigo;
+  const b1 = { protocolo: at.protocol, motivo: 'Internação para quimioterapia de consolidação, sem intercorrências no período',
+               diagnosticos: 'Carcinoma de mama (CID-10 C50.9), em tratamento adjuvante', procedimentos: 'Infusão de antraciclina supervisionada',
+               evolucao: 'Paciente evoluiu estável durante a internação, boa aceitação do esquema, sem toxicidade limitante',
+               medicacoes_alta: 'Ondansetrona 8mg VO 8/8h por 3 dias; dexametasona 4mg VO 12/12h por 2 dias',
+               orientacoes: 'Retornar em caso de febre, sangramento ou vômitos persistentes; manter hidratação', retorno: 'Ambulatório de oncologia em 21 dias',
+               cid: 'c50.9', cid_autorizado: true };
+  check('permissões (farmácia e faturamento 403); CID sem autorização; validação (motivo curto) → 400/422',
+        (await saP(b1, 'farmacia')).status === 403 && (await saP(b1, 'faturamento')).status === 403
+        && await saCod({ ...b1, cid_autorizado: false }) === 'CID_SEM_AUTORIZACAO' && (await saP({ ...b1, motivo: 'curto' })).status === 400);
+  const r1 = await saP(b1);
+  check('sumário emitido: código SUM, CID normalizado no texto, médico e seções congelados, válido', r1.status === 201
+        && /^SUM-\d{4}-\d{6}$/.test(r1.body?.codigo) && r1.body?.situacao === 'valido' && r1.body?.cid === 'C50.9'
+        && r1.body?.texto.includes('Motivo:') && r1.body?.texto.includes('Diagnósticos:') && r1.body?.texto.includes('CID-10 C50.9')
+        && r1.body?.texto.includes('Orientações:') && !!r1.body?.medico?.conselho, r1.body);
+  check('um sumário válido por atendimento: o segundo → 409', await saCod(b1) === 'JA_EMITIDO');
+  // lista e busca
+  const saL = (await call('faturamento', 'GET', `/api/v1/discharge-summaries?busca=${encodeURIComponent(r1.body.codigo)}`)).body;
+  check('lista: busca pelo código devolve o sumário', saL?.sumarios?.length === 1 && saL.sumarios[0].id === r1.body.id, saL);
+  // o banco recusa alterar o sumário emitido (gatilho de imutabilidade)
+  const trava = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [at.tenant_id]);
+    try { await c.query(`UPDATE discharge_summaries SET recommendations = 'alterado' WHERE id = $1`, [r1.body.id]); return 'alterou'; }
+    catch (e: any) { return e.message as string; } finally { await c.query('ROLLBACK'); } } finally { c.release(); } })();
+  check('o banco recusa alterar o sumário emitido', trava.includes('não pode ser alterado'), trava);
+  // impressão e conferência pública
+  const pr = await fetch(`${BASE}/api/v1/discharge-summaries/${r1.body.id}/print`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } }), prHtml = await pr.text();
+  check('impressão: título, texto, CID e código de verificação', pr.status === 200 && prHtml.includes('Sumário de alta')
+        && prHtml.includes('CID-10 C50.9') && prHtml.includes(r1.body.verificacao));
+  const vf = await fetch(`${BASE}/verificar/${r1.body.verificacao}`), vfHtml = await vf.text();
+  check('/verificar: válido, período e médico, nome abreviado; sem diagnósticos, medicações nem texto', vf.status === 200
+        && vfHtml.includes('Conferência de sumário de alta') && vfHtml.includes('Sumário de alta válido')
+        && !vfHtml.includes('C50.9') && !vfHtml.includes('antraciclina') && !vfHtml.includes('Ondansetrona'), vfHtml.slice(0, 200));
+  // cancelamento
+  const cn = (k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/discharge-summaries/${r1.body.id}/cancel`, { motivo: 'Diagnóstico corrigido' });
+  check('cancelar: faturamento 403; cancela; de novo → 409; /verificar passa a mostrar cancelado',
+        (await cn('faturamento')).status === 403 && (await cn()).body?.situacao === 'cancelado' && (await cn()).body?.erro?.codigo === 'JA_CANCELADO'
+        && (await (await fetch(`${BASE}/verificar/${r1.body.verificacao}`)).text()).includes('Sumário de alta cancelado'));
+  // auditoria, RLS e grants
+  const [aud] = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'discharge_summary' AND entity_id = $1 AND action IN ('emissao','cancelamento')`, [r1.body.id]);
+  check('sumário auditado (emissão e cancelamento)', aud.n === 2, aud);
+  const [rls] = await q1(`SELECT relrowsecurity FROM pg_class WHERE relname = 'discharge_summaries'`);
+  check('discharge_summaries com RLS ligado', rls?.relrowsecurity === true);
+  const perms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'discharge_summaries'`);
   check('sem grant a anon/authenticated e sem DELETE', !perms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee))
         && !perms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), perms);
 }

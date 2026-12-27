@@ -217,6 +217,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zz', data: 'dezembro de 2026', titulo: 'Sumário de alta verificável', itens: [
+    'Consultório Médico: nova tela Sumários de alta — motivo, diagnósticos, evolução, procedimentos, medicações na alta, orientações e retorno, em nome do médico do atendimento.',
+    'O texto não muda depois de emitido (congelado por hash) e tem código de verificação: quem recebe confere em /verificar (o período e o médico aparecem; os diagnósticos, as medicações e o texto, não).',
+    'O paciente vê e imprime os seus sumários pelo portal.',
+  ] },
   { versao: '2026-12-zy', data: 'dezembro de 2026', titulo: 'Prontuário: modelos de evolução e gráfico de sinais vitais', itens: [
     'Evolução (SOAP): além dos modelos fixos, agora o hospital cadastra os seus próprios textos padrão (botão Modelos no prontuário).',
     'Prontuário: nova seção Sinais vitais, com o último valor e a tendência (gráfico) de temperatura, FC, FR, PA, SpO₂, dor e peso.',
