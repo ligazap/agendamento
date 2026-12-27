@@ -238,6 +238,56 @@ export async function adendo(db: Db, ctx: Ctx, id: string, b: z.infer<typeof ade
   return notaView(rows.find((x: any) => x.id === id), rows.filter((x: any) => x.id !== id));
 }
 
+// ------------------------------------------------------------------ modelos de evolução (SOAP) — ADR-648
+export const modeloEvolucaoSchema = z.object({
+  nome: texto(80),
+  tipo: z.enum(['consulta', 'evolucao', 'intercorrencia', 'orientacao']).default('evolucao'),
+  especialidade: z.string().trim().max(60).optional(),
+  subjetivo: texto(4000).optional(),
+  objetivo: texto(4000).optional(),
+  avaliacao: texto(4000).optional(),
+  plano: texto(4000).optional(),
+}).refine((b) => !!(b.subjetivo || b.objetivo || b.avaliacao || b.plano), { message: 'Preencha ao menos um campo do modelo (S, O, A ou P)' });
+
+const modeloView = (m: any) => ({
+  id: m.id, code: m.code, nome: m.name, tipo: m.kind, especialidade: m.specialty,
+  subjetivo: m.subjective, objetivo: m.objective, avaliacao: m.assessment, plano: m.plan, ativo: m.active,
+});
+export async function listarModelos(db: Db, _ctx: Ctx) {
+  const { rows } = await db.query(`SELECT * FROM note_templates WHERE active ORDER BY name`);
+  return { modelos: rows.map(modeloView) };
+}
+export async function criarModelo(db: Db, ctx: Ctx, b: z.infer<typeof modeloEvolucaoSchema>) {
+  const code = await contador(db, ctx, 'MEV');
+  const { rows: [m] } = await db.query(
+    `INSERT INTO note_templates (tenant_id, code, name, kind, specialty, subjective, objective, assessment, plan, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    [ctx.tenantId, code, b.nome, b.tipo, b.especialidade ?? null, b.subjetivo ?? null, b.objetivo ?? null, b.avaliacao ?? null, b.plano ?? null, ator(ctx)]);
+  await audit(db, ctx, { entity: 'note_template', entityId: m.id, action: 'criacao', diff: { codigo: code, nome: b.nome, tipo: b.tipo } });
+  return modeloView(m);
+}
+export async function inativarModelo(db: Db, ctx: Ctx, id: string) {
+  const { rows: [m] } = await db.query(`UPDATE note_templates SET active = false WHERE id = $1 RETURNING *`, [id]);
+  if (!m) throw notFound('Modelo de evolução');
+  await audit(db, ctx, { entity: 'note_template', entityId: id, action: 'inativacao', diff: { codigo: m.code } });
+  return modeloView(m);
+}
+
+// ------------------------------------------------------------------ série de sinais vitais p/ gráfico — ADR-649
+export async function sinaisVitais(db: Db, _ctx: Ctx, q: { prontuario: string }) {
+  const { patientId } = await paciente(db, q);
+  const { rows } = await db.query(
+    `SELECT measured_at, phase, temperature, heart_rate, resp_rate, systolic_bp, diastolic_bp, spo2, pain, weight_kg
+       FROM vital_signs WHERE patient_id = $1 ORDER BY measured_at DESC LIMIT 200`, [patientId]);
+  const afericoes = rows.map((r: any) => ({
+    em: r.measured_at, fase: r.phase,
+    temperatura: r.temperature == null ? null : Number(r.temperature),
+    fc: r.heart_rate, fr: r.resp_rate, pas: r.systolic_bp, pad: r.diastolic_bp,
+    spo2: r.spo2, dor: r.pain, peso: r.weight_kg == null ? null : Number(r.weight_kg),
+  }));
+  return { afericoes };
+}
+
 // ------------------------------------------------------------------ resumo e linha do tempo
 export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const { rows: [p] } = await db.query(

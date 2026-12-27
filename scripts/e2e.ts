@@ -8368,6 +8368,7 @@ async function main() {
     await secaoRepasseEixos(q1);
     await secaoHubDashboards(q1);
     await secaoWorklistsLeva7(q1);
+    await secaoPepModelosVitais(q1);
   }
 
 
@@ -20912,4 +20913,32 @@ async function secaoWorklistsLeva7(q1: (sql: string, params?: unknown[]) => Prom
   const ex = await call('recepcao', 'GET', `/api/v1/appointments?data=${exa[0]?.dia}&tipo=exame`);
   const exAgs = ex.body?.agendamentos ?? [];
   check('exames do dia: só agendamentos de exame', ex.status === 200 && exAgs.length >= 1 && exAgs.every((a: any) => a.tipo === 'exame'), { n: exAgs.length });
+}
+
+async function secaoPepModelosVitais(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzF. PEP: modelos de evolução (SOAP) configuráveis e gráfico de sinais vitais (ADR-648/649)');
+  // Modelo de evolução (texto padrão do hospital): cadastra, aparece na lista, inativa e some.
+  const nome = `Modelo e2e ${Date.now()}`;
+  const novo = await call('recepcao', 'POST', '/api/v1/records/note-templates', { nome, tipo: 'evolucao', avaliacao: 'Avaliação padrão.', plano: 'Plano padrão.' });
+  check('cadastra modelo de evolução (código MEV)', novo.status === 201 && /^MEV-/.test(novo.body?.code) && novo.body?.nome === nome, novo.body);
+  check('modelo exige ao menos um campo S/O/A/P → 400', (await call('recepcao', 'POST', '/api/v1/records/note-templates', { nome: 'vazio' })).status === 400);
+  const listou = await call('recepcao', 'GET', '/api/v1/records/note-templates');
+  check('modelo cadastrado aparece na lista', listou.status === 200 && listou.body?.modelos?.some((m: any) => m.id === novo.body?.id));
+  const inat = await call('recepcao', 'POST', `/api/v1/records/note-templates/${novo.body?.id}/inactivate`, {});
+  check('inativa e some da lista', inat.status === 200 && inat.body?.ativo === false
+        && !(await call('recepcao', 'GET', '/api/v1/records/note-templates')).body?.modelos?.some((m: any) => m.id === novo.body?.id));
+  const [aud] = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'note_template' AND entity_id = $1 AND action IN ('criacao','inativacao')`, [novo.body?.id]);
+  check('modelo auditado (criação e inativação)', aud.n === 2, aud);
+  // Gráfico de sinais vitais: série do paciente que já tem aferições.
+  const [pac] = await q1(`SELECT p.medical_record AS pr FROM vital_signs v JOIN patients p ON p.id = v.patient_id ORDER BY v.measured_at DESC LIMIT 1`);
+  check('há paciente com sinais vitais aferidos', !!pac?.pr, pac);
+  const sv = await call('recepcao', 'GET', `/api/v1/records/vital-signs?prontuario=${encodeURIComponent(pac.pr)}`);
+  check('série de sinais vitais devolve aferições com as chaves do gráfico', sv.status === 200 && sv.body?.afericoes?.length >= 1
+        && sv.body.afericoes.every((a: any) => 'em' in a && 'fc' in a && 'spo2' in a && 'temperatura' in a), { n: sv.body?.afericoes?.length });
+  // RLS/grants: anon e authenticated não têm acesso à tabela.
+  const [rls] = await q1(`SELECT relrowsecurity FROM pg_class WHERE relname = 'note_templates'`);
+  check('note_templates com RLS ligado', rls?.relrowsecurity === true);
+  const perms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'note_templates'`);
+  check('sem grant a anon/authenticated e sem DELETE', !perms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee))
+        && !perms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), perms);
 }
