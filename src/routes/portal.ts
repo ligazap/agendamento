@@ -27,6 +27,7 @@ import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
 import * as alta from '../services/sumarioAlta.js';
+import * as atcad from '../services/atualizacaoCadastro.js';
 import * as ch from '../services/chamada.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as dt from '../services/distress.js';
@@ -248,6 +249,8 @@ const MSG: Record<string, [string, boolean]> = {
   HORARIO_PASSADO: ['Esse horário já passou.', true],
   TRANSICAO_INVALIDA: ['Esse agendamento não pode mais ser alterado pelo portal.', true],
   VALIDACAO: ['Confira os dados do formulário.', true],
+  contato_enviado: ['Recebemos sua atualização de contato. A recepção vai conferir e aplicar no seu cadastro.', false],
+  SEM_CAMPOS: ['Preencha ao menos um dado de contato para atualizar.', true],
   erro: ['Não foi possível concluir. Tente de novo ou fale com a recepção.', true],
 };
 
@@ -485,6 +488,7 @@ ${msg}${av.atrasos.map((a) => `<div class="card aviso"><b>Atraso hoje</b><p>${es
 <label>Detalhes (opcional)</label><input type="text" name="detalhes" maxlength="300"><button type="submit">Pedir ligação</button><p class="muted">Ligamos para o telefone do seu cadastro em até 24 horas.</p>`)}</details><h2>Financeiro</h2>${fin}
 ${qr ? `<details class="card"><summary>Meu cartão (QR para o totem)</summary><p class="muted">Mostre este QR no leitor do totem da recepção ou ao atendente: ele traz o seu prontuário.</p>
 <div style="max-width:200px;margin:8px auto">${qr}</div><p style="text-align:center"><b>${esc(s.paciente.prontuario)}</b></p></details>` : ''}
+<h2>Meus dados</h2><div class="card"><p>Mudou de telefone, e-mail ou endereço? <a href="/portal/meus-dados">Atualizar meus dados de contato</a>. A recepção confere antes de gravar.</p></div>
 <h2>Privacidade (LGPD)</h2><p class="muted">Avisos essenciais (confirmação, preparo, laudo) chegam sempre. Aqui você escolhe o resto.</p>${cons}${peds}
 <details class="card"><summary>Fazer um pedido sobre os meus dados</summary>${f('pedido', `<label>Pedido</label><select name="tipo">${tipos}</select>
 <label>Detalhes</label><textarea name="detalhes" rows="4" required minlength="5" maxlength="2000"></textarea><button type="submit">Enviar pedido</button>`)}</details>`);
@@ -523,6 +527,7 @@ acao('/cancelar/:id', async (db, s, req) => { await portal.cancelar(db, s, Strin
 acao('/consentimento', async (db, s, req) => { await portal.consentir(db, s, portal.consentSchema.parse(req.body)); return 'consentimento'; });
 acao('/pedido', async (db, s, req) => { await portal.pedir(db, s, portal.pedidoSchema.parse(req.body)); return 'pedido'; });
 acao('/ligacao', async (db, s, req) => { await rlg.pedirPeloPortal(db, s.ctx, s.paciente.id, rlg.portalSchema.parse(req.body)); return 'ligacao'; });
+acao('/atualizar-contato', async (db, s, req) => { await atcad.solicitar(db, s.ctx, s.paciente.id, atcad.solicitarSchema.parse(req.body)); return 'contato_enviado'; });
 acao('/chegada', async (db, s, req) => {
   const b = ch.chegadaPortalSchema.safeParse(req.body);
   if (!b.success) throw new AppError(422, 'CODIGO_CHEGADA_INVALIDO', 'código');
@@ -796,6 +801,40 @@ portalRouter.get('/sumario/:id', (req, res) => comSessao(req, res, async (db, s)
   const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
   res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
   res.send(alta.paginaImpressa(d, s.ctx.tenantName, s.ctx.timezone, `${base}/verificar/${d.verificacao}`, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
+}));
+
+// Atualizar meus dados de contato (ADR-651): o paciente propõe, a recepção confere e aplica
+portalRouter.get('/meus-dados', (req, res) => comSessao(req, res, async (db, s, tok) => {
+  const m = typeof req.query.m === 'string' ? req.query.m : undefined;
+  const a = await atcad.atuais(db, s.ctx, s.paciente.id);
+  const { rows: [pend] } = await db.query(
+    `SELECT created_at FROM patient_update_requests WHERE patient_id = $1 AND status = 'pendente'`, [s.paciente.id]);
+  const csrf = csrfDe(tok);
+  const esc2 = (v: string) => esc(v);
+  const campo = (name: string, rotulo: string, extra = '') =>
+    `<label>${esc(rotulo)}</label><input type="text" name="${name}" value="${esc2(a[name as keyof typeof a] ?? '')}" ${extra}>`;
+  const aviso = m && MSG[m] ? `<div class="card ${MSG[m][1] ? 'aviso' : 'ok'}">${esc(MSG[m][0])}</div>` : '';
+  const pendNota = pend ? '<div class="card aviso">Você já tem uma atualização aguardando a conferência da recepção. Enviar de novo substitui a anterior.</div>' : '';
+  pagina(res, 200, 'Meus dados de contato', `<div class="topo"><h1>Meus dados de contato</h1><a href="/portal/" class="sec" style="margin-top:28px">← Voltar</a></div>
+${aviso}${pendNota}
+<p class="muted">Atualize o que mudou. A recepção confere antes de gravar no seu cadastro. Deixe em branco o que não quiser mudar.</p>
+<form method="post" action="/portal/atualizar-contato" class="card"><input type="hidden" name="csrf" value="${csrf}">
+${campo('telefone', 'WhatsApp (com DDD)')}
+${campo('email', 'E-mail')}
+${campo('telefone2', '2º telefone (opcional)')}
+<h3>Endereço</h3>
+${campo('cep', 'CEP')}
+${campo('logradouro', 'Logradouro')}
+${campo('numero', 'Número')}
+${campo('complemento', 'Complemento')}
+${campo('bairro', 'Bairro')}
+${campo('cidade', 'Cidade')}
+${campo('uf', 'UF')}
+<h3>Contato de emergência</h3>
+${campo('contato_emergencia', 'Nome')}
+${campo('telefone_emergencia', 'Telefone')}
+${campo('parentesco_emergencia', 'Parentesco')}
+<button type="submit">Enviar atualização</button></form>`);
 }));
 
 // ---------------------------------------------------------------- autoagendamento (ADR-095)

@@ -212,6 +212,7 @@
           <button data-tab="mapasalas">Mapa de salas do dia</button>
           <button data-tab="naochegaram">Pacientes que não chegaram</button>
           <button data-tab="docsatend">Documentos do atendimento</button>
+          <button data-tab="atualcadastro">Atualizações do portal</button>
           <button data-tab="guiches">Guichês</button>
           <button data-tab="permanencia" data-role="admin">Tempo de permanência</button>
           <button data-tab="esperahora" data-role="admin">Espera por horário</button>
@@ -3816,6 +3817,14 @@
         <p class="muted small">O que o paciente traz para cada procedimento (pedido médico, guia, exames anteriores). Na chegada, a recepção (ou o guichê) marca o que foi entregue e vê o obrigatório que falta.</p>
         <div class="toolbar"><input id="dcpProto" placeholder="Protocolo do agendamento" aria-label="Protocolo do agendamento"><button type="button" class="primary" id="dcpConferir">Conferir documentos</button><button type="button" id="dcpNovo" data-admin>Novo documento</button></div>
         <div id="dcpLista"></div>
+      </section>
+      <section id="tab-atualcadastro" class="tab" hidden>
+        <p class="muted small">Atualizações de contato que o paciente enviou pelo portal (WhatsApp, e-mail, endereço, contato de emergência). Nada entra no cadastro sem conferência: aplique para gravar ou recuse com um motivo.</p>
+        <div class="toolbar">
+          <select id="acpStatus"><option value="pendente">Pendentes</option><option value="aplicado">Aplicadas</option><option value="recusado">Recusadas</option></select>
+          <button id="acpRefresh">Atualizar</button>
+        </div>
+        <div id="acpList"></div>
       </section>
       <!-- GUICHÊS (ADR-575) -->
       <section id="tab-guiches" class="tab" hidden>

@@ -5834,6 +5834,40 @@ async function main() {
     const lpPerms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'exam_report_files'`);
     check('exam_report_files: RLS ligado, sem grant a anon/authenticated e sem DELETE', lpRls?.relrowsecurity === true
       && !lpPerms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee)) && !lpPerms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), lpPerms);
+    // atualização de cadastro e contatos pelo portal (ADR-651)
+    const acPend = async () => ((await call('recepcao', 'GET', '/api/v1/patient-update-requests?status=pendente')).body?.solicitacoes ?? []).filter((s: any) => s.paciente.id === ptA);
+    check('/portal/meus-dados mostra o contato atual e o formulário (sem script)', await (async () => { const r = await fetch(`${BASE}/portal/meus-dados`, { headers: { cookie: `lsportal=${ptSess}` } }); const t = await r.text();
+      return r.status === 200 && t.includes('Meus dados de contato') && t.includes('name="telefone"') && !t.includes('<script'); })());
+    check('sem nenhum campo → validação; não cria solicitação', (await ptAct('atualizar-contato', {})).headers.get('location') === '/portal/?m=VALIDACAO' && (await acPend()).length === 0);
+    const ac1 = await ptAct('atualizar-contato', { telefone: '+5511955554444', email: 'alfa.novo@e2e.test', cidade: 'Campinas' });
+    check('paciente envia atualização de contato: vira solicitação pendente (nada gravado ainda)', ac1.headers.get('location') === '/portal/?m=contato_enviado'
+      && (await acPend()).length === 1 && (await q1(`SELECT phone_whatsapp FROM patients WHERE id = $1`, [ptA]))[0].phone_whatsapp !== '+5511955554444', (await acPend())[0]);
+    await ptAct('atualizar-contato', { telefone: '+5511955554444', email: 'alfa.novo@e2e.test', cidade: 'Sorocaba' });
+    const acList = await acPend();
+    check('reenviar substitui a pendente anterior (uma pendente por paciente)', acList.length === 1
+      && acList[0].campos.find((c: any) => c.rotulo === 'Cidade')?.valor === 'Sorocaba', acList.map((x: any) => x.campos));
+    const acId = acList[0].id;
+    check('aplicar: faturamento 403', (await call('faturamento', 'POST', `/api/v1/patient-update-requests/${acId}/apply`)).status === 403);
+    const acAp = await call('recepcao', 'POST', `/api/v1/patient-update-requests/${acId}/apply`);
+    const [acPat] = await q1(`SELECT p.phone_whatsapp, p.email, pd.address_city FROM patients p JOIN patients_data pd ON pd.id = p.id WHERE p.id = $1`, [ptA]);
+    check('recepção aplica: cadastro atualizado e solicitação marcada aplicada', acAp.status === 200 && acAp.body.status === 'aplicado'
+      && acPat.phone_whatsapp === '+5511955554444' && acPat.email === 'alfa.novo@e2e.test' && acPat.address_city === 'Sorocaba', acPat);
+    const ac2 = await ptAct('atualizar-contato', { telefone2: '+5511933332222' });
+    check('nova solicitação enviada', ac2.headers.get('location') === '/portal/?m=contato_enviado' && (await acPend()).length === 1);
+    const acId2 = (await acPend())[0].id;
+    const acRj = await call('recepcao', 'POST', `/api/v1/patient-update-requests/${acId2}/reject`, { motivo: 'Confirmar o 2º telefone com o paciente' });
+    check('recepção recusa com motivo: não grava e fica como recusada', acRj.status === 200 && acRj.body.status === 'recusado'
+      && (await q1(`SELECT phone2 FROM patients_data WHERE id = $1`, [ptA]))[0].phone2 !== '+5511933332222' && (await acPend()).length === 0);
+    const acAud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'patient_update_request'`)).map((e: any) => e.action);
+    check('atualização auditada (solicitação, aplicação e recusa)', ['solicitacao', 'aplicacao', 'recusa'].every((x) => acAud.includes(x)), acAud);
+    const [acRls] = await q1(`SELECT relrowsecurity FROM pg_class WHERE relname = 'patient_update_requests'`);
+    const acPerms = await q1(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name = 'patient_update_requests'`);
+    check('patient_update_requests: RLS ligado, sem grant a anon/authenticated e sem DELETE', acRls?.relrowsecurity === true
+      && !acPerms.some((p: any) => ['anon', 'authenticated'].includes(p.grantee)) && !acPerms.some((p: any) => p.grantee === 'ligasystem_app' && p.privilege_type === 'DELETE'), acPerms);
+    const acIso = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+      await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+      const r = await c.query(`SELECT count(*)::int AS n FROM patient_update_requests`); await c.query('ROLLBACK'); return r.rows[0].n; } finally { c.release(); } })();
+    check('isolamento (RLS): outro hospital não vê as solicitações', acIso === 0, acIso);
     const ptSai = await ptAct('sair', {});
     check('sair encerra a sessão', ptSai.status === 200 && /Max-Age=0/.test(ptSai.headers.get('set-cookie') ?? '') && (await ptHome()).status === 401);
     // bloqueio por tentativas
