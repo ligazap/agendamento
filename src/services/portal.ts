@@ -311,9 +311,15 @@ export async function painel(db: Db, s: Sessao) {
   const remedios = await remediosDoPaciente(db, pid);
   const cateteres = (await cateteresDoPaciente(db, pid)).map((c) => ({ nome: c.nome, local: c.local, proxima_manutencao: c.proxima_manutencao, vencido: c.vencido }));
   // distress (ADR-117) e plano de sobrevivência (ADR-120) numa consulta só: o painel tem teto de consultas
-  const { rows: [onco] } = await db.query(`SELECT ${DISTRESS_SQL}, ${SOBREVIVENCIA_SQL}`, [pid]);
+  const { rows: [onco] } = await db.query(`SELECT ${DISTRESS_SQL}, ${SOBREVIVENCIA_SQL},
+      (SELECT coalesce(json_agg(z), '[]') FROM (
+         SELECT id, code AS codigo, professional_name AS medico, discharge_date AS alta_em, issued_at AS emitido_em
+           FROM discharge_summaries WHERE patient_id = $1 AND cancelled_at IS NULL AND issued_at > now() - interval '12 months'
+           ORDER BY issued_at DESC LIMIT 30) z) AS sumarios`, [pid]);
   const distress = distressDe(onco);
   const sobrevivencia = sobrevivenciaDe(onco, new Date().toLocaleDateString('sv-SE', { timeZone: s.ctx.timezone }));
+  const sumarios = (onco.sumarios as any[]).map((d) => ({ id: d.id as string, codigo: d.codigo as string,
+    medico: d.medico as string, alta_em: String(d.alta_em).slice(0, 10), emitido_em: d.emitido_em as string }));
   return {
     chegadas,
     sintomas,
@@ -325,6 +331,7 @@ export async function painel(db: Db, s: Sessao) {
     documentos,
     atestados,
     relatorios,
+    sumarios,
     receitas,
     retornos,
     encaminhamentos,

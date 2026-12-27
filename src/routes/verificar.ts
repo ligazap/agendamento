@@ -15,6 +15,7 @@ import * as rec from '../services/receituario.js';
 import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
+import * as alta from '../services/sumarioAlta.js';
 import * as cmp from '../services/comprovante.js';
 import { esc, pagina } from './assinar.js';
 
@@ -36,7 +37,7 @@ async function conferir(res: express.Response, codigo: string) {
     const c = await pool.connect();
     let r: Awaited<ReturnType<typeof atd.localizar>>, rc: Awaited<ReturnType<typeof rec.localizar>> = null, en: Awaited<ReturnType<typeof encm.localizar>> = null;
     let px: Awaited<ReturnType<typeof pex.localizar>> = null, rl: Awaited<ReturnType<typeof rlm.localizar>> = null;
-    let cp: Awaited<ReturnType<typeof cmp.localizar>> = null;
+    let cp: Awaited<ReturnType<typeof cmp.localizar>> = null, al: Awaited<ReturnType<typeof alta.localizar>> = null;
     try {
       r = await atd.localizar(c, codigo);
       if (!r) rc = await rec.localizar(c, codigo);
@@ -44,12 +45,14 @@ async function conferir(res: express.Response, codigo: string) {
       if (!r && !rc && !en) px = await pex.localizar(c, codigo);
       if (!r && !rc && !en && !px) rl = await rlm.localizar(c, codigo);
       if (!r && !rc && !en && !px && !rl) cp = await cmp.localizar(c, codigo);
+      if (!r && !rc && !en && !px && !rl && !cp) al = await alta.localizar(c, codigo);
     } finally { c.release(); }
     if (rc) return await receita(res, rc);
     if (en) return await encaminhamento(res, en);
     if (px) return await pedidoExames(res, px);
     if (rl) return await relatorio(res, rl);
     if (cp) return await comprovante(res, cp);
+    if (al) return await sumarioAlta(res, al);
     if (!r) return pagina(res, 404, 'Documento não encontrado', formulario(codigo, 'Nenhum documento com esse código. Confira se digitou igual ao impresso.'));
     const d = await withTenantTx(r.tenant_id, (db) => atd.conferencia(db, r!.document_id, r!.tenant_id), 'verificar');
     const linhas: [string, string][] = [
@@ -155,6 +158,23 @@ async function comprovante(res: express.Response, cp: NonNullable<Awaited<Return
   pagina(res, 200, `Conferência ${d.codigo}`, `<h1>Conferência de comprovante de agendamento</h1>${SIT[d.situacao]}
 <div class="card"><table style="width:100%;border-collapse:collapse">${linhas.map(([k, v]) => `<tr><td class="muted" style="padding:6px 8px 6px 0;vertical-align:top">${esc(k)}</td><td style="padding:6px 0">${esc(v)}</td></tr>`).join('')}</table></div>
 <p class="muted">O procedimento e o profissional não aparecem aqui (sigilo). Para conferir o papel, compare o hash do rodapé. Hash do conteúdo: <code style="word-break:break-all">${esc(d.hash)}</code></p>
+<p><a href="/verificar">Conferir outro código</a></p>`);
+}
+
+async function sumarioAlta(res: express.Response, al: NonNullable<Awaited<ReturnType<typeof alta.localizar>>>) {
+  const d = await withTenantTx(al.tenant_id, (db) => alta.conferencia(db, al.discharge_summary_id, al.tenant_id), 'verificar.sumario_alta');
+  const linhas: [string, string][] = [
+    ['Documento', `Sumário de alta ${d.codigo}`], ['Hospital', d.hospital], ['Emitido em', dia(d.emitido_em, d.tz)],
+    ['Paciente', d.paciente],
+    ...(d.internado_de ? [['Internação', `${isoBR(d.internado_de)} a ${isoBR(d.alta_em)}`] as [string, string]]
+                       : [['Atendido em', isoBR(d.atendido_em)] as [string, string], ['Alta em', isoBR(d.alta_em)] as [string, string]]),
+    ['Médico', `${d.medico.nome} · ${d.medico.conselho}`],
+  ];
+  const sit = d.cancelado_em ? `<div class="card erro"><b>Sumário de alta cancelado</b> em ${esc(dia(d.cancelado_em, d.tz))}. Não tem mais validade.</div>`
+    : '<div class="card ok"><b>Sumário de alta válido.</b> Emitido por este hospital e não cancelado.</div>';
+  pagina(res, 200, `Conferência ${d.codigo}`, `<h1>Conferência de sumário de alta</h1>${sit}
+<div class="card"><table style="width:100%;border-collapse:collapse">${linhas.map(([k, v]) => `<tr><td class="muted" style="padding:6px 8px 6px 0;vertical-align:top">${esc(k)}</td><td style="padding:6px 0">${esc(v)}</td></tr>`).join('')}</table></div>
+<p class="muted">Confira se os dados batem com o papel. Os diagnósticos, as medicações e o texto não aparecem aqui (sigilo médico): para conferir o conteúdo, compare o hash do rodapé impresso. Hash do conteúdo: <code style="word-break:break-all">${esc(d.hash)}</code></p>
 <p><a href="/verificar">Conferir outro código</a></p>`);
 }
 
