@@ -19,6 +19,7 @@ import { TIPOS } from '../services/lgpd.js';
 import * as ass from '../services/assinatura.js';
 import * as agenda from '../services/portalAgenda.js';
 import * as atd from '../services/atestados.js';
+import * as lpor from '../services/laudoPortal.js';
 import * as cmp from '../services/comprovante.js';
 import * as rec from '../services/receituario.js';
 import * as pre from '../services/preConsulta.js';
@@ -469,7 +470,7 @@ ${a.pode_cancelar ? `<details><summary>Cancelar</summary>${f(`cancelar/${a.id}`,
   const LAUDO: Record<string, string> = { aguardando: 'laudo: aguardando', em_andamento: 'laudo em elaboração', pronto: 'laudo pronto: retire na recepção com documento com foto',
     contato: 'laudo pronto: o hospital vai entrar em contato', entregue: 'laudo entregue' };
   const hist = p.historico.length ? `<div class="card"><table>${p.historico.map((h) => `<tr><td><b>${esc(h.procedimento)}</b><div class="muted">${esc(dia(h.inicio, tz))}${h.profissional ? ` · ${esc(h.profissional)}` : ''}</div></td>
-<td class="v muted">${h.laudo ? esc(LAUDO[h.laudo]) : ''}</td></tr>`).join('')}</table></div>` : '<div class="card muted">Nenhum atendimento nos últimos 12 meses.</div>';
+<td class="v muted">${h.laudo ? esc(LAUDO[h.laudo]) : ''}${h.laudo_id ? `<div><a href="/portal/laudo/${h.laudo_id}">Baixar laudo (PDF)</a></div>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="card muted">Nenhum atendimento nos últimos 12 meses.</div>';
   const fin = p.financeiro.itens.length ? `<div class="card aviso"><table>${p.financeiro.itens.map((i) => `<tr><td>${esc(i.procedimento)}<div class="muted">${esc(dia(i.data, tz))}</div></td><td class="v">${brl(i.valor)}</td></tr>`).join('')}
 <tr><td><b>Total em aberto</b></td><td class="v"><b>${brl(p.financeiro.total)}</b></td></tr></table><p class="muted">Para pagar ou negociar, fale com a recepção.</p></div>`
     : '<div class="card muted">Nada em aberto.</div>';
@@ -740,6 +741,16 @@ portalRouter.get('/atestado/:id', (req, res) => comSessao(req, res, async (db, s
   const base = process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get('host')}`;
   res.status(200).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
   res.send(atd.paginaImpressa(d, s.ctx.tenantName, s.ctx.timezone, `${base}/verificar/${d.verificacao}`, '<p class="naoimprime"><a href="/portal/">← Voltar ao portal</a></p>'));
+}));
+
+// Laudo de exame em PDF (ADR-652): só do próprio paciente, liberado e não crítico
+portalRouter.get('/laudo/:id', (req, res) => comSessao(req, res, async (db, s) => {
+  const id = String(req.params.id);
+  if (!/^[0-9a-f-]{36}$/.test(id)) return void simples(res, 404, 'Laudo', 'Laudo não encontrado.');
+  let f;
+  try { f = await lpor.arquivoPortal(db, s.paciente.id, id); } catch { return void simples(res, 404, 'Laudo', 'Laudo não encontrado ou ainda não disponível no portal.'); }
+  res.status(200).type('application/pdf').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store')
+    .setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(f.nome)}"`).send(f.conteudo);
 }));
 
 // Receita (ADR-097): o paciente abre e imprime as suas (não canceladas, 12 meses)

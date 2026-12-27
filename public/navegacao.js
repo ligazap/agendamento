@@ -98,7 +98,7 @@ export const MODULOS = [
         'reacaocontraste', 'densidademamaria', 'tecnicohabilitado', 'transdutor', 'helio', 'aquecedor'],
       { desc: 'Worklist dos exames do dia por situação, com sala e equipamento; contraste, dose e qualidade da imagem.' }),
       t('Laboratório', 'laboratorio', ['controlequalidade', 'geladeira'], { desc: 'Pedido, coleta, resultados com referência e valor crítico comunicado.' }),
-      t('Gestão de Laudos', 'laudos', ['laudourgente', 'duplaleitura', 'achadoincidental', 'distribuicaolaudos', 'retificacaolaudo', 'revisaopares', 'tempolaudo'],
+      t('Gestão de Laudos', 'laudos', ['laudourgente', 'duplaleitura', 'achadoincidental', 'distribuicaolaudos', 'retificacaolaudo', 'revisaopares', 'tempolaudo', 'laudoportal'],
         { desc: 'Fila dos exames realizados, prazo por modalidade, achado crítico e entrega.' }),
       t('Imunização', 'imunizacao', [], { desc: 'Lotes e validade, esquema vacinal, carteira e rede de frio.' }),
       t('Anatomia Patológica', 'patologia', ['correlacaoradpat'], { plano: 'hospitais', desc: 'Biópsias e peças da coleta ao laudo, com prazos.' }),

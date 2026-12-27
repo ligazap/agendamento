@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzb', data: 'dezembro de 2026', titulo: 'Laudo de exame no portal', itens: [
+    'Gestão de Laudos: nova tela Laudo no portal — anexe o PDF do laudo a um exame já liberado e sem achado crítico; ligue ou desligue a disponibilidade e retire o arquivo quando precisar.',
+    'Portal do paciente: em Atendimentos e laudos, o paciente baixa o PDF do laudo quando está no portal (achado crítico nunca: o médico comunica antes).',
+  ] },
   { versao: '2026-12-zza', data: 'dezembro de 2026', titulo: 'Paciente atualiza o contato pelo portal', itens: [
     'Portal do paciente: "Meus dados de contato" — ele atualiza WhatsApp, e-mail, 2º telefone, endereço e contato de emergência. Nada muda no cadastro na hora: vira uma solicitação.',
     'Paciente (Atualizações do portal): a recepção confere cada solicitação e aplica no cadastro ou recusa com um motivo; o paciente pode reenviar depois. Tudo auditado.',
