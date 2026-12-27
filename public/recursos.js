@@ -217,6 +217,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zza', data: 'dezembro de 2026', titulo: 'Paciente atualiza o contato pelo portal', itens: [
+    'Portal do paciente: "Meus dados de contato" — ele atualiza WhatsApp, e-mail, 2º telefone, endereço e contato de emergência. Nada muda no cadastro na hora: vira uma solicitação.',
+    'Paciente (Atualizações do portal): a recepção confere cada solicitação e aplica no cadastro ou recusa com um motivo; o paciente pode reenviar depois. Tudo auditado.',
+  ] },
   { versao: '2026-12-zz', data: 'dezembro de 2026', titulo: 'Sumário de alta verificável', itens: [
     'Consultório Médico: nova tela Sumários de alta — motivo, diagnósticos, evolução, procedimentos, medicações na alta, orientações e retorno, em nome do médico do atendimento.',
     'O texto não muda depois de emitido (congelado por hash) e tem código de verificação: quem recebe confere em /verificar (o período e o médico aparecem; os diagnósticos, as medicações e o texto, não).',
