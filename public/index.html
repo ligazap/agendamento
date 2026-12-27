@@ -288,6 +288,7 @@
           <button data-tab="doseexame">Dose do exame</button>
           <button data-tab="dosimetro">Dosímetro da equipe</button>
           <button data-tab="tempolaudo">Tempo de laudo</button>
+          <button data-tab="laudoportal">Laudo no portal</button>
           <button data-tab="correlacaoradpat">Correlação radiopatológica</button>
           <button data-tab="lotecontraste">Lote do contraste</button>
           <button data-tab="reacaocontraste">Reação ao contraste</button>
@@ -4707,6 +4708,15 @@
         <div id="ywRads"></div>
         <div id="ywAbertos"></div>
         <div id="ywMetas"></div>
+      </section>
+      <section id="tab-laudoportal" class="tab" hidden>
+        <p class="muted small">Anexe o PDF do laudo a um exame já liberado e sem achado crítico para o paciente baixar pelo portal. Achado crítico não vai ao portal: o médico comunica antes. O arquivo não muda depois de anexado; o sinalizador "no portal" liga ou desliga a disponibilidade.</p>
+        <div class="toolbar">
+          <select id="lpSituacao"><option value="liberados">Liberados</option><option value="entregues">Entregues</option></select>
+          <select id="lpModalidade"><option value="">Todas as modalidades</option></select>
+          <button id="lpRefresh">Atualizar</button>
+        </div>
+        <div id="lpList"></div>
       </section>
       <section id="tab-hidratacaocontraste" class="tab" hidden>
         <div class="toolbar">

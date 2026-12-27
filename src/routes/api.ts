@@ -409,6 +409,7 @@ import {
 import { buscarCep } from '../services/cep.js';
 import * as fichaPac from '../services/fichaPaciente.js';
 import * as pex2 from '../services/pacienteExtra.js';
+import * as lpor from '../services/laudoPortal.js';
 import * as atcad from '../services/atualizacaoCadastro.js';
 import * as rx from '../services/recepcaoExtra.js';
 import * as rf from '../services/recepcaoFila.js';
@@ -1624,6 +1625,33 @@ const acaoLaudo = <S extends z.ZodTypeAny>(rota: string, schema: S, fn: (db: any
 acaoLaudo('start', iniciarLaudoSchema, iniciarLaudo);
 acaoLaudo('release', liberarLaudoSchema, liberarLaudo);
 acaoLaudo('deliver', entregarLaudoSchema, entregarLaudo);
+
+// Arquivo do laudo (PDF) no portal do paciente (ADR-652): :id é o agendamento do exame
+api.get('/reports/:id/files', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lpor.listar(db, req.ctx, id)));
+}));
+api.post('/reports/:id/files', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lpor.anexarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => lpor.anexar(db, req.ctx, id, b)));
+}));
+api.get('/report-files/:id/download', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const f = await tx(req, async (db) => { const a = await lpor.arquivoStaff(db, req.ctx, id);
+    await audit(db, req.ctx, { entity: 'exam_report_file', entityId: id, action: 'visto' }); return a; });
+  res.type(f.mime).set('Content-Disposition', `inline; filename="${encodeURIComponent(f.nome)}"`).send(f.conteudo);
+}));
+api.post('/report-files/:id/portal', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lpor.portalSchema.parse(req.body);
+  res.json(await tx(req, (db) => lpor.definirPortal(db, req.ctx, id, b)));
+}));
+api.post('/report-files/:id/remove', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = lpor.removerSchema.parse(req.body);
+  res.json(await tx(req, (db) => lpor.remover(db, req.ctx, id, b)));
+}));
 
 // Glosas e recursos (faturamento): glosa do demonstrativo → recurso no prazo → decisão da operadora, ou aceite
 api.get('/denials', allow('faturamento'), h(async (req, res) => {

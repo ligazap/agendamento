@@ -220,6 +220,10 @@ export const NOVIDADES = [
   { versao: '2026-12-zzc', data: 'dezembro de 2026', titulo: 'WhatsApp: pesquisa de satisfação e lembrete escalonado', itens: [
     'Configurações › Agenda › Pesquisa por WhatsApp (NPS): algumas horas depois do atendimento realizado, o paciente recebe pelo WhatsApp o convite da pesquisa (0 a 10) — só quem consentiu. A nota responde pelo próprio WhatsApp e entra no NPS do mês (SAC/Ouvidoria).',
     'Configurações › Agenda › Lembrete escalonado: escolha as horas de antecedência de cada lembrete de consulta/exame (ex.: 72 e 24 = três dias antes e um dia antes), em vez do padrão do hospital.',
+  { versao: '2026-12-zzb', data: 'dezembro de 2026', titulo: 'Laudo de exame no portal', itens: [
+    'Gestão de Laudos: nova tela Laudo no portal — anexe o PDF do laudo a um exame já liberado e sem achado crítico; ligue ou desligue a disponibilidade e retire o arquivo quando precisar.',
+    'Portal do paciente: em Atendimentos e laudos, o paciente baixa o PDF do laudo quando está no portal (achado crítico nunca: o médico comunica antes).',
+
   ] },
   { versao: '2026-12-zza', data: 'dezembro de 2026', titulo: 'Paciente atualiza o contato pelo portal', itens: [
     'Portal do paciente: "Meus dados de contato" — ele atualiza WhatsApp, e-mail, 2º telefone, endereço e contato de emergência. Nada muda no cadastro na hora: vira uma solicitação.',
