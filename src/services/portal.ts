@@ -26,6 +26,7 @@ import { doPaciente as receitasDoPaciente } from './receituario.js';
 import { doPaciente as retornosDoPaciente } from './retornos.js';
 import { doPaciente as encaminhamentosDoPaciente } from './encaminhamentos.js';
 import { doPaciente as pedidosDoPaciente } from './pedidoExames.js';
+import { SQL_PORTAL_LAB } from './laboratorio.js';
 import { doPaciente as relatoriosDoPaciente, FINALIDADE_NOME } from './relatorioMedico.js';
 import { doPortal as sintomasDoPortal } from './diarioSintomas.js';
 import { doPaciente as faltasDoPaciente } from './buscaAtiva.js';
@@ -273,7 +274,8 @@ export async function painel(db: Db, s: Sessao) {
     db.query(
       `SELECT coalesce((SELECT json_agg(x) FROM (SELECT protocol, kind, status, received_on, due_on, answered_at FROM privacy_requests
                                                   WHERE patient_id = $1 ORDER BY created_at DESC LIMIT 10) x), '[]'::json) AS pedidos,
-              (${convites.SQL_PORTAL}) AS convites`, [pid, s.ctx.timezone]),
+              (${convites.SQL_PORTAL}) AS convites,
+              ${SQL_PORTAL_LAB} AS laboratorio`, [pid, s.ctx.timezone]),   // resultados de laboratório liberados (ADR-668)
   ]);
   const cons = await lgpd.consentimentos(db, s.paciente.prontuario);
   const documentos = await pendentesDoPaciente(db, pid);
@@ -310,6 +312,8 @@ export async function painel(db: Db, s: Sessao) {
   const faltas = (await faltasDoPaciente(db, pid)).map((f) => ({ id: f.id, em: f.data, procedimento: f.procedimento.nome, procedimento_id: f.procedimento.id,
     marcar_pelo_portal: f.procedimento.portal }));
   const remedios = await remediosDoPaciente(db, pid);
+  const laboratorio = (ped.rows[0].laboratorio ?? []) as { id: string; codigo: string; liberado_em: string; exames: string[];
+    resultados: { nome: string; codigo: string; valor: number; unidade: string; casas: number; ref_min: number | null; ref_max: number | null; alterado: boolean }[] }[];   // ADR-668
   const cateteres = (await cateteresDoPaciente(db, pid)).map((c) => ({ nome: c.nome, local: c.local, proxima_manutencao: c.proxima_manutencao, vencido: c.vencido }));
   // distress (ADR-117) e plano de sobrevivência (ADR-120) numa consulta só: o painel tem teto de consultas
   const { rows: [onco] } = await db.query(`SELECT ${DISTRESS_SQL}, ${SOBREVIVENCIA_SQL},
@@ -337,6 +341,7 @@ export async function painel(db: Db, s: Sessao) {
     retornos,
     encaminhamentos,
     pedidosExames,
+    laboratorio,
     senhas,
     convites: ped.rows[0].convites as { id: string; procedimento_id: string; procedimento: string; valido_ate: string; observacao: string | null }[],
     proximos: prox.rows.map((a: any) => ({

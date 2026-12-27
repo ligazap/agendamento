@@ -5800,6 +5800,17 @@ async function main() {
     check('lista de arquivos do laudo (equipe)', Array.isArray(lpLista) && lpLista.length === 1 && lpLista[0].id === lpFid, lpLista);
     const lpDl = await fetch(`${BASE}/api/v1/report-files/${lpFid}/download`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } });
     check('download do laudo pela equipe é PDF', lpDl.status === 200 && (lpDl.headers.get('content-type') ?? '').includes('application/pdf'));
+    // resultados de laboratório liberados no portal (ADR-668)
+    await call('admin', 'POST', '/api/v1/lab/analytes/default', {});   // idempotente
+    const [lbMed] = await q1(`SELECT id FROM professionals WHERE tenant_id = $1 AND kind = 'medico' AND active LIMIT 1`, [T1]);
+    const lbPo = (await call('recepcao', 'POST', '/api/v1/lab/orders', { prontuario: 'POR-E2E-A', solicitante_id: lbMed.id, exames: ['CREATININA'], prioridade: 'rotina' })).body as any;
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${lbPo.id}/collect`, {});
+    await call('recepcao', 'POST', `/api/v1/lab/orders/${lbPo.id}/results`, { valores: { CREAT: 1.0 } });
+    const lbRel = await call('farmacia', 'POST', `/api/v1/lab/orders/${lbPo.id}/release`, {});
+    const ptLab = await (await ptHome()).text();
+    check('portal mostra os resultados de laboratório liberados (código, exame e valor), só os do paciente (ADR-668)',
+      lbRel.body?.situacao === 'liberado' && ptLab.includes('Resultados de laboratório') && ptLab.includes(lbPo.codigo) && ptLab.includes('Creatinina') && !ptLab.includes('<script'),
+      { rel: lbRel.status, sit: lbRel.body?.situacao, erro: lbRel.body?.erro?.codigo, code: lbPo?.codigo, temSecao: ptLab.includes('Resultados de laboratório') });
     // paciente: o painel oferece o laudo e o download funciona (sessão ptSess ainda viva)
     const lpHomeH = await (await ptHome()).text();
     const lpBaixar = (ap: string) => fetch(`${BASE}/portal/laudo/${ap}`, { headers: { cookie: `lsportal=${ptSess}` }, redirect: 'manual' });
@@ -8457,6 +8468,7 @@ async function main() {
     await secaoFaturamentoLeva11(q1);
     await secaoConsultorioAgil(q1);
     await secaoLaboratorioColeta(q1);
+    await secaoAcessoNotaTecnica(q1);
   }
 
 
@@ -8960,6 +8972,20 @@ async function secaoManipulacao(q1: (sql: string, params?: unknown[]) => Promise
   const pn2 = (await call('farmacia', 'GET', `/api/v1/compounding?data=${dia}`)).body;
   check('descartar a administrada → 409; descartada volta a "a preparar"; painel com administrada e 1 descarte', d1.body?.erro?.codigo === 'JA_ADMINISTRADA' && d2.body?.situacao === 'descartada'
     && d2.body.descarte?.motivo?.includes('náusea') && sit(pn2, cic.id) === 'a_preparar' && sit(pn2, doxo.id) === 'administrada' && pn2.contagem.descartadas === 1, [d1.body?.erro, pn2?.contagem]);
+  // devolução e reaproveitamento da bolsa liberada não administrada (ADR-665)
+  const [m4] = await q1(`INSERT INTO chemo_compoundings (tenant_id, code, prescription_item_id, prescription_id, appointment_id, patient_id, drug, dose_mg, drug_batch, drug_expiry,
+      diluent, diluent_ml, final_volume_ml, stability_hours, storage, preparer_id, prepared_by, prepared_at, expires_at, checker_id, checked_by, checked_at, checklist, status)
+    SELECT $1, 'MQT-2000-000002', i.id, q.id, q.appointment_id, q.patient_id, i.drug, i.final_mg, 'CF2026C', current_date + 90, 'sf09', 100, 110, 24, 'ambiente', $3, 'e2e',
+           now() - interval '1 hour', now() + interval '23 hours', $4, 'e2e-conf', now(), '{}'::jsonb, 'liberada'
+      FROM chemo_prescription_items i JOIN chemo_prescriptions q ON q.id = i.prescription_id WHERE i.id = $2 RETURNING id`, [T1, cic.id, FARM, FARM2]);
+  const devAdm = await call('farmacia', 'POST', `/api/v1/compounding/${m1.body?.id}/return`, { motivo: 'tentativa indevida' });
+  const dev = await call('farmacia', 'POST', `/api/v1/compounding/${m4?.id}/return`, { motivo: 'Atendimento cancelado pela equipe assistente' });
+  const reapInval = await call('farmacia', 'POST', `/api/v1/compounding/${m1.body?.id}/reuse`, {});
+  const reap = await call('farmacia', 'POST', `/api/v1/compounding/${m4?.id}/reuse`, {});
+  check('devolução: administrada → 409; liberada vira devolvida; reaproveitar não-devolvida → 409; devolvida volta a liberada (sem registro de devolução)',
+    devAdm.body?.erro?.codigo === 'JA_ADMINISTRADA' && dev.body?.situacao === 'devolvida' && dev.body.devolucao?.motivo?.includes('cancelado')
+    && reapInval.body?.erro?.codigo === 'SITUACAO_INVALIDA' && reap.body?.situacao === 'liberada' && reap.body.devolucao === null, [devAdm.body?.erro, dev.body?.situacao, reap.body?.situacao, reap.body?.devolucao]);
+  await call('farmacia', 'POST', `/api/v1/compounding/${m4?.id}/discard`, { motivo: 'Encerrando o caso de teste da devolução' });   // libera o item para o próximo insert
   // bolsa preparada há 3 horas com estabilidade de 1 hora (inserida direto: o gatilho não deixa mudar a data do preparo)
   const [m3] = await q1(`INSERT INTO chemo_compoundings (tenant_id, code, prescription_item_id, prescription_id, appointment_id, patient_id, drug, dose_mg, drug_batch, drug_expiry,
       diluent, diluent_ml, final_volume_ml, stability_hours, storage, preparer_id, prepared_by, prepared_at, expires_at)
@@ -8979,7 +9005,7 @@ async function secaoManipulacao(q1: (sql: string, params?: unknown[]) => Promise
   const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
     await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
     const r = await c.query(`SELECT count(*) AS n FROM chemo_compoundings`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
-  check('auditoria (preparo, liberação, descarte) e isolamento (RLS)', ['preparo', 'liberacao', 'descarte'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
+  check('auditoria (preparo, liberação, descarte, devolução, reaproveitamento) e isolamento (RLS)', ['preparo', 'liberacao', 'descarte', 'devolucao', 'reaproveitamento'].every((x) => aud.includes(x)) && rls === 0, { aud, rls });
 }
 
 async function secaoMarcadores(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
@@ -21479,4 +21505,59 @@ async function secaoLaboratorioColeta(q1: (sql: string, params?: unknown[]) => P
   check('conferência de delta auditada', audDelta[0]?.n >= 1, audDelta[0]);
   const audSor = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'lab_sample_storage' AND action IN ('guarda', 'descarte')`);
   check('guarda e descarte auditados', audSor[0]?.n >= 2, audSor[0]);
+}
+
+async function secaoAcessoNotaTecnica(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzL. Nota técnica do exame para o laudo (ADR-666) e acesso venoso periférico à beira do leito (ADR-667)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [prof] = await q1(`SELECT id FROM professionals WHERE tenant_id = $1 AND kind = 'medico' AND active LIMIT 1`, [T]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const [room] = await q1(`SELECT id FROM rooms WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const novoPac = async (i: number, nome: string) => {
+    const p = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome })).body as any;
+    const [row] = await q1(`SELECT medical_record FROM patients WHERE id = $1`, [p.id]);
+    return { id: p.id as string, pr: row.medical_record as string };
+  };
+  const pac = await novoPac(66301, 'Imagem Enfermagem Um');
+  const exame = async (status: string, protocolo: string) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, $2, 'exame'::appointment_type, 'exame'::appointment_subtype, $3, $4, $5, $6, $7, now() - interval '2 hours', now() - interval '1 hour', 'recepcao', 'e2e') RETURNING id`,
+    [T, protocolo, status, pac.id, proc.id, prof.id, room.id]))[0].id as string;
+
+  // ---- nota técnica (ADR-666) ----
+  const exReal = await exame('realizado', 'NT-E2E-1');
+  const exAgd = await exame('agendado', 'NT-E2E-2');
+  check('nota técnica em exame não realizado → 422', (await call('recepcao', 'POST', `/api/v1/exams/${exAgd}/tech-notes`, { categoria: 'limitacao_tecnica', nota: 'Paciente não colaborou' })).body?.erro?.codigo === 'EXAME_NAO_REALIZADO');
+  check('nota curta → 400', (await call('recepcao', 'POST', `/api/v1/exams/${exReal}/tech-notes`, { categoria: 'outro', nota: 'ab' })).status === 400);
+  const nt1 = await call('recepcao', 'POST', `/api/v1/exams/${exReal}/tech-notes`, { categoria: 'contraste', nota: 'Contraste iodado endovenoso sem intercorrência', contraste: 'Iopamidol', contraste_volume_ml: 80 });
+  check('nota técnica registrada com contraste e volume', nt1.status === 200 && nt1.body?.categoria === 'contraste' && nt1.body?.contraste === 'Iopamidol' && nt1.body?.contraste_volume_ml === 80, nt1.body);
+  await call('recepcao', 'POST', `/api/v1/exams/${exReal}/tech-notes`, { categoria: 'intercorrencia', nota: 'Reação vagal leve, recuperada no local' });
+  const notas = (await call('recepcao', 'GET', `/api/v1/exams/${exReal}/tech-notes`)).body as any[];
+  check('lista as notas do exame na ordem (imutáveis, por autor)', notas.length === 2 && notas[0].categoria === 'contraste' && notas[1].categoria_nome === 'Intercorrência' && !!notas[0].por, notas.map((n) => n.categoria));
+  const [ntDb] = await q1(`SELECT category, created_by FROM exam_technical_notes WHERE appointment_id = $1 ORDER BY created_at`, [exReal]);
+  check('nota persistida (RLS em T1) e sem rota de edição', ntDb?.category === 'contraste' && !!ntDb?.created_by
+    && (await call('recepcao', 'PATCH', `/api/v1/exams/${exReal}/tech-notes`, {})).status === 404, ntDb);
+
+  // ---- acesso venoso periférico (ADR-667) ----
+  check('punção sem prontuário e sem atendimento → 400', (await call('recepcao', 'POST', '/api/v1/vascular-access', { sitio: 'antebraco_dir', calibre: '20' })).status === 400);
+  const pun = await call('recepcao', 'POST', '/api/v1/vascular-access', { prontuario: pac.pr, sitio: 'antebraco_dir', calibre: '20', tentativas: 2, horas_troca: 96 });
+  check('punção registra sítio, calibre e troca em 96 h, situação ativa', pun.status === 200 && pun.body?.situacao === 'ativo' && pun.body?.calibre === '20' && pun.body?.tentativas === 2 && !!pun.body?.vence_em, pun.body);
+  const avId = pun.body?.id;
+  const av1 = await call('recepcao', 'POST', `/api/v1/vascular-access/${avId}/assess`, { flebite_grau: 3, sinais: ['dor', 'eritema', 'cordao'], observacao: 'Dor à palpação e cordão venoso' });
+  check('avaliação VIP grau 3 com sinais fica como última', av1.status === 200 && av1.body?.ultima_avaliacao?.flebite_grau === 3 && av1.body.ultima_avaliacao.sinais.includes('cordao'), av1.body?.ultima_avaliacao);
+  const painel = (await call('recepcao', 'GET', '/api/v1/vascular-access?situacao=abertos')).body as any;
+  check('painel lista o acesso aberto com a última avaliação', painel.resumo?.abertos >= 1 && (painel.acessos ?? []).some((a: any) => a.id === avId && a.ultima_avaliacao?.flebite_grau === 3), painel.resumo);
+  check('retirar "outro" sem observação → 400', (await call('recepcao', 'POST', `/api/v1/vascular-access/${avId}/remove`, { motivo: 'outro' })).status === 400);
+  const ret = await call('recepcao', 'POST', `/api/v1/vascular-access/${avId}/remove`, { motivo: 'flebite', observacao: 'VIP 3, trocado o acesso' });
+  check('retirada por flebite deixa o acesso retirado', ret.status === 200 && ret.body?.situacao === 'retirado' && ret.body?.retirada?.motivo === 'flebite', ret.body?.retirada);
+  check('avaliar acesso já retirado → 409', (await call('recepcao', 'POST', `/api/v1/vascular-access/${avId}/assess`, { flebite_grau: 0 })).body?.erro?.codigo === 'ACESSO_RETIRADO');
+
+  // ---- auditoria e isolamento (RLS) ----
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'vascular_access'`)).map((e: any) => e.action);
+  const audNt = (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'exam_technical_note' AND action = 'registro'`))[0]?.n;
+  const rls = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app');
+    await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
+    const a = await c.query(`SELECT count(*) AS n FROM vascular_accesses`); const b = await c.query(`SELECT count(*) AS n FROM exam_technical_notes`);
+    await c.query('ROLLBACK'); return Number(a.rows[0].n) + Number(b.rows[0].n); } finally { c.release(); } })();
+  check('auditoria (punção, avaliação, retirada, nota técnica) e isolamento (RLS)', ['puncao', 'avaliacao', 'retirada'].every((x) => aud.includes(x)) && audNt >= 2 && rls === 0, { aud, audNt, rls });
 }

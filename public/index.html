@@ -118,6 +118,7 @@
         <button data-tab="glasgow">Escala de Glasgow</button>
         <button data-tab="news">NEWS2</button>
         <button data-tab="sondavesical">Cateter vesical</button>
+        <button data-tab="puncaovenosa">Acesso venoso periférico</button>
         <button data-tab="aprazamento">Aprazamento da medicação</button>
         <button data-tab="ventilacao">Ventilação mecânica</button>
         <button data-tab="parenteral">Nutrição parenteral</button>
@@ -5170,6 +5171,20 @@
         <p class="muted small">Bundle diário de prevenção de infecção urinária e a retirada assim que não houver indicação.</p>
         <div id="uzResumo" class="ld-resumo"></div>
         <div id="uzList"></div>
+      </section>
+      <section id="tab-puncaovenosa" class="tab" hidden>
+        <div class="toolbar">
+          <select id="avSituacao">
+            <option value="abertos">Acessos abertos</option>
+            <option value="vencidos">Troca vencida</option>
+            <option value="todos">Todos (30 dias)</option>
+          </select>
+          <button id="avRefresh">Atualizar</button>
+          <button id="avNova">Nova punção</button>
+        </div>
+        <p class="muted small">Punção venosa periférica: sítio, calibre e troca programada (96 h). Avaliação por turno pela escala de flebite (VIP) e retirada com motivo.</p>
+        <div id="avResumo" class="ld-resumo"></div>
+        <div id="avList"></div>
       </section>
       <section id="tab-aprazamento" class="tab" hidden>
         <div class="toolbar">

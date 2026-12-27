@@ -89,6 +89,8 @@ import * as ras from '../services/rastreamento.js';
 import * as bio from '../services/biomarcadores.js';
 import * as rct from '../services/recist.js';
 import * as mqt from '../services/manipulacaoQt.js';
+import * as ntx from '../services/notaTecnicaExame.js';
+import * as avp from '../services/acessoVenosoPeriferico.js';
 import * as msr from '../services/marcadoresSericos.js';
 import * as lnf from '../services/linfedema.js';
 import * as cdo from '../services/cardioOncologia.js';
@@ -3341,6 +3343,48 @@ api.post('/compounding/:id/discard', allow('farmacia', 'admin'), h(async (req, r
   const id = uuidParam(req);
   const b = mqt.descarteSchema.parse(req.body);
   res.json(await tx(req, (db) => mqt.descartar(db, req.ctx, id, b)));
+}));
+api.post('/compounding/:id/return', allow('farmacia', 'admin'), h(async (req, res) => {   // devolução da bolsa não administrada (ADR-665)
+  const id = uuidParam(req);
+  const b = mqt.devolucaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => mqt.devolver(db, req.ctx, id, b)));
+}));
+api.post('/compounding/:id/reuse', allow('farmacia', 'admin'), h(async (req, res) => {   // reaproveitar a bolsa devolvida (ADR-665)
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => mqt.reaproveitar(db, req.ctx, id)));
+}));
+// Nota técnica do exame para o laudo (ADR-666)
+api.get('/exams/:id/tech-notes', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ntx.listar(db, id)));
+}));
+api.post('/exams/:id/tech-notes', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = ntx.notaSchema.parse(req.body);
+  res.json(await tx(req, (db) => ntx.registrar(db, req.ctx, id, b)));
+}));
+// Acesso venoso periférico à beira do leito (ADR-667)
+api.get('/vascular-access', allow(...STAFF), h(async (req, res) => {
+  const q = avp.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => avp.painel(db, req.ctx, q)));
+}));
+api.get('/vascular-access/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => avp.ver(db, id)));
+}));
+api.post('/vascular-access', allow(...STAFF), h(async (req, res) => {
+  const b = avp.puncaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => avp.puncionar(db, req.ctx, b)));
+}));
+api.post('/vascular-access/:id/assess', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = avp.avaliacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => avp.avaliar(db, req.ctx, id, b)));
+}));
+api.post('/vascular-access/:id/remove', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = avp.retiradaSchema.parse(req.body);
+  res.json(await tx(req, (db) => avp.retirar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- marcadores tumorais séricos (ADR-127)
