@@ -5146,6 +5146,8 @@ const loadKpi = run(async () => {
       ${card(fmtPct(t.confirmacao_pct), 'confirmados (entre os não cancelados)')}
       ${card(a.antecedencia_media_dias === null ? '—' : String(a.antecedencia_media_dias).replace('.', ',') + ' d', 'antecedência média (lead time)')}
       ${card(fmtPct(k.leitos.ocupacao_pct), `ocupação de leitos (${k.leitos.ativos} ativos)`)}
+      ${card(k.leitos.permanencia_media_dias === null ? '—' : String(k.leitos.permanencia_media_dias).replace('.', ',') + ' d', `permanência média (${k.leitos.altas} alta(s) no período)`)}
+      ${card(k.leitos.giro === null ? '—' : String(k.leitos.giro).replace('.', ','), `giro de leitos (altas ÷ leito · ${k.leitos.entradas} entrada(s))`)}
     </div>
     <div class="grid2">
       <div class="card"><h3 class="group-title" style="margin-top:0">Ocupação da grade</h3>${table([

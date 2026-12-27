@@ -635,6 +635,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Painel por área (ADR-638):** hub com os números-chave de agendamentos, assistência, exames e repasse médico num só lugar, com atalho para o detalhe de cada área.
 - **Menu reorganizado (ADR-639):** "Recepção e Internação" virou "Paciente" (só cadastro); novo item "Recepção" para a operação de balcão/guichê; a grade foi para a Agenda e a fila para a Fila de Espera.
 - **DRE comparativa (ADR-640):** a DRE da Contabilidade compara o mês com o mês anterior, com a variação em R$ e %, reaproveitando o relatório existente (só interface).
+- **Permanência média e giro de leitos (ADR-641):** os Indicadores Hospitalares passam a trazer, além da ocupação, a média de permanência (TMP) e o giro (altas por leito), calculados pelas transições auditadas do leito.
 - **"Realizado" só a partir do dia do atendimento (ADR-520):** num dia futuro é recusado, para o horário não voltar a ser oferecido.
 - **Acessibilidade de todas as telas (ADR-519):** rótulos para os filtros sem nome, contraste AA, menu Ações da grade e teste de tela da recepção e das ~330 telas no CI.
 - **Teste de tela no CI e acessibilidade da agenda (ADR-518):** `npm run ui` (Playwright e axe) no CI; contraste WCAG AA no Novo agendamento; ids repetidos corrigidos.

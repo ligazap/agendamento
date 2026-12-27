@@ -242,6 +242,9 @@ async function main() {
         ind.status === 200 && ind.body.agendamentos.total > 0 && ind.body.origem.some((o: any) => o.origem === 'whatsapp_ia')
         && occ('exame')?.minutos_grade > 0 && occ('exame')?.ocupacao_pct > 0 && ind.body.leitos.ocupacao_pct > 0
         && typeof ind.body.taxas.cancelamento_pct === 'number', ind.body);
+  check('indicadores: leitos trazem entradas, permanência média (TMP) e giro',
+        ind.body.leitos.entradas >= 1 && 'permanencia_media_dias' in ind.body.leitos && 'giro' in ind.body.leitos
+        && (ind.body.leitos.giro === null || typeof ind.body.leitos.giro === 'number'), ind.body.leitos);
   check('indicadores: período invertido recusado', (await call('faturamento', 'GET', `/api/v1/indicators?de=${D2}&ate=${today()}`)).status === 400);
 
   const csvR = await fetch(`${BASE}/api/v1/reports/agenda?de=${today()}&ate=${D2}`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } });

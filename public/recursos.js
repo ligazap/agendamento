@@ -223,6 +223,7 @@ export const NOVIDADES = [
     'A grade (grade da agenda, quadro de horários, fechamento do dia e grades ociosas) foi para a Agenda.',
     'A Fila de Espera reúne agora prioridades, não chegaram, avisos e desistências.',
     'Contabilidade: a DRE agora compara o mês com o mês anterior, mostrando a variação em R$ e %.',
+    'Indicadores Hospitalares: além da ocupação de leitos, agora a permanência média (TMP) e o giro (altas por leito).',
   ] },
   { versao: '2026-12-zv', data: 'dezembro de 2026', titulo: 'Caixa e repasse: adiantamento, orçamento avulso e painéis', itens: [
     'Adiantamento do paciente: ele paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.',
