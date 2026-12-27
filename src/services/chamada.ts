@@ -277,6 +277,18 @@ export async function iniciar(db: Db, ctx: Ctx, id: string) {
   return ver(db, id);
 }
 
+// Consultório ágil (ADR-660): a partir da fila, o médico abre a ficha do paciente num passo.
+// Se a senha está "chamado", inicia o atendimento (auditado como 'inicio', igual ao start);
+// se o paciente já está em atendimento (ou concluído), apenas devolve os dados para reabrir a ficha.
+// Valida o prontuário antes de iniciar, para não mudar a situação de um paciente sem prontuário.
+export async function abrir(db: Db, ctx: Ctx, id: string) {
+  const s = await ver(db, id);
+  if (!s.paciente.prontuario) throw new AppError(422, 'SEM_PRONTUARIO', 'O paciente ainda não tem prontuário');
+  if (s.situacao === 'chamado') return iniciar(db, ctx, id);
+  if (['em_atendimento', 'concluido'].includes(s.situacao)) return s;
+  throw new AppError(409, 'CHAME_ANTES', 'Chame o paciente antes de abrir a ficha');
+}
+
 export async function limiteChamadas(db: Db) {
   const { rows: [r] } = await db.query(`SELECT auto_absent_calls FROM queue_rules`);
   return (r?.auto_absent_calls ?? null) as number | null;

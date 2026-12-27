@@ -191,6 +191,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Pagamento misto no caixa:** um atendimento particular quitado com mais de uma forma numa só transação (ex.: parte no Pix, parte em dinheiro, parte no cartão), somando o valor. Ver ADR-655.
 - **Reembolso ao paciente:** devolução pelo caixa (dinheiro ou Pix) do saldo que o paciente tem a receber (sobra de adiantamento ou pagamento a maior), com motivo e autorização do admin. Ver ADR-658.
 - **Reapresentação de conta de convênio:** glosa mantida ou parcial pode ser reapresentada num novo lote TISS, com prazo, histórico e vínculo ao número do lote. Ver ADR-659.
+- **Consultório Médico ágil:** no painel de chamada, "Iniciar atendimento" (ou "Abrir ficha") abre a ficha completa do paciente num passo, sem digitar o prontuário; inicia o atendimento e é auditado. Ver ADR-660.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

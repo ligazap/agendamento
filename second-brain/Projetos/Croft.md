@@ -771,6 +771,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-657: acordo de parcelamento da dívida particular (tabelas payment_agreements/_installments, migration 268, régua pula acordo em dia) (27/12/2026)
 - [x] ADR-658: reembolso ao paciente (kind devolucao em cash_movements/patient_credits, migration 269, sai pelo caixa com autorização admin) (27/12/2026)
 - [x] ADR-659: reapresentação de conta de convênio glosada (tabela claim_resubmissions, migration 270, glosa mantida/parcial reapresenta com prazo e vincula o novo lote) (27/12/2026)
+- [x] ADR-660: Consultório Médico ágil (chamar/iniciar abre a ficha completa num passo, rota POST /queue/tickets/:id/open, sem migration) (27/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

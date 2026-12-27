@@ -2569,6 +2569,10 @@ api.post('/queue/tickets/:id/start', allow(...FRENTE), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => ch.iniciar(db, req.ctx, id)));
 }));
+api.post('/queue/tickets/:id/open', allow(...FRENTE), h(async (req, res) => {   // consultório ágil (ADR-660): chamar/iniciar e abrir a ficha num passo
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => ch.abrir(db, req.ctx, id)));
+}));
 api.post('/queue/tickets/:id/absent', allow(...FRENTE), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => ch.ausente(db, req.ctx, id)));

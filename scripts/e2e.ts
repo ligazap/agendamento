@@ -8455,6 +8455,7 @@ async function main() {
     await secaoSumarioAlta(q1);
     await secaoWhatsappLeva10();
     await secaoFaturamentoLeva11(q1);
+    await secaoConsultorioAgil(q1);
   }
 
 
@@ -21112,7 +21113,8 @@ async function secaoWhatsappLeva10() {
     check('escalonado: regra nova substitui e manda a anterior ao histórico', esSet2.body.regra.horas[0] === 100 && esSet2.body.historico.length >= 1, esSet2.body.historico?.length);
     // funcional: enqueue_reminders usa a regra (janela de 100h, fora do padrão 24/48)
     const [ag] = await w(`SELECT id, protocol FROM appointments WHERE tenant_id = $1 AND status IN ('agendado','confirmado') ORDER BY start_at DESC LIMIT 1`, [T1]);
-    await w(`UPDATE appointments SET start_at = now() + interval '90 hours', end_at = now() + interval '91 hours', created_at = now() - interval '10 days' WHERE id = $1`, [ag.id]);
+    // tira o profissional (o lembrete é do paciente): evita colisão rara com a grade de seed no no_overlap_professional quando o +90h cai sobre um agendamento existente
+    await w(`UPDATE appointments SET start_at = now() + interval '90 hours', end_at = now() + interval '91 hours', created_at = now() - interval '10 days', professional_id = NULL WHERE id = $1`, [ag.id]);
     const [{ n }] = await w(`SELECT enqueue_reminders() AS n`);
     const marcou = await w(`SELECT 1 FROM notification_log WHERE appointment_id = $1 AND kind = 'reminder_100h'`, [ag.id]);
     check('escalonado: enqueue_reminders segue a regra (janela de 100h, impossível no padrão 24/48)', marcou.length === 1, { n });
@@ -21339,4 +21341,55 @@ async function secaoFaturamentoLeva11(q1: (sql: string, params?: unknown[]) => P
   } finally {
     await wk.end();
   }
+}
+
+async function secaoConsultorioAgil(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzJ. Consultório Médico ágil: chamar o paciente e abrir a ficha completa num passo (ADR-660)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [sala] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Ágil E2E', 'consultorio') RETURNING id`, [T]);
+  // sem profissional: o fluxo da ficha não depende dele e evita colisão no no_overlap_professional entre os dois agendamentos deste teste
+  const inicio = `LEAST(now() + interval '30 minutes', ((now() AT TIME ZONE 'America/Sao_Paulo')::date + time '23:45') AT TIME ZONE 'America/Sao_Paulo')`;
+  const ag = async (pid: string) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by, professional_id)
+     VALUES ($1, next_protocol(), 'consulta', 'retorno', 'agendado', $2, $3, $4, ${inicio}, ${inicio} + interval '10 minutes', 'recepcao', 'e2e', NULL) RETURNING id, protocol`,
+    [T, pid, proc.id, sala.id]))[0] as { id: string; protocol: string };
+  const senha = async (protocolo: string) => (await call('recepcao', 'POST', '/api/v1/queue/tickets', { protocolo })).body as any;
+
+  const p1 = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(66001), nome: 'Ágil Consultório Um' })).body as any;
+  const pr1 = p1.prontuario as string;
+  const t1 = await senha((await ag(p1.id)).protocol);
+
+  // sem chamar ainda: não abre a ficha
+  const semChamar = await call('recepcao', 'POST', `/api/v1/queue/tickets/${t1.id}/open`, {});
+  check('abrir sem chamar → 409 CHAME_ANTES', semChamar.status === 409 && semChamar.body?.erro?.codigo === 'CHAME_ANTES', semChamar.body);
+
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${t1.id}/call`, {});
+  check('abrir a ficha: faturamento → 403', (await call('faturamento', 'POST', `/api/v1/queue/tickets/${t1.id}/open`, {})).status === 403);
+
+  const ab = await call('recepcao', 'POST', `/api/v1/queue/tickets/${t1.id}/open`, {});
+  check('chamar e abrir: inicia o atendimento e devolve o prontuário', ab.status === 200 && ab.body?.situacao === 'em_atendimento'
+    && ab.body?.paciente?.prontuario === pr1 && ab.body?.agendamento?.situacao === 'em_atendimento', ab.body);
+
+  // o front abre a ficha completa pelo prontuário devolvido
+  const ficha = await call('recepcao', 'GET', `/api/v1/records?prontuario=${encodeURIComponent(pr1)}`);
+  check('a ficha completa abre pelo prontuário devolvido', ficha.status === 200 && ficha.body?.paciente?.prontuario === pr1, ficha.body?.paciente);
+
+  // idempotente: reabrir com o paciente já em atendimento não reinicia
+  const re = await call('recepcao', 'POST', `/api/v1/queue/tickets/${t1.id}/open`, {});
+  check('reabrir em atendimento: devolve a ficha sem reiniciar', re.status === 200 && re.body?.situacao === 'em_atendimento' && re.body?.paciente?.prontuario === pr1, re.body);
+
+  // auditoria e RLS (consulta pelo app com RLS, tenant T1): um único início
+  const aud = await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'queue_ticket' AND entity_id = $1 AND action = 'inicio'`, [t1.id]);
+  check('abrir é auditado uma vez como início (auditoria/RLS em T1)', aud[0]?.n === 1, aud[0]);
+
+  // sem prontuário: valida antes de iniciar (não muda a situação)
+  const p2 = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(66002), nome: 'Ágil Consultório Dois' })).body as any;
+  await q1(`UPDATE patients SET medical_record = NULL WHERE id = $1`, [p2.id]);
+  const t2 = await senha((await ag(p2.id)).protocol);
+  await call('recepcao', 'POST', `/api/v1/queue/tickets/${t2.id}/call`, {});
+  const semPr = await call('recepcao', 'POST', `/api/v1/queue/tickets/${t2.id}/open`, {});
+  check('abrir sem prontuário → 422, sem iniciar', semPr.status === 422 && semPr.body?.erro?.codigo === 'SEM_PRONTUARIO', semPr.body);
+  const [st2] = await q1(`SELECT status FROM queue_tickets WHERE id = $1`, [t2.id]);
+  check('paciente sem prontuário continua chamado (não iniciou)', st2?.status === 'chamado', st2);
 }
