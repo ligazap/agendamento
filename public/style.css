@@ -273,6 +273,11 @@ textarea { font: inherit; border: 1px solid var(--line); border-radius: 6px; pad
 .ct-dre td:last-child { text-align: right; white-space: nowrap; }
 .ct-dre .ct-g td { font-weight: 600; background: #f7f8fa; }
 .ct-dre .ct-t td { font-weight: 700; border-top: 2px solid #ccd; }
+.ct-dre-comp { display: inline-block; margin: 0 0 .6em; }
+.ct-dre-comp-t { max-width: 920px; }
+.ct-dre-comp-t th { padding: .3em .6em; text-align: right; border-bottom: 2px solid #ccd; }
+.ct-dre-comp-t th:first-child { text-align: left; }
+.ct-dre-comp-t td:nth-child(2), .ct-dre-comp-t td:nth-child(3), .ct-dre-comp-t td:nth-child(4) { text-align: right; white-space: nowrap; }
 .ct-bp { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1em; }
 /* lote TISS */
 .b-gerado { background: var(--warn-bg); color: var(--warn); }
