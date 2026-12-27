@@ -407,6 +407,7 @@ import {
 import { buscarCep } from '../services/cep.js';
 import * as fichaPac from '../services/fichaPaciente.js';
 import * as pex2 from '../services/pacienteExtra.js';
+import * as atcad from '../services/atualizacaoCadastro.js';
 import * as rx from '../services/recepcaoExtra.js';
 import * as rf from '../services/recepcaoFila.js';
 import * as carc from '../services/carencias.js';
@@ -2435,6 +2436,20 @@ api.post('/discharge-summaries/:id/cancel', allow('recepcao'), h(async (req, res
   const id = uuidParam(req);
   const b = alta.cancelarSchema.parse(req.body);
   res.json(await tx(req, (db) => alta.cancelar(db, req.ctx, id, b)));
+}));
+// ---------------------------------------------------------------- atualização de cadastro pelo portal (ADR-651)
+api.get('/patient-update-requests', allow(...STAFF), h(async (req, res) => {
+  const q = atcad.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => atcad.listar(db, req.ctx, q)));
+}));
+api.post('/patient-update-requests/:id/apply', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => atcad.aplicar(db, req.ctx, id)));
+}));
+api.post('/patient-update-requests/:id/reject', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = atcad.recusarSchema.parse(req.body);
+  res.json(await tx(req, (db) => atcad.recusar(db, req.ctx, id, b)));
 }));
 // ---------------------------------------------------------------- questionário pré-consulta (ADR-100)
 api.get('/pre-visits', allow(...STAFF), h(async (req, res) => {

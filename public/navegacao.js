@@ -57,7 +57,7 @@ export const MODULOS = [
         'reativacao', 'checkout', 'teleconsulta', 'portal', 'interconsulta', 'segundaopiniao', 'prazoclinico', 'consultaresultado', 'valorcritico', 'posalta',
         'gradeagenda', 'fechamentodia', 'quadrohorarios', 'gradesociosas'],
       { desc: 'Agenda do dia com confirmação, check-in, falta e cancelamento; grade, quadro de horários e fechamento do dia.' }),
-      t('Paciente', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'docsatend'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
+      t('Paciente', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'docsatend', 'atualcadastro'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
       t('Recepção', 'guiches', ['balcao', 'permanencia', 'esperahora', 'passagemturno', 'escalaguiches', 'presencamedicos', 'filacaixa', 'prodrecepcao', 'kitprimeira', 'ligrecebidas', 'modelosmsg', 'mapasalas', 'pendamanha'], { plano: 'hospitais', desc: 'Operação do balcão: guichês, senhas, permanência, passagem de turno e produtividade da recepção.' }),
       t('SAC', 'sac', ['ligacoes'], { desc: 'Ouvidoria com protocolo e prazo, resposta, reabertura e pesquisa de satisfação.' }),
       t('Visitas', 'visitas', [], { desc: 'Portaria: visitantes e acompanhantes com crachá, limites e restrições por paciente.' }),
