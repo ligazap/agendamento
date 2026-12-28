@@ -22067,8 +22067,7 @@ async function secaoPortalNaMensagem(q1: (sql: string, params?: unknown[]) => Pr
   check('link antigo vencido: agendar renova; o antigo e o da mensagem abrem, sem criar outro', B.status === 201 && await nLinks(p2.id) === 1
     && (await entrar(`${BASE}/portal/l/${antigo}`, '1982-04-09')).status === 303 && (await entrar(String(B.body.portal?.link), '1982-04-09')).status === 303, B.body?.erro ?? B.body?.portal);
 
-  // remarcação: a mensagem diz que foi remarcado e mostra o horário anterior
-  const local = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ', às ');
+  // remarcação: a mensagem diz que foi remarcado, só com o horário novo
   const p6 = await paciente(6), R = await marcar('recepcao', { id: p6.id });
   let N: any = { status: 0 };
   for (const v of vagas.filter((x: any) => !usados.has(x.slot_token) && x.inicio !== R.body?.inicio)) {
@@ -22077,8 +22076,8 @@ async function secaoPortalNaMensagem(q1: (sql: string, params?: unknown[]) => Pr
     if (N.status !== 409) break;
   }
   const er = (await q1(`SELECT payload FROM webhook_outbox WHERE event_type = 'appointment.rescheduled' AND payload->>'agendamento_anterior_id' = $1 LIMIT 1`, [R.body.id]))[0]?.payload;
-  check('remarcado: a mensagem diz que foi remarcado, com o horário anterior e o link', N.status < 300 && /🔄 Seu agendamento foi remarcado\./.test(er?.mensagem_whatsapp ?? '') && !/está marcado/.test(er.mensagem_whatsapp)
-    && er.mensagem_whatsapp.includes(`Antes: ${local(R.body.inicio)}`) && /\/portal\/l\/[\w-]{80}/.test(er.mensagem_whatsapp) && !/Antes:/.test(R.body.mensagem_whatsapp), [N.status, N.body?.erro, er?.mensagem_whatsapp, R.body?.inicio]);
+  check('remarcado: a mensagem diz que foi remarcado, só com o horário novo e o link', N.status < 300 && /🔄 Seu agendamento foi remarcado\./.test(er?.mensagem_whatsapp ?? '') && !/está marcado/.test(er.mensagem_whatsapp)
+    && (er.mensagem_whatsapp.match(/\d{2}\/\d{2}\/\d{4}/g) ?? []).length === 1 && /\/portal\/l\/[\w-]{80}/.test(er.mensagem_whatsapp) && !/Antes:/.test(er.mensagem_whatsapp), [N.status, N.body?.erro, er?.mensagem_whatsapp, R.body?.inicio]);
 
   // acesso retirado pela equipe não volta sozinho
   const [l1] = await q1(`SELECT id FROM portal_links WHERE patient_id = $1`, [p1.id]);
