@@ -18839,7 +18839,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 10 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 11 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18862,7 +18862,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 10 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 11 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -22516,7 +22516,7 @@ async function secaoAcessosImportarEncaminhadores(q1: (sql: string, params?: unk
   const mais = (n: number) => new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const cpf = (n: number) => { const b = String(n).padStart(9, '0'); const dv = (s: string) => { const r = ([...s].reduce((a, x, i) => a + Number(x) * (s.length + 1 - i), 0) * 10) % 11; return r === 10 ? 0 : r; }; const d = dv(b); return b + d + dv(b + d); };
   const http = async (method: string, path: string, token: string, body?: unknown) => {
-    const r = await fetch(`${BASE}/api/v1${path}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    const r = await fetch(`${BASE}/api/v1${path}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.60.6.92', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
     return { status: r.status, body: (await r.json().catch(() => null)) as any };
   };
   const pessoa = async (nome: string, email: string, papel: string, profissional_id?: string) => {
