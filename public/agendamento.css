@@ -45,7 +45,7 @@
 .aa-extra summary { cursor: pointer; color: var(--accent); }
 
 /* ------------------------------------------------------------ corpo: calendário à esquerda, agendas à direita */
-.aa-corpo { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: .75rem; align-items: start; }
+.aa-corpo { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: .75rem; align-items: start; }
 .aa-lado { display: flex; flex-direction: column; min-width: 0; }
 .aa-cal { padding: .7rem .8rem .6rem; }
 .aa-cal-topo { display: flex; align-items: center; justify-content: space-between; padding-bottom: .4rem; margin-bottom: .35rem; border-bottom: 1px solid var(--line); }
@@ -325,7 +325,6 @@ tr.aa-st.is-passado > td { background: var(--surface-2); color: var(--muted); }
   #tab-novo > .aa-filtros { position: sticky; top: calc(var(--topo-h) + var(--faixa-h) - var(--aa-acima, 0px)); z-index: 8; }
   #tab-novo > .aa-filtros.is-preso { border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow-2); }
 }
-.aa-corpo { grid-template-columns: 296px minmax(0, 1fr); }
 .aa-cal { padding: .6rem .7rem; }
 .aa-dia { aspect-ratio: 1 / .86; border-width: 1px; border-radius: var(--radius-s); font-size: 14px; }
 .aa-abas button { border-radius: var(--radius-s) var(--radius-s) 0 0; }

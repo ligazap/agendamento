@@ -291,6 +291,8 @@ async function axe(p, seletor) {
     const larg = await cel.p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check('a página cabe na largura da tela', larg[0] <= larg[1], larg);
     check('a grade vira blocos', (await cel.p.$eval('.aa-gd-t tbody tr', (t) => getComputedStyle(t).display).catch(() => '')) === 'grid');
+    const lg = await cel.p.evaluate(() => [Math.round(document.querySelector('.aa-gd-t').getBoundingClientRect().width), innerWidth]);
+    check('a grade ocupa a largura da tela (uma coluna só)', lg[0] >= lg[1] * 0.75, lg);
     const menu = cel.p.locator('.aa-menu summary').first();
     if (await menu.count()) { await menu.click(); await cel.p.waitForTimeout(300); check('o menu Ações abre', (await cel.p.locator('.aa-menu[open]').count()) === 1); }
     check('nenhum erro no console (celular)', cel.erros.length === 0, cel.erros);
