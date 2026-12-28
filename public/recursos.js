@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzv', data: 'dezembro de 2026', titulo: 'Reabrir turno de caixa e baixa retroativa', aba: 'tesouraria', itens: [
+    'Caixa: o administrador reabre um turno fechado ou conferido, com motivo; o operador corrige, conta e fecha de novo. A contagem anterior fica guardada.',
+    'Financeiro: o administrador dá baixa num pagamento particular recebido em outro dia, com a data certa e o motivo, e pode desfazer se errar.',
+  ] },
   { versao: '2026-12-zzu', data: 'dezembro de 2026', titulo: 'Ações em lote, repetir agendamento, transferência entre caixas e central de ajuda', aba: 'novo', itens: [
     'Agenda do médico: selecione vários pacientes e confirme, registre falta ou cancele de uma vez.',
     'Repetir em outros dias, no menu Ações: copia o agendamento por semana, quinzena, mês ou nas datas escolhidas, com os horários livres antes de marcar.',

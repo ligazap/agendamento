@@ -3612,6 +3612,26 @@ async function lotesDoItem(itemId) {
 }
 $('#stockCat').onchange = loadStock; $('#stockRefresh').onclick = loadStock;
 
+// Baixa retroativa (ADR-691): só o admin; o pagamento entra com a data em que ocorreu, fora do caixa
+const diaPago = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: state.tz });
+const baixaTxt = (b, em) => (b ? `<div class="sub">baixa retroativa${em ? ` de ${diaPago(em)}` : ''}, por ${esc(b.por)}: ${esc(b.motivo)}</div>` : '');
+const finBaixar = run(async (f) => {
+  const ontem = new Date(Date.parse(`${today()}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  const r = await ask('Baixa retroativa', `<p>${esc(f.paciente)} · ${esc(f.protocolo)} · <b>${brl(Number(f.valor_previsto))}</b></p>
+    <p class="muted small">Para pagamento recebido em outro dia que não passou pelo caixa. Se o dinheiro ficou na gaveta de um turno, reabra o turno e receba por lá.</p>`, [
+    { name: 'data', label: 'Dia em que o paciente pagou', type: 'date', required: true, value: ontem },
+    { name: 'forma', label: 'Forma', options: [['pix', 'PIX'], ['cartao', 'Cartão'], ['dinheiro', 'Dinheiro'], ['boleto', 'Boleto']] },
+    { name: 'motivo', label: 'Motivo (mínimo de 10 letras)', required: true }]);
+  if (!r) return;
+  if (r.forma === 'cartao') { const c = await pedirCartao(); if (c === null) return; if (c) r.cartao = c; }
+  await api('POST', `/financial/${f.id}/backdated-payment`, r); toast(`Pagamento registrado em ${r.data.split('-').reverse().join('/')}`); loadFin();
+});
+const finDesfazer = run(async (id, depois) => {
+  const r = await ask('Desfazer baixa retroativa', '<p class="muted small">O atendimento volta para "particular pendente".</p>', [{ name: 'motivo', label: 'Motivo (mínimo de 10 letras)', required: true }]);
+  if (!r) return;
+  await api('POST', `/financial/${id}/backdated-payment/undo`, r); toast('Baixa desfeita'); depois();
+});
+
 const loadFin = run(async () => {
   const { registros } = await api('GET', `/financial?status=${$('#finStatus').value}`);
   $('#finList').innerHTML = table([
@@ -3620,10 +3640,13 @@ const loadFin = run(async () => {
     ['Convênio', (f) => `${esc(f.convenio)}<div class="sub">${esc(f.plano ?? '')}</div>`],
     ['Guia / senha', (f) => `${esc(f.guia ?? '—')}<div class="sub">${esc(f.senha ?? '')}</div>`],
     ['Valor', (f) => `R$ ${esc(f.valor_previsto)}${f.coparticipacao ? `<div class="sub">copart. R$ ${esc(f.coparticipacao)}</div>` : ''}`],
-    ['Status', (f) => `${badge(f.status)}<div class="sub">agenda: ${esc(f.status_agendamento)}</div>${(f.avisos ?? []).map((a) => `<div class="sub">⚠ ${esc(a)}</div>`).join('')}`],
-    ['', (f) => f.status === 'particular_pendente' ? `<button class="sm" data-pay="${f.id}">Registrar pagamento</button>`
+    ['Status', (f) => `${badge(f.status)}<div class="sub">agenda: ${esc(f.status_agendamento)}</div>${(f.avisos ?? []).map((a) => `<div class="sub">⚠ ${esc(a)}</div>`).join('')}${baixaTxt(f.baixa_retroativa, f.pago_em)}`],
+    ['', (f) => f.status === 'particular_pendente' ? `<button class="sm" data-pay="${f.id}">Registrar pagamento</button>${state.me.papel === 'admin' ? ` <button class="sm" data-baixa="${f.id}">Baixa retroativa</button>` : ''}`
+      : f.baixa_retroativa && state.me.papel === 'admin' ? `<button class="sm" data-baixa-undo="${f.id}">Desfazer baixa</button>`
       : f.status === 'pendente_autorizacao' ? `<button class="sm" data-auth="${f.agendamento_id}">Autorizar</button>` : ''],
   ], registros);
+  document.querySelectorAll('#finList [data-baixa]').forEach((b) => b.onclick = () => finBaixar(registros.find((f) => f.id === b.dataset.baixa)));
+  document.querySelectorAll('#finList [data-baixa-undo]').forEach((b) => b.onclick = () => finDesfazer(b.dataset.baixaUndo, loadFin));
   document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = run(async () => {
     const r = await ask('Pagamento particular', '', [{ name: 'forma', label: 'Forma', options: [['pix', 'PIX'], ['cartao', 'Cartão'], ['dinheiro', 'Dinheiro'], ['boleto', 'Boleto']] }]);
     if (!r) return;
@@ -8102,6 +8125,8 @@ const CX_FORMA = { dinheiro: 'Dinheiro', pix: 'PIX', cartao: 'Cartão' };
 const CX_MOV = { recebimento: 'Recebimento', sangria: 'Sangria', suprimento: 'Suprimento', estorno: 'Estorno' };
 const CX_SIT = { aberto: 'aberto', fechado: 'fechado — a conferir', conferido: 'conferido' };
 let cxTurno = null;
+const cxReab = (t) => t.reaberturas.map((r) => `<p class="notice info">Reaberto por ${esc(r.por)} em ${dataHora(r.em)}: ${esc(r.motivo)}${r.fechamento_anterior
+  ? `<br>Contagem anterior: ${Object.keys(CX_FORMA).map((k) => `${CX_FORMA[k]} ${brl(r.fechamento_anterior.contado[k] ?? 0)}`).join(' · ')}` : ''}</p>`).join('');
 const loadCash = run(async () => {
   if (!$('#cxDia').value) $('#cxDia').value = today();
   const [cx, meu, tr, pn] = await Promise.all([api('GET', '/cash/registers'), api('GET', '/cash/mine'), api('GET', '/cash/transfers'), api('GET', `/cash?data=${$('#cxDia').value}`)]);
@@ -8113,7 +8138,7 @@ const loadCash = run(async () => {
   const t = cxTurno;
   if (t) {
     const ativos = t.movimentos;
-    $('#cxMeu').innerHTML = `<div class="card"><p><b>Turno ${esc(t.codigo)}</b> · ${esc(t.caixa.nome)} · aberto às ${dataHora(t.abertura)} · troco inicial ${brl(t.troco_inicial)}</p>
+    $('#cxMeu').innerHTML = `<div class="card"><p><b>Turno ${esc(t.codigo)}</b> · ${esc(t.caixa.nome)} · aberto às ${dataHora(t.abertura)} · troco inicial ${brl(t.troco_inicial)}</p>${cxReab(t)}
       <div class="toolbar"><button class="primary" id="cxSangria">Sangria</button><button id="cxSuprimento">Suprimento</button><button id="cxTransferir">Transferir para outro caixa</button><button id="cxFechar">Fechar turno</button></div>
       <p class="muted small">Fechamento cego: conte a gaveta e os comprovantes de PIX e cartão; o sistema só compara depois que você informar.</p>
       ${table([['Hora', (m) => dataHora(m.em)], ['Movimento', (m) => `${esc(CX_MOV[m.tipo])}${m.estornado ? ' <span class="ps-alerta">estornado</span>' : ''}`],
@@ -8151,8 +8176,15 @@ const loadCash = run(async () => {
     ['Sangria', (s) => brl(s.sangrias)],
     ['Diferença', (s) => (s.diferenca == null ? '—' : `<span class="${s.diferenca ? 'ps-alerta' : ''}">${brl(s.diferenca)}</span>${s.justificativa ? `<div class="sub">${esc(s.justificativa)}</div>` : ''}`)],
     ['Situação', (s) => `${badge(s.situacao)}${s.conferido_por ? `<div class="sub">${esc(s.conferido_por)}</div>` : ''}`],
-    ['', (s) => `<button class="sm" data-cx-ver="${s.id}">Ver</button>${conf && s.situacao === 'fechado' ? ` <button class="sm" data-cx-conf="${s.id}">Conferir</button>` : ''}`],
+    ['', (s) => `<button class="sm" data-cx-ver="${s.id}">Ver</button>${conf && s.situacao === 'fechado' ? ` <button class="sm" data-cx-conf="${s.id}">Conferir</button>` : ''}${state.me.papel === 'admin' && s.situacao !== 'aberto' ? ` <button class="sm" data-cx-reabrir="${s.id}">Reabrir</button>` : ''}`],
   ], pn.turnos);
+  document.querySelectorAll('#cxTurnos [data-cx-reabrir]').forEach((b) => b.onclick = run(async () => {
+    const s = pn.turnos.find((x) => x.id === b.dataset.cxReabrir);
+    const f = await ask(`Reabrir turno ${s.codigo}`, `<p class="muted small">O turno volta para ${esc(s.operador)}, com o mesmo troco e os mesmos movimentos. Será preciso contar, fechar e conferir de novo; a contagem anterior fica guardada.</p>`,
+      [{ name: 'motivo', label: 'Motivo (mínimo de 10 letras)', required: true }]);
+    if (!f) return;
+    await api('POST', `/cash/sessions/${s.id}/reopen`, f); toast(`Turno reaberto: avise ${s.operador}`); loadCash();
+  }));
   document.querySelectorAll('#cxTurnos [data-cx-ver]').forEach((b) => b.onclick = () => cxVer(b.dataset.cxVer));
   document.querySelectorAll('#cxTurnos [data-cx-conf]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Conferir turno', '<p class="muted small">Com diferença, registre a providência.</p>', [{ name: 'observacao', label: 'Observação' }]);
@@ -8160,7 +8192,10 @@ const loadCash = run(async () => {
     await api('POST', `/cash/sessions/${b.dataset.cxConf}/review`, f.observacao ? f : {}); toast('Turno conferido'); loadCash();
   }));
   $('#cxFora').innerHTML = pn.fora_do_caixa.length ? `<h3 class="mn-h">Pagamentos particulares fora do caixa</h3>${table([
-    ['Atendimento', (f) => esc(f.atendimento)], ['Paciente', (f) => esc(f.paciente)], ['Valor', (f) => brl(f.valor)], ['Forma', (f) => esc(f.forma ?? '—')], ['Quando', (f) => dataHora(f.em)]], pn.fora_do_caixa)}` : '';
+    ['Atendimento', (f) => esc(f.atendimento)], ['Paciente', (f) => esc(f.paciente)], ['Valor', (f) => brl(f.valor)], ['Forma', (f) => esc(f.forma ?? '—')],
+    ['Quando', (f) => (f.baixa_retroativa ? `${diaPago(f.em)}${baixaTxt(f.baixa_retroativa)}` : dataHora(f.em))],
+    ['', (f) => (f.baixa_retroativa && state.me.papel === 'admin' ? `<button class="sm" data-cx-undo="${f.id}">Desfazer baixa</button>` : '')]], pn.fora_do_caixa)}` : '';
+  document.querySelectorAll('#cxFora [data-cx-undo]').forEach((b) => b.onclick = () => finDesfazer(b.dataset.cxUndo, loadCash));
 });
 const cxReceber = run(async (p) => {
   const f = await ask(`Receber ${brl(p.valor)} · ${p.paciente}`, `<p class="muted small">${esc(p.atendimento)} · ${esc(p.procedimento)}</p>`, [
@@ -8240,7 +8275,7 @@ const cxFechar = run(async () => {
 const cxVer = run(async (id) => {
   const t = await api('GET', `/cash/sessions/${id}`);
   const fe = t.fechamento;
-  await ask(`Turno ${t.codigo} · ${t.caixa.nome}`, `<p class="small">${esc(t.operador)} · troco inicial ${brl(t.troco_inicial)} · ${esc(CX_SIT[t.situacao])}</p>
+  await ask(`Turno ${t.codigo} · ${t.caixa.nome}`, `<p class="small">${esc(t.operador)} · troco inicial ${brl(t.troco_inicial)} · ${esc(CX_SIT[t.situacao])}</p>${cxReab(t)}
     ${fe ? table([['Forma', (k) => CX_FORMA[k]], ['Esperado', (k) => brl(fe.esperado[k])], ['Contado', (k) => brl(fe.contado[k])], ['Diferença', (k) => brl(fe.diferenca[k])]], ['dinheiro', 'pix', 'cartao'])
       + (fe.justificativa ? `<p class="small">Justificativa: ${esc(fe.justificativa)}</p>` : '') : ''}
     ${t.conferencia ? `<p class="small">Conferido por ${esc(t.conferencia.por)}${t.conferencia.observacao ? `: ${esc(t.conferencia.observacao)}` : ''}</p>` : ''}

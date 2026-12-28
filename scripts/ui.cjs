@@ -641,6 +641,33 @@ async function axe(p, seletor) {
     check('abre os meus relatos', /ainda não relatou/.test(await q.locator('#spMeusRelatos').textContent()));
     check('sem erro no console', !erros.length, erros);
     }
+    if (roda(15)) {
+    secao('15. Reabrir turno de caixa e baixa retroativa (ADR-690 e 691)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q;
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png` }); };
+    const meu = (await http('GET', '/cash/mine')).turno;
+    if (meu) await http('POST', `/cash/sessions/${meu.id}/close`, { dinheiro: 0, pix: 0, cartao: 0, justificativa: 'Fechado para o teste de tela' });
+    const cx = (await http('POST', '/cash/registers', { nome: 'Caixa UI 15' })).caixas.find((c) => c.nome === 'Caixa UI 15');
+    const t = await http('POST', '/cash/sessions', { caixa_id: cx.id, troco: 100 }); await http('POST', `/cash/sessions/${t.id}/close`, { dinheiro: 90, pix: 0, cartao: 0, justificativa: 'Faltaram dez reais na gaveta' });
+    await abrirAba(q, 'tesouraria'); await q.waitForSelector(`[data-cx-reabrir="${t.id}"]`);
+    await q.click(`[data-cx-reabrir="${t.id}"]`); await q.fill('dialog[open] [name="motivo"]', 'Contagem feita errada'); await foto('reabrir'); await q.click('#modalOk'); await q.waitForSelector('#cxMeu .notice');
+    check('turno reaberto volta ao operador, com o motivo na tela', /Contagem feita errada/.test(await q.locator('#cxMeu .notice').textContent()) && !/Contagem anterior/.test(await q.locator('#cxMeu .notice').textContent()));
+    await foto('reaberto'); const v1 = await axe(q, '#tab-tesouraria'); check('acessibilidade: caixa com turno reaberto', !v1.length, v1);
+    await http('POST', `/cash/sessions/${t.id}/close`, { dinheiro: 100, pix: 0, cartao: 0 }); await q.click('#cxRefresh'); await q.waitForSelector(`[data-cx-reabrir="${t.id}"]`); await q.click(`[data-cx-ver="${t.id}"]`); await q.waitForSelector('dialog[open] .notice');
+    check('depois de fechar, a contagem anterior aparece no turno', /Contagem anterior: Dinheiro R\$\s90,00/.test(await q.locator('#modalBody').textContent())); await q.click('#modalOk');
+
+    await abrirAba(q, 'financeiro'); await q.selectOption('#finStatus', 'particular_pendente'); await q.click('#finRefresh'); await q.waitForSelector('#finList [data-baixa]');
+    const id = await q.locator('#finList [data-baixa]').first().getAttribute('data-baixa');
+    await q.click(`[data-baixa="${id}"]`); await q.fill('dialog[open] [name="motivo"]', 'PIX recebido e não lançado'); await foto('baixa'); const v2 = await axe(q, '#modal'); check('acessibilidade: baixa retroativa', !v2.length, v2);
+    await q.click('#modalOk'); await q.waitForSelector(`[data-baixa="${id}"]`, { state: 'detached' });
+    await q.selectOption('#finStatus', 'particular_pago'); await q.click('#finRefresh'); await q.waitForSelector(`[data-baixa-undo="${id}"]`);
+    const lin = await q.locator('#finList tbody tr', { has: q.locator(`[data-baixa-undo="${id}"]`) }).textContent();
+    check('o pagamento mostra a data, quem registrou e o motivo', /baixa retroativa de \d\d\/\d\d\/\d{4}, por .*PIX recebido e não lançado/.test(lin), lin); await foto('baixada');
+    await q.click(`[data-baixa-undo="${id}"]`); await q.fill('dialog[open] [name="motivo"]', 'Paciente errado, desfazer'); await q.click('#modalOk'); await q.waitForSelector(`[data-baixa-undo="${id}"]`, { state: 'detached' });
+    check('desfazer devolve a conta para pendente', (await http('GET', '/financial?status=particular_pendente')).registros.some((f) => f.id === id));
+    check('sem erro no console', !erros.length, erros);
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });
