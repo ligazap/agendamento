@@ -359,21 +359,46 @@ async function axe(p, seletor) {
     const DOCS = [['atestados', 'mdAtestado', 'mdBusca'], ['receitas', 'rxNova', 'rxBusca'], ['pedidosexame', 'pxNovo', 'pxBusca'], ['encaminhamentos', 'ecNovo', 'ecBusca'],
       ['relmedicos', 'rmNovo', 'rmBusca'], ['sumarios', 'sumNovo', 'sumBusca']];
     const ruins = [];
+    // ADR-680: cada documento abre em outra guia; a do prontuário fica como estava
+    const emGuia = async (de, sel) => { const [g] = await Promise.all([de.waitForEvent('popup', { timeout: 8000 }), de.click(sel)]); g.on('pageerror', (e) => erros.push(String(e))); return g; };
     for (const [tab, novo, busca] of DOCS) {
-      await p.click(`#ppCab [data-pp-doc="${tab}"]`); await p.waitForSelector(`#tab-${tab} .doc-pac`, { timeout: 8000 }); await p.waitForTimeout(400);
-      const faixa = await p.textContent(`#tab-${tab} .doc-pac`), q = await p.inputValue(`#${busca}`);
-      await p.click(`#${novo}`); await p.waitForSelector('dialog[open] [name="protocolo"]');
-      const prot = await p.locator('dialog[open] select[name="protocolo"]').inputValue().catch(() => '');
-      const quem = await p.textContent('#modalBody');
+      const g = await emGuia(p, `#ppCab [data-pp-doc="${tab}"]`); await g.waitForSelector(`#tab-${tab} .doc-pac`, { timeout: 15000 }); await g.waitForTimeout(400);
+      const faixa = await g.textContent(`#tab-${tab} .doc-pac`), q = await g.inputValue(`#${busca}`);
+      await g.click(`#${novo}`); await g.waitForSelector('dialog[open] [name="protocolo"]');
+      const prot = await g.locator('dialog[open] select[name="protocolo"]').inputValue().catch(() => '');
+      const quem = await g.textContent('#modalBody');
       if (!/Pedro Henrique/.test(faixa) || q !== 'PR-000104' || !prot || !/Pedro Henrique/.test(quem)) ruins.push({ tab, faixa, q, prot });
-      if (process.env.UI_SHOT && tab === 'receitas') await p.screenshot({ path: `${process.env.UI_SHOT}/doc-receita.png` });
-      await p.evaluate(() => document.querySelector('#modal').close());
-      if (process.env.UI_SHOT && tab === 'receitas') await p.screenshot({ path: `${process.env.UI_SHOT}/doc-faixa.png` });
-      await p.click(`#tab-${tab} [data-doc-voltar]`); await p.waitForSelector('#ppCab [data-pp-doc]'); await p.waitForTimeout(500);
+      if (process.env.UI_SHOT && tab === 'receitas') await g.screenshot({ path: `${process.env.UI_SHOT}/doc-receita.png` });
+      await g.evaluate(() => document.querySelector('#modal').close());
+      if (process.env.UI_SHOT && tab === 'receitas') await g.screenshot({ path: `${process.env.UI_SHOT}/doc-faixa.png` });
+      if (await p.locator('#tab-prontuario').isHidden() || !/Pedro Henrique/.test(await p.textContent('#ppCab'))) ruins.push({ tab, origem: 'saiu do prontuário' });
+      if (tab === 'receitas') {
+        await g.reload(); await g.waitForSelector(`#tab-${tab} .doc-pac`, { timeout: 15000 });
+        const antes = ctx.pages().length; await p.click(`#ppCab [data-pp-doc="${tab}"]`); await p.waitForTimeout(500);
+        check('F5 mantém o paciente na guia; clicar de novo usa a guia já aberta', ctx.pages().length === antes && /Pedro Henrique/.test(await g.textContent(`#tab-${tab} .doc-pac`)), [antes, ctx.pages().length]);
+      }
+      await Promise.all([g.waitForEvent('close', { timeout: 5000 }), g.click(`#tab-${tab} [data-doc-voltar]`).catch(() => {})]).catch(() => ruins.push({ tab, voltar: 'a guia não fechou' }));
+      await p.waitForSelector('#ppCab [data-pp-doc]'); await p.waitForTimeout(300);
       if (!/Pedro Henrique/.test(await p.textContent('#ppCab'))) ruins.push({ tab, voltar: 'perdeu o paciente' });
     }
-    check('os 6 documentos abrem com o paciente, o atendimento já escolhido, e voltam ao prontuário dele', !ruins.length, ruins);
+    check('os 6 documentos abrem em nova guia com o paciente e o atendimento, e voltam ao prontuário dele', !ruins.length, ruins);
+
+    // pelo menu, o consultório vai para outra guia; de lá, o prontuário completo também
+    await abrirAba(p, 'novo');
+    await p.evaluate(() => document.querySelectorAll('#tabs details.nav-group').forEach((d) => { d.open = !!d.querySelector('[data-aba="consultorio"]'); }));
+    const cons = await emGuia(p, '#tabs .nav-item[data-aba="consultorio"]');
+    await cons.waitForSelector('#tab-consultorio:not([hidden])', { timeout: 15000 });
+    await cons.fill('#cmProntuario', 'PR-000104'); await cons.click('#cmBuscar'); await cons.waitForSelector('#cmPep');
+    const pep = await emGuia(cons, '#cmPep'); await pep.waitForSelector('#ppCab [data-pp-doc]', { timeout: 15000 });
+    check('menu abre o consultório em nova guia, e o "Prontuário completo" em outra, com o paciente', await p.locator('#tab-novo').isVisible() && /Pedro Henrique/.test(await pep.textContent('#ppCab'))
+      && await cons.locator('#cmPep').isVisible());
+    await pep.close(); await cons.close();
+
+    // navegador bloqueou a guia: abre aqui mesmo, como antes
+    await abrirAba(p, 'prontuario'); await p.waitForSelector('#ppCab [data-pp-doc]');
+    await p.evaluate(() => { window.open = () => null; });
     await p.click('#ppCab [data-pp-doc="receitas"]'); await p.waitForSelector('#tab-receitas .doc-pac');
+    check('guia bloqueada pelo navegador: o documento abre na mesma tela', /Pedro Henrique/.test(await p.textContent('#tab-receitas .doc-pac')));
     await abrirAba(p, 'prontuario'); await abrirAba(p, 'receitas');
     check('aberta pelo menu, a tela começa sem paciente', (await p.locator('#tab-receitas .doc-pac').count()) === 0 && (await p.inputValue('#rxBusca')) === '');
     check('nenhum erro na página (ditado e documentos)', !erros.length, erros);
@@ -410,7 +435,7 @@ async function axe(p, seletor) {
     // receita com alergia cruzada: alerta, desistência e justificativa
     await http('POST', '/records/allergies', { prontuario: 'PR-000104', substancia: 'Penicilina', categoria: 'medicamento', reacao: 'Urticária', gravidade: 'grave' });
     await abrirAba(q, 'prontuario'); await q.fill('#ppProntuario', 'PR-000104'); await q.click('#ppBuscar');
-    await q.waitForSelector('#ppCab [data-pp-doc="receitas"]'); await q.click('#ppCab [data-pp-doc="receitas"]'); await q.waitForSelector('#tab-receitas .doc-pac'); await q.waitForTimeout(400);
+    await q.waitForSelector('#ppCab [data-pp-doc="receitas"]'); await q.evaluate(() => { window.open = () => null; }); await q.click('#ppCab [data-pp-doc="receitas"]'); await q.waitForSelector('#tab-receitas .doc-pac'); await q.waitForTimeout(400);
     // o atendimento da demonstração é antigo: a receita só sai no dia, então a API é simulada até o alerta
     let corpo = null;
     await q.route('**/api/v1/prescriptions', async (r) => {

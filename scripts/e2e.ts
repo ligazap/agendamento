@@ -8501,6 +8501,7 @@ async function main() {
     await secaoQuimioOral(q1);
     await secaoAnestesia(q1);
     await secaoPortalNaMensagem(q1);
+    await secaoPortalNosLembretes(q1);
   }
 
 
@@ -22093,4 +22094,61 @@ async function secaoPortalNaMensagem(q1: (sql: string, params?: unknown[]) => Pr
   check('cancelado: a mensagem diz que foi cancelado, sem chegada nem documentos', /❌ Seu agendamento foi cancelado/.test(ec?.mensagem_whatsapp ?? '') && !/Chegue às|Leve documento/.test(ec.mensagem_whatsapp), ec?.mensagem_whatsapp);
   const aud = await q1(`SELECT diff->>'origem' AS o FROM audit_logs WHERE entity = 'portal_link' AND diff->>'prontuario' LIKE 'POR679-%' AND action = 'inclusao'`);
   check('criação do link auditada', aud.length === 3 && aud.every((x: any) => x.o === 'agendamento'), aud);
+}
+
+/** Link do portal nos lembretes automáticos, que nascem no banco (ADR-680). */
+async function secaoPortalNosLembretes(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzT. Link do portal nos lembretes automáticos (ADR-680)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [prof] = await q1(`INSERT INTO professionals (tenant_id, name) VALUES ($1, 'Dra. Lembrete 680') RETURNING id`, [T]);
+  const [proc] = await q1(`SELECT id, name FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [room] = await q1(`INSERT INTO rooms (tenant_id, name, kind) SELECT $1, 'Sala Lembrete 680', kind FROM rooms WHERE tenant_id = $1 LIMIT 1 RETURNING id`, [T]);
+  const pac = async (n: number, nasc: string | null = '1979-08-21') => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [T, `Lembrete680 Teste ${n}`, `+551198655000${n}`, `LEM680-${n}`, nasc]))[0].id as string;
+  let vaga = 0;
+  const agendar = async (p: string) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by, created_at)
+     VALUES ($1, $2, 'consulta', 'retorno', 'agendado', $3, $4, $5, $6, now() + make_interval(hours => 20, mins => $7), now() + make_interval(hours => 20, mins => $7 + 5), 'recepcao', 'e2e', now() - interval '10 days') RETURNING id`,
+    [T, `LEM680-${++vaga}`, p, proc.id, prof.id, room.id, vaga * 10]))[0].id as string;
+  const lembrete = async (ag: string, tipo = 'appointment.reminder') => (await q1(`SELECT payload FROM webhook_outbox WHERE event_type = $1 AND payload->>'id' = $2 ORDER BY id DESC LIMIT 1`, [tipo, ag]))[0]?.payload;
+  const abre = async (link: string, nasc = '1979-08-21') => (await fetch(String(link).replace(/^https?:\/\/[^/]+/, BASE), { method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `nascimento=${nasc}` })).status;
+  const LINK = /https?:\/\/[^/\s]+\/portal\/l\/[\w-]{32}(?=\n)/;
+
+  const novo = await pac(1), antigo = await pac(2), revogado = await pac(3), semNasc = await pac(4, null);
+  const [a1, a2, a3, a4] = [await agendar(novo), await agendar(antigo), await agendar(revogado), await agendar(semNasc)];
+  const l2 = (await call('recepcao', 'POST', `/api/v1/appointments/${a2}/portal-link`, {})).body?.portal?.link;
+  await call('recepcao', 'POST', `/api/v1/appointments/${a3}/portal-link`, {});
+  const [r3] = await q1(`SELECT id FROM portal_links WHERE patient_id = $1`, [revogado]);
+  await call('recepcao', 'POST', `/api/v1/portal/links/${r3.id}/revoke`, { motivo: 'Celular perdido' });
+
+  const wk = new pg.Client({ connectionString: process.env.WORKER_DATABASE_URL });
+  await wk.connect();
+  try {
+    await wk.query('SELECT enqueue_reminders()');
+    const m1 = await lembrete(a1), m2 = await lembrete(a2), m3 = await lembrete(a3), m4 = await lembrete(a4);
+    check('lembrete ganha texto pronto, com serviço, horário, protocolo e pedido de confirmação', /^🏥 \*.+\*\nOlá, Lembrete680! ⏰ Lembrete/.test(m1?.mensagem_whatsapp ?? '')
+      && m1.mensagem_whatsapp.includes(proc.name) && m1.mensagem_whatsapp.includes(m1.protocolo) && m1.mensagem_whatsapp.includes('Confirme pelo portal') && m1.antecedencia_horas === 24, m1);
+    check('paciente sem link: o lembrete cria o primeiro, que abre o portal; auditado', LINK.test(m1.mensagem_whatsapp) && m1.mensagem_whatsapp.includes(m1.portal?.link) && await abre(m1.portal.link) === 303
+      && (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity = 'portal_link' AND actor_name = 'Lembrete automático' AND diff->>'prontuario' = 'LEM680-1'`))[0].n === 1, m1.portal);
+    check('paciente com link: o do lembrete e o anterior abrem, e o link continua um só', await abre(m2?.portal?.link) === 303 && await abre(l2) === 303
+      && (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [antigo]))[0].n === 1, m2?.portal);
+    check('revogado ou sem data de nascimento: o lembrete sai sem o link', [m3, m4].every((m) => m?.mensagem_whatsapp && !m.portal && !m.mensagem_whatsapp.includes('/portal/')), [m3, m4]);
+    // os outros lembretes já tinham texto: o link entra no fim (o evento é gravado como o worker grava)
+    const tipos = ['appointment.same_day_reminder', 'appointment.release_warning', 'appointment.companion_reminder', 'appointment.prep_check'];
+    for (const t of [...tipos, 'appointment.survey']) await wk.query(`INSERT INTO webhook_outbox (tenant_id, subscription_id, event_type, payload) SELECT $1, id, $2, $3 FROM webhook_subscriptions WHERE tenant_id = $1 LIMIT 1`,
+      [T, t, JSON.stringify({ id: a2, mensagem_whatsapp: 'Texto original' })]);
+    const outros = await Promise.all(tipos.map((t) => lembrete(a2, t))), pesquisa = await lembrete(a2, 'appointment.survey');
+    check('lembrete do dia, aviso de liberação, acompanhante e preparo levam o link; a pesquisa não muda', outros.every((m) => m?.mensagem_whatsapp.startsWith('Texto original\n\n🔐') && LINK.test(m.mensagem_whatsapp))
+      && pesquisa?.mensagem_whatsapp === 'Texto original', outros);
+    // o acesso continua um só: revogar derruba também os links dos lembretes
+    const [lk] = await q1(`SELECT id FROM portal_links WHERE patient_id = $1`, [antigo]);
+    await call('recepcao', 'POST', `/api/v1/portal/links/${lk.id}/revoke`, { motivo: 'Pedido do paciente' });
+    check('revogar o acesso derruba os links dos lembretes', await abre(m2.portal.link) !== 303 && await abre(outros[0].portal.link) !== 303);
+    await wk.query(`INSERT INTO webhook_outbox (tenant_id, subscription_id, event_type, payload) SELECT $1, id, 'appointment.same_day_reminder', '{"id":"x","mensagem_whatsapp":"Sem agendamento"}' FROM webhook_subscriptions WHERE tenant_id = $1 LIMIT 1`, [T]);
+    check('falha ao montar o link não impede o lembrete', (await lembrete('x', 'appointment.same_day_reminder'))?.mensagem_whatsapp === 'Sem agendamento');
+  } finally { await wk.end(); }
+  const [g] = await q1(`SELECT count(*) FILTER (WHERE token_hash ~ '^[a-f0-9]{64}$')::int AS n, count(*)::int AS t FROM portal_link_tokens`);
+  check('só o hash no banco; a API não grava tokens; isolamento (RLS)', g.n === g.t && g.t > 0 && await linhasOutroTenant(['portal_link_tokens']) === 0
+    && (await q1(`SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE table_name = 'portal_link_tokens' AND grantee = 'ligasystem_app' AND privilege_type <> 'SELECT'`))[0].n === 0, g);
 }

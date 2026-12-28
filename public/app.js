@@ -195,7 +195,7 @@ $('#loginSso').onclick = async () => {
 }
 
 /** Saída ou sessão encerrada: rascunhos e aba não passam para o próximo usuário desta aba do navegador. */
-function limparRascunhos() { Object.keys(sessionStorage).filter((k) => k.startsWith('lsDraft:') || k === 'lsCampos' || k === 'lsTab').forEach((k) => sessionStorage.removeItem(k)); }
+function limparRascunhos() { Object.keys(sessionStorage).filter((k) => k.startsWith('lsDraft:') || k === 'lsCampos' || k === 'lsTab' || k === 'lsAbrir').forEach((k) => sessionStorage.removeItem(k)); }
 function endSession(msg) {
   sessionStorage.removeItem('ligasystemKey');
   limparRascunhos();
@@ -249,7 +249,7 @@ async function boot() {
   document.querySelectorAll('[data-apac-fat]').forEach((el) => { el.hidden = !isFat(); });
   document.querySelectorAll('[data-admin]').forEach((el) => { el.hidden = state.me.papel !== 'admin'; });
   document.querySelectorAll('[data-compras]').forEach((el) => { el.hidden = !['farmacia', 'admin'].includes(state.me.papel); });
-  atualizarMenu({ me: state.me, irPara });   // plano do hospital e menu por seção (ADR-480)
+  atualizarMenu({ me: state.me, irPara: irPeloMenu });   // plano do hospital e menu por seção (ADR-480)
   $('#ccDate').value = today(); $('#ltDate').value = today();
   $('#apComp').value = today().slice(0, 7);
   $('#ldDe').value = addDays(today(), -30); $('#ldAte').value = today();
@@ -259,7 +259,8 @@ async function boot() {
   $('#repDe').value = addDays(today(), -30); $('#repAte').value = today();
   fillNewForm(); restaurarCampos(); nvRefazListas();
   const aba = document.querySelector(`#tabs button[data-tab="${sessionStorage.getItem('lsTab') ?? telaInicial() ?? ''}"]`);   // tela inicial preferida (ADR-389)
-  if (aba && !aba.hidden && !['inicio', 'meudia', 'modulo', 'naocontratado'].includes(aba.dataset.tab)) { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
+  if (guiaReceber()) { /* guia aberta pelo prontuário ou consultório (ADR-680): já foi à tela do paciente */ }
+  else if (aba && !aba.hidden && !['inicio', 'meudia', 'modulo', 'naocontratado'].includes(aba.dataset.tab)) { aba.click(); aba.scrollIntoView({ block: 'nearest', inline: 'center' }); } else loadAgenda();
   setTimeout(restaurarCampos, 2500);   // listas que chegam depois (selects preenchidos pela API)
   if (!hubPronto) { initHub($('#hubRoot'), { navigate: irPara, getRole: () => state.me?.papel }); iniciarTelas({ api, irPara, carregar: carregarAba, getInfo: () => ({ hospital: state.me?.tenant, usuario: state.me?.nome }) });
     iniciarTabelas();
@@ -283,7 +284,7 @@ async function boot() {
     const agAcoes = iniciarApoioGeral({ api, toast, getMe: () => state.me });
     const cuAcoes = iniciarUtilidades({ api, toast, getMe: () => state.me });
     const tqAcoes = iniciarTabagismo({ api, toast, getMe: () => state.me });
-    const paleta = iniciarPaleta({ api, irPara, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo,
+    const paleta = iniciarPaleta({ api, irPara: irPeloMenu, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo,
       abrirAgendamento: (id) => doAction('ver', id), buscasExtras: [buscarRamais], acoes: [...recursos.acoes, ...suporte, ...extras.acoes, ...equipe, ...rotinaAcoes, ...servicosAcoes, ...gestaoAcoes, ...qualidadeAcoes, ...engajaAcoes, ...facilAcoes, ...pertAcoes, ...volAcoes, ...tercAcoes, ...agAcoes, ...cuAcoes, ...tqAcoes,
       { id: 'novo', titulo: 'Novo agendamento', sub: 'Abrir o formulário', icone: 'agenda', rodar: () => irPara({ tab: 'novo' }) },
       { id: 'tema', titulo: 'Alternar tema claro/escuro', icone: 'lua', rodar: () => $('#temaBtn')?.click() },
@@ -343,6 +344,49 @@ function irPara(ir) {
   if (ir.tab === 'estoque') $('#stockCat').value = ir.stockCat ?? '';
   botao.click();
   window.scrollTo({ top: 0 });
+}
+// ------------------------------------------------------------------ nova guia do navegador (ADR-680)
+/** Abre a tela em outra guia, já com a sessão e o paciente. Se ela já está aberta, só traz para a frente. false: não deu (bloqueada). */
+function novaGuia(tab, pac) {
+  if (matchMedia('(display-mode: standalone) and (pointer: coarse)').matches) return false;   // app instalado no celular não tem guias
+  const w = window.open('', `croft-${tab}${pac ? `-${pac.prontuario}` : ''}`);
+  if (!w || w === window) return false;
+  try {
+    const s = w.sessionStorage, viva = w.location.href !== 'about:blank';
+    if (viva && s.getItem('ligasystemKey') === state.key && w.document.querySelector(`#app:not([hidden]) #tab-${tab}:not([hidden])`)?.textContent.includes(pac?.prontuario ?? '')) { w.focus(); return true; }   // com outro paciente, recarrega com o certo
+    if (!viva) Object.keys(s).filter((k) => k.startsWith('lsDraft:') || k === 'lsCampos').forEach((k) => s.removeItem(k));   // rascunhos ficam na guia de origem
+    s.setItem('ligasystemKey', state.key); s.setItem('lsTab', tab);
+    if (pac) s.setItem('lsAbrir', JSON.stringify({ tab, ...pac })); else s.removeItem('lsAbrir');
+    w.location.href = `${location.origin}${location.pathname}`; w.focus();
+    return true;
+  } catch { w.close(); return false; }
+}
+/** Na guia nova: abre a tela com o paciente recebido. O F5 repete, enquanto a pessoa não for a outra tela. */
+function guiaReceber() {
+  const g = draftStore.get('lsAbrir'), tab = sessionStorage.getItem('lsTab');
+  if (!g || (tab !== g.tab && !(g.origem && DOC_TELAS[tab]))) { draftStore.del('lsAbrir'); return false; }
+  if (!g.origem) { ppAtual = g.prontuario; irPara({ tab }); return true; }
+  ppAtual = cmAtual = g.prontuario;   // se a guia de origem já fechou, "voltar" mostra o paciente aqui mesmo
+  run(() => docAbrir(tab, g, g.origem, g.protocolo, true))();
+  return true;
+}
+/** Volta à guia que abriu esta, que recarrega o paciente; sem ela, mostra a tela aqui. */
+function guiaVoltar(tab) {
+  try {
+    if (window.opener && !window.opener.closed) { window.opener.dispatchEvent(new CustomEvent('ls:guia-voltou')); window.opener.focus(); window.close(); }
+  } catch { /* a origem mudou de site */ }
+  setTimeout(() => { if (!window.closed) irPara({ tab }); }, 200);
+}
+window.addEventListener('ls:guia-voltou', () => {
+  if (document.querySelector('dialog[open]')) return;   // não atrapalha o que está sendo preenchido
+  if (!$('#tab-prontuario').hidden) loadRecord(); else if (!$('#tab-consultorio').hidden) loadConsultorio();
+});
+/** Pelo menu, o prontuário e o consultório abrem em guia própria: o que está em uso continua como estava. */
+const EM_GUIA = ['prontuario', 'consultorio'];
+function irPeloMenu(ir) {
+  const b = document.querySelector(`#tabs button[data-tab="${ir?.tab}"]`);
+  if (EM_GUIA.includes(ir?.tab) && b && !b.hidden && !b.dataset.semPlano && $(`#tab-${ir.tab}`).hidden && novaGuia(ir.tab)) return;
+  irPara(ir);
 }
 $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="inicio"]').click();
 
@@ -9534,11 +9578,12 @@ const MD_TIPO = { atestado: 'Atestado', comparecimento: 'Declaração' };
 // documentos dele e a emissão já sai com o atendimento dele escolhido. Abrir a tela pelo menu começa sem paciente.
 const DOC_TELAS = { atestados: '#md', receitas: '#rx', pedidosexame: '#px', encaminhamentos: '#ec', relmedicos: '#rm', sumarios: '#sum' };
 let docCtx = null, docIndo = false;
-async function docAbrir(tab, pac, origem, protocolo) {
+async function docAbrir(tab, pac, origem, protocolo, aqui = false) {
+  if (!aqui && novaGuia(tab, { prontuario: pac.prontuario, nome: pac.nome, origem, protocolo })) return;
   const tl = await api('GET', `/records/timeline?prontuario=${encodeURIComponent(pac.prontuario)}&tipo=agendamento`);
   const ats = tl.eventos.filter((e) => ['em_atendimento', 'realizado'].includes(e.situacao));
   const da = ats.find((e) => e.ref === protocolo) ?? ats.find((e) => e.situacao === 'em_atendimento') ?? ats[0];
-  docCtx = { prontuario: pac.prontuario, nome: pac.nome, origem, protocolo: da?.ref ?? '',
+  docCtx = { prontuario: pac.prontuario, nome: pac.nome, origem, guia: aqui, protocolo: da?.ref ?? '',
     atendimentos: ats.slice(0, 30).map((e) => [e.ref, `${dataHora(e.em)} · ${e.titulo ?? ''} · ${e.ref}${e.situacao === 'em_atendimento' ? ' (em atendimento)' : ''}`]) };
   docIr(tab);
 }
@@ -9563,14 +9608,14 @@ function docFaixa(tab) {
     ${PP_DOCS.filter(([t]) => t !== tab).map(([t, n]) => `<button type="button" class="sm" data-doc-ir="${t}">${n}</button>`).join('')}
     <button type="button" class="sm" data-doc-todos>Ver todos os pacientes</button></div>`;
   sec.querySelector('.toolbar').before(d);
-  d.querySelector('[data-doc-voltar]').onclick = () => irPara({ tab: docCtx.origem });
+  d.querySelector('[data-doc-voltar]').onclick = () => (docCtx.guia ? guiaVoltar(docCtx.origem) : irPara({ tab: docCtx.origem }));
   d.querySelectorAll('[data-doc-ir]').forEach((b) => b.onclick = () => docIr(b.dataset.docIr));
   d.querySelector('[data-doc-todos]').onclick = () => { docLimpar(); d.remove(); carregarAba(tab); };
 }
 function docLimpar() {
   if (!docCtx) return;
   for (const pre of Object.values(DOC_TELAS)) { const el = $(`${pre}Busca`); if (el.value === docCtx.prontuario) el.value = ''; }
-  docCtx = null;
+  docCtx = null; draftStore.del('lsAbrir');
 }
 /** Campo do atendimento: a lista do paciente aberto ou, sem ele, o protocolo digitado. */
 const docProto = (valor = '') => (docCtx?.atendimentos.length ? { name: 'protocolo', label: 'Atendimento', required: true, options: docCtx.atendimentos, value: docCtx.protocolo }
@@ -10019,7 +10064,7 @@ const qcAssistTxt = (q) => (q.assistida ? `. Chamada assistida (${QC_ASSIST[q.as
   + (q.pendencias?.length ? `. Antes do atendimento: ${q.pendencias.map((p) => p.nome.toLowerCase()).join(', ')}` : '');   // pronto para chamar (ADR-610)
 const qcNoGuiche = (x) => x.situacao === 'aguardando' && ['guiche', 'chamado'].includes(x.guiche?.etapa);   // ADR-575
 // Consultório ágil (ADR-660): abre a ficha completa do paciente sem digitar o prontuário.
-const abrirFichaPaciente = (pr) => { if (!pr) return toast('O paciente ainda não tem prontuário', true); ppAtual = pr; const i = $('#ppProntuario'); if (i) i.value = pr; irPara({ tab: 'prontuario' }); };
+const abrirFichaPaciente = (pr) => { if (!pr) return toast('O paciente ainda não tem prontuário', true); if (novaGuia('prontuario', { prontuario: pr })) return; ppAtual = pr; const i = $('#ppProntuario'); if (i) i.value = pr; irPara({ tab: 'prontuario' }); };
 const qcAbrirFicha = run(async (id) => { const s = await api('POST', `/queue/tickets/${id}/open`, {}); abrirFichaPaciente(s.paciente.prontuario); });
 const loadQueue = run(async () => {
   const salas = state.catalog?.salas ?? [];
@@ -20895,7 +20940,7 @@ const PP_MODELOS = {
 };
 // Atalhos para emitir documentos do médico, a partir do prontuário aberto (ADR-632).
 const PP_DOCS = [['atestados', 'Atestado'], ['receitas', 'Receita'], ['pedidosexame', 'Pedido de exames'], ['encaminhamentos', 'Encaminhamento'], ['relmedicos', 'Relatório'], ['sumarios', 'Sumário de alta']];
-const ppDocBtns = () => `<div class="pp-docs"><span class="muted small">Documentos:</span> ${PP_DOCS.map(([t, n]) => `<button type="button" class="sm" data-pp-doc="${t}">${n}</button>`).join(' ')}</div>`;
+const ppDocBtns = () => `<div class="pp-docs"><span class="muted small">Documentos:</span> ${PP_DOCS.map(([t, n]) => `<button type="button" class="sm" title="Abre em nova guia" data-pp-doc="${t}">${n}</button>`).join(' ')}</div>`;
 /** Resumo clínico estruturado no topo (ADR-632): alergias, problemas ativos, em tratamento e a última evolução. */
 function ppResumoGrid(r) {
   const al = r.alergias;
@@ -21123,7 +21168,7 @@ const cmAbrir = async (pr, ticket) => {
       <div class="actions">
         <button id="cmEvoluir" class="primary">Nova evolução</button>
         ${cmTicket && isFront() ? '<button id="cmConcluir">Concluir atendimento</button>' : ''}
-        <button id="cmPep">Prontuário completo (PEP)</button>
+        <button id="cmPep" title="Abre em nova guia">Prontuário completo (PEP)</button>
       </div>
     </div>
     <p>${alergiaLinha}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}</p>

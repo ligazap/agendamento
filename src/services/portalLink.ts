@@ -3,6 +3,7 @@
  *  - No banco fica só o hash do token. Para mostrar o link outra vez, a URL leva esse hash cifrado (AES-256-GCM, chave derivada de
  *    SLOT_TOKEN_SECRET): quem lê o banco não monta o link, e o link que o paciente já guardou continua valendo.
  *  - Trocar SLOT_TOKEN_SECRET invalida as URLs cifradas; o próximo aviso ou a tela do agendamento mostra a nova.
+ *  - `base_url` guarda o endereço público para os lembretes, que nascem no banco (ADR-680).
  *  - Link revogado pela equipe ou bloqueado por 5 datas erradas não é recriado sozinho: a recepção decide.
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
@@ -61,15 +62,15 @@ export async function garantirLink(db: Db, ctx: Ctx, patientId: string, baseUrl 
   const atual = await linkDoPaciente(db, p.id, baseUrl);
   if (atual.situacao === 'ativo' || atual.situacao === 'vencido') {
     const { rows: [r] } = await db.query(
-      `UPDATE portal_links SET expires_at = now() + make_interval(days => $2) WHERE patient_id = $1 AND revoked_at IS NULL AND blocked_at IS NULL RETURNING token_hash, expires_at`,
-      [p.id, LINK_DIAS]);
+      `UPDATE portal_links SET expires_at = now() + make_interval(days => $2), base_url = $3 WHERE patient_id = $1 AND revoked_at IS NULL AND blocked_at IS NULL RETURNING token_hash, expires_at`,
+      [p.id, LINK_DIAS, urlPublica()]);
     return { ja_ativo: true, link: `${baseUrl}/portal/l/${cifrar(r.token_hash)}`, vence_em: r.expires_at };
   }
   if (atual.situacao !== 'sem_link' && !o.recriar) return { ja_ativo: false, link: null, bloqueado: atual.situacao };
   const origem = o.origem ?? 'agendamento', token = randomBytes(24).toString('base64url');
   const { rows: [l] } = await db.query(
-    `INSERT INTO portal_links (tenant_id, patient_id, token_hash, expires_at, created_by) VALUES ($1,$2,$3, now() + make_interval(days => $4), $5) RETURNING id, expires_at`,
-    [ctx.tenantId, p.id, sha(token), LINK_DIAS, `${ctx.actorName} (${ctx.role}): ${origem}`]);
+    `INSERT INTO portal_links (tenant_id, patient_id, token_hash, expires_at, created_by, base_url) VALUES ($1,$2,$3, now() + make_interval(days => $4), $5, $6) RETURNING id, expires_at`,
+    [ctx.tenantId, p.id, sha(token), LINK_DIAS, `${ctx.actorName} (${ctx.role}): ${origem}`, urlPublica()]);
   await audit(db, ctx, { entity: 'portal_link', entityId: l.id, action: 'inclusao', diff: { prontuario: p.medical_record, origem } });
   return { ja_ativo: false, link: `${baseUrl}/portal/l/${token}`, vence_em: l.expires_at };
 }

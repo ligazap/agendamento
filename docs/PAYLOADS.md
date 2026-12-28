@@ -276,12 +276,12 @@ Corpo:
 Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `data` traz também
 `"responsavel": { "nome": "...", "parentesco": "mae", "telefone": "+55..." }`: a plataforma pode enviar as mensagens também para esse telefone.
 
-Os eventos com os dados do agendamento trazem `portal.link` quando o paciente tem o portal ativo (ADR-679); a `mensagem_whatsapp` já inclui o link.
+Os eventos com os dados do agendamento trazem `portal.link` quando o paciente tem o portal ativo (ADR-679); a `mensagem_whatsapp` já inclui o link. Os lembretes (`appointment.reminder`, `same_day_reminder`, `release_warning`, `companion_reminder` e `prep_check`) seguem a mesma regra (ADR-680).
 
 | Evento | Quando |
 |---|---|
 | `appointment.created` / `appointment.preparo` | agendamento criado (o preparo vai em seguida, em ordem) |
-| `appointment.reminder` | D-2 e D-1 (`settings.reminder_hours`), com o preparo e `requer_confirmacao` |
+| `appointment.reminder` | D-2 e D-1 (`settings.reminder_hours`), com o preparo, `requer_confirmacao` e `mensagem_whatsapp` pronta (ADR-680) |
 | `appointment.confirmed` / `appointment.cancelled` / `appointment.rescheduled` / `appointment.no_show` / `appointment.completed` | transições de status |
 | `appointment.pharma_validated` | parecer da farmácia (validado ou reprovado) |
 | `appointment.authorization_updated` | guia autorizada ou negada pela operadora |
