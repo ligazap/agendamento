@@ -272,16 +272,36 @@ function pagina(res: Response, status: number, titulo: string, corpo: string) {
   res.status(status).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(titulo)}</title>
-<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:20px 16px 48px;color:#1f2933;background:#f7f9fa;line-height:1.5}
-h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1.1rem;margin:28px 0 8px}.muted{color:#5f6b76;font-size:.92rem}
-.card{background:#fff;border:1px solid #e3e8ec;border-radius:12px;padding:14px 16px;margin:10px 0}.card b{font-weight:600}
-.aviso{background:#fff7e6;border-color:#f3d19c}.ok{background:#ecfdf3;border-color:#a6e3bf}.erro{background:#fdecec;border-color:#f3b2b2}
-label{display:block;margin:10px 0 4px;font-weight:600}input[type=text],input[type=email],input[type=date],select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #c9d2d9;border-radius:8px;font-size:1rem;font-family:inherit}
-button{background:#0f766e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:.98rem;cursor:pointer;margin-top:8px}
-button.sec{background:#fff;color:#0f766e;border:1px solid #0f766e}a.botao{display:inline-block;border-radius:8px;padding:9px 16px;margin-top:8px;text-decoration:none}a.botao.sec{background:#fff;color:#0f766e;border:1px solid #0f766e}button.perigo{background:#fff;color:#b42318;border:1px solid #b42318}
-.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.linha form{margin:0}details{margin-top:6px}summary{cursor:pointer;color:#0f766e}
-.tag{display:inline-block;font-size:.8rem;padding:1px 8px;border-radius:10px;background:#e8eef2;margin-left:6px}.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.pre{white-space:pre-line}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #eef1f3;vertical-align:top}td.v{text-align:right;white-space:nowrap}</style>
+<style>
+:root{--marca:#0f766e;--marca2:#0d9488;--ink:#13303a;--muted:#5a6b74;--linha:#e2eaee;--fundo:#eef3f5;--cartao:#fff}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:0 16px 56px;color:var(--ink);background:var(--fundo);line-height:1.55;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:6px;background:linear-gradient(90deg,var(--marca),var(--marca2));z-index:2}
+h1{font-size:1.5rem;line-height:1.2;margin:2px 0 6px;letter-spacing:-.01em}
+h2{font-size:1.12rem;margin:30px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--linha);color:var(--marca)}
+.muted{color:var(--muted);font-size:.92rem}.small{font-size:.82rem}
+.card{background:var(--cartao);border:1px solid var(--linha);border-radius:16px;padding:16px 18px;margin:12px 0;box-shadow:0 1px 2px rgba(16,40,50,.04),0 6px 18px rgba(16,40,50,.05)}
+.card b{font-weight:600}
+.aviso{background:#fffaf0;border-color:#f0d9a8}.ok{background:#f0fdf6;border-color:#a9e4c3}.erro{background:#fef3f2;border-color:#f3b4ad}
+.aviso,.ok,.erro{box-shadow:none}
+label{display:block;margin:12px 0 4px;font-weight:600;font-size:.95rem}
+input[type=text],input[type=email],input[type=date],select,textarea{width:100%;padding:12px;border:1px solid #c6d2d8;border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:3px solid #cdebe6;border-color:var(--marca)}
+button{background:var(--marca);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:1rem;font-weight:600;cursor:pointer;margin-top:10px;transition:filter .15s}
+button:hover{filter:brightness(1.07)}
+button.sec{background:#fff;color:var(--marca);border:1.5px solid var(--marca)}
+a.botao{display:inline-block;border-radius:10px;padding:11px 18px;margin-top:10px;text-decoration:none;background:var(--marca);color:#fff;font-weight:600}
+a.botao.sec{background:#fff;color:var(--marca);border:1.5px solid var(--marca)}
+button.perigo{background:#fff;color:#b42318;border:1.5px solid #e0a9a3}
+.linha{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.linha form{margin:0}
+details{margin-top:8px}summary{cursor:pointer;color:var(--marca);font-weight:600}
+.tag{display:inline-block;font-size:.78rem;font-weight:600;padding:2px 10px;border-radius:999px;background:#e3efec;color:#13564e;margin-left:6px;border:1px solid #cfe6e0}
+.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pre{white-space:pre-line}
+table{width:100%;border-collapse:collapse}td{padding:9px 0;border-bottom:1px solid #eef2f4;vertical-align:top}td.v{text-align:right;white-space:nowrap;font-weight:600}
+.topo-marca{display:flex;align-items:center;gap:10px;padding:18px 0 4px}
+.topo-marca .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--marca),var(--marca2));color:#fff;display:grid;place-items:center;font-weight:700;flex:0 0 auto}
+@media(max-width:480px){h1{font-size:1.3rem}.card{padding:14px}}</style>
 </head><body>${corpo}</body></html>`);
 }
 const simples = (res: Response, status: number, titulo: string, texto: string) =>

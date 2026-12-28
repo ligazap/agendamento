@@ -1,6 +1,7 @@
 /**
  * Portal do paciente (ADR-090), sem senha:
- *  - A recepção (por prontuário) ou o agente do WhatsApp (pelo telefone da conversa) gera um link pessoal, que vale 7 dias.
+ *  - A recepção (por prontuário) ou o agente do WhatsApp (pelo telefone da conversa) gera um link pessoal. O link não expira para
+ *    quem usa: a validade (1 ano) é renovada a cada acesso e a cada novo agendamento, vencendo só após 1 ano de inatividade (ADR-672).
  *    Gerar outro revoga o anterior. O link vai pelo WhatsApp (evento `patient.portal`) ou é copiado pela recepção.
  *  - Abrir o link pede a data de nascimento. Acertou: sessão de 30 min (renovada a cada acesso) num cookie HttpOnly.
  *    Cinco erros bloqueiam o link. No banco ficam só os hashes do link e da sessão.
@@ -42,7 +43,9 @@ import { podeResponderPeloPortal, situacoes as questionarios } from './preConsul
 import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
 import * as obito from './registroObito.js';
 
-export const LINK_DIAS = 7;
+// ADR-672: o link não expira para paciente ativo — a validade é renovada a cada acesso e a cada novo agendamento;
+// só vence após 1 ano sem uso. Revogar/bloquear seguem sendo o controle de segurança (LGPD).
+export const LINK_DIAS = 365;
 export const SESSAO_MIN = 30;
 export const TENTATIVAS = 5;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -118,13 +121,12 @@ export async function gerarLink(db: Db, ctx: Ctx, b: z.infer<typeof linkSchema>,
     if (!p.phone_whatsapp) avisos.push('Paciente sem WhatsApp no cadastro: copie o link e envie por outro canal');
     else {
       const nome = String(p.name).split(' ')[0];
-      const venc = new Date(l.expires_at).toLocaleDateString('pt-BR', { timeZone: ctx.timezone });
       await enqueue(db, ctx.tenantId, 'patient.portal', {
         paciente: { nome: p.name, telefone: p.phone_whatsapp, prontuario: p.medical_record },
         portal: { link, vence_em: l.expires_at },
         mensagem_whatsapp: [`🔐 *Seu portal do paciente — ${ctx.tenantName}*`, `Olá, ${nome}! Pelo link abaixo você vê seus agendamentos e o preparo, `
           + 'confirma ou cancela, acompanha seus laudos e cuida dos seus dados.', '', link, '',
-          `O link é pessoal, vale até ${venc} e pede sua data de nascimento. Não repasse.`].join('\n'),
+          `O link é pessoal e pede sua data de nascimento. Guarde-o: o acesso continua válido enquanto você usar. Não repasse.`].join('\n'),
       });
       await db.query(`UPDATE portal_links SET sent_at = now() WHERE id = $1`, [l.id]);
       enviado = true;
@@ -133,6 +135,37 @@ export async function gerarLink(db: Db, ctx: Ctx, b: z.infer<typeof linkSchema>,
   await audit(db, ctx, { entity: 'portal_link', entityId: l.id, action: 'inclusao', diff: { prontuario: p.medical_record, enviado, anteriores_revogados: revogados } });
   const { rows: [v] } = await db.query(`${LINK_SQL} WHERE l.id = $1`, [l.id]);
   return { ...linkView(v), link, link_enviado: enviado, avisos };
+}
+
+/**
+ * ADR-672: garante que o paciente tenha um link do portal no ato do agendamento (junto ao comprovante), sem trocar o link
+ * que ele já usa. Se há link ativo, só renova a validade (e não devolve a URL, que não é recuperável). Se não há, cria um
+ * novo e devolve a URL para o comprovante. Nunca derruba o agendamento: sem data de nascimento ou com óbito, apenas informa.
+ */
+export async function garantirLink(db: Db, ctx: Ctx, patientId: string, baseUrl: string) {
+  const { rows: [p] } = await db.query(`SELECT id, birth_date, medical_record FROM patients WHERE id = $1`, [patientId]);
+  if (!p) return null;
+  if (await obito.ativo(db, p.id)) return { ja_ativo: false, link: null as string | null, bloqueado: 'obito' as const };
+  if (!p.birth_date) return { ja_ativo: false, link: null as string | null, bloqueado: 'sem_nascimento' as const };
+  await db.query(`SELECT pg_advisory_xact_lock(hashtext('portal:' || $1::text))`, [p.id]);
+  const { rows: [atv] } = await db.query(
+    `SELECT id FROM portal_links WHERE patient_id = $1 AND revoked_at IS NULL AND blocked_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [p.id]);
+  if (atv) {
+    await db.query(`UPDATE portal_links SET expires_at = now() + make_interval(days => $2) WHERE id = $1`, [atv.id, LINK_DIAS]);
+    return { ja_ativo: true, link: null as string | null };
+  }
+  const token = randomBytes(24).toString('base64url');
+  const { rows: [l] } = await db.query(
+    `INSERT INTO portal_links (tenant_id, patient_id, token_hash, expires_at, created_by) VALUES ($1,$2,$3, now() + make_interval(days => $4), $5) RETURNING id`,
+    [ctx.tenantId, p.id, sha(token), LINK_DIAS, `${ator(ctx)}: comprovante`]);
+  await audit(db, ctx, { entity: 'portal_link', entityId: l.id, action: 'inclusao', diff: { prontuario: p.medical_record, origem: 'comprovante' } });
+  return { ja_ativo: false, link: `${baseUrl}/portal/l/${token}` as string | null };
+}
+
+/** O mesmo, a partir do agendamento (usado ao emitir o comprovante). */
+export async function garantirLinkDoAgendamento(db: Db, ctx: Ctx, appointmentId: string, baseUrl: string) {
+  const { rows: [a] } = await db.query(`SELECT patient_id FROM appointments WHERE id = $1`, [appointmentId]);
+  return a ? garantirLink(db, ctx, a.patient_id, baseUrl) : null;
 }
 
 export async function listarLinks(db: Db, q: z.infer<typeof listaLinksSchema>) {
@@ -197,7 +230,8 @@ export async function conferir(db: Db, linkId: string, tenantId: string, b: z.in
   await db.query(
     `INSERT INTO portal_sessions (tenant_id, link_id, session_hash, expires_at, ip, user_agent) VALUES ($1,$2,$3, now() + make_interval(mins => $4), $5, $6)`,
     [tenantId, linkId, sha(token), SESSAO_MIN, ip.slice(0, 60), ua.slice(0, 300) || null]);
-  await db.query(`UPDATE portal_links SET failed_attempts = 0, verified_at = coalesce(verified_at, now()) WHERE id = $1`, [linkId]);
+  // ADR-672: cada acesso renova a validade (janela deslizante de 1 ano), então o link não expira para quem usa.
+  await db.query(`UPDATE portal_links SET failed_attempts = 0, verified_at = coalesce(verified_at, now()), expires_at = now() + make_interval(days => $2) WHERE id = $1`, [linkId, LINK_DIAS]);
   await registrar(db, pac, linkId, 'acesso', null);
   return { ok: true as const, sessao: token };
 }
@@ -218,7 +252,8 @@ export async function abrirSessao(db: Db, s: { session_id: string; link_id: stri
     return null;
   }
   await db.query(`UPDATE portal_sessions SET expires_at = now() + make_interval(mins => $2) WHERE id = $1`, [s.session_id, SESSAO_MIN]);
-  await db.query(`UPDATE portal_links SET last_access_at = now(), access_count = access_count + 1 WHERE id = $1`, [s.link_id]);
+  // ADR-672: uso renova a validade do link (janela deslizante de 1 ano).
+  await db.query(`UPDATE portal_links SET last_access_at = now(), access_count = access_count + 1, expires_at = now() + make_interval(days => $2) WHERE id = $1`, [s.link_id, LINK_DIAS]);
   const t = await hospital(db, s.tenant_id);
   const ctx = {
     tenantId: s.tenant_id, tenantName: t.name, timezone: t.timezone, actorType: 'paciente', actorId: l.pid, actorName: l.name,

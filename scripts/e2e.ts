@@ -8482,6 +8482,7 @@ async function main() {
     await secaoLaboratorioColeta(q1);
     await secaoAcessoNotaTecnica(q1);
     await secaoEstoqueContagemRt(q1);
+    await secaoPortalPermanenteComprovante(q1);
   }
 
 
@@ -21646,4 +21647,41 @@ async function secaoEstoqueContagemRt(q1: (sql: string, params?: unknown[]) => P
     await c.query('ROLLBACK'); return Number(a.rows[0].n) + Number(b.rows[0].n); } finally { c.release(); } })();
   check('auditoria (abertura/fechamento/cancelamento + time-out), ajuste por lote e isolamento (RLS)',
     ['abertura', 'fechamento', 'cancelamento'].every((x) => audC.includes(x)) && audT >= 2 && aj === 1 && rls === 0, { audC, audT, aj, rls });
+}
+
+async function secaoPortalPermanenteComprovante(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzN. Portal do paciente permanente (renovação deslizante) e emitido no comprovante (ADR-672)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const [prof] = await q1(`INSERT INTO professionals (tenant_id, name) VALUES ($1, 'Dr. Portal 672 E2E') RETURNING id`, [T]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const [room] = await q1(`INSERT INTO rooms (tenant_id, name, kind) SELECT $1, 'Sala Portal 672 E2E', kind FROM rooms WHERE tenant_id = $1 LIMIT 1 RETURNING id`, [T]);
+  const novoAg = async (pac: string, protocolo: string, horas: number) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, $2, 'consulta'::appointment_type, 'retorno'::appointment_subtype, 'agendado', $3, $4, $5, $6, now() + make_interval(hours => $7), now() + make_interval(hours => $7, mins => 30), 'recepcao', 'e2e') RETURNING id`,
+    [T, protocolo, pac, proc.id, prof.id, room.id, horas]))[0].id as string;
+
+  const pid = (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, 'Portal 672 Alfa', '+5511988887799', 'POR672-A', '1975-03-10') RETURNING id`, [T]))[0].id as string;
+  const ap = await novoAg(pid, 'CMP672-1', 72);
+  const r1 = await call('recepcao', 'POST', `/api/v1/appointments/${ap}/receipt`, {});
+  check('comprovante emitido já cria o link do portal e o inclui na mensagem', r1.status === 201 && r1.body?.portal?.ja_ativo === false
+    && /\/portal\/l\/[A-Za-z0-9_-]{32}$/.test(r1.body?.portal?.link ?? '') && String(r1.body?.mensagem_whatsapp).includes('portal do paciente'), r1.body?.portal);
+  const tok = String(r1.body.portal.link).split('/portal/l/')[1];
+  const longe = async () => (await q1(`SELECT (expires_at > now() + interval '360 days') AS longe, (revoked_at IS NULL AND blocked_at IS NULL) AS ok FROM portal_links WHERE patient_id = $1 ORDER BY created_at DESC LIMIT 1`, [pid]))[0];
+  check('validade do link é de ~1 ano', (await longe())?.longe === true);
+
+  const r2 = await call('recepcao', 'POST', `/api/v1/appointments/${ap}/receipt`, {});
+  const nLinks = (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [pid]))[0].n;
+  check('reemitir o comprovante reaproveita o link (não cria outro)', r2.status === 200 && r2.body?.portal?.ja_ativo === true && r2.body?.portal?.link == null && nLinks === 1, { nLinks, portal: r2.body?.portal });
+
+  await q1(`UPDATE portal_links SET expires_at = now() + interval '3 days' WHERE patient_id = $1`, [pid]);
+  const acesso = await fetch(`${BASE}/portal/l/${tok}`, { method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'E2E-Portal672/1.0' }, body: 'nascimento=1975-03-10' });
+  check('cada acesso renova a validade para ~1 ano (janela deslizante)', acesso.status === 303 && (await longe())?.longe === true, acesso.status);
+
+  const pid2 = (await q1(`INSERT INTO patients (tenant_id, name, medical_record) VALUES ($1, 'Portal 672 Beta sem nascimento', 'POR672-B') RETURNING id`, [T]))[0].id as string;
+  const ap2 = await novoAg(pid2, 'CMP672-2', 96);
+  const r3 = await call('recepcao', 'POST', `/api/v1/appointments/${ap2}/receipt`, {});
+  check('sem data de nascimento: comprovante sai, mas o portal não é liberado (sem derrubar o agendamento)',
+    r3.status === 201 && r3.body?.portal?.bloqueado === 'sem_nascimento'
+    && (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [pid2]))[0].n === 0, r3.body?.portal);
 }
