@@ -77,13 +77,15 @@ export async function enviar(db: Db, ctx: Ctx, appointmentId: string, modo: 'aut
     if (modo === 'automatico') return null;
     throw new AppError(422, 'SEM_ORIENTACAO', `${a.proc_name} não tem orientação pós-procedimento cadastrada`);
   }
-  const entregue = !!a.phone_whatsapp;
+  // quem pediu "sem lembretes" não recebe (o banco barra e registra, ADR-681): a tela pede a entrega impressa
+  const { rows: [pref] } = await db.query(`SELECT no_reminders FROM patient_contact_prefs WHERE patient_id = $1`, [a.patient_id]);
+  const entregue = !!a.phone_whatsapp && !pref?.no_reminders;
   const { rows: [s] } = await db.query(
     `INSERT INTO aftercare_sends (tenant_id, appointment_id, instruction_id, patient_id, mode, delivered, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
      ON CONFLICT DO NOTHING RETURNING id, created_at`, [ctx.tenantId, a.id, i.id, a.patient_id, modo, entregue, ator(ctx)]);
   if (!s) return null;
   const msg = mensagem(ctx, i, a.name);
-  if (entregue)
+  if (a.phone_whatsapp)
     await enqueue(db, ctx.tenantId, 'appointment.aftercare', {
       agendamento: { id: a.id, protocolo: a.protocol, procedimento: a.proc_name },
       paciente: { nome: a.name, telefone: a.phone_whatsapp, prontuario: a.medical_record },
@@ -91,7 +93,7 @@ export async function enviar(db: Db, ctx: Ctx, appointmentId: string, modo: 'aut
     });
   await audit(db, ctx, { entity: 'aftercare_send', entityId: s.id, action: modo === 'manual' ? 'reenvio' : 'envio', diff: { agendamento: a.protocol, orientacao: i.title, entregue } });
   return { id: s.id as string, titulo: i.title as string, enviado: entregue, modo, mensagem_whatsapp: msg,
-    ...(entregue ? {} : { aviso: 'Paciente sem WhatsApp: entregue as orientações impressas' }) };
+    ...(entregue ? {} : { aviso: a.phone_whatsapp ? 'O paciente pediu para não receber mensagens automáticas: entregue as orientações impressas' : 'Paciente sem WhatsApp: entregue as orientações impressas' }) };
 }
 
 export async function envios(db: Db, appointmentId: string) {

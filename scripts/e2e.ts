@@ -8502,6 +8502,7 @@ async function main() {
     await secaoAnestesia(q1);
     await secaoPortalNaMensagem(q1);
     await secaoPortalNosLembretes(q1);
+    await secaoSemLembretes(q1);
   }
 
 
@@ -22151,4 +22152,71 @@ async function secaoPortalNosLembretes(q1: (sql: string, params?: unknown[]) => 
   const [g] = await q1(`SELECT count(*) FILTER (WHERE token_hash ~ '^[a-f0-9]{64}$')::int AS n, count(*)::int AS t FROM portal_link_tokens`);
   check('só o hash no banco; a API não grava tokens; isolamento (RLS)', g.n === g.t && g.t > 0 && await linhasOutroTenant(['portal_link_tokens']) === 0
     && (await q1(`SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE table_name = 'portal_link_tokens' AND grantee = 'ligasystem_app' AND privilege_type <> 'SELECT'`))[0].n === 0, g);
+}
+
+/** "Sem lembretes" com os eventos que as rotinas geram de fato (ADR-681). */
+async function secaoSemLembretes(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzU. "Sem lembretes" vale para os lembretes automáticos (ADR-681)');
+  const T = '10000000-0000-4000-8000-000000000001', V = '10000000-0000-4000-8000-000000000002';
+  const [prof] = await q1(`INSERT INTO professionals (tenant_id, name) VALUES ($1, 'Dr. Preferência 681') RETURNING id`, [T]);
+  const [room] = await q1(`INSERT INTO rooms (tenant_id, name, kind) SELECT $1, 'Sala Preferência 681', kind FROM rooms WHERE tenant_id = $1 LIMIT 1 RETURNING id`, [T]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const pac = async (n: number) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, $3, $4, '1970-02-03') RETURNING id`,
+    [T, `Preferência681 Teste ${n}`, `+551198644000${n}`, `SL681-${n}`]))[0].id as string;
+  const [quer, nao] = [await pac(1), await pac(2)];
+  await call('recepcao', 'PUT', `/api/v1/patients/${nao}/contato`, { canal: 'ligacao', sem_lembretes: true });
+  let vaga = 0;
+  const agendar = async (p: string, inicio: string) => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by, created_at)
+     VALUES ($1, $2, 'consulta', 'retorno', 'agendado', $3, $4, $5, $6, $7::timestamptz, $7::timestamptz + interval '10 minutes', 'recepcao', 'e2e', now() - interval '10 days') RETURNING id`,
+    [T, `SL681-${++vaga}`, p, proc.id, prof.id, room.id, inicio]))[0].id as string;
+  const fila = async (p: string) => (await q1(`SELECT event_type FROM webhook_outbox WHERE patient_id = $1`, [p])).map((r: any) => r.event_type as string);
+  const barrados = async (p: string) => (await q1(`SELECT event_type FROM patient_message_suppressions WHERE patient_id = $1`, [p])).map((r: any) => r.event_type as string);
+
+  const wk = new pg.Client({ connectionString: process.env.WORKER_DATABASE_URL });
+  await wk.connect();
+  try {
+    // mesmo prontuário em outro hospital: não pode se misturar
+    const outro = (await wk.query(`INSERT INTO patients_data (tenant_id, name, medical_record) VALUES ($1, 'Outro Hospital 681', 'SL681-2') RETURNING id`, [V])).rows[0].id as string;
+    const v = new Date(Date.now() + 21 * 3600e3), v2 = new Date(+v + 20 * 60e3);
+    await agendar(quer, v.toISOString()); const aNao = await agendar(nao, v2.toISOString());
+    await wk.query('SELECT enqueue_reminders()');
+    check('véspera: quem aceita recebe; quem pediu "sem lembretes" não, e o bloqueio fica registrado', (await fila(quer)).includes('appointment.reminder')
+      && !(await fila(nao)).includes('appointment.reminder') && (await barrados(nao)).includes('appointment.reminder') && !(await barrados(quer)).length, [await fila(nao), await barrados(nao)]);
+    check('lembrete barrado não cria link do portal', (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [nao]))[0].n === 0);
+
+    // lembrete do dia, daqui a 3 dias (sem cruzar a meia-noite do hospital)
+    const dia = new Date(Date.now() + 3 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    await call('admin', 'POST', '/api/v1/same-day-reminders/settings', { horas_antes: 3, tipos: ['consulta'] });
+    const dQuer = await agendar(quer, `${dia}T15:00:00-03:00`), dNao = await agendar(nao, `${dia}T15:20:00-03:00`);
+    await wk.query(`SELECT enqueue_same_day_reminders($1::timestamptz)`, [`${dia}T13:00:00-03:00`]);
+    const pn = (await call('recepcao', 'GET', `/api/v1/same-day-reminders?data=${dia}`)).body?.itens ?? [], it = (id: string) => pn.find((x: any) => x.id === id);
+    const lib = await call('recepcao', 'POST', `/api/v1/same-day-reminders/${dNao}/release`, {});
+    check('lembrete do dia: barrado aparece como "sem_lembretes" e a vaga dele não é liberada', it(dQuer)?.situacao === 'sem_resposta' && it(dQuer).pode_liberar
+      && it(dNao)?.situacao === 'sem_lembretes' && it(dNao).lembrete_em === null && !it(dNao).pode_liberar && lib.status === 422 && /pediu para não receber/.test(lib.body?.erro?.mensagem ?? ''), [it(dQuer), it(dNao), lib.body]);
+    await call('admin', 'POST', '/api/v1/same-day-reminders/settings/deactivate', {});
+
+    // formatos dos demais eventos, como as rotinas gravam
+    const grava = (tipo: string, d: unknown) => wk.query(`INSERT INTO webhook_outbox (tenant_id, subscription_id, event_type, payload)
+      SELECT $1, id, $2, $3 FROM webhook_subscriptions WHERE tenant_id = $1 ORDER BY id LIMIT 1`, [T, tipo, JSON.stringify(d)]);
+    await grava('follow_up.due', { retorno: { id: 'x' }, paciente: { nome: 'P', prontuario: 'SL681-2' } });
+    await grava('appointment.aftercare', { agendamento: { id: aNao }, paciente: { nome: 'P' } });
+    await grava('appointment.companion_reminder', { id: aNao, paciente: { prontuario: 'SL681-2' } });
+    for (const t of ['appointment.release_warning', 'appointment.prep_check', 'appointment.cancelled']) await grava(t, { id: aNao, paciente: { prontuario: 'SL681-2' }, mensagem_whatsapp: 'x' });
+    const b = await barrados(nao), f = await fila(nao);
+    check('retorno, pós-atendimento e acompanhante são barrados; liberação da vaga, preparo e cancelamento saem', ['follow_up.due', 'appointment.aftercare', 'appointment.companion_reminder'].every((x) => b.includes(x) && !f.includes(x))
+      && ['appointment.release_warning', 'appointment.prep_check', 'appointment.cancelled'].every((x) => f.includes(x) && !b.includes(x)), { b, f });
+    check('isolamento: o prontuário igual do outro hospital não se mistura (RLS)', !(await barrados(outro)).length
+      && (await wk.query(`SELECT count(*)::int AS n FROM webhook_outbox WHERE patient_id = $1`, [outro])).rows[0].n === 0 && await linhasOutroTenant(['patient_message_suppressions']) === 0);
+    // a rotina de verdade avisa a equipe
+    const [atual] = await q1(`SELECT id FROM aftercare_instructions WHERE tenant_id = $1 AND procedure_id = $2 AND active`, [T, proc.id]);
+    const oc = atual ? null : await call('admin', 'POST', '/api/v1/aftercare-instructions', { procedimento_id: proc.id, titulo: 'Cuidados 681', texto: 'Repouse hoje e beba bastante água.' });
+    await q1(`UPDATE appointments SET status = 'realizado', start_at = now() - interval '2 hours', end_at = now() - interval '110 minutes' WHERE id = $1`, [aNao]);
+    const po = await call('recepcao', 'POST', `/api/v1/appointments/${aNao}/aftercare`);
+    check('pós-atendimento: a tela diz que não foi enviado e pede a entrega impressa', po.status < 300 && po.body?.enviado === false && /impressas/.test(po.body?.aviso ?? ''), [oc?.body, po.body]);
+    if (oc?.body?.id) await call('admin', 'POST', `/api/v1/aftercare-instructions/${oc.body.id}/deactivate`);
+  } finally { await wk.end(); }
+  const cm = await call('recepcao', 'GET', `/api/v1/patients/${nao}/comunicacoes`);
+  check('ficha: Comunicações mostra o que saiu e o que foi barrado', cm.status === 200 && cm.body.comunicacoes.some((c: any) => c.tipo === 'bloqueada' && c.evento === 'appointment.reminder')
+    && cm.body.comunicacoes.some((c: any) => c.tipo === 'automatica' && c.evento === 'appointment.cancelled'), cm.body?.comunicacoes);
 }

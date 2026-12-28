@@ -14694,7 +14694,7 @@ $('#qlNovo').onclick = run(async () => {
 
 // ------------------------------------------------------------------ lembrete do dia (ADR-192)
 const QR_SIT = { sem_resposta: ['pendente', 'sem resposta'], confirmou_apos_lembrete: ['confirmado', 'confirmou'], confirmado: ['confirmado', 'já confirmado'],
-  a_enviar: ['agendado', 'a enviar'], liberada: ['cancelado', 'vaga liberada'], cancelou: ['cancelado', 'cancelou'], passou: ['faltou', 'sem lembrete'] };
+  a_enviar: ['agendado', 'a enviar'], liberada: ['cancelado', 'vaga liberada'], cancelou: ['cancelado', 'cancelou'], passou: ['faltou', 'sem lembrete'], sem_lembretes: ['pendente', 'pediu sem lembretes'] };
 const loadSameDay = run(async () => {
   const d = $('#qrData').value;
   const r = await api('GET', `/same-day-reminders${d ? `?data=${d}` : ''}`);

@@ -207,6 +207,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Interface no padrão Tasy e Amigo:** barra superior com contexto, busca, alertas e sessão, menu lateral que recolhe, filtros fixos na agenda, tabelas com cabeçalho fixo e cores de estado iguais em todas as telas, nos temas claro e escuro. Ver ADR-678.
 - **Portal do paciente em cada agendamento:** o link aparece no detalhe do agendamento e vai na mensagem do WhatsApp, que ganhou saudação, hora de chegada, documentos e como remarcar. Ver ADR-679.
 - **Portal nos lembretes e prontuário em nova guia:** os lembretes automáticos do WhatsApp levam o link do portal, e o prontuário, o consultório e os documentos do paciente abrem em outra guia do navegador. Ver ADR-680.
+- **"Sem lembretes" respeitado:** quem pediu para não receber lembretes deixa de recebê-los de fato; o lembrete do dia mostra quem não foi avisado e não libera a vaga dele por falta de resposta. Ver ADR-681.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

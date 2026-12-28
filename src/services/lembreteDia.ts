@@ -16,6 +16,10 @@ import { cancelAppointment } from './appointments.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
+// ADR-681: quem pediu "sem lembretes" fica no notification_log, mas o envio foi barrado na mesma transação (mesmo created_at)
+const SUPRIMIDO = `EXISTS (SELECT 1 FROM patient_message_suppressions s WHERE s.patient_id = a.patient_id
+  AND s.event_type = 'appointment.same_day_reminder' AND s.created_at = n.created_at)`;
+const ENVIADO = `CASE WHEN NOT ${SUPRIMIDO} THEN n.created_at END AS lembrete_em`;
 export const MOTIVO_LIBERACAO = 'Sem confirmação no dia: vaga liberada para encaixe';
 const TIPO = z.enum(['consulta', 'exame', 'cirurgia', 'medicacao']);
 export const regraSchema = z.object({
@@ -63,7 +67,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) 
   const tipos = regra?.tipos ?? ['consulta', 'exame'];
   const { rows } = await db.query(
     `SELECT a.id, a.protocol, a.type, a.status, a.start_at, a.cancel_reason, p.name AS paciente, p.phone_whatsapp, p.medical_record,
-            pr.name AS procedimento, pf.name AS profissional, n.created_at AS lembrete_em
+            pr.name AS procedimento, pf.name AS profissional, ${ENVIADO}, ${SUPRIMIDO} AS sem_lembretes
        FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id
        LEFT JOIN professionals pf ON pf.id = a.professional_id
        LEFT JOIN notification_log n ON n.appointment_id = a.id AND n.kind = 'same_day'
@@ -73,7 +77,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) 
   const agora = Date.now();
   const situacao = (r: any) => (r.status === 'cancelado' ? (String(r.cancel_reason ?? '').startsWith(MOTIVO_LIBERACAO) ? 'liberada' : 'cancelou')
     : r.status === 'confirmado' ? (r.lembrete_em ? 'confirmou_apos_lembrete' : 'confirmado')
-    : r.lembrete_em ? 'sem_resposta' : new Date(r.start_at).getTime() <= agora ? 'passou' : 'a_enviar');
+    : r.lembrete_em ? 'sem_resposta' : r.sem_lembretes ? 'sem_lembretes' : new Date(r.start_at).getTime() <= agora ? 'passou' : 'a_enviar');
   const itens = rows.map((r: any) => ({
     id: r.id, protocolo: r.protocol, tipo: r.type, status: r.status, inicio: r.start_at,
     paciente: { nome: r.paciente, telefone: r.phone_whatsapp, prontuario: r.medical_record },
@@ -88,9 +92,10 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) 
 
 export async function liberar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof liberarSchema>) {
   const { rows: [a] } = await db.query(
-    `SELECT a.status, a.start_at, n.created_at AS lembrete_em FROM appointments a
+    `SELECT a.status, a.start_at, ${ENVIADO}, ${SUPRIMIDO} AS sem_lembretes FROM appointments a
        LEFT JOIN notification_log n ON n.appointment_id = a.id AND n.kind = 'same_day' WHERE a.id = $1`, [id]);
   if (!a) throw notFound('Agendamento');
+  if (a.sem_lembretes) throw new AppError(422, 'LEMBRETE_NAO_ENVIADO', 'O paciente pediu para não receber lembretes e não foi avisado: confirme por telefone');
   if (!a.lembrete_em) throw new AppError(422, 'LEMBRETE_NAO_ENVIADO', 'O lembrete do dia ainda não foi enviado para este agendamento');
   if (a.status === 'confirmado') throw new AppError(409, 'JA_CONFIRMADO', 'O paciente confirmou: a vaga não é liberada');
   if (a.status !== 'agendado') throw new AppError(409, 'STATUS_INVALIDO', `O agendamento está ${a.status}`);
