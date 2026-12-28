@@ -5,6 +5,7 @@
  */
 import type { Db } from '../db.js';
 import type { Ctx, Role } from '../middleware/auth.js';
+import { alertasSql } from './acessosProntuario.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
@@ -42,6 +43,11 @@ const INDICADORES: Indicador[] = [
     sql: `SELECT count(*)::int AS n, 0 AS extra FROM appointments
            WHERE status::text = 'faltou' AND start_at > now() - interval '7 days'`,
     descricao: (n) => (n ? `${n} falta(s) nos últimos 7 dias` : 'Nenhuma falta nos últimos 7 dias') },
+  // acessos ao prontuário fora do padrão (ADR-692)
+  { id: 'acessos_prontuario', titulo: 'Acessos ao prontuário', aba: 'acessospep', perfis: ['admin'], icone: 'cadeado', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE a.tipo IN ('colega','volume'))::int AS extra FROM (${alertasSql(7)}) a
+           WHERE NOT EXISTS (SELECT 1 FROM record_access_reviews r WHERE r.alert_key = a.chave)`,
+    descricao: (n) => (n ? `${n} aviso(s) a conferir nos últimos 7 dias` : 'Nenhum acesso fora do padrão') },
   { id: 'lista_espera', titulo: 'Lista de espera', aba: 'fila', perfis: ['recepcao', 'admin'], icone: 'fila',
     sql: `SELECT count(*)::int AS n, 0 AS extra FROM waitlist WHERE status::text = 'aguardando'`,
     descricao: (n) => (n ? `${n} paciente(s) aguardando vaga` : 'Ninguém aguardando') },

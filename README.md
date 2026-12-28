@@ -218,6 +218,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Central de ajuda:** ajuda da tela, novidades, atalhos, relatos (com a resposta) e chamados num lugar só. Ver ADR-689.
 - **Reabrir turno de caixa:** só o admin, com motivo; o operador corrige, conta e fecha de novo, e a contagem anterior fica guardada. Ver ADR-690.
 - **Baixa retroativa:** só o admin registra, com a data certa, um pagamento particular recebido em outro dia fora do caixa, e pode desfazer. Ver ADR-691.
+- **Quem acessou o prontuário:** cada leitura fica registrada, quem não tem vínculo com o paciente informa o motivo antes de abrir, e a administração recebe avisos do que foge do padrão. Ver ADR-692.
+- **Importar por planilha:** pacientes e agenda de outro sistema, em Excel ou CSV, conferidos antes de gravar. Ver ADR-693.
+- **Médicos encaminhadores:** quem encaminha, quantos pacientes vieram por cada um e a carta de retorno com código de conferência. Ver ADR-694.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

@@ -69,7 +69,7 @@ export const MODULOS = [
   { id: 'assistencial', nome: 'Assistencial', icone: 'coracao', secao: 'clinico', plano: 'clinicas', roda: true,
     descricao: 'Cuidado direto ao paciente: atendimento médico, enfermagem, internação crítica e prontuário.', telas: [
       t('Prontuário Eletrônico (PEP)', 'prontuario', ['planoalta', 'sintomas', 'tabagismo'], { desc: 'Alergias, problemas por CID-10, evoluções SOAP assinadas e linha do tempo.' }),
-      t('Consultório Médico', 'consultorio', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'sumarios'],
+      t('Consultório Médico', 'consultorio', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'sumarios', 'encaminhadores'],
         { desc: 'A área do médico para a consulta: fila do consultório, evolução SOAP, sinais vitais, os documentos (atestado, receita, encaminhamento, pedido de exames, relatório, sumário de alta) e a conclusão do atendimento.' }),
       t('Pronto-Atendimento', 'pa', ['portaagulha'], { desc: 'Urgência: chegada, classificação de risco, sepse com antibiótico em 60 min e desfecho.' }),
       t('Enfermagem', 'enfermagem', ['aprazamento', 'balancohidrico', 'glasgow', 'news', 'sondavesical', 'puncaovenosa', 'contencao', 'transporteinterno', 'escala'],
@@ -187,7 +187,7 @@ export const MODULOS = [
     ] },
   { id: 'cfg_acesso', nome: 'Acesso', icone: 'chave', secao: 'config', plano: 'clinicas', perfis: ['admin'],
     descricao: 'Quem entra no sistema e o que fez.', telas: [
-      t('Usuários e Acessos', 'usuarios', ['auditoria', 'webhooks'], { desc: 'Logins, papéis, trilha de auditoria e integrações.' }),
+      t('Usuários e Acessos', 'usuarios', ['acessospep', 'auditoria', 'importar', 'webhooks'], { desc: 'Logins, papéis, quem acessou o prontuário, trilha de auditoria, importação por planilha e integrações.' }),
     ] },
   { id: 'cfg_licencas', nome: 'Licenças', icone: 'cadeado', secao: 'config', plano: 'clinicas', perfis: ['admin'],
     descricao: 'Plano contratado e módulos ativos.', telas: [

@@ -71,6 +71,9 @@ import * as pre from '../services/preConsulta.js';
 import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
+import * as acpr from '../services/acessosProntuario.js';
+import * as impo from '../services/importacao.js';
+import * as encd from '../services/encaminhadores.js';
 import * as alta from '../services/sumarioAlta.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
@@ -453,6 +456,7 @@ export const api = Router();
 api.use(authenticate);
 api.use(limitarPorCredencial);
 api.use(exigirPlano);   // módulos fora do plano do hospital → 402 (ADR-502)
+api.use(acpr.registrarLeitura);   // quem abriu o prontuário (ADR-692)
 
 // Conector de API do LigaZap (atendimento de WhatsApp): rotas no formato que ele já sabe chamar
 api.use('/ligazap', allow('api_bot_whatsapp'), ligazap);
@@ -2548,6 +2552,95 @@ api.post('/medical-reports/:id/cancel', allow('recepcao'), h(async (req, res) =>
   const id = uuidParam(req);
   const b = rlm.cancelarSchema.parse(req.body);
   res.json(await tx(req, (db) => rlm.cancelar(db, req.ctx, id, b)));
+}));
+// ---------------------------------------------------------------- quem acessou o prontuário (ADR-692)
+api.post('/record-accesses/justify', allow(...STAFF), h(async (req, res) => {
+  const b = acpr.justificarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => acpr.justificar(db, req.ctx, b)));
+}));
+api.get('/record-accesses', allow('admin'), h(async (req, res) => {
+  const q = acpr.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => acpr.listar(db, req.ctx, q)));
+}));
+api.get('/record-accesses/alerts', allow('admin'), h(async (req, res) => {
+  res.json(await tx(req, async (db) => ({ alertas: await acpr.alertas(db, req.ctx), regras: await acpr.config(db) })));
+}));
+api.post('/record-accesses/alerts/review', allow('admin'), h(async (req, res) => {
+  const b = acpr.revisarSchema.parse(req.body);
+  res.json(await tx(req, (db) => acpr.revisar(db, req.ctx, b)));
+}));
+api.put('/record-accesses/settings', allow('admin'), h(async (req, res) => {
+  const b = acpr.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => acpr.salvarConfig(db, req.ctx, b)));
+}));
+// ---------------------------------------------------------------- importar por planilha (ADR-693)
+api.get('/imports', allow('admin'), h(async (req, res) => { res.json(await tx(req, (db) => impo.listar(db))); }));
+api.post('/imports', allow('admin'), h(async (req, res) => {
+  const b = impo.conferirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => impo.conferir(db, req.ctx, b)));
+}));
+api.get('/imports/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const q = impo.verSchema.parse(req.query);
+  res.json(await tx(req, (db) => impo.ver(db, id, q)));
+}));
+api.post('/imports/:id/confirm', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = impo.confirmarSchema.parse(req.body);
+  res.json(await tx(req, (db) => impo.confirmar(db, req.ctx, id, b)));
+}));
+api.post('/imports/:id/run', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => impo.continuar(db, req.ctx, id)));
+}));
+api.post('/imports/:id/cancel', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => impo.cancelar(db, req.ctx, id)));
+}));
+// ---------------------------------------------------------------- médicos encaminhadores e carta de retorno (ADR-694)
+api.get('/referring-physicians', allow(...STAFF), h(async (req, res) => {
+  const q = encd.relatorioSchema.parse(req.query);
+  res.json(await tx(req, (db) => encd.relatorio(db, req.ctx, q)));
+}));
+api.post('/referring-physicians', allow('recepcao'), h(async (req, res) => {
+  const b = encd.medicoCriarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => encd.criar(db, req.ctx, b)));
+}));
+api.patch('/referring-physicians/:id', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req); const b = encd.medicoEditarSchema.parse(req.body);
+  res.json(await tx(req, (db) => encd.editar(db, req.ctx, id, b)));
+}));
+api.get('/patient-referrals', allow(...STAFF), h(async (req, res) => {
+  const q = encd.encListaSchema.parse(req.query);
+  res.json(await tx(req, (db) => encd.encaminhados(db, req.ctx, q)));
+}));
+api.post('/patient-referrals', allow('recepcao'), h(async (req, res) => {
+  const b = encd.registrarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => encd.registrar(db, req.ctx, b)));
+}));
+api.post('/patient-referrals/:id/cancel', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req); const b = encd.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => encd.cancelarEnc(db, req.ctx, id, b)));
+}));
+api.post('/patient-referrals/:id/letters', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req); const b = encd.cartaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => encd.emitirCarta(db, req.ctx, id, b)));
+}));
+api.get('/referral-letters/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => encd.verCarta(db, req.ctx, id)));
+}));
+api.get('/referral-letters/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  const c = await tx(req, (db) => encd.verCarta(db, req.ctx, id));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="${c.codigo}.html"`);
+  res.send(encd.paginaImpressa(c, req.ctx.tenantName, req.ctx.timezone, `${baseLink(req)}/verificar/${c.verificacao}`));
+}));
+api.post('/referral-letters/:id/sent', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req); const b = encd.envioSchema.parse(req.body);
+  res.json(await tx(req, (db) => encd.registrarEnvio(db, req.ctx, id, b)));
+}));
+api.post('/referral-letters/:id/cancel', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req); const b = encd.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => encd.cancelarCarta(db, req.ctx, id, b)));
 }));
 // ---------------------------------------------------------------- sumário de alta verificável (ADR-650)
 api.get('/discharge-summaries', allow(...STAFF), h(async (req, res) => {

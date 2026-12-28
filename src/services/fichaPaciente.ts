@@ -59,7 +59,9 @@ export async function ficha(db: Db, ctx: Ctx, patientId: string) {
   ]);
   const [al, { rows: [ex] }, { rows: unif }] = await Promise.all([alertasDo(db, patientId),
     db.query(`SELECT EXISTS (SELECT 1 FROM patient_photos WHERE patient_id = $1 AND removed_at IS NULL) AS foto,
-      (SELECT count(*)::int FROM patient_attachments WHERE patient_id = ANY($2::uuid[]) AND removed_at IS NULL) AS anexos`, [patientId, ids]),
+      (SELECT count(*)::int FROM patient_attachments WHERE patient_id = ANY($2::uuid[]) AND removed_at IS NULL) AS anexos,
+      (SELECT json_build_object('nome', m.name, 'data', r.referred_on) FROM patient_referrals r JOIN referring_physicians m ON m.id = r.physician_id
+        WHERE r.patient_id = ANY($2::uuid[]) AND r.cancelled_at IS NULL ORDER BY r.referred_on DESC, r.created_at DESC LIMIT 1) AS encaminhador`, [patientId, ids]),
     db.query(`SELECT m.source_id AS id, p.medical_record AS prontuario, m.merged_at AS em, m.merged_by AS por, m.kept AS ficou
       FROM patient_merges m JOIN patients p ON p.id = m.source_id WHERE m.target_id = $1 ORDER BY m.merged_at`, [patientId])]);
   return {
@@ -72,6 +74,7 @@ export async function ficha(db: Db, ctx: Ctx, patientId: string) {
     alertas_paciente: al,
     tem_foto: ex.foto as boolean,
     anexos: ex.anexos as number,
+    encaminhador: (ex.encaminhador ?? null) as { nome: string; data: string } | null,
     unificados: unif.map((u: any) => ({ id: u.id as string, prontuario: u.prontuario as string, em: u.em as Date, por: u.por as string, ficou: Object.keys(u.ficou ?? {}) })),
   };
 }

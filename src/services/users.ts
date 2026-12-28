@@ -76,14 +76,21 @@ export const userCreateSchema = z.object({
   nome: z.string().trim().min(3, 'informe o nome completo').max(120),
   email,
   papel: z.enum(ROLES),
+  profissional_id: z.string().uuid().nullish(),   // liga o login ao profissional da agenda (ADR-692)
 });
 export const userUpdateSchema = z.object({
   nome: z.string().trim().min(3).max(120).optional(),
   papel: z.enum(ROLES).optional(),
   ativo: z.boolean().optional(),
+  profissional_id: z.string().uuid().nullable().optional(),
 });
+async function conferirProfissional(db: Db, id?: string | null) {
+  if (id && !(await db.query(`SELECT 1 FROM professionals WHERE id = $1 AND active`, [id])).rowCount)
+    throw new AppError(422, 'PROFISSIONAL_INVALIDO', 'Profissional não encontrado ou inativo');
+}
 
 const USER_COLS = `id, name AS nome, email, role AS papel, active AS ativo, must_change_password AS troca_senha_pendente,
+  professional_id AS profissional_id, (SELECT p.name FROM professionals p WHERE p.id = users.professional_id) AS profissional,
   last_login_at AS ultimo_acesso, created_at AS criado_em, sso_subject IS NOT NULL AS sso_vinculado`;
 
 export async function listUsers(db: Db) {
@@ -91,12 +98,13 @@ export async function listUsers(db: Db) {
 }
 
 export async function createUser(db: Db, ctx: Ctx, b: z.infer<typeof userCreateSchema>) {
+  await conferirProfissional(db, b.profissional_id);
   const senha = tempPassword();
   await db.query('SAVEPOINT user_ins');
   try {
     const { rows } = await db.query(
-      `INSERT INTO users (tenant_id, name, email, role, password_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${USER_COLS}`,
-      [ctx.tenantId, b.nome, b.email, b.papel, await hashPassword(senha), ctx.actorName]);
+      `INSERT INTO users (tenant_id, name, email, role, password_hash, created_by, professional_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${USER_COLS}`,
+      [ctx.tenantId, b.nome, b.email, b.papel, await hashPassword(senha), ctx.actorName, b.profissional_id ?? null]);
     await db.query('RELEASE SAVEPOINT user_ins');
     await audit(db, ctx, { entity: 'user', entityId: rows[0].id, action: 'usuario_criado', newStatus: b.papel, reason: b.email });
     return { usuario: rows[0], senha_provisoria: senha };
@@ -123,13 +131,15 @@ export async function updateUser(db: Db, ctx: Ctx, id: string, b: z.infer<typeof
   const before = await getUser(db, id);
   const losingAdmin = before.papel === 'admin' && before.ativo && ((b.papel && b.papel !== 'admin') || b.ativo === false);
   if (losingAdmin) await ensureAnotherAdmin(db, id);
-  await db.query(`UPDATE users SET name = coalesce($2, name), role = coalesce($3::api_role, role), active = coalesce($4, active) WHERE id = $1`,
-    [id, b.nome ?? null, b.papel ?? null, b.ativo ?? null]);
+  await conferirProfissional(db, b.profissional_id);
+  await db.query(`UPDATE users SET name = coalesce($2, name), role = coalesce($3::api_role, role), active = coalesce($4, active),
+      professional_id = CASE WHEN $5 THEN $6::uuid ELSE professional_id END WHERE id = $1`,
+    [id, b.nome ?? null, b.papel ?? null, b.ativo ?? null, b.profissional_id !== undefined, b.profissional_id ?? null]);
   // Desativar ou mudar o papel encerra as sessões abertas (o novo papel vale no próximo login).
   if (b.ativo === false || (b.papel && b.papel !== before.papel))
     await db.query(`UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [id]);
   const after = await getUser(db, id);
-  const diff = Object.fromEntries(['nome', 'papel', 'ativo'].filter((k) => after[k] !== before[k]).map((k) => [k, { de: before[k], para: after[k] }]));
+  const diff = Object.fromEntries(['nome', 'papel', 'ativo', 'profissional'].filter((k) => after[k] !== before[k]).map((k) => [k, { de: before[k], para: after[k] }]));
   if (Object.keys(diff).length)
     await audit(db, ctx, { entity: 'user', entityId: id, action: 'usuario_alterado', oldStatus: before.ativo ? 'ativo' : 'inativo',
                            newStatus: after.ativo ? 'ativo' : 'inativo', diff });

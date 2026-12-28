@@ -14,6 +14,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { doPaciente as acessosDoPaciente } from './acessosProntuario.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -214,6 +215,7 @@ export async function relatorioTitular(db: Db, ctx: Ctx, prontuario: string) {
     consentimentos: cs.atual, compartilhamento,
     guarda: await guarda(db, ctx, p0.id),
     pedidos_lgpd: pedidos.map((r: any) => ({ protocolo: r.protocol, tipo: TIPOS[r.kind as keyof typeof TIPOS], recebido_em: r.recebido, situacao: r.status })),
+    leituras_do_prontuario: await acessosDoPaciente(db, p0.id),
     historico_de_acesso_e_alteracao: log.map((l: any) => ({ acao: l.action, por: l.actor_name, em: l.created_at, motivo: l.reason })),
     observacao: 'O conteúdo clínico do prontuário (evoluções, exames, laudos) é entregue em cópia pelo SAME, mediante pedido de acesso ao prontuário.',
   };
