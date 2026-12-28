@@ -42,7 +42,7 @@ async function desenharUtilidades() {
         ${opera() ? ` <button type="button" class="sm" data-justificar="${d.id}">Justificar</button>` : ''}</p>`).join('')}
       <div class="eq-acoes"><button type="button" class="sm" data-hist-med="${m.id}" data-un="${m.unidade}">Leituras</button>
         ${admin() ? `<button type="button" class="sm" data-meta="${m.id}" data-atual="${m.meta_mensal ?? ''}" data-un="${m.unidade}">Meta</button>` : ''}</div><div class="ag-hist" data-hist-de="${m.id}"></div></div>`).join('')}</div>`
-    : '<p class="muted">Nenhum medidor cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum medidor cadastrado.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharUtilidades()]).catch(erro);

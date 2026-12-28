@@ -148,7 +148,7 @@ export function paginaModulo(alvo, id) {
       <nav class="tela-trilha" aria-label="Você está em"><ol><li><a href="#/inicio">Croft</a></li><li>${esc(SECAO[m.secao]?.nome ?? '')}</li><li aria-current="page">${esc(m.nome)}</li></ol></nav>
       <h1 class="mod-titulo">${icone(m.icone)}${esc(m.nome)}</h1>
       <p class="muted small">${esc(m.descricao ?? '')}</p></header>
-    <div class="mod-grade">${cartoes || '<p class="muted">Nenhuma tela deste módulo liberada para o seu perfil.</p>'}</div>`;
+    <div class="mod-grade">${cartoes || '<p class="muted estado-vazio">Nenhuma tela deste módulo liberada para o seu perfil.</p>'}</div>`;
   alvo.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => {
     const e = todas().find((x) => x.id === b.dataset.item);
     if (e) ir(e.ir);

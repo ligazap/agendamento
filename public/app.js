@@ -929,7 +929,7 @@ async function nvEscolherDia(d) {
   nv.dia = d; nv.diaSel = d; nv.diaRes = null; nv.diaSlots = [];
   nvCalendario();
   if (nv.cardsDia !== d && $('#nvCards')) { nv.cardsDia = d; run(nvCards)(); }
-  if ($('#nvHorarios')) $('#nvHorarios').innerHTML = '<p class="muted">Carregando os horários…</p>';
+  if ($('#nvHorarios')) $('#nvHorarios').innerHTML = '<p class="muted estado-carregando" role="status">Carregando os horários…</p>';
   const [data, dd] = await Promise.all([api('GET', `/availability?${nvParams({ procedimento_id: ag.procId, profissional_id: ag.profId, especialidade: null,
     data_inicio: d, data_fim: d, limite: 100, max_por_dia: 50 })}`),
     ag.profId ? api('GET', `/schedule-day?${new URLSearchParams({ dia: d, tipo: $('#nvTipo').value, profissional_id: ag.profId })}`).catch(() => null) : null]);
@@ -975,7 +975,7 @@ function nvHorarios() {
       <b>${s.preferido ? '★ ' : ''}${hhmm(s.inicio)}</b>${s.modalidade === 'teleconsulta' ? ' <span class="badge b-agendado">vídeo</span>' : ''}<br><small>${esc(s.local.sala)}${s.local.poltrona ? ' · ' + esc(s.local.poltrona) : ''}${s.local.equipamento && s.profissional ? ' · ' + esc(s.local.equipamento) : ''}</small>
       ${s.leito_pos_operatorio_reservavel ? '<br><small>leito pós-op ✓</small>' : ''}${s.vaga_protegida ? `<br><small title="${esc(s.vaga_protegida.motivo)}">🔒 vaga protegida</small>` : ''}${
       s.limite_diario ? `<br><small>⛔ limite ${s.limite_diario.usados}/${s.limite_diario.maximo}</small>` : ''}</button>`).join('') ||
-      '<p class="muted">Sem horário livre nesta agenda. Escolha outra agenda ou outro dia.</p>'}</div>`}`;
+      '<p class="muted estado-vazio">Sem horário livre nesta agenda. Escolha outra agenda ou outro dia.</p>'}</div>`}`;
   box.querySelectorAll('.slots [data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
   box.querySelectorAll('[data-aa-agsel]').forEach((b) => b.onclick = () => { nv.agSel = b.dataset.aaAgsel; nvHorarios(); });
 }
@@ -1015,6 +1015,14 @@ const nvContadores = (c) => `<p class="aa-cont" aria-label="Contadores do dia"><
   <span class="c-ocup"><b>${c.ocupadas}</b> ocupadas</span><span class="c-bloq"><b>${c.bloqueadas}</b> bloqueadas</span></p>`;
 
 /** Agenda do dia do prestador em grade (ADR-515): Hora, Situação, Paciente, Idade/Prontuário, Serviço/Duração, Convênio/Plano e Ações. */
+/** Indicadores da linha na grade: encaixe, retorno (pelo nome do serviço) e prioridade por idade (60+ e 80+, como na fila da recepção). */
+function aaTags(l) {
+  const a = l.agendamento, idade = Number(a?.paciente?.idade ?? 0), t = [];
+  if (l.fora_da_grade || a?.encaixe) t.push(['encaixe', 'encaixe', 'Encaixe: vaga a mais na grade']);
+  if (/\bretorno\b/i.test(a?.servico ?? '')) t.push(['retorno', 'retorno', 'Consulta de retorno']);
+  if (idade >= 60) t.push(['prioridade', idade >= 80 ? '80+' : '60+', `Atendimento prioritário: ${idade >= 80 ? '80 anos ou mais' : '60 anos ou mais'}`]);
+  return t.length ? `<span class="aa-tags">${t.map(([k, x, d]) => `<span class="aa-tag t-${k}" title="${d}">${x}</span>`).join('')}</span>` : '';
+}
 function nvGradeDia(r, seletor, precisa) {
   const box = $('#nvHorarios'), ag = nv.agenda;
   const { p, linhas, c, dur } = nvGradeLinhas(r);
@@ -1033,7 +1041,7 @@ function nvGradeDia(r, seletor, precisa) {
     const a = l.agendamento, [conv, ...pl] = (a?.plano ?? '').split(' · ');
     return `<tr class="aa-st aa-st-${esc(l.situacao)}${l.passado ? ' is-passado' : ''}">
       <td><b>${esc(l.hora)}</b>${l.sala ? `<small>${esc(l.sala)}</small>` : ''}</td>
-      <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${l.continuacao ? '<small>continua</small>' : ''}${l.fora_da_grade || a?.encaixe ? '<small>encaixe</small>' : ''}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
+      <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${l.continuacao ? '<small>continua</small>' : ''}${aaTags(l)}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
       <td>${a ? `<b class="aa-nome">${esc(a.paciente.nome)}</b><small>${esc(a.protocolo)}</small><small class="aa-gd-mais">${[a.paciente.idade != null ? `${a.paciente.idade} anos` : '', a.paciente.prontuario ?? '', a.plano ?? ''].filter(Boolean).map(esc).join(' · ')}</small>` : '<span class="muted">—</span>'}</td>
       <td>${a ? `${a.paciente.idade != null ? `${a.paciente.idade} anos` : '—'}<small>${esc(a.paciente.prontuario ?? '—')}</small>` : '<span class="muted">—</span>'}</td>
       <td>${a || l.j !== undefined ? `${esc(a?.servico ?? ag.serv)}${l.min ? `<small>${l.min} min</small>` : ''}` : '<span class="muted">—</span>'}</td>
@@ -1109,7 +1117,7 @@ async function nvCards(carregar = true) {
   let box = $('#nvCards');
   if (!box) return;
   const d = nv.cardsDia;
-  const carregando = '<p class="muted">Carregando as agendas do dia…</p>';
+  const carregando = '<p class="muted estado-carregando" role="status">Carregando as agendas do dia…</p>';
   if (carregar && d) {
     const seq = ++nv.cardsSeq;
     nv.cardsPend = seq;
@@ -1714,17 +1722,17 @@ function fpAba(f) {
       <div><span>Próximo</span><b class="fp-ind-txt">${i.proximo ? `${esc(fmtDate(i.proximo.data))} ${esc(i.proximo.hora)} · ${esc(i.proximo.servico)}` : '—'}</b></div></div>
     <h3 class="fp-sub">Próximos agendamentos</h3>
     ${f.proximos.length ? table([['Data', (a) => `${esc(fmtDate(a.data))} ${esc(a.hora)}`], ['Serviço', (a) => esc(a.servico)], ['Profissional', (a) => esc(a.prestador ?? '—')],
-      ['Sala', (a) => esc(a.sala)], ['Situação', (a) => badge(a.status)], ['Protocolo', (a) => `<small>${esc(a.protocolo)}</small>`]], f.proximos) : '<p class="muted">Nenhum agendamento futuro.</p>'}
+      ['Sala', (a) => esc(a.sala)], ['Situação', (a) => badge(a.status)], ['Protocolo', (a) => `<small>${esc(a.protocolo)}</small>`]], f.proximos) : '<p class="muted estado-vazio">Nenhum agendamento futuro.</p>'}
     <p><button type="button" class="sm" id="fpHist">Histórico completo</button></p>`;
-  if (['linha', 'responsaveis', 'contato', 'comunicacoes', 'termos'].includes(fp.aba)) return '<div id="fpAsync"><p class="muted">Carregando…</p></div>';
-  if (fp.aba === 'documentos') return `<div id="fpAnexos"><p class="muted">Carregando os documentos digitalizados…</p></div><h3 class="fp-sub">Documentos emitidos</h3>` + (f.documentos.length ? table([['Documento', (d) => esc(d.tipo)], ['Código', (d) => `<code>${esc(d.codigo)}</code>`],
+  if (['linha', 'responsaveis', 'contato', 'comunicacoes', 'termos'].includes(fp.aba)) return '<div id="fpAsync"><p class="muted estado-carregando" role="status">Carregando…</p></div>';
+  if (fp.aba === 'documentos') return `<div id="fpAnexos"><p class="muted estado-carregando" role="status">Carregando os documentos digitalizados…</p></div><h3 class="fp-sub">Documentos emitidos</h3>` + (f.documentos.length ? table([['Documento', (d) => esc(d.tipo)], ['Código', (d) => `<code>${esc(d.codigo)}</code>`],
       ['Emitido em', (d) => esc(new Date(d.emitido_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))]], f.documentos)
-    : '<p class="muted">Nenhum atestado, receita, encaminhamento ou pedido de exames emitido.</p>');
+    : '<p class="muted estado-vazio">Nenhum atestado, receita, encaminhamento ou pedido de exames emitido.</p>');
   const fin = f.financeiro;
   return `<div class="fp-ind"><div><span>Pendências</span><b>${fin.pendencia.quantidade}</b></div><div><span>Valor em aberto</span><b>${esc(fpMoeda(fin.pendencia.total))}</b></div></div>
     ${fin.bloqueio ? `<div class="aa-dica">${esc(fin.bloqueio.mensagem)} (em aberto desde ${esc(fmtDate(fin.bloqueio.desde))}, há ${fin.bloqueio.dias} dia(s)).</div>`
       : fin.pendencia.quantidade ? '<p class="muted small">Atendimentos particulares realizados e não pagos, e taxas pendentes. O setor financeiro dá baixa.</p>'
-      : '<p class="muted">Sem pendência financeira.</p>'}`;
+      : '<p class="muted estado-vazio">Sem pendência financeira.</p>'}`;
 }
 function fpDesenhar() {
   const f = fp.dados, p = f.paciente, idade = fpIdade(p.data_nascimento);
@@ -1786,7 +1794,7 @@ async function fpTirarFoto(pacId) {
   let stream = null;
   try { stream = await navigator.mediaDevices?.getUserMedia?.({ video: { width: 640, height: 480 } }); } catch { stream = null; }
   $('#modalBody').innerHTML = `<h2>Foto do paciente</h2>
-    ${stream ? '<video id="fpVideo" autoplay playsinline muted class="fp-video"></video>' : '<p class="muted">Sem câmera disponível: escolha um arquivo de imagem.</p>'}
+    ${stream ? '<video id="fpVideo" autoplay playsinline muted class="fp-video"></video>' : '<p class="muted estado-vazio">Sem câmera disponível: escolha um arquivo de imagem.</p>'}
     <label>Ou um arquivo <input type="file" id="fpArq" accept="image/jpeg,image/png,image/webp"></label>
     <p class="muted small">A foto serve para conferir a identidade na recepção e no atendimento.</p>
     ${stream ? '<p><button type="button" class="primary" id="fpCapturar">Tirar a foto</button></p>' : ''}`;
@@ -1812,7 +1820,7 @@ async function fpAnexos(p) {
       ['Arquivo', (a) => `<small>${esc(a.nome_arquivo)} · ${Math.ceil(a.bytes / 1024)} KB</small>`],
       ['Anexado', (a) => `<small>${esc(new Date(a.anexado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}<br>${esc(a.anexado_por)}</small>`],
       ['', (a) => `<button type="button" class="sm" data-anx-ver="${esc(a.id)}">Abrir</button>${isFront() && !a.do_cadastro_unificado ? ` <button type="button" class="sm" data-anx-ret="${esc(a.id)}">Retirar</button>` : ''}`]], anexos)
-      : '<p class="muted">Nenhum documento digitalizado. Anexe o documento de identidade, a carteirinha e o pedido médico.</p>'}`;
+      : '<p class="muted estado-vazio">Nenhum documento digitalizado. Anexe o documento de identidade, a carteirinha e o pedido médico.</p>'}`;
   if ($('#fpAnexar')) $('#fpAnexar').onclick = run(async () => {
     const r = await ask('Anexar documento', '<p class="muted small">PDF ou imagem até 2 MB. Imagens grandes são reduzidas.</p><label>Arquivo <input type="file" id="anxArq" accept="application/pdf,image/jpeg,image/png,image/webp" required></label>',
       [{ name: 'tipo', label: 'Tipo', options: Object.entries(tipos) }, { name: 'titulo', label: 'Título', required: true }, { name: 'validade', label: 'Validade (se tiver)', type: 'date' }]);
@@ -1845,7 +1853,7 @@ async function fpLinhaDoTempo(p) {
   box.innerHTML = eventos.length ? `<ol class="fp-lt">${eventos.map((e) => `<li class="fp-lt-${esc(e.tipo)}"><span class="fp-lt-ico" aria-hidden="true">${LT_ICONE[e.tipo] ?? '•'}</span>
       <div><small class="muted">${esc(new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: state.tz }))}</small>
       <div><b>${esc(e.titulo)}</b>${e.detalhe ? ` · ${e.tipo === 'agendamento' ? badge(e.detalhe) : esc(e.detalhe)}` : ''}</div></div></li>`).join('')}</ol>`
-    : '<p class="muted">Nada registrado ainda.</p>';
+    : '<p class="muted estado-vazio">Nada registrado ainda.</p>';
 }
 const PARENTESCO_TXT = { mae: 'Mãe', pai: 'Pai', tutor: 'Tutor(a)', curador: 'Curador(a)', conjuge: 'Cônjuge', filho: 'Filho(a)', irmao: 'Irmão(ã)', outro: 'Outro' };
 async function fpResponsaveis(p) {
@@ -1859,7 +1867,7 @@ async function fpResponsaveis(p) {
     ${Array.isArray(lista) && lista.length ? table([['Nome', (x) => `<b>${esc(x.nome)}</b>${x.responsavel_legal ? ' <span class="badge b-confirmado">responsável legal</span>' : ''}`],
       ['Parentesco', (x) => esc(x.parentesco_nome ?? PARENTESCO_TXT[x.parentesco] ?? x.parentesco)], ['Telefone', (x) => esc(x.telefone ?? '—')],
       ['Mensagens', (x) => (x.recebe_mensagens ? 'Recebe' : 'Não recebe')], ['', (x) => (x.revogado ? `<small class="muted">revogado: ${esc(x.revogado.motivo)}</small>` : `<button type="button" class="sm" data-rsp-rev="${esc(x.id)}">Revogar</button>`)]], lista)
-      : '<p class="muted">Nenhum responsável cadastrado.</p>'}`;
+      : '<p class="muted estado-vazio">Nenhum responsável cadastrado.</p>'}`;
   $('#fpRspNovo').onclick = run(async () => {
     const v = await ask('Novo responsável', '', [{ name: 'nome', label: 'Nome', required: true }, { name: 'parentesco', label: 'Parentesco', options: Object.entries(PARENTESCO_TXT) },
       { name: 'telefone', label: 'Telefone (DDD + número)', required: true }, { name: 'legal', label: 'É o responsável legal?', options: [['nao', 'Não'], ['sim', 'Sim']] },
@@ -1932,7 +1940,7 @@ function fpLigarExtras(f, p) {
   if ($('#fpHistCad')) $('#fpHistCad').onclick = run(async () => {
     const { historico: h } = await api('GET', `/patients/${p.id}/registration-history`);
     await ask('Histórico do cadastro', h.length ? h.map((x) => `<div class="hcd-item"><p class="small"><b>${esc(x.acao_nome)}</b> · ${esc(new Date(x.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(x.por)}${x.motivo ? ` · ${esc(x.motivo)}` : ''}</p>
-      ${x.campos.length ? `<ul class="small">${x.campos.map((c) => `<li>${esc(c.nome)}: <s>${esc(c.de)}</s> → ${esc(c.para)}</li>`).join('')}</ul>` : ''}</div>`).join('') : '<p class="muted">Sem alterações registradas.</p>', []);
+      ${x.campos.length ? `<ul class="small">${x.campos.map((c) => `<li>${esc(c.nome)}: <s>${esc(c.de)}</s> → ${esc(c.para)}</li>`).join('')}</ul>` : ''}</div>`).join('') : '<p class="muted estado-vazio">Sem alterações registradas.</p>', []);
   });
   document.querySelectorAll('[data-al-x]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Retirar este alerta do paciente?')) return;
@@ -2028,7 +2036,7 @@ async function fpComunicacoes(p) {
     ${l.length ? table([['Quando', (x) => `<small>${esc(new Date(x.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: state.tz }))}</small>`],
       ['Mensagem', (x) => `<b>${esc(x.assunto)}</b><br><small class="muted">${esc(COM_TIPO[x.tipo] ?? x.tipo)}${x.por ? ` · ${esc(x.por)}` : ''}</small>${x.texto ? `<br><small>${esc(x.texto)}</small>` : ''}`],
       ['Situação', (x) => { const [t, c] = COM_SIT[x.situacao] ?? [x.situacao, 'b-agendado']; return `<span class="badge ${c}">${esc(t)}</span>${x.erro ? `<br><small class="muted">${esc(x.erro)}</small>` : ''}`; }]], l)
-      : '<p class="muted">Nenhuma mensagem registrada para este paciente.</p>'}`;
+      : '<p class="muted estado-vazio">Nenhuma mensagem registrada para este paciente.</p>'}`;
 }
 const TERMO_SIT = { concedido: 'b-confirmado', assinado: 'b-confirmado', recusado: 'b-cancelado', revogado: 'b-cancelado', cancelado: 'b-cancelado', vencido: 'b-faltou', pendente: 'b-agendado' };
 async function fpTermos(p) {
@@ -2039,7 +2047,7 @@ async function fpTermos(p) {
     ['Termo', (x) => `<b>${esc(x.titulo)}</b><br><small class="muted">${esc(x.tipo_nome)}${x.codigo ? ` · ${esc(x.codigo)}` : ''}</small>`],
     ['Situação', (x) => `<span class="badge ${TERMO_SIT[x.situacao] ?? 'b-agendado'}">${esc(x.situacao)}</span>${x.validade ? `<br><small>até ${esc(fmtDate(x.validade))}</small>` : ''}`],
     ['Canal', (x) => esc(x.canal ?? '—')], ['Por', (x) => `<small>${esc(x.por ?? '—')}</small>`]], l)
-    : '<p class="muted">Nenhum termo ou consentimento registrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum termo ou consentimento registrado.</p>';
 }
 /** Agenda do dia do médico para imprimir (ADR-550): a grade como está na tela, com os pacientes e uma coluna para anotações. */
 function nvImprimirAgenda(ag, linhas, local) {
@@ -2069,7 +2077,7 @@ const fpCarregar = run(async () => {
   try { id ||= sessionStorage.getItem('lsFichaPac') ?? ''; fp.volta = fp.volta || sessionStorage.getItem('lsFichaVolta') || 'pacientes'; } catch { /* idem */ }
   fp.pacId = id;
   if (!id) { $('#fpRoot').innerHTML = '<div class="aa-dica">Busque o paciente em Pacientes e clique em Ficha.</div>'; return; }
-  $('#fpRoot').innerHTML = '<p class="muted">Carregando a ficha…</p>';
+  $('#fpRoot').innerHTML = '<p class="muted estado-carregando" role="status">Carregando a ficha…</p>';
   fp.dados = await api('GET', `/patients/${encodeURIComponent(id)}/ficha`);
   fpDesenhar();
 });
@@ -2087,7 +2095,7 @@ const pcCarregar = run(async () => {
     ['Vence', (x) => `<small>${esc(new Date(x.expira_em).toLocaleDateString('pt-BR'))}</small>`],
     ['', (x) => (x.situacao === 'preenchido' ? `<button type="button" class="sm primary" data-pc-conf="${esc(x.id)}">Conferir</button> ` : '')
       + (['pendente', 'preenchido', 'expirado'].includes(x.situacao) ? `<button type="button" class="sm" data-pc-canc="${esc(x.id)}">Cancelar</button>` : '')]], l)
-    : '<p class="muted">Nenhum pré-cadastro nos últimos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum pré-cadastro nos últimos 30 dias.</p>';
   document.querySelectorAll('[data-pc-conf]').forEach((b) => b.onclick = run(() => pcConferir(l.find((x) => x.id === b.dataset.pcConf))));
   document.querySelectorAll('[data-pc-canc]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Cancelar este pré-cadastro? O link deixa de valer.')) return;
@@ -2135,7 +2143,7 @@ const tjCarregar = run(async () => {
     ['Uso', (x) => `${x.usos} senha(s)${x.ultimo_uso ? `<br><small class="muted">último: ${esc(new Date(x.ultimo_uso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</small>` : ''}`],
     ['Pesquisa', (x) => (x.pesquisa ? '<span class="badge b-confirmado">ligada</span>' : '<span class="muted">desligada</span>')],
     ['', (x) => (x.ativo ? `<div class="actions"><button type="button" class="sm" data-tj-pesq="${esc(x.id)}" data-ativo="${x.pesquisa ? '1' : ''}">${x.pesquisa ? 'Desligar a pesquisa' : 'Ligar a pesquisa'}</button><button type="button" class="sm" data-tj-rev="${esc(x.id)}">Revogar</button></div>` : '')]], l)
-    : '<p class="muted">Nenhum totem. Crie um e abra o link no navegador do totem, em tela cheia.</p>';
+    : '<p class="muted estado-vazio">Nenhum totem. Crie um e abra o link no navegador do totem, em tela cheia.</p>';
   document.querySelectorAll('[data-tj-rev]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Revogar este totem? O link para de funcionar na hora.')) return;
     await api('POST', `/kiosks/${b.dataset.tjRev}/revoke`); toast('Totem revogado'); await tjCarregar();
@@ -2152,7 +2160,7 @@ const tjPesquisa = async () => {
   $('#tjPesqResumo').innerHTML = `<div><b>${r.total}</b><span>avaliações</span></div><div><b>${n(r.media)}</b><span>nota média (1 a 5)</span></div><div><b>${r.satisfeitos_pct == null ? '—' : `${n(r.satisfeitos_pct)}%`}</b><span>bom ou muito bom</span></div>`;
   $('#tjPesqLista').innerHTML = r.total ? table([['Nota', (x) => `${x.nota} · ${esc(x.nome)}`], ['Avaliações', (x) => x.total]], r.distribuicao)
     + (r.por_totem.length > 1 ? table([['Totem', (x) => esc(x.totem)], ['Avaliações', (x) => x.total], ['Média', (x) => n(x.media)]], r.por_totem) : '')
-    : '<p class="muted">Nenhuma avaliação no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma avaliação no período.</p>';
 };
 $('#tjPesqVer').onclick = run(tjPesquisa);
 $('#tjNovo').onclick = run(async () => {
@@ -2178,7 +2186,7 @@ const dqCarregar = run(async () => {
     ['Por quê', (x) => `${x.motivos.map(esc).join('; ')}${x.cpfs_diferentes ? '<br><small class="muted">CPFs diferentes: confira o documento</small>' : ''}`],
     ['Força', (x) => { const [t, c] = DQ_FORCA[x.forca]; return `<span class="badge ${c}">${t}</span>`; }],
     ['', (x) => { const i = r.pares.indexOf(x); return `<button type="button" class="sm primary" data-dq-un="${i}">Unificar</button> <button type="button" class="sm" data-dq-inv="${i}">Inverter</button> <button type="button" class="sm" data-dq-nao="${i}">Não é</button>`; }]], r.pares)
-    : '<p class="muted">Nenhum possível duplicado encontrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum possível duplicado encontrado.</p>';
   document.querySelectorAll('[data-dq-un],[data-dq-inv]').forEach((bt) => bt.onclick = run(async () => {
     const x = r.pares[Number(bt.dataset.dqUn ?? bt.dataset.dqInv)], [fica, sai] = bt.dataset.dqInv !== undefined ? [x.b, x.a] : [x.a, x.b];
     const v = await ask('Unificar cadastros', `<p><b>${esc(sai.nome)}</b> (${esc(sai.prontuario ?? '')}) será unificado em <b>${esc(fica.nome)}</b> (${esc(fica.prontuario ?? '')}).</p>
@@ -2219,7 +2227,7 @@ const cwCarregar = run(async () => {
     ['', (x) => { const i = r.carteirinhas.indexOf(x); return (x.avisado_em ? `<small class="muted">avisado em ${esc(new Date(x.avisado_em).toLocaleDateString('pt-BR'))}</small><br>` : '')
       + (x.whatsapp ? `<button type="button" class="sm" data-cw-wa="${i}">WhatsApp</button>` : `<small class="muted">${x.recusa_mensagens ? 'recusou mensagens (LGPD)' : 'sem WhatsApp'}</small>`)
       + ` <button type="button" class="sm" data-cw-ficha="${esc(x.id)}">Ficha</button>`; }]], r.carteirinhas)
-    : '<p class="muted">Nenhuma carteirinha vencida ou a vencer entre os pacientes agendados.</p>';
+    : '<p class="muted estado-vazio">Nenhuma carteirinha vencida ou a vencer entre os pacientes agendados.</p>';
   document.querySelectorAll('[data-cw-wa]').forEach((b) => b.onclick = run(async () => { await mandarWhats(r.carteirinhas[Number(b.dataset.cwWa)], 'carteirinha'); await cwCarregar(); }));
   document.querySelectorAll('[data-cw-ficha]').forEach((b) => b.onclick = () => abrirFicha(b.dataset.cwFicha, 'carteirinhas'));
 });
@@ -2230,7 +2238,7 @@ const bdCarregar = run(async () => {
     ['Dia', (x) => `${esc(x.dia.split('-').reverse().join('/'))}<br><small>${x.completa} anos</small>`],
     ['', (x) => { const i = r.aniversariantes.indexOf(x); return (x.enviado_este_ano ? '<span class="badge b-confirmado">enviada</span> ' : '')
       + (x.whatsapp ? `<button type="button" class="sm" data-bd-wa="${i}">${x.enviado_este_ano ? 'Enviar de novo' : 'WhatsApp'}</button>` : `<small class="muted">${x.recusa_mensagens ? 'recusou mensagens (LGPD)' : 'sem WhatsApp'}</small>`); }]], r.aniversariantes)
-    : '<p class="muted">Nenhum aniversariante no período (pacientes atendidos nos últimos 2 anos que não recusaram campanhas).</p>';
+    : '<p class="muted estado-vazio">Nenhum aniversariante no período (pacientes atendidos nos últimos 2 anos que não recusaram campanhas).</p>';
   document.querySelectorAll('[data-bd-wa]').forEach((b) => b.onclick = run(async () => { await mandarWhats(r.aniversariantes[Number(b.dataset.bdWa)], 'aniversario'); await bdCarregar(); }));
 });
 $('#bdPeriodo').onchange = bdCarregar;
@@ -2245,7 +2253,7 @@ const qkCarregar = run(async () => {
   $('#qkLista').innerHTML = r.atendentes.length ? table([['Atendente', (x) => `<b>${esc(x.atendente)}</b>`], ['Cadastros', (x) => x.cadastros],
     ['Completos', (x) => `${x.completos} <small>(${pct(x.completos_pct)})</small>`], ['Sem CPF', (x) => x.sem_cpf],
     ['Duplicados', (x) => `${x.duplicados} <small>(${pct(x.duplicados_pct)})</small>`], ['Corrigidos por outros (30 dias)', (x) => x.corrigidos_por_outros]], r.atendentes)
-    : '<p class="muted">Nenhum cadastro novo no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum cadastro novo no período.</p>';
 });
 $('#qkAtualizar').onclick = qkCarregar;
 
@@ -2256,9 +2264,9 @@ const orpCarregar = run(async () => {
   const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`);
   $('#orpResumo').innerHTML = `<div><b>${r.total}</b><span>cadastros novos</span></div><div><b>${pct(r.informados_pct)}</b><span>com a origem informada</span></div>`;
   $('#orpLista').innerHTML = r.origens.length ? table([['Origem', (x) => `<b>${esc(x.nome)}</b>`], ['Cadastros', (x) => `${x.cadastros} <small>(${pct(x.pct)})</small>`],
-    ['Já atendidos', (x) => x.atendidos]], r.origens) : '<p class="muted">Nenhum cadastro novo no período.</p>';
+    ['Já atendidos', (x) => x.atendidos]], r.origens) : '<p class="muted estado-vazio">Nenhum cadastro novo no período.</p>';
   $('#orpIndicacoes').innerHTML = r.indicacoes.length ? table([['Quem indicou / detalhe', (x) => esc(x.detalhe)], ['Origem', (x) => esc(x.nome)], ['Cadastros', (x) => x.cadastros]], r.indicacoes)
-    : '<p class="muted">Nenhum detalhe de indicação no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum detalhe de indicação no período.</p>';
 });
 $('#orpAtualizar').onclick = orpCarregar;
 
@@ -2271,7 +2279,7 @@ const crnCarregar = run(async () => {
     ['Vale para', (x) => esc(x.tipo_nome)], ['Dias', (x) => x.dias], ['Observação', (x) => esc(x.observacao ?? '')],
     ['Situação', (x) => (x.ativa ? '<span class="badge b-confirmado">ativa</span>' : `<span class="muted">desativada em ${esc(fmtDate(String(x.desativada.em).slice(0, 10)))}</span>`)],
     ['', (x) => (adm && x.ativa ? `<button type="button" class="sm" data-crn-des="${esc(x.id)}">Desativar</button>` : '')]], l)
-    : '<p class="muted">Nenhuma carência cadastrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma carência cadastrada.</p>';
   document.querySelectorAll('[data-crn-des]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar esta carência? Os agendamentos deixam de avisar.')) return;
     await api('POST', `/insurer-waiting-periods/${b.dataset.crnDes}/deactivate`); toast('Carência desativada'); await crnCarregar();
@@ -2303,7 +2311,7 @@ const lgrCarregar = run(async () => {
   if (!$('#lgrDia').value) $('#lgrDia').value = today();
   const [r, ret] = await Promise.all([api('GET', `/reception-calls?dia=${$('#lgrDia').value}`), api('GET', '/reception-calls?retornar=sim')]);
   $('#lgrRetornar').innerHTML = ret.ligacoes.length ? `<h3 class="mn-h">A retornar (últimos 7 dias)</h3>${lgrTabela(ret.ligacoes)}` : '';
-  $('#lgrLista').innerHTML = `<h3 class="mn-h">Ligações do dia (${r.ligacoes.length})</h3>` + (r.ligacoes.length ? lgrTabela(r.ligacoes) : '<p class="muted">Nenhuma ligação registrada.</p>');
+  $('#lgrLista').innerHTML = `<h3 class="mn-h">Ligações do dia (${r.ligacoes.length})</h3>` + (r.ligacoes.length ? lgrTabela(r.ligacoes) : '<p class="muted estado-vazio">Nenhuma ligação registrada.</p>');
 });
 $('#lgrAtualizar').onclick = lgrCarregar;
 $('#lgrDia').onchange = lgrCarregar;
@@ -2326,7 +2334,7 @@ $('#lgrRel').onclick = run(async () => {
     + `<div><b>${r.duracao_media_s == null ? '—' : `${Math.round(r.duracao_media_s / 60)} min`}</b><span>duração média</span></div>`;
   $('#lgrHoras').innerHTML = r.total ? table([['Hora', (x) => `${String(x.hora).padStart(2, '0')}h`], ['Ligações', (x) => `<span class="eph-barra" style="width:${Math.round((x.total / mx) * 100)}%"></span> ${x.total}`]], r.por_hora)
     + table([['Motivo', (x) => esc(x.nome)], ['Total', (x) => String(x.total)]], r.por_motivo) + table([['Desfecho', (x) => esc(x.nome)], ['Total', (x) => String(x.total)]], r.por_desfecho)
-    : '<p class="muted">Nenhuma ligação no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ligação no período.</p>';
 });
 
 // modelos de mensagem (ADR-568)
@@ -2338,7 +2346,7 @@ const mmdCarregar = run(async () => {
   $('#mmdModelo').innerHTML = r.modelos.filter((m) => m.ativo).map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('') || '<option value="">Nenhum modelo ativo</option>';
   $('#mmdLista').innerHTML = r.modelos.length ? table([['Modelo', (x) => `<b>${esc(x.nome)}</b><br><small>${esc(x.categoria_nome)}</small>`], ['Texto', (x) => `<div class="small kpc-texto">${esc(x.texto)}</div>`],
     ['Situação', (x) => (x.ativo ? '<span class="badge b-confirmado">ativo</span>' : '<span class="muted">desativado</span>')],
-    ['', (x) => (adm ? `<button type="button" class="sm" data-mmd-ed="${r.modelos.indexOf(x)}">Editar</button>` : '')]], r.modelos) : '<p class="muted">Nenhum modelo cadastrado.</p>';
+    ['', (x) => (adm ? `<button type="button" class="sm" data-mmd-ed="${r.modelos.indexOf(x)}">Editar</button>` : '')]], r.modelos) : '<p class="muted estado-vazio">Nenhum modelo cadastrado.</p>';
   document.querySelectorAll('[data-mmd-ed]').forEach((b) => b.onclick = run(() => mmdEditar(r.modelos[Number(b.dataset.mmdEd)])));
 });
 const mmdEditar = async (m = null) => {
@@ -2368,7 +2376,7 @@ const msdCarregar = run(async () => {
   $('#msdLista').innerHTML = r.salas.length ? `<div class="msd-grade">${r.salas.map((x) => `<article class="card msd-sala"><h3>${esc(x.nome)}${x.andar ? ` <small class="muted">${esc(x.andar)}</small>` : ''}</h3>
     ${x.turnos.map((t) => `<div class="msd-turno${t.agora ? ' msd-agora' : ''}"><b>${esc(t.inicio)}–${esc(t.fim)}</b> ${esc(t.profissional ?? t.equipamento ?? '—')}
       <br><small>${esc([t.especialidade, t.tipo_nome].filter(Boolean).join(' · '))} · ${t.agendados} agendado(s)${t.bloqueio ? ' · bloqueio no período' : ''}${t.agora ? ' · agora' : ''}</small></div>`).join('')}</article>`).join('')}</div>`
-    : '<p class="muted">Nenhuma agenda no dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma agenda no dia.</p>';
 });
 $('#msdAtualizar').onclick = msdCarregar;
 $('#msdDia').onchange = msdCarregar;
@@ -2405,7 +2413,7 @@ const dcpCarregar = run(async () => {
   $('#dcpLista').innerHTML = r.documentos.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Documento', (x) => `<b>${esc(x.nome)}</b>`],
     ['Tipo', (x) => (x.obrigatorio ? 'obrigatório' : 'se tiver')], ['Situação', (x) => (x.ativo ? '<span class="badge b-confirmado">ativo</span>' : '<span class="muted">desativado</span>')],
     ['', (x) => (adm ? `<button type="button" class="sm" data-dcp-ed="${r.documentos.indexOf(x)}">${x.ativo ? 'Desativar' : 'Reativar'}</button>` : '')]], r.documentos)
-    : '<p class="muted">Nenhum documento configurado.</p>';
+    : '<p class="muted estado-vazio">Nenhum documento configurado.</p>';
   document.querySelectorAll('[data-dcp-ed]').forEach((b) => b.onclick = run(async () => {
     const x = r.documentos[Number(b.dataset.dcpEd)];
     await api('PUT', '/procedure-required-docs', { procedimento_id: x.procedimento.id, nome: x.nome, obrigatorio: x.obrigatorio, ativo: !x.ativo }); await dcpCarregar();
@@ -2451,7 +2459,7 @@ const gchCarregar = run(async () => {
   $('#gchEtapa').textContent = g.etapa_ligada ? 'Desligar a etapa' : 'Ligar a etapa';
   $('#gchEtapa').onclick = run(async () => { await api('PUT', '/queue/desk-stage', { ativo: !g.etapa_ligada }); toast(g.etapa_ligada ? 'Etapa desligada' : 'Etapa ligada'); await gchCarregar(); });
   $('#gchConfig').innerHTML = g.guiches.length ? table([['Guichê', (x) => `<b>${esc(x.nome)}</b>`], ['Situação', (x) => (x.ativo ? '<span class="badge b-confirmado">ativo</span>' : '<span class="muted">desativado</span>')],
-    ['', (x) => (x.ativo ? `<button type="button" class="sm" data-gch-off="${esc(x.id)}">Desativar</button>` : '')]], g.guiches) : '<p class="muted">Nenhum guichê cadastrado.</p>';
+    ['', (x) => (x.ativo ? `<button type="button" class="sm" data-gch-off="${esc(x.id)}">Desativar</button>` : '')]], g.guiches) : '<p class="muted estado-vazio">Nenhum guichê cadastrado.</p>';
   document.querySelectorAll('[data-gch-off]').forEach((b) => b.onclick = run(async () => { await api('POST', `/queue/desks/${b.dataset.gchOff}/deactivate`, {}); await gchCarregar(); }));
 });
 $('#gchMeu').onchange = () => { try { localStorage.setItem('lsGuiche', $('#gchMeu').value); } catch { /* sem armazenamento */ } gchPausaRender().catch(() => {}); };
@@ -2474,7 +2482,7 @@ const pmnCarregar = run(async () => {
   $('#pmnResumo').innerHTML = `<div><b>${g.pacientes}</b><span>pacientes com senha</span></div><div><b>${rcMin(g.espera_media_min)}</b><span>espera média</span></div>`
     + `<div><b>${rcMin(g.atendimento_medio_min)}</b><span>atendimento médio</span></div><div><b>${rcMin(g.permanencia_media_min)}</b><span>permanência média</span></div><div><b>${rcMin(g.permanencia_mediana_min)}</b><span>permanência mediana</span></div>`;
   const cols = (k, n) => [[n, (x) => `<b>${esc(x[k])}</b>`], ['Pacientes', (x) => String(x.pacientes)], ['Espera', (x) => rcMin(x.espera_media_min)], ['Atendimento', (x) => rcMin(x.atendimento_medio_min)], ['Permanência', (x) => rcMin(x.permanencia_media_min)]];
-  $('#pmnMedicos').innerHTML = r.por_medico.length ? table(cols('medico', 'Médico'), r.por_medico) : '<p class="muted">Nenhuma senha no período.</p>';
+  $('#pmnMedicos').innerHTML = r.por_medico.length ? table(cols('medico', 'Médico'), r.por_medico) : '<p class="muted estado-vazio">Nenhuma senha no período.</p>';
   $('#pmnDias').innerHTML = r.por_dia.length ? table(cols('dia', 'Dia').map((c, i) => (i ? c : ['Dia', (x) => `<b>${esc(fmtDate(x.dia))}</b>`])), r.por_dia) : '';
 });
 $('#pmnAtualizar').onclick = pmnCarregar;
@@ -2488,7 +2496,7 @@ const ephCarregar = run(async () => {
   $('#ephMapa').innerHTML = r.dias.length ? `<div class="table-wrap"><table class="eph-mapa"><thead><tr><th scope="col">Dia</th>${r.horas.map((h) => `<th scope="col">${String(h).padStart(2, '0')}h</th>`).join('')}</tr></thead><tbody>
     ${r.dias.map((d) => `<tr><th scope="row">${esc(d.nome)}</th>${d.celulas.map((c) => (c.espera_media_min == null ? `<td class="muted">${c.chegadas ? '·' : ''}</td>`
       : `<td class="eph-n${Math.min(4, Math.ceil((c.espera_media_min / mx) * 4))}" title="${c.chegadas} chegada(s)">${c.espera_media_min}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="muted small">Minutos de espera média; passe o mouse para ver as chegadas.</p>` : '<p class="muted">Nenhuma senha no período.</p>';
+    <p class="muted small">Minutos de espera média; passe o mouse para ver as chegadas.</p>` : '<p class="muted estado-vazio">Nenhuma senha no período.</p>';
 });
 $('#ephAtualizar').onclick = ephCarregar;
 
@@ -2512,7 +2520,7 @@ const ptnCarregar = run(async () => {
   $('#ptnLista').innerHTML = r.passagens.length ? `<h3 class="mn-h">Últimos 30 dias</h3>` + table([['Passado', (x) => `<b>${esc(ptnDH(x.passada.em))}</b><br><small>${esc(x.passada.por)}</small>`],
     ['Recados', (x) => `<div class="small kpc-texto">${esc(x.recados)}</div><small class="muted">${esc(ptnFoto(x.foto))}</small>`],
     ['Ciência', (x) => (x.ciencia ? `<small>${esc(x.ciencia.por)}<br>${esc(ptnDH(x.ciencia.em))}${x.ciencia.observacao ? ` · ${esc(x.ciencia.observacao)}` : ''}</small>` : '<span class="badge b-atrasado">pendente</span>')]], r.passagens)
-    : '<p class="muted">Nenhuma passagem de turno nos últimos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhuma passagem de turno nos últimos 30 dias.</p>';
 });
 $('#ptnAtualizar').onclick = ptnCarregar;
 $('#ptnPassar').onclick = run(async () => {
@@ -2532,7 +2540,7 @@ const pamCarregar = run(async () => {
     ['Paciente', (x) => `<button type="button" class="link" data-pam-ficha="${esc(x.paciente.id)}">${esc(x.paciente.nome)}</button><br><small>${esc(x.paciente.prontuario ?? '')}</small>`],
     ['Atendimento', (x) => `${esc(x.agendamento.servico)}<br><small>${esc([x.agendamento.medico, x.agendamento.convenio ?? 'Particular'].filter(Boolean).join(' · '))}</small>`],
     ['Pendências', (x) => x.pendencias.map((p) => `<span class="badge b-${['guia_negada', 'debito', 'carteirinha_vencida'].includes(p.codigo) ? 'atrasado' : 'agendado'}">${esc(p.nome)}</span>`).join(' ')]], r.itens)
-    : '<p class="muted">Nenhuma pendência para o dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma pendência para o dia.</p>';
   document.querySelectorAll('[data-pam-ficha]').forEach((b) => b.onclick = () => abrirFicha(b.dataset.pamFicha, 'pendamanha'));
 });
 $('#pamAtualizar').onclick = pamCarregar;
@@ -2547,7 +2555,7 @@ const ctsCarregar = run(async () => {
     ['Motivo', (x) => `<small>${esc(x.motivo)}</small>`],
     ['Situação', (x) => `<span class="badge b-${CTS_SIT[x.situacao]}">${esc(x.situacao)}</span>${x.decisao ? `<br><small>${esc(x.decisao.por)}${x.decisao.observacao ? `: ${esc(x.decisao.observacao)}` : ''}</small>` : ''}`],
     ['', (x) => (adm && x.situacao === 'pendente' ? `<div class="actions"><button type="button" class="sm primary" data-cts-ok="${esc(x.id)}">Aprovar</button><button type="button" class="sm" data-cts-no="${esc(x.id)}">Negar</button></div>` : '')]], r.cortesias)
-    : '<p class="muted">Nenhum pedido.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido.</p>';
   document.querySelectorAll('[data-cts-ok]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Aprovar a cortesia? A conta fica zerada.')) return;
     await api('POST', `/courtesy-requests/${b.dataset.ctsOk}/decide`, { aprovar: true }); toast('Cortesia aprovada'); await ctsCarregar();
@@ -2581,7 +2589,7 @@ const aflCarregar = run(async () => {
   $('#aflLista').innerHTML = `<h3 class="mn-h">Avisos na TV</h3>` + (r.avisos.length ? table([['Aviso', (x) => `<b>${esc(x.texto)}</b>`], ['TV', (x) => esc(x.painel?.nome ?? 'Todas')],
     ['Período', (x) => `${esc(fmtDate(x.de))} a ${esc(fmtDate(x.ate))}`],
     ['Situação', (x) => (x.no_ar ? '<span class="badge b-confirmado">no ar</span>' : x.ativo ? '<span class="muted">programado ou encerrado</span>' : '<span class="muted">desativado</span>')],
-    ['', (x) => (adm && x.ativo ? `<button type="button" class="sm" data-afl-off="${esc(x.id)}">Desativar</button>` : '')]], r.avisos) : '<p class="muted">Nenhum aviso.</p>');
+    ['', (x) => (adm && x.ativo ? `<button type="button" class="sm" data-afl-off="${esc(x.id)}">Desativar</button>` : '')]], r.avisos) : '<p class="muted estado-vazio">Nenhum aviso.</p>');
   document.querySelectorAll('[data-afl-off]').forEach((b) => b.onclick = run(async () => { await api('POST', `/panel-notices/${b.dataset.aflOff}/deactivate`, {}); await aflCarregar(); }));
 });
 $('#aflNovo').onclick = run(async () => {
@@ -2603,7 +2611,7 @@ const fhrCarregar = run(async () => {
   $('#fhrMapa').innerHTML = r.dias.length ? `<div class="table-wrap"><table class="eph-mapa"><thead><tr><th scope="col">Dia</th>${r.horas.map((h) => `<th scope="col">${String(h).padStart(2, '0')}h</th>`).join('')}</tr></thead><tbody>
     ${r.dias.map((d) => `<tr><th scope="row">${esc(d.nome)}</th>${d.celulas.map((c) => (c.taxa == null ? '<td></td>'
       : `<td class="eph-n${Math.min(4, Math.ceil((c.taxa / mx) * 4))}" title="${c.faltas} de ${c.total}">${pc(c.taxa)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`
-    : '<p class="muted">Nenhum atendimento no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento no período.</p>';
 });
 $('#fhrAtualizar').onclick = fhrCarregar;
 
@@ -2681,7 +2689,7 @@ const rcsCarregar = run(async () => {
     ['Sala', (x) => `${esc(x.sala.nome)}${x.senha ? `<br><small>senha ${esc(x.senha)}</small>` : ''}`],
     ['Recado', (x) => `${esc(x.texto)}<br><small class="muted">${esc(x.enviado.por)}</small>${x.resposta ? `<div class="notice info small">Resposta: ${esc(x.resposta.texto)} <small>(${esc(x.resposta.por)}, ${esc(hhmm(x.resposta.em))})</small></div>` : ''}`],
     ['', (x) => `<div class="actions">${x.lido ? `<small class="muted">lido ${esc(hhmm(x.lido.em))}</small>` : `<button type="button" class="sm" data-rcs-ler="${esc(x.id)}">Marcar lido</button>`}${x.resposta ? '' : `<button type="button" class="sm" data-rcs-resp="${esc(x.id)}">Responder</button>`}</div>`]], r.recados)
-    : '<p class="muted">Nenhum recado hoje.</p>');
+    : '<p class="muted estado-vazio">Nenhum recado hoje.</p>');
   document.querySelectorAll('[data-rcs-ler]').forEach((b) => b.onclick = run(async () => { await api('POST', `/room-messages/${b.dataset.rcsLer}/read`, {}); await rcsCarregar(); }));
   document.querySelectorAll('[data-rcs-resp]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Responder o recado', '', [{ name: 'texto', label: 'Resposta', required: true }]);
@@ -2761,7 +2769,7 @@ const pmdCarregar = run(async () => {
     ['Chegada', (x) => x.chegada ? `${l8Hora(x.chegada.em)}<div class="sub">${esc(x.chegada.por)}</div>` : '—'],
     ['Saída', (x) => x.saida ? `${l8Hora(x.saida.em)}<div class="sub">${esc(x.saida.por)}</div>` : '—'],
     ['', (x) => !frente ? '' : !x.chegada ? `<button class="sm primary" data-pmd="${x.profissional.id}" data-acao="chegada">Chegou</button>` : !x.saida ? `<button class="sm" data-pmd="${x.profissional.id}" data-acao="saida">Saiu</button>` : ''],
-  ], r.profissionais) : '<p class="muted">Nenhum médico com agenda neste dia.</p>';
+  ], r.profissionais) : '<p class="muted estado-vazio">Nenhum médico com agenda neste dia.</p>';
   document.querySelectorAll('#pmdLista [data-pmd]').forEach((b) => b.onclick = run(async () => {
     await api('POST', '/professional-presence', { profissional_id: b.dataset.pmd, acao: b.dataset.acao });
     toast(b.dataset.acao === 'chegada' ? 'Chegada registrada' : 'Saída registrada'); pmdCarregar();
@@ -2777,7 +2785,7 @@ const dsfCarregar = run(async () => {
   $('#dsfLista').innerHTML = r.lista.length ? `<h3>Desistências</h3>${table([
     ['Dia', (l) => esc(diaBR(l.dia))], ['Senha', (l) => `<b>${esc(l.senha)}</b>`], ['Paciente', (l) => esc(l.paciente)], ['Sala', (l) => esc(l.sala)],
     ['Motivo', (l) => esc(l.detalhe ?? '')], ['Esperou', (l) => `${l.espera_min} min`]], r.lista)}`
-    : '<p class="muted">Nenhuma desistência no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma desistência no período.</p>';
 });
 $('#dsfAtualizar').onclick = dsfCarregar;
 // espera dos prioritários (ADR-601)
@@ -2790,7 +2798,7 @@ const eprCarregar = run(async () => {
   $('#eprLista').innerHTML = r.por_dia_sala.length ? table([
     ['Dia', (l) => esc(diaBR(l.dia))], ['Sala', (l) => esc(l.sala)], ['Prioritários', (l) => col(l.prioritarios)], ['Demais', (l) => col(l.demais)],
     ['', (l) => (l.alerta ? '<span class="badge b-atrasado">prioritário esperou mais</span>' : '')]], r.por_dia_sala)
-    : '<p class="muted">Nenhuma senha chamada no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma senha chamada no período.</p>';
 });
 $('#eprAtualizar').onclick = eprCarregar;
 // atendimentos de balcão (ADR-604)
@@ -2813,7 +2821,7 @@ const abcCarregar = run(async () => {
     ${r.por_hora.length ? `<h3>Por hora</h3>${table([['Hora', (h) => `${String(h.hora).padStart(2, '0')}h`], ['Atendimentos', (h) => `${h.n} <span class="sub">${'▮'.repeat(Math.ceil((h.n / maxH) * 10))}</span>`]], r.por_hora)}` : ''}
     ${r.por_atendente.length ? `<h3>Por atendente</h3>${table([['Atendente', (x) => esc(x.atendente)], ['Atendimentos', (x) => x.n]], r.por_atendente)}` : ''}`;
   $('#abcLista').innerHTML = r.lista.length ? `<h3>Últimos registros</h3>${table([['Quando', (x) => esc(new Date(x.em).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' }))],
-    ['Tipo', (x) => esc(x.nome)], ['Detalhe', (x) => esc([x.obs, x.paciente].filter(Boolean).join(' · ') || '—')], ['Por', (x) => esc(x.por)]], r.lista)}` : '<p class="muted">Nenhum registro no período.</p>';
+    ['Tipo', (x) => esc(x.nome)], ['Detalhe', (x) => esc([x.obs, x.paciente].filter(Boolean).join(' · ') || '—')], ['Por', (x) => esc(x.por)]], r.lista)}` : '<p class="muted estado-vazio">Nenhum registro no período.</p>';
 });
 $('#abcAtualizar').onclick = abcCarregar;
 
@@ -2865,7 +2873,7 @@ const gdaCarregar = run(async () => {
     ['Vigência', (b) => (b.dia_extra ? 'só neste dia' : b.vigencia.de <= '2001-01-01' && !b.vigencia.ate ? 'sem data de fim' : `${b.vigencia.de <= '2001-01-01' ? 'até' : esc(diaBR(b.vigencia.de))}${b.vigencia.ate ? `${b.vigencia.de <= '2001-01-01' ? '' : ' a'} ${esc(diaBR(b.vigencia.ate))}` : ' em diante'}`)],
     ['Situação', (b) => `<span class="badge b-${GDA_SIT[b.situacao][0]}">${GDA_SIT[b.situacao][1]}</span>`],
     ['', (b) => (b.pode_editar ? `<div class="actions"><button class="sm" data-gda-ed="${b.id}">Editar</button><button class="sm" data-gda-fim="${b.id}" data-grupo="${b.grupo ?? ''}">Encerrar</button></div>` : '')],
-  ], r.blocos) : '<p class="muted">Nenhuma grade para o filtro.</p>';
+  ], r.blocos) : '<p class="muted estado-vazio">Nenhuma grade para o filtro.</p>';
   const porId = new Map(r.blocos.map((b) => [b.id, b]));
   document.querySelectorAll('#gdaLista [data-gda-ed]').forEach((x) => x.onclick = run(async () => {
     const b = porId.get(x.dataset.gdaEd);
@@ -2895,7 +2903,7 @@ const gdaSecCarregar = async () => {
   const r = await api('GET', '/agenda-delegates');
   $('#gdaSec').innerHTML = r.delegacoes.length ? table([['Secretária', (d) => `${esc(d.usuario.nome)}<div class="sub">${esc(d.usuario.email)}</div>`], ['Médico', (d) => esc(d.profissional.nome)],
     ['Desde', (d) => esc(new Date(d.criado.em).toLocaleDateString('pt-BR', { timeZone: state.tz }))], ['', (d) => `<button class="sm" data-gda-sfim="${d.id}">Encerrar</button>`]], r.delegacoes)
-    : '<p class="muted">Nenhuma secretária vinculada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma secretária vinculada.</p>';
   document.querySelectorAll('#gdaSec [data-gda-sfim]').forEach((x) => x.onclick = run(async () => {
     await api('POST', `/agenda-delegates/${x.dataset.gdaSfim}/end`, {}); toast('Vínculo encerrado'); gdaSecCarregar();
   }));
@@ -2989,7 +2997,7 @@ const gdaOcupacao = async () => {
   $('#gdaOcup').innerHTML = (total ? `<div class="ld-resumo"><div><b>${total}</b><span>recurso(s) com grade</span></div><div><b>${r.resumo.lotadas}</b><span>lotada(s)</span></div><div><b>${r.resumo.ociosas}</b><span>ociosa(s)</span></div></div>` : '')
     + (r.profissionais.length ? gdaOcupTab(r.profissionais, 'Médico') : '')
     + (r.equipamentos?.length ? `<h4>Equipamentos</h4>${gdaOcupTab(r.equipamentos, 'Equipamento')}` : '')
-    + (total ? '' : '<p class="muted">Nenhum médico ou equipamento com grade nas próximas 4 semanas.</p>');
+    + (total ? '' : '<p class="muted estado-vazio">Nenhum médico ou equipamento com grade nas próximas 4 semanas.</p>');
 };
 $('#gdaCopiar').onclick = run(async () => {
   const meds = gdaMedicos().map((p) => [p.id, p.nome]);
@@ -3007,7 +3015,7 @@ $('#gdaHist').onclick = run(async () => {   // histórico da grade (ADR-617)
   await ask(`Histórico da grade: ${nome}`, r.eventos.length ? table([
     ['Quando', (e) => esc(new Date(e.em).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' }))],
     ['O quê', (e) => `<b>${esc(e.acao_nome)}</b>${e.resumo ? `<div class="sub">${esc(e.resumo)}</div>` : ''}`], ['Quem', (e) => esc(e.por ?? '—')]], r.eventos)
-    : '<p class="muted">Nenhuma alteração registrada pela tela da grade.</p>', []);
+    : '<p class="muted estado-vazio">Nenhuma alteração registrada pela tela da grade.</p>', []);
 });
 $('#gdaAtualizar').onclick = gdaCarregar; $('#gdaProf').onchange = gdaCarregar; $('#gdaEnc').onchange = gdaCarregar;
 // Quadro de horários do mês por especialidade (ADR-624)
@@ -3022,7 +3030,7 @@ const qhCarregar = run(async () => {
       ['Quem atende', (b) => `${esc(b.recurso)}${QH_BADGE[b.equipamento]}${b.quinzenal ? ` <span class="sub">a cada ${b.quinzenal} sem</span>` : ''}`],
       ['Especialidade', (b) => esc(b.especialidade ?? '—')],
       ['Sala', (b) => esc(b.sala)],
-    ], d.blocos)}</div>` : '').join('') || '<p class="muted">Nenhuma grade neste mês.</p>';
+    ], d.blocos)}</div>` : '').join('') || '<p class="muted estado-vazio">Nenhuma grade neste mês.</p>';
   $('#qhOut').innerHTML = `<p class="small">Escala vigente de ${esc(diaBR(r.de))} a ${esc(diaBR(r.ate))}.</p>${corpo}`;
 });
 $('#qhAtualizar').onclick = qhCarregar; $('#qhEsp').onchange = qhCarregar; $('#qhMes').onchange = qhCarregar;
@@ -3036,7 +3044,7 @@ const goCarregar = run(async () => {
       ['Ocupação', (p) => `<b>${p.pct}%</b><div class="sub">${p.marcados}/${p.vagas}</div>`],
       ['Horários livres', (p) => `${p.livres}`],
       ['Primeira vaga', (p) => (p.primeira_vaga ? esc(diaBR(p.primeira_vaga)) : '—')],
-    ], r.ociosas) : '<p class="muted">Nenhuma grade ociosa nas próximas semanas. 👍</p>';
+    ], r.ociosas) : '<p class="muted estado-vazio">Nenhuma grade ociosa nas próximas semanas. 👍</p>';
 });
 $('#goAtualizar').onclick = goCarregar; $('#goSemanas').onchange = goCarregar;
 // fechamento do dia (ADR-609)
@@ -3073,7 +3081,7 @@ const atmCarregar = run(async () => {
     ['Atraso', (x) => `${x.minutos} min`], ['Pacientes', (x) => `${x.pacientes} a atender · ${x.avisados} avisado(s)`],
     ['Situação', (x) => (x.encerrado ? `<span class="muted">encerrado ${esc(hhmm(x.encerrado.em))}</span>` : '<span class="badge b-atrasado">em atraso</span>')],
     ['', (x) => (x.encerrado ? '' : `<div class="actions"><button type="button" class="sm" data-atm-pac="${esc(x.id)}">Avisar pacientes</button><button type="button" class="sm" data-atm-fim="${esc(x.id)}">Encerrar</button></div>`)]], r.atrasos)
-    : '<p class="muted">Nenhum atraso informado hoje.</p>';
+    : '<p class="muted estado-vazio">Nenhum atraso informado hoje.</p>';
   document.querySelectorAll('[data-atm-fim]').forEach((b) => b.onclick = run(async () => { await api('POST', `/professional-delays/${b.dataset.atmFim}/clear`); toast('Atraso encerrado'); $('#atmPacientes').innerHTML = ''; await atmCarregar(); }));
   document.querySelectorAll('[data-atm-pac]').forEach((b) => b.onclick = run(() => atmPacientes(b.dataset.atmPac)));
 });
@@ -3083,7 +3091,7 @@ const atmPacientes = async (id) => {
     ['Horário', (x) => esc(hhmm(x.agendamento.inicio))], ['Paciente', (x) => `${esc(x.nome)}${x.chegou ? ' <small class="muted">(já chegou)</small>' : ''}${x.prefere_ligacao ? '<br><small>prefere ligação</small>' : ''}`],
     ['Aviso', (x) => (x.avisado_em ? `avisado ${esc(hhmm(x.avisado_em))}` : '<span class="muted">não avisado</span>')],
     ['', (x) => (x.whatsapp ? `<button type="button" class="sm" data-atm-wa="${r.pacientes.indexOf(x)}">WhatsApp</button>` : '<span class="muted">sem WhatsApp</span>')]], r.pacientes)
-    : '<p class="muted">Nenhum paciente a atender.</p>');
+    : '<p class="muted estado-vazio">Nenhum paciente a atender.</p>');
   document.querySelectorAll('[data-atm-wa]').forEach((b) => b.onclick = run(async () => {
     const x = r.pacientes[Number(b.dataset.atmWa)];
     window.open(x.whatsapp, '_blank', 'noopener');
@@ -3110,7 +3118,7 @@ const kpcCarregar = run(async () => {
   $('#kpcLista').innerHTML = kits.length ? table([['Especialidade', (x) => `<b>${esc(x.especialidade?.nome ?? 'Geral (todas)')}</b>`],
     ['Orientações', (x) => `<div class="small kpc-texto">${esc(x.texto)}</div>`], ['Situação', (x) => (x.ativo ? '<span class="badge b-confirmado">ativo</span>' : '<span class="muted">desativado</span>')],
     ['', (x) => (adm ? `<button type="button" class="sm" data-kpc-ed="${kits.indexOf(x)}">Editar</button>` : '')]], kits)
-    : '<p class="muted">Nenhum kit escrito.</p>';
+    : '<p class="muted estado-vazio">Nenhum kit escrito.</p>';
   document.querySelectorAll('[data-kpc-ed]').forEach((b) => b.onclick = run(() => kpcEditar(kits[Number(b.dataset.kpcEd)])));
 });
 const kpcEditar = async (k = null) => {
@@ -3164,7 +3172,7 @@ const prCarregar = run(async () => {
     ['Agendamentos', (x) => x.agendamentos], ['Remarcações', (x) => x.remarcacoes], ['Confirmações', (x) => x.confirmacoes], ['Check-ins', (x) => x.checkins],
     ['Cancelamentos', (x) => x.cancelamentos], ['Cadastros', (x) => x.cadastros], ['Atualizações', (x) => x.atualizacoes],
     ['Check-in × horário', (x) => (x.atraso_checkin_min == null ? '—' : `${x.atraso_checkin_min > 0 ? '+' : ''}${x.atraso_checkin_min} min`)]], r.atendentes)
-    : '<p class="muted">Nenhuma ação da equipe no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ação da equipe no período.</p>';
 });
 $('#prAtualizar').onclick = prCarregar;
 
@@ -3232,7 +3240,7 @@ const haCarregar = run(async () => {
     haLigarCabecalho();
     return;
   }
-  root.innerHTML = `${haCabecalho()}<p class="muted">Carregando o histórico…</p>`;
+  root.innerHTML = `${haCabecalho()}<p class="muted estado-carregando" role="status">Carregando o histórico…</p>`;
   haLigarCabecalho();
   const data = await api('GET', `/patients/${encodeURIComponent(id)}/appointments?limite=500`);
   Object.assign(hist, { dados: data, filtros: {}, ordem: 'data', desc: true, emDia: '' });
@@ -3404,7 +3412,7 @@ async function cgCarregar() {
       ['Acurácia', (c) => c.acuracia != null ? `<b>${String(c.acuracia).replace('.', ',')}%</b>` : '—'],
       ['Aberta', (c) => `${esc(c.aberta_por)}<div class="sub">${dataBr(c.aberta_em)}</div>`],
       ['', (c) => `<button class="sm" data-cg="${c.id}">${c.status === 'aberta' ? 'Contar' : 'Ver'}</button>`],
-    ], contagens) : '<p class="muted">Nenhuma contagem registrada.</p>'}</div>`;
+    ], contagens) : '<p class="muted estado-vazio">Nenhuma contagem registrada.</p>'}</div>`;
   if ($('#cgNova')) $('#cgNova').onclick = run(async () => {
     const r = await ask('Nova contagem de estoque', '<p class="muted">Tira uma foto do saldo de cada lote com saldo no escopo escolhido.</p>',
       [{ name: 'categoria', label: 'Escopo', options: CG_CAT }, { name: 'observacao', label: 'Observação (opcional)' }]);
@@ -3552,14 +3560,14 @@ const loadTiss = run(async () => {
     ['O que falta', (a) => a.pendencias.length ? a.pendencias.map((p) => `<div class="sub">⚠ ${esc(p.mensagem)}</div>`).join('') : '<span class="muted small">pronto para gerar</span>'],
     ['', (a) => (a.pendencias.some((p) => !p.campo.startsWith('solicitante')) ? ''
       : `<button class="sm" data-tiss-ger="${a.agendamento_id}">${a.guia ? 'Gerar de novo' : 'Gerar guia'}</button>`)],
-  ], atendimentos) : '<p class="muted">Nenhum atendimento de convênio esperando autorização.</p>';
+  ], atendimentos) : '<p class="muted estado-vazio">Nenhum atendimento de convênio esperando autorização.</p>';
   $('#tissGuias').innerHTML = guias.length ? table([
     ['Guia', (g) => `<b>${esc(g.numero)}</b><div class="sub">${esc(g.convenio)} · ${dataH(g.gerada_em)}</div>`],
     ['Paciente', (g) => `${esc(g.paciente)}<div class="sub">${esc(g.protocolo)} · ${esc(g.procedimento)}</div>`],
     ['Situação', (g) => `${badge(g.status)}${g.senha ? `<div class="sub">senha ${esc(g.senha)}${g.validade_senha ? ` até ${esc(g.validade_senha)}` : ''}</div>` : ''}${
       g.negativas?.length ? `<div class="sub">glosa ${esc(g.negativas.join(', '))}</div>` : ''}${g.observacao ? `<div class="sub">${esc(g.observacao)}</div>` : ''}`],
     ['', (g) => `<button class="sm" data-tiss-xml="${g.id}" data-num="${esc(g.numero)}">Baixar XML</button>`],
-  ], guias) : '<p class="muted">Nenhuma guia gerada ainda.</p>';
+  ], guias) : '<p class="muted estado-vazio">Nenhuma guia gerada ainda.</p>';
   document.querySelectorAll('[data-tiss-xml]').forEach((b) => b.onclick = run(() => baixarGuia(`/api/v1/tiss/guias/${b.dataset.tissXml}/xml`, b.dataset.num)));
   document.querySelectorAll('[data-tiss-ger]').forEach((b) => b.onclick = run(async () => {
     const a = atendimentos.find((x) => x.agendamento_id === b.dataset.tissGer);
@@ -3614,7 +3622,7 @@ const loadLotes = run(async () => {
     ['Paciente', (c) => `${esc(c.paciente)}<div class="sub">${esc(c.procedimento)}</div>`],
     ['Convênio', (c) => `${esc(c.convenio)}<div class="sub">${TIPO_GUIA[c.tipo_guia]}</div>`],
     ['Valor', (c) => brl(c.valor)], ['Conferência', falta],
-  ], contas) : '<p class="muted">Nenhuma conta faturada fora de lote.</p>';
+  ], contas) : '<p class="muted estado-vazio">Nenhuma conta faturada fora de lote.</p>';
   $('#loteComp').hidden = !complementos.length;
   $('#loteComps').innerHTML = complementos.length ? `<h4>Cobrança complementar de reajuste (${complementos.length} · ${brl(complementos.reduce((s, c) => s + c.valor, 0))})</h4>` + table([
     ['Atendimento', (c) => `${esc(c.protocolo)}<div class="sub">${esc(c.data)} · guia original ${esc(c.complemento.guia_original ?? c.guia ?? '—')}</div>`],
@@ -3635,7 +3643,7 @@ const loadLotes = run(async () => {
       l.motivo_recusa ? `<div class="sub">${esc(l.motivo_recusa)}</div>` : ''}${l.motivo_cancelamento ? `<div class="sub">${esc(l.motivo_cancelamento)}</div>` : ''}`],
     ['', (l) => `<button class="sm" data-lote-xml="${l.id}" data-num="${esc(l.numero)}">Baixar XML</button>${l.status === 'gerado'
       ? ` <button class="sm" data-lote-prot="${l.id}">Protocolo</button> <button class="sm" data-lote-rec="${l.id}">Recusado</button> <button class="sm" data-lote-can="${l.id}">Cancelar</button>` : ''}`],
-  ], lotes) : '<p class="muted">Nenhum lote gerado ainda.</p>';
+  ], lotes) : '<p class="muted estado-vazio">Nenhum lote gerado ainda.</p>';
   const porId = (id) => lotes.find((l) => l.id === id);
   document.querySelectorAll('[data-lote-xml]').forEach((b) => b.onclick = run(() => baixarGuia(`/api/v1/tiss/lotes/${b.dataset.loteXml}/xml`, b.dataset.num, `lote-tiss-${b.dataset.num}.xml`)));
   document.querySelectorAll('[data-lote-prot]').forEach((b) => b.onclick = run(async () => {
@@ -3738,7 +3746,7 @@ const loadCC = run(async () => {
       ['Status', (c) => `${badge(c.status_mapa)}<div class="sub">agenda: ${esc(c.status)}</div><div class="sub">${badge(c.status_financeiro)}</div>`],
       ['', (c) => `<div class="actions">${actionsFor({ id: c.agendamento_id, status: c.status, validacao_farmaceutica: 'nao_aplicavel', status_financeiro: c.status_financeiro }, state.me.papel)}${
         front && c.status_mapa === 'em_sala' ? `<button class="sm" data-rpa="${c.id}">Enviar à RPA</button>` : ''}</div>`],
-    ], cirurgias)}`).join('') : '<p class="muted">Nenhuma cirurgia neste dia.</p>';
+    ], cirurgias)}`).join('') : '<p class="muted estado-vazio">Nenhuma cirurgia neste dia.</p>';
   document.querySelectorAll('#ccList [data-act]').forEach((b) => b.onclick = async () => { await doAction(b.dataset.act, b.dataset.id); loadCC(); });
   document.querySelectorAll('#ccList [data-rpa]').forEach((b) => b.onclick = run(async () => {
     await api('PATCH', `/surgeries/${b.dataset.rpa}/rpa`); toast('Paciente na recuperação pós-anestésica'); loadCC();
@@ -4126,7 +4134,7 @@ const loadResubmissions = run(async () => {
     ['Convênio', (x) => esc(x.convenio)], ['Valor', (x) => brl(x.valor)],
     ['Prazo', (x) => `${diaBR(x.prazo)}<div class="sub${x.vencido ? '" style="color:var(--err)"' : '"'}>${x.vencido ? 'vencido' : `${x.dias_para_prazo} dia(s)`}</div>`],
     ['', (x) => `<div class="actions"><button class="sm" data-gl-reapok="${x.id}">Reapresentada (vincular lote)</button><button class="sm" data-gl-reapcan="${x.id}">Cancelar</button></div>`],
-  ], r.reapresentacoes) : '<p class="muted">Nenhuma reapresentação pendente.</p>'}`;
+  ], r.reapresentacoes) : '<p class="muted estado-vazio">Nenhuma reapresentação pendente.</p>'}`;
   box.querySelectorAll('[data-gl-reapok]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Concluir reapresentação', '<p class="muted small">Informe o número do lote TISS em que o valor foi reapresentado.</p>', [
       { name: 'numero_lote', label: 'Número do lote', required: true }, { name: 'observacao', label: 'Observação (opcional)' }]);
@@ -4172,7 +4180,7 @@ const loadBillingPanel = run(async () => {
     [a.sem_retorno.contas, `⚠ ${a.sem_retorno.contas} conta(s) protocolada(s) há mais de ${L.sem_retorno} dias sem demonstrativo (${brl(a.sem_retorno.valor)})`, a.sem_retorno.itens.map((x) => `${x.protocolo} · ${x.convenio} · lote ${x.lote} · ${x.dias} dias`)],
   ].filter(([n]) => n);
   $('#fpAlertas').innerHTML = blocos.length ? blocos.map(([, titulo, itens]) => `<details class="fp-alerta"><summary>${esc(titulo)}</summary><ul>${itens.map((i) => `<li class="small">${esc(i)}</li>`).join('')}</ul></details>`).join('')
-    : '<p class="muted">Nada parado: tudo dentro dos prazos.</p>';
+    : '<p class="muted estado-vazio">Nada parado: tudo dentro dos prazos.</p>';
   $('#fpConv').innerHTML = table([
     ['Convênio', (c) => esc(c.nome)], ['Faturado', (c) => `${brl(c.faturado)}<div class="sub">${c.contas} conta(s)</div>`],
     ['Sem lote', (c) => brl(c.etapas.sem_lote.valor)], ['Em lote', (c) => brl(c.etapas.em_lote.valor)], ['Protocolado', (c) => brl(c.etapas.protocolado.valor)],
@@ -4206,15 +4214,15 @@ const loadDenialAnalysis = run(async () => {
       <div class="sub">${esc(({ administrativa: 'Administrativa', tecnica: 'Técnica', linear: 'Linear' })[m.categoria] ?? '')} · ${m.recorridas} recorrida(s), ${m.decididas} decidida(s), reversão ${pct(m.taxa_reversao)} · perdido ${brl(m.perdido)} · em disputa ${brl(m.em_disputa)}
         · ${m.convenios.slice(0, 3).map((c) => `${esc(c.nome)} ${brl(c.glosado)}`).join(', ')}</div>
       ${m.sugestoes.map((x) => `<div class="ga-sug ga-${x.tipo}"><b>${SUGESTAO_GL[x.tipo] ?? x.tipo}:</b> ${esc(x.texto)}</div>`).join('')}
-    </div>`).join('')}</div>` : '<p class="muted">Nenhuma glosa nas contas faturadas no período.</p>';
+    </div>`).join('')}</div>` : '<p class="muted estado-vazio">Nenhuma glosa nas contas faturadas no período.</p>';
   const principal = (x) => (x.motivo_principal ? `${x.motivo_principal.codigo ? `<b>${esc(x.motivo_principal.codigo)}</b> ` : ''}${esc(x.motivo_principal.descricao)}` : '—');
   const cols = (rotulo, nome) => [[rotulo, nome], ['Faturado', (x) => `${brl(x.faturado)}<div class="sub">${x.contas_faturadas} conta(s)</div>`],
     ['Glosado', (x) => `${brl(x.glosado)}<div class="sub">${x.glosas} glosa(s) em ${x.contas} conta(s)</div>`], ['Taxa de glosa', (x) => `<b>${pct(x.taxa_glosa)}</b>`],
     ['Reversão', (x) => pct(x.taxa_reversao)], ['Perdido', (x) => brl(x.perdido)], ['Motivo principal', principal]];
   const comGlosa = (xs) => xs.filter((x) => x.glosas > 0);
   $('#gaConv').innerHTML = table(cols('Convênio', (x) => esc(x.nome)), r.por_convenio);
-  $('#gaProc').innerHTML = comGlosa(r.por_procedimento).length ? table(cols('Procedimento', (x) => `${esc(x.nome)}<div class="sub">${esc(x.codigo)}</div>`), comGlosa(r.por_procedimento)) : '<p class="muted">Nenhum procedimento com glosa.</p>';
-  $('#gaProf').innerHTML = comGlosa(r.por_profissional).length ? table(cols('Profissional', (x) => esc(x.nome)), comGlosa(r.por_profissional)) : '<p class="muted">Nenhum profissional com glosa.</p>';
+  $('#gaProc').innerHTML = comGlosa(r.por_procedimento).length ? table(cols('Procedimento', (x) => `${esc(x.nome)}<div class="sub">${esc(x.codigo)}</div>`), comGlosa(r.por_procedimento)) : '<p class="muted estado-vazio">Nenhum procedimento com glosa.</p>';
+  $('#gaProf').innerHTML = comGlosa(r.por_profissional).length ? table(cols('Profissional', (x) => esc(x.nome)), comGlosa(r.por_profissional)) : '<p class="muted estado-vazio">Nenhum profissional com glosa.</p>';
   $('#gaMes').innerHTML = table(cols('Mês', (x) => esc(x.mes.split('-').reverse().join('/'))), r.por_mes);
 });
 // ------------------------------------------------------------------ margem por convênio (ADR-074)
@@ -4246,9 +4254,9 @@ const loadMargin = run(async () => {
     <div class="${t.em_disputa ? 'warn' : ''}"><b>${brl(t.em_disputa)}</b>em disputa · margem no pior caso ${brl(t.margem_se_perder_disputa)}</div><div><b>${brl(t.recebido)}</b>recebido</div>`;
   mgState.base = r; if (!$('#mgSim').hidden) mgSimForm();
   $('#mgConv').innerHTML = r.por_convenio.length ? table(mgCols('Convênio', (c) => `<b>${esc(c.nome)}</b>${c.registro_ans ? `<div class="sub">ANS ${esc(c.registro_ans)}</div>` : ''}`), r.por_convenio)
-    : '<p class="muted">Nenhum atendimento realizado nas competências.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento realizado nas competências.</p>';
   $('#mgPrejuizo').innerHTML = r.prejuizo.length ? table(mgCols('Convênio · procedimento', (x) => `${esc(x.convenio)}<div class="sub">${esc(x.nome)}${x.codigo ? ` · ${esc(x.codigo)}` : ''}</div>`), r.prejuizo)
-    : '<p class="muted">Nenhum procedimento com margem negativa.</p>';
+    : '<p class="muted estado-vazio">Nenhum procedimento com margem negativa.</p>';
   $('#mgProc').innerHTML = table(mgCols('Procedimento', (x) => `${esc(x.nome)}<div class="sub">${x.codigo ? esc(x.codigo) + ' · ' : ''}${x.convenios.map(esc).join(', ')}</div>`), r.por_procedimento);
 });
 // simulador de reajuste (ADR-075): um cenário por convênio, reajuste próprio por procedimento opcional
@@ -4260,7 +4268,7 @@ function mgSimForm() {
     ['Margem hoje', (c) => `${fxValor(c.margem)} · ${mgPct(c.margem_pct)}`],
     ['Reajuste (%)', (c) => `<input type="text" inputmode="decimal" data-sim-r="${c.id}" style="width:5rem" placeholder="0">`],
     ['Glosa perdida (%)', (c) => `<input type="text" inputmode="decimal" data-sim-g="${c.id}" style="width:5rem" placeholder="${c.receita_prevista ? (Math.round((c.glosa_perdida / c.receita_prevista) * 1000) / 10).toLocaleString('pt-BR') : '0'} hoje">`]], r.por_convenio)
-    : '<p class="muted">Nenhum atendimento para simular.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento para simular.</p>';
   $('#mgSimRes').innerHTML = '';
 }
 const mgSimRodar = run(async () => {
@@ -4333,7 +4341,7 @@ const loadTissAppeals = run(async () => {
     ['Prazo', (g) => diaBR(g.prazo_recurso)],
     ['', (g) => (g.pendencias.length ? g.pendencias.map((p) => `<div class="sub">⛔ ${esc(p.mensagem)}</div>`).join('') : '<span class="muted small">pronta</span>')],
   ], glosas) + (lotes.length ? `<div class="toolbar">${lotes.map((g) => `<button class="sm" data-glr-lote="${g.lote.id}">Gerar recurso do lote ${esc(g.lote.numero)} (${esc(g.convenio.nome)})</button>`).join(' ')}</div>` : '')
-    : '<p class="muted">Nenhuma glosa aberta fora de recurso.</p>';
+    : '<p class="muted estado-vazio">Nenhuma glosa aberta fora de recurso.</p>';
   $('#glrLista').innerHTML = recursos.length ? table([
     ['Recurso', (r) => `<b>${esc(r.numero)}</b><div class="sub">${esc(r.convenio)} · lote ${esc(r.lote)}</div>`],
     ['Guias', (r) => `${r.guias} · ${brl(r.total)}`],
@@ -4902,7 +4910,7 @@ const loadReportPortal = run(async () => {
     ['Paciente', (l) => `${esc(l.paciente.nome)}<div class="sub">${esc(l.paciente.prontuario ?? '')}</div>`],
     ['Laudo em PDF', (l) => l.laudo_arquivos.total ? `${l.laudo_arquivos.no_portal ? badge('no portal') : badge('guardado')}<div class="sub">${l.laudo_arquivos.total} arquivo(s)</div>` : '<span class="muted">nenhum</span>'],
     ['', (l) => `<button class="sm" data-lp-ger="${l.agendamento_id}">Gerenciar laudo</button>`],
-  ], laudos) : '<p class="muted">Nenhum exame com laudo liberado sem achado crítico no filtro.</p>';
+  ], laudos) : '<p class="muted estado-vazio">Nenhum exame com laudo liberado sem achado crítico no filtro.</p>';
   document.querySelectorAll('#lpList [data-lp-ger]').forEach((b) => b.onclick = run(() => lpGerenciar(b.dataset.lpGer, laudos.find((l) => l.agendamento_id === b.dataset.lpGer), front)));
 });
 async function lpGerenciar(id, l, front) {
@@ -4916,7 +4924,7 @@ async function lpGerenciar(id, l, front) {
       ['Anexado', (f) => `<div class="sub">${esc(f.anexado_por)}</div>`],
       ['', (f) => `<div class="actions"><button class="sm" data-lp-dl="${f.id}">Abrir</button>${front && !f.retirado
         ? `<button class="sm" data-lp-portal="${f.id}" data-lp-on="${f.portal ? 1 : 0}">${f.portal ? 'Tirar do portal' : 'Pôr no portal'}</button><button class="sm danger" data-lp-rm="${f.id}">Retirar</button>` : ''}</div>`],
-    ], fs) : '<p class="muted">Nenhum arquivo anexado.</p>'}`;
+    ], fs) : '<p class="muted estado-vazio">Nenhum arquivo anexado.</p>'}`;
   $('#lpVoltar').onclick = (e) => { e.preventDefault(); loadReportPortal(); };
   if ($('#lpAnexar')) $('#lpAnexar').onclick = run(async () => {
     const f = await ask('Anexar laudo (PDF)', '<p class="muted small">Só o exame já liberado e sem achado crítico. PDF até 2 MB.</p><label>Arquivo (PDF) <input type="file" id="lpArq" accept="application/pdf" required></label>',
@@ -4995,7 +5003,7 @@ const loadMaint = run(async () => {
     $('#modalBody').innerHTML = `<h2>${esc(o.codigo)} · ${esc(o.equipamento.nome)}</h2><p>${esc(TIPO_OS[o.tipo])}: ${esc(o.descricao)}</p>
       <p class="muted small">Aberta por ${esc(o.aberta_por)} em ${esc(o.aberta_em)}${o.iniciada_em ? ` · iniciada ${esc(o.iniciada_em)}` : ''}${o.concluida_em ? ` · concluída ${esc(o.concluida_em)}` : ''}</p>
       <h3>Agendamentos marcados na parada</h3>${o.agendamentos_afetados.length ? table([['Protocolo', (a) => esc(a.protocolo)], ['Data', (a) => dataHoraBR(a.start_at)],
-        ['Paciente', (a) => esc(a.paciente)], ['Procedimento', (a) => esc(a.procedimento)]], o.agendamentos_afetados) : '<p class="muted">Nenhum.</p>'}`;
+        ['Paciente', (a) => esc(a.paciente)], ['Procedimento', (a) => esc(a.procedimento)]], o.agendamentos_afetados) : '<p class="muted estado-vazio">Nenhum.</p>'}`;
     $('#modalOk').hidden = true; $('#modal').onclose = null; $('#modal').showModal();
   });
   acao('data-os-ini', async (id) => {
@@ -5125,7 +5133,7 @@ $('#blNovo').onclick = run(async () => {
     ...blRecursos.equipamentos.map((x) => [`equipamento:${x.id}`, `Equipamento: ${x.nome}`]),
     ...blRecursos.profissionais.map((x) => [`profissional:${x.id}`, `Profissional: ${x.nome}`])];
   const dow = [['1', 'Seg'], ['2', 'Ter'], ['3', 'Qua'], ['4', 'Qui'], ['5', 'Sex'], ['6', 'Sáb'], ['0', 'Dom']];
-  const r = await ask('Novo bloqueio de agenda', '<p class="muted">Sem horário = dias inteiros. Com horário, vale do início ao fim. Marque dias da semana para <b>repetir</b> o bloqueio (ex.: toda terça de manhã) no período.</p>', [
+  const r = await ask('Novo bloqueio de agenda', '<p class="muted estado-vazio">Sem horário = dias inteiros. Com horário, vale do início ao fim. Marque dias da semana para <b>repetir</b> o bloqueio (ex.: toda terça de manhã) no período.</p>', [
     { name: 'alvo', label: 'Bloquear', options: opcoes },
     { name: 'motivo', label: 'Motivo (manutenção, férias, congresso, feriado municipal…)', required: true },
     { name: 'data_inicio', label: 'De', type: 'date', required: true, value: today() },
@@ -5342,7 +5350,7 @@ const loadInfusion = run(async () => {
   $('#ifList').innerHTML = porPoltrona.size ? [...porPoltrona.entries()].map(([pol, lista]) => `<div class="card"><h3>${esc(pol)}</h3>${
     lista.map((a) => `<div class="sub"><b>${esc(a.inicio_local)}</b> · ${esc(a.paciente)} · ${esc(a.protocolo_terapeutico || a.procedimento)} ${badge(a.status)}${
       a.validacao_farmaceutica === 'pendente' ? ' <span class="badge b-pendente">validar</span>' : a.validacao_farmaceutica === 'validado' ? ' <span class="badge b-validado">validada</span>' : ''}</div>`).join('')}</div>`).join('')
-    : '<p class="muted">Nenhuma infusão neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma infusão neste dia.</p>';
 });
 const loadExamWorklist = run(async () => {
   if (!$('#exwDate').value) $('#exwDate').value = hojeLocal();
@@ -5355,7 +5363,7 @@ const loadExamWorklist = run(async () => {
     ['Local', (a) => esc([a.sala, a.equipamento].filter(Boolean).join(' · ')) || '—'],
     ['Convênio', (a) => esc(a.convenio)],
     ['Situação', (a) => badge(a.status)],
-  ], ags) : '<p class="muted">Nenhum exame neste dia.</p>';
+  ], ags) : '<p class="muted estado-vazio">Nenhum exame neste dia.</p>';
 });
 const loadPharmaQueue = run(async () => {
   if (!$('#vfDate').value) $('#vfDate').value = hojeLocal();
@@ -5369,7 +5377,7 @@ const loadPharmaQueue = run(async () => {
     ['Poltrona', (a) => esc(a.poltrona || '—')],
     ['Alertas de estoque', (a) => (a.alertas_estoque && a.alertas_estoque.length ? `<span class="badge b-pendente">${esc(a.alertas_estoque.join('; '))}</span>` : '')],
     ['', (a) => (front ? `<button class="sm" data-vf="${esc(a.id)}">Validar</button>` : '')],
-  ], ags) : '<p class="muted">Nenhuma prescrição pendente de validação neste dia.</p>';
+  ], ags) : '<p class="muted estado-vazio">Nenhuma prescrição pendente de validação neste dia.</p>';
   document.querySelectorAll('#vfList [data-vf]').forEach((b) => b.onclick = async () => { await doAction('pharma', b.dataset.vf); loadPharmaQueue(); });
 });
 $('#ifRefresh').onclick = () => loadInfusion(); $('#ifDate').onchange = () => loadInfusion();
@@ -5395,7 +5403,7 @@ const loadBeds = run(async () => {
         <div class="sub">${dataHora(r.inicio)} → ${dataHora(r.fim)}</div>
         ${front ? `<div class="actions">${r.status === 'reservado' ? `<button class="sm" data-bed="${r.id}" data-st="ocupado">Internar</button>` : ''}
           <button class="sm" data-bed="${r.id}" data-st="liberado">${r.status === 'ocupado' ? 'Alta / liberar' : 'Liberar reserva'}</button></div>` : ''}
-      </div>`).join('')}</div>`).join('')}</div>`).join('') : '<p class="muted">Nenhum leito cadastrado.</p>';
+      </div>`).join('')}</div>`).join('')}</div>`).join('') : '<p class="muted estado-vazio">Nenhum leito cadastrado.</p>';
   document.querySelectorAll('#ltList [data-bed]').forEach((b) => b.onclick = run(async () => {
     let motivo, isolamento;
     if (b.dataset.st === 'liberado') {
@@ -5581,7 +5589,7 @@ const loadKeys = run(async () => {
     ['Último uso', (k) => (k.ultimo_uso ? esc(dtHora(k.ultimo_uso)) : '<span class="muted">nunca</span>')],
     ['', (k) => k.em_uso_agora ? '<span class="muted small">esta sessão</span>' : ['revogada', 'vencida'].includes(k.situacao) ? '' : `<div class="actions">
       <button class="sm" data-k-rot="${esc(k.id)}">Trocar</button><button class="sm" data-k-rev="${esc(k.id)}">Revogar</button></div>`],
-  ], chaves) : '<p class="muted">Nenhuma chave de API.</p>';
+  ], chaves) : '<p class="muted estado-vazio">Nenhuma chave de API.</p>';
   const find = (id) => chaves.find((k) => k.id === id);
   document.querySelectorAll('[data-k-rot]').forEach((b) => b.onclick = run(async () => {
     const k = find(b.dataset.kRot);
@@ -5626,7 +5634,7 @@ const loadHooks = run(async () => {
     ['Último envio', (d) => (d.ultimo_envio ? new Date(d.ultimo_envio).toLocaleString('pt-BR', { timeZone: state.tz }) : '—')
       + (d.pendentes ? `<div class="sub">${d.pendentes} na fila</div>` : '') + (d.ultimo_erro ? `<div class="sub">último erro: ${esc(d.ultimo_erro)}</div>` : '')],
     ['', (d) => `<button class="sm" data-wd-edit="${d.id}">Editar</button> ${d.ativo ? `<button class="sm" data-wd-test="${d.id}">Testar</button>` : ''}`]], destinos)
-    : '<p class="muted">Nenhum destino: nenhum evento sai do Croft.</p>';
+    : '<p class="muted estado-vazio">Nenhum destino: nenhum evento sai do Croft.</p>';
   document.querySelectorAll('#wdList [data-wd-edit]').forEach((bt) => bt.onclick = run(async () => {
     const d = destinos.find((x) => x.id === bt.dataset.wdEdit);
     const f = await ask('Editar destino', '<p class="small">Deixe o segredo vazio para manter o atual.</p>', [
@@ -8138,7 +8146,7 @@ async function adcCarregar() {
     <p class="muted small">Adiantamento é dinheiro que o paciente paga no caixa e vira saldo; depois o saldo abate uma conta particular em aberto, sem cobrar de novo.</p>
     <div class="card"><h3>${esc(p.nome ?? 'Paciente')}</h3><p>Saldo disponível: <b>${esc(brl(r.saldo))}</b></p></div>
     ${r.contas_pendentes.length ? `<h3>Contas particulares em aberto</h3><table class="tbl"><thead><tr><th>Protocolo</th><th>Procedimento</th><th>Valor</th><th></th></tr></thead><tbody>${pend}</tbody></table>` : ''}
-    <h3>Extrato</h3>${r.lancamentos.length ? `<table class="tbl"><thead><tr><th>Quando</th><th>Lançamento</th><th>Valor</th><th>Por</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="muted">Sem lançamentos.</p>'}</section>`;
+    <h3>Extrato</h3>${r.lancamentos.length ? `<table class="tbl"><thead><tr><th>Quando</th><th>Lançamento</th><th>Valor</th><th>Por</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="muted estado-vazio">Sem lançamentos.</p>'}</section>`;
   corpo.querySelectorAll('[data-adc-usar]').forEach((b) => b.onclick = run(() => adcUsar(b.dataset.adcUsar, r.saldo)));
 }
 async function adcUsar(registroId, saldo) {
@@ -8185,7 +8193,7 @@ async function oaCarregar() {
   const corpo = $('#oaCorpo'); if (!corpo) return;
   const sit = $('#oaSit').value;
   const r = await api('GET', `/quick-quotes?busca=${encodeURIComponent($('#oaBusca').value.trim())}${sit ? `&situacao=${sit}` : ''}`);
-  if (!r.orcamentos.length) { corpo.innerHTML = '<p class="muted">Nenhum orçamento avulso. Use "Novo orçamento" para criar um.</p>'; return; }
+  if (!r.orcamentos.length) { corpo.innerHTML = '<p class="muted estado-vazio">Nenhum orçamento avulso. Use "Novo orçamento" para criar um.</p>'; return; }
   corpo.innerHTML = `<section><p class="muted small">Orçamento rápido para quem ainda não é paciente. Editável enquanto aberto; "Agendar" leva ao Novo agendamento.</p>
     <table class="tbl"><thead><tr><th>Código</th><th>Paciente</th><th>Contato</th><th>Itens</th><th>Total</th><th>Situação</th><th></th></tr></thead><tbody>${
     r.orcamentos.map((o) => `<tr><td>${esc(o.codigo)}</td><td>${esc(o.paciente_nome)}${o.cpf ? `<br><small>${esc(o.cpf)}</small>` : ''}</td><td>${esc(o.telefone ?? '')}</td><td>${o.itens.length}</td><td style="text-align:right">${esc(brl(o.total))}</td><td>${o.situacao === 'aberto' ? badge('Aberto', 'ok') : badge('Fechado')}</td>
@@ -8250,7 +8258,7 @@ async function reCarregar() {
   const comp = $('#reComp').value;
   if (!comp) { corpo.innerHTML = '<p class="muted">Escolha a competência e clique em Carregar.</p>'; return; }
   const r = await api('GET', `/repasse/eixos?competencia=${comp}`);
-  const tabela = (titulo, col, itens) => `<h3>${esc(titulo)}</h3>${itens.length ? `<table class="tbl"><thead><tr><th>${esc(col)}</th><th>Atendimentos</th><th>Repasse</th></tr></thead><tbody>${itens.map((i) => `<tr><td>${esc(i.chave)}</td><td style="text-align:center">${i.atendimentos}</td><td style="text-align:right">${esc(brl(i.valor))}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sem repasse nesta competência.</p>'}`;
+  const tabela = (titulo, col, itens) => `<h3>${esc(titulo)}</h3>${itens.length ? `<table class="tbl"><thead><tr><th>${esc(col)}</th><th>Atendimentos</th><th>Repasse</th></tr></thead><tbody>${itens.map((i) => `<tr><td>${esc(i.chave)}</td><td style="text-align:center">${i.atendimentos}</td><td style="text-align:right">${esc(brl(i.valor))}</td></tr>`).join('')}</tbody></table>` : '<p class="muted estado-vazio">Sem repasse nesta competência.</p>'}`;
   corpo.innerHTML = `<section><p class="muted small">Visão analítica do repasse médico (honorários) da competência, por forma de recebimento e por profissional, além do convênio. É só relatório — não paga ninguém por indicação.</p>
     <div class="card"><p>Repasse total: <b>${esc(brl(r.total))}</b> em ${r.atendimentos} atendimento(s)</p></div>
     ${tabela('Por forma de recebimento', 'Forma', r.por_forma)}
@@ -8522,7 +8530,7 @@ const loadCards = run(async () => {
     ['Creditado', (a) => `<b>${brl(a.liquido)}</b>`],
     ['Situação', (a) => `${badge(CR_ANT[a.situacao])}${a.motivo_cancelamento ? `<div class="sub">${esc(a.motivo_cancelamento)}</div>` : ''}`],
     ['', (a) => (a.situacao === 'aberta' ? `<button class="sm" data-cr-ac="${a.id}">Cancelar</button>` : '')],
-  ], an.antecipacoes) : '<p class="muted">Nenhuma antecipação.</p>';
+  ], an.antecipacoes) : '<p class="muted estado-vazio">Nenhuma antecipação.</p>';
   document.querySelectorAll('[data-cr-ac]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Cancelar antecipação', '<p class="muted small">Os recebíveis voltam a previstos nas datas originais.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
     if (!f) return;
@@ -8533,13 +8541,13 @@ const loadCards = run(async () => {
     ['Débito', (m) => `${String(m.debito.taxa).replace('.', ',')}% · D+${m.debito.dias}`], ['Crédito à vista', (m) => `${String(m.credito.taxa).replace('.', ',')}% · D+${m.credito.dias}`],
     ['Parcelado', (m) => (m.parcelado.max_parcelas > 1 ? `${String(m.parcelado.taxa).replace('.', ',')}% · até ${m.parcelado.max_parcelas}x · ${m.parcelado.dias_por_parcela} dias por parcela` : 'não aceita')],
     ['', (m) => (admin ? `<div class="actions"><button class="sm" data-cr-ed="${m.id}">Editar</button><button class="sm" data-cr-at="${m.id}">${m.ativa ? 'Desativar' : 'Ativar'}</button></div>` : '')],
-  ], mq.maquininhas) : '<p class="muted">Nenhuma maquininha: sem cadastro, a venda no cartão não gera recebível.</p>';
+  ], mq.maquininhas) : '<p class="muted estado-vazio">Nenhuma maquininha: sem cadastro, a venda no cartão não gera recebível.</p>';
   $('#crList').innerHTML = r.recebiveis.length ? table([
     ['Previsto', (c) => `${diaBR(c.previsto)}${c.recebido_em ? `<div class="sub">recebido em ${diaBR(c.recebido_em)}</div>` : ''}`],
     ['Venda', (c) => `${esc(c.atendimento)} · ${esc(c.paciente)}<div class="sub">${diaBR(c.venda)} · ${esc(c.maquininha)} · ${CR_MOD[c.modalidade]}${c.parcelas > 1 ? ` ${c.parcela}/${c.parcelas}` : ''}${c.autorizacao ? ` · NSU ${esc(c.autorizacao)}` : ''}</div>`],
     ['Bruto', (c) => brl(c.bruto)], ['Taxa', (c) => `${brl(c.taxa)}<div class="sub">${String(c.aliquota).replace('.', ',')}%</div>`], ['Líquido', (c) => `<b>${brl(c.liquido)}</b>`],
     ['Situação', (c) => `${badge(CR_SIT[c.situacao])}${c.motivo_cancelamento ? `<div class="sub">${esc(c.motivo_cancelamento)}</div>` : ''}`],
-  ], r.recebiveis) : '<p class="muted">Nenhum recebível nesse filtro.</p>';
+  ], r.recebiveis) : '<p class="muted estado-vazio">Nenhum recebível nesse filtro.</p>';
   document.querySelectorAll('[data-cr-ed]').forEach((b) => b.onclick = run(async () => { if (await crForm(crCache.mq.maquininhas.find((m) => m.id === b.dataset.crEd))) loadCards(); }));
   document.querySelectorAll('[data-cr-at]').forEach((b) => b.onclick = run(async () => {
     const m = crCache.mq.maquininhas.find((x) => x.id === b.dataset.crAt);
@@ -8587,7 +8595,7 @@ const loadPrivacy = run(async () => {
     ['Prazo', (p) => `${diaBR(p.prazo)}${p.dias_restantes !== null ? `<div class="sub">${p.dias_restantes >= 0 ? `${p.dias_restantes} dia(s)` : `${-p.dias_restantes} dia(s) de atraso`}</div>` : ''}`],
     ['Situação', (p) => badge(p.situacao)],
     ['', (p) => `<div class="actions"><button class="sm" data-lg-ver="${p.id}">Ver</button>${admin && ['aberto', 'atrasado'].includes(p.situacao) ? `<button class="sm" data-lg-resp="${p.id}">Responder</button>` : ''}</div>`],
-  ], r.pedidos) : '<p class="muted">Nenhum pedido nesse filtro.</p>';
+  ], r.pedidos) : '<p class="muted estado-vazio">Nenhum pedido nesse filtro.</p>';
   document.querySelectorAll('[data-lg-ver]').forEach((b) => b.onclick = run(async () => {
     const p = await api('GET', `/privacy/requests/${b.dataset.lgVer}`);
     await ask(`${p.protocolo}: ${p.tipo_nome}`, `<p>${esc(p.paciente.nome)} (${esc(p.paciente.prontuario ?? '')}) · pedido por ${esc(p.solicitante.nome)}, ${LG_VINC[p.solicitante.vinculo].toLowerCase()}</p>
@@ -8703,7 +8711,7 @@ const cbAbrir = run(async (prontuario) => {
     ${acHtml}
     <h3 class="mn-h">Contatos</h3>${d.contatos.length ? table([['Quando', (c) => `${new Date(c.em).toLocaleString('pt-BR')}<div class="sub">${esc(c.por)}</div>`],
       ['Contato', (c) => `${CB_RES[c.resultado]}<div class="sub">${CB_CANAL[c.canal]}${c.promessa_data ? ` · para ${diaBR(c.promessa_data)}${c.promessa_valor ? ` (${brl(c.promessa_valor)})` : ''}` : ''}</div>`],
-      ['Saldo', (c) => brl(c.saldo)], ['Observação', (c) => esc(c.observacao ?? '')]], d.contatos) : '<p class="muted">Nenhum contato.</p>'}`;
+      ['Saldo', (c) => brl(c.saldo)], ['Observação', (c) => esc(c.observacao ?? '')]], d.contatos) : '<p class="muted estado-vazio">Nenhum contato.</p>'}`;
   const p = ask(`Cobrança: ${d.paciente.nome}`, html, []);
   $('#modalBody').querySelectorAll('[data-cb-desc]').forEach((b) => b.onclick = run(async () => {
     $('#modal').close(); await p;
@@ -8798,7 +8806,7 @@ const loadNfse = run(async () => {
     ['Situação', (n) => `${badge(n.situacao)}${n.cancelamento ? `<div class="sub">${esc(n.cancelamento.motivo)}</div>` : ''}`],
     ['', (n) => `<div class="actions">${n.situacao === 'pendente' ? `<button class="sm primary" data-nf-em="${n.id}">Emitir</button>` : `<button class="sm" data-nf-ver="${n.id}">Ver</button>`}
       ${n.situacao === 'pendente' || (n.situacao === 'emitida' && admin) ? `<button class="sm" data-nf-cn="${n.id}">Cancelar</button>` : ''}</div>`],
-  ], r.notas) : '<p class="muted">Nenhuma nota nesse filtro.</p>';
+  ], r.notas) : '<p class="muted estado-vazio">Nenhuma nota nesse filtro.</p>';
   document.querySelectorAll('[data-nf-ver]').forEach((b) => b.onclick = () => nfEmitir(b.dataset.nfVer));
   document.querySelectorAll('[data-nf-em]').forEach((b) => b.onclick = () => nfEmitir(b.dataset.nfEm));
   document.querySelectorAll('[data-nf-cn]').forEach((b) => b.onclick = run(async () => {
@@ -8901,12 +8909,12 @@ const loadSignatures = run(async () => {
       ${d.situacao === 'pendente' ? `<div class="sub">${d.lido_em ? 'aberto pelo paciente' : 'ainda não aberto'} · vence ${asQuando(d.vence_em)}</div>` : ''}`],
     ['', (d) => `<div class="actions"><button class="sm" data-as-ver="${d.id}">Ver</button><button class="sm" data-as-cp="${d.id}">Comprovante</button>
       ${asPode() && ['pendente', 'vencido', 'bloqueado'].includes(d.situacao) ? `<button class="sm" data-as-lk="${d.id}">Novo link</button><button class="sm" data-as-cn="${d.id}">Cancelar</button>` : ''}</div>`],
-  ], r.documentos) : '<p class="muted">Nenhum documento.</p>';
+  ], r.documentos) : '<p class="muted estado-vazio">Nenhum documento.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#asList [${attr}]`).forEach((b) => b.onclick = run(async () => { await fn(b.getAttribute(attr)); }));
   acao('data-as-ver', async (id) => {
     const d = await api('GET', `/signatures/${id}`);
     await ask(`${d.codigo} · ${d.titulo}`, `<p class="small">${esc(d.paciente.nome)} · ${badge(d.situacao)}</p>
-      <div class="small" style="white-space:pre-line;border:1px solid #dde;padding:10px;border-radius:8px;max-height:320px;overflow:auto">${esc(d.texto)}</div>
+      <div class="small" style="white-space:pre-line;border:1px solid var(--line);padding:10px;border-radius:8px;max-height:320px;overflow:auto">${esc(d.texto)}</div>
       <p class="small muted">SHA-256 do texto: <code>${esc(d.hash_texto)}</code></p>
       ${d.assinatura ? `<p class="small">Assinado por <b>${esc(d.assinatura.nome)}</b> (${AS_VINC[d.assinatura.vinculo]}) em ${asQuando(d.assinatura.em)}, pelo ${d.assinatura.canal === 'portal' ? 'portal' : 'link'} · IP ${esc(d.assinatura.ip ?? '—')}</p>
         <p class="small muted">Navegador: ${esc(d.assinatura.navegador ?? '—')}<br>SHA-256 da assinatura: <code>${esc(d.assinatura.hash)}</code></p>` : ''}`);
@@ -8945,7 +8953,7 @@ $('#asModelos').onclick = run(async () => {
   const m = await api('GET', '/signature/templates?todos=sim');
   await ask('Modelos de documento', `${m.modelos.length ? table([['Modelo', (x) => `${esc(x.titulo)}<div class="sub">${esc(m.categorias[x.categoria])} · v${x.versao}${x.ativo ? '' : ' · inativo'}</div>`],
     ['', (x) => `<div class="actions"><button type="button" class="sm" data-as-me="${x.id}">Editar</button><button type="button" class="sm" data-as-ma="${x.id}">${x.ativo ? 'Desativar' : 'Ativar'}</button></div>`]], m.modelos)
-    : '<p class="muted">Nenhum modelo.</p>'}<p><button type="button" class="sm primary" id="asModNovo">Novo modelo</button></p>`);
+    : '<p class="muted estado-vazio">Nenhum modelo.</p>'}<p><button type="button" class="sm primary" id="asModNovo">Novo modelo</button></p>`);
 });
 document.addEventListener('click', (ev) => {
   const t = ev.target;
@@ -9048,7 +9056,7 @@ const loadTele = run(async () => {
       ${t.situacao === 'em_andamento' ? `<button class="sm" data-tl-fim="${t.id}">Encerrar</button>` : ''}
       ${rec && ['agendada', 'em_andamento'].includes(t.situacao) ? `<button class="sm" data-tl-lk="${t.id}">Novo link</button>` : ''}
       ${rec && t.situacao === 'agendada' ? `<button class="sm" data-tl-cn="${t.id}">Cancelar</button>` : ''}</div>`],
-  ], r.teleconsultas) : '<p class="muted">Nenhuma teleconsulta no dia.</p>';
+  ], r.teleconsultas) : '<p class="muted estado-vazio">Nenhuma teleconsulta no dia.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#tlList [${attr}]`).forEach((b) => b.onclick = run(async () => { await fn(b.getAttribute(attr)); loadTele(); }));
   const achar = (id) => r.teleconsultas.find((t) => t.id === id);
   acao('data-tl-in', async (id) => {
@@ -9131,7 +9139,7 @@ const loadDuty = run(async () => {
     ['', (p) => (admin && !p.fechado ? `<div class="actions">${p.situacao === 'escalado' ? `<button class="sm" data-es-tr="${p.id}">Trocar</button><button class="sm" data-es-pm="${p.id}">Permutar</button>` : ''}
       ${['a_confirmar', 'realizado', 'falta'].includes(p.situacao) ? `${p.situacao !== 'realizado' ? `<button class="sm" data-es-ok="${p.id}">Realizado</button>` : ''}${p.situacao !== 'falta' ? `<button class="sm" data-es-ft="${p.id}">Falta</button>` : ''}` : ''}
       <button class="sm" data-es-cn="${p.id}">Cancelar</button></div>` : '')],
-  ], r.plantoes) : '<p class="muted">Nenhum plantão no mês.</p>';
+  ], r.plantoes) : '<p class="muted estado-vazio">Nenhum plantão no mês.</p>';
   $('#esProf').innerHTML = r.profissionais.length ? table([['Profissional', (p) => `${esc(p.nome)}<div class="sub">${esc(p.categoria)}</div>`],
     ['Plantões', (p) => p.plantoes], ['Horas', (p) => p.horas], ['Noites', (p) => p.noites], ['Fins de semana', (p) => p.fins_de_semana], ['Faltas', (p) => p.faltas],
     ...(r.profissionais[0].valor_realizado !== undefined ? [['Realizado', (p) => brl(p.valor_realizado)]] : [])], r.profissionais) : '';
@@ -9241,7 +9249,7 @@ $('#esFechar').onclick = run(async () => {
   const admin = state.me?.papel === 'admin';
   const ok = await ask(`Plantões de ${f.competencia.slice(5)}/${f.competencia.slice(0, 4)}`, `
     ${s.profissionais.length ? `<p>A fechar: <b>${s.resumo.profissionais}</b> profissional(is), ${s.resumo.plantoes} plantão(ões), ${brl(s.resumo.total)}</p>
-      ${table([['Profissional', (x) => esc(x.profissional)], ['Plantões', (x) => x.plantoes], ['Horas', (x) => x.horas], ['Total', (x) => brl(x.total)]], s.profissionais)}` : '<p class="muted">Nada a fechar.</p>'}
+      ${table([['Profissional', (x) => esc(x.profissional)], ['Plantões', (x) => x.plantoes], ['Horas', (x) => x.horas], ['Total', (x) => brl(x.total)]], s.profissionais)}` : '<p class="muted estado-vazio">Nada a fechar.</p>'}
     ${l.fechamentos.length ? `<h4>Fechamentos</h4>${table([['Profissional', (x) => esc(x.profissional)], ['Total', (x) => brl(x.total)], ['Situação', (x) => `${badge(x.situacao)}<div class="sub">título ${esc(x.titulo_situacao ?? '—')}</div>`],
       ['', (x) => (admin && x.situacao === 'fechado' && x.titulo_situacao !== 'pago' ? `<button class="sm" data-es-fx="${x.id}">Cancelar</button>` : '')]], l.fechamentos)}` : ''}`, []);
   if (!ok || !s.profissionais.length) return;
@@ -9268,13 +9276,13 @@ const loadDmed = run(async () => {
     ['Paciente', (p) => `${esc(p.paciente)}<div class="sub">prontuário ${esc(p.prontuario)}</div>`], ['Pago no ano', (p) => brl(p.valor)], ['Falta', (p) => esc(p.motivo)],
     ['', (p) => `<button class="sm" data-dm-resp="${esc(p.prontuario)}">Responsável financeiro</button>`],
   ], d.pendencias) + '<p class="muted small">Complete o CPF ou a data de nascimento no cadastro do paciente, ou informe quem pagou (responsável financeiro).</p>'
-    : '<p class="muted">Nenhuma pendência: o arquivo pode ser gerado.</p>';
+    : '<p class="muted estado-vazio">Nenhuma pendência: o arquivo pode ser gerado.</p>';
   $('#dmList').innerHTML = d.responsaveis.length ? table([
     ['Responsável', (r) => `<b>${esc(r.nome)}</b><div class="sub">CPF ${esc(r.cpf)}</div>`],
     ['Próprio atendimento', (r) => (r.proprio ? brl(r.proprio) : '—')],
     ['Beneficiários', (r) => r.beneficiarios.map((b) => `${esc(b.nome)} · ${brl(b.valor)}<div class="sub">${b.cpf ? `CPF ${esc(b.cpf)}` : `nascido em ${diaBR(b.nascimento)}`} · prontuário ${esc(b.prontuario)}</div>`).join('') || '—'],
     ['Total', (r) => `<b>${brl(r.total)}</b>`],
-  ], d.responsaveis) : '<p class="muted">Nenhum pagamento particular no ano.</p>';
+  ], d.responsaveis) : '<p class="muted estado-vazio">Nenhum pagamento particular no ano.</p>';
   document.querySelectorAll('[data-dm-resp]').forEach((b) => b.onclick = () => dmResponsavel(b.dataset.dmResp));
 });
 const dmResponsavel = run(async (prontuario) => {
@@ -9357,7 +9365,7 @@ const loadVendas = run(async () => {
     <div class="${s.so_na_maquininha ? 'err' : ''}"><b>${s.so_na_maquininha}</b>só na maquininha</div><div class="${s.so_no_sistema ? 'err' : ''}"><b>${s.so_no_sistema}</b>só no sistema</div>
     <div class="${s.taxa_a_mais > 0 ? 'err' : ''}"><b>${brl(s.taxa_a_mais)}</b>taxa cobrada a mais</div>`;
   const atencao = r.linhas.filter((l) => l.situacao !== 'conferida');
-  $('#vaList').innerHTML = !r.dias_com_relatorio ? '<p class="muted">Nenhum relatório importado nesse período.</p>' : atencao.length ? table([
+  $('#vaList').innerHTML = !r.dias_com_relatorio ? '<p class="muted estado-vazio">Nenhum relatório importado nesse período.</p>' : atencao.length ? table([
     ['Venda', (l) => `${diaBR(l.data)}<div class="sub">${l.nsu ? `NSU ${esc(l.nsu)}` : ''}${l.autorizacao ? ` · aut. ${esc(l.autorizacao)}` : ''}${l.bandeira ? ` · ${esc(l.bandeira)}` : ''}</div>`],
     ['Maquininha', (l) => `${brl(l.bruto)}<div class="sub">${l.modalidade ? CR_MOD[l.modalidade] : 'modalidade não informada'}${l.parcelas > 1 ? ` ${l.parcelas}x` : ''}</div>`],
     ['Taxa', (l) => (l.taxa_cobrada === null ? '—' : `${brl(l.taxa_cobrada)}${l.taxa_contratada !== null ? `<div class="sub">contratada ${brl(l.taxa_contratada)}</div>` : ''}`)],
@@ -9368,12 +9376,12 @@ const loadVendas = run(async () => {
   $('#vaSo').innerHTML = r.so_no_sistema.length ? table([
     ['Venda', (v) => diaBR(v.data)], ['Atendimento', (v) => `${esc(v.atendimento ?? '—')} · ${esc(v.paciente ?? '')}${v.autorizacao ? `<div class="sub">NSU ${esc(v.autorizacao)}</div>` : ''}`],
     ['Bruto', (v) => `${brl(v.bruto)}<div class="sub">${CR_MOD[v.modalidade]}${v.parcelas > 1 ? ` ${v.parcelas}x` : ''}</div>`],
-  ], r.so_no_sistema) : '<p class="muted">Nenhuma.</p>';
+  ], r.so_no_sistema) : '<p class="muted estado-vazio">Nenhuma.</p>';
   $('#vaImps').innerHTML = im.importacoes.length ? table([
     ['Arquivo', (i) => `${esc(i.arquivo)}<div class="sub">${diaBR(i.de)} a ${diaBR(i.ate)} · ${esc(i.por)}</div>`],
     ['Linhas', (i) => `${i.lidas} lida(s) · ${i.novas} nova(s)${i.ignoradas ? ` · ${i.ignoradas} fora` : ''}`],
     ['', (i) => `<button class="sm" data-va-un="${i.id}">Desfazer</button>`],
-  ], im.importacoes) : '<p class="muted">Nenhum relatório importado.</p>';
+  ], im.importacoes) : '<p class="muted estado-vazio">Nenhum relatório importado.</p>';
   document.querySelectorAll('[data-va-rs]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Resolver divergência', '<p class="muted small">Ex.: taxa promocional, venda estornada na maquininha, ajuste feito no sistema. Fica na auditoria.</p>', [{ name: 'observacao', label: 'Observação', required: true }]);
     if (!f) return;
@@ -9420,7 +9428,7 @@ const loadFees = run(async () => {
     ['Profissional', (p) => `<b>${esc(p.profissional)}</b>${p.apuracao_do_mes ? `<div class="sub">já apurado no mês: ${brl(p.apuracao_do_mes.total)} — o restante entra no próximo</div>` : ''}`],
     ['Atendimentos', (p) => p.atendimentos], ['Produção', (p) => brl(p.producao)], ['Recebido', (p) => brl(p.recebido)], ['Total', (p) => `<b>${brl(p.total)}</b>`],
     ['', (p) => `<button class="sm" data-hn-ver="${p.profissional_id}">Ver itens</button>`],
-  ], pv.profissionais) : '<p class="muted">Nada a apurar na competência.</p>';
+  ], pv.profissionais) : '<p class="muted estado-vazio">Nada a apurar na competência.</p>';
   $('#hnSemRegra').innerHTML = pv.sem_regra_total ? `<details><summary class="small">${pv.sem_regra_total} atendimento(s) do mês de profissionais com regra, mas sem regra que os cubra</summary>${table([
     ['Data', (c) => diaBR(c.data)], ['Profissional', (c) => esc(c.profissional)], ['Atendimento', (c) => esc(c.protocolo)], ['Procedimento', (c) => esc(c.procedimento)], ['Convênio', (c) => esc(c.convenio ?? 'Particular')],
   ], pv.sem_regra)}</details>` : '';
@@ -9430,11 +9438,11 @@ const loadFees = run(async () => {
     ['Situação', (a) => `${badge(a.situacao)}${a.titulo.pago_em ? `<div class="sub">paga em ${diaBR(a.titulo.pago_em)}</div>` : ''}${a.motivo_cancelamento ? `<div class="sub">${esc(a.motivo_cancelamento)}</div>` : ''}`],
     ['', (a) => `<div class="actions"><button class="sm" data-hn-ext="${a.id}">Extrato</button><button class="sm" data-hn-csv="${a.id}">CSV</button>${
       state.me?.papel === 'admin' && a.situacao !== 'cancelada' && a.situacao !== 'paga' ? `<button class="sm" data-hn-can="${a.id}">Cancelar</button>` : ''}</div>`],
-  ], ap.apuracoes) : '<p class="muted">Nenhuma apuração na competência.</p>';
+  ], ap.apuracoes) : '<p class="muted estado-vazio">Nenhuma apuração na competência.</p>';
   $('#hnRegras').innerHTML = rg.regras.length ? table([
     ['Profissional', (r) => esc(r.profissional)], ['Regra', (r) => esc(r.descricao)], ['Vigência', (r) => `desde ${diaBR(r.vigencia)}`],
     ['', (r) => `<button class="sm" data-hn-enc="${r.id}">Encerrar</button>`],
-  ], rg.regras) : '<p class="muted">Nenhuma regra: cadastre a primeira em “Nova regra”.</p>';
+  ], rg.regras) : '<p class="muted estado-vazio">Nenhuma regra: cadastre a primeira em “Nova regra”.</p>';
 
   const acao = (attr, fn) => document.querySelectorAll(`[${attr}]`).forEach((b) => b.onclick = run(async () => { if (await fn(b.getAttribute(attr))) loadFees(); }));
   const itensHtml = (its) => table([['Data', (i) => diaBR(i.data)], ['Atendimento', (i) => `${esc(i.protocolo)}<div class="sub">${esc(i.paciente)}</div>`],
@@ -9558,7 +9566,7 @@ const loadMedDocs = run(async () => {
       : `${new Date(d.periodo.de).toLocaleTimeString('pt-BR', { timeZone: state.tz, hour: '2-digit', minute: '2-digit' })} às ${new Date(d.periodo.ate).toLocaleTimeString('pt-BR', { timeZone: state.tz, hour: '2-digit', minute: '2-digit' })}`],
     ['Situação', (d) => `${badge(d.situacao === 'valido' ? 'válido' : 'cancelado')}<div class="sub">verificação ${esc(d.verificacao)}</div>${d.cancelamento ? `<div class="sub">${esc(d.cancelamento.motivo)}</div>` : ''}`],
     ['', (d) => `<div class="actions"><button class="sm" data-md-pr="${d.id}">Imprimir</button>${d.situacao === 'valido' && mdPodeEmitir() ? `<button class="sm" data-md-cn="${d.id}">Cancelar</button>` : ''}</div>`],
-  ], r.documentos) : '<p class="muted">Nenhum documento.</p>';
+  ], r.documentos) : '<p class="muted estado-vazio">Nenhum documento.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#mdList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-md-pr', (id) => mdImprimir(id));
   acao('data-md-cn', async (id) => {
@@ -9625,7 +9633,7 @@ const loadRx = run(async () => {
     ['Itens', (x) => x.itens.map((i) => `<div>${esc(i.medicamento)} · ${esc(i.quantidade)}</div>`).join('') + `<div class="sub">${esc(x.medico.nome)} · ${esc(x.medico.conselho)}</div>`],
     ['Situação', (x) => `${badge({ valida: 'válida', vencida: 'vencida', cancelada: 'cancelada' }[x.situacao])}${x.validade ? `<div class="sub">até ${diaBR(x.validade)}</div>` : ''}<div class="sub">verificação ${esc(x.verificacao)}</div>${x.cancelamento ? `<div class="sub">${esc(x.cancelamento.motivo)}</div>` : ''}`],
     ['', (x) => `<div class="actions"><button class="sm" data-rx-pr="${x.id}">Imprimir</button>${x.situacao !== 'cancelada' && mdPodeEmitir() ? `<button class="sm" data-rx-cn="${x.id}">Cancelar</button>` : ''}</div>`],
-  ], r.receitas) : '<p class="muted">Nenhuma receita.</p>';
+  ], r.receitas) : '<p class="muted estado-vazio">Nenhuma receita.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#rxList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-rx-pr', (id) => rxImprimir(id));
   acao('data-rx-cn', async (id) => {
@@ -9696,7 +9704,7 @@ const loadReferrals = run(async () => {
     ['Para', (x) => `${esc(x.especialidade.nome)}${x.servico ? `<div class="sub">${esc(x.servico)}</div>` : ''}<div class="sub">${x.destino === 'interno' ? 'interno' : 'externo'} · ${x.prioridade === 'eletivo' ? 'eletivo' : `<b>${EC_PRI[x.prioridade]}</b>`}</div>`],
     ['Situação', (x) => `${badge(EC_SIT[x.situacao])}${x.agendamento ? `<div class="sub">${esc(x.agendamento.protocolo)} · ${dia(x.agendamento.inicio)}</div>` : ''}${['pendente', 'atrasado'].includes(x.situacao) ? `<div class="sub">agendar até ${diaBR(x.agendar_ate)}</div>` : ''}${x.contrarreferencia ? `<div class="sub">de ${esc(x.contrarreferencia.de)}</div>` : ''}${x.cancelamento ? `<div class="sub">${esc(x.cancelamento.motivo)}</div>` : ''}`],
     ['', (x) => `<div class="actions"><button class="sm" data-ec-ver="${x.id}">Ver</button><button class="sm" data-ec-pr="${x.id}">Imprimir</button>${x.situacao === 'emitido' && mdPodeEmitir() ? `<button class="sm" data-ec-ct="${x.id}">Contrarreferência</button>` : ''}${!['cancelado', 'realizado'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-ec-cn="${x.id}">Cancelar</button>` : ''}</div>`],
-  ], r.encaminhamentos) : '<p class="muted">Nenhum encaminhamento.</p>';
+  ], r.encaminhamentos) : '<p class="muted estado-vazio">Nenhum encaminhamento.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#ecList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   const achar = (id) => r.encaminhamentos.find((y) => y.id === id);
   acao('data-ec-pr', (id) => ecImprimir(id));
@@ -9760,12 +9768,12 @@ const loadExamRequests = run(async () => {
   $('#pxResumo').innerHTML = `<div><b>${c.pendente}</b><span>com exame a marcar</span></div><div><b>${c.agendado}</b><span>agendados</span></div><div><b>${c.realizado}</b><span>realizados</span></div><div><b>${c.emitido}</b><span>só de fora</span></div>`;
   const dia = (d) => new Date(d).toLocaleDateString('pt-BR', { timeZone: state.tz });
   $('#pxList').innerHTML = r.pedidos.length ? table([
-    ['Pedido', (x) => `<b>${esc(x.codigo)}</b>${x.urgente ? ' <b style="color:#b42318">urgente</b>' : ''}<div class="sub">${dia(x.emitido_em)} · ${esc(x.medico.nome)}</div>`],
+    ['Pedido', (x) => `<b>${esc(x.codigo)}</b>${x.urgente ? ' <b style="color:var(--err)">urgente</b>' : ''}<div class="sub">${dia(x.emitido_em)} · ${esc(x.medico.nome)}</div>`],
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)} · ${esc(x.origem.protocolo)}</div>`],
     ['Exames', (x) => x.itens.map((i) => `<div>${esc(i.exame)} <span class="sub">· ${PX_ITEM[i.situacao]}${i.agendamento ? ` ${esc(i.agendamento.protocolo)} ${dia(i.agendamento.inicio)}` : ''}</span></div>`).join('')],
     ['Situação', (x) => `${badge(PX_SIT[x.situacao])}<div class="sub">verificação ${esc(x.verificacao)}</div>${x.cancelamento ? `<div class="sub">${esc(x.cancelamento.motivo)}</div>` : ''}`],
     ['', (x) => `<div class="actions"><button class="sm" data-px-pr="${x.id}">Imprimir</button>${x.situacao !== 'cancelado' && !x.itens.some((i) => i.situacao === 'realizado') && mdPodeEmitir() ? `<button class="sm" data-px-cn="${x.id}">Cancelar</button>` : ''}</div>`],
-  ], r.pedidos) : '<p class="muted">Nenhum pedido de exames.</p>';
+  ], r.pedidos) : '<p class="muted estado-vazio">Nenhum pedido de exames.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#pxList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-px-pr', (id) => pxImprimir(id));
   acao('data-px-cn', async (id) => {
@@ -9814,7 +9822,7 @@ const loadMedReports = run(async () => {
     ['Finalidade', (x) => `${esc(RM_FIN[x.finalidade])}${x.destinatario ? `<div class="sub">${esc(x.destinatario)}</div>` : ''}${x.cid ? '<div class="sub">com CID (autorizado)</div>' : ''}`],
     ['Situação', (x) => `${badge(x.situacao === 'valido' ? 'válido' : 'cancelado')}<div class="sub">verificação ${esc(x.verificacao)}</div>${x.cancelamento ? `<div class="sub">${esc(x.cancelamento.motivo)}</div>` : ''}`],
     ['', (x) => `<div class="actions"><button class="sm" data-rm-pr="${x.id}">Imprimir</button>${x.situacao === 'valido' && mdPodeEmitir() ? `<button class="sm" data-rm-cn="${x.id}">Cancelar</button>` : ''}</div>`],
-  ], r.relatorios) : '<p class="muted">Nenhum relatório médico.</p>';
+  ], r.relatorios) : '<p class="muted estado-vazio">Nenhum relatório médico.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#rmList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-rm-pr', (id) => rmImprimir(id));
   acao('data-rm-cn', async (id) => {
@@ -9863,7 +9871,7 @@ const loadDischargeSummaries = run(async () => {
     ['Alta', (x) => `${esc(isoBR(x.alta_em))}${x.internado_de ? `<div class="sub">internação ${esc(isoBR(x.internado_de))}</div>` : ''}${x.cid ? '<div class="sub">com CID (autorizado)</div>' : ''}`],
     ['Situação', (x) => `${badge(x.situacao === 'valido' ? 'válido' : 'cancelado')}<div class="sub">verificação ${esc(x.verificacao)}</div>${x.cancelamento ? `<div class="sub">${esc(x.cancelamento.motivo)}</div>` : ''}`],
     ['', (x) => `<div class="actions"><button class="sm" data-sum-pr="${x.id}">Imprimir</button>${x.situacao === 'valido' && mdPodeEmitir() ? `<button class="sm" data-sum-cn="${x.id}">Cancelar</button>` : ''}</div>`],
-  ], r.sumarios) : '<p class="muted">Nenhum sumário de alta.</p>';
+  ], r.sumarios) : '<p class="muted estado-vazio">Nenhum sumário de alta.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#sumList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-sum-pr', (id) => sumImprimir(id));
   acao('data-sum-cn', async (id) => {
@@ -9929,9 +9937,9 @@ const loadPreVisits = run(async () => {
   $('#pvList').innerHTML = r.questionarios.length ? table([
     ['Horário', (x) => `<b>${hh(x.agendamento.inicio)}</b><div class="sub">${esc(x.agendamento.protocolo)}</div>`],
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)} · ${esc(x.agendamento.procedimento)}</div>`],
-    ['Questionário', (x) => `${badge(PV_SIT[x.situacao])}${x.situacao !== 'revisado' ? x.conferencia.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('') : ''}${x.revisao ? `<div class="sub">revisado por ${esc(x.revisao.por)}</div>` : ''}`],
+    ['Questionário', (x) => `${badge(PV_SIT[x.situacao])}${x.situacao !== 'revisado' ? x.conferencia.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('') : ''}${x.revisao ? `<div class="sub">revisado por ${esc(x.revisao.por)}</div>` : ''}`],
     ['', (x) => `<div class="actions">${x.respostas ? `<button class="sm" data-pv-ver="${x.agendamento.id}">Ver</button>` : ''}${x.situacao === 'respondido' && pvPodeRevisar() ? `<button class="sm" data-pv-rev="${x.agendamento.id}">Revisar</button>` : ''}${x.situacao !== 'revisado' && mdPodeEmitir() && ['agendado', 'confirmado'].includes(x.agendamento.situacao) ? `<button class="sm" data-pv-resp="${x.agendamento.id}">${x.respostas ? 'Corrigir' : 'Responder com o paciente'}</button>` : ''}</div>`],
-  ], r.questionarios) : '<p class="muted">Nenhum agendamento para os filtros.</p>';
+  ], r.questionarios) : '<p class="muted estado-vazio">Nenhum agendamento para os filtros.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#pvList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   const achar = (id) => r.questionarios.find((y) => y.agendamento.id === id);
   acao('data-pv-ver', async (id) => { const q = achar(id); await ask(`Pré-consulta · ${q.paciente.nome}`, pvRespostas(q) + (q.revisao?.nota ? `<p class="small"><b>Nota da revisão:</b> ${esc(q.revisao.nota)}</p>` : ''), []); });
@@ -9943,7 +9951,7 @@ const loadPreVisits = run(async () => {
     const podeNegar = q.respostas.alergias === 'nao' && !q.conferencia.alergias_prontuario.length;
     const f = await ask(`Revisar pré-consulta · ${q.paciente.nome}`, pvRespostas(q)
       + (q.conferencia.alergias_prontuario.length ? `<p class="small"><b>Alergias no prontuário:</b> ${q.conferencia.alergias_prontuario.map((a) => `${esc(a.substancia)} (${esc(a.gravidade)})`).join('; ')}</p>` : '<p class="small"><b>Prontuário:</b> sem alergia registrada.</p>')
-      + q.conferencia.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join(''), [
+      + q.conferencia.alertas.map((a) => `<p class="small" style="color:var(--err)">⚠ ${esc(a)}</p>`).join(''), [
       ...camposAl,
       ...(podeNegar ? [{ name: 'nega', label: 'Registrar no prontuário que o paciente nega alergias?', options: [['nao', 'Não'], ['sim', 'Sim, conferido com o paciente']] }] : []),
       { name: 'nota', label: 'Nota da revisão (opcional)' }]);
@@ -10004,7 +10012,7 @@ const loadQueue = run(async () => {
     ['Sala', (x) => `${esc(x.chamada?.sala ?? x.sala.nome)}<div class="sub">${esc(x.agendamento.procedimento)}</div>`],
     ['Situação', (x) => `${badge(QC_SIT[x.situacao])}${qcNoGuiche(x) ? ` <span class="badge b-agendado">${x.guiche.etapa === 'chamado' ? `no ${esc(x.guiche.nome ?? 'guichê')}` : 'aguarda o guichê'}</span>` : ''}${x.espera_longa ? ` <span class="badge b-atrasado" title="Limite: ${x.limite_espera_min} min">espera longa</span>` : ''}<div class="sub">chegou ${hh(x.chegada_em)}${x.espera_min != null ? ` · espera ${x.espera_min} min` : ''}${x.chamada ? ` · chamado ${x.chamada.vezes}x` : ''}</div>`],
     ['', (x) => !qcPode() ? '' : `<div class="actions">${x.situacao !== 'cancelado' ? `<button class="sm" data-qc-imp="${x.id}" title="${x.impressa ? `Já impressa ${x.impressa}x` : 'Imprimir a senha'}">${x.impressa ? '2ª via' : 'Imprimir'}</button>` : ''}${['aguardando', 'ausente'].includes(x.situacao) && !qcNoGuiche(x) ? `<button class="sm" data-qc-ch="${x.id}">Chamar</button>` : ''}${x.situacao === 'chamado' ? `<button class="sm" data-qc-ch="${x.id}">Rechamar</button><button class="sm" data-qc-ini="${x.id}">Iniciar atendimento</button><button class="sm" data-qc-aus="${x.id}">Não apareceu</button>` : ''}${x.situacao === 'ausente' ? `<button class="sm" data-qc-vol="${x.id}">Voltar à fila</button>` : ''}${['aguardando', 'ausente'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-qc-tr="${x.id}">Trocar sala</button>` : ''}${['aguardando', 'ausente'].includes(x.situacao) && x.motivo_prioridade !== 'idoso_80' && mdPodeEmitir() ? `<button class="sm" data-qc-pr="${x.id}">Prioridade</button>` : ''}${['aguardando', 'chamado', 'ausente'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-qc-cn="${x.id}">Cancelar</button><button class="sm" data-qc-des="${x.id}">Desistiu</button>` : ''}${x.situacao === 'em_atendimento' ? `${x.paciente.prontuario ? `<button class="sm" data-qc-ficha="${x.id}">Abrir ficha</button>` : ''}<button class="sm" data-qc-ret="${x.id}" title="Sai para exame ou medicação e volta com a mesma senha">Volta à sala</button>` : ''}${!['cancelado', 'concluido'].includes(x.situacao) && mdPodeEmitir() ? `<button class="sm" data-qc-ass="${x.id}" aria-pressed="${!!x.assistida}">${x.assistida ? 'Assistida ✓' : 'Assistida'}</button>` : ''}</div>`],
-  ], r.senhas) : '<p class="muted">Nenhuma senha hoje.</p>';
+  ], r.senhas) : '<p class="muted estado-vazio">Nenhuma senha hoje.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#qcList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); loadQueue(); }));
   acao('data-qc-ch', async (id) => { const q = await api('POST', `/queue/tickets/${id}/call`, sel.value ? { sala_id: sel.value } : {}); toast(`${q.senha} chamada para ${q.chamada.sala}${qcAssistTxt(q)}`); });
   // chamada assistida (ADR-599), volta à sala (ADR-600) e desistência (ADR-603)
@@ -10052,7 +10060,7 @@ const loadQueue = run(async () => {
       ['Painel', (x) => `<b>${esc(x.nome)}</b><div class="sub">${x.salas.length ? x.salas.map((y) => esc(nomeSala(y))).join(', ') : 'todas as salas'} · ${x.mostrar_nome ? 'senha e nome' : 'só a senha'}${x.chegada_pelo_portal ? ' · QR da chegada' : ''}${x.voz ? ' · voz' : ''}${x.mostrar_espera ? ' · espera estimada' : ''}</div>`],
       ['Situação', (x) => x.revogado ? badge('revogado') : badge('ativo')],
       ['', (x) => x.revogado ? '' : `<div class="actions"><button class="sm" data-qc-esp="${x.id}" data-ativo="${x.mostrar_espera ? '1' : ''}">${x.mostrar_espera ? 'Tirar a espera' : 'Mostrar a espera'}</button><button class="sm" data-qc-voz="${x.id}" data-ativo="${x.voz ? '1' : ''}">${x.voz ? 'Desligar a voz' : 'Ligar a voz'}</button><button class="sm" data-qc-qr="${x.id}" data-ativo="${x.chegada_pelo_portal ? '1' : ''}">${x.chegada_pelo_portal ? 'Tirar o QR da chegada' : 'Mostrar o QR da chegada'}</button><button class="sm" data-qc-rv="${x.id}">Revogar</button></div>`],
-    ], p.paineis) : '<p class="muted">Nenhum painel.</p>';
+    ], p.paineis) : '<p class="muted estado-vazio">Nenhum painel.</p>';
     document.querySelectorAll('#qcPaineis [data-qc-qr]').forEach((x) => x.onclick = run(async () => {
       await api('POST', `/queue/panels/${x.dataset.qcQr}/self-checkin`, { ativo: !x.dataset.ativo });
       toast(x.dataset.ativo ? 'QR da chegada retirado da TV' : 'A TV passa a mostrar o QR da chegada'); loadQueue();
@@ -10133,11 +10141,11 @@ const loadSymptoms = run(async () => {
   $('#sdList').innerHTML = r.relatos.length ? table([
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}${x.paciente.telefone ? ` · ${esc(x.paciente.telefone)}` : ''}</div>`],
     ['Relato', (x) => `${quando(x.relatado_em)} · ${x.canal === 'portal' ? 'portal' : 'telefone'}<div class="sub">${esc([x.temperatura !== null ? `${String(x.temperatura).replace('.', ',')} °C` : '', ...x.itens.filter((i) => i.grau > 0).map((i) => `${i.nome} ${i.grau_nome}`)].filter(Boolean).join(' · ') || 'sem sintomas')}</div>${x.quimio ? `<div class="sub">${x.quimio.dias_depois} dia(s) após a quimio ${esc(x.quimio.protocolo)}</div>` : ''}${x.observacao ? `<div class="sub">"${esc(x.observacao)}"</div>` : ''}`],
-    ['Alarme', (x) => x.severidade === 'sem_alarme' ? badge('sem alarme') : `<b style="color:${x.severidade === 'urgente' ? '#b42318' : '#b54708'}">${x.severidade === 'urgente' ? 'URGENTE' : 'moderado'}</b>${x.motivos.map((m) => `<div class="sub">${esc(m)}</div>`).join('')}`],
+    ['Alarme', (x) => x.severidade === 'sem_alarme' ? badge('sem alarme') : `<b style="color:${x.severidade === 'urgente' ? 'var(--err)' : 'var(--warn)'}">${x.severidade === 'urgente' ? 'URGENTE' : 'moderado'}</b>${x.motivos.map((m) => `<div class="sub">${esc(m)}</div>`).join('')}`],
     ['Contato', (x) => !x.alerta ? '' : x.alerta.contato ? `${badge(SD_DESF.find((d) => d[0] === x.alerta.contato.desfecho)[1])}<div class="sub">${quando(x.alerta.contato.em)} · ${esc(x.alerta.contato.por)}</div><div class="sub">${esc(x.alerta.contato.nota)}</div>`
       : `${badge(x.alerta.situacao === 'atrasado' ? 'fora do prazo' : 'a ligar')}<div class="sub">até ${quando(x.alerta.prazo)}</div>`],
     ['', (x) => x.alerta && !x.alerta.contato && sdPode() ? `<button class="sm" data-sd-ct="${x.id}">Registrar contato</button>` : ''],
-  ], r.relatos) : '<p class="muted">Nada aqui.</p>';
+  ], r.relatos) : '<p class="muted estado-vazio">Nada aqui.</p>';
   document.querySelectorAll('#sdList [data-sd-ct]').forEach((b) => b.onclick = run(async () => {
     const x = r.relatos.find((y) => y.id === b.dataset.sdCt);
     const f = await ask(`Contato · ${x.paciente.nome}`, `<p class="small">${x.motivos.map(esc).join('<br>')}</p>`, [
@@ -10179,11 +10187,11 @@ const loadNoShows = run(async () => {
   $('#bfList').innerHTML = r.faltas.length ? table([
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}${x.paciente.telefone ? ` · ${esc(x.paciente.telefone)}` : ''}</div>`],
     ['Falta', (x) => `${dia(x.data)} · ${esc(x.procedimento.nome)}<div class="sub">${esc(x.protocolo)}${x.profissional ? ` · ${esc(x.profissional)}` : ''}</div>`],
-    ['Grupo', (x) => `${x.prioridade === 'alta' ? '<b style="color:#b42318">' : '<span>'}${esc(BF_GRUPO[x.grupo])}${x.prioridade === 'alta' ? '</b>' : '</span>'}`],
-    ['Situação', (x) => `${badge(x.atrasado ? 'fora do prazo' : BF_SIT[x.situacao])}${['pendente', 'em_contato'].includes(x.situacao) ? `<div class="sub">1º contato até ${dia(x.prazo_contato)}</div>` : ''}${x.remarcado ? `<div class="sub">${esc(x.remarcado.protocolo)} · ${dia(x.remarcado.inicio)}</div>` : ''}${x.desfecho ? `<div class="sub">${esc(nome(BF_DESF, x.desfecho.tipo))} · ${esc(x.desfecho.por)}</div><div class="sub">${esc(x.desfecho.nota)}</div>${x.agendamentos_futuros ? `<div class="sub" style="color:#b54708">${x.agendamentos_futuros} agendamento(s) futuro(s): revise a agenda</div>` : ''}` : ''}`],
+    ['Grupo', (x) => `${x.prioridade === 'alta' ? '<b style="color:var(--err)">' : '<span>'}${esc(BF_GRUPO[x.grupo])}${x.prioridade === 'alta' ? '</b>' : '</span>'}`],
+    ['Situação', (x) => `${badge(x.atrasado ? 'fora do prazo' : BF_SIT[x.situacao])}${['pendente', 'em_contato'].includes(x.situacao) ? `<div class="sub">1º contato até ${dia(x.prazo_contato)}</div>` : ''}${x.remarcado ? `<div class="sub">${esc(x.remarcado.protocolo)} · ${dia(x.remarcado.inicio)}</div>` : ''}${x.desfecho ? `<div class="sub">${esc(nome(BF_DESF, x.desfecho.tipo))} · ${esc(x.desfecho.por)}</div><div class="sub">${esc(x.desfecho.nota)}</div>${x.agendamentos_futuros ? `<div class="sub" style="color:var(--warn)">${x.agendamentos_futuros} agendamento(s) futuro(s): revise a agenda</div>` : ''}` : ''}`],
     ['Tentativas', (x) => x.tentativas.map((t) => `<div class="sub">${dia(t.em)} · ${esc(nome(BF_CANAL, t.canal))}: ${esc(nome(BF_RES, t.resultado))}${t.nota ? ` · ${esc(t.nota)}` : ''}</div>`).join('') || '<span class="sub">nenhuma</span>'],
     ['', (x) => bfPode() && ['pendente', 'em_contato'].includes(x.situacao) ? `<button class="sm" data-bf-t="${x.id}">Tentativa</button> <button class="sm" data-bf-d="${x.id}">Encerrar</button>` : ''],
-  ], r.faltas) : '<p class="muted">Nada aqui.</p>';
+  ], r.faltas) : '<p class="muted estado-vazio">Nada aqui.</p>';
   const achar = (id) => r.faltas.find((y) => y.id === id);
   document.querySelectorAll('#bfList [data-bf-t]').forEach((b) => b.onclick = run(async () => {
     const x = achar(b.dataset.bfT);
@@ -10221,7 +10229,7 @@ const loadBoards = run(async () => {
     ['Situação', (x) => badge(RD_SIT[x.situacao])],
     ['Casos', (x) => `${x.casos}${x.discutidos ? ` <span class="sub">(${x.discutidos} discutidos)</span>` : ''}`],
     ['', (x) => `<button class="sm" data-rd-ver="${x.id}">Abrir</button>`],
-  ], r.reunioes) : '<p class="muted">Nenhuma reunião.</p>';
+  ], r.reunioes) : '<p class="muted estado-vazio">Nenhuma reunião.</p>';
   document.querySelectorAll('#rdList [data-rd-ver]').forEach((b) => b.onclick = () => rdDetalhe(b.dataset.rdVer));
   if (rdAberta) await rdDetalhe(rdAberta); else $('#rdDetalhe').innerHTML = '';
   await rdPendentes();
@@ -10234,7 +10242,7 @@ async function rdPendentes() {
     ['Reunião', (x) => `${esc(x.reuniao.codigo)}<div class="sub">${rdQuando(x.decisao.em)}</div>`],
     ['Prazo', (x) => `${badge(x.execucao.situacao === 'atrasada' ? 'atrasada' : 'a executar')}<div class="sub">até ${rdQuando(x.execucao.prazo)}</div>`],
     ['', (x) => `<button class="sm" data-rd-ex="${x.id}">Executada</button>`],
-  ], p.casos) : '<p class="muted">Nenhuma conduta pendente.</p>';
+  ], p.casos) : '<p class="muted estado-vazio">Nenhuma conduta pendente.</p>';
   document.querySelectorAll('#rdPendentes [data-rd-ex]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Registrar execução', '<p class="small">Ex.: cirurgia agendada para 20/01; quimioterapia prescrita; exames pedidos.</p>', [{ name: 'nota', label: 'O que foi feito', type: 'textarea', rows: 2, required: true }]);
     if (f) { await api('POST', `/tumor-board-cases/${b.dataset.rdEx}/implementation`, f); toast('Execução registrada'); loadBoards(); }
@@ -10338,12 +10346,12 @@ const loadCancerCases = run(async () => {
     ['Paciente', (f) => `${esc(f.paciente.nome)}<div class="sub">${esc(f.paciente.prontuario)} · ${esc(f.codigo)}</div>`],
     ['Tumor', (f) => `<b>${esc(f.topografia)}</b>${f.morfologia ? ` · ${esc(f.morfologia)}` : ''}${f.lateralidade && f.lateralidade !== 'nao_se_aplica' ? ` · ${esc(f.lateralidade)}` : ''}<div class="sub">diagnóstico ${esc(f.data_diagnostico.split('-').reverse().join('/'))} · ${esc(rhNome(RH_BASE, f.base_diagnostico))}</div>`],
     ['Estadiamento', (f) => `${f.grupo ? `<b>${esc(rhNome(RH_GRUPO, f.grupo))}</b>` : '—'}<div class="sub">${esc(['ct', 'cn', 'cm'].map((x) => f.tnm[x]).filter(Boolean).join(' ') || '')}${f.tnm.pt ? ` · p${esc([f.tnm.pt, f.tnm.pn, f.tnm.pm].filter(Boolean).join(' '))}` : ''}${f.ecog !== null ? ` · ECOG ${f.ecog}` : ''}</div>`],
-    ['1º tratamento', (f) => f.tratamento.data ? `${esc(f.tratamento.data.split('-').reverse().join('/'))} · ${esc(f.tratamento.tipos.join(', '))}<div class="sub">${f.tratamento.dias_do_diagnostico} dia(s) do diagnóstico${f.tratamento.no_prazo_60 ? '' : ' · <b style="color:#b42318">acima de 60</b>'}</div>`
+    ['1º tratamento', (f) => f.tratamento.data ? `${esc(f.tratamento.data.split('-').reverse().join('/'))} · ${esc(f.tratamento.tipos.join(', '))}<div class="sub">${f.tratamento.dias_do_diagnostico} dia(s) do diagnóstico${f.tratamento.no_prazo_60 ? '' : ' · <b style="color:var(--err)">acima de 60</b>'}</div>`
       : f.tratamento.sem_tratamento_motivo ? `sem tratamento<div class="sub">${esc(f.tratamento.sem_tratamento_motivo)}</div>` : f.sugestao_tratamento ? `<span class="sub">sugestão: ${esc(f.sugestao_tratamento.tipo)} em ${esc(f.sugestao_tratamento.data.split('-').reverse().join('/'))}</span>` : '—'],
     ['Ficha', (f) => `${badge(f.situacao)}${f.pendencias.falta.length ? `<div class="sub">falta: ${esc(f.pendencias.falta.join('; '))}</div>` : ''}${f.pendencias.convem.length ? `<div class="sub">convém: ${esc(f.pendencias.convem.join(', '))}</div>` : ''}`],
     ['', (f) => rhPode() ? (f.situacao === 'aberta' ? `<button class="sm" data-rh-ed="${f.id}">Editar</button> <button class="sm" data-rh-fe="${f.id}"${f.pendencias.falta.length ? ' disabled' : ''}>Fechar</button>`
       : state.me?.papel === 'admin' ? `<button class="sm" data-rh-re="${f.id}">Reabrir</button>` : '') : ''],
-  ], r.fichas) : '<p class="muted">Nenhuma ficha.</p>';
+  ], r.fichas) : '<p class="muted estado-vazio">Nenhuma ficha.</p>';
   const achar = (id) => r.fichas.find((f) => f.id === id);
   document.querySelectorAll('#rhList [data-rh-ed]').forEach((b) => b.onclick = run(async () => rhEditar(achar(b.dataset.rhEd))));
   document.querySelectorAll('#rhList [data-rh-fe]').forEach((b) => b.onclick = run(async () => {
@@ -10407,7 +10415,7 @@ const PZ_FIM = [['obito', 'Óbito'], ['alta', 'Alta do acompanhamento'], ['trans
 const PZ_V = { deseja: 'deseja', nao_deseja: 'NÃO deseja', nao_decidido: 'não decidido', domicilio: 'domicílio', hospital: 'hospital' };
 const pzPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
 const pzQuando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: state.tz, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-const pzCor = (n) => n >= 7 ? '#b42318' : n >= 4 ? '#b54708' : '#1f2933';
+const pzCor = (n) => n >= 7 ? 'var(--err)' : n >= 4 ? 'var(--warn)' : 'var(--ink)';
 let pzAtual = null;
 const loadPalliative = run(async () => {
   const qs = new URLSearchParams({ situacao: $('#pzSituacao').value });
@@ -10415,9 +10423,9 @@ const loadPalliative = run(async () => {
   const r = await api('GET', `/palliative?${qs}`), c = r.contagem;
   $('#pzResumo').innerHTML = `<div><b>${c.ativos}</b><span>em acompanhamento</span></div><div><b>${c.revisao_atrasada}</b><span>revisão atrasada</span></div><div><b>${c.com_sintoma_intenso}</b><span>com sintoma intenso (≥ 7)</span></div><div><b>${c.com_diretiva}</b><span>com diretiva antecipada</span></div>`;
   $('#pzList').innerHTML = r.acompanhamentos.length ? table([
-    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>${x.diretiva ? `<div class="sub" style="color:#b42318">${esc(x.diretiva.texto)}</div>` : ''}`],
+    ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>${x.diretiva ? `<div class="sub" style="color:var(--err)">${esc(x.diretiva.texto)}</div>` : ''}`],
     ['Objetivos', (x) => `${esc(x.objetivos)}<div class="sub">${esc(x.motivo)}</div>`],
-    ['Última ESAS', (x) => x.ultima ? `${pzQuando(x.ultima.em)} · total ${x.ultima.total}${x.ultima.pps !== null ? ` · PPS ${x.ultima.pps}%` : ''}${x.ultima.alertas.intensos.length ? `<div class="sub" style="color:#b42318">intenso: ${esc(x.ultima.alertas.intensos.join(', '))}</div>` : ''}${x.ultima.alertas.pioras.length ? `<div class="sub" style="color:#b54708">piora: ${esc(x.ultima.alertas.pioras.join(', '))}</div>` : ''}` : '<span class="sub">sem avaliação</span>'],
+    ['Última ESAS', (x) => x.ultima ? `${pzQuando(x.ultima.em)} · total ${x.ultima.total}${x.ultima.pps !== null ? ` · PPS ${x.ultima.pps}%` : ''}${x.ultima.alertas.intensos.length ? `<div class="sub" style="color:var(--err)">intenso: ${esc(x.ultima.alertas.intensos.join(', '))}</div>` : ''}${x.ultima.alertas.pioras.length ? `<div class="sub" style="color:var(--warn)">piora: ${esc(x.ultima.alertas.pioras.join(', '))}</div>` : ''}` : '<span class="sub">sem avaliação</span>'],
     ['Revisão', (x) => x.situacao === 'ativo' ? `${badge(x.revisao_atrasada ? 'atrasada' : 'em dia')}<div class="sub">a cada ${x.revisao_dias} dia(s) · até ${pzQuando(x.proxima_revisao)}</div>` : `${badge(PZ_FIM.find((f) => f[0] === x.encerramento.motivo)[1])}<div class="sub">${pzQuando(x.encerramento.em)}</div>`],
     ['', (x) => `<button class="sm" data-pz-ver="${esc(x.paciente.prontuario)}">Abrir</button>`],
   ], r.acompanhamentos) : '<p class="muted">Ninguém aqui.</p>';
@@ -10430,8 +10438,8 @@ async function pzPaciente(pront) {
   const serie = r.avaliacoes.slice(0, 6);
   $('#pzPaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)}</span></h3>
     <div class="toolbar">${pode && !ac ? '<button id="pzIniciar" class="primary">Iniciar acompanhamento</button>' : ''}${pode ? '<button id="pzAval">Nova avaliação ESAS</button>' : ''}${pode && !d ? '<button id="pzDir">Registrar diretiva</button>' : ''}${pode && d ? '<button id="pzRev">Revogar diretiva</button>' : ''}${pode && ac ? '<button id="pzObj">Editar objetivos</button><button id="pzEnc">Encerrar acompanhamento</button>' : ''}<button id="pzFechar">Fechar</button></div>
-    ${ac ? `<p class="small"><b>Acompanhamento</b> desde ${pzQuando(ac.inicio.em)} · revisão a cada ${ac.revisao_dias} dia(s)${ac.revisao_atrasada ? ' · <b style="color:#b42318">revisão atrasada</b>' : ''}<br>Objetivos: ${esc(ac.objetivos)}</p>` : '<p class="small muted">Sem acompanhamento ativo.</p>'}
-    ${d ? `<div class="card" style="border-color:#f3b2b2;background:#fdecec"><b>Diretiva antecipada vigente</b> · ${esc(d.medico.nome)} · ${pzQuando(d.registro.em)}
+    ${ac ? `<p class="small"><b>Acompanhamento</b> desde ${pzQuando(ac.inicio.em)} · revisão a cada ${ac.revisao_dias} dia(s)${ac.revisao_atrasada ? ' · <b style="color:var(--err)">revisão atrasada</b>' : ''}<br>Objetivos: ${esc(ac.objetivos)}</p>` : '<p class="small muted">Sem acompanhamento ativo.</p>'}
+    ${d ? `<div class="card" style="border-color:var(--err);background:var(--err-bg)"><b>Diretiva antecipada vigente</b> · ${esc(d.medico.nome)} · ${pzQuando(d.registro.em)}
       <div class="small">Reanimação: <b>${PZ_V[d.reanimacao]}</b> · ventilação: <b>${PZ_V[d.ventilacao]}</b> · UTI: <b>${PZ_V[d.uti]}</b> · nutrição artificial: <b>${PZ_V[d.nutricao_artificial]}</b> · diálise: <b>${PZ_V[d.dialise]}</b> · local preferido: ${esc(PZ_V[d.local_preferido] ?? 'não decidido')}</div>
       <div class="small">${d.representante ? `Representante: ${esc(d.representante.nome)} (${esc(d.representante.vinculo)}) · ` : ''}declarada por ${esc(d.declarado_por)}</div><div class="small">"${esc(d.declaracao)}"</div></div>` : '<p class="small muted">Sem diretiva antecipada vigente.</p>'}
     ${serie.length ? `<table><thead><tr><th>Sintoma</th>${serie.map((a) => `<th>${pzQuando(a.em)}</th>`).join('')}</tr></thead><tbody>
@@ -10518,7 +10526,7 @@ const loadReconciliations = run(async () => {
     ['Remédios', (c) => `${c.sem_medicamentos ? 'não usa' : c.resumo.itens}<div class="sub">${c.resumo.discrepancias} discrepância(s) · ${c.resumo.intervencoes_pendentes} intervenção(ões) pendente(s)</div>`],
     ['Situação', (c) => `${badge(c.atrasada ? 'atrasada' : c.situacao.replace('_', ' '))}${c.conclusao ? `<div class="sub">${mrQuando(c.conclusao.em)}</div>` : ''}`],
     ['', (c) => `<button class="sm" data-mr-ver="${c.id}">Abrir</button>`],
-  ], r.conciliacoes) : '<p class="muted">Nenhuma conciliação.</p>';
+  ], r.conciliacoes) : '<p class="muted estado-vazio">Nenhuma conciliação.</p>';
   document.querySelectorAll('#mrList [data-mr-ver]').forEach((b) => b.onclick = () => mrDetalhe(b.dataset.mrVer));
   if (mrAberta) await mrDetalhe(mrAberta);
 });
@@ -10538,12 +10546,12 @@ async function mrDetalhe(id) {
   const c = await api('GET', `/med-reconciliations/${id}`), pode = mrPode() && c.situacao === 'em_andamento';
   const ctx = c.contexto;
   $('#mrDetalhe').innerHTML = `<div class="card"><h3>${esc(c.paciente.nome)} · ${esc(c.codigo)} ${badge(c.situacao.replace('_', ' '))}</h3>
-    <p class="small">${esc(mrNome(MR_TRANS, c.transicao))}${c.atendimento ? ` · ${esc(c.atendimento)}` : ''} · fontes: ${esc(c.fontes.map((f) => mrNome(MR_FONTES, f)).join(', '))} · ${esc(c.farmaceutico)}${c.atrasada ? ' · <b style="color:#b42318">além de 24 h</b>' : ''}</p>
+    <p class="small">${esc(mrNome(MR_TRANS, c.transicao))}${c.atendimento ? ` · ${esc(c.atendimento)}` : ''} · fontes: ${esc(c.fontes.map((f) => mrNome(MR_FONTES, f)).join(', '))} · ${esc(c.farmaceutico)}${c.atrasada ? ' · <b style="color:var(--err)">além de 24 h</b>' : ''}</p>
     ${ctx?.quimioterapia ? `<p class="small ps-alerta">Em quimioterapia: ${esc(ctx.quimioterapia)}${ctx.drogas_quimio.length ? ` · drogas: ${esc(ctx.drogas_quimio.join(', '))}` : ''}. Confira as interações.</p>` : ''}
     ${c.cancelamento ? `<p class="small">Cancelada: ${esc(c.cancelamento)}</p>` : ''}${c.sem_medicamentos ? '<p class="small">Paciente não usa medicamentos em casa.</p>' : ''}
     <div class="toolbar">${pode ? '<button id="mrItem">Incluir remédio</button><button id="mrConcluir" class="primary">Concluir</button><button id="mrSem">Não usa medicamentos</button><button id="mrCancelar">Cancelar</button>' : ''}<button id="mrFechar">Fechar</button></div>
     ${c.itens.length ? table([
-      ['Remédio', (i) => `${i.removido ? '<s>' : ''}<b>${esc(i.medicamento)}</b> ${esc(i.dose)} · ${esc(mrNome(MR_VIAS, i.via))} · ${esc(i.frequencia)}${i.removido ? '</s>' : ''}${i.indicacao ? `<div class="sub">${esc(i.indicacao)}</div>` : ''}${i.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('')}${i.removido ? `<div class="sub">removido: ${esc(i.removido)}</div>` : ''}`],
+      ['Remédio', (i) => `${i.removido ? '<s>' : ''}<b>${esc(i.medicamento)}</b> ${esc(i.dose)} · ${esc(mrNome(MR_VIAS, i.via))} · ${esc(i.frequencia)}${i.removido ? '</s>' : ''}${i.indicacao ? `<div class="sub">${esc(i.indicacao)}</div>` : ''}${i.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('')}${i.removido ? `<div class="sub">removido: ${esc(i.removido)}</div>` : ''}`],
       ['Decisão', (i) => i.decisao ? `${esc(mrNome(MR_DEC, i.decisao))}${i.decisao_nota ? `<div class="sub">${esc(i.decisao_nota)}</div>` : ''}` : '<span class="sub">a decidir</span>'],
       ['Discrepância', (i) => i.discrepancia === 'nenhuma' ? '—' : `${esc(mrNome(MR_DISC, i.discrepancia))} · ${i.intencional ? 'intencional' : '<b>não intencional</b>'}${i.intervencao ? `<div class="sub">${esc(i.intervencao)}</div>` : ''}`],
       ['Médico', (i) => !i.resposta ? '' : i.resposta.situacao === 'pendente' ? badge('aguardando') : `${badge(i.resposta.situacao)}<div class="sub">${esc(i.resposta.medico ?? '')}${i.resposta.nota ? ` · ${esc(i.resposta.nota)}` : ''}</div>`],
@@ -10622,10 +10630,10 @@ const loadAdverse = run(async () => {
   $('#fvList').innerHTML = r.notificacoes.length ? table([
     ['Paciente', (n) => `${esc(n.paciente.nome)}<div class="sub">${esc(n.paciente.prontuario)} · ${esc(n.codigo)}</div>`],
     ['Remédio', (n) => `<b>${esc(n.medicamento)}</b><div class="sub">${esc(mrNome(FV_CLASSES, n.classe))}${n.lote ? ` · lote ${esc(n.lote)}` : ''}</div>`],
-    ['Reação', (n) => `${diaBR(n.inicio_reacao)}${n.ctcae ? ` · CTCAE ${n.ctcae}` : ''}${n.grave ? ' · <b style="color:#b42318">grave</b>' : ''}<div class="sub">${esc(n.descricao.slice(0, 90))}</div>`],
+    ['Reação', (n) => `${diaBR(n.inicio_reacao)}${n.ctcae ? ` · CTCAE ${n.ctcae}` : ''}${n.grave ? ' · <b style="color:var(--err)">grave</b>' : ''}<div class="sub">${esc(n.descricao.slice(0, 90))}</div>`],
     ['Situação', (n) => `${badge(n.atrasada ? 'atrasada' : n.situacao)}${n.avaliacao ? `<div class="sub">${esc(FV_CAUS[n.avaliacao.causalidade])} (Naranjo ${n.avaliacao.naranjo})</div>` : ''}${n.envio ? `<div class="sub">VigiMed ${esc(n.envio.protocolo)}</div>` : ''}`],
     ['', (n) => `<button class="sm" data-fv-ver="${n.id}">Abrir</button>`],
-  ], r.notificacoes) : '<p class="muted">Nenhuma notificação.</p>';
+  ], r.notificacoes) : '<p class="muted estado-vazio">Nenhuma notificação.</p>';
   document.querySelectorAll('#fvList [data-fv-ver]').forEach((b) => b.onclick = () => fvDetalhe(b.dataset.fvVer));
   if (fvAberta) await fvDetalhe(fvAberta);
 });
@@ -10634,11 +10642,11 @@ async function fvDetalhe(id) {
   const n = await api('GET', `/adverse-reactions/${id}`), aberta = ['aberta', 'avaliada'].includes(n.situacao);
   const av = n.avaliacao;
   $('#fvDetalhe').innerHTML = `<div class="card"><h3>${esc(n.paciente.nome)} · ${esc(n.codigo)} ${badge(n.situacao)}${n.grave ? ' ' + badge('grave') : ''}</h3>
-    ${n.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    ${n.alertas.map((a) => `<p class="small" style="color:var(--err)">⚠ ${esc(a)}</p>`).join('')}
     <p class="small"><b>${esc(n.medicamento)}</b> (${esc(mrNome(FV_CLASSES, n.classe))})${n.dose ? ` · ${esc(n.dose)}` : ''}${n.via ? ` · ${esc(n.via)}` : ''}${n.lote ? ` · lote ${esc(n.lote)}` : ''}${n.fabricante ? ` · ${esc(n.fabricante)}` : ''}${n.indicacao ? ` · para ${esc(n.indicacao)}` : ''}${n.inicio_uso ? ` · em uso desde ${diaBR(n.inicio_uso)}` : ''}${n.atendimento ? ` · ${esc(n.atendimento)}` : ''}</p>
     <p class="small">Reação em ${diaBR(n.inicio_reacao)}${n.ctcae ? ` · CTCAE grau ${n.ctcae}` : ''} · ${n.esperada === null ? 'não se sabe se é esperada' : n.esperada ? 'esperada (bula)' : '<b>não esperada</b>'}: ${esc(n.descricao)}</p>
     <p class="small">Gravidade: ${n.criterios.length ? esc(n.criterios.map((x) => mrNome(FV_CRIT, x)).join(', ')) : 'não grave'} · conduta: ${esc(mrNome(FV_COND, n.conduta))} · desfecho: ${esc(mrNome(FV_DESF, n.desfecho))}${n.desfecho_atualizado ? ` (atualizado por ${esc(n.desfecho_atualizado.por)})` : ''}</p>
-    <p class="small">Notificada por ${esc(n.notificacao.profissional ?? n.notificacao.por)} em ${mrQuando(n.notificacao.em)}${aberta ? ` · enviar até ${mrQuando(n.prazo_envio)}${n.atrasada ? ' <b style="color:#b42318">(fora do prazo)</b>' : ''}` : ''}</p>
+    <p class="small">Notificada por ${esc(n.notificacao.profissional ?? n.notificacao.por)} em ${mrQuando(n.notificacao.em)}${aberta ? ` · enviar até ${mrQuando(n.prazo_envio)}${n.atrasada ? ' <b style="color:var(--err)">(fora do prazo)</b>' : ''}` : ''}</p>
     ${av ? `<p class="small">Causalidade <b>${esc(FV_CAUS[av.causalidade])}</b> (Naranjo ${av.naranjo}) · ${esc(av.farmaceutico)}${av.alergia_registrada ? ' · alergia registrada no prontuário' : ''}${av.nota ? `<br>${esc(av.nota)}` : ''}</p>` : ''}
     ${n.envio ? `<p class="small">Enviada ao VigiMed: protocolo <b>${esc(n.envio.protocolo)}</b> em ${mrQuando(n.envio.em)}</p>` : ''}${n.descarte ? `<p class="small">Descartada: ${esc(n.descarte)}</p>` : ''}
     <div class="toolbar">${aberta && fvPode() ? `<button id="fvAvaliar"${av ? '' : ' class="primary"'}>${av ? 'Refazer avaliação' : 'Avaliar causalidade'}</button>${av ? '<button id="fvEnviar" class="primary">Registrar envio ao VigiMed</button>' : ''}<button id="fvDescartar">Descartar</button>` : ''}${n.situacao !== 'descartada' && fvNotifica() ? '<button id="fvDesfecho">Atualizar desfecho</button>' : ''}<button id="fvFechar">Fechar</button></div></div>`;
@@ -10734,7 +10742,7 @@ const loadRisk = run(async () => {
     ['Paciente', (f) => `${esc(f.paciente.nome)}<div class="sub">${esc(f.paciente.prontuario)}${f.setor ? ` · ${esc(f.setor)}` : ''} · desde ${mrQuando(f.aberto.em)}</div>`],
     ['Queda (Morse)', (f) => erSit(f.morse)], ['Pele (Braden)', (f) => erSit(f.braden)],
     ['', (f) => `<button class="sm" data-er-ver="${esc(f.paciente.prontuario)}">Abrir</button>${erPode() ? ` <button class="sm" data-er-fim="${f.id}">Alta</button>` : ''}`],
-  ], r.acompanhamentos) : '<p class="muted">Nenhum paciente internado em acompanhamento.</p>';
+  ], r.acompanhamentos) : '<p class="muted estado-vazio">Nenhum paciente internado em acompanhamento.</p>';
   document.querySelectorAll('#erList [data-er-ver]').forEach((b) => b.onclick = () => { $('#erBusca').value = b.dataset.erVer; erPaciente(); });
   document.querySelectorAll('#erList [data-er-fim]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Encerrar acompanhamento', '', [{ name: 'motivo', label: 'Motivo', options: [['alta', 'Alta'], ['transferencia', 'Transferência'], ['obito', 'Óbito'], ['outro', 'Outro']] },
@@ -10747,7 +10755,7 @@ const erPaciente = run(async () => {
   const r = await api('GET', `/risk-assessments/patient?prontuario=${encodeURIComponent(pr)}`);
   const ult = (a, nome) => a ? `<div><b>${a.pontos}</b><span>${nome}: ${esc(ER_RISCO[a.risco])} · ${mrQuando(a.em)}</span></div>` : `<div><b>-</b><span>${nome}: sem avaliação</span></div>`;
   $('#erPaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} · ${esc(r.paciente.prontuario)}</h3>
-    ${r.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    ${r.alertas.map((a) => `<p class="small" style="color:var(--err)">⚠ ${esc(a)}</p>`).join('')}
     <div class="ld-resumo">${ult(r.morse, 'Queda (Morse)')}${ult(r.braden, 'Pele (Braden)')}</div>
     ${r.acompanhamento ? `<p class="small">Internado em acompanhamento${r.acompanhamento.setor ? ` (${esc(r.acompanhamento.setor)})` : ''}: Morse ${esc(r.acompanhamento.morse.situacao.replace('_', ' '))}, Braden ${esc(r.acompanhamento.braden.situacao.replace('_', ' '))}.</p>` : ''}
     ${r.historico.length ? table([
@@ -10801,9 +10809,9 @@ const loadDevices = run(async () => {
     ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)} · ${esc(c.codigo)}</div>`],
     ['Cateter', (c) => `${esc(mrNome(VD_TIPOS, c.tipo))} · ${esc(c.local)}<div class="sub">desde ${diaBR(c.implantado_em)} (${c.dias_de_uso} dias) · ${c.lumens} lúmen(s)</div>`],
     ['Manutenção', (c) => c.situacao === 'retirado' ? `retirado em ${diaBR(c.retirada.data)}<div class="sub">${esc(mrNome(VD_RET, c.retirada.motivo))}</div>` : `${c.vencido ? badge('vencida') : badge('em dia')}<div class="sub">até ${mrQuando(c.proxima_manutencao)}</div>`],
-    ['Alertas', (c) => c.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('') + (c.complicacoes ? `<div class="sub">${c.complicacoes} complicação(ões)</div>` : '')],
+    ['Alertas', (c) => c.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('') + (c.complicacoes ? `<div class="sub">${c.complicacoes} complicação(ões)</div>` : '')],
     ['', (c) => `<button class="sm" data-vd-ver="${c.id}">Abrir</button>`],
-  ], r.cateteres) : '<p class="muted">Nenhum cateter.</p>';
+  ], r.cateteres) : '<p class="muted estado-vazio">Nenhum cateter.</p>';
   document.querySelectorAll('#vdList [data-vd-ver]').forEach((b) => b.onclick = () => vdDetalhe(b.dataset.vdVer));
   if (vdAberto) await vdDetalhe(vdAberto);
 });
@@ -10811,13 +10819,13 @@ async function vdDetalhe(id) {
   vdAberto = id;
   const c = await api('GET', `/vascular-devices/${id}`), pode = vdPode() && c.situacao === 'ativo';
   $('#vdDetalhe').innerHTML = `<div class="card"><h3>${esc(c.paciente.nome)} · ${esc(c.codigo)} ${badge(c.situacao)}</h3>
-    ${c.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    ${c.alertas.map((a) => `<p class="small" style="color:var(--err)">⚠ ${esc(a)}</p>`).join('')}
     <p class="small">${esc(mrNome(VD_TIPOS, c.tipo))} · ${esc(c.local)} · ${c.lumens} lúmen(s) · implantado em ${diaBR(c.implantado_em)} por ${esc(c.implantado_por)}${c.marca ? ` · ${esc(c.marca)}` : ''}${c.lote ? ` lote ${esc(c.lote)}` : ''} · ponta ${c.ponta_confirmada ? 'confirmada' : 'não confirmada'} · manutenção a cada ${c.intervalo_dias} dias</p>
     ${c.retirada ? `<p class="small">Retirado em ${diaBR(c.retirada.data)}: ${esc(mrNome(VD_RET, c.retirada.motivo))}${c.retirada.nota ? ` · ${esc(c.retirada.nota)}` : ''}</p>` : ''}
     <div class="toolbar">${pode ? '<button id="vdReg" class="primary">Registrar uso ou cuidado</button><button id="vdRet">Registrar retirada</button>' : ''}<button id="vdFechar">Fechar</button></div>
     ${c.registros.length ? table([
       ['Data', (e) => mrQuando(e.em)], ['Registro', (e) => `${esc(mrNome(VD_REG, e.tipo))}${e.complicacao ? `: <b>${esc(mrNome(VD_COMP, e.complicacao))}</b>` : ''}`],
-      ['Detalhe', (e) => [e.refluxo === null ? '' : e.refluxo ? 'com refluxo' : '<b style="color:#b42318">sem refluxo</b>', e.flush ? `flush com ${esc(e.flush)}` : '', e.agulha ? `agulha ${esc(e.agulha)}` : '', e.conduta ? `conduta: ${esc(e.conduta)}` : '', e.observacao ? esc(e.observacao) : ''].filter(Boolean).join(' · ')],
+      ['Detalhe', (e) => [e.refluxo === null ? '' : e.refluxo ? 'com refluxo' : '<b style="color:var(--err)">sem refluxo</b>', e.flush ? `flush com ${esc(e.flush)}` : '', e.agulha ? `agulha ${esc(e.agulha)}` : '', e.conduta ? `conduta: ${esc(e.conduta)}` : '', e.observacao ? esc(e.observacao) : ''].filter(Boolean).join(' · ')],
       ['Profissional', (e) => esc(e.profissional)],
     ], c.registros) : '<p class="muted small">Nenhum registro.</p>'}</div>`;
   $('#vdFechar').onclick = () => { vdAberto = null; $('#vdDetalhe').innerHTML = ''; };
@@ -10873,9 +10881,9 @@ const loadTrials = run(async () => {
     ['Patrocinador', (e) => `${esc(e.patrocinador)}<div class="sub">protocolo ${esc(e.protocolo)} · CAAE ${esc(e.caae)}</div>`],
     ['Investigador', (e) => esc(e.investigador)],
     ['Inclusão', (e) => `${e.contagem.incluidos}/${e.meta}<div class="sub">${e.contagem.ativos} em acompanhamento · ${e.contagem.triados} triado(s)</div>`],
-    ['Pendências', (e) => [e.contagem.visitas_atrasadas ? `${e.contagem.visitas_atrasadas} visita(s) atrasada(s)` : '', e.contagem.graves_a_comunicar ? `<b style="color:#b42318">${e.contagem.graves_a_comunicar} grave(s) a comunicar</b>` : ''].filter(Boolean).join('<br>') || '—'],
+    ['Pendências', (e) => [e.contagem.visitas_atrasadas ? `${e.contagem.visitas_atrasadas} visita(s) atrasada(s)` : '', e.contagem.graves_a_comunicar ? `<b style="color:var(--err)">${e.contagem.graves_a_comunicar} grave(s) a comunicar</b>` : ''].filter(Boolean).join('<br>') || '—'],
     ['Situação', (e) => badge(e.situacao)], ['', (e) => `<button class="sm" data-pq-ver="${e.id}">Abrir</button>`],
-  ], r.estudos) : '<p class="muted">Nenhum estudo cadastrado.</p>';
+  ], r.estudos) : '<p class="muted estado-vazio">Nenhum estudo cadastrado.</p>';
   document.querySelectorAll('#pqList [data-pq-ver]').forEach((b) => b.onclick = () => pqDetalhe(b.dataset.pqVer));
   if (pqAberto) await pqDetalhe(pqAberto);
 });
@@ -10889,8 +10897,8 @@ async function pqDetalhe(id) {
     ${e.participantes.length ? table([
       ['Participante', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}${x.sujeito ? ` · sujeito ${esc(x.sujeito)}` : ''}${x.braco ? ` · braço ${esc(x.braco)}` : ''}</div>`],
       ['Situação', (x) => `${badge(x.situacao)}${x.inelegivel ? `<div class="sub">${esc(x.inelegivel)}</div>` : ''}${x.consentimento ? `<div class="sub">TCLE v${esc(x.consentimento.versao)} em ${diaBR(x.consentimento.em)} com ${esc(x.consentimento.com)}</div>` : ''}${x.encerramento ? `<div class="sub">${diaBR(x.encerramento.em)}: ${esc(x.encerramento.motivo)}</div>` : ''}`],
-      ['Visitas', (x) => x.visitas.map((v) => `<div class="sub">${esc(v.nome)} · ${diaBR(v.prevista)} ± ${v.janela} · ${v.situacao === 'realizada' ? `realizada ${diaBR(v.realizada_em)}${v.fora_da_janela ? ' <b style="color:#b42318">(desvio)</b>' : ''}` : v.atrasada ? '<b style="color:#b42318">atrasada</b>' : esc(v.situacao)}${v.situacao === 'prevista' && pode && x.situacao === 'incluido' ? ` <button class="sm" data-pq-vi="${v.id}">Registrar</button>` : ''}</div>`).join('') || '—'],
-      ['Eventos adversos', (x) => x.eventos.map((a) => `<div class="sub">${esc(a.termo)} · grau ${a.grau}${a.grave ? ' · <b>grave</b>' : ''} · ${esc(mrNome(PQ_REL, a.relacao))}${a.grave ? (a.comunicado ? ` · comunicado (${esc(a.comunicado.referencia)})` : ` · <b style="color:#b42318">${a.comunicacao_atrasada ? 'comunicação atrasada' : 'comunicar ao patrocinador'}</b>${pode ? ` <button class="sm" data-pq-co="${a.id}">Comunicado</button>` : ''}`) : ''}</div>`).join('') || '—'],
+      ['Visitas', (x) => x.visitas.map((v) => `<div class="sub">${esc(v.nome)} · ${diaBR(v.prevista)} ± ${v.janela} · ${v.situacao === 'realizada' ? `realizada ${diaBR(v.realizada_em)}${v.fora_da_janela ? ' <b style="color:var(--err)">(desvio)</b>' : ''}` : v.atrasada ? '<b style="color:var(--err)">atrasada</b>' : esc(v.situacao)}${v.situacao === 'prevista' && pode && x.situacao === 'incluido' ? ` <button class="sm" data-pq-vi="${v.id}">Registrar</button>` : ''}</div>`).join('') || '—'],
+      ['Eventos adversos', (x) => x.eventos.map((a) => `<div class="sub">${esc(a.termo)} · grau ${a.grau}${a.grave ? ' · <b>grave</b>' : ''} · ${esc(mrNome(PQ_REL, a.relacao))}${a.grave ? (a.comunicado ? ` · comunicado (${esc(a.comunicado.referencia)})` : ` · <b style="color:var(--err)">${a.comunicacao_atrasada ? 'comunicação atrasada' : 'comunicar ao patrocinador'}</b>${pode ? ` <button class="sm" data-pq-co="${a.id}">Comunicado</button>` : ''}`) : ''}</div>`).join('') || '—'],
       ['', (x) => x.situacao === 'incluido' && pode ? `<button class="sm" data-pq-ev="${x.id}">Evento adverso</button> <button class="sm" data-pq-fim="${x.id}">Encerrar</button>` : ''],
     ], e.participantes) : '<p class="muted small">Nenhum paciente triado.</p>'}<p class="small muted">${ativos.length} em acompanhamento.</p></div>`;
   $('#pqFechar').onclick = () => { pqAberto = null; $('#pqDetalhe').innerHTML = ''; };
@@ -10975,7 +10983,7 @@ const loadGenetics = run(async () => {
     ['Critérios', (g) => g.criterios.length ? g.criterios.map((c) => `<div class="sub">${esc(c.nome)}</div>`).join('') : '<span class="sub">nenhum</span>'],
     ['Situação', (g) => `${badge(OG_SIT[g.situacao])}${g.resultado ? `<div class="sub">${esc(mrNome(OG_RES, g.resultado.classificacao))}${g.resultado.gene ? ` · ${esc(g.resultado.gene)}` : ''}</div>` : ''}`],
     ['', (g) => `<button class="sm" data-og-ver="${g.id}">Abrir</button>`],
-  ], r.avaliacoes) : '<p class="muted">Nenhuma avaliação.</p>';
+  ], r.avaliacoes) : '<p class="muted estado-vazio">Nenhuma avaliação.</p>';
   document.querySelectorAll('#ogList [data-og-ver]').forEach((b) => b.onclick = () => ogDetalhe(b.dataset.ogVer));
   if (ogAberta) await ogDetalhe(ogAberta);
 });
@@ -11045,10 +11053,10 @@ const loadPain = run(async () => {
   $('#dxList').innerHTML = r.pacientes.length ? table([
     ['Paciente', (x) => `${esc(x.plano.paciente.nome)}<div class="sub">${esc(x.plano.paciente.prontuario)} · ${esc(x.plano.codigo)}</div>`],
     ['Plano', (x) => `Degrau ${x.plano.degrau} · ${x.plano.mme_dia} mg/dia (morfina oral)<div class="sub">${dxPlanoTxt(x.plano)}</div>`],
-    ['Última dor', (x) => x.ultima ? `<b>${x.ultima.dor}/10</b> · ${mrQuando(x.ultima.em)}${x.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('')}` : '<span class="sub">sem reavaliação</span>'],
+    ['Última dor', (x) => x.ultima ? `<b>${x.ultima.dor}/10</b> · ${mrQuando(x.ultima.em)}${x.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('')}` : '<span class="sub">sem reavaliação</span>'],
     ['Próxima', (x) => `${x.atrasada ? badge('atrasada') : ''} ${mrQuando(x.proxima)}`],
     ['', (x) => `<button class="sm" data-dx-ver="${esc(x.plano.paciente.prontuario)}">Abrir</button>`],
-  ], r.pacientes) : '<p class="muted">Nenhum plano analgésico ativo.</p>';
+  ], r.pacientes) : '<p class="muted estado-vazio">Nenhum plano analgésico ativo.</p>';
   document.querySelectorAll('#dxList [data-dx-ver]').forEach((b) => b.onclick = () => { $('#dxBusca').value = b.dataset.dxVer; dxPaciente(); });
 });
 const dxPaciente = run(async () => {
@@ -11057,11 +11065,11 @@ const dxPaciente = run(async () => {
   $('#dxPaciente').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} · ${esc(r.paciente.prontuario)}</h3>
     ${p ? `<p class="small"><b>${esc(p.codigo)}</b> · ${esc(mrNome(DX_TIPOS, p.tipo_dor))} · degrau ${p.degrau} · <b>${p.mme_dia} mg/dia</b> em morfina oral · meta ≤ ${p.meta} · ${esc(p.medico)}<br>
       Horário: ${dxPlanoTxt(p)}${p.resgate ? `<br>Resgate: ${esc(p.resgate.nome)} ${p.resgate.dose} mg` : ''}${p.adjuvante ? `<br>Adjuvante: ${esc(p.adjuvante)}` : ''}${p.laxante ? `<br>Laxante: ${esc(p.laxante)}` : p.sem_laxante_motivo ? `<br>Sem laxante: ${esc(p.sem_laxante_motivo)}` : ''}${p.antiemetico ? `<br>Antiemético: ${esc(p.antiemetico)}` : ''}</p>
-      ${p.avisos.map((a) => `<p class="small" style="color:#b45309">⚠ ${esc(a)}</p>`).join('')}${dxPode() ? `<div class="toolbar"><button id="dxEncerrar" data-id="${p.id}">Encerrar plano</button></div>` : ''}` : '<p class="small">Sem plano analgésico ativo.</p>'}
+      ${p.avisos.map((a) => `<p class="small" style="color:var(--warn)">⚠ ${esc(a)}</p>`).join('')}${dxPode() ? `<div class="toolbar"><button id="dxEncerrar" data-id="${p.id}">Encerrar plano</button></div>` : ''}` : '<p class="small">Sem plano analgésico ativo.</p>'}
     ${r.avaliacoes.length ? table([
       ['Data', (a) => mrQuando(a.em)], ['Dor', (a) => `<b>${a.dor}/10</b>${a.local ? `<div class="sub">${esc(a.local)}</div>` : ''}`], ['Resgates 24 h', (a) => a.resgates_24h],
       ['Efeitos', (a) => esc(a.efeitos.map((x) => mrNome(DX_EF, x)).join(', ') || '—')],
-      ['Alertas', (a) => a.alertas.map((x) => `<div class="sub" style="color:#b42318">${esc(x)}</div>`).join('') || '—'], ['Profissional', (a) => esc(a.profissional)],
+      ['Alertas', (a) => a.alertas.map((x) => `<div class="sub" style="color:var(--err)">${esc(x)}</div>`).join('') || '—'], ['Profissional', (a) => esc(a.profissional)],
     ], r.avaliacoes) : '<p class="muted small">Nenhuma reavaliação.</p>'}</div>`;
   if ($('#dxEncerrar')) $('#dxEncerrar').onclick = run(async () => {
     const f = await ask('Encerrar plano analgésico', '', [{ name: 'motivo', label: 'Motivo', required: true }]);
@@ -11122,11 +11130,11 @@ const DT_PROB = [['moradia', 'Moradia'], ['financeiro', 'Dinheiro ou plano de sa
 const dtPode = () => ['recepcao', 'farmacia', 'admin'].includes(state.me?.papel);
 const dtSit = { pendente: 'pendente', atendido: 'atendido', recusado: 'recusado' };
 const dtTri = (t) => `<b>${t.nota}/10</b> · ${esc(t.codigo)}${t.canal === 'portal' ? ' · portal' : ''}<div class="sub">${esc(t.problemas.map((x) => x.nome).join(', ') || 'sem problema marcado')}</div>`
-  + t.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('');
+  + t.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('');
 /** Encaminhar: os serviços sugeridos já vêm marcados; urgência para os marcados como urgentes. */
 async function dtEncaminhar(t) {
   const sug = t.sugeridos.map((x) => x.servico), urg = t.sugeridos.filter((x) => x.urgente).map((x) => x.servico);
-  const f = await ask(`Revisar ${t.codigo}`, `<p class="small">${esc(t.paciente.nome)} · ${t.nota}/10${t.autolesao ? ' · <b style="color:#b42318">risco de autolesão: encaminhe com urgência à psicologia ou à psiquiatria</b>' : ''}</p>
+  const f = await ask(`Revisar ${t.codigo}`, `<p class="small">${esc(t.paciente.nome)} · ${t.nota}/10${t.autolesao ? ' · <b style="color:var(--err)">risco de autolesão: encaminhe com urgência à psicologia ou à psiquiatria</b>' : ''}</p>
     <p class="small">Sugeridos pelos problemas: ${esc(t.sugeridos.map((x) => `${x.nome}${x.motivos.length ? ` (${x.motivos.join(', ')})` : ''}`).join('; ') || 'nenhum')}</p>`, [
     { name: 'servicos', label: 'Encaminhar para', type: 'checks', options: DT_SERV, value: sug },
     { name: 'urgentes', label: 'Com urgência', type: 'checks', options: DT_SERV, value: urg },
@@ -11137,7 +11145,7 @@ async function dtEncaminhar(t) {
 const loadDistress = run(async () => {
   const r = await api('GET', '/distress'), k = r.indicadores, pc = (v) => (v === null ? '-' : `${v}%`);
   $('#dtNova').hidden = !dtPode();
-  $('#dtResumo').innerHTML = `<div><b>${r.contagem.a_revisar}</b><span>triagens a revisar${r.contagem.autolesao ? ` · <b style="color:#b42318">${r.contagem.autolesao} com risco de autolesão</b>` : ''}</span></div>`
+  $('#dtResumo').innerHTML = `<div><b>${r.contagem.a_revisar}</b><span>triagens a revisar${r.contagem.autolesao ? ` · <b style="color:var(--err)">${r.contagem.autolesao} com risco de autolesão</b>` : ''}</span></div>`
     + `<div><b>${r.contagem.pendentes}</b><span>encaminhamentos pendentes · ${r.contagem.urgentes} urgentes</span></div>`
     + `<div><b>${k.triagens_30d}</b><span>triagens em 30 dias · ${pc(k.significativo_pct)} significativas · ${pc(k.portal_pct)} pelo portal</span></div>`
     + `<div><b>${pc(k.encaminhado_pct)}</b><span>das significativas encaminhadas · ${k.dias_ate_atendimento ?? '-'} dias até o atendimento</span></div>`;
@@ -11145,13 +11153,13 @@ const loadDistress = run(async () => {
     ['Paciente', (t) => `${esc(t.paciente.nome)}<div class="sub">${esc(t.paciente.prontuario)} · ${mrQuando(t.em)}</div>`], ['Triagem', dtTri],
     ['Sugeridos', (t) => esc(t.sugeridos.map((x) => x.nome + (x.urgente ? ' (urgente)' : '')).join(', '))],
     ['', (t) => `${dtPode() ? `<button class="sm" data-dt-rev="${t.id}">Revisar</button> ` : ''}<button class="sm" data-dt-ver="${esc(t.paciente.prontuario)}">Abrir</button>`],
-  ], r.revisar) : '<p class="muted">Nenhuma triagem a revisar.</p>';
+  ], r.revisar) : '<p class="muted estado-vazio">Nenhuma triagem a revisar.</p>';
   $('#dtEnc').innerHTML = r.encaminhamentos.length ? table([
     ['Paciente', (e) => `${esc(e.paciente.nome)}<div class="sub">${esc(e.paciente.prontuario)} · ${esc(e.triagem)}</div>`],
     ['Serviço', (e) => `${esc(e.servico_nome)} ${e.urgente ? badge('urgente') : ''}${e.motivo ? `<div class="sub">${esc(e.motivo)}</div>` : ''}`],
     ['Desde', (e) => mrQuando(e.criado.em)],
     ['', (e) => dtPode() ? `<button class="sm" data-dt-at="${e.id}">Atendido</button> <button class="sm" data-dt-rec="${e.id}">Recusou</button>` : ''],
-  ], r.encaminhamentos) : '<p class="muted">Nenhum encaminhamento pendente.</p>';
+  ], r.encaminhamentos) : '<p class="muted estado-vazio">Nenhum encaminhamento pendente.</p>';
   document.querySelectorAll('#dtRevisar [data-dt-ver]').forEach((b) => b.onclick = () => { $('#dtBusca').value = b.dataset.dtVer; dtPaciente(); });
   document.querySelectorAll('#dtRevisar [data-dt-rev]').forEach((b) => b.onclick = run(async () => {
     const t = r.revisar.find((x) => x.id === b.dataset.dtRev), body = await dtEncaminhar(t);
@@ -11223,9 +11231,9 @@ const loadNavigation = run(async () => {
     ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario)} · ${esc(c.codigo)} · ${esc(c.localizacao)}</div>`],
     ['Etapa', (c) => `${c.situacao === 'ativo' ? esc(NA_ETAPA[c.etapa]) : badge(c.situacao)}<div class="sub">${esc(c.navegador.nome)}</div>`],
     ['Prazo', naPrazo],
-    ['Alertas', (c) => c.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('') || '—'],
+    ['Alertas', (c) => c.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('') || '—'],
     ['', (c) => `<button class="sm" data-na="${c.id}">Abrir</button>`],
-  ], r.casos) : '<p class="muted">Nenhum paciente em navegação.</p>';
+  ], r.casos) : '<p class="muted estado-vazio">Nenhum paciente em navegação.</p>';
   document.querySelectorAll('#naList [data-na]').forEach((b) => b.onclick = () => naDetalhe(b.dataset.na));
 });
 const naDetalhe = run(async (id) => {
@@ -11235,7 +11243,7 @@ const naDetalhe = run(async (id) => {
     <p class="small">${esc(c.localizacao)} · navegador(a): ${esc(c.navegador.nome)} · ${c.situacao === 'ativo' ? esc(NA_ETAPA[c.etapa]) : esc(c.situacao)}${c.encerramento ? ` (${esc(mrNome(NA_MOT, c.encerramento.motivo))})` : ''}
       ${c.dias_diagnostico !== null ? ` · suspeita → diagnóstico: ${c.dias_diagnostico} dias` : ''}${c.dias_tratamento !== null ? ` · diagnóstico → tratamento: ${c.dias_tratamento} dias` : ''}</p>
     <div class="ld-resumo">${marco('Suspeita', m.suspeita)}${marco('Diagnóstico', m.diagnostico)}${marco('Estadiamento', m.estadiamento)}${marco('Plano', m.plano)}${marco('Tratamento', m.tratamento)}</div>
-    ${c.alertas.map((a) => `<p class="small" style="color:#b42318">⚠ ${esc(a)}</p>`).join('')}
+    ${c.alertas.map((a) => `<p class="small" style="color:var(--err)">⚠ ${esc(a)}</p>`).join('')}
     ${c.barreiras_abertas.length ? `<p class="small"><b>Barreiras abertas:</b> ${c.barreiras_abertas.map((b) => `${esc(b.nome)}: ${esc(b.descricao)}${at ? ` <button class="sm" data-na-res="${b.id}">Resolver</button>` : ''}`).join('<br>')}</p>` : ''}
     ${at ? `<div class="toolbar"><button id="naMarco">Registrar marco</button><button id="naContato">Registrar contato</button><button id="naBarreira">Registrar barreira</button><button id="naEncerrar">Encerrar</button></div>` : ''}
     ${table([['Data', (e) => mrQuando(e.em)], ['Registro', (e) => `${esc(e.tipo === 'contato' ? `Contato (${e.canal})` : e.tipo === 'barreira' ? `Barreira: ${mrNome(NA_BARR, e.barreira)}` : e.tipo === 'resolucao' ? 'Resolução de barreira' : `Marco: ${mrNome(NA_MARCOS, e.marco)} em ${diaBR(e.marco_em)}`)}<div class="sub">${esc(e.resumo)}${e.proximo_em ? ` · próximo contato ${diaBR(e.proximo_em)}` : ''}</div>`], ['Por', (e) => esc(e.por)]], [...c.eventos].reverse())}</div>`;
@@ -11295,7 +11303,7 @@ const feTabela = (lista) => table([
   ['Paciente', (f) => `${esc(f.paciente.nome)}<div class="sub">${esc(f.paciente.prontuario)} · ${esc(f.codigo)} · ${esc(f.sexo)}, ${f.idade} anos</div>`],
   ['Tratamento', (f) => `${esc(f.plano)}<div class="sub">risco ${esc(mrNome(FE_RISCO, f.risco))}${f.inicio_tratamento ? ` · início ${diaBR(f.inicio_tratamento)}` : ''}</div>`],
   ['Situação', (f) => `${esc(f.situacao_nome)}${f.preservacao ? `<div class="sub">${esc(f.preservacao.nome)} em ${diaBR(f.preservacao.data)}</div>` : ''}${f.encaminhamento && !f.preservacao ? `<div class="sub">${esc(f.encaminhamento.servico)}</div>` : ''}`
-    + f.alertas.map((a) => `<div class="sub" style="color:#b42318">⚠ ${esc(a)}</div>`).join('') + f.avisos.map((a) => `<div class="sub" style="color:#b45309">${esc(a)}</div>`).join('')],
+    + f.alertas.map((a) => `<div class="sub" style="color:var(--err)">⚠ ${esc(a)}</div>`).join('') + f.avisos.map((a) => `<div class="sub" style="color:var(--warn)">${esc(a)}</div>`).join('')],
   ['', feAcoes],
 ], lista);
 function feLigar(sel) {
@@ -11324,7 +11332,7 @@ const loadFertility = run(async () => {
   $('#feNovo').hidden = !fePode();
   $('#feResumo').innerHTML = `<div><b>${r.contagem.abertos}</b><span>em andamento · ${r.contagem.com_alerta} com alerta</span></div>`
     + `<div><b>${pc(k.aconselhado_antes_pct)}</b><span>aconselhados antes do tratamento (12 meses)</span></div><div><b>${pc(k.deseja_preservar_pct)}</b><span>desejam preservar · ${pc(k.preservado_pct)} preservaram</span></div>`;
-  $('#feList').innerHTML = r.casos.length ? feTabela(r.casos) : '<p class="muted">Nenhum aconselhamento em andamento.</p>';
+  $('#feList').innerHTML = r.casos.length ? feTabela(r.casos) : '<p class="muted estado-vazio">Nenhum aconselhamento em andamento.</p>';
   feLigar('#feList');
 });
 const fePaciente = run(async () => {
@@ -11364,7 +11372,7 @@ const loadSurvivorship = run(async () => {
     ['Diagnóstico', (s) => `${esc(s.diagnostico)}<div class="sub">fim do tratamento ${diaBR(s.fim_tratamento)}</div>`],
     ['Próximo', (s) => s.proximos[0] ? `${esc(s.proximos[0].item)}<div class="sub">${diaBR(s.proximos[0].data)}</div>` : '—'],
     ['', (s) => `<button class="sm" data-sv="${s.id}">Abrir</button>`],
-  ], r.planos) : '<p class="muted">Nenhum plano emitido.</p>';
+  ], r.planos) : '<p class="muted estado-vazio">Nenhum plano emitido.</p>';
   document.querySelectorAll('#svList [data-sv]').forEach((b) => b.onclick = () => svDetalhe(b.dataset.sv));
 });
 const svDetalhe = run(async (id) => {
@@ -11430,9 +11438,9 @@ const loadToxicity = run(async () => {
     ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}</div>`],
     ['Infusão', (a) => `${esc(a.protocolo)} C${a.ciclo}<div class="sub">${esc(a.atendimento)} · ${new Date(a.inicio).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' })}</div>`],
     ['', (a) => txPode() ? `<button class="sm" data-tx-av="${esc(a.atendimento)}">Avaliar</button>` : ''],
-  ], r.pendentes) : '<p class="muted">Nenhuma infusão sem avaliação.</p>';
+  ], r.pendentes) : '<p class="muted estado-vazio">Nenhuma infusão sem avaliação.</p>';
   document.querySelectorAll('#txPend [data-tx-av]').forEach((b) => b.onclick = () => txAvaliar(b.dataset.txAv));
-  $('#txList').innerHTML = r.avaliacoes.length ? txTabela(r.avaliacoes) : '<p class="muted">Nenhuma avaliação.</p>';
+  $('#txList').innerHTML = r.avaliacoes.length ? txTabela(r.avaliacoes) : '<p class="muted estado-vazio">Nenhuma avaliação.</p>';
 });
 const txAvaliar = run(async (atendimento = '') => {
   const graus = [['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']];
@@ -11462,7 +11470,7 @@ $('#txNovo').onclick = () => txAvaliar();
 $('#txVer').onclick = run(async () => {
   const pr = $('#txBusca').value.trim(); if (!pr) return;
   const r = await api('GET', `/toxicity/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#txList').innerHTML = `<p class="small"><b>${esc(r.paciente.nome)}</b> (${esc(r.paciente.prontuario)})</p>` + (r.avaliacoes.length ? txTabela(r.avaliacoes) : '<p class="muted">Sem avaliações.</p>');
+  $('#txList').innerHTML = `<p class="small"><b>${esc(r.paciente.nome)}</b> (${esc(r.paciente.prontuario)})</p>` + (r.avaliacoes.length ? txTabela(r.avaliacoes) : '<p class="muted estado-vazio">Sem avaliações.</p>');
 });
 
 // ------------------------------------------------------------------ consentimento para quimioterapia (ADR-122)
@@ -11514,9 +11522,9 @@ const loadConsents = run(async () => {
     ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}</div>`],
     ['Infusão', (a) => `${esc(a.protocolo)}<div class="sub">${esc(a.atendimento)} · ${new Date(a.inicio).toLocaleString('pt-BR', { timeZone: state.tz, dateStyle: 'short', timeStyle: 'short' })}</div>`],
     ['', (a) => cqPode() ? `<button class="sm" data-cq-em="${esc(a.paciente.prontuario)}|${esc(a.protocolo)}">Emitir</button>` : ''],
-  ], r.infusoes_sem_consentimento) : '<p class="muted">Nenhuma.</p>';
+  ], r.infusoes_sem_consentimento) : '<p class="muted estado-vazio">Nenhuma.</p>';
   document.querySelectorAll('#cqSem [data-cq-em]').forEach((b) => b.onclick = () => { const [pr, pc] = b.dataset.cqEm.split('|'); cqEmitir(pr, pc); });
-  $('#cqList').innerHTML = r.consentimentos.length ? cqTabela(r.consentimentos) : '<p class="muted">Nenhum consentimento.</p>';
+  $('#cqList').innerHTML = r.consentimentos.length ? cqTabela(r.consentimentos) : '<p class="muted estado-vazio">Nenhum consentimento.</p>';
   cqAcoes('#cqList');
 });
 const cqEmitir = run(async (prontuario = '', protocolo = '') => {
@@ -11541,7 +11549,7 @@ $('#cqNovo').onclick = () => cqEmitir();
 $('#cqVer').onclick = run(async () => {
   const pr = $('#cqBusca').value.trim(); if (!pr) return;
   const r = await api('GET', `/chemo-consents/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#cqList').innerHTML = `<p class="small"><b>${esc(r.paciente.nome)}</b> (${esc(r.paciente.prontuario)})</p>` + (r.consentimentos.length ? cqTabela(r.consentimentos) : '<p class="muted">Sem consentimentos.</p>');
+  $('#cqList').innerHTML = `<p class="small"><b>${esc(r.paciente.nome)}</b> (${esc(r.paciente.prontuario)})</p>` + (r.consentimentos.length ? cqTabela(r.consentimentos) : '<p class="muted estado-vazio">Sem consentimentos.</p>');
   cqAcoes('#cqList');
 });
 
@@ -11570,7 +11578,7 @@ const loadScreening = run(async () => {
     ['Último exame', (x) => x.ultimo_exame ? `${diaBR(x.ultimo_exame.data)}<div class="sub">${esc(x.ultimo_exame.classificacao_nome)}${x.ultimo_exame.encaminhado_para ? ` · ${esc(x.ultimo_exame.encaminhado_para)}` : ''}</div>` : '—'],
     ['Situação', (x) => `${badge(RA_SIT[x.situacao])}${x.proxima ? `<div class="sub">próximo ${diaBR(x.proxima)}${x.dias_atraso ? ` · ${x.dias_atraso} dia(s) de atraso` : ''}</div>` : ''}${x.convidado_em ? `<div class="sub">convidado em ${new Date(x.convidado_em).toLocaleDateString('pt-BR', { timeZone: state.tz })}</div>` : ''}`],
     ['', (x) => `<button class="sm" data-ra="${x.id}">Abrir</button>`],
-  ], r.participantes) : '<p class="muted">Nenhum inscrito.</p>';
+  ], r.participantes) : '<p class="muted estado-vazio">Nenhum inscrito.</p>';
   document.querySelectorAll('#raList [data-ra]').forEach((b) => b.onclick = () => raDetalhe(b.dataset.ra));
 });
 const raDetalhe = run(async (id) => {
@@ -11584,7 +11592,7 @@ const raDetalhe = run(async (id) => {
       ['Desfecho', (e) => `${badge(e.desfecho)}${e.proxima ? `<div class="sub">repetir em ${diaBR(e.proxima)}</div>` : ''}`],
       ['Investigação', (e) => e.desfecho !== 'alterado' ? '—' : `${e.encaminhamento ? `encaminhado a ${esc(e.encaminhamento.para)}` : '<b>sem encaminhamento</b>'}${e.investigacao ? `<div class="sub">${esc(e.investigacao.desfecho_nome)}</div>` : ''}`
         + `${raPode() && !e.investigacao ? `<div class="actions">${e.encaminhamento ? '' : `<button class="sm" data-ra-enc="${e.id}">Encaminhar</button>`}<button class="sm" data-ra-res="${e.id}">Resultado</button></div>` : ''}`],
-    ], x.exames) : '<p class="muted">Nenhum exame registrado.</p>'}</div>`;
+    ], x.exames) : '<p class="muted estado-vazio">Nenhum exame registrado.</p>'}</div>`;
   if (pode) {
     $('#raExame').onclick = run(async () => {
       const f = await ask(`Registrar ${x.exame.toLowerCase()}`, '<p class="small">A classificação define o desfecho e a data do próximo exame.</p>', [
@@ -11638,7 +11646,7 @@ $('#raCandidatos').onclick = run(async () => {
   const r = await api('GET', `/screening/candidates?programa=${pg}`);
   $('#raDetalhe').innerHTML = `<div class="card"><h3>Candidatos · ${esc(r.nome)} (${r.faixa[0]} a ${r.faixa[1]} anos${r.so_mulheres ? ', mulheres' : ''})</h3>`
     + (r.candidatos.length ? table([['Paciente', (p) => `${esc(p.nome)}<div class="sub">${esc(p.prontuario)}</div>`], ['Idade', (p) => p.idade],
-      ['', (p) => raPode() ? `<button class="sm" data-ra-in="${esc(p.prontuario)}">Inscrever</button>` : '']], r.candidatos) : '<p class="muted">Nenhum candidato.</p>') + '</div>';
+      ['', (p) => raPode() ? `<button class="sm" data-ra-in="${esc(p.prontuario)}">Inscrever</button>` : '']], r.candidatos) : '<p class="muted estado-vazio">Nenhum candidato.</p>') + '</div>';
   document.querySelectorAll('#raDetalhe [data-ra-in]').forEach((b) => b.onclick = () => raInscrever(b.dataset.raIn, pg));
 });
 $('#raConvidar').onclick = run(async () => {
@@ -11670,8 +11678,8 @@ const loadBiomarkers = run(async () => {
   const r = await api('GET', '/biomarkers');
   $('#bmNovo').hidden = !bmPode();
   $('#bmInd').innerHTML = r.por_biomarcador_12m.length ? table([['Biomarcador', (i) => esc(i.nome)], ['Testes', (i) => i.testes],
-    ['Positivos', (i) => `${i.positivos} (${i.positividade_pct ?? '-'}%)`], ['Inconclusivos', (i) => i.inconclusivos]], r.por_biomarcador_12m) : '<p class="muted">Sem registros.</p>';
-  $('#bmList').innerHTML = r.recentes.length ? bmTabela(r.recentes, true) : '<p class="muted">Nenhum registro.</p>';
+    ['Positivos', (i) => `${i.positivos} (${i.positividade_pct ?? '-'}%)`], ['Inconclusivos', (i) => i.inconclusivos]], r.por_biomarcador_12m) : '<p class="muted estado-vazio">Sem registros.</p>';
+  $('#bmList').innerHTML = r.recentes.length ? bmTabela(r.recentes, true) : '<p class="muted estado-vazio">Nenhum registro.</p>';
   bmAcoes('#bmList', loadBiomarkers);
 });
 const bmPaciente = run(async (pr) => {
@@ -11742,7 +11750,7 @@ const loadRecist = run(async () => {
     ['Melhor', (s) => (s.melhor_resposta ? esc(s.melhor_resposta.nome) : '-')],
     ['Alertas', (s) => s.alertas.map((x) => `<div class="sub">${esc(x)}</div>`).join('')],
     ['', (s) => `<button class="sm" data-rs-ver="${s.id}">Abrir</button>`],
-  ], r.series) : '<p class="muted">Nenhuma série ativa.</p>';
+  ], r.series) : '<p class="muted estado-vazio">Nenhuma série ativa.</p>';
   document.querySelectorAll('#rsList [data-rs-ver]').forEach((x) => x.onclick = () => rsSerie(x.dataset.rsVer));
 });
 const rsSerie = run(async (id) => {
@@ -11760,7 +11768,7 @@ const rsSerie = run(async (id) => {
       ['Soma', (a) => `${a.soma_mm ?? '—'} mm<div class="sub">base ${rsPct(a.variacao_base_pct)} · nadir ${rsPct(a.variacao_nadir_pct)}</div>`],
       ['Resposta', (a) => `${badge(a.invalidacao ? 'invalidada' : RS_NOME[a.resposta])}${a.lesao_nova ? `<div class="sub">Lesão nova: ${esc(a.lesao_nova)}</div>` : ''}${a.invalidacao ? `<div class="sub">${esc(a.invalidacao.motivo)}</div>` : ''}`],
       ['', (a) => (ativa && !a.invalidacao ? `<button class="sm" data-rs-inv="${a.id}">Invalidar</button>` : '')],
-    ], s.reavaliacoes) : '<p class="muted">Sem reavaliações.</p>'}
+    ], s.reavaliacoes) : '<p class="muted estado-vazio">Sem reavaliações.</p>'}
     ${ativa ? `<div class="actions"><button class="primary" id="rsReav">Registrar reavaliação</button><button id="rsFim">Encerrar série</button></div>` : ''}</div>`;
   if (!ativa) return;
   $('#rsReav').onclick = run(async () => {
@@ -11792,7 +11800,7 @@ $('#rsVer').onclick = run(async () => {
   const r = await api('GET', `/recist/patient?prontuario=${encodeURIComponent(pr)}`);
   $('#rsDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.series.length ? table([
     ['Série', (s) => `${esc(s.codigo)}<div class="sub">${esc(s.tratamento)}</div>`], ['Base', (s) => `${diaBR(s.data_base)} · ${s.soma_base_mm} mm`],
-    ['Última', (s) => rsResp(s.ultima_resposta)], ['Situação', (s) => badge(s.status)], ['', (s) => `<button class="sm" data-rs-ver="${s.id}">Abrir</button>`]], r.series) : '<p class="muted">Sem séries RECIST.</p>'}</div>`;
+    ['Última', (s) => rsResp(s.ultima_resposta)], ['Situação', (s) => badge(s.status)], ['', (s) => `<button class="sm" data-rs-ver="${s.id}">Abrir</button>`]], r.series) : '<p class="muted estado-vazio">Sem séries RECIST.</p>'}</div>`;
   document.querySelectorAll('#rsDetalhe [data-rs-ver]').forEach((x) => x.onclick = () => rsSerie(x.dataset.rsVer));
 });
 $('#rsNova').onclick = run(async () => {
@@ -11832,7 +11840,7 @@ const loadCompounding = run(async () => {
       + `${pode && x.situacao === 'liberada' ? `<button class="sm" data-mq-dev="${x.manipulacao.id}">Devolver</button>` : ''}`
       + `${pode && x.situacao === 'devolvida' ? `<button class="sm primary" data-mq-reap="${x.manipulacao.id}">Reaproveitar</button>` : ''}`
       + `${pode && ['preparada', 'liberada', 'devolvida', 'vencida'].includes(x.situacao) ? `<button class="sm" data-mq-desc="${x.manipulacao.id}">Descartar</button>` : ''}</div>`],
-  ], r.itens) : '<p class="muted">Nenhuma droga de prescrição validada para este dia.</p>';
+  ], r.itens) : '<p class="muted estado-vazio">Nenhuma droga de prescrição validada para este dia.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#mqList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-mq-prep', async (itemId) => {
     const x = r.itens.find((y) => y.item_id === itemId);
@@ -11910,11 +11918,11 @@ const loadSerumMarkers = run(async () => {
     ['Marcador', (x) => `${esc(x.nome)}: <b>${mkNum(x.ultimo.valor)}</b> ${esc(x.unidade)}<div class="sub">${diaBR(x.ultimo.data)}</div>`],
     ['Alertas', (x) => x.alertas.map((a) => `<div class="sub">${esc(a)}</div>`).join('')],
     ['', (x) => `<button class="sm" data-mk-ver="${esc(x.paciente.prontuario)}">Abrir</button>`],
-  ], r.pendentes) : '<p class="muted">Nenhum alerta pendente.</p>';
+  ], r.pendentes) : '<p class="muted estado-vazio">Nenhum alerta pendente.</p>';
   $('#mkExt').innerHTML = r.externos_30_dias.length ? table([
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`], ['Resultado', (x) => `${esc(x.marcador)} ${mkNum(x.valor)} · ${diaBR(x.data)}`],
     ['Laboratório', (x) => `${esc(x.laboratorio)}${x.invalidacao ? `<div class="sub">invalidado: ${esc(x.invalidacao.motivo)}</div>` : ''}`],
-  ], r.externos_30_dias) : '<p class="muted">Nenhum resultado externo nos últimos 30 dias.</p>';
+  ], r.externos_30_dias) : '<p class="muted estado-vazio">Nenhum resultado externo nos últimos 30 dias.</p>';
   document.querySelectorAll('#mkList [data-mk-ver]').forEach((x) => x.onclick = () => { $('#mkBusca').value = x.dataset.mkVer; mkPaciente(x.dataset.mkVer); });
 });
 const mkPaciente = run(async (pr) => {
@@ -11926,7 +11934,7 @@ const mkPaciente = run(async (pr) => {
     ${s.ciencia ? `<p class="small muted">Ciência de ${esc(s.ciencia.medico)} (${diaBR(s.ciencia.data_valor)}): ${esc(s.ciencia.conduta_nome)}${s.ciencia.observacao ? ` · ${esc(s.ciencia.observacao)}` : ''}</p>` : ''}
     ${mkCurva(s.valores, s.referencia)}
     <p class="small">${s.valores.map((v) => `${diaBR(v.data)}: ${v.acima ? '<b>' : ''}${mkNum(v.valor)}${v.acima ? '</b>' : ''} <span class="muted">(${esc(v.origem)})</span>${pode && v.id ? ` <button class="sm" data-mk-inv="${v.id}">Invalidar</button>` : ''}`).join(' · ')}</p>
-    ${pode && s.pendente ? `<button class="sm primary" data-mk-cie="${s.marcador}">Registrar ciência</button>` : ''}</div>`).join('') : '<p class="muted">Sem resultados de marcadores.</p>'}</div>`;
+    ${pode && s.pendente ? `<button class="sm primary" data-mk-cie="${s.marcador}">Registrar ciência</button>` : ''}</div>`).join('') : '<p class="muted estado-vazio">Sem resultados de marcadores.</p>'}</div>`;
   document.querySelectorAll('#mkPaciente [data-mk-cie]').forEach((x) => x.onclick = run(async () => {
     const meds = (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico').map((p) => [p.id, p.nome]);
     const f = await ask('Ciência do alerta', '<p class="small">Tira o alerta até o próximo resultado.</p>', [{ name: 'medico_id', label: 'Médico', options: meds },
@@ -11970,7 +11978,7 @@ const loadLymphedema = run(async () => {
   $('#lfNovo').hidden = !lfPode();
   const c = r.contagem;
   $('#lfResumo').innerHTML = `<div><b>${c.ativos}</b><span>casos ativos</span></div><div><b>${c.linfedema}</b><span>com linfedema</span></div><div><b>${c.subclinico}</b><span>subclínicos</span></div><div><b>${c.sem_medida}</b><span>sem medida</span></div><div><b>${c.com_alerta}</b><span>com alerta</span></div>`;
-  $('#lfList').innerHTML = r.casos.length ? lfTabela(r.casos) : '<p class="muted">Nenhum caso ativo.</p>';
+  $('#lfList').innerHTML = r.casos.length ? lfTabela(r.casos) : '<p class="muted estado-vazio">Nenhum caso ativo.</p>';
   document.querySelectorAll('#lfList [data-lf-ver]').forEach((x) => x.onclick = () => lfCaso(x.dataset.lfVer));
 });
 const lfCaso = run(async (id) => {
@@ -11986,7 +11994,7 @@ const lfCaso = run(async (id) => {
       ['Volumes', (m) => `${m.volume_tratado_ml} / ${m.volume_outro_ml} mL<div class="sub">diferença ${lfPct(m.diferenca_pct)} · RVC ${lfPct(m.rvc_pct)}</div>`],
       ['Classificação', (m) => `${badge(m.invalidacao ? 'invalidada' : m.classificacao_nome.toLowerCase())}${m.isl ? ` ISL ${esc(m.isl)}` : ''}${m.invalidacao ? `<div class="sub">${esc(m.invalidacao.motivo)}</div>` : ''}`],
       ['', (m) => (ativo && !m.invalidacao ? `<button class="sm" data-lf-inv="${m.id}">Invalidar</button>` : '')],
-    ], c.medidas) : '<p class="muted">Sem perimetria.</p>'}
+    ], c.medidas) : '<p class="muted estado-vazio">Sem perimetria.</p>'}
     ${ativo ? `<div class="actions"><button class="primary" id="lfMedir">Registrar perimetria</button>${c.encaminhamento ? '' : '<button id="lfEnc">Encaminhar à fisioterapia</button>'}<button id="lfFim">Encerrar</button></div>` : ''}</div>`;
   if (!ativo) return;
   $('#lfMedir').onclick = run(async () => {
@@ -12022,7 +12030,7 @@ $('#lfRefresh').onclick = () => loadLymphedema();
 $('#lfVer').onclick = run(async () => {
   const pr = $('#lfBusca').value.trim(); if (!pr) return;
   const r = await api('GET', `/lymphedema/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#lfDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.casos.length ? lfTabela(r.casos) : '<p class="muted">Sem casos de linfedema.</p>'}</div>`;
+  $('#lfDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.casos.length ? lfTabela(r.casos) : '<p class="muted estado-vazio">Sem casos de linfedema.</p>'}</div>`;
   document.querySelectorAll('#lfDetalhe [data-lf-ver]').forEach((x) => x.onclick = () => lfCaso(x.dataset.lfVer));
 });
 $('#lfNovo').onclick = run(async () => {
@@ -12056,7 +12064,7 @@ const loadCardioOnc = run(async () => {
   $('#cdNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#cdResumo').innerHTML = `<div><b>${c.ativos}</b><span>casos ativos</span></div><div><b>${c.anti_her2_suspenso}</b><span>anti-HER2 suspenso</span></div><div><b>${c.disfuncao}</b><span>com disfunção</span></div><div><b>${c.atrasados}</b><span>eco atrasado</span></div><div><b>${c.sem_base}</b><span>sem base</span></div>`;
-  $('#cdList').innerHTML = r.casos.length ? cdTabela(r.casos) : '<p class="muted">Nenhum caso ativo.</p>';
+  $('#cdList').innerHTML = r.casos.length ? cdTabela(r.casos) : '<p class="muted estado-vazio">Nenhum caso ativo.</p>';
   document.querySelectorAll('#cdList [data-cd-ver]').forEach((x) => x.onclick = () => cdCaso(x.dataset.cdVer));
 });
 const cdCaso = run(async (id) => {
@@ -12073,7 +12081,7 @@ const cdCaso = run(async (id) => {
       ['Queda', (e) => (e.queda_pontos === null ? 'base' : `${cdNum(e.queda_pontos)} pontos`)],
       ['Classe', (e) => `${badge(e.invalidacao ? 'invalidado' : e.classificacao_nome.toLowerCase())}${e.sintomas ? ' sintomático' : ''}${e.invalidacao ? `<div class="sub">${esc(e.invalidacao.motivo)}</div>` : ''}`],
       ['', (e) => (ativo && !e.invalidacao ? `<button class="sm" data-cd-inv="${e.id}">Invalidar</button>` : '')],
-    ], c.exames) : '<p class="muted">Sem exame.</p>'}
+    ], c.exames) : '<p class="muted estado-vazio">Sem exame.</p>'}
     ${ativo ? `<div class="actions"><button class="primary" id="cdExame">Registrar ecocardiograma</button>${c.suspensao_anti_her2 ? '<button id="cdLiberar">Liberar anti-HER2</button>' : ''}<button id="cdFim">Encerrar</button></div>` : ''}</div>`;
   if (!ativo) return;
   $('#cdExame').onclick = run(async () => {
@@ -12107,7 +12115,7 @@ $('#cdRefresh').onclick = () => loadCardioOnc();
 $('#cdVer').onclick = run(async () => {
   const pr = $('#cdBusca').value.trim(); if (!pr) return;
   const r = await api('GET', `/cardio-oncology/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#cdDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.casos.length ? cdTabela(r.casos) : '<p class="muted">Sem casos de cardio-oncologia.</p>'}</div>`;
+  $('#cdDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.casos.length ? cdTabela(r.casos) : '<p class="muted estado-vazio">Sem casos de cardio-oncologia.</p>'}</div>`;
   document.querySelectorAll('#cdDetalhe [data-cd-ver]').forEach((x) => x.onclick = () => cdCaso(x.dataset.cdVer));
 });
 $('#cdNovo').onclick = run(async () => {
@@ -12151,12 +12159,12 @@ const loadKhorana = run(async () => {
   $('#khNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#khResumo').innerHTML = `<div><b>${c.avaliados}</b><span>avaliados (90 dias)</span></div><div><b>${c.alto}</b><span>risco alto</span></div><div><b>${c.intermediario}</b><span>intermediário</span></div><div><b>${c.sem_decisao}</b><span>sem decisão</span></div><div><b>${c.em_profilaxia}</b><span>em profilaxia</span></div>`;
-  $('#khList').innerHTML = r.avaliacoes.length ? khTabela(r.avaliacoes, true) : '<p class="muted">Nenhuma avaliação nos últimos 90 dias.</p>';
+  $('#khList').innerHTML = r.avaliacoes.length ? khTabela(r.avaliacoes, true) : '<p class="muted estado-vazio">Nenhuma avaliação nos últimos 90 dias.</p>';
   khAcoes('#khList', loadKhorana);
 });
 const khPaciente = run(async (pr) => {
   const r = await api('GET', `/khorana/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#khDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? khTabela(r.avaliacoes, true) : '<p class="muted">Sem avaliação.</p>'}</div>`;
+  $('#khDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? khTabela(r.avaliacoes, true) : '<p class="muted estado-vazio">Sem avaliação.</p>'}</div>`;
   khAcoes('#khDetalhe', () => { khPaciente(pr); loadKhorana(); });
 });
 $('#khRefresh').onclick = () => loadKhorana();
@@ -12216,12 +12224,12 @@ const loadGcsf = run(async () => {
     if (!f) return;
     await api('PUT', `/gcsf/protocols/${x.dataset.gfRisco}/risk`, { risco: f.risco || null }); toast('Risco definido'); loadGcsf();
   }));
-  $('#gfList').innerHTML = r.avaliacoes.length ? gfTabela(r.avaliacoes) : '<p class="muted">Nenhuma avaliação nos últimos 180 dias.</p>';
+  $('#gfList').innerHTML = r.avaliacoes.length ? gfTabela(r.avaliacoes) : '<p class="muted estado-vazio">Nenhuma avaliação nos últimos 180 dias.</p>';
   gfAcoes('#gfList', loadGcsf);
 });
 const gfPaciente = run(async (pr) => {
   const r = await api('GET', `/gcsf/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#gfDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? gfTabela(r.avaliacoes) : '<p class="muted">Sem avaliação.</p>'}</div>`;
+  $('#gfDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? gfTabela(r.avaliacoes) : '<p class="muted estado-vazio">Sem avaliação.</p>'}</div>`;
   gfAcoes('#gfDetalhe', () => { gfPaciente(pr); loadGcsf(); });
 });
 $('#gfRefresh').onclick = () => loadGcsf();
@@ -12278,12 +12286,12 @@ const loadG8 = run(async () => {
   $('#geNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#geResumo').innerHTML = `<div><b>${c.triados}</b><span>triados (180 dias)</span></div><div><b>${c.alterados}</b><span>G8 ≤ 14</span></div><div><b>${c.aga_pendente}</b><span>AGA pendente</span></div><div><b>${c.aga_feita}</b><span>AGA feita</span></div>`;
-  $('#geList').innerHTML = r.triagens.length ? geTabela(r.triagens) : '<p class="muted">Nenhuma triagem nos últimos 180 dias.</p>';
+  $('#geList').innerHTML = r.triagens.length ? geTabela(r.triagens) : '<p class="muted estado-vazio">Nenhuma triagem nos últimos 180 dias.</p>';
   geAcoes('#geList', loadG8);
 });
 const gePaciente = run(async (pr) => {
   const r = await api('GET', `/g8/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#geDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.triagens.length ? geTabela(r.triagens) : '<p class="muted">Sem triagem.</p>'}</div>`;
+  $('#geDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.triagens.length ? geTabela(r.triagens) : '<p class="muted estado-vazio">Sem triagem.</p>'}</div>`;
   geAcoes('#geDetalhe', () => { gePaciente(pr); loadG8(); });
 });
 $('#geRefresh').onclick = () => loadG8();
@@ -12333,12 +12341,12 @@ const loadHbv = run(async () => {
   $('#hbNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#hbResumo').innerHTML = `<div><b>${c.triados}</b><span>triados (12 meses)</span></div><div><b>${c.cronica}</b><span>HBsAg +</span></div><div><b>${c.resolvida}</b><span>anti-HBc +</span></div><div><b>${c.sem_decisao}</b><span>sem decisão</span></div><div><b>${c.em_profilaxia}</b><span>em profilaxia</span></div>`;
-  $('#hbList').innerHTML = r.triagens.length ? hbTabela(r.triagens) : '<p class="muted">Nenhuma triagem nos últimos 12 meses.</p>';
+  $('#hbList').innerHTML = r.triagens.length ? hbTabela(r.triagens) : '<p class="muted estado-vazio">Nenhuma triagem nos últimos 12 meses.</p>';
   hbAcoes('#hbList', loadHbv);
 });
 const hbPaciente = run(async (pr) => {
   const r = await api('GET', `/hbv-screenings/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#hbDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.triagens.length ? hbTabela(r.triagens) : '<p class="muted">Sem triagem.</p>'}</div>`;
+  $('#hbDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.triagens.length ? hbTabela(r.triagens) : '<p class="muted estado-vazio">Sem triagem.</p>'}</div>`;
   hbAcoes('#hbDetalhe', () => { hbPaciente(pr); loadHbv(); });
 });
 $('#hbRefresh').onclick = () => loadHbv();
@@ -12384,12 +12392,12 @@ const loadTls = run(async () => {
   $('#slNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#slResumo').innerHTML = `<div><b>${c.avaliados}</b><span>avaliados (30 dias)</span></div><div><b>${c.alto}</b><span>risco alto</span></div><div><b>${c.intermediario}</b><span>intermediário</span></div><div><b>${c.slt_laboratorial}</b><span>SLT laboratorial</span></div><div><b>${c.sem_plano}</b><span>sem plano</span></div>`;
-  $('#slList').innerHTML = r.avaliacoes.length ? slTabela(r.avaliacoes) : '<p class="muted">Nenhuma avaliação nos últimos 30 dias.</p>';
+  $('#slList').innerHTML = r.avaliacoes.length ? slTabela(r.avaliacoes) : '<p class="muted estado-vazio">Nenhuma avaliação nos últimos 30 dias.</p>';
   slAcoes('#slList', loadTls);
 });
 const slPaciente = run(async (pr) => {
   const r = await api('GET', `/tumor-lysis/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#slDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? slTabela(r.avaliacoes) : '<p class="muted">Sem avaliação.</p>'}</div>`;
+  $('#slDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? slTabela(r.avaliacoes) : '<p class="muted estado-vazio">Sem avaliação.</p>'}</div>`;
   slAcoes('#slDetalhe', () => { slPaciente(pr); loadTls(); });
 });
 $('#slRefresh').onclick = () => loadTls();
@@ -12440,12 +12448,12 @@ const loadAntiemetics = run(async () => {
     if (!f) return;
     await api('PUT', `/antiemetics/protocols/${x.dataset.aeRisco}/risk`, { risco: f.risco || null }); toast('Risco definido'); loadAntiemetics();
   }));
-  $('#aeList').innerHTML = r.esquemas.length ? aeTabela(r.esquemas) : '<p class="muted">Nenhum esquema nos últimos 180 dias.</p>';
+  $('#aeList').innerHTML = r.esquemas.length ? aeTabela(r.esquemas) : '<p class="muted estado-vazio">Nenhum esquema nos últimos 180 dias.</p>';
   aeAcoes('#aeList', loadAntiemetics);
 });
 const aePaciente = run(async (pr) => {
   const r = await api('GET', `/antiemetics/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#aeDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.esquemas.length ? aeTabela(r.esquemas) : '<p class="muted">Sem esquema.</p>'}</div>`;
+  $('#aeDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.esquemas.length ? aeTabela(r.esquemas) : '<p class="muted estado-vazio">Sem esquema.</p>'}</div>`;
   aeAcoes('#aeDetalhe', () => { aePaciente(pr); loadAntiemetics(); });
 });
 $('#aeRefresh').onclick = () => loadAntiemetics();
@@ -12483,7 +12491,7 @@ const loadBone = run(async () => {
   $('#osNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#osResumo').innerHTML = `<div><b>${c.abertos}</b><span>cursos abertos</span></div><div><b>${c.suspensos}</b><span>suspensos</span></div><div><b>${c.suspeita_osteonecrose}</b><span>suspeita de ONM</span></div><div><b>${c.atrasados}</b><span>dose atrasada</span></div><div><b>${c.sem_dose}</b><span>sem dose</span></div>`;
-  $('#osList').innerHTML = r.cursos.length ? osTabela(r.cursos) : '<p class="muted">Nenhum curso aberto.</p>';
+  $('#osList').innerHTML = r.cursos.length ? osTabela(r.cursos) : '<p class="muted estado-vazio">Nenhum curso aberto.</p>';
   document.querySelectorAll('#osList [data-os-ver]').forEach((x) => x.onclick = () => osCurso(x.dataset.osVer));
 });
 const osCurso = run(async (id) => {
@@ -12496,7 +12504,7 @@ const osCurso = run(async (id) => {
       ['Data', (d) => `${diaBR(d.data)}<div class="sub">${esc(d.profissional)}</div>`], ['Dose', (d) => esc(d.dose)],
       ['Exames', (d) => `Ca ${cdNum(d.calcio_corrigido)} · Cr ${cdNum(d.creatinina)}<div class="sub">ClCr ${cdNum(d.clearance)} mL/min${d.calcio_vitamina_d ? ' · cálcio + vit. D' : ''}</div>`],
       ['', (d) => (d.invalidacao ? `${badge('invalidada')}<div class="sub">${esc(d.invalidacao.motivo)}</div>` : pode ? `<button class="sm" data-os-inv="${d.id}">Invalidar</button>` : '')],
-    ], c.doses) : '<p class="muted">Sem dose.</p>'}
+    ], c.doses) : '<p class="muted estado-vazio">Sem dose.</p>'}
     ${pode ? `<div class="actions">${c.status === 'ativo' ? '<button class="primary" id="osDose">Registrar dose</button><button id="osSusp">Suspender</button>' : '<button id="osRet">Retomar</button>'}<button id="osFim">Encerrar</button></div>` : ''}</div>`;
   if (!pode) return;
   const depois = () => { osCurso(id); loadBone(); };
@@ -12538,7 +12546,7 @@ $('#osRefresh').onclick = () => loadBone();
 $('#osVer').onclick = run(async () => {
   const pr = $('#osBusca').value.trim(); if (!pr) return;
   const r = await api('GET', `/bone-agents/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#osDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.cursos.length ? osTabela(r.cursos) : '<p class="muted">Sem curso.</p>'}</div>`;
+  $('#osDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.cursos.length ? osTabela(r.cursos) : '<p class="muted estado-vazio">Sem curso.</p>'}</div>`;
   document.querySelectorAll('#osDetalhe [data-os-ver]').forEach((x) => x.onclick = () => osCurso(x.dataset.osVer));
 });
 $('#osNovo').onclick = run(async () => {
@@ -12583,12 +12591,12 @@ const loadIrae = run(async () => {
   $('#iaNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#iaResumo').innerHTML = `<div><b>${c.abertos}</b><span>sem resolução</span></div><div><b>${c.graves}</b><span>grau ≥ 3 abertos</span></div><div><b>${c.suspensas}</b><span>imunoterapia suspensa</span></div><div><b>${c.descontinuadas}</b><span>pacientes descontinuados</span></div>`;
-  $('#iaList').innerHTML = r.eventos.length ? iaTabela(r.eventos) : '<p class="muted">Nenhum evento imunomediado aberto ou recente.</p>';
+  $('#iaList').innerHTML = r.eventos.length ? iaTabela(r.eventos) : '<p class="muted estado-vazio">Nenhum evento imunomediado aberto ou recente.</p>';
   iaAcoes('#iaList', loadIrae);
 });
 const iaPaciente = run(async (pr) => {
   const r = await api('GET', `/irae/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#iaDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.eventos.length ? iaTabela(r.eventos) : '<p class="muted">Sem eventos.</p>'}</div>`;
+  $('#iaDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.eventos.length ? iaTabela(r.eventos) : '<p class="muted estado-vazio">Sem eventos.</p>'}</div>`;
   iaAcoes('#iaDetalhe', () => { iaPaciente(pr); loadIrae(); });
 });
 $('#iaRefresh').onclick = () => loadIrae();
@@ -12632,12 +12640,12 @@ const loadQtc = run(async () => {
   $('#ekNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#ekResumo').innerHTML = `<div><b>${c.pacientes}</b><span>pacientes (90 dias)</span></div><div><b>${c.criticos}</b><span>críticos sem liberação</span></div><div><b>${c.prolongados}</b><span>prolongados</span></div><div><b>${c.eletrolitos}</b><span>K ou Mg baixo</span></div>`;
-  $('#ekList').innerHTML = r.ecgs.length ? ekTabela(r.ecgs) : '<p class="muted">Nenhum ECG nos últimos 90 dias.</p>';
+  $('#ekList').innerHTML = r.ecgs.length ? ekTabela(r.ecgs) : '<p class="muted estado-vazio">Nenhum ECG nos últimos 90 dias.</p>';
   ekAcoes('#ekList', loadQtc);
 });
 const ekPaciente = run(async (pr) => {
   const r = await api('GET', `/qtc/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#ekDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.ecgs.length ? ekTabela(r.ecgs) : '<p class="muted">Sem ECG.</p>'}</div>`;
+  $('#ekDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.ecgs.length ? ekTabela(r.ecgs) : '<p class="muted estado-vazio">Sem ECG.</p>'}</div>`;
   ekAcoes('#ekDetalhe', () => { ekPaciente(pr); loadQtc(); });
 });
 $('#ekRefresh').onclick = () => loadQtc();
@@ -12679,12 +12687,12 @@ const loadProphylaxis = run(async () => {
   $('#piNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#piResumo').innerHTML = `<div><b>${c.pacientes}</b><span>avaliados (180 dias)</span></div><div><b>${c.pjp}</b><span>com profilaxia de PJP</span></div><div><b>${c.hsv}</b><span>com antiviral</span></div><div><b>${c.sem_indicada}</b><span>indicada e não prescrita</span></div>`;
-  $('#piList').innerHTML = r.avaliacoes.length ? piTabela(r.avaliacoes) : '<p class="muted">Nenhuma avaliação nos últimos 180 dias.</p>';
+  $('#piList').innerHTML = r.avaliacoes.length ? piTabela(r.avaliacoes) : '<p class="muted estado-vazio">Nenhuma avaliação nos últimos 180 dias.</p>';
   piAcoes('#piList', loadProphylaxis);
 });
 const piPaciente = run(async (pr) => {
   const r = await api('GET', `/infection-prophylaxis/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#piDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? piTabela(r.avaliacoes) : '<p class="muted">Sem avaliação.</p>'}</div>`;
+  $('#piDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.avaliacoes.length ? piTabela(r.avaliacoes) : '<p class="muted estado-vazio">Sem avaliação.</p>'}</div>`;
   piAcoes('#piDetalhe', () => { piPaciente(pr); loadProphylaxis(); });
 });
 $('#piRefresh').onclick = () => loadProphylaxis();
@@ -12742,12 +12750,12 @@ const loadDesens = run(async () => {
   $('#dzNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#dzResumo').innerHTML = `<div><b>${c.planos}</b><span>planos ativos</span></div><div><b>${c.contraindicadas}</b><span>reexposição contraindicada</span></div><div><b>${c.sessoes}</b><span>sessões</span></div><div><b>${c.com_reacao}</b><span>com reação</span></div><div><b>${c.interrompidas}</b><span>interrompidas</span></div>`;
-  $('#dzList').innerHTML = r.planos.length ? r.planos.map(dzCard).join('') : '<p class="muted">Nenhum plano ativo.</p>';
+  $('#dzList').innerHTML = r.planos.length ? r.planos.map(dzCard).join('') : '<p class="muted estado-vazio">Nenhum plano ativo.</p>';
   dzAcoes('#dzList', loadDesens);
 });
 const dzPaciente = run(async (pr) => {
   const r = await api('GET', `/desensitization/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#dzDetalhe').innerHTML = r.planos.length ? r.planos.map(dzCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted">Sem plano.</p></div>`;
+  $('#dzDetalhe').innerHTML = r.planos.length ? r.planos.map(dzCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted estado-vazio">Sem plano.</p></div>`;
   dzAcoes('#dzDetalhe', () => { dzPaciente(pr); loadDesens(); });
 });
 $('#dzRefresh').onclick = () => loadDesens();
@@ -12796,7 +12804,7 @@ const loadCycles = run(async () => {
   $('#cyNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#cyResumo').innerHTML = `<div><b>${c.planos}</b><span>planos ativos</span></div><div><b>${c.aplicacoes_pendentes}</b><span>aplicações pendentes</span></div><div><b>${c.proximos_7_dias}</b><span>com aplicação em 7 dias</span></div><div><b>${c.com_falta}</b><span>com falta</span></div>`;
-  $('#cyList').innerHTML = r.planos.length ? r.planos.map(cyCard).join('') : '<p class="muted">Nenhum plano ativo.</p>';
+  $('#cyList').innerHTML = r.planos.length ? r.planos.map(cyCard).join('') : '<p class="muted estado-vazio">Nenhum plano ativo.</p>';
   cyAcoes('#cyList', () => loadCycles());
   const farm = ['farmacia', 'admin'].includes(state.me?.papel);
   $('#cyProt').innerHTML = table([['Protocolo', (p) => `${esc(p.codigo)} · ${esc(p.nome)}`], ['Ciclo', (p) => (p.intervalo_dias ? `a cada ${p.intervalo_dias} dias` : '<span class="muted">não definido</span>')],
@@ -12813,7 +12821,7 @@ const loadCycles = run(async () => {
 });
 const cyPaciente = run(async (pr) => {
   const r = await api('GET', `/chemo-cycles/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#cyDetalhe').innerHTML = r.planos.length ? r.planos.map(cyCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted">Sem plano.</p></div>`;
+  $('#cyDetalhe').innerHTML = r.planos.length ? r.planos.map(cyCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted estado-vazio">Sem plano.</p></div>`;
   cyAcoes('#cyDetalhe', () => { cyPaciente(pr); loadCycles(); });
 });
 $('#cyRefresh').onclick = () => loadCycles();
@@ -12861,7 +12869,7 @@ const loadBatches = run(async () => {
   const c = r.contagem;
   $('#rlResumo').innerHTML = `<div><b>${c.abertos}</b><span>lotes abertos</span></div><div><b>${c.remarcados_30_dias}</b><span>remarcados em 30 dias</span></div><div><b>${c.sem_horario}</b><span>sem horário ou com falha</span></div>`;
   $('#rlList').innerHTML = r.lotes.length ? table([['Lote', (l) => `<a href="#" data-rl-ver="${l.id}">${esc(l.codigo)}</a>`], ['Origem', (l) => esc(l.origem_nome)], ['Motivo', (l) => esc(l.motivo)],
-    ['Itens', (l) => `${l.itens} (${l.remarcados} remarcados${l.pendentes ? `, ${l.pendentes} pendentes` : ''})`], ['Situação', (l) => badge(l.status)]], r.lotes) : '<p class="muted">Nenhum lote.</p>';
+    ['Itens', (l) => `${l.itens} (${l.remarcados} remarcados${l.pendentes ? `, ${l.pendentes} pendentes` : ''})`], ['Situação', (l) => badge(l.status)]], r.lotes) : '<p class="muted estado-vazio">Nenhum lote.</p>';
   document.querySelectorAll('#rlList [data-rl-ver]').forEach((x) => x.onclick = run(async (e) => { e.preventDefault(); rlMostrar(await api('GET', `/reschedule-batches/${x.dataset.rlVer}`)); }));
 });
 $('#rlRefresh').onclick = () => loadBatches();
@@ -12891,7 +12899,7 @@ const loadConfirm = run(async () => {
     ['Agendamento', (a) => `${esc(a.protocolo)} · ${esc(a.procedimento)}${a.profissional ? ` · ${esc(a.profissional)}` : ''}`],
     ['Risco', (a) => `${badge(a.risco.nivel === 'medio' ? 'médio' : a.risco.nivel)} ${a.risco.pontos} <span class="small">${esc(a.risco.motivos.join(', '))}</span>${a.sugestao_encaixe ? ' <span class="small"><b>sugere encaixe</b></span>' : ''}`],
     ['Última ligação', (a) => (a.ultima_ligacao ? `${esc(a.ultima_ligacao.resultado_nome)} <span class="small">(${a.tentativas})</span>` : '-')], ['Situação', (a) => badge(a.status)],
-    ['', (a) => (cdPode() ? `<button class="sm" data-cn-lig="${a.id}">Registrar ligação</button>` : '')]], r.agendamentos) : '<p class="muted">Nenhum agendamento no período.</p>';
+    ['', (a) => (cdPode() ? `<button class="sm" data-cn-lig="${a.id}">Registrar ligação</button>` : '')]], r.agendamentos) : '<p class="muted estado-vazio">Nenhum agendamento no período.</p>';
   document.querySelectorAll('#cnList [data-cn-lig]').forEach((x) => x.onclick = run(async () => {
     const f = await ask('Ligação de confirmação', '<p class="small">Confirmou: o agendamento é confirmado. Cancelou: o agendamento é cancelado (informe o motivo). Pediu para remarcar: remarque pela agenda.</p>', [
       { name: 'resultado', label: 'Resultado', options: Object.entries(CN_RES) }, { name: 'motivo', label: 'Motivo do cancelamento' }, { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2 }]);
@@ -12929,12 +12937,12 @@ const loadTransports = run(async () => {
   $('#tvNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#tvResumo').innerHTML = `<div><b>${c.solicitados}</b><span>a confirmar</span></div><div><b>${c.confirmados}</b><span>confirmados</span></div><div><b>${c.em_revisao}</b><span>em revisão</span></div><div><b>${c.maca_ou_cadeira}</b><span>maca ou cadeira de rodas</span></div>`;
-  $('#tvList').innerHTML = r.transportes.length ? tvTabela(r.transportes) : `<p class="muted">Nenhum pedido de ${diaBR(r.periodo.de)} a ${diaBR(r.periodo.ate)}.</p>`;
+  $('#tvList').innerHTML = r.transportes.length ? tvTabela(r.transportes) : `<p class="muted estado-vazio">Nenhum pedido de ${diaBR(r.periodo.de)} a ${diaBR(r.periodo.ate)}.</p>`;
   tvAcoes('#tvList', loadTransports);
 });
 const tvPaciente = run(async (pr) => {
   const r = await api('GET', `/transports/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#tvDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.transportes.length ? tvTabela(r.transportes) : '<p class="muted">Sem pedidos.</p>'}</div>`;
+  $('#tvDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3>${r.transportes.length ? tvTabela(r.transportes) : '<p class="muted estado-vazio">Sem pedidos.</p>'}</div>`;
   tvAcoes('#tvDetalhe', () => { tvPaciente(pr); loadTransports(); });
 });
 $('#tvRefresh').onclick = () => loadTransports();
@@ -13052,7 +13060,7 @@ const loadQuotas = run(async () => {
   $('#sqList').innerHTML = r.cotas.length ? table([['Profissional', (q) => esc(q.profissional.nome)], ['Procedimento', (q) => esc(q.procedimento?.nome ?? 'todas as consultas')],
     ['Dia', (q) => esc(q.dia_semana_nome)], ['Reservada para', (q) => esc(q.categoria_nome)], ['Vagas', (q) => q.vagas], ['Libera', (q) => `${q.liberar_dias_antes} dia(s) antes`],
     ['Próximos dias', (q) => q.proximos.map((d) => `<span class="small">${diaBR(d.dia).slice(0, 5)}: ${d.usadas}/${d.vagas}${d.liberada ? ' (liberada)' : ''}</span>`).join(' · ') || '-'],
-    ['', (q) => (adm ? `<button class="sm" data-sq-off="${q.id}">Desativar</button>` : '')]], r.cotas) : '<p class="muted">Nenhuma cota ativa.</p>';
+    ['', (q) => (adm ? `<button class="sm" data-sq-off="${q.id}">Desativar</button>` : '')]], r.cotas) : '<p class="muted estado-vazio">Nenhuma cota ativa.</p>';
   document.querySelectorAll('#sqList [data-sq-off]').forEach((x) => x.onclick = run(async () => {
     if (!confirm('Desativar a cota? As vagas reservadas ficam livres para todos.')) return;
     await api('POST', `/schedule-quotas/${x.dataset.sqOff}/deactivate`, {}); toast('Cota desativada'); loadQuotas();
@@ -13105,12 +13113,12 @@ const loadSeries = run(async () => {
   $('#srNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#srResumo').innerHTML = `<div><b>${c.series}</b><span>séries ativas</span></div><div><b>${c.sessoes_pendentes}</b><span>sessões pendentes</span></div><div><b>${c.proximos_7_dias}</b><span>com sessão em 7 dias</span></div><div><b>${c.com_falta}</b><span>com falta</span></div>`;
-  $('#srList').innerHTML = r.series.length ? r.series.map(srCard).join('') : '<p class="muted">Nenhuma série ativa.</p>';
+  $('#srList').innerHTML = r.series.length ? r.series.map(srCard).join('') : '<p class="muted estado-vazio">Nenhuma série ativa.</p>';
   srAcoes('#srList', () => loadSeries());
 });
 const srPaciente = run(async (pr) => {
   const r = await api('GET', `/appointment-series/patient?prontuario=${encodeURIComponent(pr)}`);
-  $('#srDetalhe').innerHTML = r.series.length ? r.series.map(srCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted">Sem série.</p></div>`;
+  $('#srDetalhe').innerHTML = r.series.length ? r.series.map(srCard).join('') : `<div class="card"><h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="muted estado-vazio">Sem série.</p></div>`;
   srAcoes('#srDetalhe', () => { srPaciente(pr); loadSeries(); });
 });
 $('#srRefresh').onclick = () => loadSeries();
@@ -13145,9 +13153,9 @@ const loadOverbooking = run(async () => {
     ${p.candidatos.length ? table([['Horário', (k) => esc(k.inicio_local)], ['Paciente', (k) => `${esc(k.paciente.nome)} (${esc(k.paciente.prontuario)})`], ['Agendamento', (k) => esc(k.protocolo)],
       ['Risco', (k) => `${badge(k.risco.nivel === 'medio' ? 'médio' : k.risco.nivel)} ${k.risco.pontos} <span class="small">${esc(k.risco.motivos.join(', '))}</span>`],
       ['', (k) => (k.ja_usada ? 'já tem overbooking' : k.disponivel && cdPode() ? `<button class="sm primary" data-ob-enc="${k.id}" data-ob-proto="${esc(k.protocolo)}">Encaixar extra</button>` : '-')]], p.candidatos)
-      : '<p class="muted small">Sem consulta não confirmada de alto risco no dia.</p>'}</div>`).join('') : '<p class="muted">Nenhum profissional com regra de overbooking.</p>';
+      : '<p class="muted small">Sem consulta não confirmada de alto risco no dia.</p>'}</div>`).join('') : '<p class="muted estado-vazio">Nenhum profissional com regra de overbooking.</p>';
   $('#obHist').innerHTML = r.historico.length ? table([['Quando', (h) => cyQuando(h.inicio)], ['Profissional', (h) => esc(h.profissional)], ['Extra', (h) => `${esc(h.paciente)} · ${esc(h.extra)}`],
-    ['Referência', (h) => `${esc(h.referencia)} (risco ${h.risco})`], ['Resultado', (h) => badge(h.resultado_nome)]], r.historico) : '<p class="muted">Nenhum overbooking nos últimos 30 dias.</p>';
+    ['Referência', (h) => `${esc(h.referencia)} (risco ${h.risco})`], ['Resultado', (h) => badge(h.resultado_nome)]], r.historico) : '<p class="muted estado-vazio">Nenhum overbooking nos últimos 30 dias.</p>';
   document.querySelectorAll('#obList [data-ob-enc]').forEach((x) => x.onclick = run(async () => {
     const f = await ask(`Overbooking sobre ${x.dataset.obProto}`, '<p class="small">Encaixe no mesmo horário e sala, para outro paciente.</p>', [
       { name: 'prontuario', label: 'Prontuário do paciente extra', required: true }, { name: 'motivo', label: 'Motivo' },
@@ -13220,7 +13228,7 @@ const loadGroups = run(async () => {
   $('#gsNovo').hidden = !cdPode();
   const c = r.contagem;
   $('#gsResumo').innerHTML = `<div><b>${c.sessoes}</b><span>sessões</span></div><div><b>${c.vagas_ofertadas}</b><span>vagas</span></div><div><b>${c.inscritos}</b><span>inscritos</span></div><div><b>${c.na_espera}</b><span>na espera</span></div><div><b>${c.ocupacao_pct === null ? '-' : `${c.ocupacao_pct}%`}</b><span>ocupação</span></div><div><b>${c.presenca_pct === null ? '-' : `${c.presenca_pct}%`}</b><span>presença</span></div>`;
-  $('#gsList').innerHTML = r.sessoes.length ? r.sessoes.map(gsCard).join('') : '<p class="muted">Nenhuma sessão de grupo do período.</p>';
+  $('#gsList').innerHTML = r.sessoes.length ? r.sessoes.map(gsCard).join('') : '<p class="muted estado-vazio">Nenhuma sessão de grupo do período.</p>';
   gsAcoes('#gsList');
 });
 $('#gsRefresh').onclick = () => loadGroups();
@@ -13251,7 +13259,7 @@ const loadDelays = run(async () => {
     ${hoje && cdPode() ? `<p><button class="sm primary" data-dl-at="${p.profissional.id}" data-dl-min="${p.atraso_minutos}">Registrar atraso</button>${p.atraso_minutos ? ` <button class="sm" data-dl-ok="${p.profissional.id}">Normalizado</button>` : ''}</p>` : ''}
     ${table([['Horário', (a) => gsHora(a.horario)], ['Previsão', (a) => (a.previsao ? `<b>${gsHora(a.previsao)}</b>` : '-')], ['Paciente', (a) => `${esc(a.paciente.nome)} (${esc(a.paciente.prontuario)})`],
       ['Situação', (a) => badge(a.status)], ['Recepção', (a) => (a.senha ? `${esc(a.senha.codigo)} · chegou ${gsHora(a.senha.chegada)} · ${a.senha.aguardando ? `<b>esperando ${a.senha.espera_minutos} min</b>` : `esperou ${a.senha.espera_minutos} min`}` : '-')]], p.pacientes)}</div>`).join('')
-    : '<p class="muted">Nenhum profissional com agenda no dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum profissional com agenda no dia.</p>';
   const reg = (id, b) => api('POST', '/schedule-delays', { profissional_id: id, ...b });
   document.querySelectorAll('#dlList [data-dl-at]').forEach((x) => x.onclick = run(async () => {
     const f = await ask('Atraso do profissional', '<p class="small">Os pacientes ainda não atendidos hoje recebem o aviso pelo WhatsApp com a nova previsão.</p>', [
@@ -13281,7 +13289,7 @@ const loadAccess = run(async () => {
   $('#axList').innerHTML = r.profissionais.length ? table([['Profissional', (p) => esc(p.profissional.nome)],
     ['3ª vaga livre', (p) => (!p.terceira_vaga ? '-' : p.terceira_vaga.dias === null ? badge(`> ${r.horizonte_dias} dias`) : `<b>${p.terceira_vaga.dias} dia(s)</b> <span class="small muted">${esc(p.terceira_vaga.procedimento)}</span>`)],
     ['Ocupação', (p) => axPct(p.periodo.ocupacao_pct)], ['Faltas', (p) => `${p.periodo.faltas} (${axPct(p.periodo.faltas_pct)})`], ['Vagas perdidas', (p) => p.periodo.vagas_perdidas],
-    ['Antecedência', (p) => (p.periodo.antecedencia_mediana_dias === null ? '-' : `${cdNum(p.periodo.antecedencia_mediana_dias)} d`)]], r.profissionais) : '<p class="muted">Nenhum profissional com grade de consultas.</p>';
+    ['Antecedência', (p) => (p.periodo.antecedencia_mediana_dias === null ? '-' : `${cdNum(p.periodo.antecedencia_mediana_dias)} d`)]], r.profissionais) : '<p class="muted estado-vazio">Nenhum profissional com grade de consultas.</p>';
 });
 $('#axRefresh').onclick = () => loadAccess();
 $('#axSemanas').onchange = () => loadAccess();
@@ -13299,7 +13307,7 @@ const loadPrefs = run(async () => {
   $('#pfDetalhe').innerHTML = `<div class="card"><h3>${esc(r.paciente.nome)} <span class="small muted">${esc(r.paciente.prontuario)}</span></h3>
     ${p ? `<p>Dias: <b>${p.dias_nomes.length ? esc(p.dias_nomes.join(', ')) : 'qualquer dia'}</b> · Turno: <b>${esc(p.turno_nome)}</b> · Profissional: <b>${p.profissional ? esc(p.profissional.nome) : 'qualquer um'}</b></p>
       ${p.observacoes ? `<p class="small">${esc(p.observacoes)}</p>` : ''}<p class="small muted">Atualizado em ${cyQuando(p.atualizado.em)} por ${esc(p.atualizado.por)}</p>`
-      : '<p class="muted">Sem preferências registradas.</p>'}</div>`;
+      : '<p class="muted estado-vazio">Sem preferências registradas.</p>'}</div>`;
 });
 $('#pfVer').onclick = () => loadPrefs();
 $('#pfEditar').onclick = run(async () => {
@@ -13329,7 +13337,7 @@ const loadFitIns = run(async () => {
     ['Motivo', (p) => `${p.urgencia === 'urgente' ? badge('urgente') + ' ' : ''}${esc(p.motivo)}`],
     ['Situação', (p) => `${badge(p.status)}${p.agendamento ? `<br><span class="small">${esc(p.agendamento.protocolo)} · ${cyQuando(p.agendamento.inicio)}</span>` : ''}${p.decisao?.observacao ? `<br><span class="small muted">${esc(p.decisao.observacao)}</span>` : ''}`],
     ['', (p) => (p.status !== 'pendente' ? '' : `${ehAdmin() ? `<button class="sm primary" data-pe-ok="${p.id}" data-pe-dia="${p.data_desejada}">Aprovar</button> <button class="sm" data-pe-no="${p.id}">Recusar</button> ` : ''}${cdPode() ? `<button class="sm" data-pe-can="${p.id}">Cancelar</button>` : ''}`)]], r.pedidos)
-    : '<p class="muted">Nenhum pedido.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido.</p>';
   document.querySelectorAll('#peList [data-pe-ok]').forEach((x) => x.onclick = run(async () => {
     const f = await ask('Aprovar encaixe', '<p class="small">O encaixe entra na agenda no horário escolhido, na sala da grade do dia (ou na escolhida).</p>', [
       { name: 'data', label: 'Data', type: 'date', required: true, value: x.dataset.peDia }, { name: 'hora', label: 'Horário', type: 'time', required: true, value: '12:00' },
@@ -13362,7 +13370,7 @@ const loadWaReplies = run(async () => {
     ['Mensagem', (x) => esc(x.mensagem).replace(/\n/g, '<br>')],
     ['Situação', (x) => `${badge(x.situacao)}${x.resolucao ? `<br><span class="small muted">${esc(x.resolucao.nota)} · ${esc(x.resolucao.por)}</span>` : ''}`],
     ['', (x) => (x.situacao === 'pendente' ? `<button class="sm primary" data-rz-ok="${x.id}">Resolver</button>` : '')]], r.respostas)
-    : '<p class="muted">Nenhuma resposta.</p>';
+    : '<p class="muted estado-vazio">Nenhuma resposta.</p>';
   document.querySelectorAll('#rzList [data-rz-ok]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Resolver resposta', '<p class="small">Registre o que foi feito (ex.: agendado, orientado, sem interesse).</p>', [{ name: 'nota', label: 'Nota', required: true }]);
     if (!f) return;
@@ -13416,7 +13424,7 @@ const loadSubs = run(async () => {
   $('#sbResumo').innerHTML = `<div><b>${c.abertas}</b><span>propostas abertas</span></div><div><b>${c.aplicados_30_dias}</b><span>pacientes trocados (30 dias)</span></div><div><b>${c.sem_substituto}</b><span>sem substituto</span></div>`;
   $('#sbList').innerHTML = r.substituicoes.length ? table([['Código', (s) => esc(s.codigo)], ['Profissional', (s) => `${esc(s.profissional)}${s.substituto ? ` → ${esc(s.substituto)}` : ''}`],
     ['Período', (s) => `${diaBR(s.de)} a ${diaBR(s.ate)}`], ['Motivo', (s) => esc(s.motivo)], ['Itens', (s) => `${s.itens} · ${s.aplicados} trocado(s) · ${s.pendentes} pendente(s)`],
-    ['Situação', (s) => badge(s.status)], ['', (s) => `<button class="sm" data-sb-ver="${s.id}">Abrir</button>`]], r.substituicoes) : '<p class="muted">Nenhuma substituição nos últimos 30 dias.</p>';
+    ['Situação', (s) => badge(s.status)], ['', (s) => `<button class="sm" data-sb-ver="${s.id}">Abrir</button>`]], r.substituicoes) : '<p class="muted estado-vazio">Nenhuma substituição nos últimos 30 dias.</p>';
   document.querySelectorAll('#sbList [data-sb-ver]').forEach((x) => x.onclick = run(async () => sbDetalhe(await api('GET', `/professional-substitutions/${x.dataset.sbVer}`))));
 });
 $('#sbRefresh').onclick = () => loadSubs();
@@ -13442,9 +13450,9 @@ const loadHolds = run(async () => {
   $('#rvAtivas').innerHTML = r.ativas.length ? table([['Vaga', rvLinha], ['Paciente', (h) => (h.paciente ? `${esc(h.paciente.nome)} (${esc(h.paciente.prontuario)})` : '-')],
     ['Restam', (h) => `<b>${Math.floor(h.segundos_restantes / 60)}:${String(h.segundos_restantes % 60).padStart(2, '0')}</b>`], ['Origem', (h) => esc(h.origem === 'bot' ? 'WhatsApp' : 'Recepção')],
     ['', (h) => (cdPode() ? `${rvTokens[h.id] && h.paciente ? `<button class="sm primary" data-rv-ag="${h.id}">Agendar</button> ` : ''}<button class="sm" data-rv-lib="${h.id}">Liberar</button>` : '')]], r.ativas)
-    : '<p class="muted">Nenhuma reserva ativa.</p>';
+    : '<p class="muted estado-vazio">Nenhuma reserva ativa.</p>';
   $('#rvList').innerHTML = r.recentes.length ? table([['Vaga', rvLinha], ['Paciente', (h) => (h.paciente ? esc(h.paciente.nome) : '-')], ['Situação', (h) => badge(h.status === 'ativa' ? 'vencida' : h.status)],
-    ['Criada', (h) => `${cyQuando(h.criada.em)} · ${esc(h.criada.por)}`]], r.recentes) : '<p class="muted">Nenhuma reserva encerrada nas últimas 24 horas.</p>';
+    ['Criada', (h) => `${cyQuando(h.criada.em)} · ${esc(h.criada.por)}`]], r.recentes) : '<p class="muted estado-vazio">Nenhuma reserva encerrada nas últimas 24 horas.</p>';
   document.querySelectorAll('#rvAtivas [data-rv-lib]').forEach((x) => x.onclick = run(async () => { await api('POST', `/slot-holds/${x.dataset.rvLib}/release`); toast('Vaga liberada'); loadHolds(); }));
   document.querySelectorAll('#rvAtivas [data-rv-ag]').forEach((x) => x.onclick = run(async () => {
     const h = r.ativas.find((y) => y.id === x.dataset.rvAg);
@@ -13483,7 +13491,7 @@ const loadCalFeeds = run(async () => {
   const r = await api('GET', '/calendar-feeds');
   $('#clList').innerHTML = r.links.length ? table([['Profissional', (l) => esc(l.profissional.nome)], ['Rótulo', (l) => esc(l.rotulo)], ['Criado', (l) => `${cyQuando(l.criado.em)} · ${esc(l.criado.por)}`],
     ['Acessos', (l) => `${l.acessos}${l.ultimo_acesso ? ` · último ${cyQuando(l.ultimo_acesso)}` : ''}`], ['Situação', (l) => badge(l.ativo ? 'ativo' : 'revogado')],
-    ['', (l) => (l.ativo ? `<button class="sm" data-cl-rev="${l.id}">Revogar</button>` : '')]], r.links) : '<p class="muted">Nenhum link criado.</p>';
+    ['', (l) => (l.ativo ? `<button class="sm" data-cl-rev="${l.id}">Revogar</button>` : '')]], r.links) : '<p class="muted estado-vazio">Nenhum link criado.</p>';
   document.querySelectorAll('#clList [data-cl-rev]').forEach((x) => x.onclick = run(async () => {
     if (!confirm('Revogar o link? O calendário assinado deixa de atualizar.')) return;
     await api('POST', `/calendar-feeds/${x.dataset.clRev}/revoke`); toast('Link revogado'); loadCalFeeds();
@@ -13514,7 +13522,7 @@ const loadConsults = run(async () => {
     ${x.resposta ? `<div class="notice ok"><b>Parecer de ${esc(x.resposta.profissional.nome)}</b> (${cyQuando(x.resposta.em)}, ${cdNum(x.resposta.horas)} h):<br>${esc(x.resposta.texto)}</div>` : ''}
     ${x.cancelamento ? `<p class="small muted">Cancelada: ${esc(x.cancelamento.motivo)}</p>` : ''}
     ${['pendente', 'agendada'].includes(x.status) ? `<p>${x.status === 'pendente' || ['cancelado', 'faltou', 'reagendado'].includes(x.agendamento?.status) ? `<button class="sm" data-ic-ag="${x.id}">Agendar parecer</button> ` : ''}<button class="sm primary" data-ic-resp="${x.id}">Registrar resposta</button> <button class="sm" data-ic-can="${x.id}">Cancelar</button></p>` : ''}</div>`).join('')
-    : '<p class="muted">Nenhuma interconsulta.</p>';
+    : '<p class="muted estado-vazio">Nenhuma interconsulta.</p>';
   const porId = (id) => r.interconsultas.find((x) => x.id === id);
   document.querySelectorAll('#icList [data-ic-ag]').forEach((b) => b.onclick = run(async () => {
     const x = porId(b.dataset.icAg), cat = await fqCat();
@@ -13583,12 +13591,12 @@ const loadOccMap = run(async () => {
     const x = cel(d.dia, h);
     if (!x) return '<td></td>';
     return `<td title="${x.agendamentos} agendamento(s), ${x.ocupado_minutos} de ${x.capacidade_minutos} min${x.faltas ? `, ${x.faltas} falta(s)` : ''}" style="background:${moCor(x.ocupacao_pct)};color:#0d2230;text-align:center;min-width:64px">${x.fora_da_grade ? 'fora da grade' : x.ocupacao_pct === null ? '-' : `${Math.round(x.ocupacao_pct)}%`}${x.faltas ? `<br><small>${x.faltas} falta(s)</small>` : ''}</td>`;
-  }).join('')}</tr>`).join('')}</tbody></table>` : '<p class="muted">Sem grade nem agendamentos no período.</p>';
+  }).join('')}</tr>`).join('')}</tbody></table>` : '<p class="muted estado-vazio">Sem grade nem agendamentos no período.</p>';
   const lin = (x) => `${esc(x.dia_nome)} ${String(x.hora).padStart(2, '0')}h: ${x.ocupacao_pct === null ? '-' : `${cdNum(x.ocupacao_pct)}%`}`;
   $('#moDestaques').innerHTML = r.celulas.length ? `<p class="small"><b>Mais cheias:</b> ${r.destaques.mais_cheias.map(lin).join(' · ') || '-'}<br><b>Mais ociosas:</b> ${r.destaques.mais_ociosas.map(lin).join(' · ') || '-'}</p>` : '';
   $('#moList').innerHTML = r.profissionais.length ? table([['Profissional', (p) => esc(p.profissional.nome)], ['Grade', (p) => `${cdNum(Math.round(p.capacidade_minutos / 6) / 10)} h`],
     ['Ocupação', (p) => (p.ocupacao_pct === null ? '-' : `${cdNum(p.ocupacao_pct)}%`)], [passado ? 'Atendimentos' : 'Agendamentos', (p) => p.agendamentos],
-    ...(passado ? [['Faltas', (p) => `${p.faltas}${p.faltas_pct === null ? '' : ` (${cdNum(p.faltas_pct)}%)`}`]] : [])], r.profissionais) : '<p class="muted">Sem profissionais com grade.</p>';
+    ...(passado ? [['Faltas', (p) => `${p.faltas}${p.faltas_pct === null ? '' : ` (${cdNum(p.faltas_pct)}%)`}`]] : [])], r.profissionais) : '<p class="muted estado-vazio">Sem profissionais com grade.</p>';
 });
 $('#moRefresh').onclick = () => loadOccMap();
 ['#moTipo', '#moPeriodo', '#moSemanas', '#moProf'].forEach((s) => { $(s).onchange = () => loadOccMap(); });
@@ -13603,10 +13611,10 @@ const loadReturnRules = run(async () => {
   $('#rrList').innerHTML = r.regras.length ? table([['Convênio', (x) => (x.convenio ? esc(x.convenio.nome) : 'Particular')], ['Especialidade', (x) => (x.especialidade ? esc(x.especialidade.nome) : 'Todas')],
     ['Prazo', (x) => `${x.dias} dias`], ['Profissional', (x) => (x.mesmo_profissional ? 'O mesmo da consulta' : 'Qualquer um')], ['Situação', (x) => badge(x.ativa ? 'ativa' : 'inativa')],
     ['Criada', (x) => `${cyQuando(x.criada.em)} · ${esc(x.criada.por)}`], ['', (x) => (x.ativa && rrPode() ? `<button class="sm" data-rr-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhuma regra: todo retorno é cobrado.</p>';
+    : '<p class="muted estado-vazio">Nenhuma regra: todo retorno é cobrado.</p>';
   $('#rrRetornos').innerHTML = r.retornos.length ? table([['Retorno', (x) => `${esc(x.protocolo)} · ${cyQuando(x.inicio)}`], ['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`],
     ['Profissional', (x) => esc(x.profissional ?? '-')], ['Consulta de origem', (x) => `${esc(x.origem.protocolo)} · ${cyQuando(x.origem.inicio)}`], ['Situação', (x) => badge(x.status)]], r.retornos)
-    : '<p class="muted">Nenhum retorno sem cobrança nos últimos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum retorno sem cobrança nos últimos 30 dias.</p>';
   document.querySelectorAll('#rrList [data-rr-off]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar a regra? Os próximos retornos passam a ser cobrados.')) return;
     await api('POST', `/return-rules/${b.dataset.rrOff}/deactivate`); toast('Regra desativada'); loadReturnRules();
@@ -13632,12 +13640,12 @@ const loadNoShowPolicy = run(async () => {
   $('#xfDesativar').hidden = !xfAdmin() || !r.politica;
   $('#xfResumo').innerHTML = `<div><b>${r.politica ? `${r.politica.faltas} em ${r.politica.dias} dias` : '—'}</b><span>política ativa</span></div><div><b>${r.contagem.bloqueados}</b><span>pacientes bloqueados</span></div><div><b>${r.contagem.liberacoes_90_dias}</b><span>liberações (90 dias)</span></div>`;
   $('#xfPolitica').innerHTML = r.politica ? `<p class="small">Ativa desde ${cyQuando(r.politica.criada.em)} · ${esc(r.politica.criada.por)}</p>`
-    : '<p class="muted">Sem política ativa: o bot e o portal marcam qualquer paciente.</p>';
+    : '<p class="muted estado-vazio">Sem política ativa: o bot e o portal marcam qualquer paciente.</p>';
   $('#xfList').innerHTML = r.bloqueados.length ? table([['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`], ['Faltas', (x) => x.faltas],
     ['Última falta', (x) => cyQuando(x.ultima_falta)], ['', (x) => `<button class="sm" data-xf-lib="${esc(x.paciente.prontuario)}">Liberar</button>`]], r.bloqueados)
-    : '<p class="muted">Nenhum paciente bloqueado.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente bloqueado.</p>';
   $('#xfLib').innerHTML = r.liberacoes.length ? table([['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`], ['Faltas', (x) => x.faltas],
-    ['Motivo', (x) => esc(x.motivo)], ['Liberado', (x) => `${cyQuando(x.em)} · ${esc(x.por)}`]], r.liberacoes) : '<p class="muted">Nenhuma liberação.</p>';
+    ['Motivo', (x) => esc(x.motivo)], ['Liberado', (x) => `${cyQuando(x.em)} · ${esc(x.por)}`]], r.liberacoes) : '<p class="muted estado-vazio">Nenhuma liberação.</p>';
   document.querySelectorAll('#xfList [data-xf-lib]').forEach((b) => b.onclick = () => xfLiberar(b.dataset.xfLib));
 });
 const xfLiberar = run(async (prontuario) => {
@@ -13672,7 +13680,7 @@ const loadPrereqs = run(async () => {
   $('#xqList').innerHTML = r.regras.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Exige antes', (x) => esc(x.exige.nome)], ['Prazo', (x) => `${x.dias} dia(s)`],
     ['Modo', (x) => badge(x.modo)], ['Situação', (x) => badge(x.ativa ? 'ativa' : 'inativa')], ['Observação', (x) => esc(x.observacoes ?? '')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-xq-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhum pré-requisito cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum pré-requisito cadastrado.</p>';
   document.querySelectorAll('#xqList [data-xq-off]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar o pré-requisito?')) return;
     await api('POST', `/scheduling-prerequisites/${b.dataset.xqOff}/deactivate`); toast('Pré-requisito desativado'); loadPrereqs();
@@ -13708,10 +13716,10 @@ const loadAccessibility = run(async () => {
   $('#abResumo').innerHTML = `<div><b>${d.atendimentos.length}</b><span>atendimentos no dia</span></div>` + d.por_necessidade.map((x) => `<div><b>${x.atendimentos}</b><span>${esc(x.nome)}</span></div>`).join('');
   $('#abDia').innerHTML = d.atendimentos.length ? table([['Horário', (x) => cyQuando(x.inicio)], ['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`],
     ['Atendimento', (x) => `${esc(x.procedimento)}${x.profissional ? `<div class="sub">${esc(x.profissional)}</div>` : ''}`], ['Local', (x) => `${esc(x.sala)}${x.andar ? ` · ${esc(x.andar)}` : ''}`],
-    ['Necessidades', nec], ['Situação', (x) => badge(x.status)]], d.atendimentos) : '<p class="muted">Nenhum atendimento com necessidade registrada no dia.</p>';
+    ['Necessidades', nec], ['Situação', (x) => badge(x.status)]], d.atendimentos) : '<p class="muted estado-vazio">Nenhum atendimento com necessidade registrada no dia.</p>';
   $('#abList').innerHTML = l.pacientes.length ? table([['Paciente', (x) => `${esc(x.paciente.nome)} (${esc(x.paciente.prontuario)})`], ['Necessidades', nec],
     ['Atualizado', (x) => `${cyQuando(x.atualizado.em)} · ${esc(x.atualizado.por)}`], ['', (x) => `<button class="sm" data-ab-ed="${esc(x.paciente.prontuario)}">Editar</button>`]], l.pacientes)
-    : '<p class="muted">Nenhum paciente com necessidade registrada.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente com necessidade registrada.</p>';
   state.abNecessidades = l.necessidades;
   document.querySelectorAll('#abList [data-ab-ed]').forEach((b) => b.onclick = () => abEditar(b.dataset.abEd));
 });
@@ -13742,7 +13750,7 @@ const loadBookingWindows = run(async () => {
     ['Antecedência mínima', (x) => (x.antecedencia_min_horas ? `${x.antecedencia_min_horas} h` : '-')], ['Até', (x) => (x.antecedencia_max_dias ? `${x.antecedencia_max_dias} dias à frente` : '-')],
     ['Canais', (x) => (x.canais === 'todos' ? 'Todos' : 'Bot e portal')], ['Situação', (x) => badge(x.ativa ? 'ativa' : 'inativa')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-jw-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhuma janela: vale só a antecedência mínima do bot.</p>';
+    : '<p class="muted estado-vazio">Nenhuma janela: vale só a antecedência mínima do bot.</p>';
   document.querySelectorAll('#jwList [data-jw-off]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar a janela?')) return;
     await api('POST', `/booking-windows/${b.dataset.jwOff}/deactivate`); toast('Janela desativada'); loadBookingWindows();
@@ -13773,7 +13781,7 @@ const loadCancelReasons = run(async () => {
   $('#kcRel').innerHTML = `<div style="display:flex;gap:16px;flex-wrap:wrap">${bloco('Por motivo', r.por_motivo, (x) => esc(x.nome))}${bloco('Por canal', r.por_canal, (x) => CANAL[x.canal] ?? esc(x.canal))}${bloco('Antecedência', r.por_antecedencia, (x) => esc(x.nome))}</div>`;
   $('#kcList').innerHTML = l.motivos.length ? table([['Código', (x) => esc(x.codigo)], ['Motivo', (x) => esc(x.nome)], ['Categoria', (x) => esc(x.categoria_nome)],
     ['Situação', (x) => badge(x.ativo ? 'ativo' : 'inativo')], ['', (x) => (x.ativo && xfAdmin() ? `<button class="sm" data-kc-off="${x.id}">Desativar</button>` : '')]], l.motivos)
-    : '<p class="muted">Nenhum motivo cadastrado: carregue a lista padrão.</p>';
+    : '<p class="muted estado-vazio">Nenhum motivo cadastrado: carregue a lista padrão.</p>';
   state.kcCategorias = l.categorias;
   document.querySelectorAll('#kcList [data-kc-off]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar o motivo?')) return;
@@ -13828,14 +13836,14 @@ const kgBind = (sel) => document.querySelectorAll(`${sel} [data-kg-rev]`).forEac
 const loadGuardians = run(async () => {
   const r = await api('GET', '/guardians');
   $('#kgResumo').innerHTML = `<div><b>${r.contagem.ativos}</b><span>responsáveis ativos</span></div><div><b>${r.contagem.pacientes}</b><span>pacientes com responsável</span></div><div><b>${r.contagem.responsaveis_legais}</b><span>responsáveis legais</span></div>`;
-  $('#kgList').innerHTML = r.responsaveis.length ? kgTabela(r.responsaveis, true) : '<p class="muted">Nenhum responsável cadastrado.</p>';
+  $('#kgList').innerHTML = r.responsaveis.length ? kgTabela(r.responsaveis, true) : '<p class="muted estado-vazio">Nenhum responsável cadastrado.</p>';
   kgBind('#kgList');
   if ($('#kgBusca').value.trim()) await kgPaciente();
 });
 const kgPaciente = async () => {
   const r = await api('GET', `/guardians/patient?prontuario=${encodeURIComponent($('#kgBusca').value.trim())}`);
   $('#kgPaciente').innerHTML = `<h3>${esc(r.paciente.nome)} (${esc(r.paciente.prontuario)})</h3><p class="small">Telefone do paciente: ${esc(r.paciente.telefone ?? 'não informado')}</p>`
-    + (r.responsaveis.length ? kgTabela(r.responsaveis, false) : '<p class="muted">Sem responsável cadastrado.</p>');
+    + (r.responsaveis.length ? kgTabela(r.responsaveis, false) : '<p class="muted estado-vazio">Sem responsável cadastrado.</p>');
   kgBind('#kgPaciente');
 };
 $('#kgRefresh').onclick = () => loadGuardians();
@@ -13861,10 +13869,10 @@ const loadResultConsults = run(async () => {
     ['Consulta', (x) => `${esc(x.consulta_procedimento.nome)}${x.consulta ? `<div class="sub">${esc(x.consulta.protocolo)} · ${cyQuando(x.consulta.inicio)}${x.consulta.profissional ? ` · ${esc(x.consulta.profissional)}` : ''}</div>` : ''}`],
     ['Prazo', (x) => diaBR(x.prazo)], ['Situação', (x) => `${badge(x.situacao)}${x.dispensa ? `<div class="sub">${esc(x.dispensa.motivo)}</div>` : ''}`],
     ['', (x) => (['pendente', 'atrasada'].includes(x.situacao) ? `<button class="sm" data-kq-ag="${x.id}">Agendar</button> <button class="sm" data-kq-dis="${x.id}">Dispensar</button>` : '')]], r.pendencias)
-    : '<p class="muted">Nenhuma consulta de resultado nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nenhuma consulta de resultado nesta situação.</p>';
   $('#kqRegras').innerHTML = g.regras.length ? table([['Exame', (x) => (x.exame ? esc(x.exame.nome) : 'Todos os exames')], ['Consulta', (x) => esc(x.consulta.nome)], ['Prazo', (x) => `${x.dias} dia(s)`],
     ['Situação', (x) => badge(x.ativa ? 'ativa' : 'inativa')], ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kq-off="${x.id}">Desativar</button>` : '')]], g.regras)
-    : '<p class="muted">Nenhuma regra: o laudo liberado não abre pendência.</p>';
+    : '<p class="muted estado-vazio">Nenhuma regra: o laudo liberado não abre pendência.</p>';
   const pend = Object.fromEntries(r.pendencias.map((x) => [x.id, x]));
   document.querySelectorAll('#kqList [data-kq-ag]').forEach((bt) => bt.onclick = run(async () => {
     const x = pend[bt.dataset.kqAg];
@@ -13916,7 +13924,7 @@ const loadPrechecks = run(async () => {
     ['Observação', (x) => esc(x.pre_checkin?.observacao ?? '') + (x.pre_checkin?.revisao ? `<div class="sub">Revisão: ${esc(x.pre_checkin.revisao.observacao)}</div>` : '')],
     ['', (x) => (x.situacao === 'pendente' ? `<button class="sm" data-kp-rev="${x.pre_checkin.id}">Revisar</button>`
       : x.situacao === 'nao_feito' && ['agendado', 'confirmado'].includes(x.agendamento.status) && new Date(x.agendamento.inicio) > new Date() ? `<button class="sm" data-kp-fazer="${x.agendamento.id}">Fazer por telefone</button>` : '')]], r.agendamentos)
-    : '<p class="muted">Nenhum atendimento na data.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento na data.</p>';
   document.querySelectorAll('#kpList [data-kp-rev]').forEach((b) => b.onclick = run(async () => {
     const f = await ask('Revisar a pendência do pré-check-in', '', [{ name: 'observacao', label: 'O que foi feito', required: true }]);
     if (!f) return;
@@ -13941,7 +13949,7 @@ const loadIntervals = run(async () => {
   $('#kiList').innerHTML = r.regras.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Outro', (x) => (x.repeticao ? '<i>o mesmo (repetição)</i>' : esc(x.outro.nome))],
     ['Intervalo', (x) => `${x.horas} h`], ['Modo', (x) => badge(x.modo === 'bloquear' ? 'pendente' : 'agendado') + ' ' + x.modo], ['Motivo', (x) => esc(x.motivo)],
     ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')], ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-ki-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhuma regra de intervalo.</p>';
+    : '<p class="muted estado-vazio">Nenhuma regra de intervalo.</p>';
   document.querySelectorAll('#kiList [data-ki-off]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar a regra?')) return;
     await api('POST', `/procedure-intervals/${b.dataset.kiOff}/deactivate`); toast('Regra desativada'); loadIntervals();
@@ -13969,7 +13977,7 @@ const loadSessionAuths = run(async () => {
     ['Procedimento', (x) => esc(x.procedimento.nome)], ['Sessões', (x) => `${x.usadas}/${x.sessoes}<div class="sub">${x.realizadas} realizada(s) · restam ${x.restantes}</div>`],
     ['Validade', (x) => `${diaBR(x.valida_de)} a ${diaBR(x.valida_ate)}`], ['Situação', (x) => `${badge(KS_SIT[x.situacao])} ${esc(x.situacao)}`],
     ['', (x) => (x.ativa ? `<button class="sm" data-ks-close="${x.id}">Encerrar</button>` : '')]], r.guias)
-    : '<p class="muted">Nenhuma guia nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nenhuma guia nesta situação.</p>';
   document.querySelectorAll('#ksList [data-ks-close]').forEach((bt) => bt.onclick = run(async () => {
     const f = await ask('Encerrar a guia', '<p class="small">Os agendamentos já marcados continuam; novos não usam mais esta guia.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
     if (!f) return;
@@ -13999,7 +14007,7 @@ const loadDocChecks = run(async () => {
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`], ['Procedimento', (x) => esc(x.agendamento.procedimento)],
     ['Documentos', (x) => `${badge(KD_SIT[x.situacao][0])} ${KD_SIT[x.situacao][1]}${x.conferencia?.faltando.length ? `<div class="sub">Falta: ${x.conferencia.faltando.map((f) => esc(f.nome) + (f.obrigatorio ? '' : ' (recomendado)')).join(', ')}</div>` : ''}`],
     ['', (x) => `<button class="sm" data-kd-conf="${x.agendamento.id}">Conferir</button>`]], r.agendamentos)
-    : '<p class="muted">Nenhum atendimento com documentos exigidos na data.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento com documentos exigidos na data.</p>';
   const ags = Object.fromEntries(r.agendamentos.map((x) => [x.agendamento.id, x]));
   document.querySelectorAll('#kdList [data-kd-conf]').forEach((b) => b.onclick = run(async () => {
     const x = ags[b.dataset.kdConf];
@@ -14011,7 +14019,7 @@ const loadDocChecks = run(async () => {
   }));
   $('#kdDocs').innerHTML = d.documentos.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Documento', (x) => esc(x.nome)], ['Tipo', (x) => (x.obrigatorio ? 'obrigatório' : 'recomendado')],
     ['Situação', (x) => badge(x.ativo ? 'ativo' : 'inativo')], ['', (x) => (x.ativo && xfAdmin() ? `<button class="sm" data-kd-off="${x.id}">Desativar</button>` : '')]], d.documentos)
-    : '<p class="muted">Nenhum documento exigido.</p>';
+    : '<p class="muted estado-vazio">Nenhum documento exigido.</p>';
   document.querySelectorAll('#kdDocs [data-kd-off]').forEach((b) => b.onclick = run(async () => {
     if (!confirm('Desativar o documento?')) return;
     await api('POST', `/procedure-documents/${b.dataset.kdOff}/deactivate`); toast('Documento desativado'); loadDocChecks();
@@ -14038,7 +14046,7 @@ const loadUpdateRequests = run(async () => {
     ['Proposta do paciente', (x) => x.campos.map((c) => `<div class="sub"><b>${esc(c.rotulo)}:</b> ${esc(c.valor)}</div>`).join('')],
     ['Situação', (x) => `${badge(x.status)}${x.revisado_por ? `<div class="sub">${esc(x.revisado_por)}</div>` : ''}${x.nota ? `<div class="sub">${esc(x.nota)}</div>` : ''}`],
     ['', (x) => x.status === 'pendente' && pode ? `<div class="actions"><button class="sm primary" data-acp-ok="${x.id}">Aplicar</button><button class="sm" data-acp-no="${x.id}">Recusar</button></div>` : ''],
-  ], r.solicitacoes) : '<p class="muted">Nenhuma solicitação.</p>';
+  ], r.solicitacoes) : '<p class="muted estado-vazio">Nenhuma solicitação.</p>';
   const ss = Object.fromEntries(r.solicitacoes.map((x) => [x.id, x]));
   document.querySelectorAll('#acpList [data-acp-ok]').forEach((b) => b.onclick = run(async () => {
     const x = ss[b.dataset.acpOk];
@@ -14065,7 +14073,7 @@ const loadDeaths = run(async () => {
     ['Registro', (x) => `${new Date(x.registrado.em).toLocaleString('pt-BR')}<div class="sub">${esc(x.registrado.por)}</div>${x.observacoes ? `<div class="sub">${esc(x.observacoes)}</div>` : ''}`],
     ['Situação', (x) => `${badge(x.situacao === 'ativo' ? 'realizado' : 'cancelado')} ${x.situacao}${x.anulado ? `<div class="sub">${esc(x.anulado.motivo)}</div>` : ''}`],
     ['', (x) => (x.situacao === 'ativo' && xfAdmin() ? `<button class="sm" data-ko-anular="${x.id}">Anular</button>` : '')]], r.registros)
-    : '<p class="muted">Nenhum registro.</p>';
+    : '<p class="muted estado-vazio">Nenhum registro.</p>';
   document.querySelectorAll('#koList [data-ko-anular]').forEach((bt) => bt.onclick = run(async () => {
     const f = await ask('Anular o registro de óbito', '<p class="small">Use só para registro feito por engano. A anulação é final e não desfaz os cancelamentos.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
     if (!f) return;
@@ -14092,7 +14100,7 @@ const loadProtectedSlots = run(async () => {
   $('#kvList').innerHTML = r.regras.length ? table([['Profissional', (x) => esc(x.profissional.nome)], ['Dias', (x) => esc(x.dias_nome)], ['Horário', (x) => `${x.inicio} às ${x.fim}`],
     ['Libera para o bot', (x) => (x.liberar_horas ? `${x.liberar_horas} h antes` : 'nunca (só a equipe)')], ['Motivo', (x) => esc(x.motivo)],
     ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')], ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kv-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhuma regra.</p>';
+    : '<p class="muted estado-vazio">Nenhuma regra.</p>';
   document.querySelectorAll('#kvList [data-kv-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar a regra? As vagas voltam para o bot e o portal.')) return;
     await api('POST', `/protected-slots/${bt.dataset.kvOff}/deactivate`); toast('Regra desativada'); loadProtectedSlots();
@@ -14119,13 +14127,13 @@ const loadWalkIns = run(async () => {
   const hoje = $('#kwData').value === new Date().toLocaleDateString('sv-SE');
   $('#kwResumo').innerHTML = r.servicos.length ? table([['Serviço', (s) => `${esc(s.nome)}${s.atende_hoje ? '' : '<div class="sub">não atende neste dia</div>'}`], ['Vagas', (s) => `${s.vagas_dia - s.vagas_restantes}/${s.vagas_dia}`],
     ['Reservadas', (s) => s.reservadas], ['Na fila', (s) => s.na_fila], ['Atendidas', (s) => s.atendidas], ['Faltas', (s) => s.faltas]], r.servicos)
-    : '<p class="muted">Nenhum serviço sem hora marcada ativo.</p>';
+    : '<p class="muted estado-vazio">Nenhum serviço sem hora marcada ativo.</p>';
   $('#kwList').innerHTML = r.reservas.length ? table([['Senha', (x) => (x.senha ? `<b>${x.senha}</b>` : '—')], ['Serviço', (x) => `${esc(x.servico.nome)}<div class="sub">${esc(x.horario)}</div>`],
     ['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)} · ${esc(x.canal)}</div>`],
     ['Situação', (x) => `${badge(KW_BADGE[x.situacao])} ${x.situacao}${x.encerrada?.motivo ? `<div class="sub">${esc(x.encerrada.motivo)}</div>` : ''}`],
     ['', (x) => (x.situacao === 'reservada' ? `${hoje ? `<button class="sm primary" data-kw-chegou="${x.id}">Chegou</button> ` : ''}<button class="sm" data-kw-can="${x.id}">Cancelar</button>`
       : x.situacao === 'chegou' ? `<button class="sm primary" data-kw-fim="${x.id}">Atendido</button>` : '')]], r.reservas)
-    : '<p class="muted">Nenhuma reserva no dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma reserva no dia.</p>';
   document.querySelectorAll('#kwList [data-kw-chegou]').forEach((bt) => bt.onclick = run(async () => {
     const x = await api('POST', `/walk-in/bookings/${bt.dataset.kwChegou}/arrive`); toast(`Senha ${x.senha}`); loadWalkIns();
   }));
@@ -14182,11 +14190,11 @@ const loadNoShowFees = run(async () => {
     ['Tipo', (x) => (x.tipo === 'falta' ? 'Falta' : 'Cancelamento tardio')], ['Valor', (x) => brl(x.valor)],
     ['Situação', (x) => `${badge(KT_BADGE[x.situacao])} ${x.situacao}${x.pagamento ? `<div class="sub">${esc(x.pagamento.forma)}</div>` : ''}${x.isencao ? `<div class="sub">${esc(x.isencao.motivo)}</div>` : ''}`],
     ['', (x) => (x.situacao === 'pendente' ? `<button class="sm primary" data-kt-pagar="${x.id}">Receber</button> <button class="sm" data-kt-isentar="${x.id}">Isentar</button>` : '')]], r.taxas)
-    : '<p class="muted">Nenhuma taxa.</p>';
+    : '<p class="muted estado-vazio">Nenhuma taxa.</p>';
   $('#ktPol').innerHTML = p.politicas.length ? table([['Procedimento', (x) => (x.procedimento ? esc(x.procedimento.nome) : '<i>todos</i>')],
     ['Cancelamento tardio', (x) => (x.valor_cancelamento ? `${brl(x.valor_cancelamento)} a menos de ${x.horas_cancelamento} h` : '—')], ['Falta', (x) => (x.valor_falta ? brl(x.valor_falta) : '—')],
     ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')], ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kt-off="${x.id}">Desativar</button>` : '')]], p.politicas)
-    : '<p class="muted">Nenhuma política: nenhuma taxa é cobrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma política: nenhuma taxa é cobrada.</p>';
   document.querySelectorAll('#ktList [data-kt-pagar]').forEach((bt) => bt.onclick = run(async () => {
     const f = await ask('Receber a taxa', '', [{ name: 'forma', label: 'Forma de pagamento', options: [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão'], ['boleto', 'Boleto']] }]);
     if (!f) return;
@@ -14224,7 +14232,7 @@ const loadAftercare = run(async () => {
     ['Orientação', (x) => `<b>${esc(x.titulo)}</b><div class="sub">${esc(x.texto)}</div>${x.sinais_alerta ? `<div class="sub">⚠️ ${esc(x.sinais_alerta)}</div>` : ''}${x.contato ? `<div class="sub">📞 ${esc(x.contato)}</div>` : ''}`],
     ['Envios (30 dias)', (x) => x.envios_30_dias], ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kn-off="${x.id}">Desativar</button>` : '')]], r.orientacoes)
-    : '<p class="muted">Nenhuma orientação cadastrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma orientação cadastrada.</p>';
   document.querySelectorAll('#knList [data-kn-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar a orientação?')) return;
     await api('POST', `/aftercare-instructions/${bt.dataset.knOff}/deactivate`); toast('Orientação desativada'); loadAftercare();
@@ -14253,7 +14261,7 @@ const loadDailyLimits = run(async () => {
     ['Máximo', (x) => x.maximo], ['Hoje', (x) => (x.hoje ? `${x.hoje.usados}/${x.maximo}${x.hoje.usados >= x.maximo ? ' ' + badge('faltou') : ''}` : '—')],
     ['Motivo', (x) => esc(x.motivo ?? '')], ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kl-off="${x.id}">Desativar</button>` : '')]], r.limites)
-    : '<p class="muted">Nenhum limite.</p>';
+    : '<p class="muted estado-vazio">Nenhum limite.</p>';
   document.querySelectorAll('#klList [data-kl-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar o limite?')) return;
     await api('POST', `/daily-limits/${bt.dataset.klOff}/deactivate`); toast('Limite desativado'); loadDailyLimits();
@@ -14286,11 +14294,11 @@ const loadReactivation = run(async () => {
   $('#kaList').innerHTML = r.candidatos.length ? table([['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`],
     ['Último atendimento', (x) => new Date(x.ultimo_atendimento).toLocaleDateString('pt-BR')], ['Último convite', (x) => (x.convidado_em ? new Date(x.convidado_em).toLocaleDateString('pt-BR') : '—')],
     ['Convite', (x) => (x.fora ? `${badge('cancelado')} ${KA_FORA[x.fora]}` : badge('agendado') + ' apto')]], r.candidatos)
-    : '<p class="muted">Nenhum paciente sem retorno nesse período.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente sem retorno nesse período.</p>';
   $('#kaRes').innerHTML = res.convites.length ? table([['Paciente', (x) => `${esc(x.paciente.nome)}<div class="sub">${esc(x.paciente.prontuario)}</div>`],
     ['Enviado', (x) => new Date(x.enviado_em).toLocaleDateString('pt-BR')], ['Especialidade', (x) => esc(x.especialidade ?? 'todas')],
     ['Agendou', (x) => (x.agendou_em ? `${badge('realizado')} ${new Date(x.agendou_em).toLocaleDateString('pt-BR')}` : '—')]], res.convites)
-    : '<p class="muted">Nenhum convite.</p>';
+    : '<p class="muted estado-vazio">Nenhum convite.</p>';
 });
 $('#kaRefresh').onclick = () => loadReactivation();
 $('#kaEnviar').onclick = run(async () => {
@@ -14310,11 +14318,11 @@ const loadPunctuality = run(async () => {
   $('#kjResumo').innerHTML = `<div><b>${r.realizados}</b><span>realizados</span></div><div><b>${r.sem_inicio_registrado}</b><span>sem início registrado</span></div><div><b>${r.sem_fim_registrado}</b><span>sem duração</span></div>`;
   $('#kjProf').innerHTML = r.profissionais.length ? table([['Profissional', (x) => esc(x.profissional.nome)], ['Atendimentos', (x) => x.atendimentos],
     ['Atraso mediano', (x) => `${x.atraso_mediano_min} min`], ['Atraso (90%)', (x) => `${x.atraso_p90_min} min`],
-    ['Pontuais', (x) => `${String(x.pontuais_pct).replace('.', ',')}%`]], r.profissionais) : '<p class="muted">Sem dados no período.</p>';
+    ['Pontuais', (x) => `${String(x.pontuais_pct).replace('.', ',')}%`]], r.profissionais) : '<p class="muted estado-vazio">Sem dados no período.</p>';
   $('#kjProc').innerHTML = r.procedimentos.length ? table([['Procedimento', (x) => esc(x.procedimento.nome)], ['Atendimentos', (x) => x.atendimentos],
     ['Prevista', (x) => `${x.prevista_min} min`], ['Real (mediana)', (x) => `${x.real_mediana_min} min`],
     ['Diferença', (x) => `${x.diferenca_pct > 0 ? '+' : ''}${String(x.diferenca_pct).replace('.', ',')}%`], ['Sugestão', (x) => esc(x.sugestao ?? '—')]], r.procedimentos)
-    : '<p class="muted">Sem dados no período.</p>';
+    : '<p class="muted estado-vazio">Sem dados no período.</p>';
 });
 $('#kjRefresh').onclick = () => loadPunctuality();
 
@@ -14325,7 +14333,7 @@ const loadDuplicateRules = run(async () => {
     ['Janela', (x) => (x.janela_dias ? `${x.janela_dias} dia(s) da nova consulta` : 'qualquer consulta futura')], ['Motivo', (x) => esc(x.motivo ?? '')],
     ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-ky-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhuma regra: a duplicidade não é verificada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma regra: a duplicidade não é verificada.</p>';
   document.querySelectorAll('#kyList [data-ky-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar a regra?')) return;
     await api('POST', `/duplicate-rules/${bt.dataset.kyOff}/deactivate`); toast('Regra desativada'); loadDuplicateRules();
@@ -14347,7 +14355,7 @@ const loadRestrictions = run(async () => {
   $('#kzList').innerHTML = r.restricoes.length ? table([['Para', (x) => `${esc(x.alvo.nome)}<div class="sub">${x.alvo.tipo}</div>`], ['Regra', (x) => esc(x.regra)],
     ['Motivo', (x) => esc(x.motivo)], ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-kz-off="${x.id}">Desativar</button>` : '')]], r.restricoes)
-    : '<p class="muted">Nenhuma restrição.</p>';
+    : '<p class="muted estado-vazio">Nenhuma restrição.</p>';
   document.querySelectorAll('#kzList [data-kz-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar a restrição?')) return;
     await api('POST', `/booking-restrictions/${bt.dataset.kzOff}/deactivate`); toast('Restrição desativada'); loadRestrictions();
@@ -14382,7 +14390,7 @@ const loadTaskForces = run(async () => {
     ['Convocação', (x) => `${x.aderiram}/${x.convidados} marcaram<div class="sub">adesão ${String(x.adesao_pct).replace('.', ',')}%</div>`],
     ['Situação', (x) => badge(x.situacao === 'ativo' ? 'ativo' : 'cancelado')],
     ['', (x) => `<button class="sm" data-km-conv="${x.id}">Convidados</button>${x.situacao === 'ativo' ? ` <button class="sm" data-km-inv="${x.id}">Convocar</button>${xfAdmin() ? ` <button class="sm" data-km-off="${x.id}">Cancelar</button>` : ''}` : ''}`]], r.mutiroes)
-    : '<p class="muted">Nenhum mutirão.</p>';
+    : '<p class="muted estado-vazio">Nenhum mutirão.</p>';
   document.querySelectorAll('#kmList [data-km-inv]').forEach((bt) => bt.onclick = run(async () => {
     const id = bt.dataset.kmInv, sim = await api('POST', `/task-forces/${id}/invite`, { simular: true, limite: 200 });
     const fora = Object.entries(sim.fora).map(([k, n]) => `${n} ${({ obito: 'óbito', ja_convidado: 'já convidado(s)', sem_whatsapp: 'sem WhatsApp' })[k] ?? k}`).join(', ');
@@ -14442,7 +14450,7 @@ const loadCheckout = run(async () => {
     ['Documentos', (x) => (x.documentos.length ? x.documentos.map((dc) => `<div class="sub">${esc(dc.tipo)} ${esc(dc.codigo)}</div>`).join('') : '—')],
     ['Check-out', (x) => (x.checkout ? `${badge(x.checkout.resultado === 'concluido' ? 'concluido' : 'pendente')}<div class="sub">${esc(x.checkout.por)}${x.checkout.observacoes ? ` · ${esc(x.checkout.observacoes)}` : ''}</div>`
       : ['em_atendimento', 'realizado'].includes(x.agendamento.situacao) ? `<button class="sm" data-kx-ok="${x.agendamento.id}">Fazer check-out</button>` : `<span class="muted">${esc(x.agendamento.situacao)}</span>`)]], r.itens)
-    : '<p class="muted">Nenhum atendimento no dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento no dia.</p>';
   document.querySelectorAll('#kxList [data-kx-ok]').forEach((bt) => bt.onclick = run(async () => {
     const v = await api('GET', `/appointments/${bt.dataset.kxOk}/checkout`);
     const lista = v.pendencias.length ? `<p class="small">O paciente sai com ${v.pendencias.length} pendência(s):</p><ul class="small">${v.pendencias.map((p) => `<li>${KX_TIPO[p.tipo] ?? p.tipo}: ${esc(p.descricao)}</li>`).join('')}</ul><p class="small">Marque agora ou registre o combinado.</p>`
@@ -14464,7 +14472,7 @@ const loadSendWindow = run(async () => {
   $('#kuInfo').innerHTML = (j ? `<div class="notice ok">Janela ativa: <b>${j.inicio}–${j.fim}</b>, ${esc(j.dias_nome)}. Adiáveis: ${j.eventos.map(esc).join(', ')}.<div class="sub">Definida por ${esc(j.criada.por)} em ${new Date(j.criada.em).toLocaleString('pt-BR')}</div></div>`
     : '<div class="notice info">Sem janela: as mensagens saem a qualquer hora.</div>')
     + (r.retidos.length ? `<h4>Retidas (${r.total_retidos})</h4>${table([['Evento', (x) => esc(x.evento)], ['Quantidade', (x) => x.quantidade], ['Saem em', (x) => new Date(x.sai_em).toLocaleString('pt-BR')]], r.retidos)}`
-      : '<p class="muted">Nenhuma mensagem retida.</p>');
+      : '<p class="muted estado-vazio">Nenhuma mensagem retida.</p>');
 });
 $('#kuRefresh').onclick = () => loadSendWindow();
 $('#kuNova').onclick = run(async () => {
@@ -14498,7 +14506,7 @@ const loadPriorAuth = run(async () => {
     ['Pedido', (x) => (x.pedido ? `${esc(KB_CANAL.find((c) => c[0] === x.pedido.canal)?.[1] ?? x.pedido.canal)}${x.pedido.protocolo_operadora ? ` · ${esc(x.pedido.protocolo_operadora)}` : ''}<div class="sub">prazo ${new Date(x.pedido.prazo).toLocaleDateString('pt-BR')}</div>` : '—')],
     ['Risco', (x) => bdg(KB_RISCO[x.risco]?.[1] ?? 'pendente', KB_RISCO[x.risco]?.[0] ?? x.risco)],
     ['', (x) => (x.pedido ? `<button class="sm" data-kb-resp="${x.pedido.id}">Resposta</button> <button class="sm" data-kb-off="${x.pedido.id}">Cancelar</button>` : `<button class="sm" data-kb-new="${esc(x.agendamento.protocolo)}">Pedir</button>`)]], r.itens)
-    : '<p class="muted">Nenhum agendamento aguardando autorização.</p>';
+    : '<p class="muted estado-vazio">Nenhum agendamento aguardando autorização.</p>';
   document.querySelectorAll('#kbList [data-kb-new]').forEach((bt) => bt.onclick = run(async () => {
     const f = await ask(`Pedido de autorização · ${bt.dataset.kbNew}`, '<p class="small">O paciente é avisado pelo WhatsApp do pedido e do prazo.</p>', [
       { name: 'canal', label: 'Canal', options: KB_CANAL }, { name: 'protocolo_operadora', label: 'Protocolo da operadora (opcional)' },
@@ -14534,7 +14542,7 @@ const loadNotices = run(async () => {
     ['Para', (x) => esc([x.profissional?.nome, x.sala?.nome].filter(Boolean).join(' · ') || 'Geral')], ['Aviso', (x) => esc(x.mensagem)],
     ['Visível', (x) => (x.publico ? bdg('confirmado', 'público') : bdg('pendente', 'interno'))], ['Situação', (x) => badge(x.ativo ? 'ativo' : 'cancelado')],
     ['', (x) => (x.ativo ? `<button class="sm" data-ke-off="${x.id}">Desativar</button>` : '')]], r.avisos)
-    : '<p class="muted">Nenhum aviso.</p>';
+    : '<p class="muted estado-vazio">Nenhum aviso.</p>';
   document.querySelectorAll('#keList [data-ke-off]').forEach((bt) => bt.onclick = run(async () => {
     await api('POST', `/schedule-notices/${bt.dataset.keOff}/deactivate`, {}); toast('Aviso desativado'); loadNotices();
   }));
@@ -14562,7 +14570,7 @@ const loadBalanced = run(async () => {
   $('#qdList').innerHTML = r.regras.length ? table([['Especialidade', (x) => esc(x.especialidade?.nome ?? 'Todas')],
     ['Janela', (x) => `próximos ${x.janela_dias} dia(s)`], ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-qd-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhuma regra: a busca segue a ordem dos horários.</p>';
+    : '<p class="muted estado-vazio">Nenhuma regra: a busca segue a ordem dos horários.</p>';
   document.querySelectorAll('#qdList [data-qd-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar a regra?')) return;
     await api('POST', `/balanced-distribution/${bt.dataset.qdOff}/deactivate`); toast('Regra desativada'); loadBalanced();
@@ -14577,7 +14585,7 @@ const loadBalancedLoad = run(async () => {
   const r = await api('GET', `/balanced-distribution/load?especialidade_id=${e}`);
   $('#qdCarga').innerHTML = `<p class="small muted">Próximos ${r.janela_dias} dia(s) · ${r.total} agendamento(s)${r.regra_ativa ? '' : ' · sem regra ativa para esta especialidade'}</p>`
     + (r.profissionais.length ? table([['Profissional', (x) => esc(x.profissional.nome)], ['Agendados', (x) => x.agendados], ['Participação', (x) => `${x.participacao}%`]], r.profissionais)
-      : '<p class="muted">Nenhum profissional ativo nesta especialidade.</p>');
+      : '<p class="muted estado-vazio">Nenhum profissional ativo nesta especialidade.</p>');
 });
 $('#qdRefresh').onclick = () => loadBalanced();
 $('#qdEsp').onchange = () => loadBalancedLoad();
@@ -14597,7 +14605,7 @@ const loadFutureLimits = run(async () => {
   $('#qlList').innerHTML = r.regras.length ? table([['Regra', (x) => esc(x.descricao)], ['Criada', (x) => `${diaBR(String(x.criada.em).slice(0, 10))}<div class="sub">${esc(x.criada.por)}</div>`],
     ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-ql-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhum limite: o paciente pode ter quantos agendamentos futuros quiser.</p>';
+    : '<p class="muted estado-vazio">Nenhum limite: o paciente pode ter quantos agendamentos futuros quiser.</p>';
   document.querySelectorAll('#qlList [data-ql-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar o limite?')) return;
     await api('POST', `/future-booking-limits/${bt.dataset.qlOff}/deactivate`); toast('Limite desativado'); loadFutureLimits();
@@ -14630,7 +14638,7 @@ const loadSameDay = run(async () => {
     ['Atendimento', (x) => `${esc(x.procedimento)}<div class="sub">${esc(x.profissional ?? '')} · ${esc(x.protocolo)}</div>`],
     ['Lembrete', (x) => (x.lembrete_em ? hhmm(x.lembrete_em) : '—')], ['Situação', (x) => bdg(...(QR_SIT[x.situacao] ?? ['agendado', x.situacao]))],
     ['', (x) => (x.pode_liberar ? `<button class="sm" data-qr-lib="${x.id}">Liberar vaga</button>` : '')]], r.itens)
-    : '<p class="muted">Nenhum atendimento neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento neste dia.</p>';
   document.querySelectorAll('#qrList [data-qr-lib]').forEach((bt) => bt.onclick = run(async () => {
     const f = await ask('Liberar a vaga', '<p class="small">O agendamento é cancelado e o horário volta para encaixe e para a fila de espera.</p>', [{ name: 'motivo', label: 'Observação (opcional)' }]);
     if (!f) return;
@@ -14712,7 +14720,7 @@ const loadCancelDeadlines = run(async () => {
     ['Prazo', (x) => `até ${x.horas} h antes`], ['Criada', (x) => `${diaBR(String(x.criada.em).slice(0, 10))}<div class="sub">${esc(x.criada.por)}</div>`],
     ['Situação', (x) => badge(x.ativa ? 'ativo' : 'inativo')],
     ['', (x) => (x.ativa && xfAdmin() ? `<button class="sm" data-qp-off="${x.id}">Desativar</button>` : '')]], r.regras)
-    : '<p class="muted">Nenhum prazo próprio: vale o padrão do hospital.</p>';
+    : '<p class="muted estado-vazio">Nenhum prazo próprio: vale o padrão do hospital.</p>';
   document.querySelectorAll('#qpList [data-qp-off]').forEach((bt) => bt.onclick = run(async () => {
     if (!confirm('Desativar o prazo?')) return;
     await api('POST', `/cancellation-deadlines/${bt.dataset.qpOff}/deactivate`); toast('Prazo desativado'); loadCancelDeadlines();
@@ -14743,11 +14751,11 @@ const loadAutoRelease = run(async () => {
     ['Procedimento', (x) => `${esc(x.procedimento)}<div class="sub">${esc(x.profissional ?? '')} · ${esc(x.protocolo)}</div>`],
     ['Libera às', (x) => hhmm(x.libera_em)], ['Aviso', (x) => (x.avisado ? 'enviado' : g?.aviso_horas ? 'não enviado' : '—')],
     ['', (x) => (x.sera_liberado ? bdg('pendente', 'será liberado') : bdg('agendado', 'fica (sem aviso)'))]], r.proximas_24h)
-    : '<p class="muted">Nenhum agendamento sem confirmação perto do prazo.</p>';
+    : '<p class="muted estado-vazio">Nenhum agendamento sem confirmação perto do prazo.</p>';
   $('#qaList').innerHTML = r.historico.length ? table([['Atendimento', (x) => `${diaBR(new Date(x.inicio).toLocaleDateString('sv-SE', { timeZone: state.tz }))} ${hhmm(x.inicio)}`],
     ['Paciente', (x) => esc(x.paciente.nome)], ['Procedimento', (x) => `${esc(x.procedimento)}<div class="sub">${esc(x.protocolo)}</div>`],
     ['Situação', (x) => bdg(...(QA_SIT[x.situacao] ?? ['agendado', x.situacao]))]], r.historico)
-    : '<p class="muted">Nenhuma liberação nos últimos 7 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhuma liberação nos últimos 7 dias.</p>';
 });
 $('#qaRefresh').onclick = () => loadAutoRelease();
 $('#qaProcessar').onclick = run(async () => {
@@ -14819,7 +14827,7 @@ const loadCascade = run(async () => {
       ['Ofertada', (o) => `${hhmm(o.ofertada_em)}<div class="sub">responde até ${quando(o.vence_em)}</div>`],
       ['Situação', (o) => `${bdg(...QO_ST[o.status])}${o.agendamento ? `<div class="sub">${esc(o.agendamento)}</div>` : ''}${o.respondida ? `<div class="sub">${esc(o.respondida.por)}</div>` : ''}`],
       ['', (o) => (o.status === 'ofertada' ? `<button class="small" data-qo-sim="${o.id}">Aceitou</button> <button class="small" data-qo-nao="${o.id}">Não pode</button>` : '')]], v.ofertas)).join('')
-    : '<p class="muted">Nenhuma vaga oferecida no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma vaga oferecida no período.</p>';
 });
 $('#qoList').onclick = run(async (ev) => {
   const bt = ev.target.closest('button'); if (!bt) return;
@@ -14863,7 +14871,7 @@ const loadFamily = run(async () => {
   $('#qfList').innerHTML = r.grupos.length ? table([['Criado', (g) => `${quando(g.criado.em)}<div class="sub">${esc(g.criado.por)}</div>`],
     ['Responsável', (g) => `${esc(g.contato.nome ?? '—')}<div class="sub">${esc(g.contato.telefone ?? 'sem telefone')}</div>`],
     ['Agendamentos', (g) => g.agendamentos.map((a) => `${hhmm(a.inicio)} ${esc(a.paciente)} <span class="sub">${esc(a.protocolo)} · ${esc(a.status)}</span>`).join('<br>')]], r.grupos)
-    : '<p class="muted">Nenhum agendamento em família no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum agendamento em família no período.</p>';
 });
 $('#qfBuscar').onclick = run(async () => {
   const op = $('#qfProc').selectedOptions[0]; if (!op) return;
@@ -14871,7 +14879,7 @@ $('#qfBuscar').onclick = run(async () => {
   qfBlocos = r.blocos;
   $('#qfBlocos').innerHTML = r.blocos.length ? table([['Dia', (b) => diaBR(b.dia)], ['Horários', (b) => b.horarios.map((h) => hhmm(h.inicio)).join(' · ')],
     ['Profissional', (b) => esc(b.profissional?.nome ?? '—')], ['', (b, i) => `<button class="small primary" data-qf-bloco="${qfBlocos.indexOf(b)}">Marcar</button>`]], r.blocos)
-    : `<p class="muted">Nenhum bloco de ${r.quantidade} horários seguidos no período.${r.bloqueios?.length ? ` ${esc(r.bloqueios.map((b) => b.mensagem).join(' '))}` : ''}</p>`;
+    : `<p class="muted estado-vazio">Nenhum bloco de ${r.quantidade} horários seguidos no período.${r.bloqueios?.length ? ` ${esc(r.bloqueios.map((b) => b.mensagem).join(' '))}` : ''}</p>`;
 });
 $('#qfBlocos').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-qf-bloco]'); if (!bt) return;
@@ -14899,7 +14907,7 @@ const loadInvites = run(async () => {
     ['Válido até', (c) => diaBR(c.valido_ate)], ['Envio', (c) => (c.enviado_em ? `WhatsApp ${quando(c.enviado_em)}` : 'não enviado')],
     ['Situação', (c) => `${bdg(...(QI_SIT[c.situacao] ?? ['agendado', c.situacao]))}${c.agendamento ? `<div class="sub">${esc(c.agendamento.protocolo)} · ${quando(c.agendamento.inicio)}</div>` : ''}${c.cancelamento ? `<div class="sub">${esc(c.cancelamento.motivo)}</div>` : ''}`],
     ['', (c) => (c.situacao === 'pendente' || c.situacao === 'vencido' ? `<button class="small" data-qi-cancel="${c.id}">Cancelar</button>` : '')]], r.convites)
-    : '<p class="muted">Nenhum convite.</p>';
+    : '<p class="muted estado-vazio">Nenhum convite.</p>';
 });
 $('#qiRefresh').onclick = () => loadInvites();
 $('#qiSit').onchange = () => loadInvites();
@@ -14964,7 +14972,7 @@ const loadEarly = run(async () => {
     ['Aceita', (x) => `${x.qualquer_profissional ? 'qualquer profissional' : 'o mesmo profissional'}<div class="sub">aviso mínimo ${x.aviso_minimo_horas} h</div>`],
     ['Ofertas', (x) => x.ofertas.map((o) => `${quando(o.vaga)} ${bdg(...YA_OF[o.status])}${o.status === 'ofertada' ? ` <button class="small" data-ya-sim="${o.id}">Aceitou</button> <button class="small" data-ya-nao="${o.id}">Manteve</button>` : ''}${o.novo ? ` <span class="sub">${esc(o.novo)}</span>` : ''}`).join('<br>') || '—'],
     ['Situação', (x) => bdg(...YA_SIT[x.situacao])], ['', (x) => (x.situacao === 'ativo' ? `<button class="small" data-ya-cancel="${x.id}">Cancelar</button>` : '')]], r.pedidos)
-    : '<p class="muted">Nenhum pedido de antecipação.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido de antecipação.</p>';
 });
 $('#yaRefresh').onclick = () => loadEarly();
 $('#yaNovo').onclick = run(async () => {
@@ -14999,7 +15007,7 @@ const loadTransfers = run(async () => {
     ['De', (x) => `${esc(x.de.paciente)}<div class="sub">${esc(x.de.protocolo)}</div>`],
     ['Para', (x) => `${esc(x.para.paciente)}<div class="sub">${esc(x.para.protocolo)} · ${esc(x.para.status)}</div>`],
     ['Motivo', (x) => esc(x.motivo ?? '—')], ['Registro', (x) => `${quando(x.criado.em)}<div class="sub">${esc(x.criado.por)}</div>`]], r.cessoes)
-    : '<p class="muted">Nenhuma vaga cedida nos últimos 60 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhuma vaga cedida nos últimos 60 dias.</p>';
 });
 $('#yvRefresh').onclick = () => loadTransfers();
 $('#yvNova').onclick = run(async () => {
@@ -15055,7 +15063,7 @@ const loadProfAgendas = run(async () => {
     ['Envio', (x) => (x.config ? `${x.config.horario} na véspera<div class="sub">${esc(x.config.telefone)}${x.config.enviar_vazia ? ' · manda o dia vazio' : ''}</div>` : '<span class="muted">desligado</span>')],
     ['Últimos envios', (x) => (x.config?.envios?.length ? x.config.envios.map((e) => `${diaBR(e.dia)}: ${e.total}${e.enviado ? '' : ' (não enviado)'}`).join('<br>') : '—')],
     ['', (x) => `<button class="small" data-yp-ver="${x.id}">Prévia</button>${xfAdmin() ? ` <button class="small" data-yp-cfg="${x.id}">Configurar</button>${x.config ? ` <button class="small" data-yp-off="${x.config.id}">Desligar</button>` : ''}` : ''}`]], r.profissionais)
-    : '<p class="muted">Nenhum profissional ativo.</p>';
+    : '<p class="muted estado-vazio">Nenhum profissional ativo.</p>';
   state.ypLista = r.profissionais;
 });
 $('#ypRefresh').onclick = () => loadProfAgendas();
@@ -15088,7 +15096,7 @@ const loadSwaps = run(async () => {
   const ladoYt = (l) => `${esc(l.paciente)}<div class="sub">${esc(l.de.protocolo)} ${quando(l.de.inicio)} → ${esc(l.para.protocolo)} ${quando(l.para.inicio)} · ${esc(l.para.status)}</div><div class="sub">consentiu: ${esc(l.consentimento)}</div>`;
   $('#ytList').innerHTML = r.trocas.length ? table([['Procedimento', (x) => esc(x.procedimento)], ['Paciente A', (x) => ladoYt(x.a)], ['Paciente B', (x) => ladoYt(x.b)],
     ['Motivo', (x) => esc(x.motivo ?? '—')], ['Registro', (x) => `${quando(x.criado.em)}<div class="sub">${esc(x.criado.por)}</div>`]], r.trocas)
-    : '<p class="muted">Nenhuma troca nos últimos 60 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhuma troca nos últimos 60 dias.</p>';
 });
 $('#ytRefresh').onclick = () => loadSwaps();
 $('#ytNova').onclick = run(async () => {
@@ -15119,7 +15127,7 @@ const loadSecondOps = run(async () => {
     ${x.agendamento ? `<p class="small">Consulta: ${esc(x.agendamento.protocolo)} · ${quando(x.agendamento.inicio)}</p>` : ''}
     ${x.situacao === 'recebido' ? `<p><button class="sm primary" data-yo-tri="${x.id}">Registrar triagem</button> <button class="sm" data-yo-can="${x.id}">Cancelar</button></p>` : ''}
     ${x.situacao === 'aceito' ? `<p><button class="sm primary" data-yo-ag="${x.id}">Marcar consulta</button> <button class="sm" data-yo-can="${x.id}">Cancelar</button></p>` : ''}</div>`).join('')
-    : '<p class="muted">Nenhum pedido.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido.</p>';
 });
 $('#yoRefresh').onclick = () => loadSecondOps();
 $('#yoSituacao').onchange = () => loadSecondOps();
@@ -15198,7 +15206,7 @@ const loadDeadlines = run(async () => {
     ['Motivo', (x) => esc(x.motivo)], ['Fila', (x) => `${esc(x.fila.prioridade)} · ${esc(x.fila.status)}<div class="sub">desde ${diaBR(x.fila.desde.slice(0, 10))}</div>`],
     ['Situação', (x) => bdg(...YZ_SIT[x.situacao])],
     ['', (x) => `<button class="small" data-yz-def="${x.id}">Mudar</button> <button class="small" data-yz-del="${x.id}">Tirar</button>`]], r.itens)
-    : '<p class="muted">Nenhuma entrada com prazo clínico.</p>';
+    : '<p class="muted estado-vazio">Nenhuma entrada com prazo clínico.</p>';
   const sem = fila.fila.filter((w) => !w.prazo_clinico);
   $('#yzFila').innerHTML = sem.length ? table([['Paciente', (w) => esc(w.paciente)], ['Serviço', (w) => esc(w.procedimento ?? w.especialidade ?? '—')],
     ['Prioridade', (w) => esc(w.prioridade)], ['Desde', (w) => diaBR(String(w.created_at).slice(0, 10))],
@@ -15235,10 +15243,10 @@ const loadDischarge = run(async () => {
     ['Retorno', (x) => `${esc(x.procedimento.nome)}<div class="sub">até ${diaBR(x.prazo)}${x.dias_restantes !== null ? ` · ${x.dias_restantes < 0 ? `vencido há ${-x.dias_restantes} dia(s)` : `${x.dias_restantes} dia(s)`}` : ''}${x.avisado ? ' · avisado' : ''}</div>`],
     ['Situação', (x) => `${bdg(...XA_SIT[x.situacao])}${x.agendamento ? `<div class="sub">${esc(x.agendamento.protocolo)} · ${quando(x.agendamento.inicio)}</div>` : ''}${x.motivo_dispensa ? `<div class="sub">${esc(x.motivo_dispensa)}</div>` : ''}`],
     ['', (x) => x.status === 'pendente' ? `<button class="small primary" data-xa-ag="${x.id}">Marcar</button> <button class="small" data-xa-dis="${x.id}">Dispensar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum retorno nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nenhum retorno nesta situação.</p>';
   $('#xaRegras').innerHTML = rg.itens.length ? table([['Especialidade da internação', (g) => esc(g.especialidade.nome)], ['Retorno', (g) => esc(g.procedimento.nome)],
     ['Prazo', (g) => `${g.dias} dia(s)`], ['Situação', (g) => g.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
-    ['', (g) => g.ativa && state.me?.papel === 'admin' ? `<button class="small" data-xa-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted">Nenhuma regra.</p>';
+    ['', (g) => g.ativa && state.me?.papel === 'admin' ? `<button class="small" data-xa-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted estado-vazio">Nenhuma regra.</p>';
 });
 $('#xaRefresh').onclick = () => loadDischarge();
 $('#xaSituacao').onchange = () => loadDischarge();
@@ -15289,7 +15297,7 @@ const loadInpatientAgenda = run(async () => {
       ['Agendamento', (a) => `${esc(a.procedimento)}<div class="sub">${esc(a.protocolo)}${a.profissional ? ` · ${esc(a.profissional)}` : ''}</div>`],
       ['Decisão', (a) => a.decisao ? `${a.decisao.decisao === 'manter' ? bdg('confirmado', `mantido${a.decisao.transporte_interno ? ' · transporte interno' : ''}`) : bdg('cancelado', 'liberado')}<div class="sub">${esc(a.decisao.por)}${a.decisao.observacao ? ` · ${esc(a.decisao.observacao)}` : ''}</div>`
         : `<button class="small primary" data-xi-man="${a.id}">Manter</button> <button class="small" data-xi-lib="${a.id}">Liberar a vaga</button>`]], p.agendamentos)}</div>`).join('')
-    : '<p class="muted">Nenhum paciente internado com agenda ambulatorial nos próximos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente internado com agenda ambulatorial nos próximos 30 dias.</p>';
 });
 $('#xiRefresh').onclick = () => loadInpatientAgenda();
 $('#xiList').onclick = run(async (ev) => {
@@ -15326,7 +15334,7 @@ const loadCallbacks = run(async () => {
     ['Tentativas', (c) => `${c.tentativas}/3${c.historico.length ? `<div class="sub">${c.historico.map((h) => esc(XL_RES[h.resultado])).join(' · ')}</div>` : ''}`],
     ['Situação', (c) => `${bdg(...XL_SIT[c.status])}${c.resultado ? `<div class="sub">${esc(c.resultado)}</div>` : ''}`],
     ['', (c) => c.status === 'aberto' ? `<button class="small primary" data-xl-ten="${c.id}">Registrar tentativa</button> <button class="small" data-xl-can="${c.id}">Cancelar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum pedido nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido nesta situação.</p>';
 });
 $('#xlRefresh').onclick = () => loadCallbacks();
 $('#xlSituacao').onchange = () => loadCallbacks();
@@ -15370,10 +15378,10 @@ const loadCompanions = run(async () => {
     ['Acompanhante', (i) => i.acompanhante ? `${esc(i.acompanhante.nome)} (${esc(i.acompanhante.parentesco)})<div class="sub">${esc(i.acompanhante.telefone ?? '')}${i.acompanhante.conferido ? ` · conferido por ${esc(i.acompanhante.conferido.por)}` : ''}</div>` : '—'],
     ['Situação', (i) => `${bdg(...XC_SIT[i.situacao])}${i.lembrete_em ? '<div class="sub">lembrado na véspera</div>' : ''}`],
     ['', (i) => ['agendado', 'confirmado'].includes(i.status) && i.situacao !== 'conferido' ? `<button class="small" data-xc-inf="${i.id}">Informar</button> <button class="small primary" data-xc-conf="${i.id}">Conferir na chegada</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum atendimento com exigência de acompanhante neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento com exigência de acompanhante neste dia.</p>';
   $('#xcRegras').innerHTML = rg.itens.length ? table([['Procedimento', (g) => esc(g.procedimento.nome)], ['Idade mínima', (g) => `${g.idade_minima} anos`], ['Motivo', (g) => esc(g.motivo)],
     ['Check-in', (g) => g.bloqueia_checkin ? 'bloqueado sem conferência' : 'só aviso'], ['Situação', (g) => g.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
-    ['', (g) => g.ativa && state.me?.papel === 'admin' ? `<button class="small" data-xc-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted">Nenhuma regra.</p>';
+    ['', (g) => g.ativa && state.me?.papel === 'admin' ? `<button class="small" data-xc-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted estado-vazio">Nenhuma regra.</p>';
 });
 $('#xcRefresh').onclick = () => loadCompanions();
 $('#xcData').onchange = () => loadCompanions();
@@ -15432,7 +15440,7 @@ const loadLateNotices = run(async () => {
     ['Atraso', (i) => `${i.minutos} min ${i.decisao === 'dentro' ? bdg('confirmado', 'na tolerância') : bdg('cancelado', 'fora da tolerância')}<div class="sub">chega ${hhmm(i.chegada_prevista)} · tolerância ${i.tolerancia_minutos} min · ${WA_CANAL[i.canal]}</div>`],
     ['Situação', (i) => `${bdg(...WA_ST[i.status])}${i.novo_agendamento ? `<div class="sub">→ ${esc(i.novo_agendamento.protocolo)} ${quando(i.novo_agendamento.inicio)}</div>` : ''}${i.observacao ? `<div class="sub">${esc(i.observacao)}</div>` : ''}`],
     ['', (i) => i.status === 'aberto' ? `${i.decisao === 'fora' ? `<button class="small" data-wa-rem="${i.id}">Remarcar</button> ` : ''}<button class="small primary" data-wa-man="${i.id}">${i.decisao === 'fora' ? 'Receber assim mesmo' : 'Ciente'}</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum aviso de atraso neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum aviso de atraso neste dia.</p>';
   $('#waRegras').innerHTML = `<p class="small muted">Sem tolerância cadastrada: ${rg.padrao_sem_regra} minutos.</p>` + (rg.itens.length ? table([['Procedimento', (g) => g.procedimento ? esc(g.procedimento.nome) : '<b>Padrão do hospital</b>'],
     ['Tolerância', (g) => `${g.minutos} min`], ['Situação', (g) => g.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
     ['', (g) => g.ativa && adm ? `<button class="small" data-wa-off="${g.id}">Desativar</button>` : '']], rg.itens) : '');
@@ -15496,10 +15504,10 @@ const loadPrepConfirm = run(async () => {
     ['Procedimento', (i) => `${esc(i.procedimento)}<div class="sub">${esc(i.preparo)}${i.bloqueia_checkin ? ' · bloqueia o check-in' : ''}</div>`],
     ['Situação', (i) => `${bdg(...WP_SIT[i.situacao])}${i.resposta ? `<div class="sub">${esc(WA_CANAL[i.resposta.canal])} · ${esc(i.resposta.por)}${i.resposta.observacao ? ` · ${esc(i.resposta.observacao)}` : ''}</div>` : i.pergunta_em ? '<div class="sub">perguntado na véspera</div>' : ''}`],
     ['', (i) => ['agendado', 'confirmado'].includes(i.status) ? `<button class="small primary" data-wp-resp="${i.id}">Registrar resposta</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum atendimento com confirmação de preparo neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento com confirmação de preparo neste dia.</p>';
   $('#wpRegras').innerHTML = rg.itens.length ? table([['Preparo', (g) => esc(g.preparo.titulo)], ['Procedimentos', (g) => g.procedimentos],
     ['Check-in', (g) => g.bloqueia_checkin ? 'bloqueado sem confirmação' : 'só aviso'], ['Situação', (g) => g.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
-    ['', (g) => g.ativa && adm ? `<button class="small" data-wp-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted">Nenhuma regra.</p>';
+    ['', (g) => g.ativa && adm ? `<button class="small" data-wp-off="${g.id}">Desativar</button>` : '']], rg.itens) : '<p class="muted estado-vazio">Nenhuma regra.</p>';
 });
 $('#wpRefresh').onclick = () => loadPrepConfirm();
 $('#wpData').onchange = () => loadPrepConfirm();
@@ -15543,10 +15551,10 @@ const loadPrecautionRooms = run(async () => {
     ['Sala', (i) => `${esc(i.sala.nome)}${i.atendimentos_depois_na_sala ? `<div class="sub">${i.atendimentos_depois_na_sala} atendimento(s) depois</div>` : ''}`],
     ['Situação', (i) => `${bdg(...WI_SIT[i.situacao])}${i.limpeza ? `<div class="sub">limpeza ${esc(i.limpeza.situacao)}</div>` : ''}`],
     ['', (i) => !i.sala.isolamento && !i.limpeza ? `<button class="small primary" data-wi-limp="${i.id}">Pedir limpeza terminal</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum atendimento de paciente em precaução neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum atendimento de paciente em precaução neste dia.</p>';
   $('#wiSalas').innerHTML = sl.itens.length ? table([['Sala', (s) => `${esc(s.sala.nome)}${s.sala.andar ? `<div class="sub">${esc(s.sala.andar)}</div>` : ''}`],
     ['Situação', (s) => s.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
-    ['', (s) => s.ativa && adm ? `<button class="small" data-wi-off="${s.id}">Desativar</button>` : '']], sl.itens) : '<p class="muted">Nenhuma sala de isolamento cadastrada.</p>';
+    ['', (s) => s.ativa && adm ? `<button class="small" data-wi-off="${s.id}">Desativar</button>` : '']], sl.itens) : '<p class="muted estado-vazio">Nenhuma sala de isolamento cadastrada.</p>';
 });
 $('#wiRefresh').onclick = () => loadPrecautionRooms();
 $('#wiData').onchange = () => loadPrecautionRooms();
@@ -15583,10 +15591,10 @@ const loadCriticalFollowups = run(async () => {
     ['Prazo', (i) => `${quando(i.prazo)}${i.horas_restantes !== null ? `<div class="sub">${i.horas_restantes >= 0 ? `faltam ${i.horas_restantes} h` : `vencida há ${-i.horas_restantes} h`}</div>` : ''}`],
     ['Situação', (i) => `${bdg(...WV_SIT[i.situacao])}${i.agendamento ? `<div class="sub">${esc(i.agendamento.protocolo)} ${quando(i.agendamento.inicio)}</div>` : ''}${i.motivo_dispensa ? `<div class="sub">${esc(i.motivo_dispensa)}</div>` : ''}`],
     ['', (i) => i.status === 'pendente' ? `<button class="small primary" data-wv-ag="${i.id}">Marcar</button> <button class="small" data-wv-dis="${i.id}">Dispensar</button>` : '']], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
   $('#wvConfigs').innerHTML = cf.itens.length ? table([['Consulta', (c) => esc(c.procedimento.nome)], ['Prazo', (c) => `${c.prazo_horas} h`],
     ['Situação', (c) => c.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
-    ['', (c) => c.ativa && adm ? `<button class="small" data-wv-off="${c.id}">Desativar</button>` : '']], cf.itens) : '<p class="muted">Sem configuração: a comunicação do valor crítico não abre consulta.</p>';
+    ['', (c) => c.ativa && adm ? `<button class="small" data-wv-off="${c.id}">Desativar</button>` : '']], cf.itens) : '<p class="muted estado-vazio">Sem configuração: a comunicação do valor crítico não abre consulta.</p>';
 });
 $('#wvRefresh').onclick = () => loadCriticalFollowups();
 $('#wvSit').onchange = () => loadCriticalFollowups();
@@ -15639,10 +15647,10 @@ const loadFastingCutoffs = run(async () => {
     ['Hora-limite', (f) => `início até as <b>${esc(f.hora_limite)}</b>${f.motivo ? `<div class="sub">${esc(f.motivo)}</div>` : ''}`],
     ['Situação', (f) => f.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
     ['', (f) => f.ativa && adm ? `<button class="small" data-wj-off="${f.id}">Desativar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma hora-limite cadastrada: os exames com jejum seguem a grade inteira.</p>';
+    : '<p class="muted estado-vazio">Nenhuma hora-limite cadastrada: os exames com jejum seguem a grade inteira.</p>';
   $('#wjPreps').innerHTML = r.preparos.length ? table([['Preparo', (p) => `${esc(p.titulo)}<div class="sub">${esc(p.codigo)}</div>`], ['Jejum', (p) => `${p.jejum_horas} h`],
     ['Hora-limite em vigor', (p) => { const f = ativa(p.id) ?? geral; return f ? `até as ${esc(f.hora_limite)}${f.preparo ? '' : ' <span class="sub">(geral)</span>'}` : '<span class="muted">sem limite</span>'; }]], r.preparos)
-    : '<p class="muted">Nenhum preparo com jejum no cadastro.</p>';
+    : '<p class="muted estado-vazio">Nenhum preparo com jejum no cadastro.</p>';
 });
 $('#wjRefresh').onclick = () => loadFastingCutoffs();
 $('#wjNova').onclick = run(async () => {
@@ -15675,11 +15683,11 @@ const loadRenalChecks = run(async () => {
     ['Função renal', (i) => i.tfg != null ? `filtração <b>${i.tfg}</b> (corte ${i.tfg_minima})<div class="sub">creatinina ${i.creatinina} mg/dL · ${quando(i.resultado_em)}</div>` : i.creatinina != null ? `creatinina ${i.creatinina} mg/dL` : '<span class="muted">sem creatinina no prazo</span>'],
     ['Situação', (i) => `${bdg(...WR_SIT[i.situacao])}${i.motivo_texto && i.situacao === 'pendente' ? `<div class="sub">${esc(i.motivo_texto)}</div>` : ''}${i.liberacao ? `<div class="sub">${esc(i.liberacao.medico)}: ${esc(i.liberacao.motivo)}</div>` : ''}`],
     ['', (i) => i.situacao === 'pendente' ? `<button class="small" data-wr-re="${i.id}">Conferir de novo</button>${adm ? ` <button class="small primary" data-wr-lib="${i.id}">Liberação médica</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
   $('#wrConfigs').innerHTML = cf.itens.length ? table([['Corte da filtração', (c) => `${c.tfg_minima} mL/min/1,73 m²`], ['Validade da creatinina', (c) => `${c.validade_dias} dias antes do exame`],
     ['Situação', (c) => c.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')], ['Criada', (c) => `${quando(c.criada.em)}<div class="sub">${esc(c.criada.por)}</div>`],
     ['', (c) => c.ativa && adm ? `<button class="small" data-wr-off="${c.id}">Desativar</button>` : '']], cf.itens)
-    : '<p class="muted">Nenhuma configuração: a regra está desligada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma configuração: a regra está desligada.</p>';
 });
 $('#wrRefresh').onclick = () => loadRenalChecks();
 $('#wrSit').onchange = () => loadRenalChecks();
@@ -15719,7 +15727,7 @@ const loadLatexRooms = run(async () => {
     ['Procedimento', (i) => esc(i.procedimento)], ['Alergia', (i) => `${esc(i.alergia)}${i.precaucao ? `<div class="sub">${bdg('cancelado', 'em precaução')}</div>` : ''}`],
     ['Sala', (i) => `${esc(i.sala.nome)}${i.sala.isolamento ? '<div class="sub">isolamento</div>' : ''}${i.atendimentos_antes_na_sala ? `<div class="sub">${i.atendimentos_antes_na_sala} atendimento(s) antes</div>` : ''}`],
     ['Situação', (i) => bdg(...WL_SIT[i.situacao])]], r.itens)
-    : '<p class="muted">Nenhum paciente alérgico a látex na agenda deste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente alérgico a látex na agenda deste dia.</p>';
 });
 $('#wlRefresh').onclick = () => loadLatexRooms();
 $('#wlData').onchange = () => loadLatexRooms();
@@ -15734,7 +15742,7 @@ const loadContrastAllergy = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Alergia', (i) => esc(i.alergias)],
     ['Situação', (i) => `${bdg(...YC_SIT[i.situacao])}${i.resolucao ? `<div class="sub">${esc(i.resolucao.medico)}: ${esc(i.resolucao.esquema ?? i.resolucao.motivo)}</div>` : ''}`],
     ['', (i) => i.situacao === 'pendente' ? `<button class="small primary" data-yc-pre="${i.id}">Registrar pré-medicação</button>${adm ? ` <button class="small" data-yc-dis="${i.id}">Dispensar</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
 });
 $('#ycRefresh').onclick = () => loadContrastAllergy();
 $('#ycSit').onchange = () => loadContrastAllergy();
@@ -15769,7 +15777,7 @@ const loadMriScreenings = run(async () => {
     ['Respostas', (i) => i.respondido ? `${i.riscos.length ? i.riscos.map((x) => bdg('cancelado', x)).join(' ') : 'sem risco'}${i.claustrofobia ? `<div class="sub">claustrofobia</div>` : ''}<div class="sub">${esc(i.respondido.canal ?? '')} · ${quando(i.respondido.em)}</div>` : '<span class="muted">sem resposta</span>'],
     ['Situação', (i) => `${bdg(...XR_SIT[i.situacao])}${i.decisao ? `<div class="sub">${esc(i.decisao.radiologista)}: ${esc(i.decisao.motivo)}</div>` : ''}`],
     ['', (i) => `${['pendente', 'liberado', 'risco'].includes(i.situacao) ? `<button class="small" data-xr-resp="${i.agendamento.id}">Questionário</button>` : ''}${i.situacao === 'risco' && adm ? ` <button class="small primary" data-xr-rev="${i.id}">Decisão do radiologista</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
 });
 $('#xrRefresh').onclick = () => loadMriScreenings();
 $('#xrSit').onchange = () => loadMriScreenings();
@@ -15803,7 +15811,7 @@ const loadPregnancyChecks = run(async () => {
     ['Exame', (i) => esc(i.exame)],
     ['Situação', (i) => `${bdg(...XG_SIT[i.situacao])}${i.confirmacao ? `<div class="sub">${esc(i.confirmacao.resultado_texto)}${i.confirmacao.liberacao ? ` · liberada por ${esc(i.confirmacao.liberacao.medico)}` : ''}</div>` : ''}`],
     ['', (i) => !i.confirmacao ? `<button class="small primary" data-xg-reg="${i.id}">Registrar</button>` : i.situacao === 'gestante' && adm ? `<button class="small" data-xg-lib="${i.confirmacao.id}">Liberação médica</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com radiação ou contraste no escopo neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com radiação ou contraste no escopo neste dia.</p>';
 });
 $('#xgRefresh').onclick = () => loadPregnancyChecks();
 $('#xgData').onchange = () => loadPregnancyChecks();
@@ -15830,7 +15838,7 @@ const loadWeightLimits = run(async () => {
   $('#xpList').innerHTML = r.itens.length ? table([['Equipamento', (e) => `${esc(e.nome)}<div class="sub">${esc(e.modalidade)} · ${esc(e.sala)}</div>`],
     ['Limite da mesa', (e) => e.peso_max_kg != null ? `<b>${e.peso_max_kg} kg</b>` : '<span class="muted">sem limite</span>'],
     ['', (e) => adm ? `<button class="small" data-xp-lim="${e.id}">Definir limite</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum equipamento cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum equipamento cadastrado.</p>';
 });
 $('#xpRefresh').onclick = () => loadWeightLimits();
 $('#xpPeso').onclick = run(async () => {
@@ -15858,7 +15866,7 @@ const loadDiabeticFasting = run(async () => {
   $('#zdList').innerHTML = r.itens.length ? table([['Hora', (i) => quando(i.inicio)], ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${esc(i.protocolo)}</div>`],
     ['Exame', (i) => `${esc(i.exame)}<div class="sub">jejum de ${i.jejum_horas} h</div>`], ['Diabetes', (i) => `<span class="small">${esc(i.diabetes)}</span>`],
     ['', (i) => i.situacao === 'depois_do_limite' ? bdg('cancelado', 'depois do limite') : bdg('confirmado', 'no horário')]], r.itens)
-    : '<p class="muted">Nenhum paciente diabético com exame em jejum neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente diabético com exame em jejum neste dia.</p>';
 });
 $('#zdRefresh').onclick = () => loadDiabeticFasting();
 $('#zdData').onchange = () => loadDiabeticFasting();
@@ -15885,7 +15893,7 @@ const loadAnticoag = run(async () => {
     ['INR', (i) => i.inr ? `${String(i.inr.valor).replace('.', ',')}<div class="sub">${quando(i.inr.em)}</div>` : '—'],
     ['Situação', (i) => `${bdg(...ZK_SIT[i.situacao])}${i.liberacao ? `<div class="sub">liberado: ${esc(i.liberacao.medico)}</div>` : ''}`],
     ['', (i) => `${i.status === 'pendente' ? `<button class="small primary" data-zk-reg="${i.agendamento.id}">Registrar</button>` : ''}${adm && ['pendente', 'suspenso'].includes(i.status) && i.situacao !== 'ok' ? ` <button class="small" data-zk-lib="${i.id}">Liberação médica</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
 });
 const loadBleedingProcs = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -15930,7 +15938,7 @@ const loadRadiation = run(async () => {
     ['Exames na janela', (i) => `<b>${i.exames_na_janela}</b> de ${i.limite}<div class="sub">${i.janela_dias} dias</div>`],
     ['Situação', (i) => `${i.situacao === 'pendente' ? bdg('pendente', 'pendente') : bdg('confirmado', 'justificada')}${i.justificativa ? `<div class="sub">${esc(i.justificativa.medico)}: ${esc(i.justificativa.motivo)}</div>` : ''}`],
     ['', (i) => i.situacao === 'pendente' && adm ? `<button class="small primary" data-zr-just="${i.id}">Justificar</button>` : '']], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
 });
 $('#zrRefresh').onclick = () => loadRadiation();
 $('#zrSit').onchange = () => loadRadiation();
@@ -15947,7 +15955,7 @@ $('#zrPaciente').onclick = run(async () => {
   if (!p) return toast('Paciente não encontrado');
   const h = await api('GET', `/patients/${p.id}/radiation-exposure`);
   $('#zrHist').innerHTML = `<h3>${esc(p.nome)} · ${h.exames_na_janela_ate_hoje} exame(s) em ${h.janela_dias} dias até hoje${h.limite ? ` (limite ${h.limite})` : ''}, ${h.futuros} marcado(s)</h3>`
-    + (h.itens.length ? table([['Data', (x) => quando(x.inicio)], ['Exame', (x) => `${esc(x.exame)}<div class="sub">${esc(x.protocolo)}</div>`], ['Situação', (x) => esc(x.status)]], h.itens) : '<p class="muted">Nenhum exame com radiação na janela.</p>');
+    + (h.itens.length ? table([['Data', (x) => quando(x.inicio)], ['Exame', (x) => `${esc(x.exame)}<div class="sub">${esc(x.protocolo)}</div>`], ['Situação', (x) => esc(x.status)]], h.itens) : '<p class="muted estado-vazio">Nenhum exame com radiação na janela.</p>');
 });
 document.querySelector('#tab-radiacaoacum').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-zr-off],[data-zr-just]'); if (!bt) return;
@@ -15969,11 +15977,11 @@ const loadWaitingAreas = run(async () => {
   $('#zsAreas').innerHTML = ativas.length ? table([['Sala de espera', (w) => `${esc(w.nome)}<div class="sub">${w.capacidade} lugares · ${w.lugares_por_paciente} por paciente · até ${w.pacientes_por_faixa} pacientes a cada ${w.faixa_minutos} min</div>`],
     ['Salas de atendimento', (w) => w.salas.length ? w.salas.map((s) => esc(s.nome)).join(', ') : '<span class="muted">nenhuma</span>'],
     ['', (w) => adm ? `<button class="small" data-zs-salas="${w.id}">Salas</button> <button class="small" data-zs-edit="${w.id}">Editar</button> <button class="small" data-zs-off="${w.id}">Desativar</button>` : '']], ativas)
-    : '<p class="muted">Nenhuma sala de espera cadastrada: a regra não vale.</p>';
+    : '<p class="muted estado-vazio">Nenhuma sala de espera cadastrada: a regra não vale.</p>';
   $('#zsResumo').innerHTML = `<div><b>${o.resumo.salas}</b><span>salas de espera com agenda no dia</span></div><div class="${o.resumo.faixas_lotadas ? 'err' : ''}"><b>${o.resumo.faixas_lotadas}</b><span>faixas lotadas</span></div>`;
   $('#zsList').innerHTML = o.itens.map((w) => `<h3>${esc(w.nome)} · pico de ${w.pico}%</h3>` + table([['Faixa', (f) => quando(f.inicio)], ['Pacientes', (f) => f.pacientes],
     ['Lugares', (f) => `${f.lugares_ocupados} de ${w.capacidade}`], ['Ocupação', (f) => `${f.ocupacao}%`], ['', (f) => bdg(...ZS_SIT[f.situacao])]], w.faixas)).join('')
-    || '<p class="muted">Nenhum agendamento nas salas ligadas a uma sala de espera neste dia.</p>';
+    || '<p class="muted estado-vazio">Nenhum agendamento nas salas ligadas a uma sala de espera neste dia.</p>';
   $('#zsAreas').dataset.areas = JSON.stringify(ativas);
 });
 const zsForm = (w) => ask(w ? 'Editar sala de espera' : 'Nova sala de espera', '', [{ name: 'nome', label: 'Nome', value: w?.nome ?? '', required: true },
@@ -16009,14 +16017,14 @@ const loadMedHold = run(async () => {
     ['Remédios', (i) => (i.itens ?? i.regras).map((x) => `${esc(x.medicamento)} <span class="muted">${esc(x.prazo)}</span>${x.usa === undefined ? '' : x.usa ? (x.suspendeu ? ' · suspendeu' : ' · <b>não suspendeu</b>') : ' · não usa'}`).join('<br>')],
     ['Situação', (i) => `${bdg(...ZM_SIT[i.situacao])}${i.liberacao ? `<div class="sub">${esc(i.liberacao.medico)}: ${esc(i.liberacao.motivo)}</div>` : ''}`],
     ['', (i) => `${i.situacao === 'pendente' ? `<button class="small primary" data-zm-reg="${i.agendamento.id}" data-regras='${esc(JSON.stringify(i.regras))}'>Registrar</button>` : ''}${adm && ['pendente', 'nao_suspenso'].includes(i.situacao) ? ` <button class="small" data-zm-lib="${i.id}">Liberação médica</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nada nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nada nesta situação.</p>';
 });
 const loadMedHoldRules = run(async () => {
   const adm = state.me?.papel === 'admin';
   const r = await api('GET', '/medication-hold-rules');
   $('#zmRegraList').innerHTML = '<h3>Regras por preparo</h3>' + (r.itens.length ? table([['Preparo', (x) => esc(x.preparo)],
     ['Remédio', (x) => `${esc(x.medicamento)}<div class="sub">${x.quando === 'antes' ? 'suspender' : 'não tomar'} ${esc(x.prazo)} ${x.quando} do exame${x.orientacao ? ` · ${esc(x.orientacao)}` : ''}</div>`],
-    ['', (x) => x.ativa ? (adm ? `<button class="small" data-zm-off="${x.id}">Desativar</button>` : bdg('confirmado', 'ativa')) : bdg('cancelado', 'desativada')]], r.itens) : '<p class="muted">Nenhuma regra.</p>');
+    ['', (x) => x.ativa ? (adm ? `<button class="small" data-zm-off="${x.id}">Desativar</button>` : bdg('confirmado', 'ativa')) : bdg('cancelado', 'desativada')]], r.itens) : '<p class="muted estado-vazio">Nenhuma regra.</p>');
   return r;
 });
 $('#zmRefresh').onclick = () => loadMedHold();
@@ -16063,7 +16071,7 @@ const loadPetGlucose = run(async () => {
     ['Glicemia', (i) => i.ultima ? `<b>${i.ultima.mg_dl}</b> mg/dL<div class="sub">${quando(i.ultima.em)} · ${i.medicoes} medição(ões)</div>` : '—'],
     ['Situação', (i) => `${bdg(...ZG_SIT[i.situacao])}${i.liberacao ? `<div class="sub">${esc(i.liberacao.medico)}: ${esc(i.liberacao.motivo)}</div>` : ''}`],
     ['', (i) => `${['agendado', 'confirmado', 'em_atendimento'].includes(i.status) ? `<button class="small primary" data-zg-med="${i.id}">Medir</button>` : ''}${adm && i.situacao === 'alta' ? ` <button class="small" data-zg-lib="${i.id}">Liberação médica</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum PET-CT neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum PET-CT neste dia.</p>';
 });
 $('#zgRefresh').onclick = () => loadPetGlucose();
 $('#zgData').onchange = () => loadPetGlucose();
@@ -16115,7 +16123,7 @@ document.querySelector('#tab-limitesclinicos').onclick = run(async (ev) => {
   if (bt.dataset.lcAba) { ev.preventDefault(); document.querySelector(`#tabs button[data-tab="${bt.dataset.lcAba}"]`)?.click(); return; }
   const i = lcItens.find((x) => x.chave === (bt.dataset.lcEdit ?? bt.dataset.lcOff ?? bt.dataset.lcHist)); if (!i) return;
   if (bt.dataset.lcHist) {
-    await ask(`Histórico: ${i.nome}`, i.historico.map((hh) => `<p class="small">${i.campos.map((c) => `${esc(c.rotulo)}: <b>${esc(lcValor(c, hh.valores[c.nome]))}</b>`).join(' · ')}<br><span class="muted">de ${quando(hh.em)} (${esc(hh.por)}) até ${quando(hh.desativada.em)} (${esc(hh.desativada.por)})</span></p>`).join('') || '<p class="muted">Sem valores anteriores.</p>');
+    await ask(`Histórico: ${i.nome}`, i.historico.map((hh) => `<p class="small">${i.campos.map((c) => `${esc(c.rotulo)}: <b>${esc(lcValor(c, hh.valores[c.nome]))}</b>`).join(' · ')}<br><span class="muted">de ${quando(hh.em)} (${esc(hh.por)}) até ${quando(hh.desativada.em)} (${esc(hh.desativada.por)})</span></p>`).join('') || '<p class="muted estado-vazio">Sem valores anteriores.</p>');
     return;
   }
   if (bt.dataset.lcOff) {
@@ -16145,7 +16153,7 @@ const loadSedation = run(async () => {
     ['Ocupação', (s) => `${s.ocupadas} de ${s.capacidade}`],
     ['Exames', (s) => s.exames.length ? s.exames.map((a) => `${quando(a.inicio)} ${esc(a.paciente)} <span class="muted">${esc(a.exame)}</span>`).join('<br>') : '<span class="muted">nenhum</span>'],
     ['', (s) => s.ativa ? (adm ? `<button class="small" data-ze-off="${s.id}">Cancelar</button>` : bdg('confirmado', 'ativo')) : bdg('cancelado', 'cancelado')]], r.itens)
-    : '<p class="muted">Nenhum período de sedação neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum período de sedação neste dia.</p>';
 });
 const loadSedationProcs = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -16186,7 +16194,7 @@ const loadRespScreen = run(async () => {
     ['Canal', (i) => esc(i.canal)],
     ['Conduta', (i) => i.conduta ? `${esc(i.conduta.nome)}${i.conduta.observacao ? `<div class="sub">${esc(i.conduta.observacao)}</div>` : ''}` : i.situacao === 'sintomatico' ? bdg('cancelado', 'sem conduta') : bdg('confirmado', 'sem sintomas')],
     ['', (i) => i.situacao === 'sintomatico' && !i.conduta ? `<button class="small primary" data-zt-cond="${i.id}">Conduta</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma triagem neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma triagem neste dia.</p>';
 });
 $('#ztRefresh').onclick = () => loadRespScreen();
 $('#ztData').onchange = () => loadRespScreen();
@@ -16219,14 +16227,14 @@ const loadBreastfeeding = run(async () => {
     ['Interrupção', (i) => `${esc(i.prazo)}${i.retomar_em ? `<div class="sub">voltar a amamentar: ${quando(i.retomar_em)}</div>` : ''}`],
     ['Situação', (i) => `${bdg(...ZB_SIT[i.situacao])}${i.resposta ? `<div class="sub">${esc(i.resposta.canal)}</div>` : ''}`],
     ['', (i) => i.situacao === 'pendente' && ['agendado', 'confirmado'].includes(i.agendamento.status) ? `<button class="small primary" data-zb-resp="${i.agendamento.id}">Registrar resposta</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com a pergunta neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com a pergunta neste dia.</p>';
 });
 const loadBreastfeedingRules = run(async () => {
   const adm = state.me?.papel === 'admin';
   const r = await api('GET', '/breastfeeding-rules');
   $('#zbRegraList').innerHTML = '<h3>Regras por exame</h3>' + (r.itens.length ? table([['Exame', (x) => `${esc(x.procedimento)}<div class="sub">${esc(x.codigo)}</div>`],
     ['Interrupção', (x) => `${esc(x.prazo)}${x.orientacao ? `<div class="sub">${esc(x.orientacao)}</div>` : ''}`],
-    ['', (x) => x.ativa ? (adm ? `<button class="small" data-zb-off="${x.id}">Desativar</button>` : bdg('confirmado', 'ativa')) : bdg('cancelado', 'desativada')]], r.itens) : '<p class="muted">Nenhuma regra.</p>');
+    ['', (x) => x.ativa ? (adm ? `<button class="small" data-zb-off="${x.id}">Desativar</button>` : bdg('confirmado', 'ativa')) : bdg('cancelado', 'desativada')]], r.itens) : '<p class="muted estado-vazio">Nenhuma regra.</p>');
 });
 $('#zbRefresh').onclick = () => loadBreastfeeding();
 $('#zbData').onchange = () => loadBreastfeeding();
@@ -16258,7 +16266,7 @@ const loadRecovery = run(async () => {
   $('#zcList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Recuperação', (i) => `${quando(i.recuperacao.de)} até ${quando(i.recuperacao.ate)}<div class="sub">${i.recuperacao.minutos} min</div>`]], r.itens)
-    : '<p class="muted">Nenhum exame sedado neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame sedado neste dia.</p>';
 });
 $('#zcRefresh').onclick = () => loadRecovery();
 $('#zcData').onchange = () => loadRecovery();
@@ -16283,12 +16291,12 @@ const loadExamOrder = run(async () => {
   const ativas = g.itens.filter((x) => x.ativa);
   $('#zoRegras').innerHTML = ativas.length ? table([['Primeiro', (x) => esc(x.primeiro.nome)], ['Depois', (x) => esc(x.depois.nome)], ['Motivo', (x) => esc(x.motivo)],
     ['Modo', (x) => x.modo === 'bloquear' ? bdg('cancelado', 'bloqueia') : bdg('pendente', 'avisa')],
-    ['', (x) => adm ? `<button class="small" data-zo-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted">Nenhuma regra ativa.</p>';
+    ['', (x) => adm ? `<button class="small" data-zo-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted estado-vazio">Nenhuma regra ativa.</p>';
   $('#zoResumo').innerHTML = `<div class="${r.resumo.fora_de_ordem ? 'err' : ''}"><b>${r.resumo.fora_de_ordem}</b><span>pares fora de ordem no dia</span></div>`;
   $('#zoList').innerHTML = r.itens.length ? table([['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Marcado antes', (i) => `${quando(i.marcado_antes.inicio)} ${esc(i.marcado_antes.exame)}<div class="sub">${esc(i.marcado_antes.protocolo)}</div>`],
     ['Deveria ser o primeiro', (i) => `${quando(i.deveria_ser_primeiro.inicio)} ${esc(i.deveria_ser_primeiro.exame)}<div class="sub">${esc(i.deveria_ser_primeiro.protocolo)}</div>`],
-    ['Motivo', (i) => esc(i.motivo)]], r.itens) : '<p class="muted">Nenhum exame fora de ordem neste dia.</p>';
+    ['Motivo', (i) => esc(i.motivo)]], r.itens) : '<p class="muted estado-vazio">Nenhum exame fora de ordem neste dia.</p>';
 });
 $('#zoRefresh').onclick = () => loadExamOrder();
 $('#zoData').onchange = () => loadExamOrder();
@@ -16318,10 +16326,10 @@ const loadIvAccess = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.motivo)}</div>`],
     ['Último acesso que deu certo', (i) => `${zvAcesso(i.ultimo_acesso)}${i.cateter ? `<div class="sub">cateter ativo: ${esc(i.cateter.tipo)} (${esc(i.cateter.local)})</div>` : ''}`],
     ['', (i) => i.registrado ? bdg('confirmado', 'registrado') : `<button class="small primary" data-zv-reg="${i.id}">Registrar acesso</button>`]], r.itens)
-    : '<p class="muted">Nenhum exame com punção de paciente marcado neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com punção de paciente marcado neste dia.</p>';
   $('#zvPacientes').innerHTML = '<h3>Pacientes marcados</h3>' + (pc.itens.length ? table([['Paciente', (d) => `${esc(d.paciente.nome)}<div class="sub">${esc(d.paciente.prontuario)}</div>`],
     ['Motivo', (d) => esc(d.motivo)], ['Último acesso', (d) => zvAcesso(d.ultimo_acesso)],
-    ['', (d) => `<button class="small" data-zv-off="${d.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted">Nenhum paciente marcado.</p>');
+    ['', (d) => `<button class="small" data-zv-off="${d.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted estado-vazio">Nenhum paciente marcado.</p>');
 });
 const loadIvProcs = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -16369,12 +16377,12 @@ const loadArrivals = run(async () => {
   yhProcs = g.procedimentos;
   const ativas = g.itens.filter((x) => x.ativa);
   $('#yhRegras').innerHTML = ativas.length ? table([['Procedimento', (x) => `${esc(x.procedimento)}<div class="sub">${esc(x.codigo)}</div>`], ['Antes', (x) => `${x.minutos_antes} min`],
-    ['Motivo', (x) => esc(x.motivo)], ['', (x) => adm ? `<button class="small" data-yh-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted">Nenhuma regra ativa: vale o aviso padrão de 15 minutos.</p>';
+    ['Motivo', (x) => esc(x.motivo)], ['', (x) => adm ? `<button class="small" data-yh-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted estado-vazio">Nenhuma regra ativa: vale o aviso padrão de 15 minutos.</p>';
   $('#yhResumo').innerHTML = `<div><b>${r.resumo.chegadas}</b><span>chegadas com regra no dia</span></div>`;
   $('#yhList').innerHTML = r.itens.length ? table([['Chegada', (i) => `<b>${quando(i.chegada)}</b><div class="sub">${i.minutos_antes} min antes</div>`],
     ['Exame', (i) => `${quando(i.inicio)} ${esc(i.exame)}<div class="sub">${esc(i.protocolo)} · ${esc(i.status)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Motivo', (i) => esc(i.motivo)]], r.itens)
-    : '<p class="muted">Nenhuma chegada com regra neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma chegada com regra neste dia.</p>';
 });
 $('#yhRefresh').onclick = () => loadArrivals();
 $('#yhData').onchange = () => loadArrivals();
@@ -16402,7 +16410,7 @@ const loadPetVaccine = run(async () => {
   $('#ykList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)} · ${esc(i.status)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Vacinas', (i) => ykVacinas(i.vacinas)],
     ['', (i) => i.ciencia ? bdg('confirmado', `braço ${i.ciencia.braco}`) : `<button class="small primary" data-yk-ack="${i.id}">Registrar ciência</button>`]], r.itens)
-    : '<p class="muted">Nenhum PET-CT com vacina recente neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum PET-CT com vacina recente neste dia.</p>';
 });
 $('#ykRefresh').onclick = () => loadPetVaccine();
 $('#ykData').onchange = () => loadPetVaccine();
@@ -16434,7 +16442,7 @@ const loadPlatelets = run(async () => {
     ['Plaquetas', (i) => i.plaquetas ? `${i.plaquetas.valor.toLocaleString('pt-BR')}/mm³<div class="sub">${quando(i.plaquetas.em)}</div>` : '<span class="muted">sem hemograma</span>'],
     ['Situação', (i) => `${bdg(...YQ_SIT[i.situacao])}${i.liberacao ? `<div class="sub">${esc(i.liberacao.medico)}: ${esc(i.liberacao.motivo)}</div>` : ''}`],
     ['', (i) => adm && (i.situacao === 'pendente' || i.situacao === 'baixa') ? `<button class="small" data-yq-lib="${i.id}">Liberação médica</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum procedimento com risco de sangramento neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum procedimento com risco de sangramento neste dia.</p>';
 });
 $('#yqRefresh').onclick = () => loadPlatelets();
 $('#yqData').onchange = () => loadPlatelets();
@@ -16464,7 +16472,7 @@ const loadRadiopharm = run(async () => {
     ['Doses', (d) => d.ativa ? `${d.usadas} de ${d.doses} usadas` : bdg('cancelado', 'cancelada')], ['Fornecedor', (d) => esc(d.fornecedor ?? '—')],
     ['PET-CT', (d) => d.exames.map((e) => `${quando(e.inicio)} ${esc(e.paciente)}`).join('<br>') || '<span class="muted">nenhum</span>'],
     ['', (d) => adm && d.ativa && !d.usadas ? `<button class="small" data-yr-cancel="${d.id}">Cancelar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma entrega neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma entrega neste dia.</p>';
 });
 $('#yrRefresh').onclick = () => loadRadiopharm();
 $('#yrData').onchange = () => loadRadiopharm();
@@ -16498,7 +16506,7 @@ const loadClaustro = run(async () => {
   $('#xkList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)} · ${esc(i.status)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Conduta', (i) => i.conduta ? `${bdg('confirmado', esc(i.conduta.nome))}${i.conduta.medico ? `<div class="sub">${esc(i.conduta.medico)}</div>` : ''}` : `<button class="small primary" data-xk-reg="${i.id}">Registrar conduta</button>`]], r.itens)
-    : '<p class="muted">Nenhuma ressonância com claustrofobia neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ressonância com claustrofobia neste dia.</p>';
 });
 $('#xkRefresh').onclick = () => loadClaustro();
 $('#xkData').onchange = () => loadClaustro();
@@ -16529,7 +16537,7 @@ const loadNeutropenia = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Neutrófilos', (i) => `${i.neutrofilos.valor.toLocaleString('pt-BR')}/mm³<div class="sub">${quando(i.neutrofilos.em)}</div>`],
     ['Medidas', (i) => i.ciencia ? i.ciencia.medidas.map((m) => esc(XN_MED.find((x) => x[0] === m)?.[1] ?? m)).join('<br>') : `<button class="small primary" data-xn-reg="${i.id}">Registrar medidas</button>`]], r.itens)
-    : '<p class="muted">Nenhum exame de paciente neutropênico neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame de paciente neutropênico neste dia.</p>';
 });
 $('#xnRefresh').onclick = () => loadNeutropenia();
 $('#xnData').onchange = () => loadNeutropenia();
@@ -16561,7 +16569,7 @@ const loadPetWeight = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Medida', (i) => i.medida ? `${i.medida.peso_kg} kg · ${i.medida.altura_cm} cm · IMC ${i.medida.imc}<div class="sub">${i.medida.variacao_pct === null ? 'sem peso anterior' : `${i.medida.variacao_pct > 0 ? '+' : ''}${i.medida.variacao_pct}% (antes ${i.medida.peso_anterior} kg)`}</div>${i.medida.alerta ? bdg('cancelado', 'alerta') : ''}`
       : `<button class="small primary" data-xw-reg="${i.id}">Medir</button>`]], r.itens)
-    : '<p class="muted">Nenhum PET-CT neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum PET-CT neste dia.</p>';
 });
 $('#xwRefresh').onclick = () => loadPetWeight();
 $('#xwData').onchange = () => loadPetWeight();
@@ -16589,7 +16597,7 @@ const loadChemoPet = run(async () => {
   $('#xjList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Última quimioterapia', (i) => i.ultima_quimio ? `${quando(i.ultima_quimio)}<div class="sub">${i.intervalo_dias} dia(s) antes</div>${i.perto ? bdg('cancelado', 'perto') : ''}` : '<span class="muted">nenhuma</span>']], r.itens)
-    : '<p class="muted">Nenhum PET-CT marcado no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum PET-CT marcado no período.</p>';
 });
 $('#xjRefresh').onclick = () => loadChemoPet();
 $('#xjDias').onchange = () => loadChemoPet();
@@ -16614,10 +16622,10 @@ const loadOxygen = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Oxigênio', (i) => `${String(i.fluxo_lpm).replace('.', ',')} L/min<div class="sub">${esc(VO_DISP.find((d) => d[0] === i.dispositivo)?.[1] ?? i.dispositivo)}</div>`],
     ['Sala', (i) => `${esc(i.sala ?? '—')} ${i.ponto_oxigenio ? bdg('confirmado', 'com ponto') : bdg('cancelado', 'sem ponto')}`]], r.itens)
-    : '<p class="muted">Nenhum exame de paciente em oxigênio neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame de paciente em oxigênio neste dia.</p>';
   $('#voPacientes').innerHTML = '<h3>Pacientes em oxigênio</h3>' + (pc.itens.length ? table([['Paciente', (o) => `${esc(o.paciente.nome)}<div class="sub">${esc(o.paciente.prontuario)}</div>`],
     ['Fluxo', (o) => `${String(o.fluxo_lpm).replace('.', ',')} L/min · ${esc(VO_DISP.find((d) => d[0] === o.dispositivo)?.[1] ?? o.dispositivo)}`],
-    ['', (o) => `<button class="small" data-vo-off="${o.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted">Nenhum paciente marcado.</p>');
+    ['', (o) => `<button class="small" data-vo-off="${o.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted estado-vazio">Nenhum paciente marcado.</p>');
 });
 const loadOxygenRooms = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -16654,7 +16662,7 @@ const loadDialysisExams = run(async () => {
   $('#vhList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)}</div>${i.contraste ? bdg('pendente', 'contraste') : ''}`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${esc(i.programa)}</div>`],
     ['Diálise', (i) => `Turno ${i.turno} (${esc(i.turno_inicio)}) · ${esc(VH_ESC[i.escala] ?? i.escala)}<div class="sub">${i.proxima_sessao ? `próxima: ${esc(i.proxima_sessao.dia_semana)}, ${diaBR(i.proxima_sessao.data)}` : ''}</div>`]], r.itens)
-    : '<p class="muted">Nenhum exame de paciente em diálise no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame de paciente em diálise no período.</p>';
 });
 $('#vhRefresh').onclick = () => loadDialysisExams();
 $('#vhDias').onchange = () => loadDialysisExams();
@@ -16683,7 +16691,7 @@ const loadContrastConsents = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Contraste', (i) => esc(VT_NOME[i.contraste] ?? i.contraste)],
     ['Termo', (i) => i.termo ? `${bdg('confirmado', 'assinado')}<div class="sub">${esc(i.termo.assinado_por)} · até ${diaBR(i.termo.valido_ate)}</div>`
       : `<button class="small primary" data-vt-reg="${i.paciente.id}" data-c="${i.contraste}">Registrar termo</button>`]], r.itens)
-    : '<p class="muted">Nenhum exame com contraste neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com contraste neste dia.</p>';
 });
 $('#vtRefresh').onclick = () => loadContrastConsents();
 $('#vtData').onchange = () => loadContrastConsents();
@@ -16713,7 +16721,7 @@ const loadPetUptake = run(async () => {
   $('#vuList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)} · ${esc(i.status)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Repouso', (i) => `${quando(i.repouso.de)} até ${quando(i.repouso.ate)}`]], r.itens)
-    : '<p class="muted">Nenhum PET-CT neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum PET-CT neste dia.</p>';
 });
 $('#vuRefresh').onclick = () => loadPetUptake();
 $('#vuData').onchange = () => loadPetUptake();
@@ -16742,7 +16750,7 @@ const loadContrastDoses = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Contraste', (i) => esc(YD_NOME[i.contraste] ?? i.contraste)],
     ['Dose', (i) => i.dose ? `${ml(i.dose.volume_ml)} ${i.dose.acima ? bdg('cancelado', 'acima') : bdg('confirmado', 'ok')}<div class="sub">${String(i.dose.peso_kg).replace('.', ',')} kg · recomendada ${ml(i.dose.recomendada_ml)}${i.dose.justificativa ? ` · ${esc(i.dose.justificativa)}` : ''}</div>`
       : (c && ['em_atendimento', 'realizado'].includes(i.status) ? `<button class="small primary" data-yd-reg="${i.id}">Registrar dose</button>` : '<span class="muted">—</span>')]], r.itens)
-    : '<p class="muted">Nenhum exame com contraste neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com contraste neste dia.</p>';
 });
 $('#ydRefresh').onclick = () => loadContrastDoses();
 $('#ydData').onchange = () => loadContrastDoses();
@@ -16779,7 +16787,7 @@ const loadExtravasations = run(async () => {
     ['Retorno', (i) => i.retornos.length ? i.retornos.map((f) => `${esc(WE_EVO[f.evolucao])} (${esc(f.canal)}) <span class="sub">${quando(f.em)}</span>`).join('<br>')
       : `${i.atrasado ? bdg('cancelado', 'atrasado') : bdg('pendente', 'até ' + quando(i.retorno_ate))}`],
     ['', (i) => `<button class="small" data-we-ret="${i.id}">Registrar retorno</button>`]], r.itens)
-    : '<p class="muted">Nenhum extravasamento.</p>';
+    : '<p class="muted estado-vazio">Nenhum extravasamento.</p>';
 });
 $('#weRefresh').onclick = () => loadExtravasations();
 $('#weSit').onchange = () => loadExtravasations();
@@ -16813,10 +16821,10 @@ const loadBreastImplants = run(async () => {
   $('#zpResumo').innerHTML = `<div><b>${r.resumo.mamografias}</b><span>mamografias com prótese</span></div><div><b>${pc.itens.length}</b><span>pacientes marcadas</span></div>`;
   $('#zpList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo)} · ${esc(i.status)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Prótese', (i) => esc(ZP_LADO.find((l) => l[0] === i.lado)?.[1] ?? i.lado)]], r.itens)
-    : '<p class="muted">Nenhuma mamografia com prótese neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma mamografia com prótese neste dia.</p>';
   $('#zpPacientes').innerHTML = '<h3>Pacientes com prótese</h3>' + (pc.itens.length ? table([['Paciente', (o) => `${esc(o.paciente.nome)}<div class="sub">${esc(o.paciente.prontuario)}</div>`],
     ['Prótese', (o) => esc(ZP_LADO.find((l) => l[0] === o.lado)?.[1] ?? o.lado)], ['', (o) => `<button class="small" data-zp-des="${o.id}">Desmarcar</button>`]], pc.itens)
-    : '<p class="muted">Nenhuma paciente marcada.</p>');
+    : '<p class="muted estado-vazio">Nenhuma paciente marcada.</p>');
 });
 $('#zpRefresh').onclick = () => loadBreastImplants();
 $('#zpData').onchange = () => loadBreastImplants();
@@ -16850,10 +16858,10 @@ const loadGlucoseDevices = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Dispositivo', (i) => esc(WG_DISP.find((d) => d[0] === i.dispositivo)?.[1] ?? i.dispositivo)],
     ['Conferência', (i) => i.conferencia ? `${bdg('confirmado', WG_SIT[i.conferencia.situacao])}<div class="sub">${esc(i.conferencia.por)}${i.conferencia.medico ? ` · ${esc(i.conferencia.medico)}` : ''}</div>`
       : `<button class="small primary" data-wg-reg="${i.id}">Registrar</button>`]], r.itens)
-    : '<p class="muted">Nenhum exame de paciente com dispositivo neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame de paciente com dispositivo neste dia.</p>';
   $('#wgPacientes').innerHTML = '<h3>Pacientes com dispositivo</h3>' + (pc.itens.length ? table([['Paciente', (o) => `${esc(o.paciente.nome)}<div class="sub">${esc(o.paciente.prontuario)}</div>`],
     ['Dispositivo', (o) => esc(WG_DISP.find((d) => d[0] === o.dispositivo)?.[1] ?? o.dispositivo)], ['', (o) => `<button class="small" data-wg-off="${o.id}">Desmarcar</button>`]], pc.itens)
-    : '<p class="muted">Nenhum paciente marcado.</p>');
+    : '<p class="muted estado-vazio">Nenhum paciente marcado.</p>');
 });
 $('#wgRefresh').onclick = () => loadGlucoseDevices();
 $('#wgData').onchange = () => loadGlucoseDevices();
@@ -16883,7 +16891,7 @@ const loadQc = run(async () => {
   $('#qeList').innerHTML = r.itens.length ? table([['Equipamento', (e) => `${esc(e.nome)}<div class="sub">${esc(e.sala ?? '')} · ${esc(e.modalidade)}</div>`],
     ['Último teste', (e) => e.ultimo ? `${bdg(...QE_RES[e.ultimo.resultado])}<div class="sub">${esc(e.ultimo.por)} · ${quando(e.ultimo.em)}${e.ultimo.observacao ? ` · ${esc(e.ultimo.observacao)}` : ''}</div>` : '<span class="muted">sem teste</span>'],
     ['Testes', (e) => e.testes], ['Exames', (e) => e.exames], ['', (e) => hoje ? `<button class="small primary" data-qe-teste="${e.id}">Registrar teste</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum equipamento marcado para o teste diário.</p>';
+    : '<p class="muted estado-vazio">Nenhum equipamento marcado para o teste diário.</p>';
 });
 const loadQcEquip = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -16913,7 +16921,7 @@ const loadIncidental = run(async () => {
     ['Prazo', (f) => `${diaBR(f.prazo)} ${f.vencido ? bdg('cancelado', 'vencido') : ''}`],
     ['Seguimento', (f) => f.fechamento ? `${bdg(f.fechamento.situacao === 'marcado' ? 'confirmado' : 'pendente', f.fechamento.situacao)}<div class="sub">${f.fechamento.agendamento ? `${esc(f.fechamento.agendamento.protocolo)} · ${quando(f.fechamento.agendamento.inicio)}` : esc(f.fechamento.motivo ?? '')}</div>`
       : `<button class="small" data-yi-disp="${f.id}">Dispensar</button>`]], r.itens)
-    : '<p class="muted">Nenhum achado nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nenhum achado nesta situação.</p>';
 });
 $('#yiRefresh').onclick = () => loadIncidental();
 $('#yiSit').onchange = () => loadIncidental();
@@ -16946,7 +16954,7 @@ const loadDoubleReading = run(async () => {
     ['Leituras', (i) => i.leituras.map((l) => `${esc(birads(l.categoria))} · ${esc(l.leitor)}${l.consenso ? ' (consenso)' : ''}`).join('<br>') || '<span class="muted">nenhuma</span>'],
     ['Situação', (i) => `${bdg(...YL_SIT[i.situacao])}${i.categoria ? `<div class="sub">${esc(birads(i.categoria))}</div>` : ''}${i.liberado ? '<div class="sub">laudo liberado</div>' : ''}`],
     ['', (i) => !i.liberado && ['pendente', 'discordante'].includes(i.situacao) ? `<button class="small primary" data-yl-ler="${i.id}" data-c="${i.situacao === 'discordante' ? '1' : '0'}">${i.situacao === 'discordante' ? 'Consenso' : 'Registrar leitura'}</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com dupla leitura nesta situação.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com dupla leitura nesta situação.</p>';
 });
 const loadDoubleReadingProcs = run(async () => {
   const adm = state.me?.papel === 'admin';
@@ -16980,10 +16988,10 @@ const loadCardiacDevices = run(async () => {
     ['Ocupação', (s) => s.ativa ? `${s.ocupadas} de ${s.capacidade}` : bdg('cancelado', 'cancelado')],
     ['Exames', (s) => s.exames.map((x) => `${hhmm(x.inicio)} ${esc(x.paciente)} <span class="sub">${esc(x.modelo)}</span>`).join('<br>') || '<span class="muted">—</span>'],
     ['', (s) => adm && s.ativa && !s.ocupadas ? `<button class="small" data-ym-cancel="${s.id}">Cancelar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum período da cardiologia neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum período da cardiologia neste dia.</p>';
   $('#ymPacientes').innerHTML = '<h3>Pacientes com dispositivo</h3>' + (pc.itens.length ? table([['Paciente', (o) => `${esc(o.paciente.nome)}<div class="sub">${esc(o.paciente.prontuario)}</div>`],
     ['Dispositivo', (o) => `${esc(YM_DISP.find((d) => d[0] === o.dispositivo)?.[1] ?? o.dispositivo)}<div class="sub">${esc(o.modelo)}</div>`],
-    ['', (o) => `<button class="small" data-ym-off="${o.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted">Nenhum paciente marcado.</p>');
+    ['', (o) => `<button class="small" data-ym-off="${o.id}">Desmarcar</button>`]], pc.itens) : '<p class="muted estado-vazio">Nenhum paciente marcado.</p>');
 });
 $('#ymRefresh').onclick = () => loadCardiacDevices();
 $('#ymData').onchange = () => loadCardiacDevices();
@@ -17019,7 +17027,7 @@ const loadBarium = run(async () => {
   $('#xbResumo').innerHTML = `<div><b>${r.resumo.exames}</b><span>exames com bário</span></div><div class="${r.resumo.com_conflito ? 'err' : ''}"><b>${r.resumo.com_conflito}</b><span>com exame afetado na espera</span></div>`;
   $('#xbList').innerHTML = r.itens.length ? table([['Exame com bário', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo ?? '')}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Liberado em', (i) => dataBr(i.liberado_em)],
-    ['Conflitos', (i) => i.conflitos ? bdg('cancelado', `${i.conflitos} para remarcar`) : '—']], r.itens) : '<p class="muted">Nenhum exame com bário no período.</p>';
+    ['Conflitos', (i) => i.conflitos ? bdg('cancelado', `${i.conflitos} para remarcar`) : '—']], r.itens) : '<p class="muted estado-vazio">Nenhum exame com bário no período.</p>';
   $('#xbProcs').innerHTML = '<h3>Procedimentos</h3>' + table([['Procedimento', (p) => `${esc(p.nome)}<div class="sub">${esc(p.codigo)} · ${esc(p.modalidade ?? '')}</div>`],
     ['Bário', (p) => p.usa_bario ? bdg('confirmado', 'usa bário') : '—'],
     ['', (p) => adm ? `<button class="small" data-xb-proc="${p.id}" data-v="${p.usa_bario ? '' : '1'}">${p.usa_bario ? 'Desmarcar' : 'Marcar'}</button>` : '']], c.procedimentos);
@@ -17047,7 +17055,7 @@ const loadRadioiodine = run(async () => {
     ['Dose', (d) => `${dataBr(d.data)}<div class="sub">${d.atividade_mci} mCi${d.observacao ? ` · ${esc(d.observacao)}` : ''}</div>`],
     ['Isolamento', (d) => `até ${dataBr(d.isolamento_ate)} ${d.em_isolamento ? bdg('pendente', 'em isolamento') : ''}`],
     ['Para remarcar', (d) => d.agendamentos_para_remarcar.map((a) => `${quando(a.inicio)} ${esc(a.exame)}`).join('<br>') || '—'],
-    ['', (d) => `<button class="small" data-xo-cancel="${d.id}">Cancelar registro</button>`]], r.itens) : '<p class="muted">Nenhum paciente em isolamento.</p>';
+    ['', (d) => `<button class="small" data-xo-cancel="${d.id}">Cancelar registro</button>`]], r.itens) : '<p class="muted estado-vazio">Nenhum paciente em isolamento.</p>';
 });
 $('#xoRefresh').onclick = () => loadRadioiodine();
 $('#xoNovo').onclick = run(async () => {
@@ -17078,10 +17086,10 @@ const loadMenstrual = run(async () => {
   $('#xmList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.protocolo ?? '')}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Ciclo', (i) => i.dum ? `${i.dia_do_ciclo}º dia<div class="sub">DUM ${dataBr(i.dum)} · janela ${i.janela.dia_inicio}º–${i.janela.dia_fim}º</div>` : `<span class="muted">janela ${i.janela.dia_inicio}º–${i.janela.dia_fim}º</span>`],
-    ['Situação', (i) => bdg(...XM_SIT[i.situacao])]], r.itens) : '<p class="muted">Nenhum exame com janela do ciclo nos próximos 30 dias.</p>';
+    ['Situação', (i) => bdg(...XM_SIT[i.situacao])]], r.itens) : '<p class="muted estado-vazio">Nenhum exame com janela do ciclo nos próximos 30 dias.</p>';
   $('#xmRegras').innerHTML = '<h3>Janelas por procedimento</h3>' + (g.itens.length ? table([['Procedimento', (w) => `${esc(w.procedimento.nome)}<div class="sub">${esc(w.procedimento.codigo)}</div>`],
     ['Janela', (w) => `${w.dia_inicio}º ao ${w.dia_fim}º dia`], ['Situação', (w) => w.ativa ? bdg('confirmado', 'ativa') : bdg('cancelado', 'desativada')],
-    ['', (w) => adm && w.ativa ? `<button class="small" data-xm-off="${w.id}">Desativar</button>` : '']], g.itens) : '<p class="muted">Nenhuma janela cadastrada.</p>');
+    ['', (w) => adm && w.ativa ? `<button class="small" data-xm-off="${w.id}">Desativar</button>` : '']], g.itens) : '<p class="muted estado-vazio">Nenhuma janela cadastrada.</p>');
 });
 $('#xmRefresh').onclick = () => loadMenstrual();
 $('#xmDum').onclick = run(async () => {
@@ -17114,11 +17122,11 @@ const loadTattoos = run(async () => {
   $('#xtList').innerHTML = r.itens.length ? table([['Horário', (i) => `${hhmm(i.inicio)}<div class="sub">${esc(i.exame)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Tatuagens', (i) => (i.tatuagens ?? []).map((t) => `${esc(XT_TIPO.find((x) => x[0] === t.tipo)?.[1] ?? t.tipo)} (${esc(t.regiao)}) · ${dataBr(t.data)}`).join('<br>')]], r.itens)
-    : '<p class="muted">Nenhuma ressonância de paciente com tatuagem neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ressonância de paciente com tatuagem neste dia.</p>';
   $('#xtPacientes').innerHTML = '<h3>Tatuagens registradas</h3>' + (pc.itens.length ? table([['Paciente', (t) => `${esc(t.paciente.nome)}<div class="sub">${esc(t.paciente.prontuario)}</div>`],
     ['Tatuagem', (t) => `${esc(XT_TIPO.find((x) => x[0] === t.tipo)?.[1] ?? t.tipo)}<div class="sub">${esc(t.regiao)} · ${dataBr(t.data)}</div>`],
     ['RM liberada em', (t) => t.rm_liberada_em ? dataBr(t.rm_liberada_em) : '—'],
-    ['', (t) => `<button class="small" data-xt-off="${t.id}">Desativar</button>`]], pc.itens) : '<p class="muted">Nenhuma tatuagem registrada.</p>');
+    ['', (t) => `<button class="small" data-xt-off="${t.id}">Desativar</button>`]], pc.itens) : '<p class="muted estado-vazio">Nenhuma tatuagem registrada.</p>');
 });
 $('#xtRefresh').onclick = () => loadTattoos();
 $('#xtData').onchange = () => loadTattoos();
@@ -17153,7 +17161,7 @@ const loadCaffeine = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Conferência', (i) => `${bdg(...XH_SIT[i.situacao])}${i.conferencia ? `<div class="sub">${i.conferencia.ultima ? `última ${quando(i.conferencia.ultima)}` : 'não consumiu'} · ${esc(i.conferencia.por)}</div>` : ''}`],
     ['', (i) => ['agendado', 'confirmado'].includes(i.status) ? `<button class="small primary" data-xh-conf="${i.id}">Conferir</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com a regra da cafeína neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com a regra da cafeína neste dia.</p>';
   $('#xhProcs').innerHTML = '<h3>Procedimentos</h3>' + table([['Procedimento', (p) => `${esc(p.nome)}<div class="sub">${esc(p.codigo)} · ${esc(p.modalidade ?? '')}</div>`],
     ['Sem cafeína', (p) => p.horas_sem_cafeina ? `${p.horas_sem_cafeina} h` : '—'],
     ['', (p) => adm ? `<button class="small" data-xh-proc="${p.id}" data-h="${p.horas_sem_cafeina ?? ''}">Definir</button>` : '']], pr.itens);
@@ -17188,7 +17196,7 @@ const loadRadShifts = run(async () => {
   $('#xsList').innerHTML = r.itens.length ? table([['Plantão', (s) => `${esc(s.inicio)} às ${esc(s.fim)}<div class="sub">${esc(s.radiologista)}</div>`],
     ['Exames', (s) => s.ativa ? s.exames : bdg('cancelado', 'cancelado')],
     ['', (s) => adm && s.ativa && !s.exames ? `<button class="small" data-xs-cancel="${s.id}">Cancelar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum plantão de radiologista neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum plantão de radiologista neste dia.</p>';
   $('#xsSem').innerHTML = r.sem_cobertura.length ? '<h3>Exames com contraste sem cobertura</h3>' + table([['Horário', (a) => `${hhmm(a.inicio)}<div class="sub">${esc(a.exame)}</div>`],
     ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}</div>`]], r.sem_cobertura) : '';
 });
@@ -17227,7 +17235,7 @@ const loadInterruptions = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Motivo', (i) => `${esc(i.motivo_nome)}${i.observacao ? `<div class="sub">${esc(i.observacao)}</div>` : ''}<div class="sub">${esc(i.registro.por)}</div>`],
     ['Situação', (i) => `${bdg(...XE_SIT[i.situacao])}${i.fechamento?.agendamento ? `<div class="sub">${quando(i.fechamento.agendamento.inicio)}</div>` : ''}${i.fechamento?.motivo ? `<div class="sub">${esc(i.fechamento.motivo)}</div>` : ''}`],
-    ['', (i) => i.situacao === 'pendente' ? `<button class="small" data-xe-disp="${i.id}">Dispensar</button>` : '']], r.itens) : '<p class="muted">Nenhum exame interrompido.</p>';
+    ['', (i) => i.situacao === 'pendente' ? `<button class="small" data-xe-disp="${i.id}">Dispensar</button>` : '']], r.itens) : '<p class="muted estado-vazio">Nenhum exame interrompido.</p>';
 });
 $('#xeRefresh').onclick = () => loadInterruptions();
 $('#xeSit').onchange = () => loadInterruptions();
@@ -17260,7 +17268,7 @@ const loadRetakes = run(async () => {
     ['Paciente', (a) => `${esc(a.paciente)}<div class="sub">${esc(a.prontuario)}</div>`], ['', (a) => `<button class="small" data-xu-reg="${a.id}">Registrar repetição</button>`]], hoje) : '';
   $('#xuEquip').innerHTML = r.equipamentos.length ? '<h3>Por equipamento</h3>' + table([['Equipamento', (e) => `${esc(e.nome)}<div class="sub">${esc(e.modalidade ?? '')}</div>`],
     ['Exames', (e) => e.exames], ['Com repetição', (e) => e.com_repeticao], ['Imagens', (e) => e.imagens],
-    ['Taxa', (e) => e.acima_da_meta ? bdg('cancelado', pct(e.taxa)) : pct(e.taxa)]], r.equipamentos) : '<p class="muted">Nenhum exame no período.</p>';
+    ['Taxa', (e) => e.acima_da_meta ? bdg('cancelado', pct(e.taxa)) : pct(e.taxa)]], r.equipamentos) : '<p class="muted estado-vazio">Nenhum exame no período.</p>';
   $('#xuOutros').innerHTML = (r.tecnicos.length ? '<h3>Por técnico</h3>' + table([['Técnico', (t) => esc(t.tecnico)], ['Exames com repetição', (t) => t.exames], ['Imagens', (t) => t.imagens]], r.tecnicos) : '')
     + (r.motivos.length ? '<h3>Por motivo</h3>' + table([['Motivo', (x) => esc(x.nome)], ['Registros', (x) => x.registros], ['Imagens', (x) => x.imagens]], r.motivos) : '');
 });
@@ -17294,7 +17302,7 @@ const loadUrgentReports = run(async () => {
     ['Motivo', (i) => `${esc(i.motivo_nome)} · ${i.horas} h${i.observacao ? `<div class="sub">${esc(i.observacao)}</div>` : ''}`],
     ['Prazo', (i) => `${i.atrasado ? bdg('cancelado', 'atrasado') : ''} ${quando(i.prazo_em)}${i.liberado_em ? `<div class="sub">liberado ${quando(i.liberado_em)} · ${i.no_prazo ? 'no prazo' : 'fora do prazo'}</div>` : ''}`],
     ['Situação', (i) => `${bdg(...(XV_SIT[i.situacao] ?? ['pendente', i.situacao]))}${i.laudador ? `<div class="sub">${esc(i.laudador)}</div>` : ''}`],
-    ['', (i) => !i.liberado_em ? `<button class="small" data-xv-cancel="${i.id}">Cancelar</button>` : '']], r.itens) : '<p class="muted">Nenhum laudo urgente.</p>';
+    ['', (i) => !i.liberado_em ? `<button class="small" data-xv-cancel="${i.id}">Cancelar</button>` : '']], r.itens) : '<p class="muted estado-vazio">Nenhum laudo urgente.</p>';
   const urg = new Set(r.itens.map((i) => i.agendamento.id));
   const hoje = h.agendamentos.filter((a) => !['cancelado', 'faltou', 'reagendado'].includes(a.status) && !urg.has(a.id));
   $('#xvHoje').innerHTML = hoje.length ? '<h3>Exames de hoje</h3>' + table([['Horário', (a) => `${hhmm(a.start_at)}<div class="sub">${esc(a.procedimento)}</div>`],
@@ -17331,9 +17339,9 @@ const loadReportDistribution = run(async () => {
   $('#xyFila').innerHTML = r.fila.length ? '<h3>Laudos abertos</h3>' + table([['Exame', (f) => `${quando(f.inicio)}<div class="sub">${esc(f.exame)} · ${esc(XY_MOD[f.modalidade] ?? f.modalidade)}</div>`],
     ['Paciente', (f) => `${esc(f.paciente)}${f.urgente ? ` ${bdg('cancelado', 'urgente')}` : ''}`],
     ['Radiologista', (f) => f.laudador ? esc(f.laudador.nome) : '<span class="muted">sem atribuição</span>'],
-    ['', (f) => `<button class="small" data-xy-atr="${f.id}" data-tem="${f.laudador ? 1 : ''}">${f.laudador ? 'Reatribuir' : 'Atribuir'}</button>`]], r.fila) : '<p class="muted">Nenhum laudo aberto.</p>';
+    ['', (f) => `<button class="small" data-xy-atr="${f.id}" data-tem="${f.laudador ? 1 : ''}">${f.laudador ? 'Reatribuir' : 'Atribuir'}</button>`]], r.fila) : '<p class="muted estado-vazio">Nenhum laudo aberto.</p>';
   $('#xyComp').innerHTML = '<h3>Competências</h3>' + (c.itens.length ? table([['Radiologista', (x) => esc(x.profissional.nome)], ['Modalidade', (x) => esc(XY_MOD[x.modalidade] ?? x.modalidade)],
-    ['', (x) => adm ? `<button class="small" data-xy-off="${x.id}">Desativar</button>` : '']], c.itens) : '<p class="muted">Nenhuma competência cadastrada.</p>');
+    ['', (x) => adm ? `<button class="small" data-xy-off="${x.id}">Desativar</button>` : '']], c.itens) : '<p class="muted estado-vazio">Nenhuma competência cadastrada.</p>');
 });
 $('#xyRefresh').onclick = () => loadReportDistribution();
 $('#xyDistribuir').onclick = run(async () => {
@@ -17368,7 +17376,7 @@ const loadPediatricFasting = run(async () => {
   $('#xzList').innerHTML = r.itens.length ? table([['Exame', (i) => `${quando(i.inicio)}<div class="sub">${esc(i.exame)} · jejum ${i.jejum_horas} h</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · ${i.idade} ano(s)</div>`],
     ['Horário', (i) => i.fora_do_horario ? bdg('cancelado', 'depois da hora-limite') : bdg('confirmado', 'ok')]], r.itens)
-    : '<p class="muted">Nenhum exame em jejum de criança nos próximos 14 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame em jejum de criança nos próximos 14 dias.</p>';
 });
 $('#xzRefresh').onclick = () => loadPediatricFasting();
 $('#xzConfigurar').onclick = run(async () => {
@@ -17392,13 +17400,13 @@ const loadMedicalRequests = run(async () => {
   xdConvenios = g.convenios;
   const ativas = g.itens.filter((x) => x.ativa);
   $('#xdRegras').innerHTML = ativas.length ? table([['Validade', (x) => `${x.convenio ? esc(x.convenio.nome) : 'Geral'}`], ['Dias', (x) => x.dias],
-    ['', (x) => adm ? `<button class="small" data-xd-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted">Nenhuma validade configurada: o check-in não exige o pedido.</p>';
+    ['', (x) => adm ? `<button class="small" data-xd-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted estado-vazio">Nenhuma validade configurada: o check-in não exige o pedido.</p>';
   $('#xdResumo').innerHTML = `<div><b>${r.resumo.exames}</b><span>exames</span></div><div class="${r.resumo.sem_pedido ? 'err' : ''}"><b>${r.resumo.sem_pedido}</b><span>sem pedido</span></div><div class="${r.resumo.vencidos ? 'err' : ''}"><b>${r.resumo.vencidos}</b><span>vencidos</span></div>`;
   $('#xdList').innerHTML = r.itens.length ? table([['Horário', (i) => `${hhmm(i.inicio)}<div class="sub">${esc(i.exame)} · ${esc(i.convenio)}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Pedido', (i) => `${bdg(...XD_SIT[i.situacao])}${i.pedido ? `<div class="sub">${diaBR(i.pedido.emitido_em)} · ${esc(i.pedido.medico)}${i.vence_em ? ` · vence ${diaBR(i.vence_em)}` : ''}</div>` : ''}`],
     ['', (i) => ['agendado', 'confirmado', 'em_atendimento'].includes(i.status) ? `<button class="small primary" data-xd-reg="${i.id}">Registrar pedido</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame neste dia.</p>';
 });
 $('#xdRefresh').onclick = () => loadMedicalRequests();
 $('#xdData').onchange = () => loadMedicalRequests();
@@ -17433,7 +17441,7 @@ const loadAmendments = run(async () => {
   $('#ybList').innerHTML = r.itens.length ? '<h3>Retificações</h3>' + table([['Exame', (i) => `${esc(i.exame)}<div class="sub">${esc(i.protocolo ?? '')} · laudo de ${esc(i.laudador ?? '—')}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Retificação', (i) => `${i.significativa ? bdg('cancelado', 'significativa') + ' ' : ''}${esc(i.categoria_nome)}<div class="sub">${esc(i.descricao)}</div>${i.comunicado_a ? `<div class="sub">comunicada a ${esc(i.comunicado_a)}</div>` : ''}`],
-    ['Por', (i) => `${esc(i.medico)}<div class="sub">${quando(i.em)}</div>`]], r.itens) : '<p class="muted">Nenhuma retificação no período.</p>';
+    ['Por', (i) => `${esc(i.medico)}<div class="sub">${quando(i.em)}</div>`]], r.itens) : '<p class="muted estado-vazio">Nenhuma retificação no período.</p>';
   $('#ybLib').innerHTML = lib.laudos.length ? '<h3>Laudos liberados (30 dias)</h3>' + table([['Exame', (l) => `${esc(l.exame.inicio_local)}<div class="sub">${esc(l.exame.procedimento)}</div>`],
     ['Paciente', (l) => `${esc(l.paciente.nome)}<div class="sub">${esc(l.paciente.prontuario)}</div>`], ['Laudador', (l) => esc(l.laudador?.nome ?? '—')],
     ['Retificações', (l) => l.retificacoes || ''], ['', (l) => `<button class="small" data-yb-ret="${l.agendamento_id}">Retificar</button>`]], lib.laudos) : '';
@@ -17461,7 +17469,7 @@ const loadPriorExams = run(async () => {
     ['Exame anterior', (i) => `${esc(i.descricao)}<div class="sub">prazo ${diaBR(i.prazo)}</div>`],
     ['Situação', (i) => `${i.vencido ? bdg('cancelado', 'vencido') + ' ' : ''}${bdg(...YE_SIT[i.situacao])}${i.fechamento?.detalhe ? `<div class="sub">${esc(i.fechamento.detalhe)}</div>` : ''}`],
     ['', (i) => i.situacao === 'aguardando' ? `<button class="small primary" data-ye-rec="${i.id}">Recebido</button> <button class="small" data-ye-disp="${i.id}">Dispensar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame anterior pendente.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame anterior pendente.</p>';
   const livres = q.laudos.filter((l) => !l.aguardando_exame_anterior && l.situacao === 'pendente');
   $('#yeFila').innerHTML = livres.length ? '<h3>Laudos pendentes</h3>' + table([['Exame', (l) => `${esc(l.exame.inicio_local)}<div class="sub">${esc(l.exame.procedimento)}</div>`],
     ['Paciente', (l) => `${esc(l.paciente.nome)}<div class="sub">${esc(l.paciente.prontuario)}</div>`],
@@ -17498,7 +17506,7 @@ const loadImageCopies = run(async () => {
     ['Pedido', (i) => `${esc(i.midia_nome)} · ${brl(i.taxa)}<div class="sub">por ${esc(i.solicitante)} · prazo ${diaBR(i.prazo)}</div>`],
     ['Situação', (i) => `${i.atrasada ? bdg('cancelado', 'atrasada') + ' ' : ''}${bdg(...YF_SIT[i.situacao])}${i.fechamento ? `<div class="sub">${esc(i.fechamento.detalhe)}</div>` : ''}`],
     ['', (i) => i.situacao === 'aberta' ? `<button class="small primary" data-yf-ent="${i.id}">Entregar</button> <button class="small" data-yf-canc="${i.id}">Cancelar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum pedido de cópia no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido de cópia no período.</p>';
   $('#yfExames').innerHTML = ex.laudos.length ? '<h3>Exames realizados (30 dias)</h3>' + table([['Exame', (l) => `${esc(l.exame.inicio_local)}<div class="sub">${esc(l.exame.procedimento)}</div>`],
     ['Paciente', (l) => `${esc(l.paciente.nome)}<div class="sub">${esc(l.paciente.prontuario)}</div>`],
     ['', (l) => `<button class="small" data-yf-ped="${l.agendamento_id}">Pedir cópia</button>`]], ex.laudos.slice(0, 100)) : '';
@@ -17539,7 +17547,7 @@ const loadPeerReviews = run(async () => {
     ['Notas 1 / 2 / 3', (x) => `${x.notas[1]} / ${x.notas[2]} / ${x.notas[3]}`], ['Discordância', (x) => x.acima_da_meta ? bdg('cancelado', pctBR(x.taxa_discordancia)) : pctBR(x.taxa_discordancia)]], r.radiologistas) : '';
   $('#ygAmostra').innerHTML = am.itens.length ? '<h3>Amostra a revisar</h3>' + table([['Exame', (i) => `${esc(i.exame)}<div class="sub">${quando(i.liberado_em)} · ${esc(i.protocolo ?? '')}</div>`],
     ['Paciente', (i) => esc(i.paciente)], ['Laudador', (i) => esc(i.laudador.nome)],
-    ['', (i) => `<button class="small primary" data-yg-rev="${i.id}" data-lau="${i.laudador.id}">Revisar</button>`]], am.itens) : (ativa ? '<p class="muted">Nenhum laudo da amostra a revisar.</p>' : '');
+    ['', (i) => `<button class="small primary" data-yg-rev="${i.id}" data-lau="${i.laudador.id}">Revisar</button>`]], am.itens) : (ativa ? '<p class="muted estado-vazio">Nenhum laudo da amostra a revisar.</p>' : '');
   $('#ygDisc').innerHTML = r.discordancias.length ? '<h3>Discordâncias</h3>' + table([['Exame', (x) => `${esc(x.exame)}<div class="sub">${esc(x.protocolo ?? '')}</div>`],
     ['Nota', (x) => x.nota === 3 ? bdg('cancelado', x.nota_nome) : bdg('pendente', x.nota_nome)], ['Comentário', (x) => esc(x.comentario ?? '')],
     ['Laudador / revisor', (x) => `${esc(x.laudador)}<div class="sub">${esc(x.revisor)} · ${quando(x.em)}</div>`]], r.discordancias) : '';
@@ -17576,7 +17584,7 @@ const loadExamDoses = run(async () => {
   $('#yjResumo').innerHTML = `<div><b>${r.resumo.registros}</b><span>doses registradas</span></div><div class="${r.resumo.acima ? 'err' : ''}"><b>${r.resumo.acima}</b><span>acima do nível</span></div><div class="${r.resumo.medianas_acima_da_referencia ? 'err' : ''}"><b>${r.resumo.medianas_acima_da_referencia}</b><span>medianas acima do nível</span></div>`;
   $('#yjGrupos').innerHTML = r.grupos.length ? '<h3>Por procedimento</h3>' + table([['Procedimento', (g) => `${esc(g.procedimento.nome)}<div class="sub">${esc(g.metrica_nome)}</div>`],
     ['Exames', (g) => g.exames], ['Mediana', (g) => g.mediana_acima ? bdg('cancelado', numBR(g.mediana)) : numBR(g.mediana)], ['P75', (g) => numBR(g.p75)],
-    ['Nível', (g) => numBR(g.referencia)], ['Acima', (g) => `${g.acima} (${numBR(g.percentual_acima)}%)`]], r.grupos) : '<p class="muted">Nenhuma dose registrada no período.</p>';
+    ['Nível', (g) => numBR(g.referencia)], ['Acima', (g) => `${g.acima} (${numBR(g.percentual_acima)}%)`]], r.grupos) : '<p class="muted estado-vazio">Nenhuma dose registrada no período.</p>';
   const hoje = [...h1.agendamentos, ...h2.agendamentos];
   $('#yjHoje').innerHTML = hoje.length ? '<h3>Exames de hoje</h3>' + table([['Horário', (a) => `${hhmm(a.start_at)}<div class="sub">${esc(a.procedimento)}</div>`],
     ['Paciente', (a) => `${esc(a.paciente)}<div class="sub">${esc(a.prontuario)}</div>`], ['', (a) => `<button class="small" data-yj-reg="${a.id}">Registrar dose</button>`]], hoje) : '';
@@ -17585,7 +17593,7 @@ const loadExamDoses = run(async () => {
     ['Justificativa', (d) => `${esc(d.justificativa)}<div class="sub">${esc(d.por)}</div>`]], r.acima) : '';
   const ativos = n.itens.filter((x) => x.ativo);
   $('#yjNiveis').innerHTML = '<h3>Níveis de referência</h3>' + (ativos.length ? table([['Procedimento', (x) => `${esc(x.procedimento.nome)}<div class="sub">${esc(x.procedimento.codigo)}</div>`],
-    ['Métrica', (x) => esc(x.metrica_nome)], ['Nível', (x) => numBR(x.valor)], ['', (x) => adm ? `<button class="small" data-yj-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted">Nenhum nível cadastrado.</p>');
+    ['Métrica', (x) => esc(x.metrica_nome)], ['Nível', (x) => numBR(x.valor)], ['', (x) => adm ? `<button class="small" data-yj-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted estado-vazio">Nenhum nível cadastrado.</p>');
 });
 $('#yjRefresh').onclick = () => loadExamDoses();
 $('#yjDias').onchange = () => loadExamDoses();
@@ -17621,7 +17629,7 @@ const loadDosimetry = run(async () => {
     ['Soma do ano', (i) => `${numBR(i.soma_msv)} mSv${i.percentual_limite !== null ? `<div class="sub">${numBR(i.percentual_limite)}% do limite</div>` : ''}`],
     ['Leituras', (i) => `${i.leituras}<div class="sub">maior ${numBR(i.maior_msv)} mSv</div>`],
     ['Situação', (i) => i.acima_do_limite ? bdg('cancelado', 'acima do limite') : i.meses_acima_investigacao ? bdg('pendente', `${i.meses_acima_investigacao} mês(es) em investigação`) : bdg('confirmado', 'ok')]], r.itens)
-    : '<p class="muted">Nenhuma leitura no ano.</p>';
+    : '<p class="muted estado-vazio">Nenhuma leitura no ano.</p>';
 });
 $('#ynRefresh').onclick = () => loadDosimetry();
 $('#ynAno').onchange = () => loadDosimetry();
@@ -17652,13 +17660,13 @@ const loadReportTat = run(async () => {
   const cols = [['Laudos', (g) => g.laudos], ['Mediana (h)', (g) => numBR(g.mediana_horas)], ['P90 (h)', (g) => numBR(g.p90_horas)],
     ['Na meta', (g) => g.percentual_na_meta === null ? '—' : g.percentual_na_meta < 90 ? bdg('cancelado', `${numBR(g.percentual_na_meta)}%`) : `${numBR(g.percentual_na_meta)}%`]];
   $('#ywMods').innerHTML = (r.modalidades.length ? '<h3>Por modalidade</h3>' + table([['Modalidade', (g) => `${esc(ywNome(g.modalidade))}${g.meta_horas ? `<div class="sub">meta ${g.meta_horas} h</div>` : ''}`], ...cols], r.modalidades)
-    : '<p class="muted">Nenhum laudo liberado no período.</p>') + (r.urgentes.laudos ? `<p class="small">Urgentes: ${r.urgentes.laudos} laudo(s), mediana ${numBR(r.urgentes.mediana_horas)} h, P90 ${numBR(r.urgentes.p90_horas)} h.</p>` : '');
+    : '<p class="muted estado-vazio">Nenhum laudo liberado no período.</p>') + (r.urgentes.laudos ? `<p class="small">Urgentes: ${r.urgentes.laudos} laudo(s), mediana ${numBR(r.urgentes.mediana_horas)} h, P90 ${numBR(r.urgentes.p90_horas)} h.</p>` : '');
   $('#ywRads').innerHTML = r.radiologistas.length ? '<h3>Por radiologista</h3>' + table([['Radiologista', (g) => esc(g.nome)], ...cols], r.radiologistas) : '';
   $('#ywAbertos').innerHTML = r.abertos_fora_da_meta.length ? '<h3>Abertos fora da meta</h3>' + table([['Exame', (a) => `${esc(a.exame)}<div class="sub">${esc(ywNome(a.modalidade))} · ${esc(a.protocolo ?? '')}</div>`],
     ['Paciente', (a) => esc(a.paciente)], ['Horas', (a) => `${bdg('cancelado', `${numBR(a.horas)} h`)}<div class="sub">meta ${a.meta_horas} h</div>`]], r.abertos_fora_da_meta) : '';
   const ativas = m.itens.filter((x) => x.ativa);
   $('#ywMetas').innerHTML = '<h3>Metas</h3>' + (ativas.length ? table([['Modalidade', (x) => esc(ywNome(x.modalidade))], ['Horas', (x) => x.horas],
-    ['', (x) => adm ? `<button class="small" data-yw-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted">Nenhuma meta definida.</p>');
+    ['', (x) => adm ? `<button class="small" data-yw-off="${x.id}">Desativar</button>` : '']], ativas) : '<p class="muted estado-vazio">Nenhuma meta definida.</p>');
 });
 $('#ywRefresh').onclick = () => loadReportTat();
 $('#ywDias').onchange = () => loadReportTat();
@@ -17685,7 +17693,7 @@ const loadHydrations = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)} · filtração ${numBR(i.tfg)}</div>`],
     ['Hidratação', (i) => i.hidratacao ? `${bdg('confirmado', i.hidratacao.protocolo_nome)}<div class="sub">${i.hidratacao.volume_ml ? `${i.hidratacao.volume_ml} mL · ` : ''}${esc(i.hidratacao.medico)}</div>` : bdg('pendente', 'pendente')],
     ['', (i) => ['agendado', 'confirmado', 'em_atendimento'].includes(i.status) ? `<button class="small primary" data-yu-reg="${i.id}">Registrar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com a filtração abaixo do corte neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com a filtração abaixo do corte neste dia.</p>';
 });
 $('#yuRefresh').onclick = () => loadHydrations();
 $('#yuData').onchange = () => loadHydrations();
@@ -17720,7 +17728,7 @@ const loadProtocols = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Protocolo', (i) => i.protocolo ? `${bdg('confirmado', i.protocolo.contraste_nome)}<div class="sub">${esc(i.protocolo.protocolo)} · ${esc(i.protocolo.radiologista)}</div>` : bdg('pendente', 'a protocolar')],
     ['', (i) => `<button class="small${i.pendente ? ' primary' : ''}" data-za-reg="${i.id}">${i.pendente ? 'Protocolar' : 'Rever'}</button>`]], r.itens)
-    : '<p class="muted">Nenhum exame a protocolar no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame a protocolar no período.</p>';
 });
 $('#zaRefresh').onclick = () => loadProtocols();
 $('#zaDias').onchange = () => loadProtocols();
@@ -17759,12 +17767,12 @@ const loadLaterality = run(async () => {
     ['Lado', (i) => i.lado ? `<b>${esc(zhNome(i.lado.lado))}</b>${i.lado.motivo ? `<div class="sub">corrigido: ${esc(i.lado.motivo)}</div>` : ''}` : '—'],
     ['Situação', (i) => bdg(...ZH_SIT[i.situacao])],
     ['', (i) => ab(i) ? `<button class="small" data-zh-lado="${i.id}">${i.lado ? 'Corrigir' : 'Informar'}</button>${i.lado ? ` <button class="small primary" data-zh-conf="${i.id}" data-lado="${i.lado.lado}">Conferir</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com lado neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com lado neste dia.</p>';
   $('#zhDiv').innerHTML = r.divergencias.length ? '<h3>Divergências</h3>' + table([['Exame', (d) => `${esc(d.exame)}<div class="sub">${esc(dataHora(d.em))}</div>`], ['Paciente', (d) => esc(d.paciente.nome)],
     ['Informado × conferido', (d) => `${esc(zhNome(d.informado))} × ${bdg('cancelado', zhNome(d.conferido))}`], ['Observação', (d) => esc(d.observacao)]], r.divergencias) : '';
   const ativos = g.itens.filter((x) => x.ativo);
   $('#zhProcs').innerHTML = '<h3>Procedimentos que exigem o lado</h3>' + (ativos.length ? table([['Procedimento', (x) => `${esc(x.procedimento.nome)}<div class="sub">${esc(x.procedimento.codigo)}</div>`],
-    ['', (x) => adm ? `<button class="small" data-zh-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted">Nenhum.</p>');
+    ['', (x) => adm ? `<button class="small" data-zh-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted estado-vazio">Nenhum.</p>');
 });
 $('#zhRefresh').onclick = () => loadLaterality();
 $('#zhData').onchange = () => loadLaterality();
@@ -17807,7 +17815,7 @@ const loadRadPath = run(async () => {
   $('#zfDisc').innerHTML = r.discordantes.length ? '<h3>Discordantes</h3>' + table([...lin, ['Resultado', (i) => `${bdg('cancelado', i.resultado.nome)}<div class="sub">${esc(i.resultado.conduta ?? '')}</div>`]], r.discordantes) : '';
   $('#zfList').innerHTML = r.itens.length ? '<h3>Casos</h3>' + table([...lin, ['Radiologista', (i) => esc(i.radiologista?.nome ?? '—')],
     ['Resultado', (i) => i.resultado ? `${bdg(i.resultado.concordante ? 'confirmado' : 'cancelado', i.resultado.nome)}<div class="sub">biópsia ${esc(i.resultado.data_biopsia)}</div>` : bdg('pendente', 'aguardando')],
-    ['', (i) => i.resultado ? '' : `<button class="small" data-zf-res="${i.id}" data-cat="${i.categoria}">Resultado</button>`]], r.itens) : '<p class="muted">Nenhum caso no período.</p>';
+    ['', (i) => i.resultado ? '' : `<button class="small" data-zf-res="${i.id}" data-cat="${i.categoria}">Resultado</button>`]], r.itens) : '<p class="muted estado-vazio">Nenhum caso no período.</p>';
 });
 $('#zfRefresh').onclick = () => loadRadPath();
 $('#zfDias').onchange = () => loadRadPath();
@@ -17839,14 +17847,14 @@ const loadContrastLots = run(async () => {
   $('#ziLotes').innerHTML = r.lotes.length ? '<h3>Lotes de contraste</h3>' + table([['Lote', (l) => `<b>${esc(l.lote ?? '—')}</b><div class="sub">${esc(l.item)}${l.validade ? ` · validade ${esc(l.validade)}` : ''}</div>`],
     ['Saldo', (l) => `${numBR(l.saldo)} ${esc(l.unidade)}`], ['Uso no período', (l) => `${l.exames} exame(s)<div class="sub">${numBR(l.usado)} ${esc(l.unidade)}</div>`],
     ['', (l) => `<button class="small" data-zi-ver="${l.id}">Pacientes</button>${l.recolhido ? ` ${bdg('cancelado', 'recolhido')}` : pode ? ` <button class="small" data-zi-rec="${l.id}" data-lote="${esc(l.lote ?? '')}">Recolher</button>` : ''}`]], r.lotes)
-    : '<p class="muted">Nenhum lote de contraste.</p>';
+    : '<p class="muted estado-vazio">Nenhum lote de contraste.</p>';
 });
 const ziVer = async (id) => {
   const r = await api('GET', `/contrast-lots/${id}/exams`);
   $('#ziExames').innerHTML = `<h3>Pacientes que receberam o lote ${esc(r.lote.lote ?? '')}</h3>` + (r.itens.length ? table([['Exame', (i) => `${esc(i.exame)}<div class="sub">${esc(dataHora(i.inicio))}</div>`],
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`], ['Quantidade', (i) => numBR(i.quantidade)],
     ['Contato', (i) => i.contato ? bdg(i.contato.desfecho === 'reacao_grave' ? 'cancelado' : 'confirmado', i.contato.desfecho_nome) : r.recolhimento ? `<button class="small primary" data-zi-cont="${r.recolhimento.id}" data-ag="${i.agendamento_id}">Registrar</button>` : '—']], r.itens)
-    : '<p class="muted">Nenhum exame recebeu este lote.</p>');
+    : '<p class="muted estado-vazio">Nenhum exame recebeu este lote.</p>');
   $('#ziExames').dataset.lote = id;
 };
 $('#ziRefresh').onclick = () => loadContrastLots();
@@ -17879,7 +17887,7 @@ const loadContrastReactions = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Reação', (i) => `${bdg(zjCor[i.gravidade], i.gravidade)} ${esc(i.contraste_nome)}<div class="sub">${esc(i.sintomas)}</div>`],
     ['Tratamento', (i) => `${esc(i.tratamento ?? '—')}<div class="sub">${esc(i.desfecho_nome)} · ${esc(i.medico)}</div>`]], r.itens)
-    : '<p class="muted">Nenhuma reação no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma reação no período.</p>';
 });
 $('#zjRefresh').onclick = () => loadContrastReactions();
 $('#zjDias').onchange = () => loadContrastReactions();
@@ -17904,7 +17912,7 @@ const loadBreastDensity = run(async () => {
   $('#zlPend').innerHTML = r.pendentes.length ? '<h3>Avisos pendentes</h3>' + table([...lin, ['Há', (i) => `${i.dias} dia(s)`],
     ['', (i) => `<button class="small primary" data-zl-av="${i.id}">Registrar aviso</button>`]], r.pendentes) : '';
   $('#zlList').innerHTML = r.itens.length ? '<h3>Mamografias</h3>' + table([...lin, ['Aviso', (i) => !i.densa ? '<span class="muted">não se aplica</span>' : i.aviso ? bdg('confirmado', i.aviso.canal) : bdg('pendente', 'pendente')]], r.itens)
-    : '<p class="muted">Nenhuma densidade registrada no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma densidade registrada no período.</p>';
 });
 $('#zlRefresh').onclick = () => loadBreastDensity();
 $('#zlDias').onchange = () => loadBreastDensity();
@@ -17936,7 +17944,7 @@ const loadTechnologists = run(async () => {
     ['Habilitações', (t) => t.habilitacoes.map((h) => `${bdg(ZN_SIT[h.situacao], ywNome(h.modalidade))} <span class="sub">até ${esc(h.validade)}</span>`).join('<br>') || '—'],
     ['Exames (30 dias)', (t) => t.exames],
     ['', (t) => adm && t.ativo ? `<button class="small" data-zn-hab="${t.id}">Habilitar</button> <button class="small" data-zn-off="${t.id}">Desativar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum técnico cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum técnico cadastrado.</p>';
 });
 $('#znRefresh').onclick = () => loadTechnologists();
 $('#znNovo').onclick = run(async () => {
@@ -17986,10 +17994,10 @@ const loadBowelPreps = run(async () => {
     ['Prescrição', (i) => i.prescricao ? `${esc(i.prescricao.esquema_nome)}<div class="sub">${esc(i.prescricao.prescritor)}</div>` : '—'],
     ['Situação', (i) => `${bdg(...ZQ_SIT[i.situacao])}${i.conferencia?.observacao ? `<div class="sub">${esc(i.conferencia.observacao)}</div>` : ''}`],
     ['', (i) => ab(i) ? `<button class="small" data-zq-presc="${i.id}">${i.prescricao ? 'Nova prescrição' : 'Prescrever'}</button>${i.prescricao ? ` <button class="small primary" data-zq-conf="${i.id}">Conferir</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nenhum exame com preparo intestinal neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhum exame com preparo intestinal neste dia.</p>';
   const ativos = g.itens.filter((x) => x.ativo);
   $('#zqProcs').innerHTML = '<h3>Procedimentos com preparo intestinal</h3>' + (ativos.length ? table([['Procedimento', (x) => `${esc(x.procedimento.nome)}<div class="sub">${esc(x.procedimento.codigo)}</div>`],
-    ['', (x) => adm ? `<button class="small" data-zq-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted">Nenhum.</p>');
+    ['', (x) => adm ? `<button class="small" data-zq-off="${x.id}">Desativar</button>` : '']], ativos) : '<p class="muted estado-vazio">Nenhum.</p>');
 });
 $('#zqRefresh').onclick = () => loadBowelPreps();
 $('#zqData').onchange = () => loadBowelPreps();
@@ -18030,9 +18038,9 @@ const loadProbes = run(async () => {
     ['Situação', (t) => t.ativo ? bdg(...ZU_SIT[t.situacao]) : '—'],
     ['Exames no dia (rastreio)', (t) => t.usos.map((u) => `${hhmm(u.em)} ${esc(u.paciente.nome)} <span class="sub">${esc(u.metodo_nome)} às ${hhmm(u.desinfetado_em)}</span>`).join('<br>') || '—'],
     ['', (t) => t.ativo ? `${t.situacao !== 'superficie' ? `<button class="small primary" data-zu-des="${t.id}">Desinfetar</button>` : ''}${adm ? ` <button class="small" data-zu-off="${t.id}">Desativar</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nenhum transdutor cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum transdutor cadastrado.</p>';
   $('#zuProcs').innerHTML = '<h3>Procedimentos com transdutor endocavitário</h3>' + (r.procedimentos_marcados.length ? table([['Procedimento', (x) => `${esc(x.procedimento.nome)}<div class="sub">${esc(x.procedimento.codigo)}</div>`],
-    ['', (x) => adm ? `<button class="small" data-zu-poff="${x.id}">Desativar</button>` : '']], r.procedimentos_marcados) : '<p class="muted">Nenhum.</p>');
+    ['', (x) => adm ? `<button class="small" data-zu-poff="${x.id}">Desativar</button>` : '']], r.procedimentos_marcados) : '<p class="muted estado-vazio">Nenhum.</p>');
 });
 $('#zuRefresh').onclick = () => loadProbes();
 $('#zuData').onchange = () => loadProbes();
@@ -18075,7 +18083,7 @@ const loadHelium = run(async () => {
     ['Consumo (30 dias)', (e) => e.consumo_30d === null ? '—' : `${numBR(e.consumo_30d)} p.p.`],
     ['Alertas', (e) => e.alertas.length ? e.alertas.map((a) => bdg('cancelado', a)).join(' ') : bdg('confirmado', 'ok')],
     ['', (e) => `<button class="small primary" data-zw-ler="${e.id}">Leitura</button>${adm ? (e.limite ? ` <button class="small" data-zw-loff="${e.limite.id}">Desativar limite</button>` : ` <button class="small" data-zw-lim="${e.id}">Definir limite</button>`) : ''}`]], r.itens)
-    : '<p class="muted">Nenhum equipamento de ressonância.</p>';
+    : '<p class="muted estado-vazio">Nenhum equipamento de ressonância.</p>';
 });
 $('#zwRefresh').onclick = () => loadHelium();
 $('#zwDias').onchange = () => loadHelium();
@@ -18109,7 +18117,7 @@ const loadRadPpe = run(async () => {
     ['Última inspeção', (e) => e.ultima_inspecao ? `${esc(e.ultima_inspecao.data)}<div class="sub">${esc(ZX_MET[e.ultima_inspecao.metodo] ?? e.ultima_inspecao.metodo)}</div>` : '—'],
     ['Próxima', (e) => `${bdg(...ZX_SIT[e.situacao])}${e.proxima ? `<div class="sub">${esc(e.proxima)}</div>` : ''}`],
     ['', (e) => `<button class="small primary" data-zx-insp="${e.id}">Inspecionar</button>${adm ? ` <button class="small" data-zx-off="${e.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum EPI em uso.</p>';
+    : '<p class="muted estado-vazio">Nenhum EPI em uso.</p>';
   $('#zxRet').innerHTML = r.retirados.length ? '<h3>Retirados</h3>' + table([['EPI', (e) => `${esc(e.codigo)} · ${esc(e.tipo_nome)}`],
     ['Motivo', (e) => e.ultima_inspecao?.resultado === 'reprovado' ? `reprovado: ${esc(e.ultima_inspecao.observacao)}` : 'desativado']], r.retirados) : '';
 });
@@ -18148,7 +18156,7 @@ const loadRadWaste = run(async () => {
     ['Liberação prevista', (w) => `${esc(dataHora(w.liberacao_prevista))}<div class="sub">estimada agora: ${numBR(w.taxa_estimada)} µSv/h</div>`],
     ['Situação', (w) => `${bdg(...ZY_SIT[w.situacao])}${w.liberacao ? `<div class="sub">${numBR(w.liberacao.medida)} µSv/h (fundo ${numBR(w.liberacao.fundo)}) · ${esc(w.liberacao.destino)}</div>` : ''}`],
     ['', (w) => w.situacao === 'pronto' ? `<button class="small primary" data-zy-lib="${w.id}">Liberar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum rejeito.</p>';
+    : '<p class="muted estado-vazio">Nenhum rejeito.</p>';
 });
 $('#zyRefresh').onclick = () => loadRadWaste();
 $('#zyDias').onchange = () => loadRadWaste();
@@ -18185,9 +18193,9 @@ const loadCoronary = run(async () => {
     ['FC', (i) => i.ultima ? `<b>${i.ultima.fc} bpm</b> <span class="sub">alvo ${i.alvo}</span>${i.ultima.betabloqueador !== 'nenhum' ? `<div class="sub">${esc(i.ultima.betabloqueador_nome)} ${numBR(Number(i.ultima.dose_mg))} mg</div>` : ''}` : `<span class="sub">alvo ${i.alvo}</span>`],
     ['Situação', (i) => bdg(...WB_SIT[i.situacao])],
     ['', (i) => ab(i) ? `<button class="small primary" data-wb-fc="${i.id}">Aferir</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma angio-TC coronária neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma angio-TC coronária neste dia.</p>';
   $('#wbRegras').innerHTML = '<h3>Procedimentos com FC alvo</h3>' + (g.itens.length ? table([['Procedimento', (x) => `${esc(x.procedimento.nome)}<div class="sub">${esc(x.procedimento.codigo)}</div>`],
-    ['FC alvo', (x) => `${x.fc_alvo} bpm`], ['', (x) => adm ? `<button class="small" data-wb-off="${x.id}">Desativar</button>` : '']], g.itens) : '<p class="muted">Nenhum.</p>');
+    ['FC alvo', (x) => `${x.fc_alvo} bpm`], ['', (x) => adm ? `<button class="small" data-wb-off="${x.id}">Desativar</button>` : '']], g.itens) : '<p class="muted estado-vazio">Nenhum.</p>');
 });
 $('#wbRefresh').onclick = () => loadCoronary();
 $('#wbData').onchange = () => loadCoronary();
@@ -18218,7 +18226,7 @@ const loadMriCompanions = run(async () => {
     ['Paciente', (i) => `${esc(i.paciente.nome)}<div class="sub">${esc(i.paciente.prontuario)}</div>`],
     ['Acompanhantes', (i) => i.acompanhantes.map((s) => `${bdg(s.resultado === 'liberado' ? 'confirmado' : 'cancelado', s.resultado)} ${esc(s.nome)}${s.riscos.length ? ` <span class="sub">${esc(s.riscos.join(', '))}</span>` : ''}`).join('<br>') || '—'],
     ['', (i) => ab(i) ? `<button class="small primary" data-wc-tri="${i.id}">Triar acompanhante</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma ressonância neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ressonância neste dia.</p>';
 });
 $('#wcRefresh').onclick = () => loadMriCompanions();
 $('#wcData').onchange = () => loadMriCompanions();
@@ -18247,7 +18255,7 @@ const loadTcGenerators = run(async () => {
     ['Validade', (g) => g.vencido ? bdg('cancelado', g.validade) : esc(g.validade)],
     ['Última eluição', (g) => g.ultima_eluicao ? `${numBR(g.ultima_eluicao.atividade_mci)} mCi · ${esc(dataHora(g.ultima_eluicao.em))}` : '—'],
     ['', (g) => `<button class="small primary" data-wf-elu="${g.id}">Eluir</button> <button class="small" data-wf-off="${g.id}">Desativar</button>`]], r.itens)
-    : '<p class="muted">Nenhum gerador ativo.</p>';
+    : '<p class="muted estado-vazio">Nenhum gerador ativo.</p>';
   $('#wfElu').innerHTML = r.eluicoes.length ? '<h3>Eluições</h3>' + table([['Quando', (e) => `${esc(dataHora(e.em))}<div class="sub">${esc(e.lote)} · ${esc(e.ativimetro)}</div>`],
     ['Tc-99m', (e) => `${numBR(e.atividade_mci)} mCi em ${numBR(e.volume_ml)} mL`], ['Mo-99', (e) => `${numBR(e.razao_mo)} µCi/mCi`],
     ['Eluato', (e) => e.liberado ? bdg('confirmado', 'liberado') : bdg('cancelado', 'bloqueado')]], r.eluicoes) : '';
@@ -18284,7 +18292,7 @@ const loadDoseCalibrators = run(async () => {
   $('#whList').innerHTML = r.itens.length ? table([['Ativímetro', (a) => `${esc(a.nome)}<div class="sub">série ${esc(a.serie)}</div>${a.apto ? bdg('confirmado', 'apto') : bdg('cancelado', 'não apto')}`],
     ...r.testes.map((t) => [t.nome, (a) => { const x = a.testes.find((y) => y.tipo === t.id); return `${bdg(...WH_SIT[x.situacao])}${x.ultimo ? `<div class="sub">${esc(x.ultimo.data)}${x.ultimo.desvio_pct !== null ? ` · ${numBR(x.ultimo.desvio_pct)}%` : ''}</div>` : ''}`; }]),
     ['', (a) => `<button class="small primary" data-wh-teste="${a.id}">Registrar teste</button>${adm ? ` <button class="small" data-wh-off="${a.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum ativímetro cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum ativímetro cadastrado.</p>';
 });
 $('#whRefresh').onclick = () => loadDoseCalibrators();
 $('#whNovo').onclick = run(async () => {
@@ -18314,7 +18322,7 @@ const loadSpills = run(async () => {
     ['Esfregaço', (i) => i.ultimo_esfregaco ? `${numBR(i.ultimo_esfregaco.medida)} Bq/cm²<div class="sub">${esc(i.ultimo_esfregaco.acao)} · ${i.testes} teste(s)</div>` : '—'],
     ['Situação', (i) => `${i.situacao === 'liberada' ? bdg('confirmado', 'liberada') : bdg('cancelado', 'interditada')}<div class="sub">${numBR(i.horas)} h</div>`],
     ['', (i) => i.situacao === 'interditada' ? `<button class="small primary" data-wk-esf="${i.id}">Descontaminar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma ocorrência.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ocorrência.</p>';
 });
 $('#wkRefresh').onclick = () => loadSpills();
 $('#wkDias').onchange = () => loadSpills();
@@ -18345,7 +18353,7 @@ const loadSurvey = run(async () => {
     ['Última medição', (p) => p.ultima ? `<b>${numBR(p.ultima.taxa_usvh)} µSv/h</b><div class="sub">${esc(p.ultima.data)} · ${esc(p.ultima.instrumento)}${p.ultima.observacao ? ` · ${esc(p.ultima.observacao)}` : ''}</div>` : '—'],
     ['Situação', (p) => `${bdg(...WM_SIT[p.situacao])}${p.proxima ? `<div class="sub">próxima ${esc(p.proxima)}</div>` : ''}`],
     ['', (p) => `<button class="small primary" data-wm-med="${p.id}">Medir</button>${adm ? ` <button class="small" data-wm-off="${p.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum ponto cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum ponto cadastrado.</p>';
 });
 $('#wmRefresh').onclick = () => loadSurvey();
 $('#wmNovo').onclick = run(async () => {
@@ -18377,7 +18385,7 @@ const loadSealedSources = run(async () => {
     ['Atividade', (f) => `<b>${numBR(f.atividade_atual_mbq)} MBq</b><div class="sub">${numBR(f.atividade_referencia_mbq)} MBq em ${esc(f.data_referencia)}</div>`],
     ['Teste de fuga', (f) => `${bdg(...WN_SIT[f.situacao])}${f.ultimo_teste ? `<div class="sub">${esc(f.ultimo_teste.data)} · ${numBR(f.ultimo_teste.medida_bq)} Bq</div>` : ''}`],
     ['', (f) => `<button class="small primary" data-wn-fuga="${f.id}">Teste de fuga</button>${adm ? ` <button class="small" data-wn-off="${f.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhuma fonte ativa.</p>';
+    : '<p class="muted estado-vazio">Nenhuma fonte ativa.</p>';
   $('#wnRet').innerHTML = r.retiradas.length ? '<h3>Retiradas</h3>' + table([['Fonte', (f) => `${esc(f.codigo)} · ${esc(f.radionuclideo_nome)}`],
     ['Motivo', (f) => f.ultimo_teste?.resultado === 'reprovado' ? `fuga de ${numBR(f.ultimo_teste.medida_bq)} Bq` : 'desativada']], r.retiradas) : '';
 });
@@ -18410,7 +18418,7 @@ const loadPregnantWorkers = run(async () => {
     ['Gestação', (g) => `declarada em ${esc(g.declarada_em)}<div class="sub">parto previsto ${esc(g.parto_previsto)} (${g.semanas_ate_parto} semanas)</div>`],
     ['Dose ao feto', (g) => `<b>${numBR(g.soma_msv)} mSv</b> (${numBR(g.percentual_limite)}%) ${bdg(...WO_SIT[g.situacao])}${g.meses_sem_leitura.length ? `<div class="sub">sem leitura: ${esc(g.meses_sem_leitura.join(', '))}</div>` : ''}`],
     ['', (g) => `<button class="small primary" data-wo-dose="${g.id}">Leitura</button> <button class="small" data-wo-fim="${g.id}">Encerrar</button>`]], r.itens)
-    : '<p class="muted">Nenhuma gestação declarada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma gestação declarada.</p>';
 });
 $('#woRefresh').onclick = () => loadPregnantWorkers();
 $('#woNova').onclick = run(async () => {
@@ -18441,7 +18449,7 @@ const loadPurity = run(async () => {
     ['Pureza', (i) => `<b>${numBR(i.pureza_pct)}%</b><div class="sub">mínimo ${numBR(i.minimo_pct)}% · ${esc(i.metodo_nome)}</div>`],
     ['Resultado', (i) => i.resultado === 'aprovado' ? bdg('confirmado', 'aprovado') : bdg('cancelado', 'reprovado')],
     ['Quando', (i) => `${esc(dataHora(i.em))}<div class="sub">${esc(i.por)}</div>`]], r.itens)
-    : '<p class="muted">Nenhum teste no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum teste no período.</p>';
 });
 $('#wqRefresh').onclick = () => loadPurity();
 $('#wqDias').onchange = () => loadPurity();
@@ -18472,7 +18480,7 @@ const loadFridges = run(async () => {
     ['Situação', (g) => bdg(...WS_SIT[g.situacao])],
     ['Excursões (7 dias)', (g) => g.excursoes_7d.length ? g.excursoes_7d.map((e) => `${numBR(e.temp_c)} °C · ${esc(dataHora(e.em))}<div class="sub">${esc(e.conduta)}</div>`).join('') : '—'],
     ['', (g) => `<button class="small primary" data-ws-ler="${g.id}">Ler</button>${adm ? ` <button class="small" data-ws-off="${g.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum refrigerador cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum refrigerador cadastrado.</p>';
 });
 $('#wsRefresh').onclick = () => loadFridges();
 $('#wsNova').onclick = run(async () => {
@@ -18501,7 +18509,7 @@ const loadHandFoot = run(async () => {
   $('#wtList').innerHTML = r.itens.length ? table([['Pessoa', (i) => `${esc(i.trabalhador)}<div class="sub">${esc(dataHora(i.em))}</div>`],
     ['Contagens (cps)', (i) => `mãos ${numBR(i.maos_cps)} · pés ${numBR(i.pes_cps)}<div class="sub">fundo ${numBR(i.fundo_cps)}</div>`],
     ['Resultado', (i) => `${i.contaminado ? bdg('cancelado', 'contaminado') : bdg('confirmado', 'liberado')}${i.descontaminacao ? `<div class="sub">${esc(i.descontaminacao)}</div>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhuma leitura no período.</p>';
+    : '<p class="muted estado-vazio">Nenhuma leitura no período.</p>';
 });
 $('#wtRefresh').onclick = () => loadHandFoot();
 $('#wtDias').onchange = () => loadHandFoot();
@@ -18527,8 +18535,8 @@ const loadWarmers = run(async () => {
     + (e.frascos.length ? table([['Frasco', (f) => `${esc(f.produto)}<div class="sub">lote ${esc(f.lote)} · ${f.quantidade} un.</div>`],
       ['Na estufa', (f) => `${f.dias} dia(s)<div class="sub">vence ${esc(dataHora(f.vence_em))}</div>`],
       ['', (f) => f.vencido ? `${bdg('cancelado', 'vencido')} <button class="small" data-wu-rm="${f.id}" data-mot="descarte_prazo">Descartar</button>`
-        : `<button class="small primary" data-wu-rm="${f.id}" data-mot="uso">Usar</button> <button class="small" data-wu-rm="${f.id}" data-mot="descarte_outro">Descartar</button>`]], e.frascos) : '<p class="muted">Sem frascos.</p>')).join('')
-    : '<p class="muted">Nenhuma estufa cadastrada.</p>';
+        : `<button class="small primary" data-wu-rm="${f.id}" data-mot="uso">Usar</button> <button class="small" data-wu-rm="${f.id}" data-mot="descarte_outro">Descartar</button>`]], e.frascos) : '<p class="muted estado-vazio">Sem frascos.</p>')).join('')
+    : '<p class="muted estado-vazio">Nenhuma estufa cadastrada.</p>';
 });
 $('#wuRefresh').onclick = () => loadWarmers();
 $('#wuNova').onclick = run(async () => {
@@ -18569,7 +18577,7 @@ const loadIodinePreps = run(async () => {
   $('#wwList').innerHTML = r.itens.length ? table([['Paciente', (i) => esc(i.paciente)], ['Dose prevista', (i) => esc(i.data_prevista)],
     ['Preparo', (i) => `dieta desde ${esc(i.dieta_inicio)}<div class="sub">${i.metodo_tsh === 'tsh_recombinante' ? 'TSH recombinante' : `suspensão · TSH ${numBR(i.tsh)}`}${i.idade_fertil ? ' · beta-hCG negativo' : ''}</div>`],
     ['Conferido', (i) => `${esc(dataHora(i.em))}<div class="sub">${esc(i.por)}</div>`]], r.itens)
-    : '<p class="muted">Nenhum preparo conferido nos últimos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum preparo conferido nos últimos 30 dias.</p>';
 });
 $('#wwRefresh').onclick = () => loadIodinePreps();
 $('#wwRegra').onclick = run(async () => {
@@ -18601,7 +18609,7 @@ const loadAdminDoses = run(async () => {
     ['Atividade', (i) => `<b>${numBR(i.liquida_mbq)} MBq</b><div class="sub">prescrita ${numBR(i.prescrita_mbq)} · seringa ${numBR(i.seringa_mbq)} · resíduo ${numBR(i.residuo_mbq)}</div>`],
     ['Desvio', (i) => `${i.fora_da_faixa ? bdg('cancelado', `${numBR(i.desvio_pct)}%`) : bdg('confirmado', `${numBR(i.desvio_pct)}%`)}${i.justificativa ? `<div class="sub">${esc(i.justificativa)}</div>` : ''}`],
     ['Injeção', (i) => `${esc(hhmm(i.em))}<div class="sub">${esc(i.por)}</div>`]], r.itens)
-    : '<p class="muted">Nenhuma dose registrada no dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma dose registrada no dia.</p>';
   const ags = (await api('GET', `/appointments?data=${$('#wxData').value}`)).agendamentos ?? [];
   const feitos = new Set(r.itens.map((i) => i.agendamento_id));
   const pend = ags.filter((g) => ['em_atendimento', 'realizado'].includes(g.status) && !feitos.has(g.id));
@@ -18630,7 +18638,7 @@ const loadPedDoses = run(async () => {
   $('#wyList').innerHTML = r.itens.length ? table([['Paciente', (i) => `${esc(i.paciente)}<div class="sub">${numBR(i.peso_kg)} kg</div>`], ['Radiofármaco', (i) => esc(i.agente_nome)],
     ['Atividade', (i) => `<b>${numBR(i.prescrita_mbq)} MBq</b><div class="sub">calculada ${numBR(i.calculada_mbq)}${i.justificativa ? ` · ${esc(i.justificativa)}` : ''}</div>`],
     ['Quando', (i) => `${esc(dataHora(i.em))}<div class="sub">${esc(i.por)}</div>`]], r.itens)
-    : '<p class="muted">Nenhuma prescrição pediátrica.</p>';
+    : '<p class="muted estado-vazio">Nenhuma prescrição pediátrica.</p>';
 });
 const wyCalcular = async () => {
   const c = await api('GET', `/pediatric-doses/calc?agente=${$('#wyAgente').value}&peso_kg=${Number($('#wyPeso').value)}`);
@@ -18662,7 +18670,7 @@ const loadTrainings = run(async () => {
     ['Último treinamento', (i) => i.ultimo ? `${esc(i.ultimo.tema)}<div class="sub">${esc(i.ultimo.data)} · ${numBR(i.ultimo.horas)} h · ${i.treinamentos} no total</div>` : '—'],
     ['Situação', (i) => `${bdg(...WZ_SIT[i.situacao])}${i.ultimo ? `<div class="sub">válido até ${esc(i.ultimo.valido_ate)}</div>` : ''}`],
     ['', (i) => adm ? `<button class="small primary" data-wz-tr="${i.id}">Registrar treinamento</button> <button class="small" data-wz-off="${i.id}">Desligar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma pessoa cadastrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma pessoa cadastrada.</p>';
 });
 $('#wzRefresh').onclick = () => loadTrainings();
 $('#wzNova').onclick = run(async () => {
@@ -18688,7 +18696,7 @@ const loadLu177 = run(async () => {
     ['Ciclos', (i) => `<b>${i.ciclos}/${i.max_ciclos}</b><div class="sub">${i.lista.map((c) => `${c.ciclo}º ${esc(c.data)} · ${numBR(c.gbq)} GBq`).join('<br>')}</div>`],
     ['Próximo', (i) => `${bdg(...VB_SIT[i.situacao])}${i.proximo_a_partir_de ? `<div class="sub">a partir de ${esc(i.proximo_a_partir_de)}</div>` : ''}`],
     ['', (i) => `<button class="small" data-vb-cancel="${i.lista[i.lista.length - 1].id}">Cancelar último</button>`]], r.itens)
-    : '<p class="muted">Nenhum paciente em tratamento.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente em tratamento.</p>';
 });
 $('#vbRefresh').onclick = () => loadLu177();
 $('#vbNovo').onclick = run(async () => {
@@ -18723,7 +18731,7 @@ const loadDischarges = run(async () => {
     ['Resultado', (m) => `${m.liberado ? bdg('confirmado', 'alta liberada') : bdg('cancelado', 'retido')}${m.observacao ? `<div class="sub">${esc(m.observacao)}</div>` : ''}`],
     ['Quando', (m) => `${esc(dataHora(m.em))}<div class="sub">${esc(m.por)}</div>`]];
   $('#vgAguard').innerHTML = r.aguardando.length ? '<h3>Aguardando liberação</h3>' + table(cols, r.aguardando) : '';
-  $('#vgList').innerHTML = r.hoje.length ? '<h3>Medições de hoje</h3>' + table(cols, r.hoje) : '<p class="muted">Nenhuma medição hoje.</p>';
+  $('#vgList').innerHTML = r.hoje.length ? '<h3>Medições de hoje</h3>' + table(cols, r.hoje) : '<p class="muted estado-vazio">Nenhuma medição hoje.</p>';
 });
 $('#vgRefresh').onclick = () => loadDischarges();
 $('#vgLimite').onclick = run(async () => {
@@ -18754,7 +18762,7 @@ const loadDrills = run(async () => {
     + (s.acoes.length ? table([['Ação', (a) => `${esc(a.descricao)}<div class="sub">${esc(a.responsavel)}</div>`],
       ['Prazo', (a) => `${esc(a.prazo)} ${a.concluida_em ? bdg('confirmado', 'concluída') : a.vencida ? bdg('cancelado', 'vencida') : bdg('pendente', 'aberta')}`],
       ['', (a) => a.concluida_em ? '' : `<button class="small primary" data-vj-ok="${a.id}">Concluir</button>`]], s.acoes) : '')).join('')
-    : '<p class="muted">Nenhum simulado registrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum simulado registrado.</p>';
 });
 $('#vjRefresh').onclick = () => loadDrills();
 $('#vjNovo').onclick = run(async () => {
@@ -18786,7 +18794,7 @@ const loadLicenses = run(async () => {
   $('#vkList').innerHTML = r.itens.length ? table([['Documento', (l) => `${esc(l.tipo_nome)}<div class="sub">nº ${esc(l.numero)} · ${esc(l.titular)}</div>`],
     ['Validade', (l) => `${esc(l.validade)}<div class="sub">emitido em ${esc(l.emitida_em)} · ${l.dias_restantes} dias</div>`], ['Situação', (l) => bdg(...VK_SIT[l.situacao])],
     ['', (l) => adm ? `<button class="small primary" data-vk-ren="${l.id}">Renovar</button> <button class="small" data-vk-off="${l.id}">Desativar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum documento cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum documento cadastrado.</p>';
 });
 $('#vkRefresh').onclick = () => loadLicenses();
 $('#vkNovo').onclick = run(async () => {
@@ -18815,7 +18823,7 @@ const loadRestraints = run(async () => {
     ['Última reavaliação', (c) => c.ultima_reavaliacao ? `${esc(dataHora(c.ultima_reavaliacao.em))}<div class="sub">pele ${c.ultima_reavaliacao.pele_ok ? 'ok' : 'alterada'} · perfusão ${c.ultima_reavaliacao.perfusao_ok ? 'ok' : 'alterada'}</div>` : '<span class="muted">nenhuma</span>'],
     ['', (c) => `${c.atrasada ? bdg('cancelado', `${c.minutos_desde} min`) : bdg('confirmado', `${c.minutos_desde} min`)}`],
     ['', (c) => `<button class="small primary" data-vm-rev="${c.id}">Reavaliar</button> <button class="small" data-vm-fim="${c.id}">Encerrar</button>`]], r.itens)
-    : '<p class="muted">Nenhum paciente contido.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente contido.</p>';
 });
 $('#vmRefresh').onclick = () => loadRestraints();
 $('#vmNovo').onclick = run(async () => {
@@ -18850,7 +18858,7 @@ const loadWaste = run(async () => {
     + r.aguardando_coleta.filter((g) => g.kg).map((g) => `<div class="err"><b>${g.kg.toLocaleString('pt-BR')}</b><span>kg do grupo ${esc(g.grupo)} aguardando coleta</span></div>`).join('');
   $('#vqSetores').innerHTML = r.por_setor.length ? '<h3>Por setor (kg)</h3>' + table([['Setor', (s) => esc(s.setor)], ...['A', 'B', 'D', 'E'].map((g) => [g, (s) => s[g] ?? '—'])], r.por_setor) : '';
   $('#vqList').innerHTML = r.coletas.length ? '<h3>Coletas</h3>' + table([['Data', (c) => esc(diaBR(c.data))], ['Empresa', (c) => `${esc(c.empresa)}<div class="sub">MTR ${esc(c.mtr)}</div>`],
-    ['Grupos', (c) => esc(c.grupos.join(', '))], ['Peso', (c) => `${c.peso_kg.toLocaleString('pt-BR')} kg`]], r.coletas) : '<p class="muted">Nenhuma coleta no período.</p>';
+    ['Grupos', (c) => esc(c.grupos.join(', '))], ['Peso', (c) => `${c.peso_kg.toLocaleString('pt-BR')} kg`]], r.coletas) : '<p class="muted estado-vazio">Nenhuma coleta no período.</p>';
 });
 $('#vqRefresh').onclick = () => loadWaste();
 $('#vqDias').onchange = () => loadWaste();
@@ -18881,7 +18889,7 @@ const loadDialysisWater = run(async () => {
     + `<span>${esc(s.nome)} · limite ${s.limite.toLocaleString('pt-BR')} ${esc(s.unidade)} · ${VV_SIT[s.situacao][1]}</span></div>`).join('');
   $('#vvList').innerHTML = r.ultimas.length ? table([['Data', (a) => esc(diaBR(a.data))], ['Análise', (a) => `${esc(a.tipo_nome)}<div class="sub">${esc(VV_PT.find((p) => p[0] === a.ponto)?.[1] ?? a.ponto)}</div>`],
     ['Valor', (a) => `${a.valor.toLocaleString('pt-BR')} ${esc(a.unidade)}`], ['Resultado', (a) => `${bdg(...VV_RES[a.resultado])}${a.acao ? `<div class="sub">${esc(a.acao)}</div>` : ''}`]], r.ultimas)
-    : '<p class="muted">Nenhuma análise registrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma análise registrada.</p>';
 });
 $('#vvRefresh').onclick = () => loadDialysisWater();
 $('#vvNova').onclick = run(async () => {
@@ -18902,7 +18910,7 @@ const loadGases = run(async () => {
   $('#vwAlertas').innerHTML = r.alertas.length ? `<p class="err">Atenção: ${r.alertas.map(esc).join(', ')}</p>` : '';
   $('#vwList').innerHTML = r.itens.length ? table([['Quando', (i) => `${esc(dataHora(i.em))}<div class="sub">${esc(i.por)}</div>`], ['Tanque', (i) => `${i.tanque_pct.toLocaleString('pt-BR')}%${i.abastecimento_pedido ? '<div class="sub">abastecimento pedido</div>' : ''}`],
     ['Reserva', (i) => i.cilindros_reserva], ['Rede e alarmes', (i) => `${i.pressao_ok && i.alarmes_ok ? bdg('confirmado', 'ok') : bdg('cancelado', 'problema')}${i.observacao ? `<div class="sub">${esc(i.observacao)}</div>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhuma inspeção nos últimos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhuma inspeção nos últimos 30 dias.</p>';
 });
 $('#vwRefresh').onclick = () => loadGases();
 $('#vwNova').onclick = run(async () => {
@@ -18928,7 +18936,7 @@ const loadGenerators = run(async () => {
       return `${bdg(...VX_SIT[t.situacao])}${t.ultimo ? `<div class="sub">${esc(diaBR(t.ultimo.data))}${t.ultimo.transferencia_s != null ? ` · ${t.ultimo.transferencia_s} s` : ''}</div>` : ''}`; }]),
     ['Combustível', (g) => g.combustivel_pct == null ? '—' : `${g.combustivel_pct}%${g.alerta_combustivel ? ' ' + bdg('pendente', 'baixo') : ''}`],
     ['', (g) => `<button class="small primary" data-vx-teste="${g.id}">Registrar teste</button>${adm ? ` <button class="small" data-vx-off="${g.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum gerador cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum gerador cadastrado.</p>';
 });
 $('#vxRefresh').onclick = () => loadGenerators();
 $('#vxNovo').onclick = run(async () => {
@@ -18960,7 +18968,7 @@ const loadReservoirs = run(async () => {
     ['Limpeza (6 meses)', (w) => `${bdg(...VY_SIT[w.limpeza.situacao])}${w.limpeza.ultima ? `<div class="sub">${esc(diaBR(w.limpeza.ultima.data))} · ${esc(w.limpeza.ultima.empresa)}</div>` : ''}`],
     ['Análise (mensal)', (w) => `${bdg(...VY_SIT[w.analise.situacao])}${w.analise.ultima ? `<div class="sub">${esc(diaBR(w.analise.ultima.data))} · cloro ${w.analise.ultima.cloro_livre} mg/L${w.analise.ultima.coliformes_presentes ? ' · coliformes' : ''}</div>` : ''}`],
     ['', (w) => `<button class="small" data-vy-limp="${w.id}">Limpeza</button> <button class="small primary" data-vy-an="${w.id}">Análise</button>${adm ? ` <button class="small" data-vy-off="${w.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum reservatório cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum reservatório cadastrado.</p>';
 });
 $('#vyRefresh').onclick = () => loadReservoirs();
 $('#vyNovo').onclick = run(async () => {
@@ -18993,7 +19001,7 @@ const loadSafeSurgery = run(async () => {
     ['Paciente', (c) => `${esc(c.paciente)}<div class="sub">${esc(c.procedimento ?? '')}${c.lateralidade && c.lateralidade !== 'nao_se_aplica' ? ` · lado ${esc(c.lateralidade)}` : ''}</div>`],
     ['Fases', (c) => ['sign_in', 'time_out', 'sign_out'].map((f) => c.fases.some((x) => x.fase === f) ? bdg('confirmado', uqFases[f].nome) : bdg('pendente', uqFases[f].nome)).join(' ')],
     ['', (c) => c.proxima ? `<button class="small primary" data-uq-fase="${c.proxima}" data-uq-id="${c.id}">${esc(c.proxima_nome)}</button>` : bdg('confirmado', 'completo')]], r.itens)
-    : '<p class="muted">Nenhuma cirurgia no mapa deste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma cirurgia no mapa deste dia.</p>';
 });
 $('#uqRefresh').onclick = () => loadSafeSurgery();
 $('#uqData').onchange = () => loadSafeSurgery();
@@ -19027,7 +19035,7 @@ const loadAnestesia = run(async () => {
     ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario ?? '')} · ${esc(c.procedimento)}</div>`],
     ['Avaliação', (c) => c.avaliacao ? `ASA ${c.avaliacao.asa}${c.avaliacao.emergencia ? 'E' : ''} · ${esc(r.tecnicas[c.avaliacao.tecnica])}${c.avaliacao.via_aerea_dificil ? ` ${bdg('cancelado', 'via aérea difícil')}` : ''}${c.avaliacao.conclusao_nota ? `<div class="sub">${esc(c.avaliacao.conclusao_nota)}</div>` : ''}` : '—'],
     ['Situação', (c) => `${bdg(...ANM_ETAPA[c.etapa])}${c.ultimo_aldrete ? `<div class="sub">Aldrete ${c.ultimo_aldrete.total} às ${esc(hhmm(c.ultimo_aldrete.em))}</div>` : ''}${c.minutos_rpa != null ? `<div class="sub">${c.minutos_rpa} min na recuperação</div>` : ''}${c.alta ? `<div class="sub">${esc(r.destinos[c.alta.destino])}</div>` : ''}`],
-    ['', bot]], r.itens) : '<p class="muted">Nenhuma cirurgia no mapa deste dia.</p>';
+    ['', bot]], r.itens) : '<p class="muted estado-vazio">Nenhuma cirurgia no mapa deste dia.</p>';
 });
 $('#anmRefresh').onclick = () => loadAnestesia();
 $('#anmData').onchange = () => loadAnestesia();
@@ -19102,7 +19110,7 @@ const loadFluidBalance = run(async () => {
   $('#uwList').innerHTML = r.itens.length ? table([['Paciente', (x) => esc(x.paciente)], ['Entradas', (x) => `${x.entradas} mL`], ['Saídas', (x) => `${x.saidas} mL<div class="sub">diurese ${x.diurese} mL</div>`],
     ['Saldo', (x) => `<b>${x.saldo > 0 ? '+' : ''}${x.saldo} mL</b>${x.alertas.map((a) => `<div class="err small">${esc(a)}</div>`).join('')}`],
     ['', (x) => `<button class="small primary" data-uw-lanc="${x.paciente_id}" data-uw-nome="${esc(x.paciente)}">Lançar</button>`]], r.itens)
-    : '<p class="muted">Nenhum lançamento no período.</p>';
+    : '<p class="muted estado-vazio">Nenhum lançamento no período.</p>';
 });
 $('#uwRefresh').onclick = () => loadFluidBalance();
 $('#uwData').onchange = () => loadFluidBalance();
@@ -19124,7 +19132,7 @@ const loadGlasgow = run(async () => {
   $('#uxList').innerHTML = r.itens.length ? table([['Paciente', (a) => `${esc(a.paciente)}<div class="sub">${esc(dataHora(a.em))}</div>`],
     ['Glasgow', (a) => `<b>${a.total}</b> (O${a.ocular} V${a.verbal} M${a.motora})${a.anterior != null ? `<div class="sub">anterior ${a.anterior}</div>` : ''}`],
     ['Pupilas', (a) => `${esc(r.pupilas[a.pupilas])}${a.fotorreagentes ? '' : ' · sem reação'}`], ['Alertas', (a) => a.alertas.map((x) => `<div class="err small">${esc(x)}</div>`).join('') || '—']], r.itens)
-    : '<p class="muted">Nenhuma avaliação nas últimas 24 horas.</p>';
+    : '<p class="muted estado-vazio">Nenhuma avaliação nas últimas 24 horas.</p>';
 });
 $('#uxRefresh').onclick = () => loadGlasgow();
 $('#uxNova').onclick = run(async () => {
@@ -19150,7 +19158,7 @@ const loadNews = run(async () => {
     ['NEWS2', (n) => `<b>${n.escore}</b> ${bdg(...UY_RISCO[n.risco])}<div class="sub">${esc(n.conduta)}</div>`],
     ['Sinais', (n) => `<span class="small">FR ${n.sinais.fr} · SpO₂ ${n.sinais.spo2}%${n.sinais.oxigenio ? ' (O₂)' : ''} · T ${n.sinais.temperatura} · PAS ${n.sinais.pas} · FC ${n.sinais.fc} · ${esc(n.sinais.consciencia)}</span>`],
     ['Próxima', (n) => `${esc(hhmm(n.proxima_afericao))}${n.atrasada ? ' ' + bdg('cancelado', 'atrasada') : ''}`]], r.itens)
-    : '<p class="muted">Nenhuma aferição nas últimas 24 horas.</p>';
+    : '<p class="muted estado-vazio">Nenhuma aferição nas últimas 24 horas.</p>';
 });
 $('#uyRefresh').onclick = () => loadNews();
 $('#uyNova').onclick = run(async () => {
@@ -19174,7 +19182,7 @@ const loadCatheters = run(async () => {
   $('#uzList').innerHTML = r.itens.length ? table([['Paciente', (s) => `${esc(s.paciente)}<div class="sub">${esc(s.indicacao_nome)}</div>`], ['Uso', (s) => `${s.dias} dia(s)<div class="sub">desde ${esc(diaBR(s.inserida_em))}</div>`],
     ['Alertas', (s) => s.alertas.map((a) => `<div class="err small">${esc(a)}</div>`).join('') || '—'],
     ['', (s) => `<button class="small primary" data-uz-chk="${s.id}">Checar bundle</button> <button class="small" data-uz-ret="${s.id}">Retirar</button>`]], r.itens)
-    : '<p class="muted">Nenhuma sonda vesical ativa.</p>';
+    : '<p class="muted estado-vazio">Nenhuma sonda vesical ativa.</p>';
 });
 $('#uzRefresh').onclick = () => loadCatheters();
 $('#uzNova').onclick = run(async () => {
@@ -19217,7 +19225,7 @@ const loadPeripheralIv = run(async () => {
     ['Flebite', (a) => a.ultima_avaliacao ? `${badge(`VIP ${a.ultima_avaliacao.flebite_grau}`)}${a.ultima_avaliacao.sinais.length ? `<div class="sub">${a.ultima_avaliacao.sinais.map((s) => esc(AV_SINAIS.find((x) => x[0] === s)?.[1] ?? s)).join(', ')}</div>` : ''}` : '<span class="muted">sem avaliação</span>'],
     ['Situação', (a) => `${badge(AV_SIT[a.situacao])}${a.retirada ? `<div class="sub">${esc(a.retirada.motivo_nome)} · ${esc(a.retirada.por)}</div>` : ''}`],
     ['', (a) => a.retirada ? '' : `<div class="actions"><button class="sm primary" data-av-aval="${a.id}">Avaliar</button><button class="sm" data-av-ret="${a.id}">Retirar</button></div>`],
-  ], r.acessos) : '<p class="muted">Nenhum acesso venoso periférico no filtro.</p>';
+  ], r.acessos) : '<p class="muted estado-vazio">Nenhum acesso venoso periférico no filtro.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#avList [${attr}]`).forEach((b) => b.onclick = run(async () => { await fn(b.getAttribute(attr)); }));
   acao('data-av-aval', async (id) => {
     const f = await ask('Avaliar acesso (escala VIP)', '<p class="muted small">Grau 0 sem sinais; ≥ 2 indica troca.</p>', [
@@ -19264,7 +19272,7 @@ const loadMedSchedule = run(async () => {
     ['Horários', (o) => o.horarios.map((h) => h.situacao === 'administrado' || h.situacao === 'nao_administrado' ? `${bdg(VZ_SIT[h.situacao][0], `${hhmm(h.horario)} ${VZ_SIT[h.situacao][1]}`)}`
       : `<button class="small${h.situacao === 'atrasado' ? ' danger' : ''}" data-vz-chk="${o.id}" data-vz-h="${h.horario}" data-vz-av="${o.alta_vigilancia ? 1 : ''}">${esc(hhmm(h.horario))}</button>`).join(' ')],
     ['', (o) => pode ? `<button class="small" data-vz-susp="${o.id}">Suspender</button>` : '']], r.itens)
-    : '<p class="muted">Nenhuma prescrição de horário neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma prescrição de horário neste dia.</p>';
 });
 $('#vzRefresh').onclick = () => loadMedSchedule();
 $('#vzData').onchange = () => loadMedSchedule();
@@ -19317,12 +19325,12 @@ const loadSegPresc = run(async () => {
   const sit = (x) => `${bdg(...SGP_SIT[x.situacao])}<div class="sub">${esc(x.inativado ? `${x.inativado.por}: ${x.inativado.motivo}` : x.validado ? x.validado.por : x.criado.por)}</div>`;
   const bot = (t) => (x) => (!pode || x.situacao === 'inativa' ? '' : `<div class="actions">${x.situacao === 'em_revisao' ? `<button class="sm" data-sgp-val="${t}/${x.id}">Validar</button>` : ''}<button class="sm" data-sgp-off="${t}/${x.id}">Inativar</button></div>`);
   $('#sgpList').innerHTML = ver === 'grupos' ? (r.grupos.length ? table([['Grupo', (g) => `<b>${esc(g.nome)}</b>`], ['Medicamentos', (g) => esc(g.medicamentos.join(', '))], ['Situação', sit], ['', bot('groups')]], r.grupos)
-    : '<p class="muted">Nenhum grupo. Sem grupos, a alergia a penicilina não alerta na amoxicilina.</p>')
+    : '<p class="muted estado-vazio">Nenhum grupo. Sem grupos, a alergia a penicilina não alerta na amoxicilina.</p>')
     : ver === 'justificativas' ? (r.justificativas.length ? table([['Quando', (j) => `${esc(dataHora(j.em))}<div class="sub">${esc(j.por)}</div>`], ['Paciente', (j) => `${esc(j.paciente)}<div class="sub">${esc(j.prontuario ?? '')} · ${esc(j.origem_nome)}</div>`],
-      ['Alertas', (j) => j.alertas.map((a) => `<div class="small">${esc(a)}</div>`).join('')], ['Justificativa', (j) => esc(j.justificativa)]], r.justificativas) : '<p class="muted">Nenhuma prescrição justificada em 30 dias.</p>')
+      ['Alertas', (j) => j.alertas.map((a) => `<div class="small">${esc(a)}</div>`).join('')], ['Justificativa', (j) => esc(j.justificativa)]], r.justificativas) : '<p class="muted estado-vazio">Nenhuma prescrição justificada em 30 dias.</p>')
       : r.interacoes.length ? table([['Interação', (i) => `<b>${esc(i.a)}</b> × <b>${esc(i.b)}</b>`], ['Gravidade', (i) => bdg(...SGP_GRAV[i.gravidade])],
         ['Efeito e conduta', (i) => `${esc(i.efeito)}${i.conduta ? `<div class="sub">${esc(i.conduta)}</div>` : ''}`], ['Situação', sit], ['', bot('interactions')]], r.interacoes)
-        : '<p class="muted">Nenhuma interação cadastrada. "Carregar sugestões" traz uma lista inicial para a farmácia revisar.</p>';
+        : '<p class="muted estado-vazio">Nenhuma interação cadastrada. "Carregar sugestões" traz uma lista inicial para a farmácia revisar.</p>';
 });
 $('#sgpRefresh').onclick = () => loadSegPresc();
 $('#sgpVer').onchange = () => loadSegPresc();
@@ -19375,7 +19383,7 @@ const loadQuimioOral = run(async () => {
       : `${bdg(t.situacao === 'encerrado' ? 'realizado' : 'pendente', t.situacao)}<div class="sub">${esc(t.motivo_situacao ?? '')}</div>`],
     ['', (t) => { const p = t.proximo?.passo, av = t.ligacoes.find((l) => l.avaliacao === 'pendente'); return `<div class="actions">${p === 'entregar' && farm ? `<button class="sm" data-qor-ent="${t.id}">Entregar</button>` : ''}${p === 'contar' && farm ? `<button class="sm" data-qor-cont="${t.id}">Contar</button>` : ''}`
       + `${av && clin ? `<button class="sm" data-qor-av="${t.id}">Avaliar</button>` : ''}<button class="sm" data-qor-ver="${t.id}">Histórico</button>${t.situacao !== 'encerrado' && (clin || farm) ? `<button class="sm" data-qor-sit="${t.id}">Situação</button>` : ''}</div>`; }]], r.itens)
-    : '<p class="muted">Nenhum tratamento oral nesta lista.</p>';
+    : '<p class="muted estado-vazio">Nenhum tratamento oral nesta lista.</p>';
 });
 $('#qorRefresh').onclick = () => loadQuimioOral();
 $('#qorSit').onchange = () => loadQuimioOral();
@@ -19428,7 +19436,7 @@ document.querySelector('#tab-quimiooral').addEventListener('click', run(async (e
     toast('Situação atualizada');
   } else {
     await ask(`${t.codigo} · ${t.paciente.nome}`, `${t.orientacoes ? `<p class="small">${esc(t.orientacoes)}</p>` : ''}${t.entregas.length ? table([['Ciclo', (e) => e.ciclo], ['Entrega', (e) => `${e.quantidade} em ${ppData(e.em)}<div class="sub">lote ${esc(e.lote)}, até ${ppData(e.validade)} · ${esc(e.por)}</div>`],
-      ['Contagem', (e) => e.contagem ? `${e.contagem.trouxe ? `${e.contagem.devolvidos} de volta · adesão ${qorPct(e.contagem.adesao_pct)}` : 'não trouxe'}<div class="sub">${ppData(e.contagem.em)}${e.contagem.motivo ? ` · ${esc(e.contagem.motivo)}` : ''}</div>` : 'em uso']], t.entregas) : '<p class="muted">Nenhuma entrega.</p>'}
+      ['Contagem', (e) => e.contagem ? `${e.contagem.trouxe ? `${e.contagem.devolvidos} de volta · adesão ${qorPct(e.contagem.adesao_pct)}` : 'não trouxe'}<div class="sub">${ppData(e.contagem.em)}${e.contagem.motivo ? ` · ${esc(e.contagem.motivo)}` : ''}</div>` : 'em uso']], t.entregas) : '<p class="muted estado-vazio">Nenhuma entrega.</p>'}
       ${t.ligacoes.length ? table([['Ligação', (l) => ppData(l.prevista)], ['Resultado', (l) => l.feita ? `${l.doses_esquecidas} dose(s) esquecida(s)${l.sintomas.map((s) => `<div class="small">${esc(s.nome)} grau ${s.grau}</div>`).join('')}${l.avaliada ? `<div class="sub">${l.avaliada.decisao}: ${esc(l.avaliada.nota)}</div>` : ''}` : `pendente${l.tentativas ? ` (${l.tentativas} sem contato)` : ''}`]], t.ligacoes) : ''}`);
     return;
   }
@@ -19445,7 +19453,7 @@ const loadBloodCultures = run(async () => {
   $('#uaList').innerHTML = r.itens.length ? table([['Paciente', (h) => `${esc(h.paciente)}<div class="sub">${esc(dataHora(h.coletada_em))} · ${h.pares} par(es)${h.antes_antibiotico ? '' : ' · após ATB'}</div>`],
     ['Resultado', (h) => h.resultado ? `${bdg(...UA_RES[h.resultado])}${h.germe ? `<div class="sub">${esc(h.germe)}</div>` : ''}` : (h.atrasada ? bdg('cancelado', 'sem laudo há mais de 5 dias') : bdg('pendente', 'em incubação'))],
     ['', (h) => h.resultado ? '' : `<button class="small primary" data-ua-res="${h.id}">Resultado</button>`]], r.itens)
-    : '<p class="muted">Nenhuma hemocultura pendente nem positivo recente.</p>';
+    : '<p class="muted estado-vazio">Nenhuma hemocultura pendente nem positivo recente.</p>';
 });
 $('#uaRefresh').onclick = () => loadBloodCultures();
 $('#uaNova').onclick = run(async () => {
@@ -19473,7 +19481,7 @@ const loadVentilations = run(async () => {
   $('#ubList').innerHTML = r.itens.length ? table([['Paciente', (v) => `${esc(v.paciente)}<div class="sub">${v.via_aerea === 'traqueostomia' ? 'traqueostomia' : 'tubo orotraqueal'}</div>`],
     ['Dias', (v) => `${v.dias}<div class="sub">desde ${esc(diaBR(v.inicio))}</div>`], ['Hoje', (v) => v.checada_hoje ? bdg('confirmado', 'checado') : bdg('pendente', 'pendente')],
     ['', (v) => `<button class="small primary" data-ub-chk="${v.id}">Bundle</button> <button class="small" data-ub-fim="${v.id}">Encerrar</button>`]], r.itens)
-    : '<p class="muted">Nenhum paciente em ventilação mecânica.</p>';
+    : '<p class="muted estado-vazio">Nenhum paciente em ventilação mecânica.</p>';
 });
 $('#ubRefresh').onclick = () => loadVentilations();
 $('#ubNova').onclick = run(async () => {
@@ -19512,7 +19520,7 @@ const loadParenteral = run(async () => {
     ['Validação', (o) => o.validada ? bdg('confirmado', 'validada') : bdg('pendente', 'a validar')],
     ['Glicemia', (o) => o.ultima_glicemia ? `<span class="${o.ultima_glicemia.alterada ? 'err' : ''}">${o.ultima_glicemia.valor} mg/dL</span><div class="sub">${esc(hhmm(o.ultima_glicemia.em))}</div>` : '—'],
     ['', (o) => `${!o.validada && farm ? `<button class="small primary" data-uc-val="${o.id}">Validar</button> ` : ''}${o.validada ? `<button class="small" data-uc-gli="${o.id}">Glicemia</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhuma nutrição parenteral neste dia.</p>';
+    : '<p class="muted estado-vazio">Nenhuma nutrição parenteral neste dia.</p>';
 });
 $('#ucRefresh').onclick = () => loadParenteral();
 $('#ucData').onchange = () => loadParenteral();
@@ -19549,7 +19557,7 @@ const loadTimeCritical = run(async () => {
     ['Exame', (c) => c.porta_exame == null ? `<button class="small primary" data-ud-ex="${c.id}">${c.tipo === 'avc' ? 'Tomografia' : 'ECG'} agora</button>` : `${c.porta_exame} min${ok(c.exame_na_meta)}`],
     ['Tratamento', (c) => c.tratamento ? (c.tratamento === 'nenhum' ? `nenhum<div class="sub">${esc(c.motivo)}</div>` : `${esc(c.tratamento)} · ${c.porta_tratamento} min${ok(c.tratamento_na_meta)}`)
       : `<button class="small" data-ud-tr="${c.id}" data-ud-tipo="${c.tipo}">Tratamento</button>`]], r.itens)
-    : '<p class="muted">Nenhum caso nos últimos 30 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum caso nos últimos 30 dias.</p>';
 });
 $('#udRefresh').onclick = () => loadTimeCritical();
 $('#udNovo').onclick = run(async () => {
@@ -19580,7 +19588,7 @@ const loadBrainDeath = run(async () => {
     ['Situação', (p) => `${bdg(...UE_SIT[p.situacao])}${p.sem_notificacao ? `<div class="err small">notifique a central</div>` : ''}`],
     ['Etapas', (p) => p.etapas.map((e) => `<div class="small">${esc(ueEtapas[e.etapa])} · ${esc(dataHora(e.em))}${e.examinador ? ` · ${esc(e.examinador)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')],
     ['', (p) => p.proxima ? `<button class="small primary" data-ue-et="${p.proxima}" data-ue-id="${p.id}">${esc(p.proxima_nome)}</button>${p.situacao === 'aberto' ? ` <button class="small" data-ue-et="interrupcao" data-ue-id="${p.id}">Interromper</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nenhum protocolo.</p>';
+    : '<p class="muted estado-vazio">Nenhum protocolo.</p>';
 });
 $('#ueRefresh').onclick = () => loadBrainDeath();
 $('#ueNovo').onclick = run(async () => {
@@ -19614,7 +19622,7 @@ const loadNotifications = run(async () => {
   $('#ufList').innerHTML = r.itens.length ? table([['Agravo', (n) => `${esc(n.agravo_nome)}<div class="sub">${n.imediata ? 'imediata (24 h)' : 'semanal (7 dias)'}</div>`], ['Paciente', (n) => esc(n.paciente)],
     ['Prazo', (n) => `${esc(dataHora(n.prazo))}${n.atrasada ? ' ' + bdg('cancelado', 'atrasada') : ''}`],
     ['SINAN', (n) => n.numero_sinan ? `${esc(n.numero_sinan)}<div class="sub">${esc(dataHora(n.notificada_em))}${n.fora_do_prazo ? ' · fora do prazo' : ''}</div>` : `<button class="small primary" data-uf-not="${n.id}">Notificar</button>`]], r.itens)
-    : '<p class="muted">Nenhum caso a notificar.</p>';
+    : '<p class="muted estado-vazio">Nenhum caso a notificar.</p>';
 });
 $('#ufRefresh').onclick = () => loadNotifications();
 $('#ufNova').onclick = run(async () => {
@@ -19650,7 +19658,7 @@ const loadDeathReviews = run(async () => {
     ['Revisão', (o) => o.revisado ? `${bdg(...TA_CLASSE[o.classificacao])}<div class="sub">${esc(diaBR(o.reuniao))}${o.fatores.length ? ' · ' + o.fatores.map((x) => esc(taFatores[x])).join(', ') : ''}</div>`
       : (o.atrasada ? bdg('cancelado', 'atrasada') : bdg('pendente', 'pendente'))],
     ['', (o) => !o.revisado && admin ? `<button class="small primary" data-ta-rev="${o.id}">Revisar</button>` : '']], r.itens)
-    : '<p class="muted">Nenhum óbito nos últimos 180 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum óbito nos últimos 180 dias.</p>';
 });
 $('#taRefresh').onclick = () => loadDeathReviews();
 document.querySelector('#tab-comissaoobitos').onclick = run(async (ev) => {
@@ -19672,7 +19680,7 @@ const loadRecordReviews = run(async () => {
     + `<div class="${r.resumo.com_falha ? 'err' : ''}"><b>${r.resumo.com_falha}</b><span>com não conformidade</span></div>`;
   $('#tbItensTab').innerHTML = table([['Item', (i) => esc(i.nome)], ['Avaliados', (i) => i.avaliados], ['Conformidade', (i) => `<span class="${i.conformidade != null && i.conformidade < 90 ? 'err' : ''}">${pc(i.conformidade)}</span>`]], r.por_item);
   $('#tbList').innerHTML = r.revisoes.length ? table([['Paciente', (v) => `${esc(v.paciente)}<div class="sub">${esc(diaBR(v.data))}${v.profissional ? ` · ${esc(v.profissional)}` : ''}</div>`],
-    ['Conformidade', (v) => `${v.conformidade}%${v.observacao ? `<div class="sub">${esc(v.observacao)}</div>` : ''}`]], r.revisoes) : '<p class="muted">Nenhuma revisão no período.</p>';
+    ['Conformidade', (v) => `${v.conformidade}%${v.observacao ? `<div class="sub">${esc(v.observacao)}</div>` : ''}`]], r.revisoes) : '<p class="muted estado-vazio">Nenhuma revisão no período.</p>';
 });
 $('#tbRefresh').onclick = () => loadRecordReviews();
 $('#tbDias').onchange = () => loadRecordReviews();
@@ -19700,7 +19708,7 @@ const loadCredentials = run(async () => {
     ['Situação', (c) => `${bdg(...TC_SIT[c.situacao])}${c.validade ? `<div class="sub">até ${esc(diaBR(c.validade))}</div>` : ''}`],
     ['Privilégios', (c) => c.privilegios.map((p) => esc(r.privilegios[p])).join(', ') || '—'],
     ['', (c) => admin ? `<button class="small primary" data-tc-cred="${c.profissional_id}">${c.credenciamento_id ? 'Renovar' : 'Credenciar'}</button>${c.credenciamento_id ? ` <button class="small" data-tc-susp="${c.credenciamento_id}">Suspender</button>` : ''}` : '']], r.itens)
-    : '<p class="muted">Nenhum profissional ativo.</p>';
+    : '<p class="muted estado-vazio">Nenhum profissional ativo.</p>';
 });
 $('#tcRefresh').onclick = () => loadCredentials();
 document.querySelector('#tab-credenciamento').onclick = run(async (ev) => {
@@ -19729,10 +19737,10 @@ const loadEducation = run(async () => {
   $('#tdResumo').innerHTML = `<div><b>${r.resumo.colaboradores}</b><span>colaboradores</span></div><div><b>${r.resumo.treinamentos_12m}</b><span>treinamentos em 12 meses</span></div>`
     + `<div><b>${r.resumo.media_horas ?? '—'}</b><span>horas por colaborador</span></div><div class="${r.resumo.abaixo_meta ? 'err' : ''}"><b>${r.resumo.abaixo_meta}</b><span>abaixo de ${r.meta_horas} h</span></div>`;
   $('#tdTreinos').innerHTML = r.treinamentos.length ? table([['Treinamento', (t) => `${esc(t.tema)}<div class="sub">${esc(diaBR(t.data))} · ${esc(t.instrutor)}</div>`], ['Horas', (t) => t.horas],
-    ['Presentes', (t) => t.presentes], ['', (t) => admin ? `<button class="small" data-td-pres="${t.id}">Presença</button>` : '']], r.treinamentos) : '<p class="muted">Nenhum treinamento em 12 meses.</p>';
+    ['Presentes', (t) => t.presentes], ['', (t) => admin ? `<button class="small" data-td-pres="${t.id}">Presença</button>` : '']], r.treinamentos) : '<p class="muted estado-vazio">Nenhum treinamento em 12 meses.</p>';
   $('#tdList').innerHTML = r.colaboradores.length ? table([['Colaborador', (c) => `${esc(c.nome)}<div class="sub">${esc(c.funcao)} · ${esc(c.setor)}</div>`],
     ['Horas (12 meses)', (c) => `<span class="${c.abaixo_meta ? 'err' : ''}">${c.horas}</span>`], ['', (c) => admin ? `<button class="small" data-td-desl="${c.id}">Desligar</button>` : '']], r.colaboradores)
-    : '<p class="muted">Nenhum colaborador cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum colaborador cadastrado.</p>';
 });
 const tdParticipantes = async (titulo) => {
   const r = await api('GET', '/staff-members');
@@ -19774,7 +19782,7 @@ const loadOccupational = run(async () => {
   $('#teList').innerHTML = r.itens.length ? table([['Colaborador', (c) => `${esc(c.nome)}<div class="sub">${esc(c.funcao)} · ${esc(c.setor)}</div>`],
     ['ASO', (c) => `${bdg(...TE_ASO[c.aso])}${c.proximo_aso ? `<div class="sub">próximo ${esc(diaBR(c.proximo_aso))}</div>` : ''}${c.ultimo_aso?.restricao ? `<div class="sub">restrição: ${esc(c.ultimo_aso.restricao)}</div>` : ''}`],
     ['Vacinas pendentes', (c) => c.vacinas_pendentes.length ? esc(c.vacinas_pendentes.join(', ')) : 'completas']], r.itens)
-    : '<p class="muted">Nenhum colaborador cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum colaborador cadastrado.</p>';
 });
 $('#teRefresh').onclick = () => loadOccupational();
 $('#teAso').onclick = run(async () => {
@@ -19804,7 +19812,7 @@ const loadExposures = run(async () => {
     ['Risco', (a) => a.risco ? bdg('cancelado', 'com risco') : bdg('confirmado', 'sem risco')],
     ['PEP', (a) => a.pep === 'pendente' ? `<button class="small primary" data-tf-pep="${a.id}">${a.pep_recomendada ? 'PEP recomendada' : 'Decidir PEP'}</button>` : esc(a.pep ?? '—')],
     ['Acompanhamento', (a) => a.proximo ? `<button class="small" data-tf-seg="${a.id}" data-tf-marco="${a.proximo}">${esc(a.proximo_nome)}</button><div class="sub ${a.atrasado ? 'err' : ''}">${esc(diaBR(a.proximo_em))}</div>` : (a.risco ? 'concluído' : '—')]], r.itens)
-    : '<p class="muted">Nenhum acidente nos últimos 12 meses.</p>';
+    : '<p class="muted estado-vazio">Nenhum acidente nos últimos 12 meses.</p>';
 });
 $('#tfRefresh').onclick = () => loadExposures();
 $('#tfNovo').onclick = run(async () => {
@@ -19844,7 +19852,7 @@ const loadHvac = run(async () => {
     ['Rotinas', (u) => rotinasHtml(u.rotinas)],
     ['Última análise', (u) => u.ultima_analise ? `<span class="${u.ultima_analise.conforming ? '' : 'err'}">CO2 ${u.ultima_analise.co2_ppm} · fungos ${u.ultima_analise.fungi_ufc}</span><div class="sub">${esc(diaBR(u.ultima_analise.data))}</div>` : '—'],
     ['', (u) => `<button class="small primary" data-sa-srv="${u.id}">Serviço</button>${admin ? ` <button class="small" data-sa-des="${u.id}">Desativar</button>` : ''}`]], r.itens)
-    : '<p class="muted">Nenhum aparelho cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum aparelho cadastrado.</p>';
 });
 $('#saRefresh').onclick = () => loadHvac();
 $('#saNovo').onclick = run(async () => {
@@ -19879,7 +19887,7 @@ const loadPests = run(async () => {
   $('#seList').innerHTML = r.itens.length ? table([['Avistamento', (s) => `${esc(s.praga_nome)} · ${esc(s.area)}${s.critico ? ' ' + bdg('cancelado', 'área crítica') : ''}<div class="sub">${esc(dataHora(s.em))}${s.descricao ? ` · ${esc(s.descricao)}` : ''}</div>`],
     ['Situação', (s) => s.resolvido ? `resolvido<div class="sub">${esc(s.acao)}</div>` : `aberto há ${s.dias_aberto} dia(s)`],
     ['', (s) => s.resolvido ? '' : `<button class="small primary" data-se-res="${s.id}">Resolver</button>`]], r.itens)
-    : '<p class="muted">Nenhum avistamento em 90 dias.</p>';
+    : '<p class="muted estado-vazio">Nenhum avistamento em 90 dias.</p>';
 });
 $('#seRefresh').onclick = () => loadPests();
 $('#seServico').onclick = run(async () => {
@@ -19911,10 +19919,10 @@ const loadFireSafety = run(async () => {
   $('#sfList').innerHTML = r.extintores.length ? table([['Extintor', (e) => `${esc(e.codigo)} · ${esc(e.local)}<div class="sub">${esc(e.agente_nome)} · ${e.capacidade_kg} kg</div>`],
     ['Rotinas', (e) => rotinasHtml(e.rotinas) + (e.ultima_inspecao_conforme === false ? '<div class="err small">última inspeção com falha</div>' : '')],
     ['', (e) => `<button class="small primary" data-sf-srv="${e.id}">Serviço</button>${admin ? ` <button class="small" data-sf-des="${e.id}">Desativar</button>` : ''}`]], r.extintores)
-    : '<p class="muted">Nenhum extintor cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum extintor cadastrado.</p>';
   $('#sfBrigada').innerHTML = r.brigadistas.length ? table([['Brigadista', (b) => `${esc(b.nome)}<div class="sub">${esc(b.setor)} · ${esc(b.nivel)}</div>`],
     ['Treinamento', (b) => `${b.em_dia ? bdg('confirmado', 'em dia') : bdg('cancelado', 'vencido')}<div class="sub">até ${esc(diaBR(b.validade))}</div>`]], r.brigadistas)
-    : '<p class="muted">Nenhum brigadista treinado.</p>';
+    : '<p class="muted estado-vazio">Nenhum brigadista treinado.</p>';
 });
 $('#sfRefresh').onclick = () => loadFireSafety();
 $('#sfNovo').onclick = run(async () => {
@@ -19961,7 +19969,7 @@ const loadDischargePlans = run(async () => {
   $('#sgList').innerHTML = r.abertos.length ? table([['Paciente', (p) => `${esc(p.paciente)}<div class="sub">internado em ${esc(diaBR(p.internacao))} · alta prevista ${esc(diaBR(p.alta_prevista))}</div>`],
     ['Progresso', (p) => `${p.progresso}%${p.dias_alem_previsao ? ` <span class="err small">+${p.dias_alem_previsao} dia(s)</span>` : ''}<div class="sub">${p.pendentes.map((n) => esc(sgNec[n])).join(', ') || 'pronto'}</div>`],
     ['', (p) => `${p.pendentes.length ? `<button class="small" data-sg-item="${p.id}">Concluir item</button> ` : ''}<button class="small primary" data-sg-alta="${p.id}">Alta</button>`]], r.abertos)
-    : '<p class="muted">Nenhum plano de alta aberto.</p>';
+    : '<p class="muted estado-vazio">Nenhum plano de alta aberto.</p>';
   $('#sgAltas').innerHTML = r.altas.length ? table([['Alta', (p) => `${esc(p.paciente)}<div class="sub">${esc(dataHora(p.alta_em))}</div>`],
     ['Plano', (p) => p.pendentes.length ? `${p.pendentes.length} pendente(s)<div class="sub">${esc(p.motivo_pendencia ?? '')}</div>` : 'completo'],
     ['Previsão', (p) => (p.dias_alem_previsao ? `+${p.dias_alem_previsao} dia(s)` : 'no prazo')]], r.altas) : '';
@@ -19999,7 +20007,7 @@ const loadInternalTransports = run(async () => {
   $('#shList').innerHTML = r.abertos.length ? table([['Paciente', linha], ['Prioridade', (t) => `${t.prioridade === 'urgente' ? bdg('cancelado', 'urgente') : 'rotina'}<div class="sub">risco ${esc(t.risco)}</div>`],
     ['Situação', (t) => `${bdg(...SH_SIT[t.situacao])}<div class="sub ${t.atrasado ? 'err' : ''}">${t.situacao === 'aguardando' ? `há ${t.espera_min} min` : esc(t.maqueiro ?? '')}</div>`],
     ['', (t) => `${t.situacao === 'aguardando' ? `<button class="small primary" data-sh-sai="${t.id}">Saída</button>` : `<button class="small primary" data-sh-che="${t.id}">Chegada</button>`} <button class="small" data-sh-can="${t.id}">Cancelar</button>`]], r.abertos)
-    : '<p class="muted">Nenhum transporte em andamento.</p>';
+    : '<p class="muted estado-vazio">Nenhum transporte em andamento.</p>';
   $('#shHoje').innerHTML = r.hoje.length ? table([['Hoje', linha], ['Situação', (t) => bdg(...SH_SIT[t.situacao])], ['Espera', (t) => (t.espera_min == null ? '—' : `${t.espera_min} min`)],
     ['Deslocamento', (t) => (t.deslocamento_min == null ? '—' : `${t.deslocamento_min} min`)]], r.hoje) : '';
 });
@@ -20042,7 +20050,7 @@ const loadDemand = run(async () => {
     ['Prevista', (x) => `${x.horizonte.procura_prevista}<div class="sub">${x.projecao.map((s) => s.procura_prevista).join(' · ')}</div>`],
     ['Lista de espera', (x) => x.horizonte.lista_espera_atual], ['Vagas livres', (x) => `${x.horizonte.vagas_livres}<div class="sub">${x.projecao.map((s) => s.livres).join(' · ')}</div>`],
     ['Saldo', (x) => `<b>${x.horizonte.saldo}</b>`], ['', (x) => bdg(...QN_SIT[x.horizonte.situacao])]], r.especialidades)
-    : '<p class="muted">Sem procura nem grade para este tipo.</p>';
+    : '<p class="muted estado-vazio">Sem procura nem grade para este tipo.</p>';
 });
 $('#qnRefresh').onclick = () => loadDemand();
 ['#qnTipo', '#qnSemanas', '#qnHorizonte'].forEach((id) => $(id).onchange = () => loadDemand());
@@ -20064,7 +20072,7 @@ const loadFollowUps = run(async () => {
       + `${x.avisar ? (x.busca_ativa_em ? '<div class="sub">busca ativa enviada</div>' : x.avisado_em ? '<div class="sub">aviso enviado</div>' : '') : '<div class="sub">sem aviso automático</div>'}${x.cancelamento ? `<div class="sub">${esc(x.cancelamento.motivo)}</div>` : ''}`],
     ['', (x) => podeEditar && ['pendente', 'atrasado', 'agendado'].includes(x.situacao)
       ? `<div class="actions"><button class="sm" data-rp-ed="${x.id}">Reprogramar</button><button class="sm" data-rp-cn="${x.id}">Cancelar</button></div>` : ''],
-  ], r.retornos) : '<p class="muted">Nenhum retorno.</p>';
+  ], r.retornos) : '<p class="muted estado-vazio">Nenhum retorno.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#rpList [${attr}]`).forEach((x) => x.onclick = run(async () => { await fn(x.getAttribute(attr)); }));
   acao('data-rp-ed', async (id) => {
     const x = r.retornos.find((y) => y.id === id);
@@ -20126,7 +20134,7 @@ const loadQuotes = run(async () => {
       ${o.recusa?.motivo ? `<div class="sub">${esc(o.recusa.motivo)}</div>` : ''}${o.cancelamento ? `<div class="sub">${esc(o.cancelamento.motivo)}</div>` : ''}`],
     ['', (o) => `<div class="actions"><button class="sm" data-op-ver="${o.id}">Ver</button>${['aberto', 'bloqueado'].includes(o.situacao) ? `<button class="sm" data-op-lk="${o.id}">Novo link</button>` : ''}${
       ['aberto', 'aceito', 'vencido', 'bloqueado'].includes(o.situacao) ? `<button class="sm" data-op-cn="${o.id}">Cancelar</button>` : ''}</div>`],
-  ], r.orcamentos) : '<p class="muted">Nenhum orçamento.</p>';
+  ], r.orcamentos) : '<p class="muted estado-vazio">Nenhum orçamento.</p>';
   const acao = (attr, fn) => document.querySelectorAll(`#opList [${attr}]`).forEach((b) => b.onclick = run(async () => { await fn(b.getAttribute(attr)); }));
   acao('data-op-ver', (id) => opVer(id));
   acao('data-op-lk', async (id) => {
@@ -20212,7 +20220,7 @@ const loadCommissions = run(async () => {
       ['Comissionado', (p) => `<b>${esc(p.comissionado)}</b><div class="sub">${CO_TIPO[p.tipo]} · ${p.destino === 'folha' ? 'folha' : 'contas a pagar'}${p.apuracao_do_mes ? ` · já apurado: ${brl(p.apuracao_do_mes.total)}, o restante entra no próximo` : ''}</div>`],
       ['Vendas', (p) => p.vendas], ['Recebido', (p) => brl(p.recebido)], ['Comissão', (p) => `<b>${brl(p.total)}</b>`],
       ['', (p) => `<button class="sm" data-co-ver="${p.comissionado_id}">Ver itens</button>`],
-    ], pv.comissionados) : '<p class="muted">Nada a apurar na competência.</p>';
+    ], pv.comissionados) : '<p class="muted estado-vazio">Nada a apurar na competência.</p>';
     $('#coSemRegra').innerHTML = pv.sem_regra.length ? `<details><summary class="small">${pv.sem_regra.length} venda(s) paga(s) atribuída(s) sem regra que as cubra</summary>${table([
       ['Data', (c) => diaBR(c.data)], ['Comissionado', (c) => esc(c.comissionado)], ['Atendimento', (c) => esc(c.protocolo)], ['Procedimento', (c) => esc(c.procedimento)]], pv.sem_regra)}</details>` : '';
     $('#coApuracoes').innerHTML = ap.apuracoes.length ? table([
@@ -20221,20 +20229,20 @@ const loadCommissions = run(async () => {
       ['Situação', (x) => `${badge(CO_SIT[x.situacao])}${x.titulo?.pago_em ? `<div class="sub">paga em ${diaBR(x.titulo.pago_em)}</div>` : ''}${x.motivo_cancelamento ? `<div class="sub">${esc(x.motivo_cancelamento)}</div>` : ''}`],
       ['', (x) => `<div class="actions"><button class="sm" data-co-ext="${x.id}">Extrato</button>${x.situacao === 'a_lancar_na_folha' ? `<button class="sm" data-co-fol="${x.id}">Lançada na folha</button>` : ''}${
         admin && ['a_pagar', 'a_lancar_na_folha', 'titulo_cancelado'].includes(x.situacao) ? `<button class="sm" data-co-can="${x.id}">Cancelar</button>` : ''}</div>`],
-    ], ap.apuracoes) : '<p class="muted">Nenhuma apuração na competência.</p>';
+    ], ap.apuracoes) : '<p class="muted estado-vazio">Nenhuma apuração na competência.</p>';
   }
   $('#coAtrib').innerHTML = at.atribuicoes.length ? table([
     ['Data', (t) => diaBR(t.data)], ['Atendimento', (t) => `${esc(t.protocolo)} · ${esc(t.paciente)}<div class="sub">${esc(t.procedimento)}</div>`],
     ['Valor', (t) => `${brl(t.valor)}<div class="sub">${t.conta_paga ? 'pago' : 'não pago'}</div>`],
     ['Comissionado', (t) => `${esc(t.comissionado)}<div class="sub">${t.origem === 'indicacao' ? 'indicação' : 'venda'} · por ${esc(t.por)}${t.observacao ? ` · ${esc(t.observacao)}` : ''}</div>`],
     ['', (t) => (t.apurada ? '<span class="muted small">apurada</span>' : `<button class="sm" data-co-rm="${t.id}">Remover</button>`)],
-  ], at.atribuicoes) : '<p class="muted">Nenhum atendimento atribuído no mês.</p>';
+  ], at.atribuicoes) : '<p class="muted estado-vazio">Nenhum atendimento atribuído no mês.</p>';
   $('#coLista').innerHTML = ag.comissionados.length ? table([
     ['Comissionado', (c) => `<b>${esc(c.nome)}</b>${c.ativo ? '' : ' <span class="muted">(inativo)</span>'}<div class="sub">${CO_TIPO[c.tipo]}${c.codigo_indicacao ? ` · código ${esc(c.codigo_indicacao)}` : ''}${c.fornecedor ? ` · ${esc(c.fornecedor.nome)}` : ''}</div>`],
     ['Regras', (c) => c.regras.filter((r) => r.ativa).map((r) => `<div>${esc(r.descricao)} <span class="muted small">desde ${diaBR(r.vigencia)}</span>${admin ? ` <button class="sm" data-co-enc="${r.id}">Encerrar</button>` : ''}</div>`).join('') || '<span class="muted">sem regra</span>'],
     ['Atendimentos', (c) => c.contas_atribuidas],
     ['', (c) => (admin ? `<div class="actions"><button class="sm" data-co-ed="${c.id}">Editar</button><button class="sm" data-co-at="${c.id}">${c.ativo ? 'Desativar' : 'Ativar'}</button></div>` : '')],
-  ], ag.comissionados) : `<p class="muted">Nenhum comissionado${admin ? ': cadastre em “Novo comissionado”' : ''}.</p>`;
+  ], ag.comissionados) : `<p class="muted estado-vazio">Nenhum comissionado${admin ? ': cadastre em “Novo comissionado”' : ''}.</p>`;
 
   const acao = (attr, fn) => document.querySelectorAll(`#tab-comissoes [${attr}]`).forEach((b) => b.onclick = run(async () => { if (await fn(b.getAttribute(attr))) loadCommissions(); }));
   const itensHtml = (its) => table([['Data', (i) => diaBR(i.data)], ['Atendimento', (i) => `${esc(i.protocolo)}<div class="sub">${esc(i.paciente)}</div>`], ['Procedimento', (i) => esc(i.procedimento)],
@@ -20901,7 +20909,7 @@ function ppSpark(vals) {           // vals em ordem cronológica; nulos ignorado
 }
 function ppRenderVitais(afericoes, sel = '#ppVitais') {
   const el = $(sel);
-  if (!afericoes.length) { el.innerHTML = '<p class="muted">Sem aferições de sinais vitais.</p>'; return; }
+  if (!afericoes.length) { el.innerHTML = '<p class="muted estado-vazio">Sem aferições de sinais vitais.</p>'; return; }
   const cron = [...afericoes].reverse();   // do mais antigo ao mais recente
   const ult = afericoes[0];
   const metricas = [
@@ -20982,7 +20990,7 @@ const ppAbrir = async (pr) => {
       <button class="sm" data-pp-ad="${e.id}">Adendo</button></header>
       <div class="pp-soap">${soap('S', 'Subjetivo', e.subjetivo)}${soap('O', 'Objetivo', e.objetivo)}${soap('A', 'Avaliação', e.avaliacao)}${soap('P', 'Plano', e.plano)}</div>
       ${e.adendos.map((d) => `<p class="pp-adendo"><b>Adendo ${esc(d.codigo)}</b> · ${dataHora(d.assinado.em)} · ${esc(d.profissional)}: ${esc(d.texto)}</p>`).join('')}
-      <div class="sub">assinado por ${esc(e.assinado.por)}</div></article>`).join('') : '<p class="muted">Nenhuma evolução.</p>';
+      <div class="sub">assinado por ${esc(e.assinado.por)}</div></article>`).join('') : '<p class="muted estado-vazio">Nenhuma evolução.</p>';
   $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
   $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   ppRenderVitais(sv.afericoes);
@@ -21281,7 +21289,7 @@ const loadImmun = run(async () => {
     ['Vacina', (v) => `<b>${esc(v.nome)}</b>${v.tipo === 'viva' ? ' <span class="ih-prec">vírus vivo</span>' : ''}<div class="sub">${esc(v.via)} · ${v.anual ? 'anual' : `${v.doses} dose(s)`}${v.intervalo_dias ? ` · intervalo ${v.intervalo_dias} d` : ''}</div>`],
     ['Estoque', (v) => `<b>${v.estoque}</b> doses`],
     ['Lotes', (v) => v.lotes.map((l) => `<div class="sub">${esc(l.lote)} · val. ${imData(l.validade)} · ${l.doses_disponiveis}/${l.doses_recebidas}${l.vencido ? ' <span class="ps-alerta">vencido</span>' : ''}${farm ? ` <button class="sm" data-im-desc="${l.id}">Descartar</button>` : ''}</div>`).join('') || '<span class="muted">—</span>'],
-  ], r.vacinas) : '<p class="muted">Nenhuma vacina cadastrada. O administrador carrega o catálogo padrão e revisa.</p>';
+  ], r.vacinas) : '<p class="muted estado-vazio">Nenhuma vacina cadastrada. O administrador carrega o catálogo padrão e revisa.</p>';
   $('#imAplic').innerHTML = table([
     ['Data', (a) => dataHora(a.em)], ['Paciente', (a) => `${esc(a.paciente)}<div class="sub">${esc(a.prontuario ?? '')}</div>`],
     ['Vacina', (a) => `<b>${esc(a.vacina)}</b> · dose ${a.dose}${a.liberacao_viva ? ' <span class="ps-alerta">liberação médica</span>' : ''}`], ['Lote', (a) => esc(a.lote)],
@@ -21749,7 +21757,7 @@ function enDetalhe(id, rolar = true) {
         if (ativa && i.prescricao.situacao === 'validada' && (!a || a.situacao === 'interrompida')) return `<button class="sm primary" data-en-ini="${d.id}">${a ? 'Recomeçar' : 'Iniciar'}</button>`;
         return '';
       }],
-    ], i.prescricao.itens) : '<p class="muted">Sem prescrição ativa: prescreva na aba Prescrição de QT.</p>'}
+    ], i.prescricao.itens) : '<p class="muted estado-vazio">Sem prescrição ativa: prescreva na aba Prescrição de QT.</p>'}
     <h4>Sinais vitais</h4>
     ${table([['Hora', (v) => `${hhmm(v.em)} · ${EN_FASE[v.fase]}`], ['Sinais', (v) => esc(enSinais(v))],
       ['Alertas', (v) => (v.alertas.length ? `<span class="ps-alerta">${esc(v.alertas.join('; '))}</span>` : '—')], ['Enfermeiro', (v) => esc(v.enfermeiro)]], i.sinais)}
@@ -21983,7 +21991,7 @@ const loadBloodBank = run(async () => {
     ['Situação', (x) => badge(x.situacao)],
     ['', (x) => `<div class="actions">${x.situacao === 'aberta' && x.faltam_reservar ? `<button class="sm primary" data-bs-res="${x.id}">Reservar</button>` : ''}
       <button class="sm" data-bs-det="${x.id}">Transfusões</button>${x.situacao === 'aberta' ? `<button class="sm" data-bs-canc="${x.id}">Cancelar</button>` : ''}</div>`],
-  ], r.solicitacoes) : '<p class="muted">Nenhuma solicitação nos últimos 30 dias.</p>';
+  ], r.solicitacoes) : '<p class="muted estado-vazio">Nenhuma solicitação nos últimos 30 dias.</p>';
   $('#bsBolsas').innerHTML = table([
     ['Bolsa', (b) => `<b>${esc(b.numero)}</b><div class="sub">${esc(b.hemocentro)}</div>`],
     ['Componente', (b) => `${esc(BS_COMP[b.componente])}<div class="sub">${b.volume_ml} mL${b.irradiada ? ' · irradiada' : ''}${b.filtrada ? ' · filtrada' : ''}</div>`],
@@ -22040,7 +22048,7 @@ async function bsDetalhe(id) {
       ['Reação', (t) => t.reacao ? `<b style="color:var(--err)">${esc(BS_REACAO[t.reacao.tipo])}</b> (${esc(t.reacao.gravidade)})<div class="sub">${esc(t.reacao.notificacao ?? '')}</div>` : '—'],
       ['', (t) => `<div class="actions">${t.situacao === 'reservada' ? `<button class="sm primary" data-bs-ini="${t.id}">Instalar</button><button class="sm" data-bs-dev="${t.id}">Devolver</button>` : ''}
         ${t.situacao === 'em_andamento' ? `<button class="sm primary" data-bs-fim="${t.id}">Finalizar</button>` : ''}</div>`],
-    ], x.transfusoes) : '<p class="muted">Nenhuma bolsa reservada ainda.</p>'}`;
+    ], x.transfusoes) : '<p class="muted estado-vazio">Nenhuma bolsa reservada ainda.</p>'}`;
   const on = (attr, fn) => document.querySelectorAll(`#bsDet [${attr}]`).forEach((b) => b.onclick = run(() => fn(b.getAttribute(attr))));
   const fim = async (msg, err) => { toast(msg, err); await loadBloodBank(); bsDetalhe(id); };
   on('data-bs-ini', async (tid) => {
@@ -22134,7 +22142,7 @@ const loadPathology = run(async () => {
     ['Diagnóstico', (e) => `${esc(e.resultado.cid10 ?? '')} · laudo ${diaBR(e.resultado.data)}<div class="sub">${esc(e.codigo)} · ${esc(e.topografia)}</div>`],
     ['Prazo', (e) => apPrazo60(e.prazo_tratamento)],
     ['', (e) => `<div class="actions">${!e.prazo_tratamento.inicio ? `<button class="sm" data-pt-trat="${e.id}">Início em outro serviço</button>` : ''}<button class="sm" data-pt-det="${e.id}">Detalhes</button></div>`],
-  ], r.prazo_60_dias) : '<p class="muted">Nenhum diagnóstico inicial de câncer nos últimos 90 dias.</p>';
+  ], r.prazo_60_dias) : '<p class="muted estado-vazio">Nenhum diagnóstico inicial de câncer nos últimos 90 dias.</p>';
   $('#ptLista').innerHTML = table([
     ['Exame', (e) => `<b>${esc(e.codigo)}</b><div class="sub">${esc(AP_EXAME[e.exame])} · ${esc(AP_MATERIAL[e.material])}${e.frascos > 1 ? ` · ${e.frascos} frascos` : ''}</div>`],
     ['Paciente', pac],

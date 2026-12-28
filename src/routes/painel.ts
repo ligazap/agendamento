@@ -16,23 +16,23 @@ export const painelRouter = express.Router();
 /** Intervalo de atualização da TV, em segundos. */
 export const ATUALIZA_S = 6;
 
-const ESTILO = `body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1f2a;color:#f1f5f9;min-height:100vh}
-header{display:flex;justify-content:space-between;align-items:baseline;padding:18px 32px;background:#0f2e3d;font-size:1.4rem}
-header b{font-size:1.6rem}.atual{margin:28px 32px;padding:28px 36px;border-radius:18px;background:#0f766e;display:flex;justify-content:space-between;align-items:center;gap:24px}
+const ESTILO = `body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0a1c2e;color:#f1f5f9;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:18px 32px;background:#0d3b66;font-size:1.4rem}
+header b{font-size:1.6rem}.atual{margin:28px 32px;padding:28px 36px;border-radius:18px;background:#15508a;display:flex;justify-content:space-between;align-items:center;gap:24px}
 .atual .senha{font-size:8rem;font-weight:800;letter-spacing:.04em;line-height:1}.atual .sala{font-size:3.2rem;font-weight:700;text-align:right}
 .atual .nome{font-size:2.2rem;margin-top:8px;font-weight:500}.novo{animation:pisca 1s ease-in-out 6}
-@keyframes pisca{0%,100%{background:#0f766e}50%{background:#14b8a6}}
+@keyframes pisca{0%,100%{background:#15508a}50%{background:#2a6aa8}}
 h2{margin:8px 32px;font-size:1.3rem;color:#94a3b8;font-weight:600}table{width:calc(100% - 64px);margin:0 32px;border-collapse:collapse;font-size:2rem}
-td{padding:12px 8px;border-bottom:1px solid #1e3a4a}td.s{font-weight:700;width:22%}td.h{color:#94a3b8;text-align:right;width:16%}
+td{padding:12px 8px;border-bottom:1px solid #1f3d5a}td.s{font-weight:700;width:22%}td.h{color:#94a3b8;text-align:right;width:16%}
 .vazio{margin:80px 32px;font-size:2.4rem;color:#94a3b8;text-align:center}
 .com-qr .atual,.com-qr h2,.com-qr table,.com-qr .vazio{margin-right:332px}.com-qr table{width:calc(100% - 364px)}
-.qr{position:fixed;right:24px;bottom:24px;width:280px;background:#fff;color:#0b1f2a;border-radius:16px;padding:14px;text-align:center}
+.qr{position:fixed;right:24px;bottom:24px;width:280px;background:#fff;color:#0a1c2e;border-radius:16px;padding:14px;text-align:center}
 .qr svg{width:220px;height:220px;display:block;margin:6px auto}.qr .cod{font-size:2.2rem;font-weight:800;letter-spacing:.12em}.qr .t{font-size:1.05rem;font-weight:600}
 .qr .p{font-size:.85rem;color:#475569}
-.avisos{background:#0a4f7d;color:#fff;font-size:1.5rem;padding:8px 32px}
+.avisos{background:#0d3b66;color:#fff;font-size:1.5rem;padding:8px 32px}
 .espera{margin:14px 32px 0;font-size:1.5rem;color:#cbd5e1}.espera b{color:#f1f5f9}
 .atrasos{position:fixed;left:0;right:0;bottom:0;background:#92400e;color:#fff;font-size:1.6rem;padding:10px 32px}.com-qr .atrasos{right:332px}
-#ativarVoz{position:fixed;left:24px;bottom:72px;font-size:1.3rem;padding:12px 20px;border-radius:12px;border:0;background:#f1f5f9;color:#0b1f2a;cursor:pointer}`;
+#ativarVoz{position:fixed;left:24px;bottom:72px;font-size:1.3rem;padding:12px 20px;border-radius:12px;border:0;background:#f1f5f9;color:#0a1c2e;cursor:pointer}`;
 
 function html(res: express.Response, status: number, titulo: string, corpo: string, refresh = true, classe = '', voz = false) {
   res.status(status).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store');
@@ -85,7 +85,7 @@ export const senhaRouter = express.Router();
 const ESTILO_SENHA = `body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a}
 main{max-width:420px;margin:0 auto;padding:24px 18px;text-align:center}.h{font-size:1rem;color:#475569}
 .senha{font-size:4.2rem;font-weight:800;letter-spacing:.04em;margin:8px 0}.cx{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 1px 3px #0002}
-.chamado{background:#0f766e;color:#fff}.grande{font-size:1.5rem;font-weight:700}.p{color:#475569;font-size:.95rem}`;
+.chamado{background:#15508a;color:#fff}.grande{font-size:1.5rem;font-weight:700}.p{color:#475569;font-size:.95rem}`;
 senhaRouter.get('/:codigo', async (req, res, next) => {
   try {
     const pag = (st: number, corpo: string, refresh = true) => res.status(st).type('html').setHeader('Referrer-Policy', 'no-referrer').setHeader('Cache-Control', 'no-store')

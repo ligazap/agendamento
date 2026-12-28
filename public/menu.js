@@ -1,6 +1,8 @@
 // Croft — menu lateral (ADR-480). Monta seções, módulos e telas a partir de navegacao.js (fonte única).
 // Os botões originais de #tabs (data-tab, data-role…) continuam no DOM, guardados num contêiner oculto: app.js segue tratando
 // clique, permissão e carga de cada tela por eles. O menu visível é feito de itens que chamam irPara(ir) do app.js.
+// Shell (ADR-678): o `header` é a barra superior (contexto da tela, busca, alertas do dia e sessão) e o menu fica na lateral,
+// que recolhe numa faixa de ícones.
 
 import { icone } from './icones.js';
 import {
@@ -12,6 +14,10 @@ export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, 
 /** Telas internas da navegação: não entram no menu nem na checagem de licença. */
 const INTERNAS = new Set(['modulo', 'naocontratado', 'historicoag', 'fichapac']);
 const LS_PERFIL = 'lsPerfilVista';
+const LS_MINI = 'lsMenuRecolhido';
+/** Ícone das telas que aparecem soltas no menu (sem grupo): são elas que sobram na faixa recolhida. */
+const ICONE_ITEM = { inicio: 'casa', meudia: 'relogio', hubdash: 'grafico', agenda: 'agenda', pacientes: 'pessoa', guiches: 'porta', sac: 'conversa',
+  visitas: 'cadeado', pa: 'pulso', precheckin: 'prancheta', fila: 'fila' };
 // Busca única (ADR-501): as últimas telas e os favoritos vêm do que telas.js grava.
 const LS_REC = 'lsRecentes', LS_FAV = 'lsFavoritas';
 const FORA_DAS_ULTIMAS = new Set(['inicio', 'meudia', 'modulo', 'naocontratado', 'historicoag', 'fichapac']);
@@ -136,6 +142,7 @@ export function montarMenu(nav, header) {
   toggle.setAttribute('aria-controls', 'tabs');
   toggle.textContent = 'Menu';
   header.querySelector('.brand')?.after(toggle);
+  montarTopo(header, nav, toggle);
   const abrirMenu = (sim) => { header.classList.toggle('is-open', sim); toggle.setAttribute('aria-expanded', String(sim)); };
   busca.abrirMenu = (sim) => { if (getComputedStyle(toggle).display !== 'none') abrirMenu(sim); };
   toggle.addEventListener('click', () => abrirMenu(!header.classList.contains('is-open')));
@@ -162,6 +169,84 @@ export function montarMenu(nav, header) {
   new MutationObserver(espelharContadores).observe(reais, { childList: true, subtree: true });
 }
 
+/** Barra superior: botão que recolhe o menu, contexto (módulo e tela) e alertas do dia (dados do Meu dia, sem chamada nova). */
+function montarTopo(header, nav, toggle) {
+  const raiz = document.documentElement;
+  const recolher = document.createElement('button');
+  recolher.type = 'button'; recolher.id = 'menuRecolher'; recolher.className = 'topo-bt'; recolher.innerHTML = icone('menu');
+  recolher.setAttribute('aria-controls', 'tabs');
+  const aplicar = (mini) => {
+    raiz.dataset.menu = mini ? 'mini' : 'cheio';
+    recolher.setAttribute('aria-expanded', String(!mini));
+    recolher.setAttribute('aria-label', 'Menu lateral'); recolher.title = mini ? 'Fixar o menu aberto' : 'Recolher o menu';
+  };
+  let pref = null; try { pref = localStorage.getItem(LS_MINI); } catch { /* modo privado */ }
+  aplicar(pref === null ? innerWidth <= 1200 : pref === '1');   // em notebook pequeno já começa recolhido
+  recolher.addEventListener('click', () => {
+    const mini = raiz.dataset.menu !== 'mini';
+    aplicar(mini);
+    try { localStorage.setItem(LS_MINI, mini ? '1' : '0'); } catch { /* sem guardar */ }
+  });
+  header.prepend(recolher);
+  // recolhido, o menu abre por cima da tela com o mouse ou o teclado (os resultados da busca, que moram no mesmo <nav>, não contam)
+  const noMenu = (el) => Boolean(el?.closest?.('#tabs')) && !el.closest('.nav-resultados');
+  nav.addEventListener('pointerover', (ev) => nav.classList.toggle('aberto', noMenu(ev.target)));
+  nav.addEventListener('pointerleave', () => nav.classList.remove('aberto'));
+  nav.addEventListener('focusin', (ev) => { if (noMenu(ev.target) && ev.target.matches(':focus-visible')) nav.classList.add('aberto'); });
+  nav.addEventListener('focusout', (ev) => { if (!noMenu(ev.relatedTarget) && !nav.matches(':hover')) nav.classList.remove('aberto'); });
+
+  const ctx = document.createElement('div');
+  ctx.className = 'topo-ctx'; ctx.id = 'topoCtx';
+  toggle.after(ctx);
+
+  const caixa = document.createElement('div');
+  caixa.className = 'topo-alertas';
+  caixa.innerHTML = `<button type="button" class="topo-bt" id="topoAlertas" aria-expanded="false" aria-controls="topoPainel" aria-label="Alertas do dia" title="Alertas do dia">${icone('sino')}<span class="topo-alertas-n" hidden></span></button>
+    <section class="topo-painel" id="topoPainel" aria-label="Alertas do dia" hidden></section>`;
+  nav.after(caixa);
+  const bt = caixa.querySelector('button'); const painel = caixa.querySelector('.topo-painel');
+  const abrir = (sim) => { painel.hidden = !sim; bt.setAttribute('aria-expanded', String(sim)); };
+  let dados = [];
+  const desenharAlertas = () => {
+    const pend = dados.filter((i) => i.tom !== 'ok' && Number(i.total) > 0 && tabVisivel(i.aba))
+      .sort((a, b) => (a.tom === 'alerta' ? 0 : 1) - (b.tom === 'alerta' ? 0 : 1));
+    const n = pend.filter((i) => i.tom === 'alerta').length;
+    const cont = bt.querySelector('.topo-alertas-n');
+    cont.hidden = !n; cont.textContent = n || '';
+    bt.setAttribute('aria-label', n ? `Alertas do dia: ${n} pede(m) atenção agora` : 'Alertas do dia');
+    painel.innerHTML = `<h2>Alertas do dia</h2>${pend.length ? `<ul>${pend.map((i) => `<li><button type="button" class="tom-${esc(i.tom)}" data-alerta-ir="${esc(i.aba)}">
+      ${icone(i.icone)}<span>${esc(i.titulo)}<small>${esc(i.descricao)}</small></span><b>${Number(i.total) > 99 ? '99+' : Number(i.total)}</b></button></li>`).join('')}</ul>`
+      : '<p>Nada pendente agora.</p>'}`;
+  };
+  desenharAlertas();
+  document.addEventListener('ls:meudia', (ev) => { dados = ev.detail?.indicadores ?? []; if (!painel.contains(document.activeElement)) desenharAlertas(); });
+  bt.addEventListener('click', () => { if (painel.hidden) desenharAlertas(); abrir(painel.hidden); });
+  painel.addEventListener('click', (ev) => { const b = ev.target.closest('[data-alerta-ir]'); if (b) { abrir(false); ir({ tab: b.dataset.alertaIr }); } });
+  caixa.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !painel.hidden) { ev.stopPropagation(); abrir(false); bt.focus(); } });
+  document.addEventListener('pointerdown', (ev) => { if (!painel.hidden && !caixa.contains(ev.target)) abrir(false); });
+  addEventListener('resize', posicionarBusca);
+}
+
+/** Contexto na barra superior: módulo em cima, tela embaixo. */
+function mostrarContexto(tab) {
+  const ctx = document.getElementById('topoCtx');
+  if (!ctx) return;
+  const e = canonica(tab);
+  const m = tab === 'modulo' ? MODULO[estado.moduloAtual] : e?.modulo;
+  const tela = tab === 'modulo' ? 'Telas do módulo' : (e?.principal ? e.nome : rotulo(tab ?? 'inicio'));
+  ctx.innerHTML = tela ? `<small>${esc(m && m.id !== 'inicio' ? m.nome : 'Croft')}</small><b>${esc(tela)}</b>` : '';
+}
+
+/** Os resultados abrem logo abaixo do campo de busca. */
+function posicionarBusca() {
+  const nav = estado.nav; const caixa = busca.campo?.closest('.nav-search');
+  if (!nav || !caixa) return;
+  const r = caixa.getBoundingClientRect();
+  const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--escala')) || 1;   // o menu acompanha o tamanho do texto
+  nav.style.setProperty('--busca-x', `${Math.round(r.left / z)}px`);
+  nav.style.setProperty('--busca-w', `${Math.round(Math.max(320, r.width) / z)}px`);
+}
+
 /** Depois do login (papel e licença conhecidos): aplica o plano aos botões originais e desenha o menu. */
 export function atualizarMenu({ me, irPara }) {
   estado.irPara = irPara;
@@ -179,8 +264,8 @@ export function atualizarMenu({ me, irPara }) {
   desenhar();
 }
 
-function item(e, classe = '') {
-  return `<button type="button" class="nav-item${classe}" data-item="${esc(e.id)}" data-aba="${esc(e.tab)}">${esc(e.nome)}</button>`;
+function item(e, classe = '', solta = false) {
+  return `<button type="button" class="nav-item${classe}" data-item="${esc(e.id)}" data-aba="${esc(e.tab)}"${solta ? ` title="${esc(e.nome)}"` : ''}>${solta ? icone(ICONE_ITEM[e.tab] ?? e.modulo.icone ?? 'seta') : ''}${esc(e.nome)}</button>`;
 }
 
 /** Desenha as seções do menu conforme plano, papel e filtro de perfil. */
@@ -197,9 +282,9 @@ function desenhar() {
     const blocos = mods.map((m) => {
       const its = visiveis(m);
       if (!its.length) return '';
-      if (s.id === 'inicio') return its.map((e) => item(e, ' nav-home')).join('');
-      if (s.plana) return `<div class="nav-items nav-plana" data-grupo="${m.id}">${its.map((e) => item(e)).join('')}</div>`;
-      return `<details class="nav-group" data-grupo="${m.id}"${abertos.has(m.id) ? ' open' : ''}><summary><span class="nav-label">${icone(m.icone)}${esc(m.nome)}</span></summary>
+      if (s.id === 'inicio') return its.map((e) => item(e, ' nav-home', true)).join('');
+      if (s.plana) return `<div class="nav-items nav-plana" data-grupo="${m.id}">${its.map((e) => item(e, '', true)).join('')}</div>`;
+      return `<details class="nav-group" data-grupo="${m.id}"${abertos.has(m.id) ? ' open' : ''}><summary title="${esc(m.nome)}"><span class="nav-label">${icone(m.icone)}${esc(m.nome)}</span></summary>
         <div class="nav-items">${its.map((e) => item(e)).join('')}</div></details>`;
     }).join('');
     if (!blocos) continue;
@@ -214,7 +299,7 @@ function desenhar() {
   document.dispatchEvent(new CustomEvent('ls:menu'));
 }
 
-function abrirBusca() { busca.aberta = true; desenharBusca(busca.campo?.value ?? ''); }
+function abrirBusca() { busca.aberta = true; posicionarBusca(); desenharBusca(busca.campo?.value ?? ''); }
 function fecharBusca() { busca.aberta = false; desenharBusca(''); }
 
 const achado = (e, extra = '') => `<button type="button" class="nav-item nav-achado${extra}" data-item="${esc(e.id)}" data-aba="${esc(e.tab)}">${esc(e.nome)}<small>${esc(e.modulo.nome)}${e.mae ? ` › ${esc(e.mae.nome)}` : ''}</small></button>`;
@@ -282,6 +367,7 @@ export function itemDaTab(tab) {
 export function marcarAtivo(tab = estado.reais?.querySelector('button.active')?.dataset.tab) {
   const nav = estado.nav;
   if (!nav) return;
+  mostrarContexto(tab);
   nav.querySelectorAll('.nav-item.active').forEach((x) => { x.classList.remove('active'); x.removeAttribute('aria-current'); });
   let it = tab === 'modulo' ? null : itemDaTab(tab);
   if (tab === 'modulo' && estado.moduloAtual) {

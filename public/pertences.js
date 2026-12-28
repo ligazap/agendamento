@@ -61,7 +61,7 @@ async function desenharPertences() {
       <td>${g.situacao === 'guardado' ? `<div class="eq-acoes"><button type="button" class="sm primary" data-dev-per="${g.id}" data-valores="${g.valores ? 1 : ''}" data-cod="${esc(g.codigo)}">Devolver</button>
           ${opera() && g.esquecido ? `<button type="button" class="sm" data-achados="${g.id}" data-valores="${g.valores ? 1 : ''}">Enviar a achados</button>` : ''}</div>`
         : `<small>${SIT[g.situacao]}${g.entregue_a ? ` a ${esc(g.entregue_a)} (${esc(g.relacao).replace('_', ' ')})` : ''}<br><span class="muted">${quando(g.encerrado_em)}</span>${g.divergencia ? `<br><span class="rt-falha">divergência: ${esc(g.divergencia)}</span>` : ''}</small>`}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum pertence guardado.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum pertence guardado.</p>';
 }
 
 // ------------------------------------------------------------------ achados e perdidos (ADR-463 a ADR-465)
@@ -75,7 +75,7 @@ async function desenharAchados() {
       <td>${a.situacao === 'guardado' ? `<div class="eq-acoes"><button type="button" class="sm primary" data-dev-ach="${a.id}">Devolver ao dono</button>
           ${admin() ? a.destinos.map((d) => `<button type="button" class="sm" data-destino="${d}" data-ach="${a.id}">${DEST[d]}</button>`).join('') : ''}</div>`
         : `<small>${SIT[a.situacao]}${a.entregue_a ? ` a ${esc(a.entregue_a)}` : ''}<br><span class="muted">${quando(a.encerrado_em)}</span>${a.obs ? `<br>${esc(a.obs)}` : ''}</small>`}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum achado.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum achado.</p>';
 }
 
 // ------------------------------------------------------------------ uniformes (ADR-466 a ADR-468)
@@ -86,7 +86,7 @@ async function desenharUniformes() {
       <button type="button" class="link small" data-ficha="${esc(p.pessoa)}">ficha</button></header>
       <ul>${p.itens.map((i) => `<li>${i.quantidade}× ${PECA[i.peca]} ${esc(i.tamanho)} <small class="muted">desde ${dataBR(i.entregue_em)}</small>${i.trocar ? ' <span class="gd-sit a_vencer">trocar</span>' : ''}
         ${opera() ? `<span class="eq-acoes"><button type="button" class="sm" data-uni-dev="${i.id}">Devolução</button><button type="button" class="sm" data-uni-baixa="${i.id}">Baixa</button></span>` : ''}</li>`).join('')}</ul></div>`).join('')
-    : '<p class="muted">Nenhum uniforme em uso.</p>';
+    : '<p class="muted estado-vazio">Nenhum uniforme em uso.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharPertences(), desenharAchados(), desenharUniformes()]).catch(erro);

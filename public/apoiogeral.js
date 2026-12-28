@@ -60,7 +60,7 @@ async function desenharNecroterio() {
       <td>${esc(g.paciente)}<br><small class="muted">prontuário ${esc(g.prontuario)} · óbito ${dataBR(g.data_obito)}</small>${g.pertences ? `<br><small>Pertences: ${esc(g.pertences)}</small>` : ''}</td>
       <td>${quando(g.entrada)}<br><small class="${g.demorado ? 'rt-falha' : 'muted'}">${g.horas} h</small></td><td><small>${esc(g.recebido_por)}<br>testemunha: ${esc(g.testemunha)}</small></td>
       <td>${opera() ? `<button type="button" class="sm primary" data-liberar-corpo="${g.id}" data-nome="${esc(g.paciente)}" data-pront="${esc(g.prontuario)}">Liberar</button>` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum corpo no necrotério.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum corpo no necrotério.</p>';
   $('#agLiberados').innerHTML = liberados.length ? `<ul class="sp-lista">${liberados.map((l) => `<li><span class="sp-quando">${quando(l.em)}</span> ${esc(l.codigo)} ${esc(l.paciente)}
       <small class="muted">${DESTINO[l.destino]}${l.funeraria ? ` · ${esc(l.funeraria)}` : ''} · retirado por ${esc(l.responsavel)}</small></li>`).join('')}</ul>` : '';
 }
@@ -92,7 +92,7 @@ async function desenharElevadores() {
       <div class="eq-acoes"><button type="button" class="sm" data-ocorrencia="${e.id}" data-cod="${esc(e.codigo)}">Ocorrência</button>
         ${admin() ? `<button type="button" class="sm" data-interdicao="${e.id}" data-acao="${e.situacao === 'interditado' ? 'liberar' : 'interditar'}">${e.situacao === 'interditado' ? 'Liberar' : 'Interditar'}</button>` : ''}
         <button type="button" class="sm" data-hist-elv="${e.id}">Histórico</button></div><div class="ag-hist" data-hist-de="${e.id}"></div></div>`).join('')}</div>`
-    : '<p class="muted">Nenhum elevador cadastrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum elevador cadastrado.</p>';
 }
 
 // ------------------------------------------------------------------ intérpretes (ADR-497 a ADR-499)
@@ -105,7 +105,7 @@ async function desenharInterpretes() {
       ${opera() ? `<span class="eq-acoes"><button type="button" class="sm${p.interprete ? '' : ' primary'}" data-confirmar="${p.id}" data-ctx="${p.contexto}">${p.interprete ? 'Trocar' : 'Confirmar'}</button>
         ${p.interprete ? `<button type="button" class="sm primary" data-realizado="${p.id}">Realizado</button>` : ''}
         <button type="button" class="sm" data-fechar-int="${p.id}" data-acao="nao_realizado">Não realizado</button><button type="button" class="sm" data-fechar-int="${p.id}" data-acao="cancelar">Cancelar</button></span>` : ''}</li>`).join('')}</ul>`
-    : '<p class="muted">Nenhum pedido pendente.</p>';
+    : '<p class="muted estado-vazio">Nenhum pedido pendente.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharNecroterio(), desenharElevadores(), desenharInterpretes()]).catch(erro);

@@ -14,7 +14,7 @@ function janela(id, titulo, ico) {
     d = document.createElement('dialog'); d.id = id; d.className = 'sp-janela';
     document.body.append(d);
   }
-  d.innerHTML = `<h3>${icone(ico)}${esc(titulo)}</h3><div class="sp-corpo"><p class="muted">Carregando…</p></div>
+  d.innerHTML = `<h3>${icone(ico)}${esc(titulo)}</h3><div class="sp-corpo"><p class="muted estado-carregando" role="status">Carregando…</p></div>
     <div class="actions"><button type="button" class="primary" data-fechar>Fechar</button></div>`;
   d.querySelector('[data-fechar]').addEventListener('click', () => d.close());
   if (!d.open) d.showModal();
@@ -60,14 +60,14 @@ async function relatosAdmin(api, toast) {
         <p>${esc(x.descricao)}</p>${x.erros.length ? `<details><summary>${x.erros.length} erro(s) técnico(s)</summary><pre>${esc(x.erros.join('\n'))}</pre></details>` : ''}
         <small class="muted">${esc(x.versao ?? '')} ${esc(x.navegador ?? '')}</small>
         ${x.resolucao ? `<p class="sp-ok">Resolvido por ${esc(x.resolucao.por)}: ${esc(x.resolucao.nota)}</p>` : ''}</div>
-        ${x.situacao === 'aberto' ? `<button type="button" class="sm" data-resolver="${x.id}">Resolver</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhum relato.</p>'}`;
+        ${x.situacao === 'aberto' ? `<button type="button" class="sm" data-resolver="${x.id}">Resolver</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted estado-vazio">Nenhum relato.</p>'}`;
     corpo.querySelectorAll('[data-resolver]').forEach((b) => b.addEventListener('click', async () => {
       const nota = prompt('Nota da resolução (o que foi feito):');
       if (!nota) return;
       try { await api('POST', `/interface-reports/${b.dataset.resolver}/resolve`, { nota }); toast('Relato resolvido'); desenhar(); } catch (e) { toast(e.message, true); }
     }));
   };
-  try { await desenhar(); } catch (e) { corpo.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  try { await desenhar(); } catch (e) { corpo.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; }
 }
 
 // ------------------------------------------------------------------ ADR-371: minha atividade
@@ -78,8 +78,8 @@ async function minhaAtividade(api) {
     const { atividades } = await api('GET', '/me/activity');
     corpo.innerHTML = `<p class="muted small">O que você registrou no sistema, pela auditoria. Só o tipo de ação e o registro, sem o conteúdo.</p>
       ${atividades.length ? `<ul class="sp-lista sp-linha">${atividades.map((x) => `<li><span class="sp-quando">${esc(quando(x.em))}</span>
-        <span><b>${esc(ACAO(x.acao))}</b> · ${esc(x.registro.replaceAll('_', ' '))}${x.para ? ` → ${esc(x.para)}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Nenhuma ação registrada nos últimos 30 dias.</p>'}`;
-  } catch (e) { corpo.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+        <span><b>${esc(ACAO(x.acao))}</b> · ${esc(x.registro.replaceAll('_', ' '))}${x.para ? ` → ${esc(x.para)}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted estado-vazio">Nenhuma ação registrada nos últimos 30 dias.</p>'}`;
+  } catch (e) { corpo.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; }
 }
 
 // ------------------------------------------------------------------ ADR-372: meus acessos
@@ -95,7 +95,7 @@ async function meusAcessos(api, toast) {
       try { await api('POST', `/me/sessions/${b.dataset.encerrar}/revoke`, {}); toast('Acesso encerrado'); desenhar(); } catch (e) { toast(e.message, true); }
     }));
   };
-  try { await desenhar(); } catch (e) { corpo.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  try { await desenhar(); } catch (e) { corpo.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; }
 }
 
 // ------------------------------------------------------------------ ADR-373: aviso de sessão expirando (sessão de usuário: 120 min parada)
@@ -191,7 +191,7 @@ function lembretes(toast) {
       corpo.innerHTML = `<p class="muted small">Ficam só neste navegador e avisam na hora marcada. <b>Sem nome ou dado de paciente</b>: use, por exemplo, "conferir a geladeira de vacinas" ou "ligar para o laboratório".</p>
         <div class="sp-novo"><input id="spLembTxt" maxlength="120" placeholder="O que lembrar"><input id="spLembHora" type="time"><button type="button" class="primary sm" data-add>Adicionar</button></div>
         ${todos.length ? `<ul class="sp-lista sp-linha">${todos.map((l) => `<li class="${l.avisado ? 'resolvido' : ''}"><span class="sp-quando">${new Date(l.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
-          <span>${esc(l.texto)}${l.avisado ? ' <small class="muted">(avisado)</small>' : ''}</span><button type="button" class="sm" data-del="${l.id}">Remover</button></li>`).join('')}</ul>` : '<p class="muted">Nenhum lembrete.</p>'}`;
+          <span>${esc(l.texto)}${l.avisado ? ' <small class="muted">(avisado)</small>' : ''}</span><button type="button" class="sm" data-del="${l.id}">Remover</button></li>`).join('')}</ul>` : '<p class="muted estado-vazio">Nenhum lembrete.</p>'}`;
       corpo.querySelector('[data-add]').addEventListener('click', () => {
         const texto = corpo.querySelector('#spLembTxt').value.trim(); const h = corpo.querySelector('#spLembHora').value;
         if (!texto || !h) { toast('Escreva o lembrete e a hora', true); return; }

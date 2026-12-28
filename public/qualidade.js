@@ -37,7 +37,7 @@ async function desenharDocumentos() {
       <td>${d.vigente_id ? (d.lido ? '<span class="sp-ok">✓ lido</span>' : `<button type="button" class="sm primary" data-ler="${d.vigente_id}">Ler e confirmar</button>`) + `<br><small class="muted">${d.leituras} leitura(s)</small>` : ''}</td>
       <td>${d.rascunho_id ? `<button type="button" class="sm" data-ler="${d.rascunho_id}">v${d.rascunho_versao} em rascunho</button><br><small class="muted">${esc(d.rascunho_por)}</small>`
         : d.vigente_id && d.ativo ? `<button type="button" class="sm" data-nova="${d.id}" data-base="${d.vigente_id}">Nova versão</button>` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum documento.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum documento.</p>';
 }
 
 async function abrirVersao(id) {
@@ -78,7 +78,7 @@ async function desenharReunioes() {
         ${a.situacao === 'pendente' ? `<button type="button" class="sm" data-concluir-enc="${a.id}">Concluir</button>${m.minha || admin() ? `<button type="button" class="sm" data-cancelar-enc="${a.id}">Cancelar</button>` : ''}` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Nenhum.</p>'}
       ${posso ? `<form class="eq-form eq-linha" data-enc="${m.id}"><input name="oque" placeholder="O quê" required minlength="5" maxlength="500"><input name="responsavel" placeholder="Responsável" required minlength="3" maxlength="120">
           <input type="date" name="prazo" required min="${m.data}"><button class="sm">Adicionar</button></form>` : ''}</article>`;
-  }).join('') : '<p class="muted">Nenhuma reunião registrada.</p>';
+  }).join('') : '<p class="muted estado-vazio">Nenhuma reunião registrada.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharDocumentos(), desenharReunioes()]).catch(erro);

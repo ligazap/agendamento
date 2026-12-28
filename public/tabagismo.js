@@ -58,7 +58,7 @@ async function desenhar() {
       <td class="eq-acoes"><button type="button" class="sm primary" data-retorno="${a.id}" data-nome="${esc(a.paciente)}">Retorno</button>
         <button type="button" class="sm" data-hist="${a.id}">Histórico</button><button type="button" class="sm" data-encerrar="${a.id}" data-sit="${a.situacao}">Encerrar</button></td></tr>
       <tr class="tq-hist-linha" hidden data-hist-de="${a.id}"><td colspan="5"></td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum paciente em acompanhamento.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum paciente em acompanhamento.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenhar()]).catch(erro);

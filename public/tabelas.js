@@ -64,6 +64,16 @@ function colunas(tb, barra, nome) {
   document.addEventListener('click', (ev) => { if (!menu.hidden && !ev.target.closest('.tb-cols-box')) { menu.hidden = true; botao.setAttribute('aria-expanded', 'false'); } });
 }
 
+/** Cabeçalho fixo ao rolar a página (ADR-678): só quando nenhuma caixa em volta rola por conta própria (senão ele desceria sobre as linhas). */
+function cabecalhoFixo(tb) {
+  for (let el = tb.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (el.matches('.gaveta-corpo')) break;
+    const o = getComputedStyle(el);
+    if (/auto|scroll|hidden/.test(`${o.overflowX} ${o.overflowY}`)) return;
+  }
+  tb.dataset.cabFixo = '1';
+}
+
 function melhorar(tb) {
   if (tb.dataset.inteligente || !tb.tHead?.rows[0] || tb.closest('dialog, .md-cartoes, .ag-grade, .ha-tabela, .aa-grade-dia')) return;
   const linhas = linhasDe(tb);
@@ -88,6 +98,7 @@ function melhorar(tb) {
     linhasDe(tb).forEach((r) => { const ok = !q || norm(r.textContent).includes(q); r.hidden = !ok; if (ok) vis += 1; });
     conta.textContent = q ? `${vis} de ${linhasDe(tb).length} linha(s)` : `${linhasDe(tb).length} linha(s)`;
   });
+  cabecalhoFixo(tb);
   barra.querySelector('.tb-csv').addEventListener('click', () => csv(tb, nome));
   colunas(tb, barra, nome);
 
@@ -111,10 +122,24 @@ function melhorar(tb) {
   });
 }
 
+/** Marca as tabelas que não cabem na largura (ADR-678); primeiro mede todas, depois marca, para não recalcular a página a cada uma. */
+function marcarLargas(raiz) {
+  const tbs = [...raiz.querySelectorAll('.tab:not([hidden]) table')].filter((t) => t.offsetParent !== null && !t.closest('dialog, .aa-grade-dia, .aa-tabela, .ha-tabela'));
+  const antes = tbs.map((t) => 'larga' in t.dataset);
+  tbs.forEach((t, i) => { if (antes[i]) delete t.dataset.larga; });
+  const largas = tbs.filter((t) => {
+    const e = getComputedStyle(t.parentElement);
+    if (/auto|scroll/.test(e.overflowX)) return false;
+    return t.offsetWidth > t.parentElement.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight) + 1;
+  });
+  largas.forEach((t) => { t.dataset.larga = '1'; });
+}
+
 export function iniciarTabelas(raiz = document.querySelector('main')) {
   if (!raiz) return;
   let pendente = false;
-  const varrer = () => { pendente = false; raiz.querySelectorAll('.tab table').forEach(melhorar); };
+  const varrer = () => { pendente = false; raiz.querySelectorAll('.tab table').forEach(melhorar); marcarLargas(raiz); };
+  addEventListener('resize', () => { if (!pendente) { pendente = true; requestAnimationFrame(varrer); } });
   new MutationObserver(() => { if (!pendente) { pendente = true; requestAnimationFrame(varrer); } }).observe(raiz, { childList: true, subtree: true });
   varrer();
 }

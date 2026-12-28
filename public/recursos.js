@@ -265,6 +265,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzp', data: 'dezembro de 2026', titulo: 'Visual novo do sistema', aba: 'novo', itens: [
+    'A busca, os alertas do dia (sino) e a sua conta agora ficam na barra de cima. O botão ao lado do nome Croft recolhe o menu.',
+    'Na Agenda, os filtros ficam à vista ao rolar, e a grade marca encaixe, retorno e prioridade por idade.',
+    'Nas listas longas, o título das colunas acompanha a rolagem.',
+  ] },
   { versao: '2026-12-zzo', data: 'dezembro de 2026', titulo: 'Anestesia e recuperação', aba: 'anestesia', itens: [
     'No Centro Cirúrgico, a tela Anestesia e recuperação reúne a avaliação pré-anestésica, a ficha da anestesia e a escala de Aldrete.',
     'Quando a cirurgia tem ficha de anestesia, ela só é concluída depois da alta da recuperação.',
@@ -655,9 +660,9 @@ function fichaRapida(api, irPara) {
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ficha.hidden && !document.querySelector('dialog[open]')) fechar(); });
   return async (pac) => {
     ficha.hidden = false;
-    ficha.innerHTML = `<p class="muted">Carregando…</p>`;
+    ficha.innerHTML = `<p class="muted estado-carregando" role="status">Carregando…</p>`;
     let d;
-    try { d = await api('GET', `/patients/${pac.id}/appointments?limite=40`); } catch (e) { ficha.innerHTML = `<p class="muted">${esc(e.message)}</p><button type="button" data-fechar>Fechar</button>`; ficha.querySelector('[data-fechar]').onclick = fechar; return; }
+    try { d = await api('GET', `/patients/${pac.id}/appointments?limite=40`); } catch (e) { ficha.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p><button type="button" data-fechar>Fechar</button>`; ficha.querySelector('[data-fechar]').onclick = fechar; return; }
     const p = d.paciente, agora = Date.now();
     const ativos = ['agendado', 'confirmado', 'em_atendimento'];
     const prox = d.agendamentos.filter((a) => new Date(a.inicio).getTime() >= agora - 3600e3 && ativos.includes(a.status)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio)).slice(0, 5);

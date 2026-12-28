@@ -46,7 +46,7 @@ async function desenharTerceiros() {
   obraSel.innerHTML = '<option value="">Equipe própria (sem empresa)</option>' + opcoes;
   $('#tcEmpresas').innerHTML = empresas.length ? `<ul class="sp-lista">${empresas.map((e) => `<li><b>${esc(e.nome)}</b> <small class="muted">${SERVICO[e.servico]} · CNPJ ${e.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}</small>
       <span class="gd-sit ${e.contrato}">contrato até ${dataBR(e.contrato_ate)}</span>${admin() ? ` <button type="button" class="link small" data-contrato="${e.id}">renovar</button>` : ''}</li>`).join('')}</ul>`
-    : '<p class="muted">Nenhuma empresa cadastrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma empresa cadastrada.</p>';
   const q = ($('#tcBusca').value || '').trim().toLowerCase();
   const lista = trabalhadores.filter((t) => !q || `${t.nome} ${t.empresa} ${t.doc_final}`.toLowerCase().includes(q));
   $('#tcTrabalhadores').innerHTML = lista.length ? `<table><thead><tr><th>Trabalhador</th><th>Empresa</th><th>ASO</th><th>NR-32</th><th>Portaria</th></tr></thead><tbody>
@@ -55,7 +55,7 @@ async function desenharTerceiros() {
       <td>${t.dentro ? `<span class="sp-ok">dentro · ${esc(t.dentro.area)} desde ${quando(t.dentro.entrada)}</span>` : (t.liberado ? '<span class="muted">fora</span>' : '<span class="rt-falha">entrada bloqueada</span>')}
         ${opera() ? `<div class="eq-acoes">${t.dentro ? `<button type="button" class="sm" data-saida="${t.id}">Saída</button>` : `<button type="button" class="sm primary" data-entrada="${t.id}" data-nome="${esc(t.nome)}"${t.liberado ? '' : ' disabled'}>Entrada</button>`}
           <button type="button" class="sm" data-docs="${t.id}">Documentos</button><button type="button" class="sm" data-inativar-trab="${t.id}">Inativar</button></div>` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum trabalhador terceirizado cadastrado.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum trabalhador terceirizado cadastrado.</p>';
 }
 
 // ------------------------------------------------------------------ obras e ICRA (ADR-484 a ADR-486)
@@ -82,7 +82,7 @@ async function desenharObras() {
         ${admin() && o.situacao === 'suspensa' ? `<button type="button" class="sm" data-retomar="${o.id}">Retomar</button>` : ''}
         ${opera() && ['em_andamento', 'suspensa'].includes(o.situacao) ? `<button type="button" class="sm" data-encerrar="${o.id}" data-acao="concluir">Concluir</button>` : ''}
         ${opera() && ['planejada', 'liberada'].includes(o.situacao) ? `<button type="button" class="sm" data-encerrar="${o.id}" data-acao="cancelar">Cancelar</button>` : ''}</div></div>`).join('')
-    : '<p class="muted">Nenhuma obra registrada.</p>';
+    : '<p class="muted estado-vazio">Nenhuma obra registrada.</p>';
 }
 
 // ------------------------------------------------------------------ capelania (ADR-487 a ADR-489)
@@ -104,7 +104,7 @@ async function desenharCapelania() {
       <small class="muted">${esc(a.local)}${a.credo ? ` · ${esc(a.credo)}` : ''} · pedido por ${a.pedido_por}</small>
       <span class="gd-sit ${a.atrasado ? 'vencido' : a.prioridade === 'urgente' ? 'a_vencer' : 'em_dia'}">${a.prioridade}${a.atrasado ? ' · ATRASADO' : ''} · até ${quando(a.prazo)}</span>
       <span class="eq-acoes"><button type="button" class="sm primary" data-atender="${a.id}">Atendido</button><button type="button" class="sm" data-fechar="${a.id}" data-acao="recusado">Recusou</button>
-        <button type="button" class="sm" data-fechar="${a.id}" data-acao="cancelar">Cancelar</button></span></li>`).join('')}</ul>` : '<p class="muted">Nenhum pedido aberto.</p>';
+        <button type="button" class="sm" data-fechar="${a.id}" data-acao="cancelar">Cancelar</button></span></li>`).join('')}</ul>` : '<p class="muted estado-vazio">Nenhum pedido aberto.</p>';
   $('#tcCapRecentes').innerHTML = recentes.length ? `<ul class="sp-lista">${recentes.map((r) => `<li><span class="sp-quando">${quando(r.em)}</span> ${esc(r.codigo)} ${esc(r.paciente)}
       <small class="muted">${r.situacao}${r.apoio ? ` · ${r.apoio.map((x) => APOIO[x]).join(', ')}` : ''}${r.fora_do_prazo ? ' · fora do prazo' : ''}</small></li>`).join('')}</ul>` : '';
 }

@@ -25,7 +25,7 @@ async function desenharMural() {
       <p>${esc(c.texto).replace(/\n/g, '<br>')}</p>
       <div class="eq-acoes">${c.lido ? `<span class="sp-ok">✓ ciente</span>` : `<button type="button" class="sm primary" data-ciente="${c.id}">Estou ciente</button>`}
         ${admin ? `<button type="button" class="sm" data-leram="${c.id}">Quem leu (${c.leituras})</button><button type="button" class="sm" data-retirar="${c.id}">Retirar</button>` : ''}</div>
-    </article>`).join('') : '<p class="muted">Nenhum comunicado vigente.</p>';
+    </article>`).join('') : '<p class="muted estado-vazio">Nenhum comunicado vigente.</p>';
 }
 
 async function quemLeu(id) {
@@ -50,7 +50,7 @@ async function desenharPlantao() {
         <span${x.feito ? ' class="feito"' : ''}>${esc(x.texto)}</span>${x.feito && x.por ? ` <small class="muted">(${esc(x.por)})</small>` : ''}</label></li>`).join('')}</ul>` : ''}
       <div class="eq-acoes">${p.ciencia ? `<span class="sp-ok">✓ assumido por ${esc(p.ciencia.por)} às ${quando(p.ciencia.em)}${p.ciencia.nota ? ` — ${esc(p.ciencia.nota)}` : ''}</span>`
         : p.minha ? '<span class="muted small">Aguardando quem assume</span>' : `<button type="button" class="sm primary" data-assumir="${p.id}">Assumir o plantão</button>`}</div>
-    </article>`).join('') : '<p class="muted">Nenhuma passagem de plantão nos últimos 7 dias.</p>';
+    </article>`).join('') : '<p class="muted estado-vazio">Nenhuma passagem de plantão nos últimos 7 dias.</p>';
 }
 
 // ------------------------------------------------------------------ ramais (ADR-394)
@@ -62,7 +62,7 @@ async function desenharRamais() {
     ${ramais.map((r) => `<tr${r.ativo ? '' : ' class="muted"'}><td>${esc(r.setor)}</td><td>${esc(r.nome)}</td>
       <td><button type="button" class="ex-copiar" data-copiar="${esc(r.ramal)}" title="Copiar o ramal"><b>${esc(r.ramal)}</b></button></td><td>${esc(r.obs ?? '')}</td>
       ${admin ? `<td><button type="button" class="sm" data-ram-ativo="${r.id}" data-v="${r.ativo ? 'nao' : 'sim'}">${r.ativo ? 'Desativar' : 'Reativar'}</button></td>` : ''}</tr>`).join('')}</tbody></table>`
-    : '<p class="muted">Nenhum ramal encontrado.</p>';
+    : '<p class="muted estado-vazio">Nenhum ramal encontrado.</p>';
 }
 
 /** Carrega a aba "Mural e plantão" (data-tab="equipe"). */
