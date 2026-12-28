@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzq', data: 'dezembro de 2026', titulo: 'Portal do paciente em cada agendamento', aba: 'novo', itens: [
+    'O detalhe do agendamento mostra o link do portal do paciente, com botão para copiar.',
+    'A mensagem do WhatsApp leva o link do portal, a hora de chegada, os documentos e como remarcar.',
+  ] },
   { versao: '2026-12-zzp', data: 'dezembro de 2026', titulo: 'Visual novo do sistema', aba: 'novo', itens: [
     'A busca, os alertas do dia (sino) e a sua conta agora ficam na barra de cima. O botão ao lado do nome Croft recolhe o menu.',
     'Na Agenda, os filtros ficam à vista ao rolar, e a grade marca encaixe, retorno e prioridade por idade.',

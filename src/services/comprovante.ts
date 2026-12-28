@@ -132,10 +132,8 @@ export function portalBlocoImpresso(portal: { ja_ativo: boolean; link: string | 
   if (!portal) return '';
   if (portal.link) return `<section class="bloco portal"><h2>Portal do paciente</h2>
     <p>Acompanhe seus agendamentos, o preparo, seus laudos e seus dados por este link pessoal:</p>
-    <p class="texto"><b>${esc(portal.link)}</b></p>
+    <p class="texto" style="word-break:break-all"><b>${esc(portal.link)}</b></p>
     <p class="muted small">O acesso pede sua data de nascimento e continua válido enquanto você usar. É pessoal: não repasse.</p></section>`;
-  if (portal.ja_ativo) return `<section class="bloco portal"><h2>Portal do paciente</h2>
-    <p>Você já tem acesso ao portal do paciente pelo link enviado anteriormente — ele continua válido.</p></section>`;
   return '';
 }
 

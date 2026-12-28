@@ -8500,6 +8500,7 @@ async function main() {
     await secaoSegurancaPrescricao(q1);
     await secaoQuimioOral(q1);
     await secaoAnestesia(q1);
+    await secaoPortalNaMensagem(q1);
   }
 
 
@@ -21691,7 +21692,7 @@ async function secaoPortalPermanenteComprovante(q1: (sql: string, params?: unkno
 
   const r2 = await call('recepcao', 'POST', `/api/v1/appointments/${ap}/receipt`, {});
   const nLinks = (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [pid]))[0].n;
-  check('reemitir o comprovante reaproveita o link (não cria outro)', r2.status === 200 && r2.body?.portal?.ja_ativo === true && r2.body?.portal?.link == null && nLinks === 1, { nLinks, portal: r2.body?.portal });
+  check('reemitir o comprovante reaproveita o link (não cria outro)', r2.status === 200 && r2.body?.portal?.ja_ativo === true && /\/portal\/l\/[A-Za-z0-9_-]{80}$/.test(r2.body?.portal?.link ?? '') && nLinks === 1, { nLinks, portal: r2.body?.portal });
 
   await q1(`UPDATE portal_links SET expires_at = now() + interval '3 days' WHERE patient_id = $1`, [pid]);
   const acesso = await fetch(`${BASE}/portal/l/${tok}`, { method: 'POST', redirect: 'manual',
@@ -22015,4 +22016,81 @@ async function secaoAnestesia(q1: (sql: string, params?: unknown[]) => Promise<a
   const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'anesthesia'`)).map((r) => r.action);
   check('registros congelados, auditoria e isolamento (RLS)', trava.length === 5 && trava.every((x) => x !== 'alterou') && ['avaliacao', 'inicio', 'lancamento', 'encerramento', 'aldrete', 'alta_rpa'].every((x) => aud.includes(x))
     && await linhasOutroTenant(['preanesthetic_assessments', 'anesthesia_records', 'anesthesia_entries', 'pacu_scores', 'pacu_discharges']) === 0, { trava, aud });
+}
+
+/** Portal do paciente na mensagem e no detalhe do agendamento (ADR-679). */
+async function secaoPortalNaMensagem(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzS. Link do portal em cada agendamento e na mensagem do WhatsApp (ADR-679)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const paciente = async (n: number, nasc: string | null = '1982-04-09') => (await q1(
+    `INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, $3, $4, $5) RETURNING id, medical_record`,
+    [T, `Portal679 Teste ${n}`, `+551198677000${n}`, `POR679-${n}`, nasc]))[0] as { id: string; medical_record: string };
+  const dia = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const vagas = (await call('recepcao', 'GET', `/api/v1/availability?tipo=consulta&especialidade=ONC_CLIN&procedimento_codigo=10101012-ONC1&data_inicio=${dia(8)}&data_fim=${dia(40)}&limite=40&max_por_dia=2`)).body?.resultados?.[0]?.slots ?? [];
+  const usados = new Set<string>();
+  const marcar = async (quem: keyof typeof KEYS, p: Record<string, unknown>, chave?: string) => {
+    for (const v of vagas) {
+      if (usados.has(v.slot_token)) continue;
+      usados.add(v.slot_token);
+      const r = await call(quem, 'POST', '/api/v1/appointments', { slot_token: v.slot_token, paciente: p, aceita_particular: true }, chave ? { 'idempotency-key': `${chave}-${usados.size}` } : undefined);
+      if (r.status !== 409) return r;
+    }
+    return { status: 0, body: null } as any;
+  };
+  const evento = async (tipo: string, id: string) => (await q1(`SELECT payload FROM webhook_outbox WHERE event_type = $1 AND payload->>'id' = $2 ORDER BY created_at DESC LIMIT 1`, [tipo, id]))[0]?.payload;
+  const entrar = (link: string, nasc: string) => fetch(link.replace(/^https?:\/\/[^/]+/, BASE), { method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `nascimento=${nasc}` });
+  const nLinks = async (id: string) => (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [id]))[0].n as number;
+
+  const p1 = await paciente(1);
+  const A = await marcar('recepcao', { id: p1.id }), msg = String(A.body?.mensagem_whatsapp), link = String(A.body?.portal?.link);
+  check('ao agendar, a resposta e a mensagem trazem o link do portal', A.status === 201 && A.body.portal.situacao === 'ativo' && /\/portal\/l\/[\w-]{80}$/.test(link) && msg.includes(link) && msg.includes('data de nascimento'), A.body?.erro ?? A.body?.portal);
+  check('mensagem com saudação, hospital, serviço, data, hora de chegada, documento e protocolo', /^🏥 \*.+\*\nOlá, Portal679! ✅ Seu agendamento está marcado\./.test(msg)
+    && msg.includes(`*${A.body.procedimento.nome}*`) && /às \*\d{2}:\d{2}\*/.test(msg) && /⏰ Chegue às \d{2}:\d{2} \(\d+ min antes/.test(msg) && msg.includes('Leve documento com foto') && msg.includes(A.body.protocolo), msg);
+  const ev = await evento('appointment.created', A.body.id);
+  check('o evento para o WhatsApp leva a mesma mensagem e o link', ev?.mensagem_whatsapp === msg && ev?.portal?.link === link, ev?.portal);
+  const adulterado = link.slice(0, -4) + (link.endsWith('AAAA') ? 'BBBB' : 'AAAA');
+  check('o link abre com a data certa; errada → 422; adulterado não abre', (await entrar(link, '1982-04-09')).status === 303 && (await entrar(link, '1990-01-01')).status === 422
+    && ![200, 303, 422].includes((await entrar(adulterado, '1982-04-09')).status));
+  const [reg] = await q1(`SELECT token_hash FROM portal_links WHERE patient_id = $1`, [p1.id]);
+  check('no banco só o hash, e ele sozinho não abre o portal', !!reg && !link.includes(reg.token_hash) && ![200, 303].includes((await fetch(`${BASE}/portal/l/${reg.token_hash}`)).status));
+  const fat = await call('faturamento', 'GET', `/api/v1/appointments/${A.body.id}`), rec = await call('recepcao', 'GET', `/api/v1/appointments/${A.body.id}`);
+  check('detalhe: a recepção vê o link; o faturamento não', rec.body?.portal?.link === link && fat.status === 200 && fat.body.portal === undefined && !String(fat.body.mensagem_whatsapp).includes('/portal/l/'));
+
+  // quem já tinha um link antigo continua com ele
+  const p2 = await paciente(2), antigo = 'a'.repeat(28) + 'Z679';
+  await q1(`INSERT INTO portal_links (tenant_id, patient_id, token_hash, expires_at, created_by, created_at) VALUES ($1, $2, $3, now() - interval '1 day', 'e2e', now() - interval '30 days')`,
+    [T, p2.id, createHash('sha256').update(antigo).digest('hex')]);
+  const B = await marcar('recepcao', { id: p2.id });
+  check('link antigo vencido: agendar renova; o antigo e o da mensagem abrem, sem criar outro', B.status === 201 && await nLinks(p2.id) === 1
+    && (await entrar(`${BASE}/portal/l/${antigo}`, '1982-04-09')).status === 303 && (await entrar(String(B.body.portal?.link), '1982-04-09')).status === 303, B.body?.erro ?? B.body?.portal);
+
+  // acesso retirado pela equipe não volta sozinho
+  const [l1] = await q1(`SELECT id FROM portal_links WHERE patient_id = $1`, [p1.id]);
+  await call('recepcao', 'POST', `/api/v1/portal/links/${l1.id}/revoke`, { motivo: 'Celular perdido' });
+  const rv = await call('recepcao', 'POST', `/api/v1/appointments/${A.body.id}/portal-link`, {});
+  check('revogado: não recria sozinho e a mensagem sai sem o link', rv.status === 200 && rv.body.portal_impedimento === 'revogado' && rv.body.portal.link === null && !rv.body.mensagem_whatsapp.includes('/portal/l/')
+    && await nLinks(p1.id) === 1, rv.body?.portal);
+
+  // agendamento antigo, sem link
+  const p3 = await paciente(3);
+  await q1(`UPDATE appointments SET patient_id = $2 WHERE id = $1`, [B.body.id, p3.id]).catch(() => null);
+  const antes = await call('recepcao', 'GET', `/api/v1/appointments/${B.body.id}`), dep = await call('recepcao', 'POST', `/api/v1/appointments/${B.body.id}/portal-link`, {});
+  check('agendamento sem link: a tela gera; farmácia → 403; outro hospital → 404', antes.body?.portal?.situacao === 'sem_link' && dep.body?.portal?.situacao === 'ativo' && dep.body.mensagem_whatsapp.includes(dep.body.portal.link)
+    && (await call('farmacia', 'POST', `/api/v1/appointments/${B.body.id}/portal-link`, {})).status === 403 && (await call('recVida', 'POST', `/api/v1/appointments/${B.body.id}/portal-link`, {})).status === 404, [antes.body?.portal, dep.body?.portal]);
+
+  const p4 = await paciente(4, null), C = await marcar('recepcao', { id: p4.id });
+  check('sem data de nascimento: agenda normalmente, sem link', C.status === 201 && C.body.portal.link === null && await nLinks(p4.id) === 0, C.body?.erro ?? C.body?.portal);
+  await paciente(5);
+  const D = await marcar('bot', { telefone: '+5511986770005' }, 'e2e-679-bot');
+  check('pelo assistente do WhatsApp: a mensagem leva o link', D.status === 201 && D.body.portal === undefined && /\/portal\/l\/[\w-]{80}/.test(D.body.mensagem_whatsapp), D.body?.erro ?? D.body?.mensagem_whatsapp);
+  const cv = await call('bot', 'POST', '/api/v1/ligazap/conversa', { tipo: 'portal', telefone: '+5511986770005' });
+  check('pedir o portal na conversa devolve o link em uso, sem trocar', cv.body?.resultado === 'enviado' && /\/portal\/l\/[\w-]{80}/.test(cv.body.mensagem_whatsapp)
+    && (await q1(`SELECT count(*)::int AS n FROM portal_links l JOIN patients p ON p.id = l.patient_id WHERE p.medical_record = 'POR679-5'`))[0].n === 1, cv.body);
+
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${D.body.id}/cancel`, { motivo: 'Teste da mensagem' });
+  const ec = await evento('appointment.cancelled', D.body.id);
+  check('cancelado: a mensagem diz que foi cancelado, sem chegada nem documentos', /❌ Seu agendamento foi cancelado/.test(ec?.mensagem_whatsapp ?? '') && !/Chegue às|Leve documento/.test(ec.mensagem_whatsapp), ec?.mensagem_whatsapp);
+  const aud = await q1(`SELECT diff->>'origem' AS o FROM audit_logs WHERE entity = 'portal_link' AND diff->>'prontuario' LIKE 'POR679-%' AND action = 'inclusao'`);
+  check('criação do link auditada', aud.length === 3 && aud.every((x: any) => x.o === 'agendamento'), aud);
 }

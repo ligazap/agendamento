@@ -446,6 +446,19 @@ function waLink(tel, msg) {
   return ` <a class="sm botao-link" href="https://wa.me/${d}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>`;
 }
 
+// Link do portal no agendamento (ADR-679): só recepção e admin recebem `a.portal`
+const SA_PORTAL = { obito: 'Não liberado: há registro de óbito.', sem_nascimento: 'Falta a data de nascimento no cadastro do paciente.',
+  revogado: 'O acesso foi revogado pela equipe.', bloqueado: 'O link foi bloqueado após 5 datas de nascimento erradas.' };
+function saPortalHtml(a) {
+  if (!a.portal) return '';
+  if (a.portal.link) return `<label for="saPortalLink"><b>Portal do paciente:</b></label>
+    <div class="sa-portal-linha"><input id="saPortalLink" readonly value="${esc(a.portal.link)}"><button type="button" class="sm" id="saPortalCopiar">Copiar link</button></div>
+    <p class="muted small">O acesso pede a data de nascimento. Entregue só ao paciente ou ao responsável.</p>`;
+  const m = a.portal_impedimento ?? a.portal.situacao;
+  return `<p><b>Portal do paciente:</b> <span class="muted">${SA_PORTAL[m] ?? 'Sem link ativo.'}</span>${
+    ['revogado', 'bloqueado'].includes(m) ? ' <button type="button" class="sm" id="saPortalNovo">Gerar novo link</button>' : ''}</p>`;
+}
+
 function showAppointment(a) {
   const f = a.financeiro ?? {};
   $('#modalBody').innerHTML = `<h2>${esc(a.procedimento.nome)}</h2>
@@ -461,7 +474,8 @@ function showAppointment(a) {
     ${a.cirurgia ? `<p><b>Mapa cirúrgico:</b> ${badge(a.cirurgia.status_mapa)} sala ${esc(a.cirurgia.tempo_sala_min)} min · RPA até ${hhmm(a.cirurgia.rpa_fim)} ·
        OPME ${a.cirurgia.opme ? 'sim' : 'não'}<br>Equipe: ${(a.cirurgia.equipe ?? []).map((m) => `${esc(m.nome)} (${esc(m.papel)})`).join(', ')}<br>
        Leito pós-op: ${a.cirurgia.leito_pos_operatorio ? `${esc(a.cirurgia.leito_pos_operatorio.leito)} (${esc(a.cirurgia.leito_pos_operatorio.tipo)})` : '—'}</p>` : ''}
-    <p><b>Mensagem enviada ao paciente (WhatsApp):</b></p><pre class="wa">${esc(a.mensagem_whatsapp)}</pre>
+    <div id="saPortal" class="sa-portal">${saPortalHtml(a)}</div>
+    <p><b>Mensagem para o paciente (WhatsApp):</b></p><pre class="wa">${esc(a.mensagem_whatsapp)}</pre>
     ${a.mensagem_whatsapp ? `<p class="sa-wa"><button type="button" class="sm" id="saCopiar">Copiar a mensagem</button>${waLink(a.paciente?.telefone ?? state.patient?.telefone, a.mensagem_whatsapp)}</p>` : ''}
     ${['agendado', 'confirmado'].includes(a.status) ? '<p><button class="sm" id="cmpBtn">🧾 Comprovante do agendamento</button></p>' : ''}
     ${['agendado', 'confirmado', 'em_atendimento'].includes(a.status) && isFront() ? '<p><button class="sm" id="faaBtn">Ficha de atendimento</button></p>' : ''}`;
@@ -471,9 +485,19 @@ function showAppointment(a) {
   $('#modalBody').querySelectorAll('[data-sa-act]').forEach((b) => b.onclick = () => { $('#modal').close(); doAction(b.dataset.saAct, a.id); });
   if ($('#cmpBtn')) $('#cmpBtn').onclick = run(() => cmpImprimir(a.id));
   if ($('#faaBtn')) $('#faaBtn').onclick = run(() => abrirHtml(`/appointments/${a.id}/faa`, 'ficha-atendimento.html'));
+  if ($('#saPortalCopiar')) $('#saPortalCopiar').onclick = () => navigator.clipboard?.writeText(a.portal.link).then(() => toast('Link copiado'));
+  if ($('#saPortalNovo')) $('#saPortalNovo').onclick = run(async () => {
+    await api('POST', '/portal/links', { prontuario: a.paciente.prontuario, enviar_link: false });
+    showAppointment(await api('GET', `/appointments/${a.id}`)); toast('Novo link gerado');
+  });
   if ($('#saCopiar')) $('#saCopiar').onclick = () => navigator.clipboard?.writeText(a.mensagem_whatsapp).then(() => toast('Mensagem copiada'));
   $('#modalOk').hidden = true;
-  $('#modal').onclose = null; $('#modal').showModal();
+  $('#modal').onclose = null; if (!$('#modal').open) $('#modal').showModal();
+  // agendamento de antes do link automático: cria (ou renova) e redesenha, se o detalhe ainda for este
+  if (a.portal && ['sem_link', 'vencido'].includes(a.portal.situacao) && !a.portal_impedimento) {
+    const caixa = $('#saPortal');
+    api('POST', `/appointments/${a.id}/portal-link`).then((n) => { if (caixa.isConnected && $('#modal').open) showAppointment(n); }).catch(() => {});
+  }
 }
 
 // Remarcar pela tela (ADR-594) e reagendar a falta ou o cancelamento (ADR-596): os próximos horários livres do mesmo serviço.

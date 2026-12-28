@@ -1209,6 +1209,14 @@ api.get('/appointments/:id', allow(...STAFF, 'api_bot_whatsapp'), h(async (req, 
   if (req.ctx.isBot) throw new AppError(403, 'ACESSO_NEGADO', 'Use GET /appointments/patient com o telefone do paciente');
   res.json(await tx(req, async (db) => publicView(await getAppointment(db, req.ctx, id))));
 }));
+// ADR-679: agendamento antigo ou acesso vencido; não recria link revogado ou bloqueado
+api.post('/appointments/:id/portal-link', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, async (db) => {
+    const r = await portalSvc.garantirLinkDoAgendamento(db, req.ctx, id);
+    return { ...publicView(await getAppointment(db, req.ctx, id)), portal_impedimento: r?.bloqueado ?? null };
+  }));
+}));
 
 api.patch('/appointments/:id/status', allow('recepcao'), h(async (req, res) => {
   const id = uuidParam(req);

@@ -279,4 +279,5 @@ components:
         financeiro: { type: object, description: 'status: pendente_autorizacao | autorizado | isento_coberto | particular_pendente | ...' }
         estoque: { type: object }
         preparo: { type: object, nullable: true }
+        portal: { type: object, nullable: true, description: 'Só para recepção e admin (ADR-679): situacao (ativo, sem_link, vencido, revogado, bloqueado) e link' }
         mensagem_whatsapp: { type: string, description: Texto pronto para enviar ao paciente }
