@@ -63,6 +63,7 @@ import * as orp from '../services/orcamentoParticular.js';
 import * as atd from '../services/atestados.js';
 import * as rec from '../services/receituario.js';
 import * as seg from '../services/segurancaPrescricao.js';
+import * as qor from '../services/quimioOral.js';
 import * as rtn from '../services/retornos.js';
 import * as ch from '../services/chamada.js';
 import * as pre from '../services/preConsulta.js';
@@ -7625,6 +7626,45 @@ for (const [caminho, tipo] of [['groups', 'grupo'], ['interactions', 'interacao'
     res.json(await tx(req, (db) => seg.inativar(db, req.ctx, tipo, id, b)));
   }));
 }
+
+// ── Quimioterapia oral (ADR-676) ──
+api.get('/oral-chemo', allow(...STAFF), h(async (req, res) => {
+  const q = qor.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => qor.listar(db, req.ctx, q)));
+}));
+api.post('/oral-chemo', allow('recepcao'), h(async (req, res) => {
+  const b = qor.criarSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => qor.criar(db, req.ctx, b)));
+}));
+api.get('/oral-chemo/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => qor.ver(db, req.ctx, id)));
+}));
+api.post('/oral-chemo/:id/dispense', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qor.entregaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => qor.entregar(db, req.ctx, id, b)));
+}));
+api.post('/oral-chemo/:id/status', allow('recepcao', 'farmacia'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qor.situacaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => qor.situacao(db, req.ctx, id, b)));
+}));
+api.post('/oral-chemo/dispensings/:id/count', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qor.contagemSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => qor.contar(db, req.ctx, id, b)));
+}));
+api.post('/oral-chemo/calls/:id/record', allow('recepcao', 'farmacia'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qor.ligacaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => qor.ligar(db, req.ctx, id, b)));
+}));
+api.post('/oral-chemo/calls/:id/review', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = qor.avaliacaoSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => qor.avaliar(db, req.ctx, id, b)));
+}));
 
 // ── Hemoculturas (ADR-328) ──
 api.get('/blood-cultures', allow(...STAFF), h(async (req, res) => {

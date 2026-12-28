@@ -42,7 +42,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
   // ---- Hospitais com Centro Cirúrgico
   ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries safe-surgery surgical-queue ventilations brain-death cme'),
   // ---- Hospitais Oncológicos
-  ...grupo('hospitais_onco', 'Oncologia', `chemo chemo-cycles compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
+  ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
     hbv-screenings khorana qtc irae cardio-oncology infection-prophylaxis bone-agents g8 radiotherapy tumor-boards tumor-board-cases cancer-cases
     biomarkers recist serum-markers genetic-assessments clinical-trials trial-adverse-events trial-participants trial-visits screening navigation
     navigation-barriers palliative pain distress fertility survivorship lymphedema med-reconciliations med-reconciliation-items adverse-reactions

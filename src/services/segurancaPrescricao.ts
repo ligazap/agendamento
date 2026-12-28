@@ -75,7 +75,9 @@ async function emUso(db: Db, patientId: string): Promise<EmUso[]> {
        JOIN med_reconciliation_items i ON i.reconciliation_id = m.id AND i.removed_reason IS NULL AND i.decision IN ('manter','ajustar')
      UNION ALL
      SELECT i.drug, 'quimioterapia', q.code, false FROM chemo_prescriptions q JOIN chemo_prescription_items i ON i.prescription_id = q.id
-      WHERE q.patient_id = $1 AND q.status = 'validada' AND q.prescribed_at > now() - interval '30 days'`, [patientId]);
+      WHERE q.patient_id = $1 AND q.status = 'validada' AND q.prescribed_at > now() - interval '30 days'
+     UNION ALL
+     SELECT drug, 'quimio_oral', code, true FROM oral_chemo_treatments WHERE patient_id = $1 AND status = 'ativo'`, [patientId]);
   return rows as EmUso[];
 }
 

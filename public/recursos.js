@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzn', data: 'dezembro de 2026', titulo: 'Quimioterapia oral', aba: 'quimiooral', itens: [
+    'Em Oncologia, a tela Quimioterapia oral controla o comprimido que o paciente leva para casa: entrega por ciclo, contagem da sobra na volta e adesão.',
+    'As ligações dos dias 3 e 10 aparecem numa lista. Sintoma grave trava a próxima entrega até a avaliação do médico.',
+  ] },
   { versao: '2026-12-zzm', data: 'dezembro de 2026', titulo: 'Alergia e interação na hora de prescrever', aba: 'segprescricao', itens: [
     'A receita e a prescrição de horário conferem as alergias do prontuário, o que o paciente já usa e as interações. Alerta grave pede justificativa, que fica registrada e aparece para a enfermagem.',
     'Farmácia: a tela Alergias e interações traz uma lista inicial para revisar. Cada regra só vale depois de validada.',

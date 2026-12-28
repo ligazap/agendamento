@@ -18,6 +18,7 @@ import { PREFIXOS, planoDe, cobre } from '../src/middleware/plano.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
 import { regraRealizado } from '../src/services/appointments.js';
 import { crc32 } from '../src/lib/zip.js';
+import { previstosAte } from '../src/services/quimioOral.js';
 import { mesmoMedicamento } from '../src/services/segurancaPrescricao.js';
 import { startReceiver, type ReceivedEvent } from './mock-whatsapp.js';
 
@@ -8497,6 +8498,7 @@ async function main() {
     await secaoPortalPermanenteComprovante(q1);
     await secaoFusoHospital();
     await secaoSegurancaPrescricao(q1);
+    await secaoQuimioOral(q1);
   }
 
 
@@ -21836,4 +21838,88 @@ async function secaoSegurancaPrescricao(q1: (sql: string, params?: unknown[]) =>
   check('painel com as justificativas, auditoria e isolamento (RLS)', pf.justificativas.length >= 3 && pf.resumo.interacoes_validadas === 1
     && ['drug_interaction:sugestoes', 'drug_interaction:cadastro', 'drug_interaction:validacao', 'drug_interaction:inativacao', 'drug_group:validacao', 'prescription_override:justificativa'].every((x) => aud.includes(x))
     && await linhasOutroTenant(['drug_groups', 'drug_interactions', 'prescription_overrides']) === 0, { aud, r: pf.resumo });
+}
+
+/** Quimioterapia oral: entrega por ciclo, contagem, adesão e ligações (ADR-676). */
+async function secaoQuimioOral(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzQ. Quimioterapia oral: entrega por ciclo, contagem dos comprimidos, adesão e ligações (ADR-676)');
+  const T = '10000000-0000-4000-8000-000000000001', MED = '30000000-0000-4000-8000-000000000001', B = '/api/v1/oral-chemo';
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const dia = (n: number) => new Date(Date.parse(`${today()}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  check('comprimidos previstos até o dia: não conta o dia da contagem, para nos dias de uso e no que foi entregue',
+    previstosAte('2026-01-01', '2026-01-11', 6, 14, 84) === 60 && previstosAte('2026-01-01', '2026-02-20', 6, 14, 84) === 84 && previstosAte('2026-01-01', '2026-01-01', 6, 14, 84) === 0 && previstosAte('2026-01-01', '2026-01-20', 6, 14, 40) === 40);
+
+  const novo = async (i: number) => { const id = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(i), nome: `Quimio Oral ${i}` })).body?.id as string; return { id, pr: (await q1(`SELECT medical_record AS pr FROM patients WHERE id = $1`, [id]))[0].pr as string }; };
+  const P = await novo(67601), P2 = await novo(67602);
+  const esq = { medico_id: MED, medicamento: 'Capecitabina', comprimido_mg: 500, comprimidos_por_dose: 3, doses_por_dia: 2, dias_uso: 14, dias_ciclo: 21, ciclos: 2 };
+  const criar = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', B, { ...esq, prontuario: P.pr, ...b });
+  const [prot] = await q1(`SELECT id FROM therapy_protocols WHERE code = 'PEMBRO' AND tenant_id = $1`, [T]);
+  check('farmácia não prescreve (403); ciclo menor que o uso (400); prescritor inválido (422); protocolo exige consentimento (422)', (await criar({}, 'farmacia')).status === 403 && (await criar({ dias_ciclo: 10 })).status === 400
+    && cod(await criar({ medico_id: crypto.randomUUID() })) === 'PRESCRITOR_INVALIDO' && cod(await criar({ protocolo_id: prot.id })) === 'CONSENTIMENTO_PENDENTE');
+  const t = await criar({});
+  check('tratamento: 84 comprimidos por ciclo, 3.000 mg ao dia, próximo passo é entregar o ciclo 1', t.status === 201 && /^QO-\d{4}-\d{6}$/.test(t.body.codigo) && t.body.comprimidos_ciclo === 84 && t.body.dose_dia_mg === 3000
+    && t.body.proximo?.passo === 'entregar' && t.body.proximo.ciclo === 1, t.body);
+  const rep = await criar({ medicamento: 'Capecitabina 150 mg' });
+  const ordem = await call('farmacia', 'POST', '/api/v1/med-orders', { paciente_id: P.id, medicamento: 'Capecitabina 500 mg', dose: '1 dose', via: 'oral', intervalo_h: 12, primeiro_horario: new Date().toISOString(), dias: 2, prescrito_por: 'Dr. Oral 676' });
+  check('o mesmo medicamento de novo trava; na prescrição de horário, avisa que já toma em casa', cod(rep) === 'ALERTA_DE_PRESCRICAO' && ordem.status === 201 && ordem.body.alertas.some((a: string) => /REPETIDO.*Quimioterapia oral/.test(a)), ordem.body);
+
+  const ent = (b: Record<string, unknown> = {}, id = t.body.id, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', `${B}/${id}/dispense`, { lote: 'CAP-1', validade: dia(200), recebido_por: 'Paciente Oral', orientado: true, ...b });
+  check('entrega: só a farmácia; exige orientação; não entrega a mais; a menos exige o motivo; lote não pode vencer no uso', (await ent({}, t.body.id, 'recepcao')).status === 403 && (await ent({ orientado: false })).status === 400
+    && cod(await ent({ quantidade: 90 })) === 'QUANTIDADE_ACIMA' && cod(await ent({ quantidade: 60 })) === 'OBSERVACAO_OBRIGATORIA' && cod(await ent({ validade: dia(12) })) === 'LOTE_VENCE_ANTES' && cod(await ent({ inicio: dia(20) })) === 'INICIO_INVALIDO');
+  const e1 = await ent();
+  const ligs = e1.body?.ligacoes ?? [];
+  check('ciclo 1 entregue: ligações nos dias 3 e 10; próximo passo é contar; outra entrega trava', e1.status === 201 && e1.body.entregas[0].quantidade === 84 && ligs.map((l: any) => l.prevista).join() === `${dia(3)},${dia(10)}`
+    && e1.body.proximo.passo === 'contar' && cod(await ent()) === 'CONTAGEM_PENDENTE' && cod(await call('farmacia', 'POST', `${B}/dispensings/${e1.body.entregas[0].id}/count`, { trouxe: true, devolvidos: 80 })) === 'CICLO_NAO_COMECOU', e1.body);
+
+  // ligações
+  const lig = (id: string, b: unknown) => call('recepcao', 'POST', `${B}/calls/${id}/record`, b);
+  const sem = await lig(ligs[0].id, { atendeu: false });
+  const gr = await lig(ligs[0].id, { atendeu: true, doses_esquecidas: 1, sintomas: [{ evento: 'diarreia', grau: 3 }, { evento: 'nausea', grau: 1 }] });
+  check('sem contato conta a tentativa e continua pendente; diarreia grau 3 abre avaliação; ligação uma vez', sem.body?.ligacoes?.[0].tentativas === 1 && sem.body.ligacoes[0].feita === null && gr.body?.avaliacao_aberta === true
+    && gr.body.proximo.passo === 'avaliar' && gr.body.ligacoes[0].tentativas === 2 && cod(await lig(ligs[0].id, { atendeu: false })) === 'LIGACAO_FEITA' && (await lig(ligs[1].id, { atendeu: true })).status === 400, gr.body);
+  const lst = (await call('farmacia', 'GET', `${B}?busca=${P.pr}`)).body;
+  const av = (k: Parameters<typeof call>[0], b: Record<string, unknown> = {}) => call(k, 'POST', `${B}/calls/${ligs[0].id}/review`, { medico_id: MED, decisao: 'suspender', nota: 'Suspender até grau 1 e hidratar', ...b });
+  check('painel traz a avaliação pendente; farmácia não avalia (403)', lst.resumo.avaliacao_pendente >= 1 && lst.itens[0]?.id === t.body.id && (await av('farmacia')).status === 403, lst.resumo);
+  const sus = await av('recepcao');
+  const ret = await call('recepcao', 'POST', `${B}/${t.body.id}/status`, { acao: 'retomar', motivo: 'Diarreia resolvida' });
+  check('médico suspende; suspenso não recebe entrega; retoma; avaliação uma vez', sus.body?.situacao === 'suspenso' && sus.body.ligacoes[0].avaliada.decisao === 'suspender' && ret.body?.situacao === 'ativo' && cod(await av('recepcao')) === 'SEM_AVALIACAO_PENDENTE'
+    && cod(await call('recepcao', 'POST', `${B}/${t.body.id}/status`, { acao: 'retomar', motivo: 'De novo' })) === 'TRANSICAO_INVALIDA', sus.body);
+
+  // contagem, com uma entrega de 21 dias atrás
+  const t2 = await criar({ prontuario: P2.pr, medicamento: 'Temozolomida', comprimido_mg: 100 });
+  const [d1] = await q1(`INSERT INTO oral_chemo_dispensings (tenant_id, treatment_id, cycle, dispensed_on, starts_on, quantity, lot, expires_on, received_by, dispensed_by)
+    VALUES ($1, $2, 1, $3, $3, 84, 'TMZ-1', $4, 'Paciente Oral', 'e2e') RETURNING id`, [T, t2.body.id, dia(-21), dia(100)]);
+  const cont = (id: string, b: unknown) => call('farmacia', 'POST', `${B}/dispensings/${id}/count`, b);
+  const semMot = await cont(d1.id, { trouxe: true, devolvidos: 21 });
+  const acima = await cont(d1.id, { trouxe: true, devolvidos: 85 });
+  const c1 = await cont(d1.id, { trouxe: true, devolvidos: 21, motivo: 'Esqueceu as doses da noite' });
+  check('adesão de 75% exige o motivo; devolver mais do que levou → 422; contagem uma vez', cod(semMot) === 'MOTIVO_OBRIGATORIO' && semMot.body.erro.detalhes?.adesao_pct === 75 && cod(acima) === 'DEVOLUCAO_ACIMA'
+    && c1.body?.entregas?.[0].contagem?.adesao_pct === 75 && c1.body.entregas[0].contagem.classe === 'baixa' && cod(await cont(d1.id, { trouxe: true, devolvidos: 0 })) === 'CONTAGEM_FEITA', c1.body);
+
+  // ciclo 2 com baixa do lote no estoque
+  const [item] = await q1(`INSERT INTO inventory_items (tenant_id, code, name, category, unit) SELECT $1, 'QO-676', 'Lomustina 40 mg', category, 'cp' FROM inventory_items WHERE tenant_id = $1 LIMIT 1 RETURNING id`, [T]);
+  await q1(`SELECT inventory_entrada($1, 10, 'LOM-1', $2::date)`, [item.id, dia(300)]);
+  const t3 = await criar({ prontuario: P2.pr, medicamento: 'Lomustina', comprimido_mg: 40, comprimidos_por_dose: 2, doses_por_dia: 1, dias_uso: 3, dias_ciclo: 42, ciclos: 1, item_estoque_id: item.id });
+  const semSaldo = await ent({ lote: 'LOM-9', validade: undefined }, t3.body.id), e3 = await ent({ lote: 'lom-1', validade: undefined }, t3.body.id);
+  const [sal] = await q1(`SELECT quantity_on_hand::int AS q, (SELECT count(*)::int FROM inventory_movements m WHERE m.inventory_item_id = i.id AND m.type = 'baixa' AND m.quantity = 6 AND m.lot_id IS NOT NULL) AS mov FROM inventory_items i WHERE id = $1`, [item.id]);
+  check('com item de estoque: lote inexistente → 422; baixa do lote e validade do estoque', cod(semSaldo) === 'LOTE_SEM_SALDO' && e3.status === 201 && e3.body.entregas[0].validade === dia(300) && sal.q === 4 && sal.mov === 1, { e3: e3.body, sal });
+  const e2 = await ent({ lote: 'TMZ-2' }, t2.body.id);
+  check('ciclo 2: só a ligação do dia 10; não trouxe a sobra exige motivo e fica sem adesão', e2.status === 201 && e2.body.entregas[1].ciclo === 2 && e2.body.ligacoes.length === 1 && e2.body.ligacoes[0].prevista === dia(10)
+    && cod(await cont(e2.body.entregas[1].id, { trouxe: false })) === 'MOTIVO_OBRIGATORIO', e2.body);
+  const fim = await cont(e2.body.entregas[1].id, { trouxe: false, motivo: 'Perdeu a embalagem' });
+  check('contado o último ciclo, o tratamento encerra e não muda mais', fim.body?.situacao === 'encerrado' && fim.body.entregas[1].contagem.adesao_pct === null && fim.body.adesao_media === 75
+    && cod(await ent({}, t2.body.id)) === 'TRATAMENTO_NAO_ATIVO' && cod(await call('recepcao', 'POST', `${B}/${t2.body.id}/status`, { acao: 'encerrar', motivo: 'De novo' })) === 'TRATAMENTO_ENCERRADO', fim.body);
+  // cedo demais para o ciclo 2
+  const t4 = await criar({ prontuario: P2.pr, medicamento: 'Imatinibe', comprimido_mg: 400, comprimidos_por_dose: 1, doses_por_dia: 1, dias_uso: 28, dias_ciclo: 28, ciclos: 12 });
+  const [d4] = await q1(`INSERT INTO oral_chemo_dispensings (tenant_id, treatment_id, cycle, dispensed_on, starts_on, quantity, lot, expires_on, received_by, dispensed_by)
+    VALUES ($1, $2, 1, $3, $3, 28, 'IMA-1', $4, 'Paciente Oral', 'e2e') RETURNING id`, [T, t4.body.id, dia(-10), dia(100)]);
+  const c4 = await cont(d4.id, { trouxe: true, devolvidos: 18 });
+  check('no meio do ciclo, conta só os dias passados (100%); entrega antes da hora → 422', c4.body?.entregas?.[0].contagem.adesao_pct === 100 && c4.body.proximo.a_partir_de === dia(11) && cod(await ent({}, t4.body.id)) === 'ANTES_DO_CICLO', c4.body);
+  const tl = (await call('recepcao', 'GET', `/api/v1/records/timeline?prontuario=${P2.pr}&tipo=quimio_oral`)).body?.eventos ?? [];
+  const trava = await tentarAlterar([`UPDATE oral_chemo_treatments SET tablet_mg = 1 WHERE id = '${t4.body.id}'`, `UPDATE oral_chemo_dispensings SET returned_qty = 0 WHERE id = '${d1.id}'`,
+    `UPDATE oral_chemo_dispensings SET quantity = 1 WHERE id = '${e1.body.entregas[0].id}'`, `UPDATE oral_chemo_calls SET missed_doses = 0 WHERE id = '${ligs[0].id}'`, `DELETE FROM oral_chemo_calls`]);
+  const aud = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'oral_chemo'`)).map((r) => r.action);
+  check('linha do tempo do prontuário, registros congelados, auditoria e isolamento (RLS)', tl.length === 4 && trava.length === 5 && trava.every((x) => x !== 'alterou')
+    && ['prescricao', 'entrega', 'contagem', 'situacao', 'ligacao', 'ligacao_sem_contato', 'avaliacao_medica'].every((x) => aud.includes(x))
+    && await linhasOutroTenant(['oral_chemo_treatments', 'oral_chemo_dispensings', 'oral_chemo_calls']) === 0, { tl: tl.length, trava, aud });
 }

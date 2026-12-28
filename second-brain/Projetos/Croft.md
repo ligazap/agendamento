@@ -787,6 +787,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-673: dia do hospital (e não o de UTC) em prazos, vencimentos, idade e mês; consultas em fila no pg (`src/services/dia.ts`, `conectar()`), sem migration; substitui o PR 104 (28/12/2026)
 - [x] ADR-674: ditado por voz (microfone estava bloqueado pela Permissions-Policy), documentos do prontuário e do Consultório com o paciente aberto e "Atendimentos anteriores" só com os realizados, sem migration (28/12/2026)
 - [x] ADR-675: alergia, repetição e interação na receita e na prescrição de horário, com justificativa registrada; grupos e interações validados pela farmácia (migration 274) (28/12/2026)
+- [x] ADR-676: quimioterapia oral — entrega por ciclo com lote, contagem da sobra, adesão, ligações nos dias 3 e 10 e avaliação médica do sintoma grave (migration 275) (28/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
