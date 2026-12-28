@@ -22,4 +22,4 @@ O link do portal só saía no comprovante, e só na primeira vez: o banco guarda
 ## Consequências
 - Trocar `SLOT_TOKEN_SECRET` invalida os links cifrados já enviados; o próximo aviso leva o novo.
 - O link vai também ao responsável que recebe as mensagens (ADR-166), e pede a data de nascimento, com bloqueio em 5 erros.
-- Os lembretes automáticos (D-2, D-1 e do dia) têm texto próprio e seguem sem o link.
+- Os lembretes automáticos (D-2, D-1 e do dia) têm texto próprio; ganharam o link no ADR-680.

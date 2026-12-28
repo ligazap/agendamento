@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzr', data: 'dezembro de 2026', titulo: 'Prontuário e consultório em nova guia, portal nos lembretes', aba: 'prontuario', itens: [
+    'Prontuário Eletrônico, Consultório Médico e os documentos do paciente abrem em outra guia do navegador, sem perder a tela em uso. Se o navegador bloquear, permita janelas pop-up para o Croft.',
+    'Os lembretes automáticos do WhatsApp levam o link do portal do paciente.',
+  ] },
   { versao: '2026-12-zzq', data: 'dezembro de 2026', titulo: 'Portal do paciente em cada agendamento', aba: 'novo', itens: [
     'O detalhe do agendamento mostra o link do portal do paciente, com botão para copiar.',
     'A mensagem do WhatsApp leva o link do portal, a hora de chegada, os documentos e como remarcar.',
