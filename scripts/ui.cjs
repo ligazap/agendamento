@@ -731,6 +731,68 @@ async function axe(p, seletor) {
     const v4 = await axe(q, '#tab-acessospep'); check('acessibilidade: acessos ao prontuário', !v4.length, v4);
     check('sem erro no console (fora o 428 do motivo)', !erros.filter((e) => !/428/.test(e)).length, erros);
     }
+    if (roda(17)) {
+    secao('17. Login em duas etapas, cópia de segurança e plano para queda de internet (ADR-695 a 697)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 }, acceptDownloads: true }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const crypto = require('crypto'), fs = require('fs'), hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const http = async (m, c, corpo, tk = CHAVE) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { ...(tk ? { authorization: `Bearer ${tk}` } : {}), 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png` }); };
+    const totp = (seg, d = 0) => { const bits = [...seg].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join(''), n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + d));
+      const h = crypto.createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map((x) => parseInt(x, 2)))).update(n).digest(); return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0'); };
+    const senha = 'TelaDuas2026x', email = 'ui17@hospital.test', FRASE = 'frase da cópia ui17';
+    const u = await http('POST', '/users', { nome: 'Admin Ui Dezessete', email, papel: 'admin' }), t0 = (await http('POST', '/auth/login', { email, senha: u.senha_provisoria }, '')).token;
+    await http('POST', '/auth/password', { senha_atual: u.senha_provisoria, nova_senha: senha }, t0);
+    const login = async () => { await q.evaluate(() => sessionStorage.clear()); await q.reload(); await q.waitForSelector('#login:not([hidden])'); await q.fill('#loginEmail', email); await q.fill('#loginPass', senha); await q.click('#loginBtn'); };
+    const cadastrar = async (d) => {
+      await q.fill('#mfSenha', senha); await q.click('#mfForm button'); await q.waitForSelector('.mf-qr img');
+      const seg = (await q.locator('#mfChave').textContent()).replace(/\s/g, ''); await foto('mfa-qr'); const v = await axe(q, '#mfScreen'); check('acessibilidade: cadastro das duas etapas', !v.length, v);
+      check('o QR aparece de verdade', await q.locator('.mf-qr img').evaluate((i) => i.complete && i.naturalWidth > 0));
+      await q.fill('#mfCod', totp(seg, d)); await q.click('#mfForm button'); await q.waitForSelector('#mfCodigos'); return seg; };
+    await login(); await q.waitForSelector('#app:not([hidden])'); check('sem duas etapas, o login segue igual', true);
+    await q.click('[aria-controls="userMenu"]'); await q.click('#contaBtn summary'); await q.click('#contaBtn [data-a="duasetapas"]'); await q.waitForSelector('#mfSenha'); await foto('mfa-inicio');
+    await q.fill('#mfSenha', 'errada'); await q.click('#mfForm button'); await q.waitForFunction(() => /incorreta/.test(document.querySelector('#mfErro').textContent)); check('senha errada avisa e continua na tela', true);
+    const seg = await cadastrar(-1), codigos = (await q.locator('#mfCodigos').textContent()).trim().split('\n'); await foto('mfa-codigos');
+    check('os códigos de recuperação aparecem e só conclui depois de guardar', codigos.length === 8 && await q.locator('#mfFim').isDisabled());
+    await q.check('#mfGuardei'); await q.click('#mfFim'); await q.waitForSelector('#app:not([hidden])');
+    await login(); await q.waitForSelector('#codForm:not([hidden])'); await foto('mfa-login'); const vl = await axe(q, '#login'); check('acessibilidade: código no login', !vl.length, vl);
+    await q.fill('#codNum', '12'); await q.click('#codBtn'); await q.waitForFunction(() => /6 números/.test(document.querySelector('#codErro').textContent));
+    await q.fill('#codNum', totp(seg)); await q.click('#codBtn'); await q.waitForSelector('#app:not([hidden])'); check('login com o código do celular', true);
+
+    await abrirAba(q, 'usuarios'); await q.waitForSelector('#mfPolForm'); await foto('mfa-exigencia'); const vu = await axe(q, '#mfPolitica'); check('acessibilidade: exigência', !vu.length, vu);
+    check('a lista de usuários mostra quem usa', /duas etapas ativas/.test(await q.locator('#userList').textContent()));
+    await q.selectOption('#mfExigir', 'todos'); q.once('dialog', (d) => d.accept()); await q.click('#mfPolForm button'); await q.waitForFunction(() => /Alterado por/.test(document.querySelector('#mfPolitica').textContent));
+    const u2 = await http('POST', '/users', { nome: 'Recepção Ui Dezessete', email: 'ui17b@hospital.test', papel: 'recepcao' }), t2 = (await http('POST', '/auth/login', { email: 'ui17b@hospital.test', senha: u2.senha_provisoria }, '')).token;
+    await http('POST', '/auth/password', { senha_atual: u2.senha_provisoria, nova_senha: senha }, t2);
+    const tk = await q.evaluate(() => sessionStorage.getItem('ligasystemKey'));
+    await q.evaluate((k) => { sessionStorage.clear(); sessionStorage.setItem('ligasystemKey', k); }, t2); await q.reload(); await q.waitForSelector('#mfScreen:not([hidden])');
+    check('exigida: a tela do cadastro abre no lugar do sistema', await q.locator('#app').isHidden() && /exige/.test(await q.locator('#mfCorpo').textContent())); await foto('mfa-obrigatoria');
+    await cadastrar(0); await q.check('#mfGuardei'); await q.click('#mfFim'); await q.waitForSelector('#app:not([hidden])'); check('cadastrou: entra no sistema', true);
+    await http('PUT', '/auth/mfa/policy', { exigir: 'ninguem' }, tk);
+
+    // contingência (recepção): pacote e lançamento
+    const pac = (await http('POST', '/patients', { nome: 'Papel Ui Dezessete', cpf: '52998224725', data_nascimento: '1970-02-02', telefone: '+5511986450017' }));
+    await abrirAba(q, 'contingencia'); await q.waitForSelector('#cgDia'); await q.fill('#cgFichas', '2');
+    const [dl] = await Promise.all([q.waitForEvent('download'), q.click('#cgPacForm button[value="baixar"]')]), html = fs.readFileSync(await dl.path(), 'utf8');
+    check('o pacote baixa e abre sem o sistema', dl.suggestedFilename() === `contingencia-${hoje}.html` && /Pacote de contingência/.test(html) && (html.match(/Ficha de atendimento/g) ?? []).length === 2);
+    if (process.env.UI_SHOT) { const w = await q.context().newPage(); await w.setContent(html); await w.pdf({ path: `${process.env.UI_SHOT}/pacote.pdf`, preferCSSPageSize: true, printBackground: true }).catch(() => {}); await w.screenshot({ path: `${process.env.UI_SHOT}/pacote.png`, fullPage: true }); await w.close(); }
+    await q.waitForFunction(() => document.querySelector('#cgPacotes table')); await q.fill('#cgNome', 'Visitante Ui'); await q.fill('#cgFeito', 'curativo no papel'); await q.click('#cgSemForm button');
+    await q.waitForSelector('[data-cg-ok]'); await foto('contingencia'); const vc = await axe(q, '#tab-contingencia'); check('acessibilidade: contingência', !vc.length, vc);
+    const n = await q.locator('[data-cg-res]').count();
+    if (n) { await q.locator('[data-cg-res]').first().selectOption('faltou'); check('o botão conta o que vai lançar', /Lançar 1/.test(await q.locator('#cgLancar').textContent())); await q.click('#cgLancar'); await q.waitForFunction((k) => document.querySelectorAll('[data-cg-res]').length < k, n); check('lançou e saiu da lista', true); }
+    await q.click('[data-cg-ok]'); await q.fill('#modal [name="como"]', 'Prontuário novo'); await q.click('#modalOk'); await q.waitForFunction(() => /Resolvido|Nenhum atendimento sem/.test(document.querySelector('#cgSem').textContent)); check('atendimento sem agendamento resolvido', true);
+
+    // cópia de segurança (admin com duas etapas)
+    await q.evaluate((k) => { sessionStorage.clear(); sessionStorage.setItem('ligasystemKey', k); }, tk); await q.reload(); await q.waitForSelector('#app:not([hidden])'); await abrirAba(q, 'copiaseg'); await q.waitForFunction(() => document.querySelector('#bsSituacao').textContent);
+    await foto('copia'); const vb = await axe(q, '#tab-copiaseg'); check('acessibilidade: cópia de segurança', !vb.length, vb);
+    await q.fill('#bsSenha', FRASE); await q.fill('#bsSenha2', 'outra frase aqui'); await q.fill('#bsConta', senha); await q.fill('#bsCod', '000000'); await q.click('#bsForm button'); await q.waitForFunction(() => /não são iguais/.test(document.body.innerText)); check('senhas da cópia diferentes: não começa', true);
+    await q.fill('#bsSenha2', FRASE); await q.fill('#bsCod', totp(seg, 1));
+    const [cp] = await Promise.all([q.waitForEvent('download', { timeout: 60_000 }), q.click('#bsForm button')]), arq = `${await cp.path()}`, buf = fs.readFileSync(arq);
+    check('a cópia baixa cifrada', cp.suggestedFilename() === `croft-copia-${hoje}.croft` && buf.subarray(0, 16).toString() === '{"croft":"copia"' && !buf.includes('Papel Ui')); await foto('copia-pronta');
+    await q.setInputFiles('#bsArq', arq); await q.fill('#bsTesteSenha', 'senha errada'); await q.click('#bsTeste button'); await q.waitForFunction(() => /não abre esta cópia/.test(document.body.innerText)); check('senha errada no teste: avisa', true);
+    await q.fill('#bsTesteSenha', FRASE); await q.click('#bsTeste button'); await q.waitForFunction(() => /está inteiro/.test(document.querySelector('#bsFim').textContent)); check('o arquivo testado fica marcado na lista', /Admin Ui/.test(await q.locator('#bsHist td').nth(5).textContent())); await foto('copia-testada');
+    const cli = require('child_process').spawnSync('node', ['scripts/copia.mjs', 'testar', arq], { env: { ...process.env, CROFT_COPIA_SENHA: FRASE }, encoding: 'utf8' }); check('o arquivo do navegador abre no script de restauração', cli.status === 0 && /íntegra/.test(cli.stdout), cli.stdout + cli.stderr);
+    check('sem erro no console (fora os esperados)', !erros.filter((e) => !/status of (400|401|403|409|422)/.test(e)).length, erros);
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

@@ -74,6 +74,9 @@ import * as rlm from '../services/relatorioMedico.js';
 import * as acpr from '../services/acessosProntuario.js';
 import * as impo from '../services/importacao.js';
 import * as encd from '../services/encaminhadores.js';
+import * as mfa from '../services/duasEtapas.js';
+import * as bkp from '../services/copiaSeguranca.js';
+import * as ctg from '../services/contingencia.js';
 import * as alta from '../services/sumarioAlta.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
@@ -469,7 +472,7 @@ api.get('/me', h(async (req, res) => {
   res.json({
     tenant_id: tenantId, tenant: tenantName, papel: role, tipo_acesso: actorType === 'user' ? 'usuario' : 'chave',
     nome: actorName, chave: actorType === 'api_key' ? actorName : undefined, email,
-    troca_senha_obrigatoria: !!mustChangePassword, fuso_horario: timezone, licencas: licenses, politicas: settings,
+    troca_senha_obrigatoria: !!mustChangePassword, duas_etapas_obrigatorias: !!req.ctx.mfaPending, fuso_horario: timezone, licencas: licenses, politicas: settings,
   });
 }));
 
@@ -482,6 +485,79 @@ api.post('/auth/logout', h(async (req, res) => {
 api.post('/auth/password', h(async (req, res) => {
   const b = changePasswordSchema.parse(req.body);
   res.json(await tx(req, (db) => changePassword(db, req.ctx, b)));
+}));
+
+// ------------------------------------------------------------------ login em duas etapas (ADR-695)
+api.get('/auth/mfa', h(async (req, res) => { res.json(await tx(req, (db) => mfa.situacao(db, req.ctx))); }));
+api.post('/auth/mfa/start', h(async (req, res) => {
+  const b = mfa.iniciarSchema.parse(req.body);
+  res.json(await tx(req, (db) => mfa.iniciar(db, req.ctx, b)));
+}));
+api.post('/auth/mfa/confirm', h(async (req, res) => {
+  const b = mfa.confirmarSchema.parse(req.body);
+  res.json(await tx(req, (db) => mfa.confirmar(db, req.ctx, b)));
+}));
+api.post('/auth/mfa/recovery-codes', h(async (req, res) => {
+  const b = mfa.comSenhaSchema.parse(req.body);
+  res.json(await tx(req, (db) => mfa.novosCodigos(db, req.ctx, b)));
+}));
+api.post('/auth/mfa/disable', h(async (req, res) => {
+  const b = mfa.comSenhaSchema.parse(req.body);
+  res.json(await tx(req, (db) => mfa.desativar(db, req.ctx, b)));
+}));
+api.get('/auth/mfa/policy', allow('admin'), h(async (req, res) => { res.json(await tx(req, (db) => mfa.politica(db))); }));
+api.put('/auth/mfa/policy', allow('admin'), h(async (req, res) => {
+  const b = mfa.politicaSchema.parse(req.body);
+  res.json(await tx(req, (db) => mfa.salvarPolitica(db, req.ctx, b)));
+}));
+api.post('/users/:id/mfa/reset', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = z.object({ motivo: z.string().trim().min(5, 'diga o motivo').max(300) }).strict().parse(req.body);
+  res.json(await tx(req, (db) => mfa.zerar(db, req.ctx, id, b.motivo)));
+}));
+
+// ------------------------------------------------------------------ cópia de segurança (ADR-696)
+api.get('/backups', allow('admin'), h(async (req, res) => { res.json(await tx(req, (db) => bkp.listar(db))); }));
+api.post('/backups', allow('admin'), h(async (req, res) => {
+  const b = bkp.iniciarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => bkp.iniciar(db, req.ctx, b)));
+}));
+api.post('/backups/verified', allow('admin'), h(async (req, res) => {
+  const b = bkp.conferidaSchema.parse(req.body);
+  res.json(await tx(req, (db) => bkp.conferida(db, req.ctx, b)));
+}));
+api.post('/backups/:id/part', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = bkp.parteSchema.parse(req.body);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await tx(req, (db) => bkp.parte(db, req.ctx, id, b)));
+}));
+api.post('/backups/:id/finish', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req); const b = bkp.concluirSchema.parse(req.body);
+  res.json(await tx(req, (db) => bkp.concluir(db, req.ctx, id, b)));
+}));
+
+// ------------------------------------------------------------------ plano para queda de internet (ADR-697)
+api.get('/contingency', allow('recepcao'), h(async (req, res) => {
+  const q = ctg.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ctg.ver(db, req.ctx, q.dia)));
+}));
+api.post('/contingency/package', allow('recepcao'), h(async (req, res) => {
+  const b = ctg.pacoteSchema.parse(req.body);
+  const html = await tx(req, (db) => ctg.pacote(db, req.ctx, b));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="contingencia-${b.dia}.html"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(html);
+}));
+api.post('/contingency/entries', allow('recepcao'), h(async (req, res) => {
+  const b = ctg.lancarSchema.parse(req.body);
+  res.json(await tx(req, (db) => ctg.lancar(db, req.ctx, b)));
+}));
+api.post('/contingency/unscheduled', allow('recepcao'), h(async (req, res) => {
+  const b = ctg.semAgendamentoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ctg.anotarSemAgendamento(db, req.ctx, b)));
+}));
+api.post('/contingency/unscheduled/:id/resolve', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req); const b = ctg.resolverSchema.parse(req.body);
+  res.json(await tx(req, (db) => ctg.resolver(db, req.ctx, id, b)));
 }));
 
 // ------------------------------------------------------------------ usuários do hospital (somente admin)

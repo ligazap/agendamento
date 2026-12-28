@@ -1,6 +1,7 @@
 // Croft — leva 4 de melhorias (ADR-370 a ADR-378): relato de problema, minha atividade, meus acessos,
 // aviso de sessão expirando, barra de carregamento, modo foco, aviso de versão nova e lembretes do plantão.
 // O calendário do mês fica em app.js (agenda) e a busca por protocolo em paleta.js.
+import { telaDuasEtapas } from './duasetapas.js';
 import { icone } from './icones.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -250,10 +251,11 @@ export function iniciarSuporte({ api, toast, getMe }) {
     menu.innerHTML = `<summary>${icone('pessoa')}Minha conta</summary><div class="sp-conta-menu">
       <button type="button" data-a="atividade">${icone('historico')}Minha atividade</button>
       <button type="button" data-a="acessos">${icone('cadeado')}Meus acessos</button>
+      ${getMe()?.tipo_acesso === 'usuario' ? `<button type="button" data-a="duasetapas">${icone('chave')}Login em duas etapas</button>` : ''}
       <button type="button" data-a="lembretes" id="lembBtn">${icone('relogio')}Lembretes do plantão</button>
       <button type="button" data-a="foco">${icone('grade')}Modo foco (Alt+M)</button></div>`;
     acoesTopo.prepend(menu);
-    const fazer = { atividade: () => minhaAtividade(api), acessos: () => meusAcessos(api, toast), lembretes: abrirLembretes, foco: alternarFoco };
+    const fazer = { atividade: () => minhaAtividade(api), acessos: () => meusAcessos(api, toast), duasetapas: () => telaDuasEtapas(false).catch((e) => toast(e.message, true)), lembretes: abrirLembretes, foco: alternarFoco };
     menu.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (b) { menu.open = false; fazer[b.dataset.a]?.(); } });
     document.addEventListener('click', (ev) => { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
   }

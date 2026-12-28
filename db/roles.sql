@@ -10,3 +10,5 @@ END $$;
 -- Permite ao owner recriar o banco em dev (DROP DATABASE ... WITH (FORCE))
 GRANT pg_signal_backend TO ligasystem_owner;
 ALTER ROLE ligasystem_owner CREATEDB;
+-- Restaurar a cópia de segurança com gatilhos e chaves desligados na carga (scripts/copia.mjs, ADR-696)
+GRANT SET ON PARAMETER session_replication_role TO ligasystem_owner;

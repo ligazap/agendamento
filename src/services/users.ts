@@ -5,7 +5,9 @@ import { pool, type Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { dummyHash, hashPassword, passwordProblem, sha256, tempPassword, verifyPassword } from '../lib/password.js';
+import { conferir } from '../lib/totp.js';
 import { audit } from './audit.js';
+import { normalizarRecuperacao } from './duasEtapas.js';
 
 export const SESSION_TTL_HOURS = 12;
 export const SESSION_IDLE_MINUTES = 120;
@@ -39,10 +41,31 @@ export async function login(b: z.infer<typeof loginSchema>, ip: string, userAgen
   if (!u || !u.active || !u.tenant_active || !ok) throw invalid();
   if (!(await pool.query('SELECT auth_password_allowed($1) AS ok', [u.user_id])).rows[0].ok)
     throw new AppError(403, 'SSO_OBRIGATORIO', 'Este hospital usa o login pelo provedor. Use "Entrar com o login do hospital".');
+  // duas etapas (ADR-695): a senha certa abre só o desafio; a sessão nasce depois do código
+  const desafio = crypto.randomBytes(32).toString('hex');
+  if ((await pool.query('SELECT auth_mfa_begin($1,$2) AS m', [u.user_id, sha256(desafio)])).rows[0].m) return { segunda_etapa: true as const, desafio };
+  return abrirSessao(u.user_id, ip, userAgent);
+}
+async function abrirSessao(userId: string, ip: string, userAgent: string) {
   const token = 'lss_' + crypto.randomBytes(32).toString('base64url').replace(/[-_]/g, 'A').slice(0, 43);
   const exp = (await pool.query('SELECT auth_login_ok($1,$2,$3,$4,$5) AS e',
-    [u.user_id, sha256(token), ip, userAgent, SESSION_TTL_HOURS])).rows[0].e;
+    [userId, sha256(token), ip, userAgent, SESSION_TTL_HOURS])).rows[0].e;
   return { token, expira_em: exp };
+}
+
+export const segundaEtapaSchema = z.object({ desafio: z.string().regex(/^[0-9a-f]{64}$/), codigo: z.string().trim().min(6).max(20) }).strict();
+/** Código do aplicativo (6 números) ou de recuperação (10 letras e números). */
+export async function loginSegundaEtapa(b: z.infer<typeof segundaEtapaSchema>, ip: string, userAgent: string) {
+  if (ipLimited(ip)) throw new AppError(429, 'MUITAS_TENTATIVAS', 'Muitas tentativas deste computador. Aguarde 15 minutos.');
+  const h = sha256(b.desafio), r = (await pool.query('SELECT * FROM auth_mfa_try($1)', [h])).rows[0];
+  if (r?.situation === 'bloqueado') throw new AppError(429, 'MUITAS_TENTATIVAS', 'Muitos códigos errados nesta conta. Aguarde 15 minutos.');
+  if (r?.situation !== 'ok') throw new AppError(401, 'DESAFIO_VENCIDO', 'O tempo do código acabou. Entre de novo com o e-mail e a senha.');
+  const limpo = b.codigo.replace(/\s/g, ''), numerico = /^\d{6}$/.test(limpo);
+  const passo = numerico ? conferir(r.secret, limpo, r.last_step ? Number(r.last_step) : null) : null;
+  const recuperacao = numerico ? null : sha256(normalizarRecuperacao(b.codigo));
+  if ((numerico && passo === null) || !(await pool.query('SELECT auth_mfa_done($1,$2,$3) AS ok', [h, passo, recuperacao])).rows[0].ok)
+    throw new AppError(401, 'CODIGO_INCORRETO', 'Código incorreto ou já usado');
+  return { ...await abrirSessao(r.user_id, ip, userAgent), recuperacao: !numerico };
 }
 
 /** Usado pelo middleware de autenticação. */
@@ -91,7 +114,7 @@ async function conferirProfissional(db: Db, id?: string | null) {
 
 const USER_COLS = `id, name AS nome, email, role AS papel, active AS ativo, must_change_password AS troca_senha_pendente,
   professional_id AS profissional_id, (SELECT p.name FROM professionals p WHERE p.id = users.professional_id) AS profissional,
-  last_login_at AS ultimo_acesso, created_at AS criado_em, sso_subject IS NOT NULL AS sso_vinculado`;
+  last_login_at AS ultimo_acesso, created_at AS criado_em, sso_subject IS NOT NULL AS sso_vinculado, mfa_enabled_at IS NOT NULL AS duas_etapas`;
 
 export async function listUsers(db: Db) {
   return (await db.query(`SELECT ${USER_COLS} FROM users ORDER BY active DESC, name`)).rows;

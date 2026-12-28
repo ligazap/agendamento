@@ -221,6 +221,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Quem acessou o prontuário:** cada leitura fica registrada, quem não tem vínculo com o paciente informa o motivo antes de abrir, e a administração recebe avisos do que foge do padrão. Ver ADR-692.
 - **Importar por planilha:** pacientes e agenda de outro sistema, em Excel ou CSV, conferidos antes de gravar. Ver ADR-693.
 - **Médicos encaminhadores:** quem encaminha, quantos pacientes vieram por cada um e a carta de retorno com código de conferência. Ver ADR-694.
+- **Login em duas etapas:** depois da senha, o código do aplicativo autenticador do celular; o hospital pode exigir da administração ou de todos. Ver ADR-695.
+- **Cópia de segurança:** arquivo cifrado com todos os dados do hospital, para guardar fora do sistema, com teste e restauração (`scripts/copia.mjs`). Ver ADR-696.
+- **Plano para queda de internet:** pacote do dia para imprimir ou guardar e lançamento em lote do que foi feito no papel. Ver ADR-697.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

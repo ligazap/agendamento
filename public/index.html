@@ -39,6 +39,23 @@
       <p id="loginError" class="error"></p>
       <p class="muted small">Esqueceu a senha? Peça ao administrador do hospital para redefinir.</p>
     </form>
+    <!-- segunda etapa do login (ADR-695) -->
+    <form id="codForm" class="card login-card" hidden>
+      <h1>Código do celular</h1>
+      <p class="muted">Abra o aplicativo autenticador e digite o código do Croft.</p>
+      <label>Código <input id="codNum" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="20" required></label>
+      <button class="primary" type="submit" id="codBtn">Entrar</button>
+      <button type="button" class="link" id="codVoltar">Voltar</button>
+      <p id="codErro" class="error" role="alert"></p>
+      <p class="muted small">Sem o celular? Digite um código de recuperação. Se não tiver, o administrador do hospital pode zerar as duas etapas.</p>
+    </form>
+  </section>
+  <section id="mfScreen" class="login" hidden>
+    <div class="card login-card">
+      <h1>Login em duas etapas</h1>
+      <div id="mfCorpo"></div>
+      <button type="button" class="link" id="mfSair">Voltar</button>
+    </div>
   </section>
 
   <!-- Troca de senha (obrigatória no primeiro acesso e após redefinição) -->
@@ -452,6 +469,8 @@
         <button data-tab="usuarios" data-role="admin">Usuários</button>
         <button data-tab="acessospep" data-role="admin">Acessos ao prontuário</button>
         <button data-tab="importar" data-role="admin">Importar por planilha</button>
+        <button data-tab="copiaseg" data-role="admin">Cópia de segurança</button>
+        <button data-tab="contingencia" data-front>Contingência</button>
         <button data-tab="webhooks" data-role="admin">Webhooks</button>
       </nav>
       <div class="user"><span id="userName" class="muted"></span><span id="roleBadge" class="badge"></span>
@@ -5563,6 +5582,50 @@
         <h3>Planilhas enviadas</h3>
         <div id="iplHist"></div>
       </section>
+      <section id="tab-copiaseg" class="tab" hidden>
+        <p class="muted small">Um arquivo com todos os dados do hospital, para guardar fora do sistema. Ele é cifrado neste computador com uma senha escolhida por você. Senhas de acesso e chaves de integração não entram. Gere uma por semana.</p>
+        <div id="bsSituacao"></div>
+        <form id="bsForm" class="toolbar" autocomplete="off">
+          <label class="inline">Senha da cópia (12 ou mais caracteres) <input type="password" id="bsSenha" minlength="12" autocomplete="new-password" required></label>
+          <label class="inline">Repita a senha da cópia <input type="password" id="bsSenha2" minlength="12" autocomplete="new-password" required></label>
+          <label class="inline">Sua senha do sistema <input type="password" id="bsConta" autocomplete="current-password"></label>
+          <label class="inline">Código do celular <input id="bsCod" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+          <button class="primary">Gerar cópia</button>
+        </form>
+        <div id="bsAndamento" hidden><p id="bsPasso" role="status"></p><progress id="bsBarra" aria-label="Andamento"></progress><p class="muted small">Deixe esta página aberta até terminar.</p></div>
+        <div id="bsFim" role="status"></div>
+        <h3>Testar um arquivo</h3>
+        <form id="bsTeste" class="toolbar" autocomplete="off">
+          <label class="inline">Arquivo da cópia (.croft) <input type="file" id="bsArq" accept=".croft" required></label>
+          <label class="inline">Senha da cópia <input type="password" id="bsTesteSenha" autocomplete="off" required></label>
+          <button>Testar arquivo</button>
+        </form>
+        <h3>Cópias geradas</h3>
+        <div id="bsHist"></div>
+      </section>
+      <section id="tab-contingencia" class="tab" hidden>
+        <p class="muted small">Para trabalhar quando a internet ou o sistema cair. Gere o pacote no começo do dia e deixe impresso ou salvo no computador da recepção. Quando o sistema voltar, lance aqui o que foi feito no papel.</p>
+        <h3>Pacote do dia</h3>
+        <form id="cgPacForm" class="toolbar">
+          <label class="inline">Dia <input type="date" id="cgPacDia" required></label>
+          <label class="inline">Fichas em branco <input type="number" id="cgFichas" min="0" max="30" value="10" required></label>
+          <button class="primary" value="baixar">Baixar pacote</button>
+          <button value="abrir">Abrir para imprimir</button>
+        </form>
+        <div id="cgPacotes"></div>
+        <h3>Lançar o que foi feito no papel</h3>
+        <div class="toolbar"><label class="inline">Dia <input type="date" id="cgDia"></label></div>
+        <div id="cgLista"></div>
+        <div id="cgFeitos"></div>
+        <h3>Atendidos sem agendamento</h3>
+        <form id="cgSemForm" class="toolbar">
+          <label class="inline">Paciente <input id="cgNome" minlength="3" maxlength="120" required></label>
+          <label class="inline">Hora <input type="time" id="cgHora"></label>
+          <label class="inline">O que foi feito <input id="cgFeito" minlength="3" maxlength="500" required></label>
+          <button>Anotar</button>
+        </form>
+        <div id="cgSem"></div>
+      </section>
       <section id="tab-encaminhadores" class="tab" hidden>
         <p class="muted small">Quem encaminha pacientes para o hospital, quantos vieram por cada um e a carta de retorno sobre o atendimento, que o médico assina à mão. Quem recebe confere o código da carta em <code>/verificar</code>; o texto e o CID não aparecem lá. Sem datas, valem os últimos 12 meses.</p>
         <form id="mzForm" class="toolbar">
@@ -5584,6 +5647,8 @@
           <span class="muted small">Cada pessoa com o seu login: a auditoria registra quem fez cada ação.</span>
         </div>
         <div id="userList"></div>
+        <h3>Login em duas etapas</h3>
+        <div id="mfPolitica"></div>
         <h3>Login pelo provedor do hospital (SSO)</h3>
         <div id="ssoCard"></div>
         <h3>Chaves de API</h3>
