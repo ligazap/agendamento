@@ -50,7 +50,7 @@ async function desenharEstacionamento() {
   $('#fcPerms').innerHTML = permissoes.length ? `<table><thead><tr><th>Placa</th><th>Pessoa</th><th>Vaga</th><th>Validade</th><th></th></tr></thead><tbody>
     ${permissoes.map((p) => `<tr><td><b class="gd-placa">${esc(p.placa)}</b><br><small class="muted">${esc(p.veiculo ?? '')}</small></td><td>${esc(p.pessoa)}<br><small class="muted">${esc(p.setor)}</small></td>
       <td>${esc(p.vaga ?? '—')}</td><td>${dataBR(p.validade)} <span class="gd-sit ${p.situacao === 'vencida' ? 'vencido' : p.situacao}">${rot[p.situacao]}</span></td>
-      <td>${opera() ? `<button type="button" class="sm" data-revogar="${p.id}">Revogar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nenhum veículo autorizado.</p>';
+      <td>${opera() ? `<button type="button" class="sm" data-revogar="${p.id}">Revogar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted estado-vazio">Nenhum veículo autorizado.</p>';
 }
 
 // ------------------------------------------------------------------ armários (ADR-453 a ADR-455)
@@ -63,7 +63,7 @@ async function desenharArmarios() {
       <div class="eq-acoes">${opera() && a.situacao === 'livre' ? `<button type="button" class="sm primary" data-atribuir="${a.id}">Atribuir</button>` : ''}
         ${opera() && a.situacao === 'ocupado' ? `<button type="button" class="sm" data-devolver="${a.id}" data-titular="${esc(a.titular)}">Devolução</button>` : ''}
         ${admin() && a.situacao === 'bloqueado' ? `<button type="button" class="sm" data-desbloquear="${a.id}">Segredo trocado</button>` : ''}
-        <button type="button" class="sm" data-hist-arm="${a.id}" data-cod="${esc(a.codigo)}">Histórico</button></div></div>`).join('')}</div>` : '<p class="muted">Nenhum armário.</p>';
+        <button type="button" class="sm" data-hist-arm="${a.id}" data-cod="${esc(a.codigo)}">Histórico</button></div></div>`).join('')}</div>` : '<p class="muted estado-vazio">Nenhum armário.</p>';
 }
 
 // ------------------------------------------------------------------ crachás (ADR-456 a ADR-458)
@@ -76,7 +76,7 @@ async function desenharCrachas() {
       <td>${dataBR(c.validade)}${c.vencido ? ' <span class="gd-sit vencido">vencido</span>' : c.a_vencer ? ' <span class="gd-sit a_vencer">a vencer</span>' : ''}</td>
       <td>${c.situacao === 'ativo' ? '<span class="sp-ok">ativo</span>' : `${c.situacao}<br><small class="muted">${esc(c.motivo)}</small>`}</td>
       <td>${opera() && c.situacao === 'ativo' ? `<div class="eq-acoes"><button type="button" class="sm" data-perda="${c.id}">Perda / roubo</button><button type="button" class="sm" data-devolver-cra="${c.id}">Devolução</button></div>` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum crachá.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum crachá.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharEstacionamento(), desenharArmarios(), desenharCrachas()]).catch(erro);

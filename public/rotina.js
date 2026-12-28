@@ -48,7 +48,7 @@ async function desenharChecklists() {
         ${c.ativo ? `<button type="button" class="sm primary" data-exec="${c.id}">${c.hoje ? 'Refazer' : 'Executar'}</button>` : ''}
         <button type="button" class="sm" data-hist-ck="${c.id}">Histórico</button>
         ${admin() ? `<button type="button" class="sm" data-ck-ativo="${c.id}" data-v="${c.ativo ? 'nao' : 'sim'}">${c.ativo ? 'Desativar' : 'Reativar'}</button>` : ''}</div></li>`).join('')}</ul>`
-    : `<p class="muted">Nenhum checklist cadastrado${admin() ? '; crie o primeiro acima' : ' (o administrador cadastra)'}.</p>`;
+    : `<p class="muted estado-vazio">Nenhum checklist cadastrado${admin() ? '; crie o primeiro acima' : ' (o administrador cadastra)'}.</p>`;
 }
 function executar(id) {
   const c = listaChecklists.find((x) => x.id === id); if (!c) return;
@@ -78,7 +78,7 @@ async function historicoChecklist(id) {
   const { execucoes } = await G.api('GET', `/routine/checklists/${id}/runs`);
   janela('rtHist', 'Histórico do checklist (30 dias)', 'historico', execucoes.length ? `<ul class="sp-lista">${execucoes.map((x) => `<li><span class="sp-quando">${quando(x.em)}</span>
     <div>${esc(x.por)} · ${x.falhas ? `<b class="rt-falha">${x.falhas} não conforme(s)</b>` : '<span class="sp-ok">tudo conforme</span>'}
-    ${x.resultados.filter((r) => !r.ok).map((r) => `<br><small>✗ ${esc(r.item)}: ${esc(r.obs)}</small>`).join('')}</div></li>`).join('')}</ul>` : '<p class="muted">Sem execuções.</p>');
+    ${x.resultados.filter((r) => !r.ok).map((r) => `<br><small>✗ ${esc(r.item)}: ${esc(r.obs)}</small>`).join('')}</div></li>`).join('')}</ul>` : '<p class="muted estado-vazio">Sem execuções.</p>');
 }
 
 // ------------------------------------------------------------------ ocorrências (ADR-402, ADR-403)
@@ -90,7 +90,7 @@ async function desenharOcorrencias() {
       <p>${esc(o.descricao)}</p>
       <div class="eq-acoes">${o.encerramento ? `<span class="sp-ok">✓ encerrada por ${esc(o.encerramento.por)}: ${esc(o.encerramento.providencia)}</span>`
         : admin() ? `<button type="button" class="sm" data-encerrar="${o.id}">Encerrar com providência</button>` : '<span class="muted small">Aguardando a administração</span>'}</div>
-    </article>`).join('') : '<p class="muted">Nenhuma ocorrência.</p>';
+    </article>`).join('') : '<p class="muted estado-vazio">Nenhuma ocorrência.</p>';
 }
 
 // ------------------------------------------------------------------ achados e perdidos (ADR-404, ADR-405)
@@ -100,7 +100,7 @@ async function desenharAchados() {
     ${achados.map((a) => `<tr><td>${quando(a.em)}${a.antigo && a.situacao === 'guardado' ? ' <span class="rt-falha small">+90 dias</span>' : ''}</td><td>${esc(a.descricao)}</td><td>${esc(a.local)}</td>
       <td>${a.situacao === 'guardado' ? 'guardado' : a.situacao === 'devolvido' ? `devolvido a ${esc(a.entregue_a)}` : `descartado: ${esc(a.nota)}`}</td>
       <td>${a.situacao === 'guardado' ? `<button type="button" class="sm" data-entregar="${a.id}">Entregar</button>${admin() ? `<button type="button" class="sm" data-descartar="${a.id}">Descartar</button>` : ''}` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nada guardado.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nada guardado.</p>';
 }
 
 // ------------------------------------------------------------------ chaves (ADR-406, ADR-407)
@@ -116,7 +116,7 @@ async function desenharChaves() {
         ${k.restrita && admin() ? `<button type="button" class="sm" data-autorizar="${k.id}">Lista</button>` : ''}
         <button type="button" class="sm" data-hist-ch="${k.id}">Histórico</button></div></li>`).join('')}</ul>
       <p class="muted small">Prazo padrão: ${horas_limite} h (até 24 h na retirada).</p>`
-    : `<p class="muted">Nenhuma chave cadastrada${admin() ? '' : ' (o administrador cadastra)'}.</p>`;
+    : `<p class="muted estado-vazio">Nenhuma chave cadastrada${admin() ? '' : ' (o administrador cadastra)'}.</p>`;
 }
 async function retirar(id, restrita) {
   const com = prompt('Com quem fica a chave (nome completo)?'); if (!com) return false;
@@ -129,7 +129,7 @@ async function historicoChave(id) {
   const { historico } = await G.api('GET', `/routine/keys/${id}/history`);
   janela('rtHistCh', 'Histórico da chave', 'chave', historico.length ? `<ul class="sp-lista">${historico.map((h) => `<li><span class="sp-quando">${quando(h.retirada)}</span>
     <div><b>${esc(h.com)}</b> <small class="muted">(registrou: ${esc(h.retirada_por)})</small><br>${h.extraviada ? `<span class="rt-falha">extraviada</span>: ${esc(h.obs)}` : h.devolucao ? `devolvida ${quando(h.devolucao)}${h.atrasada ? ' <span class="rt-falha">com atraso</span>' : ''} <small class="muted">(${esc(h.devolucao_por)})</small>` : '<b>ainda fora</b>'}</div></li>`).join('')}</ul>`
-    : '<p class="muted">Sem retiradas.</p>');
+    : '<p class="muted estado-vazio">Sem retiradas.</p>');
 }
 
 const atualizar = () => Promise.all([resumo(), desenharChecklists(), desenharOcorrencias(), desenharAchados(), desenharChaves()]).catch(erro);

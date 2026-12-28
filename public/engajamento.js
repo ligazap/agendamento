@@ -73,7 +73,7 @@ async function desenharIdeias() {
         ${admin() ? `<div class="eq-acoes">${i.situacao === 'nova' ? `<button type="button" class="sm" data-avaliar="${i.id}" data-para="em_avaliacao">Em avaliação</button>` : ''}
           ${['nova', 'em_avaliacao'].includes(i.situacao) ? `<button type="button" class="sm primary" data-avaliar="${i.id}" data-para="aprovada">Aprovar</button><button type="button" class="sm" data-avaliar="${i.id}" data-para="recusada">Recusar</button>` : ''}
           ${i.situacao === 'aprovada' ? `<button type="button" class="sm primary" data-avaliar="${i.id}" data-para="implantada">Implantada</button>` : ''}</div>` : ''}</div></article>`).join('')
-    : '<p class="muted">Nenhuma ideia aqui ainda.</p>';
+    : '<p class="muted estado-vazio">Nenhuma ideia aqui ainda.</p>';
 }
 
 // ------------------------------------------------------------------ reconhecimento (ADR-443, ADR-444)

@@ -41,7 +41,7 @@ async function desenharDocumentos() {
       <td>${esc(d.responsavel)}</td>
       <td><div class="eq-acoes"><button type="button" class="sm" data-hist-doc="${d.id}">Histórico</button>${admin() && d.ativo ? `<button type="button" class="sm primary" data-renovar="${d.id}" data-validade="${d.validade}">Renovar</button>` : ''}
         ${admin() ? `<button type="button" class="sm" data-doc-ativo="${d.id}" data-v="${d.ativo ? 'nao' : 'sim'}">${d.ativo ? 'Arquivar' : 'Reativar'}</button>` : ''}</div></td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum documento cadastrado.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum documento cadastrado.</p>';
 }
 
 // ------------------------------------------------------------------ frota (ADR-423 a ADR-426)
@@ -56,7 +56,7 @@ async function desenharFrota() {
         ${v.ativo ? `<button type="button" class="sm" data-abastecer="${v.id}">Abastecimento</button>` : ''}<button type="button" class="sm" data-hist-vei="${v.id}">Histórico</button>
         ${admin() && v.ativo ? `<button type="button" class="sm" data-revisao="${v.id}" data-km="${v.km}">Revisão feita</button>` : ''}
         ${admin() ? `<button type="button" class="sm" data-vei-ativo="${v.id}" data-v="${v.ativo ? 'nao' : 'sim'}">${v.ativo ? 'Desativar' : 'Reativar'}</button>` : ''}</div>
-      <div class="gd-hist" data-hist-de="${v.id}" hidden></div></div>`).join('') : '<p class="muted">Nenhum veículo cadastrado.</p>';
+      <div class="gd-hist" data-hist-de="${v.id}" hidden></div></div>`).join('') : '<p class="muted estado-vazio">Nenhum veículo cadastrado.</p>';
 }
 
 // ------------------------------------------------------------------ ausências (ADR-427, ADR-428)
@@ -68,7 +68,7 @@ async function desenharAusencias() {
     ${r.ausencias.map((a) => `<tr${a.hoje ? ' class="gd-hoje"' : ''}><td>${esc(a.pessoa)}${a.hoje ? ' <small class="gd-sit a_vencer">hoje</small>' : ''}</td><td>${esc(a.setor)}</td>
       <td>${TIPO_AUS[a.tipo]}${a.acima_do_limite ? ' <small class="gd-sit vencido" title="Registrada pelo admin acima do limite do setor">acima do limite</small>' : ''}${a.obs ? `<br><small class="muted">${esc(a.obs)}</small>` : ''}</td>
       <td>${dataBR(a.de)} a ${dataBR(a.ate)}</td><td>${a.minha || admin() ? `<button type="button" class="sm" data-cancelar-aus="${a.id}">Cancelar</button>` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhuma ausência no período.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhuma ausência no período.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharDocumentos(), desenharFrota(), desenharAusencias()]).catch(erro);

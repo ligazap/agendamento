@@ -11,7 +11,7 @@ const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 function janela(id, titulo, ico) {
   let d = document.getElementById(id);
   if (!d) { d = document.createElement('dialog'); d.id = id; d.className = 'sp-janela ex-janela'; document.body.append(d); }
-  d.innerHTML = `<h3>${icone(ico)}${esc(titulo)}</h3><div class="sp-corpo"><p class="muted">Carregando…</p></div>
+  d.innerHTML = `<h3>${icone(ico)}${esc(titulo)}</h3><div class="sp-corpo"><p class="muted estado-carregando" role="status">Carregando…</p></div>
     <div class="actions"><button type="button" class="primary" data-fechar>Fechar</button></div>`;
   d.querySelector('[data-fechar]').addEventListener('click', () => d.close());
   if (!d.open) d.showModal();
@@ -41,7 +41,7 @@ export async function mapaCalor(api, dias = 90) {
       }
       corpo.innerHTML = html + '</div><p class="muted small">Passe o mouse sobre a célula para ver as faltas. Use para planejar escalas e encaixes.</p>';
       corpo.querySelector('#exCalorDias').onchange = (e) => desenhar(Number(e.target.value));
-    } catch (e) { corpo.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+    } catch (e) { corpo.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; }
   };
   await desenhar(dias);
 }
@@ -61,7 +61,7 @@ export async function statusSistema(api) {
         ${linha('Último envio', i.ultimo_envio ? new Date(i.ultimo_envio).toLocaleString('pt-BR') : '—')}
         ${linha('Relatos abertos', String(s.relatos_abertos))}${linha('Usuários ativos', `${s.usuarios_ativos_30min} nos últimos 30 min`)}
       </ul>`;
-  } catch (e) { corpo.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  } catch (e) { corpo.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; }
 }
 
 // ------------------------------------------------------------------ ADR-382: acessibilidade

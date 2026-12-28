@@ -45,7 +45,7 @@ async function desenharReservas() {
         ${admin() ? `<button type="button" class="sm" data-rec-ativo="${r.id}" data-v="${r.ativo ? 'nao' : 'sim'}">${r.ativo ? 'Desativar' : 'Reativar'}</button>` : ''}</header>
       ${doDia.length ? `<ul class="si-slots">${doDia.map((b) => `<li class="${b.minha ? 'minha' : ''}"><span class="sp-quando">${hora(b.inicio)}–${hora(b.fim)}</span><span>${esc(b.titulo)} <small class="muted">${esc(b.por)}</small></span>
         ${b.minha || admin() ? `<button type="button" class="sm" data-cancelar-res="${b.id}">Cancelar</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Livre o dia todo.</p>'}</div>`;
-  }).join('') : `<p class="muted">Nenhuma sala ou equipamento cadastrado${admin() ? '' : ' (o administrador cadastra)'}.</p>`;
+  }).join('') : `<p class="muted estado-vazio">Nenhuma sala ou equipamento cadastrado${admin() ? '' : ' (o administrador cadastra)'}.</p>`;
 }
 
 // ------------------------------------------------------------------ chamados (ADR-413 a ADR-416)
@@ -63,7 +63,7 @@ async function desenharChamados() {
         ${c.situacao === 'em_atendimento' && (c.atendendo || admin()) ? `<button type="button" class="sm primary" data-concluir-ch="${c.id}">Concluir</button>` : ''}
         ${['aberto', 'em_atendimento'].includes(c.situacao) && (c.meu || admin()) ? `<button type="button" class="sm" data-cancelar-ch="${c.id}">Cancelar</button>` : ''}
         ${c.situacao === 'concluido' && c.meu && !c.avaliacao ? `<span class="si-estrelas" role="group" aria-label="Avaliar o atendimento">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-avaliar="${c.id}" data-n="${n}" title="${n} de 5">★</button>`).join('')}</span>` : ''}
-      </div></article>`).join('') : '<p class="muted">Nenhum chamado.</p>';
+      </div></article>`).join('') : '<p class="muted estado-vazio">Nenhum chamado.</p>';
 }
 
 // ------------------------------------------------------------------ malote (ADR-417, ADR-418)
@@ -75,7 +75,7 @@ async function desenharMalotes() {
       <td>${esc(m.origem)} → <b>${esc(m.destino)}</b></td><td>${esc(m.descricao)}${m.quantidade > 1 ? ` (${m.quantidade})` : ''}</td><td>${quando(m.enviado_em)}<br><small class="muted">${esc(m.enviado_por)}</small></td>
       <td>${m.recebido_em ? `<span class="sp-ok">✓ ${esc(m.recebido_por)}</span><br><small class="muted">${quando(m.recebido_em)}</small>`
         : `${m.atrasado ? `<span class="rt-falha small">há mais de ${horas_limite} h</span> ` : ''}<button type="button" class="sm primary" data-receber="${m.id}">Receber</button>`}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhuma remessa.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhuma remessa.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharReservas(), desenharChamados(), desenharMalotes()]).catch(erro);

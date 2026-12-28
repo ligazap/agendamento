@@ -1,128 +1,67 @@
-/* Croft — mapa de módulos da tela inicial (hub.js). Só CSS: sem fontes, imagens ou bibliotecas externas. */
+/* Croft — mapa de módulos da tela inicial (hub.js; ADR-480, cores do ADR-678). Só CSS: sem fontes, imagens ou bibliotecas externas. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-#tab-inicio { margin: -1rem; }   /* o mapa ocupa a largura toda do <main> */
-.hub {
-  --c1: #1a86bd; --c2: #0a4f7d; --cap: #06324f; --petal: #dcebf6; --petal-2: #eaf3fa;
-  --hub-ink: #0c2233; --hub-muted: #4f6475; --hub-line: #dde7ee; --hub-soft: #f2f7fb;
-  position: relative; color: var(--hub-ink); padding: 1.5rem 1.5rem 2rem; min-height: calc(100vh - 56px);
-  background: #fff;
-}
+.hub { position: relative; min-height: 0; padding: .9rem var(--main-px, 1.25rem) 2rem; color: var(--ink); background: transparent; }
 
-/* ------------------------------------------------------------ busca e perfis (uma fileira, como no modelo) */
-.hub-head { display: flex; gap: .75rem 1rem; align-items: center; flex-wrap: wrap; max-width: 1040px; margin: 0 auto; }
-.hub-search { position: relative; flex: 1 1 260px; max-width: 340px; margin: 0; }
-.hub-search > svg { position: absolute; left: .95rem; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); fill: none; stroke: var(--hub-muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
-.hub-search input { height: 40px; margin: 0; padding: 0 1rem 0 2.5rem; border-radius: 999px; border: 1px solid var(--hub-line); background: var(--hub-soft); color: var(--hub-ink); font-size: 14px; }
-.hub-search input::placeholder { color: #7f97a8; }
-.hub-search input:focus { outline: 3px solid rgb(42 143 199 / .35); border-color: var(--c1); }
-.hub-roles { display: flex; gap: 6px; flex-wrap: wrap; }
-.hub-roles button { height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--hub-line); background: #fff; color: var(--hub-muted); font-size: 13px; font-weight: 600; }
-.hub-roles button:hover { border-color: var(--c1); color: var(--c2); }
-.hub-roles button[aria-pressed="true"] { background: var(--c2); border-color: var(--c2); color: #fff; }
-.hub-hint { max-width: 1040px; margin: .6rem auto 0; min-height: 1.45em; color: var(--hub-muted); font-size: 13px; }
-.hub :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+/* ------------------------------------------------------------ busca e perfis */
+.hub-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; max-width: 1040px; margin: 0 auto; }
+.hub-search { position: relative; flex: 1 1 240px; max-width: 320px; margin: 0; }
+.hub-search > svg { position: absolute; left: .75rem; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.hub-search input { height: 36px; margin: 0; padding: 0 .8rem 0 2.2rem; font-size: 13.5px; }
+.hub-search input::placeholder { color: var(--muted); opacity: 1; }
+.hub-roles { display: flex; flex-wrap: wrap; gap: 4px; }
+.hub-roles button { min-height: 32px; padding: 0 .75rem; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600; }
+.hub-roles button:hover { border-color: var(--accent); color: var(--brand); }
+.hub-roles button[aria-pressed="true"] { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+.hub-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 1040px; min-height: 1.45em; margin: .5rem auto 0; color: var(--muted); font-size: 13px; }
+.hub-tela { display: inline-flex; align-items: baseline; gap: .35rem; min-height: 30px; padding: .15rem .7rem; background: var(--card); color: var(--ink); font-size: 13px; }
+.hub-tela small { color: var(--muted); font-size: 11.5px; }
+.hub :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 
-/* ------------------------------------------------------------ o mapa: logo no centro, áreas em círculos */
-.hub-stage {   /* o mapa cabe na altura da tela; abaixo de 780px de largura ele não encolhe mais (texto ficaria ilegível) */
+/* ------------------------------------------------------------ o mapa: logo no centro, módulos em círculos */
+.hub-stage {   /* cabe na altura da tela; abaixo de 680 px não encolhe mais (o texto ficaria ilegível) */
   container-type: inline-size; margin: .25rem auto 0;
-  width: min(1040px, 100%, max(780px, calc((100vh - 160px) / 1.02)));
+  width: min(980px, 100%, max(680px, calc((100vh - 230px) / 1.02)));
 }
 .hub-map { position: relative; width: 100%; aspect-ratio: 1 / 1.02; }
 .hub-petals { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hub-petals ellipse { fill: var(--petal); }
-.hub-ring { fill: none; stroke: var(--petal-2); stroke-width: 7; }
-
+.hub-petals ellipse { fill: none; }
+.hub-ring { fill: none; stroke: var(--line); stroke-width: .6; }
 .hub-core {
-  position: absolute; left: 50%; top: 50%; width: 31%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
-  display: grid; place-items: center; text-align: center; color: #0d4f80;
-  background: radial-gradient(circle at 38% 30%, #fff 0 34%, #e9f1f7 62%, #c9dbe8 100%);
-  box-shadow: 0 0 0 1.1cqw #b7d8ee, 0 0 0 1.8cqw #2a8fc7, 0 0 0 2.3cqw #9fd0ec, 0 1.6cqw 4cqw rgb(4 40 70 / .18);
+  position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--brand); text-align: center; box-shadow: var(--shadow-1);
 }
 .hub-core svg { width: 4.2cqw; height: 4.2cqw; margin-bottom: .6cqw; }
-.hub-core b { display: block; font-size: 4.3cqw; font-weight: 800; font-style: italic; letter-spacing: -.04em; line-height: 1;
-  text-shadow: 0 .25cqw 0 rgb(255 255 255 / .8), 0 .4cqw .8cqw rgb(13 79 128 / .25); }
-.hub-core span { display: block; margin-top: .8cqw; font-size: 1.25cqw; font-weight: 600; color: #3e6584; }
+.hub-core svg rect { fill: var(--primaria); }
+.hub-core b { display: block; font-size: 4.2cqw; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.hub-core span { display: block; margin-top: .8cqw; color: var(--muted); font-size: max(1.25cqw, 11px); font-weight: 600; }
 
-.hub-area {
-  position: absolute; width: 23%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; color: #fff; font-size: 1.2cqw; line-height: 1.22;
-  background: radial-gradient(circle at 35% 25%, var(--c1), var(--c2) 72%);
-  box-shadow: 0 0 0 .45cqw #fff, 0 .8cqw 2cqw rgb(5 45 75 / .28);
-  transition: transform .2s, opacity .25s, filter .25s;
+button.hub-area {
+  position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7cqw; width: 19.5%; height: auto; aspect-ratio: 1; margin: 0; padding: 0 1.4cqw;
+  transform: translate(-50%, -50%); overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); font: inherit; cursor: pointer;
+  box-shadow: var(--shadow-1); transition: background-color .15s, border-color .15s, opacity .2s;
 }
-.hub-area:hover, .hub-area:focus-within { transform: translate(-50%, -50%) scale(1.06); z-index: 3; }
-.hub-area h2 { display: flex; align-items: center; justify-content: center; gap: .5cqw; width: 100%; margin: 13% 0 0; padding: .5cqw 0; background: var(--cap); text-align: center; font-size: 1.55cqw; font-weight: 800; color: #fff; }
-.hub-ico { flex: none; width: 1.75cqw; height: 1.75cqw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.hub-area ul { width: 100%; margin: 0; padding: .7cqw 8% 0; list-style: none; text-align: center; }
-.hub-area.is-big ul { font-size: 1.05cqw; }
-.hub-area li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hub-area li button {
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: .05cqw .3cqw; border: 0; border-radius: 4px;
-  background: none; color: #eaf5fc; font-size: inherit; line-height: inherit; cursor: pointer;
-}
-.hub-area li button:hover { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
-.hub-area li button.st-soon { color: rgb(234 245 252 / .62); font-style: italic; }
-.hub-area li button.st-locked { color: rgb(234 245 252 / .75); }
-.hub-area li button.is-hit { background: #fff; color: var(--c2); font-weight: 700; text-decoration: none; }
-.hub-area.is-dim { opacity: .3; filter: saturate(.4); }
-.hub-area.is-dim:hover, .hub-area.is-dim:focus-within { opacity: .9; }
-
-
-/* ------------------------------------------------------------ telas estreitas: o mapa vira cartões */
-@container (max-width: 760px) {
-  .hub-map { aspect-ratio: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
-  .hub-petals { display: none; }
-  .hub-core { position: static; transform: none; width: auto; aspect-ratio: auto; grid-column: 1 / -1; padding: 1.2rem; border-radius: 18px; box-shadow: inset 0 0 0 3px #2a8fc7; }
-  .hub-core b { font-size: 30px; } .hub-core span { font-size: 14px; } .hub-core svg { width: 30px; height: 30px; }
-  .hub-area { position: static; transform: none; width: auto; aspect-ratio: auto; border-radius: 18px; font-size: 14px; line-height: 1.5; box-shadow: 0 6px 18px rgb(5 45 75 / .18); }
-  .hub-area:hover, .hub-area:focus-within { transform: none; }
-  .hub-area h2 { justify-content: flex-start; gap: 8px; margin: 0; padding: 10px 16px; text-align: left; font-size: 17px; }
-  .hub-ico { width: 20px; height: 20px; }
-  .hub-area ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px 14px; text-align: left; }
-  .hub-area.is-big ul { font-size: 14px; }
-  .hub-area li button { min-height: 32px; padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / .12); }
-}
-
-/* ------------------------------------------------------------ painel do módulo (em breve ou restrito) */
-.hub-dialog { --hub-ink: #0c2233; --hub-muted: #4f6475; --hub-line: #dde7ee; --hub-soft: #f2f7fb; width: min(520px, 94vw); padding: 0; border: 0; border-radius: 18px; background: #fff; color: var(--hub-ink); box-shadow: 0 24px 70px rgb(0 0 0 / .35); }
-.hub-dialog::backdrop { background: rgb(3 25 42 / .5); }
-.hub-dialog-head { padding: 1.2rem 1.4rem; color: #fff; background: radial-gradient(circle at 20% 0, var(--c1), var(--c2) 80%); }
-.hub-dialog-head p { margin: 0 0 .25rem; font-size: 13px; color: #cfe7f6; }
-.hub-dialog-head h3 { margin: 0; font-size: 22px; }
-.hub-dialog-body { padding: 1.1rem 1.4rem 1.4rem; }
-.hub-dialog-body > p { margin: 0 0 .9rem; }
-.hub-dialog-note { padding: .6rem .8rem; border-radius: 8px; background: var(--warn-bg, #fff4e0); color: var(--warn, #a15c00); }
-.hub-dialog-sub { color: var(--hub-muted); font-size: 12px; margin-bottom: .4rem !important; }
-.hub-sibs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
-.hub-sibs button { min-height: 32px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--hub-line); background: var(--hub-soft); font-size: 13px; }
-.hub-sibs button.st-soon { font-style: italic; color: var(--hub-muted); }
-.hub-dialog-btns { display: flex; gap: .5rem; flex-wrap: wrap; }
-.hub-dialog-btns button { min-height: 44px; padding: 0 1rem; border-radius: 8px; font-weight: 600; }
-.hub-dialog-btns .primary { background: var(--c2); border-color: var(--c2); color: #fff; }
-
-/* ------------------------------------------------------------ roda com 11 módulos: só nome e ícone (ADR-480) */
-button.hub-area { width: 19.5%; justify-content: center; gap: .7cqw; height: auto; margin: 0; padding: 0 2cqw; border: 0; font: inherit; color: #fff; cursor: pointer; }
-.hub-area .hub-ico { width: 3.6cqw; height: 3.6cqw; }
-.hub-nome { font-size: 2cqw; font-weight: 800; line-height: 1.15; text-align: center; }
-.hub-plano { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4cqw; font-size: 1.15cqw; font-weight: 600; line-height: 1.25; text-align: center; }
+button.hub-area:hover, button.hub-area:focus-visible { z-index: 3; border-color: var(--primaria); background: var(--primaria); color: #fff; }
+.hub-ico { flex: none; width: 3.4cqw; height: 3.4cqw; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button.hub-area:hover .hub-ico, button.hub-area:focus-visible .hub-ico { stroke: #fff; }
+.hub-nome { font-size: max(1.8cqw, 13px); font-weight: 700; line-height: 1.15; text-align: center; }
+.hub-plano { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4cqw; font-size: max(1.15cqw, 10.5px); font-weight: 600; line-height: 1.25; text-align: center; }
 .hub-plano:empty { display: none; }
 .hub-cadeado { width: 1.5cqw; height: 1.5cqw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.hub-area:focus-visible { outline: .5cqw solid #f59e0b; outline-offset: .3cqw; }
-.hub-area.is-locked { background: radial-gradient(circle at 35% 25%, #78848e, #4b5762 72%); cursor: not-allowed; }
-.hub-area.is-locked:hover { transform: translate(-50%, -50%); }
-.hub-area.is-hit { box-shadow: 0 0 0 .45cqw #fff, 0 0 0 .95cqw #f59e0b, 0 .8cqw 2cqw rgb(5 45 75 / .28); }
-.hub-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
-.hub-tela { display: inline-flex; align-items: baseline; gap: .35rem; min-height: 30px; padding: .15rem .7rem; border: 1px solid var(--hub-line); border-radius: 999px; background: var(--hub-soft); color: var(--hub-ink); font-size: 13px; }
-.hub-tela small { color: var(--hub-muted); font-size: 11.5px; }
-.hub-tela:hover { border-color: var(--c1); }
-@container (max-width: 760px) {
-  button.hub-area { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
-  .hub-area .hub-ico { width: 22px; height: 22px; }
-  .hub-nome { font-size: 17px; text-align: left; }
+.hub-area.is-dim { opacity: .4; }
+.hub-area.is-dim:hover, .hub-area.is-dim:focus-visible { opacity: 1; }
+.hub-area.is-hit { border-color: var(--ambar); box-shadow: 0 0 0 3px var(--ambar); }
+button.hub-area.is-locked, button.hub-area.is-locked:hover { border-style: dashed; border-color: var(--field-line); background: var(--bloq-bg); color: var(--bloq); cursor: not-allowed; }
+.hub-area.is-locked .hub-ico, .hub-area.is-locked:hover .hub-ico { stroke: currentColor; }
+
+/* ------------------------------------------------------------ telas estreitas: o mapa vira lista de cartões */
+@container (max-width: 640px) {
+  .hub-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; aspect-ratio: auto; }
+  .hub-petals, .hub-core { display: none; }
+  button.hub-area { position: static; flex-flow: row wrap; justify-content: flex-start; gap: .55rem; width: auto; min-height: 52px; aspect-ratio: auto; padding: .6rem .75rem; transform: none; border-radius: var(--radius); }
+  .hub-ico { width: 20px; height: 20px; }
+  .hub-nome { flex: 1; font-size: 14px; text-align: left; overflow-wrap: anywhere; }
   .hub-plano { flex-basis: 100%; justify-content: flex-start; font-size: 12px; }
   .hub-cadeado { width: 14px; height: 14px; }
-  .hub-area.is-locked:hover { transform: none; }
 }
-
-@media (prefers-reduced-motion: reduce) { .hub-area { transition: none; } }
+@media (prefers-reduced-motion: reduce) { button.hub-area { transition: none; } }

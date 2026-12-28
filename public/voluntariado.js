@@ -56,11 +56,11 @@ async function desenharVoluntarios() {
     ${voluntarios.map((v) => `<tr><td>${esc(v.nome)}${v.faltas_90d ? `<br><small class="rt-falha">${v.faltas_90d} falta(s) em 90 dias</small>` : ''}</td><td class="small">${v.areas.map((a) => AREA[a]).join(', ')}</td>
       <td>até ${dataBR(v.termo_valido_ate)} <span class="gd-sit ${v.termo === 'vencido' ? 'vencido' : v.termo}">${rot[v.termo]}</span></td><td>${v.horas_ano} h</td>
       <td>${opera() ? `<div class="eq-acoes"><button type="button" class="sm" data-renovar="${v.id}">Renovar termo</button><button type="button" class="sm" data-inativar="${v.id}">Inativar</button></div>` : ''}</td></tr>`).join('')}
-    </tbody></table>` : '<p class="muted">Nenhum voluntário cadastrado.</p>';
+    </tbody></table>` : '<p class="muted estado-vazio">Nenhum voluntário cadastrado.</p>';
 }
 async function desenharTurnos() {
   const { turnos, hoje } = await G.api('GET', '/support/shifts');
-  if (!turnos.length) { $('#vrTurnos').innerHTML = '<p class="muted">Nenhum turno nas próximas duas semanas.</p>'; return; }
+  if (!turnos.length) { $('#vrTurnos').innerHTML = '<p class="muted estado-vazio">Nenhum turno nas próximas duas semanas.</p>'; return; }
   const dias = [...new Set(turnos.map((t) => t.data))];
   $('#vrTurnos').innerHTML = dias.map((d) => `<div class="vr-dia"><h4>${semana(d)} ${dataBR(d)}${d === hoje ? ' · hoje' : ''}</h4>${turnos.filter((t) => t.data === d).map((t) => {
     const aptos = VOLS.filter((v) => v.areas.includes(t.area) && v.termo_valido_ate >= t.data && !t.inscritos.some((i) => i.voluntario_id === v.id));
@@ -87,7 +87,7 @@ async function desenharItens() {
       <div class="eq-acoes">${i.situacao === 'disponivel' ? `<button type="button" class="sm primary" data-emprestar="${i.id}" data-cod="${esc(i.codigo)}">Emprestar</button>` : ''}
         ${i.situacao === 'emprestado' ? `<button type="button" class="sm" data-devolver-item="${i.id}">Devolução</button>` : ''}
         ${admin() && i.situacao === 'manutencao' ? `<button type="button" class="sm" data-liberar="${i.id}">Liberar</button>` : ''}
-        <button type="button" class="sm" data-hist-item="${i.id}" data-cod="${esc(i.codigo)}">Histórico</button></div></div>`).join('')}</div>` : '<p class="muted">Nenhum item cadastrado.</p>';
+        <button type="button" class="sm" data-hist-item="${i.id}" data-cod="${esc(i.codigo)}">Histórico</button></div></div>`).join('')}</div>` : '<p class="muted estado-vazio">Nenhum item cadastrado.</p>';
 }
 
 const atualizar = () => Promise.all([resumo(), desenharRefeitorio(), desenharVoluntarios().then(desenharTurnos), desenharItens()]).catch(erro);

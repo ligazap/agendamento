@@ -20113,7 +20113,8 @@ async function secaoFilaGuicheCaixa(q1: (sql: string, params?: unknown[]) => Pro
 
   // fila do caixa (ADR-592)
   const p5 = await pac(59005, 'Marta Caixa Pereira');
-  const a5 = await ag(p5.id, sB.id, `now() - interval '40 minutes'`);
+  // nunca antes de 00:00: a fila do caixa é a de hoje, e logo depois da meia-noite "40 minutos atrás" seria ontem
+  const a5 = await ag(p5.id, sB.id, `greatest(now() - interval '40 minutes', date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')`);
   const t5 = await senha(a5.protocol);
   await call('recepcao', 'POST', `/api/v1/queue/tickets/${t5.id}/start`, {});
   await q1(`UPDATE appointments SET status = 'realizado', finished_at = now() - interval '5 minutes' WHERE id = $1`, [a5.id]);

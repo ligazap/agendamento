@@ -41,7 +41,7 @@ export function aplicarTema(tema) {
   const b = document.getElementById('temaBtn');
   if (b) {
     b.innerHTML = `${icone(escolhido === 'escuro' ? 'sol' : 'lua')}${escolhido === 'escuro' ? 'Tema claro' : 'Tema escuro'}`;
-    b.setAttribute('aria-pressed', String(escolhido === 'escuro'));
+    b.removeAttribute('aria-pressed');   // o texto já diz o tema para o qual muda; item de menu não aceita aria-pressed
   }
   return escolhido;
 }
@@ -104,16 +104,17 @@ function blocoRelacionados(sec, tab) {
   const nome = (t) => { const c = canonica(t); return c?.principal ? c.nome : rotulo(t); };
   const ico = (t) => icone(canonica(t)?.modulo?.icone ?? 'seta');
   const item = (t) => { const n = pendPorTab.get(t);
-    return `<li><button type="button" class="tela-rel-item" data-rel="${esc(t)}" title="${esc(nome(t))}">${ico(t)}<span class="ta-nome">${esc(nome(t))}</span>${
-      n ? `<span class="ta-cont tom-${esc(n.tom)}" aria-label="${n.total} pendente(s)">${n.total > 99 ? '99+' : n.total}</span>` : ''}</button></li>`; };
-  let recolhido = false; try { recolhido = localStorage.getItem(LS_ATALHOS) === '1'; } catch { /* sem localStorage */ }
+    return `<li><button type="button" class="tela-rel-item" data-rel="${esc(t)}" title="${esc(nome(t))}" aria-label="${esc(nome(t))}${n ? ` ${n.total > 99 ? '99+' : n.total} pendente(s)` : ''}">${ico(t)}<span class="ta-nome">${esc(nome(t))}</span>${
+      n ? ` <span class="ta-cont tom-${esc(n.tom)}" aria-label="${n.total} pendente(s)">${n.total > 99 ? '99+' : n.total}</span>` : ''}</button></li>`; };
+  // sem escolha guardada, em notebook e celular o painel já começa recolhido (a tela vem primeiro); na agenda, a grade precisa de mais largura
+  let recolhido = innerWidth < (tab === 'novo' || tab === 'agenda' ? 1700 : 1400); try { recolhido = (localStorage.getItem(LS_ATALHOS) ?? (recolhido ? '1' : '0')) === '1'; } catch { /* sem localStorage */ }
   const div = document.createElement('aside');
   div.className = `tela-rel tela-atalhos${recolhido ? ' recolhido' : ''}`;
   div.setAttribute('aria-label', 'Atalhos: telas relacionadas');
   div.innerHTML = `<div class="ta-cab"><span class="tela-rel-tit">Atalhos</span>
       <button type="button" class="ta-recolher" aria-expanded="${!recolhido}" title="${recolhido ? 'Mostrar os atalhos' : 'Recolher os atalhos'}">${recolhido ? '‹' : '›'}<span class="sr-only">${recolhido ? 'Mostrar os atalhos' : 'Recolher os atalhos'}</span></button></div>
     <div class="ta-corpo">${grupos.map((g) => `<div class="ta-grupo"><span class="ta-gtit">${esc(g.tit)}</span><ul>${g.itens.map(item).join('')}</ul></div>`).join('')}
-    ${cfg ? `<a class="tela-rel-item tela-rel-cfg" href="#/modulo/cfg_agenda">${icone('ajustes')}<span class="ta-nome">Configurar agenda</span></a>` : ''}</div>`;
+    ${cfg ? `<a class="tela-rel-item tela-rel-cfg" href="#/modulo/cfg_agenda" title="Configurar agenda" aria-label="Configurar agenda">${icone('ajustes')}<span class="ta-nome">Configurar agenda</span></a>` : ''}</div>`;
   div.querySelectorAll('[data-rel]').forEach((b) => b.addEventListener('click', () => abrirGaveta(b.dataset.rel, nome(b.dataset.rel), b)));
   div.querySelector('.ta-recolher').addEventListener('click', () => {
     const r = !div.classList.contains('recolhido');
@@ -298,6 +299,23 @@ function telaLicencas(alvo) {
     <table><thead><tr><th>Módulo</th><th>Situação</th><th>Planos que incluem</th></tr></thead><tbody>${linhas}</tbody></table>`;
 }
 
+/** Agenda: a barra de filtros fica fixa ao rolar; mede o que há acima da linha de filtros (paciente e resultados) para essa parte sair da tela. */
+function filtrosFixos() {
+  const form = document.getElementById('searchForm');
+  const linha = form?.querySelector('.aa-linha:not(.aa-linha-pac)');
+  if (!linha || !('ResizeObserver' in window)) return;
+  const medir = () => { if (form.offsetParent !== null) form.style.setProperty('--aa-acima', `${Math.max(0, linha.offsetTop - 2)}px`); };
+  const ro = new ResizeObserver(medir);
+  ro.observe(form);
+  form.querySelectorAll('.aa-linha-pac, .aa-pacres, .aa-pacsel').forEach((x) => ro.observe(x));
+  let pend = false;
+  addEventListener('scroll', () => {
+    if (pend || form.offsetParent === null) return;
+    pend = true;
+    requestAnimationFrame(() => { pend = false; form.classList.toggle('is-preso', getComputedStyle(form).position === 'sticky' && linha.getBoundingClientRect().top < 70 && scrollY > 40); });
+  }, { passive: true });
+}
+
 /** Liga tudo depois do login. `api` é o helper de app.js; `irPara(ir)` abre uma tela. */
 export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
   if (carregar) carregarTela = carregar;
@@ -305,6 +323,7 @@ export function iniciarTelas({ api, irPara, carregar, getInfo = () => ({}) }) {
   const header = document.querySelector('.topbar');
   botaoTema(header);
   prepararImpressao(getInfo);
+  filtrosFixos();
   let ultimo = null;
   let bloqueada = null;   // { tab } ou { modulo } da página "Módulo não contratado"
   const ativo = () => nav.querySelector('.nav-reais button.active')?.dataset.tab;

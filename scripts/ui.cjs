@@ -29,8 +29,9 @@ async function subirServidor() {
   throw new Error(`o servidor não subiu na porta ${PORTA}: ${erro.slice(-500)}`);
 }
 
-async function entrar(b, opcoes) {
+async function entrar(b, opcoes, inicio) {
   const ctx = await b.newContext({ ...opcoes, bypassCSP: true });   // o axe é injetado na página
+  if (inicio) await ctx.addInitScript(inicio);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
@@ -291,6 +292,8 @@ async function axe(p, seletor) {
     const larg = await cel.p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check('a página cabe na largura da tela', larg[0] <= larg[1], larg);
     check('a grade vira blocos', (await cel.p.$eval('.aa-gd-t tbody tr', (t) => getComputedStyle(t).display).catch(() => '')) === 'grid');
+    const lg = await cel.p.evaluate(() => [Math.round(document.querySelector('.aa-gd-t').getBoundingClientRect().width), innerWidth]);
+    check('a grade ocupa a largura da tela (uma coluna só)', lg[0] >= lg[1] * 0.75, lg);
     const menu = cel.p.locator('.aa-menu summary').first();
     if (await menu.count()) { await menu.click(); await cel.p.waitForTimeout(300); check('o menu Ações abre', (await cel.p.locator('.aa-menu[open]').count()) === 1); }
     check('nenhum erro no console (celular)', cel.erros.length === 0, cel.erros);
@@ -508,6 +511,10 @@ async function axe(p, seletor) {
     }
     if (roda(9)) {
     secao('9. Tempo de abertura de cada tela e chamadas à API (ADR-521)');
+    // login próprio, sem as atualizações de fundo (1, 2, 5, 10 min): aos 10 minutos disparam 8 juntas e contavam para a tela aberta naquela hora
+    const { p } = await entrar(b, { viewport: { width: 1440, height: 1000 } }, () => {
+      const f0 = window.setInterval; window.setInterval = (f, ms, ...a) => (ms >= 60000 ? 0 : f0(f, ms, ...a));
+    });
     await p.evaluate(() => {
       const w = window; if (w.__med) return; w.__med = { pend: 0, total: 0 };
       const f0 = w.fetch.bind(w);
