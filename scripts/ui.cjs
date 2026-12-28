@@ -580,9 +580,12 @@ async function axe(p, seletor) {
     const consulta = (await http('GET', '/catalog')).procedimentos.find((x) => x.tipo === 'consulta' && x.subtipo === 'primeira_consulta' && x.especialidade === 'ONC_CLIN');
     const dd = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     const slots = (await http('GET', `/availability?tipo=consulta&procedimento_id=${consulta.id}&profissional_id=${ANA}&data_inicio=${dd(1)}&data_fim=${dd(30)}&limite=60&max_por_dia=6`)).resultados?.[0]?.slots ?? [];
-    const diaDe = (v) => new Date(v.inicio).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), dia = slots.length ? diaDe(slots[0]) : null, ags = [];
+    const diaDe = (v) => new Date(v.inicio).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), ags = [];
+    // pacientes próprios e um dia sem ninguém: as outras seções rodam no mesmo banco e já marcaram horários
+    let dia = null;
+    for (const d of [...new Set(slots.map(diaDe))]) if (slots.filter((v) => diaDe(v) === d).length >= 4 && !(await http('GET', `/schedule-day?dia=${d}&profissional_id=${ANA}`)).prestadores?.[0]?.totais.ocupadas) { dia = d; break; }
     const doDia = slots.filter((v) => diaDe(v) === dia);
-    for (const [i, tel] of ['+5511999990001', '+5511999990002'].entries()) ags.push(await http('POST', '/appointments', { slot_token: doDia[i * 2]?.slot_token, paciente: { telefone: tel } }, { 'idempotency-key': `ui14-${i}` }));
+    for (const [i, pac] of [{ cpf: '11144477735', telefone: '+5511988814001', nome: 'Lote Tela Um', data_nascimento: '1970-01-01' }, { cpf: '12345678909', telefone: '+5511988814002', nome: 'Lote Tela Dois', data_nascimento: '1972-02-02' }].entries()) ags.push(await http('POST', '/appointments', { slot_token: doDia[i * 2]?.slot_token, paciente: pac, aceita_particular: true }, { 'idempotency-key': `ui14-${i}` }));
     check('preparo: dois agendamentos no mesmo dia', ags.every((a) => a.id), ags.map((a) => a.erro ?? a.protocolo));
 
     const abrirDia = async () => {
