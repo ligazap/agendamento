@@ -8504,6 +8504,7 @@ async function main() {
     await secaoPortalNosLembretes(q1);
     await secaoSemLembretes(q1);
     await secaoAgendaCaixaConceive(q1);
+    await secaoLoteReplicarTransferir(q1);
   }
 
 
@@ -22328,4 +22329,99 @@ async function secaoAgendaCaixaConceive(q1: (sql: string, params?: unknown[]) =>
   const sn = (await call('recepcao', 'GET', '/api/v1/queue')).body?.senhas.find((x: any) => x.agendamento.id === ah);
   const chm = await call('recepcao', 'POST', `/api/v1/queue/tickets/${sn?.id}/call`, {}), abr = await call('recepcao', 'POST', `/api/v1/queue/tickets/${sn?.id}/open`, {});
   check('consultório: chamar e abrir traz o início para o cronômetro', chm.body?.situacao === 'chamado' && abr.body?.situacao === 'em_atendimento' && Math.abs(Date.now() - Date.parse(abr.body.inicio_atendimento_em)) < 60e3, [chm.body, abr.body]);
+}
+
+/** Ações em lote (ADR-686), repetir em outros dias (ADR-687), transferência entre caixas (ADR-688) e meus relatos (ADR-689). */
+async function secaoLoteReplicarTransferir(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzW. Ações em lote, repetir em outros dias, transferência entre caixas e meus relatos (ADR-686 a 689)');
+  const T = '10000000-0000-4000-8000-000000000001';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const mais = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const seg = mais(hoje, 28 - (new Date(`${hoje}T12:00:00Z`).getUTCDay() + 6) % 7);
+  const [proc] = await q1(`SELECT id, specialty_id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [prof] = await q1(`INSERT INTO professionals (tenant_id, name, specialty_id) VALUES ($1, 'Dra. Lote 686', $2) RETURNING id`, [T, proc.specialty_id]);
+  const [room] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala Lote 686', 'consultorio') RETURNING id`, [T]);
+  await q1(`INSERT INTO schedule_templates (tenant_id, name, professional_id, room_id, appointment_type, weekday, start_time, end_time, slot_minutes, valid_from)
+    VALUES ($1, 'Lote 686', $2, $3, 'consulta', 1, '08:00', '12:00', 20, $4)`, [T, prof.id, room.id, hoje]);
+  const pacs: string[] = [];
+  for (let i = 0; i < 4; i++) pacs.push((await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, $3, $4, '1975-05-06') RETURNING id`,
+    [T, `Lote Paciente ${'ABCD'[i]}`, `+551198645020${i}`, `LT686-${i}`]))[0].id);
+  let n = 0;
+  const agendar = async (pac: string, ini: string, status = 'agendado') => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, $2, 'consulta', 'retorno', $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz + interval '40 minutes', 'recepcao', 'e2e') RETURNING id`,
+    [T, `LT686-${++n}`, status, pac, proc.id, prof.id, room.id, ini]))[0].id as string;
+  const a = [await agendar(pacs[0], `${seg}T08:00:00-03:00`), await agendar(pacs[1], `${seg}T08:40:00-03:00`), await agendar(pacs[2], `${seg}T09:20:00-03:00`)];
+  const feito = await agendar(pacs[3], `${mais(hoje, -2)}T08:00:00-03:00`, 'realizado'), passado = await agendar(pacs[3], `${mais(hoje, -1)}T08:00:00-03:00`);
+  const st = async (id: string) => (await q1(`SELECT status::text AS s FROM appointments WHERE id = $1`, [id]))[0].s;
+  const eventos = async (tipo: string, id: string) => (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = $1 AND payload::text LIKE '%' || $2 || '%'`, [tipo, id]))[0].n;
+
+  // ---- lote
+  const lote = (b: unknown, k: Parameters<typeof call>[0] = 'recepcao', h?: Record<string, string>) => call(k, 'POST', '/api/v1/appointments/bulk', b, h);
+  check('lote só para recepção e admin; cancelar exige motivo; no máximo 50', (await lote({ acao: 'confirmar', ids: a }, 'faturamento')).status === 403 && (await lote({ acao: 'confirmar', ids: a }, 'bot')).status === 403
+    && (await lote({ acao: 'cancelar', ids: a })).status === 400 && (await lote({ acao: 'confirmar', ids: Array.from({ length: 51 }, () => crypto.randomUUID()) })).status === 400);
+  const c1 = await lote({ acao: 'confirmar', ids: [a[0], a[1], feito, '00000000-0000-4000-8000-0000000000ff'] });
+  check('confirma os que pode; o que falha não desfaz os outros e volta com o motivo', c1.status === 200 && c1.body.feitos === 2 && c1.body.falhas === 2 && await st(a[0]) === 'confirmado' && await st(a[1]) === 'confirmado' && await st(feito) === 'realizado'
+    && c1.body.itens.some((i: any) => i.erro?.codigo === 'NAO_ENCONTRADO'), c1.body);
+  const f1 = await lote({ acao: 'falta', ids: [passado, a[2]] });
+  check('falta em lote só de horário que já chegou', f1.body?.feitos === 1 && await st(passado) === 'faltou' && await st(a[2]) === 'agendado' && f1.body.itens.find((i: any) => i.id === a[2])?.erro?.codigo === 'FALTA_NO_FUTURO', f1.body);
+  const kk = { 'idempotency-key': `lote-686-${Date.now()}` }, corpo = { acao: 'cancelar', ids: [a[1], a[2]], motivo: 'Médica em congresso' };
+  const x1 = await lote(corpo, 'recepcao', kk), x2 = await lote(corpo, 'recepcao', kk);
+  check('cancela em lote uma vez só, mesmo com o clique repetido; cada paciente tem a sua mensagem', x1.body?.feitos === 2 && x2.body?.feitos === 2 && x2.body.itens.every((i: any) => i.ok && !i.aviso) && await st(a[1]) === 'cancelado' && await st(a[2]) === 'cancelado'
+    && await eventos('appointment.cancelled', a[1]) === 1 && await eventos('appointment.cancelled', a[2]) === 1, [x1.body, x2.body, await eventos('appointment.cancelled', a[1]), await eventos('appointment.cancelled', a[2])]);
+
+  // ---- repetir em outros dias
+  const d = [mais(seg, 7), mais(seg, 14), mais(seg, 21), mais(seg, 8)];
+  await agendar(pacs[1], `${d[1]}T08:00:00-03:00`);   // ocupa o mesmo horário na 2ª data
+  const ops = (id: string, dias: string[], k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/appointments/${id}/replicate-options`, { dias });
+  const o = (await ops(a[0], d)).body?.dias ?? [], de = (x: string) => o.find((y: any) => y.dia === x);
+  check('proposta: mesmo horário, outro horário no dia e dia sem vaga', de(d[0])?.situacao === 'mesmo_horario' && de(d[0]).hora === '08:00' && de(d[1])?.situacao === 'outro_horario' && de(d[1]).hora === '08:40' && de(d[3])?.situacao === 'sem_vaga' && !de(d[3]).slot_token, o);
+  check('data passada → 422; cancelado → 409; mais de 12 datas → 400', (await ops(a[0], [mais(hoje, -1)])).body?.erro?.codigo === 'DATA_INVALIDA' && (await ops(a[1], [d[0]])).body?.erro?.codigo === 'AGENDAMENTO_ENCERRADO'
+    && (await ops(a[0], Array.from({ length: 13 }, (_, i) => mais(seg, i)))).status === 400);
+  const rep = (id: string, slot_tokens: string[], avisar: boolean, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/appointments/${id}/replicate`, { slot_tokens, avisar });
+  const r = await rep(a[0], [de(d[0])?.slot_token, de(d[1])?.slot_token], true), r2 = await rep(a[0], [de(d[0])?.slot_token, de(d[2])?.slot_token], false);
+  const novos = [...(r.body?.criados ?? []), ...(r2.body?.criados ?? [])];
+  const linhas = await q1(`SELECT patient_id, professional_id, notes FROM appointments WHERE id = ANY($1::uuid[])`, [novos.map((x: any) => x.id)]);
+  check('cria nas datas escolhidas, com o mesmo paciente e profissional', r.status === 201 && r.body.criados.length === 2 && linhas.length === 3 && linhas.every((l: any) => l.patient_id === pacs[0] && l.professional_id === prof.id), [r.body, linhas]);
+  check('horário já ocupado falha sozinho; os outros entram', r2.body?.criados.length === 1 && r2.body.falhas.length === 1, r2.body);
+  check('avisa cada dia só quando pedido', await eventos('appointment.created', novos[0]?.id) === 1 && await eventos('appointment.created', novos[2]?.id) === 0);
+  const [outro] = await q1(`SELECT id FROM appointments WHERE tenant_id = $1 AND type = 'consulta' AND procedure_id <> $2 AND status IN ('agendado','confirmado','realizado') LIMIT 1`, [T, proc.id]);
+  if (outro) check('horário de outro serviço → 422', (await rep(outro.id, [de(d[2])?.slot_token], false)).body?.erro?.codigo === 'HORARIO_DE_OUTRO_SERVICO');
+  check('faturamento não replica → 403; replicação auditada', (await rep(a[0], [de(d[2])?.slot_token], false, 'faturamento')).status === 403 && (await q1(`SELECT count(*)::int AS n FROM audit_logs WHERE entity_id = $1 AND action = 'replicacao'`, [a[0]]))[0].n === 2);
+
+  // ---- transferência entre caixas
+  const turno = async (k: Parameters<typeof call>[0], troco: number) => {
+    const m = (await call(k, 'GET', '/api/v1/cash/mine')).body?.turno;
+    if (m) await call(k, 'POST', `/api/v1/cash/sessions/${m.id}/close`, { dinheiro: 0, pix: 0, cartao: 0, justificativa: 'Fechado para o teste 688' });
+    const cx = await q1(`INSERT INTO cash_registers (tenant_id, name, created_by) VALUES ($1, $2, 'e2e') RETURNING id`, [T, `Caixa 688 ${k}`]);
+    return (await call(k, 'POST', '/api/v1/cash/sessions', { caixa_id: cx[0].id, troco })).body;
+  };
+  const tr = await turno('recepcao', 100), tf = await turno('faturamento', 10);
+  const env = (valor: number, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/cash/sessions/${tr.id}/transfer`, { destino_turno_id: tf.id, valor, observacao: 'Reforço de troco' });
+  const agir = (id: string, acao: string, k: Parameters<typeof call>[0], b: unknown = {}) => call(k, 'POST', `/api/v1/cash/transfers/${id}/${acao}`, b);
+  const t1 = await env(60);
+  check('envio fica pendente e não muda a gaveta', t1.status === 201 && t1.body.situacao === 'pendente' && (await q1(`SELECT count(*)::int AS n FROM cash_movements WHERE session_id = ANY($1::uuid[])`, [[tr.id, tf.id]]))[0].n === 0, t1.body);
+  check('não passa do saldo (contando o pendente); só o dono do turno envia', (await env(41)).body?.erro?.codigo === 'TRANSFERENCIA_MAIOR_QUE_SALDO' && (await env(5, 'faturamento')).status === 403);
+  const lst = (await call('faturamento', 'GET', '/api/v1/cash/transfers')).body;
+  check('o destino vê a pendência; quem enviou não confirma', lst?.pendentes.some((x: any) => x.id === t1.body.id && x.posso_receber) && lst.destinos.some((x: any) => x.turno_id === tr.id) && (await agir(t1.body.id, 'receive', 'recepcao')).status === 403, lst);
+  const fecha = (id: string, k: Parameters<typeof call>[0], dinheiro: number) => call(k, 'POST', `/api/v1/cash/sessions/${id}/close`, { dinheiro, pix: 0, cartao: 0 });
+  check('nenhum dos dois turnos fecha com transferência pendente', (await fecha(tr.id, 'recepcao', 100)).body?.erro?.codigo === 'TRANSFERENCIA_PENDENTE' && (await fecha(tf.id, 'faturamento', 10)).body?.erro?.codigo === 'TRANSFERENCIA_PENDENTE');
+  const [g1, g2] = await Promise.all([agir(t1.body.id, 'receive', 'faturamento'), agir(t1.body.id, 'receive', 'faturamento')]);
+  const mv = await q1(`SELECT session_id, kind, amount::float AS v FROM cash_movements WHERE transfer_id = $1 ORDER BY kind`, [t1.body.id]);
+  check('confirmação dupla lança uma vez: sai de um, entra no outro', [g1.status, g2.status].sort().join() === '200,409' && mv.length === 2 && mv[0].kind === 'sangria' && mv[0].session_id === tr.id && mv[1].session_id === tf.id && mv.every((m: any) => m.v === 60), [g1.body, g2.body, mv]);
+  const t2 = (await env(20)).body, t3 = (await env(15)).body;
+  check('recusar e cancelar exigem motivo e não mexem na gaveta', (await agir(t2.id, 'refuse', 'faturamento')).status === 400 && (await agir(t2.id, 'refuse', 'faturamento', { motivo: 'Valor não confere' })).body?.situacao === 'recusada'
+    && (await agir(t3.id, 'cancel', 'faturamento', { motivo: 'Tentando cancelar' })).status === 403 && (await agir(t3.id, 'cancel', 'recepcao', { motivo: 'Não precisa mais' })).body?.situacao === 'cancelada');
+  const per = (await call('faturamento', 'GET', `/api/v1/cash/period?de=${hoje}&ate=${hoje}&caixa_id=${tr.caixa.id}`)).body?.totais, dia = (await call('recepcao', 'GET', '/api/v1/cash')).body?.turnos.find((x: any) => x.id === tr.id);
+  check('nos relatórios a transferência não conta como sangria', per?.sangrias === 0 && per.transferencias_enviadas === 60 && dia?.sangrias === 0 && dia.transferido.enviado === 60, [per, dia]);
+  const f0 = await fecha(tr.id, 'recepcao', 40), f9 = await fecha(tf.id, 'faturamento', 70);
+  check('os dois turnos fecham sem diferença', f0.body?.fechamento?.diferenca.dinheiro === 0 && f9.body?.fechamento?.diferenca.dinheiro === 0, [f0.body, f9.body]);
+  const aud = await q1(`SELECT action FROM audit_logs WHERE entity = 'cash_transfer' AND entity_id = ANY($1::text[])`, [[t1.body.id, t2.id, t3.id]]);
+  check('transferências auditadas e isoladas por hospital (RLS)', aud.length === 6 && await linhasOutroTenant(['cash_transfers']) === 0, aud);
+
+  // ---- meus relatos
+  const rel = await call('recepcao', 'POST', '/api/v1/interface-reports', { tela: 'agenda', descricao: 'Teste do meu relato 689', erros: [] });
+  await call('admin', 'POST', `/api/v1/interface-reports/${rel.body?.id}/resolve`, { nota: 'Corrigido na versão nova' });
+  const meu = async (k: Parameters<typeof call>[0]) => (await call(k, 'GET', '/api/v1/me/interface-reports')).body?.relatos.find((x: any) => x.id === rel.body?.id);
+  check('quem relatou vê a resposta; os colegas não veem o relato', (await meu('recepcao'))?.resposta?.nota === 'Corrigido na versão nova' && !(await meu('faturamento')), rel.body);
 }

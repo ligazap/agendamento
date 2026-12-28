@@ -170,7 +170,7 @@ export function ajudaDaTela() {
       <p>${esc(explicacao || 'Esta tela não tem uma explicação cadastrada.')}</p>
       ${campos.length ? `<p class="muted small">Campos desta tela: ${campos.map(esc).join(' · ')}.</p>` : ''}
       <p class="muted small">Atalhos: Ctrl+K busca geral · Alt+1…9 abre as telas favoritas · Alt+M modo foco · ? lista de atalhos.
-        Problema? Use "Relatar um problema" no menu Minha conta.</p></div>
+        Problema? Use "Relatar um problema" em Ajuda e suporte, no menu do usuário.</p></div>
     <div class="actions"><button type="button" class="primary" data-fechar>Fechar</button></div>`;
   d.querySelector('[data-fechar]').onclick = () => d.close(); d.showModal();
 }

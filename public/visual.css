@@ -486,6 +486,10 @@ dialog.sp-janela { width: min(620px, 94vw); }
 .sp-lista > li { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13.5px; }
 .sp-lista > li.resolvido { opacity: .65; }
 .sp-lista p { margin: .3rem 0; } .sp-lista pre { white-space: pre-wrap; font-size: 11.5px; background: var(--surface-2); padding: .4rem; border-radius: var(--radius-s); }
+.sp-janela h4 { margin: .9rem 0 .4rem; font-size: 13px; color: var(--muted); }
+.sp-central { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .5rem; }
+.sp-central button { display: flex; align-items: flex-start; gap: .6rem; padding: .6rem .7rem; text-align: left; white-space: normal; }
+.sp-central .ico { flex: none; width: 20px; height: 20px; color: var(--accent); } .sp-central small { display: block; font-weight: 400; color: var(--muted); }
 .sp-lista.sp-linha > li { align-items: center; justify-content: flex-start; }
 .sp-quando { flex: none; min-width: 92px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .sp-ok { color: var(--ok); }

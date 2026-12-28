@@ -571,6 +571,76 @@ async function axe(p, seletor) {
     const v4 = await axe(q, '#tab-consultorio'); check('acessibilidade: consultório', !v4.length, v4);
     check('sem erro no console', !erros.length, erros);
     }
+    if (roda(14)) {
+    secao('14. Ações em lote, repetir em outros dias, transferência entre caixas e central de ajuda (ADR-686 a 689)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q;
+    const H = { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' };
+    const http = async (m, c, corpo, h = {}) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { ...H, ...h }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png` }); };
+    const consulta = (await http('GET', '/catalog')).procedimentos.find((x) => x.tipo === 'consulta' && x.subtipo === 'primeira_consulta' && x.especialidade === 'ONC_CLIN');
+    const dd = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const slots = (await http('GET', `/availability?tipo=consulta&procedimento_id=${consulta.id}&profissional_id=${ANA}&data_inicio=${dd(1)}&data_fim=${dd(30)}&limite=60&max_por_dia=6`)).resultados?.[0]?.slots ?? [];
+    const diaDe = (v) => new Date(v.inicio).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), ags = [];
+    // pacientes próprios e um dia sem ninguém: as outras seções rodam no mesmo banco e já marcaram horários
+    let dia = null;
+    for (const d of [...new Set(slots.map(diaDe))]) if (slots.filter((v) => diaDe(v) === d).length >= 4 && !(await http('GET', `/schedule-day?dia=${d}&profissional_id=${ANA}`)).prestadores?.[0]?.totais.ocupadas) { dia = d; break; }
+    const doDia = slots.filter((v) => diaDe(v) === dia);
+    for (const [i, pac] of [{ cpf: '11144477735', telefone: '+5511988814001', nome: 'Lote Tela Um', data_nascimento: '1970-01-01' }, { cpf: '12345678909', telefone: '+5511988814002', nome: 'Lote Tela Dois', data_nascimento: '1972-02-02' }].entries()) ags.push(await http('POST', '/appointments', { slot_token: doDia[i * 2]?.slot_token, paciente: pac, aceita_particular: true }, { 'idempotency-key': `ui14-${i}` }));
+    check('preparo: dois agendamentos no mesmo dia', ags.every((a) => a.id), ags.map((a) => a.erro ?? a.protocolo));
+
+    const abrirDia = async () => {
+      await abrirAba(q, 'agendasemana'); await q.fill('#asDia', dia); await q.dispatchEvent('#asDia', 'change'); await q.selectOption('#asProf', ANA); await q.waitForTimeout(900);
+      await q.locator(`#asLista [data-as-livre][data-as-dia="${dia}"]:not([disabled])`).first().click(); await q.waitForSelector('.aa-grade-dia', { timeout: 10000 }).catch(() => {}); await q.waitForTimeout(1500);
+    };
+    await abrirDia();
+    const linha = (i) => q.locator('.aa-gd-t tbody tr', { hasText: ags[i].protocolo }).first();
+    check('caixa de seleção só em quem dá para agir', await q.locator('.aa-marca').count() === 2 && await q.locator('#gfLote').isHidden());
+    await q.check('#gfTodos'); check('"Selecionar todos" mostra as ações e a quantidade', await q.locator('#gfLote').isVisible() && /2 selecionado/.test(await q.locator('#gfQtd').textContent()) && await q.locator('[data-lote="falta"]').count() === 0);
+    await foto('lote');
+    const v1 = await axe(q, '.aa-grade-dia'); check('acessibilidade: grade com seleção', !v1.length, v1);
+    await q.fill('#gfNome', ags[0].protocolo); await q.waitForTimeout(200);
+    check('o que o filtro esconde sai da seleção', /1 selecionado/.test(await q.locator('#gfQtd').textContent())); await q.fill('#gfNome', '');
+    await q.check('#gfTodos'); await q.click('[data-lote="confirmar"]'); await q.waitForSelector('dialog[open] #modalOk:visible'); await q.click('#modalOk'); await q.waitForTimeout(2500);
+    check('confirma os dois de uma vez', /Confirmado/.test(await linha(0).textContent()) && /Confirmado/.test(await linha(1).textContent()));
+
+    await linha(0).locator('.aa-menu summary').click(); await linha(0).locator('[data-act="replicate"]').click(); await q.waitForSelector('dialog[open] [name="modo"]');
+    await q.selectOption('[name="modo"]', 'semanal'); await q.selectOption('[name="vezes"]', '2'); await q.click('#modalOk'); await q.waitForSelector('dialog[open] [data-checks="dias"]', { timeout: 15000 });
+    check('mostra os horários livres antes de marcar', await q.locator('[data-checks="dias"] input').count() >= 1 && /às \d\d:\d\d/.test(await q.locator('[data-checks="dias"]').textContent()));
+    await foto('repetir');
+    const v2 = await axe(q, '#modal'); check('acessibilidade: repetir em outros dias', !v2.length, v2);
+    const marcados = await q.locator('[data-checks="dias"] input:checked').count(); await q.selectOption('[name="avisar"]', 'nao'); await q.click('#modalOk');
+    await q.waitForFunction(() => /Agendamentos criados/.test(document.querySelector('#modal')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+    check('cria os agendamentos e lista os protocolos', marcados >= 1 && ((await q.locator('#modalBody').textContent()).match(/ONC-\d{4}-\d+/g) ?? []).length === marcados, await q.locator('#modalBody').textContent());
+    await q.click('#modalOk'); await q.waitForTimeout(1200);
+
+    // cancelar em lote, com motivo
+    await linha(1).locator('.aa-marca').check(); await q.click('[data-lote="cancelar"]'); await q.waitForSelector('dialog[open] [name="motivo"]');
+    await q.fill('dialog[open] [name="motivo"]', 'Pedido do paciente'); await q.click('#modalOk'); await q.waitForTimeout(2500);
+    check('cancela o selecionado e mantém o outro', (await http('GET', `/appointments/${ags[1].id}`)).status === 'cancelado' && (await http('GET', `/appointments/${ags[0].id}`)).status === 'confirmado');
+    if (await q.locator('#modal[open]').count()) await q.click('#modalOk');
+
+    // transferência: o outro operador é simulado (a demonstração entra com uma chave só)
+    const cx = await http('POST', '/cash/registers', { nome: 'Caixa UI 14' }); await http('POST', '/cash/sessions', { caixa_id: cx.caixas.find((c) => c.nome === 'Caixa UI 14').id, troco: 100 });
+    const tf = (x = {}) => ({ id: '00000000-0000-4000-8000-0000000000aa', valor: 50, observacao: 'Reforço de troco', situacao: 'pendente', de: { turno: 'CX-1', caixa: 'Guichê 2', operador: 'Outra pessoa' }, para: { turno: 'CX-2', caixa: 'Caixa UI 14', operador: 'Admin' }, enviada: { em: new Date().toISOString(), por: 'Outra pessoa' }, resolucao: null, posso_receber: true, posso_cancelar: false, ...x });
+    let pend = [tf()], enviado = null, recebido = false;
+    await q.route('**/api/v1/cash/transfers', (r) => r.fulfill({ status: 200, json: { pendentes: pend, destinos: [{ turno_id: '00000000-0000-4000-8000-0000000000bb', codigo: 'CX-1', caixa: 'Guichê 2', operador: 'Outra pessoa' }] } }));
+    await q.route('**/api/v1/cash/transfers/*/receive', (r) => { recebido = true; pend = []; return r.fulfill({ status: 200, json: tf({ situacao: 'recebida' }) }); });
+    await q.route('**/api/v1/cash/sessions/*/transfer', (r) => { enviado = r.request().postDataJSON(); return r.fulfill({ status: 201, json: tf() }); });
+    await abrirAba(q, 'tesouraria'); await q.waitForSelector('#cxTransf [data-cxt="receive"]');
+    await foto('transferencia'); const v3 = await axe(q, '#tab-tesouraria'); check('acessibilidade: caixa com transferência pendente', !v3.length, v3);
+    await q.click('#cxTransf [data-cxt="receive"]'); await q.waitForSelector('dialog[open] #modalOk:visible'); await q.click('#modalOk'); await q.waitForTimeout(900);
+    check('confirmar o recebimento tira a pendência da tela', recebido && !(await q.locator('#cxTransf').textContent()).trim());
+    await q.click('#cxTransferir'); await q.fill('dialog[open] [name="valor"]', '12.50'); await q.fill('dialog[open] [name="observacao"]', 'Troco para o guichê'); await q.click('#modalOk'); await q.waitForTimeout(700);
+    check('envia para o caixa escolhido', enviado?.valor === 12.5 && /bb$/.test(enviado.destino_turno_id), enviado);
+
+    await q.click('.user-linha'); await q.click('#ajudaBtn'); await q.waitForSelector('#spCentral[open]');
+    const cen = await q.locator('#spCentral').textContent();
+    check('central de ajuda reúne ajuda, novidades, relatos, chamado e status', ['Ajuda desta tela', 'Novidades', 'Relatar um problema', 'Meus relatos', 'Abrir chamado interno', 'Status do sistema'].every((t) => cen.includes(t)), cen);
+    await foto('central'); const v4 = await axe(q, '#spCentral'); check('acessibilidade: central de ajuda', !v4.length, v4);
+    await q.click('[data-central="meusrelatos"]'); await q.waitForSelector('#spMeusRelatos[open]'); await q.waitForTimeout(500);
+    check('abre os meus relatos', /ainda não relatou/.test(await q.locator('#spMeusRelatos').textContent()));
+    check('sem erro no console', !erros.length, erros);
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

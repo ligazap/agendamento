@@ -146,6 +146,8 @@ import * as itc from '../services/interconsulta.js';
 import * as ocp from '../services/ocupacao.js';
 import * as agd from '../services/agendaDia.js';
 import * as lga from '../services/legendasAgenda.js';
+import * as agl from '../services/agendaLote.js';
+import * as trf from '../services/transferenciaCaixa.js';
 import * as cxp from '../services/caixaPeriodo.js';
 import * as rgr from '../services/retorno.js';
 import * as hpc from '../services/historicoPaciente.js';
@@ -4151,6 +4153,7 @@ api.post('/interface-reports/:id/resolve', allow('admin'), h(async (req, res) =>
   const id = uuidParam(req); const b = itf4.resolverRelatoSchema.parse(req.body);
   res.json(await tx(req, (db) => itf4.resolverRelato(db, req.ctx, id, b)));
 }));
+api.get('/me/interface-reports', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => itf4.meusRelatos(db, req.ctx))); }));   // ADR-689
 api.get('/me/activity', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => itf4.minhaAtividade(db, req.ctx))); }));
 api.get('/me/sessions', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => itf4.meusAcessos(db, req.ctx))); }));
 api.post('/me/sessions/:id/revoke', allow(...STAFF), h(async (req, res) => {
@@ -4615,6 +4618,20 @@ api.get('/schedule-day', allow(...STAFF), h(async (req, res) => {
 api.get('/schedule-week', allow(...STAFF), h(async (req, res) => {   // ADR-682
   const q = agd.semanaSchema.parse(req.query);
   res.json(await tx(req, (db) => agd.agendaDaSemana(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- ações em lote (ADR-686) e replicar em outros dias (ADR-687)
+api.post('/appointments/bulk', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const b = agl.loteSchema.parse(req.body);
+  res.json(await tx(req, (db) => agl.lote(db, req.ctx, b)));
+}));
+api.post('/appointments/:id/replicate-options', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = agl.opcoesSchema.parse(req.body);
+  res.json(await tx(req, (db) => agl.opcoes(db, req.ctx, id, b)));
+}));
+api.post('/appointments/:id/replicate', allow('recepcao', 'admin'), idempotency(), h(async (req, res) => {
+  const id = uuidParam(req), b = agl.replicarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => agl.replicar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- legendas da agenda (ADR-683)
@@ -9065,6 +9082,21 @@ api.get('/cash', allow(...CAIXA), h(async (req, res) => {
 api.get('/cash/period', allow('faturamento'), h(async (req, res) => {   // ADR-684
   const q = cxp.periodoSchema.parse(req.query);
   res.json(await tx(req, (db) => cxp.periodo(db, req.ctx, q)));
+}));
+// transferência entre caixas (ADR-688)
+api.get('/cash/transfers', allow(...CAIXA), h(async (req, res) => { res.json(await tx(req, (db) => trf.listar(db, req.ctx))); }));
+api.post('/cash/sessions/:id/transfer', allow(...CAIXA), h(async (req, res) => {
+  const id = uuidParam(req), b = trf.enviarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => trf.enviar(db, req.ctx, id, b)));
+}));
+api.post('/cash/transfers/:id/receive', allow(...CAIXA), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => trf.receber(db, req.ctx, id))); }));
+api.post('/cash/transfers/:id/refuse', allow(...CAIXA), h(async (req, res) => {
+  const id = uuidParam(req), b = trf.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => trf.recusar(db, req.ctx, id, b)));
+}));
+api.post('/cash/transfers/:id/cancel', allow(...CAIXA), h(async (req, res) => {
+  const id = uuidParam(req), b = trf.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => trf.cancelar(db, req.ctx, id, b)));
 }));
 api.get('/cash/mine', allow(...CAIXA), h(async (req, res) => { res.json(await tx(req, (db) => tes.meuTurno(db, req.ctx))); }));
 api.get('/cash/receivables', allow(...CAIXA), h(async (req, res) => { res.json(await tx(req, (db) => tes.aReceber(db))); }));
