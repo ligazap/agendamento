@@ -145,6 +145,8 @@ import * as cld from '../services/calendario.js';
 import * as itc from '../services/interconsulta.js';
 import * as ocp from '../services/ocupacao.js';
 import * as agd from '../services/agendaDia.js';
+import * as lga from '../services/legendasAgenda.js';
+import * as cxp from '../services/caixaPeriodo.js';
 import * as rgr from '../services/retorno.js';
 import * as hpc from '../services/historicoPaciente.js';
 import * as nsp from '../services/politicaFaltas.js';
@@ -4610,6 +4612,25 @@ api.get('/schedule-day', allow(...STAFF), h(async (req, res) => {
   const q = agd.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => agd.agendaDoDia(db, req.ctx, q)));
 }));
+api.get('/schedule-week', allow(...STAFF), h(async (req, res) => {   // ADR-682
+  const q = agd.semanaSchema.parse(req.query);
+  res.json(await tx(req, (db) => agd.agendaDaSemana(db, req.ctx, q)));
+}));
+
+// ---------------------------------------------------------------- legendas da agenda (ADR-683)
+api.get('/appointment-labels', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => lga.listar(db))); }));
+api.post('/appointment-labels', allow('admin'), h(async (req, res) => {
+  const b = lga.legendaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => lga.criar(db, req.ctx, b)));
+}));
+api.post('/appointment-labels/:id/deactivate', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => lga.desativar(db, req.ctx, id)));
+}));
+api.put('/appointments/:id/label', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = lga.marcarSchema.parse(req.body);
+  res.json(await tx(req, (db) => lga.marcar(db, req.ctx, id, b)));
+}));
 
 // ---------------------------------------------------------------- regra de retorno (ADR-159)
 api.get('/return-rules', allow(...STAFF), h(async (req, res) => {
@@ -9040,6 +9061,10 @@ api.post('/cash/registers/:id/deactivate', allow('admin'), h(async (req, res) =>
 api.get('/cash', allow(...CAIXA), h(async (req, res) => {
   const q = tes.diaSchema.parse(req.query);
   res.json(await tx(req, (db) => tes.painel(db, req.ctx, q)));
+}));
+api.get('/cash/period', allow('faturamento'), h(async (req, res) => {   // ADR-684
+  const q = cxp.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => cxp.periodo(db, req.ctx, q)));
 }));
 api.get('/cash/mine', allow(...CAIXA), h(async (req, res) => { res.json(await tx(req, (db) => tes.meuTurno(db, req.ctx))); }));
 api.get('/cash/receivables', allow(...CAIXA), h(async (req, res) => { res.json(await tx(req, (db) => tes.aReceber(db))); }));

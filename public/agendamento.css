@@ -339,3 +339,29 @@ tr.aa-st.is-passado > td { background: var(--surface-2); color: var(--muted); }
 tr.aa-st-livre > td { background: var(--card); }
 tr.aa-st-bloqueado > td { background: var(--bloq-bg); }
 .aa-cardl { padding: .55rem .8rem; }
+
+/* ============================================================ filtros da grade, semana e legendas (ADR-682 e 683) */
+.aa-gd-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .4rem; }
+.aa-gd-filtros input[type="search"] { flex: 1 1 160px; max-width: 260px; }
+.aa-gd-filtros select { width: auto; }
+.aa-gd-filtros label { display: inline-flex; flex-direction: row; align-items: center; gap: .35rem; margin: 0; white-space: nowrap; }
+.aa-gd-filtros label input { width: auto; margin: 0; }
+.aa-gd-t tbody tr[hidden] { display: none; }
+.lg-chip { display: inline-block; margin: .12rem .25rem 0 0; padding: 0 .4rem; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 1.6; background: var(--lg-bg, var(--bloq-bg)); color: var(--lg, var(--bloq)); }
+.lg-azul { --lg: var(--info); --lg-bg: var(--info-bg); } .lg-verde { --lg: var(--ok); --lg-bg: var(--ok-bg); } .lg-amarelo { --lg: var(--warn); --lg-bg: var(--warn-bg); }
+.lg-laranja { --lg: var(--glosa); --lg-bg: var(--glosa-bg); } .lg-vermelho { --lg: var(--err); --lg-bg: var(--err-bg); } .lg-roxo { --lg: var(--proc); --lg-bg: var(--proc-bg); }
+.lg-rosa { --lg: var(--encaixe); --lg-bg: var(--encaixe-bg); } .lg-ciano { --lg: var(--retorno); --lg-bg: var(--retorno-bg); } .lg-cinza { --lg: var(--bloq); --lg-bg: var(--bloq-bg); }
+.as-prof { margin-bottom: .9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.as-prof > header { padding: .55rem .8rem; border-bottom: 1px solid var(--line); }
+.as-rola { overflow-x: auto; }
+.as-semana { display: grid; grid-template-columns: repeat(7, minmax(118px, 1fr)); min-width: 826px; }
+.as-dia { padding: .4rem; border-right: 1px solid var(--line); }
+.as-dia:last-child { border-right: 0; }
+.as-dia.is-hoje { background: var(--surface-2); }
+.as-dia h4 { margin: 0 0 .35rem; text-align: center; font-size: 12px; color: var(--ink); }
+.as-dia h4 small { display: block; font-weight: 400; color: var(--muted); }
+.as-h { display: block; width: 100%; box-sizing: border-box; margin: 0 0 .25rem; padding: .25rem .4rem; border: 1px solid var(--line); border-left: 4px solid var(--st, var(--line)); border-radius: var(--radius-s); background: var(--card); color: var(--ink); font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+.as-h small { display: block; color: var(--muted); }
+.as-h:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); }
+.as-bloq { margin: 0; padding: .4rem; border-radius: var(--radius-s); background: var(--bloq-bg); color: var(--bloq); font-size: 12px; text-align: center; }
+.as-sem { text-align: center; }

@@ -146,6 +146,9 @@
         <button data-tab="substituicao">Substituição</button>
         <button data-tab="reservas">Reservas de vaga</button>
         <button data-tab="calendario">Calendário do profissional</button>
+        <button data-tab="agendasemana">Agenda da semana</button>
+        <button data-tab="legendas">Legendas da agenda</button>
+        <button data-tab="caixaperiodo" data-apac-fat>Caixa por período</button>
         <button data-tab="interconsulta">Interconsulta</button>
         <button data-tab="mapaocupacao">Mapa de ocupação</button>
         <button data-tab="regrasretorno">Regras de retorno</button>
@@ -2004,8 +2007,11 @@
           <button id="cmAtualizar">Atualizar fila</button>
         </div>
         <p class="muted small">A área do médico para conduzir a consulta: escolha o paciente na fila (um clique abre a ficha), registre a evolução em SOAP, emita os documentos e conclua o atendimento. O prontuário completo, com todo o histórico, fica no PEP.</p>
+        <div id="cmGeral" class="ld-resumo"></div>
         <h3 class="mn-h">Fila do consultório</h3>
+        <div class="toolbar"><label class="small muted">Sala <select id="cmSala"><option value="">Todas</option></select></label></div>
         <div id="cmFila"></div>
+        <div id="cmFeitos"></div>
         <div id="cmFicha"></div>
       </section>
 
@@ -3678,6 +3684,53 @@
         <p class="muted small">Sobreaviso do dia: pacientes que aceitam vir com pouco aviso. A vaga liberada no próprio dia, perto demais para a antecipação e a oferta em cascata, vai na hora para até 5 deles pelo WhatsApp; quem responder primeiro fica com ela.</p>
         <div id="ysInfo"></div>
         <div id="ysList"></div>
+      </section>
+      <section id="tab-agendasemana" class="tab" hidden>
+        <div class="toolbar">
+          <button id="asAnt" aria-label="Semana anterior">‹</button>
+          <label class="small muted">Semana de <input id="asDia" type="date"></label>
+          <button id="asProx" aria-label="Próxima semana">›</button>
+          <button id="asHoje">Esta semana</button>
+          <label class="small muted">Tipo <select id="asTipo"><option value="consulta">Consulta</option><option value="exame">Exame</option><option value="cirurgia">Cirurgia</option><option value="medicacao">Medicação</option></select></label>
+          <label class="small muted">Especialidade <select id="asEsp"></select></label>
+          <label class="small muted">Profissional <select id="asProf"></select></label>
+          <label class="small"><input type="checkbox" id="asLivres" checked> Livres</label>
+          <label class="small"><input type="checkbox" id="asOcup" checked> Agendados</label>
+        </div>
+        <p class="muted small">Os horários da semana de vários profissionais, lado a lado. Clique num horário livre para abrir a agenda do profissional naquele dia, ou num paciente para ver os detalhes.</p>
+        <p id="asPeriodo" class="small" role="status"></p>
+        <div id="asLista"></div>
+        <div id="asPag" class="toolbar" hidden></div>
+      </section>
+      <section id="tab-legendas" class="tab" hidden>
+        <div class="toolbar">
+          <button id="lgNova" class="primary" data-admin>Nova legenda</button>
+          <button id="legRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Marcas do hospital para o agendamento, como "Reposição" ou "Trazer exames". A recepção põe a legenda pelo menu Ações da agenda. É só visual: não muda a situação nem avisa o paciente. Não use para informação clínica.</p>
+        <div id="lgLista"></div>
+      </section>
+      <section id="tab-caixaperiodo" class="tab" hidden>
+        <div class="toolbar">
+          <label class="small muted">De <input id="cxpDe" type="date"></label>
+          <label class="small muted">até <input id="cxpAte" type="date"></label>
+          <label class="small muted">Caixa <select id="cxpCaixa"></select></label>
+          <label class="small muted">Profissional <select id="cxpProf"></select></label>
+          <label class="small muted">Forma <select id="cxpForma"><option value="">Todas</option><option value="dinheiro">Dinheiro</option><option value="pix">PIX</option><option value="cartao">Cartão</option></select></label>
+          <button id="cxpBuscar" class="primary">Buscar</button>
+        </div>
+        <p class="muted small">Recebimentos, sangrias e suprimentos do caixa entre duas datas, por profissional e por operador. O líquido desconta estornos e devoluções. Os turnos entram pela data de abertura e não seguem os filtros de profissional e forma.</p>
+        <div id="cxpResumo" class="ld-resumo"></div>
+        <h3 class="mn-h">Por profissional</h3>
+        <div id="cxpProfs"></div>
+        <h3 class="mn-h">Por operador</h3>
+        <div id="cxpOpers"></div>
+        <h3 class="mn-h">Turnos</h3>
+        <div id="cxpTurnos"></div>
+        <h3 class="mn-h">Sangrias e suprimentos</h3>
+        <div id="cxpGaveta"></div>
+        <h3 class="mn-h">Recebimentos, estornos e adiantamentos</h3>
+        <div id="cxpMovs"></div>
       </section>
       <section id="tab-agendaprof" class="tab" hidden>
         <div class="toolbar">

@@ -8503,6 +8503,7 @@ async function main() {
     await secaoPortalNaMensagem(q1);
     await secaoPortalNosLembretes(q1);
     await secaoSemLembretes(q1);
+    await secaoAgendaCaixaConceive(q1);
   }
 
 
@@ -22231,4 +22232,100 @@ async function secaoSemLembretes(q1: (sql: string, params?: unknown[]) => Promis
   const cm = await call('recepcao', 'GET', `/api/v1/patients/${nao}/comunicacoes`);
   check('ficha: Comunicações mostra o que saiu e o que foi barrado', cm.status === 200 && cm.body.comunicacoes.some((c: any) => c.tipo === 'bloqueada' && c.evento === 'appointment.reminder')
     && cm.body.comunicacoes.some((c: any) => c.tipo === 'automatica' && c.evento === 'appointment.cancelled'), cm.body?.comunicacoes);
+}
+
+/** Agenda da semana (ADR-682), legendas e filtros (ADR-683), caixa por período (ADR-684) e consultório (ADR-685). */
+async function secaoAgendaCaixaConceive(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzV. Agenda da semana, legendas, caixa por período e consultório (ADR-682 a 685)');
+  const T = '10000000-0000-4000-8000-000000000001', tz = 'America/Sao_Paulo';
+  const isoDia = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
+  const hoje = isoDia(new Date());
+  const mais = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const dow = (d: string) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7;   // 0 = segunda
+  const seg = mais(hoje, 21 - dow(hoje)), ter = mais(seg, 1), qua = mais(seg, 2), dom = mais(seg, 6);
+  const [esp] = await q1(`SELECT id FROM specialties WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const [prof] = await q1(`INSERT INTO professionals (tenant_id, name, specialty_id) VALUES ($1, 'Dra. Semana 682', $2) RETURNING id`, [T, esp.id]);
+  const [room] = await q1(`INSERT INTO rooms (tenant_id, name, kind) SELECT $1, 'Sala Semana 682', kind FROM rooms WHERE tenant_id = $1 LIMIT 1 RETURNING id`, [T]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  for (const wd of [1, 2, 3]) await q1(`INSERT INTO schedule_templates (tenant_id, name, professional_id, room_id, appointment_type, weekday, start_time, end_time, slot_minutes, valid_from)
+    VALUES ($1, 'Semana 682', $2, $3, 'consulta', $4, '08:00', '10:00', 30, $5)`, [T, prof.id, room.id, wd, hoje]);
+  const [pac] = await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, 'Semana Teste Oitenta', '+5511986450001', 'SM682-1', '1970-02-03') RETURNING id`, [T]);
+  let n = 0;
+  const agendar = async (ini: string, sub = 'retorno') => (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by, encaixe_reason)
+     VALUES ($1, $2, 'consulta', $3, 'agendado', $4, $5, $6, $7, $8::timestamptz, $8::timestamptz + interval '30 minutes', 'recepcao', 'e2e', 'Encaixe de teste') RETURNING id`,
+    [T, `SM682-${++n}`, sub, pac.id, proc.id, prof.id, room.id, ini]))[0].id as string;
+  const a1 = await agendar(`${seg}T08:30:00-03:00`), a2 = await agendar(`${ter}T09:00:00-03:00`);
+  await agendar(`${dom}T10:00:00-03:00`, 'encaixe'); const canc = await agendar(`${ter}T08:00:00-03:00`);
+  await call('recepcao', 'PATCH', `/api/v1/appointments/${canc}/cancel`, { motivo: 'Pedido do paciente' }, { 'idempotency-key': 'e2e-semana-682' });
+  await q1(`INSERT INTO schedule_blocks (tenant_id, professional_id, period, reason) VALUES ($1, $2, tstzrange($3::timestamptz, $4::timestamptz), 'Recesso 682')`,
+    [T, prof.id, `${qua}T00:00:00-03:00`, `${qua}T23:59:00-03:00`]);
+
+  // ---- agenda da semana
+  const semana = (qs: Record<string, string>, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'GET', `/api/v1/schedule-week?${new URLSearchParams(qs)}`);
+  const s = await semana({ dia: qua, profissional_id: prof.id }), p = s.body?.prestadores?.[0], d = (i: number) => p?.dias[i].linhas ?? [];
+  check('semana de segunda a domingo, a partir de qualquer dia dela', s.status === 200 && s.body.de === seg && s.body.ate === dom && p?.dias.length === 7, s.body);
+  check('cada dia com os seus horários: livres, agendados, dia bloqueado com o motivo e encaixe fora da grade', d(0).length === 4 && d(1).length === 4
+    && d(0).find((l: any) => l.hora === '08:30')?.agendamento?.id === a1 && d(1).find((l: any) => l.hora === '09:00')?.agendamento?.id === a2 && d(1).find((l: any) => l.hora === '08:00')?.situacao === 'livre'
+    && d(2).length === 4 && d(2).every((l: any) => l.situacao === 'bloqueado' && l.motivo === 'Recesso 682') && !d(3).length && d(6).length === 1 && d(6)[0].encaixe, p);
+  check('a semana mostra só o primeiro nome e a inicial', d(0).find((l: any) => l.agendamento)?.agendamento.paciente === 'Semana O.' && !/Oitenta/.test(JSON.stringify(s.body)), d(0));
+  const dias = await Promise.all([seg, ter, qua].map((x) => call('recepcao', 'GET', `/api/v1/schedule-day?dia=${x}&profissional_id=${prof.id}`)));
+  const soma = (k: string) => dias.reduce((t, r) => t + (r.body?.prestadores?.[0]?.totais[k] ?? 0), 0);
+  check('os totais da semana batem com a agenda do dia', p?.totais.livres === soma('livres') && p.totais.bloqueadas === soma('bloqueadas') && p.totais.ocupadas === soma('ocupadas') + 1, [p?.totais, dias.map((r) => r.body?.prestadores?.[0]?.totais)]);
+  const todos = await semana({ dia: seg });
+  check('sem filtro: vários prestadores, até 10 por página; robô do WhatsApp → 403', todos.status === 200 && todos.body.prestadores.length <= 10 && todos.body.total >= todos.body.prestadores.length && (await semana({ dia: seg }, 'bot')).status === 403, todos.body?.total);
+
+  // ---- legendas
+  const nova = (b: unknown, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/appointment-labels', b);
+  check('só o admin cria; cor fora da paleta → 400', (await nova({ nome: 'Reposição 683', cor: 'azul' }, 'recepcao')).status === 403 && (await nova({ nome: 'Reposição 683', cor: '#ff0000' })).status === 400);
+  const l1 = await nova({ nome: 'Reposição 683', cor: 'azul' }), l2 = await nova({ nome: 'Trazer exames 683', cor: 'laranja' });
+  check('criada; nome repetido (sem olhar maiúscula) → 409', l1.status === 201 && l2.status === 201 && (await nova({ nome: 'REPOSIÇÃO 683', cor: 'verde' })).body?.erro?.codigo === 'LEGENDA_JA_EXISTE', l1.body);
+  const marcar = (id: string, l: string | null, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'PUT', `/api/v1/appointments/${id}/label`, { legenda_id: l });
+  await marcar(a1, l1.body.id); const tr = await marcar(a1, l2.body.id);
+  const noDia = (await call('recepcao', 'GET', `/api/v1/schedule-day?dia=${seg}&profissional_id=${prof.id}`)).body?.prestadores?.[0]?.linhas.find((l: any) => l.agendamento)?.agendamento;
+  const naSemana = (await semana({ dia: seg, profissional_id: prof.id })).body?.prestadores?.[0]?.dias[0].linhas.find((l: any) => l.agendamento)?.agendamento;
+  const marcas = await q1(`SELECT removed_at FROM appointment_label_marks WHERE appointment_id = $1`, [a1]);
+  check('uma legenda por agendamento: a troca guarda o histórico e aparece no dia e na semana', tr.status === 200 && noDia?.legenda?.nome === 'Trazer exames 683' && naSemana?.legenda?.cor === 'laranja'
+    && marcas.length === 2 && marcas.filter((m: any) => !m.removed_at).length === 1, [tr.body, noDia, naSemana, marcas]);
+  await call('admin', 'POST', `/api/v1/appointment-labels/${l2.body.id}/deactivate`);
+  check('desativada: não entra em outro agendamento, mas fica no que já tinha; faturamento → 403', (await marcar(a2, l2.body.id)).status === 404 && (await marcar(a1, l2.body.id)).body?.legenda?.nome === 'Trazer exames 683' && (await marcar(a2, l1.body.id, 'faturamento')).status === 403);
+  check('tirar a legenda', (await marcar(a1, null)).body?.legenda === null && (await q1(`SELECT count(*)::int AS n FROM appointment_label_marks WHERE appointment_id = $1 AND removed_at IS NULL`, [a1]))[0].n === 0);
+  const aud = await q1(`SELECT action FROM audit_logs WHERE entity_id = ANY($1::text[]) AND action IN ('criacao', 'desativacao', 'legenda')`, [[a1, l1.body.id, l2.body.id]]);
+  check('legendas auditadas e isoladas por hospital (RLS)', aud.length === 6 && await linhasOutroTenant(['appointment_labels', 'appointment_label_marks']) === 0, aud);
+
+  // ---- caixa por período
+  const [cx] = await q1(`INSERT INTO cash_registers (tenant_id, name, created_by) VALUES ($1, 'Caixa 684', 'e2e') RETURNING id`, [T]);
+  const D = mais(hoje, -400);   // período só deste teste
+  const [ses] = await q1(`INSERT INTO cash_sessions (tenant_id, code, register_id, status, operator_id, opened_by, opened_at, opening_cash, closed_by, closed_at, counted_cash, counted_pix, counted_card, expected_cash, expected_pix, expected_card, difference_note)
+    VALUES ($1, 'CX-684-1', $2, 'fechado', 'op684', 'Operador 684', $3::timestamptz, 50, 'Operador 684', $3::timestamptz + interval '8 hours', 90, 30, 0, 100, 30, 0, 'Faltou troco') RETURNING id`, [T, cx.id, `${D}T08:00:00-03:00`]);
+  const [fr] = await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, amount_expected, status) VALUES ($1, $2, $3, 100, 'particular_pago') RETURNING id`, [T, a1, pac.id]);
+  const mov = async (k: string, m: string, v: number, em: string, x: { fr?: string; pac?: string; rev?: string } = {}) => (await q1(
+    `INSERT INTO cash_movements (tenant_id, session_id, kind, method, amount, financial_record_id, patient_id, reverses_id, description, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'teste 684','e2e',$9) RETURNING id`,
+    [T, ses.id, k, m, v, x.fr ?? null, x.pac ?? null, x.rev ?? null, em]))[0].id as string;
+  const r1 = await mov('recebimento', 'dinheiro', 100, `${D}T09:00:00-03:00`, { fr: fr.id });
+  await mov('estorno', 'dinheiro', 100, `${D}T09:10:00-03:00`, { fr: fr.id, rev: r1 });
+  await mov('recebimento', 'dinheiro', 70, `${D}T09:20:00-03:00`, { fr: fr.id }); await mov('recebimento', 'pix', 30, `${D}T09:20:00-03:00`, { fr: fr.id });
+  await mov('adiantamento', 'cartao', 40, `${D}T10:00:00-03:00`, { pac: pac.id }); await mov('devolucao', 'pix', 10, `${D}T23:30:00-03:00`, { pac: pac.id });
+  await mov('sangria', 'dinheiro', 20, `${D}T11:00:00-03:00`); await mov('suprimento', 'dinheiro', 5, `${D}T11:10:00-03:00`);
+  await mov('recebimento', 'pix', 999, `${mais(D, 1)}T00:10:00-03:00`, { fr: fr.id });
+  const per = (qs: Record<string, string>, k: Parameters<typeof call>[0] = 'faturamento') => call(k, 'GET', `/api/v1/cash/period?${new URLSearchParams({ de: D, ate: D, ...qs })}`);
+  const c = (await per({})).body;
+  check('período: líquido por forma, com estorno e devolução; o dia segue o fuso do hospital', c?.totais?.dinheiro === 70 && c.totais.pix === 20 && c.totais.cartao === 40 && c.totais.total === 130 && c.totais.sangrias === 20 && c.totais.suprimentos === 5, c?.totais);
+  check('por profissional e por operador somam o total', c?.por_profissional.find((x: any) => x.nome === 'Dra. Semana 682')?.total === 100 && c.por_profissional.find((x: any) => /Adiantamentos/.test(x.nome))?.total === 30
+    && c.por_operador.length === 1 && c.por_operador[0].total === 130, [c?.por_profissional, c?.por_operador]);
+  check('turno fechado com a diferença e a justificativa', c?.turnos.length === 1 && c.turnos[0].diferenca === -10 && c.turnos[0].justificativa === 'Faltou troco', c?.turnos);
+  const fp = (await per({ forma: 'pix', profissional_id: prof.id })).body;
+  check('filtros de forma e profissional', fp?.totais.total === 30 && fp.movimentos.length === 1 && (await per({ caixa_id: cx.id })).body?.movimentos_total === 8, fp?.totais);
+  check('recepção → 403 (fechamento cego); período invertido ou longo → 422', (await per({}, 'recepcao')).status === 403 && (await per({ ate: mais(D, -1) })).body?.erro?.codigo === 'PERIODO_INVALIDO' && (await per({ ate: mais(D, 93) })).body?.erro?.codigo === 'PERIODO_LONGO');
+  check('caixa isolado por hospital (RLS)', await linhasOutroTenant(['cash_sessions', 'cash_movements']) === 0);
+
+  // ---- chegada e consultório: o que as telas usam
+  const jaHoje = new Date(Date.now() + 5 * 60e3), ah = await agendar(jaHoje.toISOString(), 'encaixe');
+  await q1(`INSERT INTO queue_tickets (tenant_id, day, code, seq, appointment_id, patient_id, room_id, priority, arrived_at, checked_in_by) SELECT $1, $2, 'N9684', 9684, $3, $4, $5, 0, now() - interval '12 minutes', 'e2e'`,
+    [T, hoje, ah, pac.id, room.id]);
+  const diaA = isoDia(jaHoje), lh = (await call('recepcao', 'GET', `/api/v1/schedule-day?dia=${diaA}&profissional_id=${prof.id}`)).body?.prestadores?.[0]?.linhas.find((l: any) => l.agendamento?.id === ah);
+  check('agenda do dia: hora da chegada e minutos de espera', lh?.situacao === 'presente' && lh.agendamento.chegada?.espera_min === 12 && /^\d\d:\d\d$/.test(lh.agendamento.chegada.hora), lh);
+  const sn = (await call('recepcao', 'GET', '/api/v1/queue')).body?.senhas.find((x: any) => x.agendamento.id === ah);
+  const chm = await call('recepcao', 'POST', `/api/v1/queue/tickets/${sn?.id}/call`, {}), abr = await call('recepcao', 'POST', `/api/v1/queue/tickets/${sn?.id}/open`, {});
+  check('consultório: chamar e abrir traz o início para o cronômetro', chm.body?.situacao === 'chamado' && abr.body?.situacao === 'em_atendimento' && Math.abs(Date.now() - Date.parse(abr.body.inicio_atendimento_em)) < 60e3, [chm.body, abr.body]);
 }

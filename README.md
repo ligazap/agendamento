@@ -208,6 +208,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Portal do paciente em cada agendamento:** o link aparece no detalhe do agendamento e vai na mensagem do WhatsApp, que ganhou saudação, hora de chegada, documentos e como remarcar. Ver ADR-679.
 - **Portal nos lembretes e prontuário em nova guia:** os lembretes automáticos do WhatsApp levam o link do portal, e o prontuário, o consultório e os documentos do paciente abrem em outra guia do navegador. Ver ADR-680.
 - **"Sem lembretes" respeitado:** quem pediu para não receber lembretes deixa de recebê-los de fato; o lembrete do dia mostra quem não foi avisado e não libera a vaga dele por falta de resposta. Ver ADR-681.
+- **Agenda da semana:** vários profissionais lado a lado, com livres, agendados e dias bloqueados; o horário livre já abre o agendamento. Ver ADR-682.
+- **Filtros e legendas da agenda:** filtro por paciente, situação, turno e legenda, ordem de chegada com tempo de espera e marcas do hospital em cores. Ver ADR-683.
+- **Caixa por período:** recebimentos por forma, profissional e operador, sangrias, suprimentos e turnos entre duas datas. Ver ADR-684.
+- **Consultório com chamada:** o médico chama pela própria tela, vê quem espera, o tempo de atendimento e os finalizados do dia. Ver ADR-685.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

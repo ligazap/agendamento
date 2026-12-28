@@ -338,7 +338,7 @@ body.protegida #app { filter: blur(14px); }
   @page { margin: 12mm; }
   html, html[data-tema="escuro"] { --bg: #fff; --card: #fff; --ink: #000; --muted: #333; --line: #bbb; --th-bg: #eee; --th-ink: #000; color-scheme: light; }
   body { background: #fff !important; }
-  .topbar, #tabs, .toolbar, .tb-barra, .tela-acoes, .actions, #toast, .sem-conexao, .protecao, dialog, .ag-visao, .ag-legenda, button:not(.ag-bloco) { display: none !important; }
+  .topbar, #tabs, .toolbar, .tb-barra, .tela-acoes, .actions, #toast, .sem-conexao, .protecao, dialog, .ag-visao, .ag-legenda, .aa-gd-filtros, button:not(.ag-bloco, .as-h) { display: none !important; }
   #app { display: block !important; } main { padding: 0 !important; zoom: 1; }
   .imp-cab { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8mm; padding: 0 0 3mm; border-bottom: 2px solid #000; }
   .imp-cab b { font-size: 16pt; } .imp-cab span { font-size: 12pt; } .imp-cab small { color: #444; font-size: 8.5pt; }
