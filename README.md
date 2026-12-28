@@ -205,6 +205,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Quimioterapia oral:** tratamento em casa com entrega por ciclo (lote e baixa no estoque), contagem dos comprimidos devolvidos, adesão, ligações de acompanhamento e avaliação médica do sintoma grave antes da próxima entrega. Ver ADR-676.
 - **Registro anestésico e recuperação:** avaliação pré-anestésica (ASA, via aérea, jejum), ficha da anestesia com sinais, drogas, fluidos e eventos, escala de Aldrete e alta da recuperação pelo anestesista. Ver ADR-677.
 - **Interface no padrão Tasy e Amigo:** barra superior com contexto, busca, alertas e sessão, menu lateral que recolhe, filtros fixos na agenda, tabelas com cabeçalho fixo e cores de estado iguais em todas as telas, nos temas claro e escuro. Ver ADR-678.
+- **Portal do paciente em cada agendamento:** o link aparece no detalhe do agendamento e vai na mensagem do WhatsApp, que ganhou saudação, hora de chegada, documentos e como remarcar. Ver ADR-679.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

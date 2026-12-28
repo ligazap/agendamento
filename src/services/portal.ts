@@ -42,10 +42,11 @@ import { doPacienteHoje as senhasDeHoje, chegadaDisponivel, chegadasPossiveis } 
 import { podeResponderPeloPortal, situacoes as questionarios } from './preConsulta.js';
 import { registrar as registrarPreCheckin, JANELA_HORAS as PRECHECK_HORAS } from './preCheckin.js';
 import * as obito from './registroObito.js';
+import { LINK_DIAS, garantirLink, hashDoToken } from './portalLink.js';
 
 // ADR-672: o link não expira para paciente ativo — a validade é renovada a cada acesso e a cada novo agendamento;
 // só vence após 1 ano sem uso. Revogar/bloquear seguem sendo o controle de segurança (LGPD).
-export const LINK_DIAS = 365;
+export { garantirLink, garantirLinkDoAgendamento } from './portalLink.js';
 export const SESSAO_MIN = 30;
 export const TENTATIVAS = 5;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -102,6 +103,15 @@ const linkView = (l: any) => {
 };
 const LINK_SQL = `SELECT l.*, p.name AS paciente, p.medical_record FROM portal_links l JOIN patients p ON p.id = l.patient_id`;
 
+/** O paciente pediu o link pela conversa (ADR-345): recebe o que já usa; só cria outro se não houver um válido. */
+export async function linkDaConversa(db: Db, ctx: Ctx, b: { telefone: string; cpf?: string }, baseUrl: string) {
+  const p = await acharPaciente(db, ctx, { ...b, enviar_link: false });
+  const r = await garantirLink(db, ctx, p.id, baseUrl, { origem: 'conversa', recriar: true });
+  if (r?.bloqueado === 'obito') throw new AppError(422, 'PACIENTE_FALECIDO', 'Há registro de óbito do paciente: o portal não é liberado');
+  if (!r?.link) throw new AppError(422, 'SEM_DATA_NASCIMENTO', 'O portal confere a data de nascimento: complete o cadastro do paciente antes');
+  return { link: r.link };
+}
+
 export async function gerarLink(db: Db, ctx: Ctx, b: z.infer<typeof linkSchema>, baseUrl: string) {
   const p = await acharPaciente(db, ctx, b);
   if (await obito.ativo(db, p.id)) throw new AppError(422, 'PACIENTE_FALECIDO', 'Há registro de óbito do paciente: o portal não é liberado');
@@ -137,37 +147,6 @@ export async function gerarLink(db: Db, ctx: Ctx, b: z.infer<typeof linkSchema>,
   return { ...linkView(v), link, link_enviado: enviado, avisos };
 }
 
-/**
- * ADR-672: garante que o paciente tenha um link do portal no ato do agendamento (junto ao comprovante), sem trocar o link
- * que ele já usa. Se há link ativo, só renova a validade (e não devolve a URL, que não é recuperável). Se não há, cria um
- * novo e devolve a URL para o comprovante. Nunca derruba o agendamento: sem data de nascimento ou com óbito, apenas informa.
- */
-export async function garantirLink(db: Db, ctx: Ctx, patientId: string, baseUrl: string) {
-  const { rows: [p] } = await db.query(`SELECT id, birth_date, medical_record FROM patients WHERE id = $1`, [patientId]);
-  if (!p) return null;
-  if (await obito.ativo(db, p.id)) return { ja_ativo: false, link: null as string | null, bloqueado: 'obito' as const };
-  if (!p.birth_date) return { ja_ativo: false, link: null as string | null, bloqueado: 'sem_nascimento' as const };
-  await db.query(`SELECT pg_advisory_xact_lock(hashtext('portal:' || $1::text))`, [p.id]);
-  const { rows: [atv] } = await db.query(
-    `SELECT id FROM portal_links WHERE patient_id = $1 AND revoked_at IS NULL AND blocked_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [p.id]);
-  if (atv) {
-    await db.query(`UPDATE portal_links SET expires_at = now() + make_interval(days => $2) WHERE id = $1`, [atv.id, LINK_DIAS]);
-    return { ja_ativo: true, link: null as string | null };
-  }
-  const token = randomBytes(24).toString('base64url');
-  const { rows: [l] } = await db.query(
-    `INSERT INTO portal_links (tenant_id, patient_id, token_hash, expires_at, created_by) VALUES ($1,$2,$3, now() + make_interval(days => $4), $5) RETURNING id`,
-    [ctx.tenantId, p.id, sha(token), LINK_DIAS, `${ator(ctx)}: comprovante`]);
-  await audit(db, ctx, { entity: 'portal_link', entityId: l.id, action: 'inclusao', diff: { prontuario: p.medical_record, origem: 'comprovante' } });
-  return { ja_ativo: false, link: `${baseUrl}/portal/l/${token}` as string | null };
-}
-
-/** O mesmo, a partir do agendamento (usado ao emitir o comprovante). */
-export async function garantirLinkDoAgendamento(db: Db, ctx: Ctx, appointmentId: string, baseUrl: string) {
-  const { rows: [a] } = await db.query(`SELECT patient_id FROM appointments WHERE id = $1`, [appointmentId]);
-  return a ? garantirLink(db, ctx, a.patient_id, baseUrl) : null;
-}
-
 export async function listarLinks(db: Db, q: z.infer<typeof listaLinksSchema>) {
   const { rows } = await db.query(`${LINK_SQL} WHERE ($1::text IS NULL OR p.medical_record = $1) ORDER BY l.created_at DESC LIMIT 100`, [q.prontuario ?? null]);
   return { links: rows.map(linkView) };
@@ -190,8 +169,9 @@ const formatoToken = (t: string) => /^[A-Za-z0-9_-]{32}$/.test(t);
 
 /** Sem login: do token do link ao hospital. */
 export async function localizarLink(db: Db, token: string) {
-  if (!formatoToken(token)) return null;
-  const { rows: [r] } = await db.query(`SELECT * FROM portal_link_lookup($1)`, [sha(token)]);
+  const hash = hashDoToken(token);
+  if (!hash) return null;
+  const { rows: [r] } = await db.query(`SELECT * FROM portal_link_lookup($1)`, [hash]);
   return (r ?? null) as { link_id: string; tenant_id: string } | null;
 }
 /** Sem login: do cookie da sessão ao hospital. */

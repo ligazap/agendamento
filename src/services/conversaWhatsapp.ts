@@ -47,11 +47,10 @@ async function doTitular(db: Db, b: Pedido) {
 
 async function pedirPortal(db: Db, ctx: Ctx, b: Pedido, baseUrl: string) {
   try {
-    const r = await portal.gerarLink(db, { ...ctx, isBot: true }, { telefone: b.telefone, cpf: b.cpf, enviar_link: false }, baseUrl);
-    const venc = new Date(r.vence_em).toLocaleDateString('pt-BR', { timeZone: ctx.timezone });
+    const r = await portal.linkDaConversa(db, { ...ctx, isBot: true }, { telefone: b.telefone, cpf: b.cpf }, baseUrl);
     return { resultado: 'enviado', mensagem_whatsapp: [`🔐 Seu portal do paciente — ${ctx.tenantName}`,
       'Pelo link abaixo você vê seus agendamentos e o preparo, confirma ou cancela, acompanha seus laudos e cuida dos seus dados.', '',
-      r.link, '', `O link é pessoal, vale até ${venc} e pede sua data de nascimento. Não repasse.`].join('\n') };
+      r.link, '', 'O link é pessoal, continua válido enquanto você usar e pede sua data de nascimento. Não repasse.'].join('\n') };
   } catch (e) {
     if (!(e instanceof AppError)) throw e;
     if (e.code === 'VARIOS_PACIENTES') return { resultado: 'varios_pacientes',

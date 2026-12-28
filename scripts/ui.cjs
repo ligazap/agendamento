@@ -208,6 +208,7 @@ async function axe(p, seletor) {
     // cada agendamento é achado pelo protocolo (um atendimento "Atendido" libera o horário, que pode ganhar outra linha)
     const linha = (proto) => p.locator('.aa-gd-t tbody tr').filter({ hasText: proto }).first();
     const situacao = async (hora) => (await linha(hora).locator('.aa-pill').first().innerText().catch(() => '')).trim();
+    let detalhe = null;   // o detalhe que abre depois de agendar (ADR-679)
     const agendar = async () => {
       await p.waitForSelector('.aa-grade-dia [data-aa-h]', { timeout: 8000 }).catch(async () => {
         if (process.env.UI_SHOT) await p.screenshot({ path: `${process.env.UI_SHOT}/sem-horario.png`, fullPage: true });
@@ -218,6 +219,9 @@ async function axe(p, seletor) {
       await b.click(); await p.waitForTimeout(800);
       await modalOk();
       for (let i = 0; i < 2 && await p.locator('#modal[open] #modalOk:visible').count(); i++) await modalOk();   // "Marcar mesmo assim?"
+      detalhe = await p.evaluate(() => ({ link: document.querySelector('#saPortalLink')?.value ?? '', msg: document.querySelector('#modalBody pre.wa')?.textContent ?? '',
+        vaza: (document.querySelector('#modalBody pre.wa')?.scrollWidth ?? 0) > (document.querySelector('#modalBody pre.wa')?.clientWidth ?? 0) }));
+      if (process.env.UI_SHOT) await p.screenshot({ path: `${process.env.UI_SHOT}/detalhe-agendamento.png` });
       await fecharDialogos();
       await p.waitForTimeout(1500);
       const nova = p.locator('.aa-gd-t tbody tr').filter({ has: p.locator(`td:first-child b:text-is("${hora}")`) }).filter({ has: p.locator('.aa-pill', { hasText: /^Agendado$/ }) }).last();
@@ -232,6 +236,7 @@ async function axe(p, seletor) {
     };
     await abrirGrade(p);
     const h1 = await agendar();
+    check('o detalhe do agendamento mostra o link do portal, e a mensagem leva o mesmo link', /\/portal\/l\/[\w-]+$/.test(detalhe.link) && detalhe.msg.includes(detalhe.link) && !detalhe.vaza, detalhe);
     check(`agendar (${h1}): a linha vira "Agendado" com o paciente`, (await situacao(h1)) === 'Agendado' && /Maria/.test(await linha(h1).innerText()), await situacao(h1));
     await acao(h1, 'Confirmar');
     check('Confirmar: "Confirmado"', (await situacao(h1)) === 'Confirmado', await situacao(h1));

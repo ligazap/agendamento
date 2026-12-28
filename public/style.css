@@ -44,7 +44,8 @@ td .sub { color: var(--muted); font-size: 12px; }
 .notice { padding: .5rem .7rem; border-radius: var(--radius-s); margin: .4rem 0; font-size: 13px; }
 .notice.warn { background: var(--warn-bg); color: var(--warn); } .notice.err { background: var(--err-bg); color: var(--err); }
 .notice.ok { background: var(--ok-bg); color: var(--ok); } .notice.info { background: var(--info-bg); color: var(--info); }
-pre.wa { white-space: pre-wrap; background: var(--ok-bg); border-radius: var(--radius-s); padding: .6rem; font: 13px/1.4 system-ui; margin: .4rem 0; }
+.sa-portal label { display: block; margin: .4rem 0 .2rem; } .sa-portal-linha { display: flex; gap: .4rem; align-items: center; } .sa-portal-linha input { flex: 1; min-width: 0; font-size: 12.5px; }
+pre.wa { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ok-bg); border-radius: var(--radius-s); padding: .6rem; font: 13px/1.4 system-ui; margin: .4rem 0; }
 dialog { border: 0; border-radius: var(--radius); padding: 1.2rem; width: min(560px, 95vw); box-shadow: 0 10px 40px rgba(0,0,0,.2); }
 dialog menu { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; margin: 1rem 0 0; }
 #toast { position: fixed; bottom: 1rem; right: 1rem; display: grid; gap: .5rem; z-index: 20; }

@@ -38,7 +38,9 @@ import * as limiteFuturo from './limiteFuturo.js';
 import * as carencias from './carencias.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as debito from './bloqueioDebito.js';
-import { DOCS_SQL, linhaMensagem } from './documentosExigidos.js';
+import { DOCS_SQL } from './documentosExigidos.js';
+import { montarMensagem } from './mensagemAgendamento.js';
+import { garantirLink, linkDoPaciente, urlPublica } from './portalLink.js';
 import * as acompanhante from './acompanhante.js';
 import * as preparoConf from './preparoConfirmado.js';
 import * as precaucaoSala from './precaucaoSala.js';
@@ -514,15 +516,16 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
             ...(sessao ? { guia_sessoes: sessao.guia } : {}) } });
   // ex.: frações 2..N da radioterapia: sem uma mensagem de WhatsApp por sessão (e sem remontar o agendamento)
   if (opts.silent) return { id: ap.id as string, protocolo: ap.protocol as string, inicio: new Date(ap.start_at).toISOString(), dto: null };
+  await garantirLink(db, ctx, patient.id);   // ADR-679: o aviso já sai com o portal
   const dto = await getAppointment(db, ctx, ap.id);
+  if (ctx.isBot) dto.mensagem_whatsapp = dto._internal.mensagem;   // o telefone da conversa já foi conferido com o do paciente
   await enqueue(db, ctx.tenantId, opts.rescheduledFrom ? 'appointment.rescheduled' : 'appointment.created',
                 webhookData(dto, { agendamento_anterior_id: opts.rescheduledFrom }));
   if (dto.preparo) await enqueue(db, ctx.tenantId, 'appointment.preparo', webhookData(dto));
   // bloco de teleconsulta da grade (ADR-613): a sala de vídeo e o link do paciente saem junto
   if (p.appointment_type === 'consulta' && await (await import('./agendaGrade.js')).blocoTeleconsulta(db, ctx, slot.professionalId, slot.roomId, slot.start)) {
     const tele = await import('./teleconsulta.js');
-    const base = (process.env.PUBLIC_BASE_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${process.env.PORT ?? 3000}`).replace(/\/$/, '');
-    const t = await tele.criar(db, ctx, { protocolo: ap.protocol, enviar_link: true }, base);
+    const t = await tele.criar(db, ctx, { protocolo: ap.protocol, enviar_link: true }, urlPublica());
     return { id: dto.id, protocolo: dto.protocolo, inicio: dto.inicio, dto: { ...dto, teleconsulta: { id: t.id, link_paciente: t.link_paciente } } };
   }
   return { id: dto.id, protocolo: dto.protocolo, inicio: dto.inicio, dto };
@@ -584,8 +587,11 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
             e.name AS eq_name, ch.code AS chair_code, sp.name AS specialty_name, ${DOCS_SQL} AS documentos,
             (SELECT json_build_object('situacao', CASE WHEN NOT pc.has_issues THEN 'ok' WHEN pc.reviewed_at IS NOT NULL THEN 'revisado' ELSE 'pendente' END,
                                       'em', pc.created_at, 'canal', pc.channel) FROM prechecks pc WHERE pc.appointment_id = a.id) AS pre_checkin,
-            (SELECT s.guide_number FROM session_authorizations s WHERE s.id = a.session_authorization_id) AS guia_sessoes
+            (SELECT s.guide_number FROM session_authorizations s WHERE s.id = a.session_authorization_id) AS guia_sessoes,
+            EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS teleconsulta,
+            ar.minutes_before AS chegada_min, ar.reason AS chegada_motivo
        FROM appointments a
+       LEFT JOIN LATERAL (SELECT minutes_before, reason FROM arrival_rules WHERE procedure_id = a.procedure_id AND active LIMIT 1) ar ON true
        JOIN patients p ON p.id = a.patient_id
        JOIN procedures pr ON pr.id = a.procedure_id
        JOIN rooms r ON r.id = a.room_id
@@ -612,6 +618,11 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
        FROM surgeries s WHERE s.appointment_id = $1`, [id])).rows[0] : null;
   const preparo = await getPreparo(db, a.preparo_id);
   const tz = ctx.timezone;
+  // link do portal (ADR-679): na resposta, só recepção e admin; no WhatsApp, sempre (vai para o telefone do paciente)
+  const portal = await linkDoPaciente(db, a.patient_id), veLink = ['recepcao', 'admin'].includes(ctx.role);
+  const cfg = (ctx.settings ?? {}) as unknown as Record<string, unknown>;
+  const mensagem = (link: string | null) => montarMensagem(a, preparo, fin, { tz, hospital: ctx.tenantName, endereco: cfg.endereco, telefone: cfg.telefone, portal: link });
+  const mensagemPaciente = mensagem(portal.link);
 
   return {
     id: a.id as string,
@@ -655,38 +666,22 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
     pre_checkin: (a.pre_checkin ?? null) as { situacao: string; em: string; canal: string } | null,
     guia_sessoes: (a.guia_sessoes ?? null) as string | null,
     acessibilidade: ctx.isBot ? undefined : await acessibilidade.dePaciente(db, a.patient_id),
-    mensagem_whatsapp: buildMessage(a, preparo, fin, tz),
+    portal: veLink ? portal : undefined,
+    mensagem_whatsapp: veLink || !portal.link ? mensagemPaciente : mensagem(null),
     criado_em: a.created_at,
-    _internal: { patient_id: a.patient_id, phone: a.phone_whatsapp, cpf: a.cpf, procedure_id: a.procedure_id,
+    _internal: { portal, mensagem: mensagemPaciente, patient_id: a.patient_id, phone: a.phone_whatsapp, cpf: a.cpf, procedure_id: a.procedure_id,
                  responsavel: await responsaveis.paraMensagens(db, a.patient_id),
                  specialty_id: a.specialty_id, professional_id: a.professional_id, start_at: a.start_at, version: a.version },
   };
 }
 export type AppointmentDTO = Awaited<ReturnType<typeof getAppointment>>;
 
-function buildMessage(a: any, preparo: any, fin: any, tz: string): string {
-  const lines = [
-    `✅ *${a.proc_name}*`,
-    `📅 ${weekdayLocal(a.start_at, tz)}, ${fmtLocal(a.start_at, tz)}`,
-    `📍 ${a.room_name}${a.room_floor ? ` – ${/\d/.test(a.room_floor) ? a.room_floor + ' andar' : a.room_floor}` : ''}${a.chair_code ? ` – ${a.chair_code}` : ''}`,
-  ];
-  if (a.prof_name) lines.push(`👩‍⚕️ ${a.prof_name}`);
-  lines.push(`🔖 Protocolo: *${a.protocol}*`);
-  const docs = linhaMensagem(a.documentos);
-  if (docs) lines.push(docs);
-  if (fin?.status === 'pendente_autorizacao') lines.push('📝 Aguardando autorização do convênio. Avisaremos quando a guia for liberada.');
-  if (fin?.status === 'particular_pendente') lines.push('💳 Atendimento particular: pagamento na recepção.');
-  if (a.pharma_validation_status === 'pendente') lines.push('💊 Sua prescrição passará pela validação da farmácia antes da sessão.');
-  if (preparo) lines.push('', preparo.texto_whatsapp);
-  return lines.join('\n');
-}
-
 /** Payload enviado à plataforma de WhatsApp (contém o telefone para disparo). */
 export function webhookData(dto: AppointmentDTO, extra: Record<string, unknown> = {}) {
   // as necessidades de acessibilidade (ADR-162) ficam no hospital: não vão no evento para o LigaZap
-  const { _internal, acessibilidade: _a, ...pub } = dto;
+  const { _internal, acessibilidade: _a, portal: _p, ...pub } = dto;
   // o responsável que recebe as mensagens (ADR-166), quando houver
-  return { ...pub, paciente: { ...pub.paciente, telefone: _internal.phone }, ...(_internal.responsavel ? { responsavel: _internal.responsavel } : {}), ...extra };
+  return { ...pub, mensagem_whatsapp: _internal.mensagem, ...(_internal.portal.link ? { portal: { link: _internal.portal.link } } : {}), paciente: { ...pub.paciente, telefone: _internal.phone }, ...(_internal.responsavel ? { responsavel: _internal.responsavel } : {}), ...extra };
 }
 
 export function publicView(dto: AppointmentDTO) {

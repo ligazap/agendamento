@@ -116,7 +116,7 @@ curl -s -X POST "$API/appointments" -H "$BOT" -H 'Content-Type: application/json
     "alertas": []
   },
   "preparo": { "titulo": "Tomografia com contraste iodado", "jejum_horas": 4, "texto_whatsapp": "🩻 *Preparo Tomografia com contraste*..." },
-  "mensagem_whatsapp": "✅ *TC tórax e abdome com contraste*\n📅 quarta-feira, 09/12/2026 12:30\n📍 Sala Tomografia – Térreo\n🔖 Protocolo: *ONC-2026-000013*\n\n🩻 *Preparo Tomografia com contraste*\n• Jejum de *4h*\n..."
+  "mensagem_whatsapp": "🏥 *Hospital Oncológico Esperança*\nOlá, Maria! ✅ Seu agendamento está marcado.\n\n📌 *TC tórax e abdome com contraste*\n📅 Quarta-feira, 09/12/2026, às *12:30*\n⏰ Chegue às 12:15 (15 min antes)\n📍 Sala Tomografia – Térreo\n🔖 Protocolo: *ONC-2026-000013*\n...\n🔐 *Portal do paciente*\n..."
 }
 ```
 > Repetir o mesmo `POST` com a mesma `Idempotency-Key` devolve **o mesmo** agendamento, com o header `Idempotent-Replayed: true`.
@@ -267,13 +267,16 @@ Corpo:
     "paciente": { "nome": "Maria Aparecida da Silva", "telefone": "+5511999990001", "prontuario": "PR-000101" },
     "inicio_local": "09/12/2026 12:30",
     "financeiro": { "status": "isento_coberto" },
-    "mensagem_whatsapp": "✅ *TC tórax e abdome com contraste*\n📅 quarta-feira, 09/12/2026 12:30\n..."
+    "portal": { "link": "https://.../portal/l/..." },
+    "mensagem_whatsapp": "🏥 *Hospital Oncológico Esperança*\nOlá, Maria! ✅ Seu agendamento está marcado.\n..."
   }
 }
 ```
 
 Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `data` traz também
 `"responsavel": { "nome": "...", "parentesco": "mae", "telefone": "+55..." }`: a plataforma pode enviar as mensagens também para esse telefone.
+
+Os eventos com os dados do agendamento trazem `portal.link` quando o paciente tem o portal ativo (ADR-679); a `mensagem_whatsapp` já inclui o link.
 
 | Evento | Quando |
 |---|---|
@@ -287,7 +290,7 @@ Quando o paciente tem um responsável ativo que recebe as mensagens (ADR-166), `
 | `report.ready` | laudo liberado sem achado crítico: `paciente`, `procedimento`, `data_exame_local` e `mensagem_whatsapp` ("Laudo pronto") |
 | `billing.reminder` | lembrete de pagamento particular em aberto (cobrança, manual ou pela régua): `paciente` (nome, telefone, prontuário), `valor_em_aberto`, `atendimentos`, `desde` e `mensagem_whatsapp` ("Pagamento em aberto"), sem procedimento |
 | `appointment.telehealth` | link da teleconsulta para o paciente (criação ou reenvio): payload do agendamento + `teleconsulta` (`link`, `abre_em`) e `mensagem_whatsapp`; o link é pessoal (token de uso do paciente) e um reenvio invalida o anterior. É aviso essencial: sai mesmo com oposição a mensagens |
-| `patient.portal` | link pessoal do portal do paciente (gerado pela recepção ou pelo agente com `POST /api/v1/portal/links` e `telefone` da conversa): `paciente` (nome, telefone, prontuário), `portal` (`link`, `vence_em`) e `mensagem_whatsapp`; o link vale 7 dias, pede a data de nascimento e um novo link revoga o anterior |
+| `patient.portal` | link pessoal do portal do paciente (gerado pela recepção ou pelo agente com `POST /api/v1/portal/links` e `telefone` da conversa): `paciente` (nome, telefone, prontuário), `portal` (`link`, `vence_em`) e `mensagem_whatsapp`; o link vale 1 ano, renovado a cada uso, pede a data de nascimento e um novo link revoga o anterior |
 | `document.signature_requested` | documento para o paciente assinar: `documento` (`codigo`, `titulo`, `link`, `vence_em`), `agendamento` (protocolo ou null), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp`; o link pede a data de nascimento e um novo link invalida o anterior |
 | `quote.sent` | orçamento particular para o paciente: `orcamento` (`codigo`, `total`, `validade`, `link`), `paciente` (nome, telefone, prontuário) e `mensagem_whatsapp`; o link pede a data de nascimento, mostra os itens e aceita ou recusa; um novo link invalida o anterior |
 | `follow_up.due` | retorno programado sem agendamento: `retorno` (`id`, `data_prevista`, `tolerancia_dias`, `etapa`: `aviso` antes da data ou `atraso` depois da tolerância), `paciente` (nome, telefone, prontuário), `profissional` e `mensagem_whatsapp`; uma vez por etapa, das 8h às 20h no fuso do hospital, sem procedimento nem diagnóstico. É aviso de cuidado, como o lembrete de consulta |
