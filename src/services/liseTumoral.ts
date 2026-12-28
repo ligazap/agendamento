@@ -18,6 +18,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -164,7 +165,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT * FROM (SELECT DISTINCT ON (t.patient_id) t.*, p.name AS paciente, p.medical_record FROM tls_assessments t JOIN patients p ON p.id = t.patient_id
-       WHERE t.invalidated_at IS NULL AND t.assessed_on > current_date - 30 ORDER BY t.patient_id, t.assessed_on DESC, t.recorded_at DESC) x
+       WHERE t.invalidated_at IS NULL AND t.assessed_on > ${HOJE_SQL} - 30 ORDER BY t.patient_id, t.assessed_on DESC, t.recorded_at DESC) x
       ORDER BY x.lab_tls DESC, (x.risk <> 'baixo' AND x.decided_at IS NULL) DESC, x.assessed_on DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -178,7 +179,7 @@ export async function painel(db: Db) {
 export async function alertasPrescricao(db: Db, patientId: string, drogas: string[], ciclo: number | null) {
   const { rows: [t] } = await db.query(
     `SELECT code, risk, lab_tls, plan, decided_at FROM tls_assessments
-      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
+      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
   if (!t) return (ciclo ?? 1) <= 1 && drogas.some((d) => HEMATO.test(d)) ? ['Esquema hematológico sem avaliação de risco de lise tumoral nos últimos 30 dias'] : [];
   const alertas: string[] = [];
   if (t.lab_tls) alertas.push(`SLT LABORATORIAL (${t.code}): tratar antes da quimioterapia`);

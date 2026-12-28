@@ -13,6 +13,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -134,7 +135,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 /** Painel: eventos válidos sem resolução e os dos últimos 180 dias, os graves primeiro. */
 export async function painel(db: Db) {
   const { rows } = await db.query(
-    `${SQL} WHERE e.invalidated_at IS NULL AND (e.resolved_at IS NULL OR e.onset_on > current_date - 180)
+    `${SQL} WHERE e.invalidated_at IS NULL AND (e.resolved_at IS NULL OR e.onset_on > ${HOJE_SQL} - 180)
       ORDER BY (e.resolved_at IS NULL) DESC, e.grade DESC, e.onset_on DESC LIMIT 300`);
   const lista = rows.map(view);
   return {

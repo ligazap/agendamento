@@ -18,6 +18,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { maskPhone } from '../lib/format.js';
 import { audit } from './audit.js';
 import { diaIso } from './atestados.js';
+import {  } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const uuid = z.string().uuid();
@@ -208,7 +209,7 @@ export async function naoChegaram(db: Db, ctx: Ctx, q: z.infer<typeof naoChegara
   const { rows } = await db.query(
     `SELECT a.id, a.protocol, a.start_at, a.status::text AS status, p.id AS patient_id, p.name, p.medical_record, p.phone_whatsapp AS tel, pr.name AS servico,
             pf.name AS medico, extract(epoch FROM now() - a.start_at)::int / 60 AS atraso_min,
-            (SELECT max(m.sent_at) FROM patient_messages m WHERE m.patient_id = p.id AND m.kind = 'nao_chegou' AND m.sent_at::date >= $2::date - 1) AS avisado_em,
+            (SELECT max(m.sent_at) FROM patient_messages m WHERE m.patient_id = p.id AND m.kind = 'nao_chegou' AND (m.sent_at AT TIME ZONE $1)::date >= $2::date - 1) AS avisado_em,
             EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id) AS tele
        FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN professionals pf ON pf.id = a.professional_id
       WHERE (a.start_at AT TIME ZONE $1)::date = $2::date AND a.status::text IN ('agendado','confirmado')

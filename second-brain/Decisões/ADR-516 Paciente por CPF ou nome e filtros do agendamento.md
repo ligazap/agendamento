@@ -49,6 +49,10 @@ Pedidos do Rauan, com prints:
   - O texto de ajuda do paciente não aparece mais cortado.
   - A lista de pacientes ficou mais larga.
 
+## Correção (28/12/2026)
+Os diálogos que recebiam o prontuário do seletor o procuravam em `GET /patients?busca=`, que não aceita mais prontuário, e respondiam
+"Paciente não encontrado". Agora usam `GET /patients?prontuario=` (exato). O teste de tela 12 cobre pela prescrição de horário.
+
 ## Consequências
 - O prontuário continua sendo o identificador interno das telas: nenhuma rota mudou. O que muda é como a equipe encontra o
   paciente.

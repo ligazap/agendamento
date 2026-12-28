@@ -33,6 +33,7 @@ import { doProntuario as biomarcadoresDoPaciente } from './biomarcadores.js';
 import { doProntuario as recistDoPaciente } from './recist.js';
 import { doProntuario as marcadoresDoPaciente } from './marcadoresSericos.js';
 import { doProntuario as linfedemaDoPaciente } from './linfedema.js';
+import { HOJE_SQL, hojeEm, idadeHoje } from './dia.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -343,7 +344,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
             (SELECT jsonb_build_object('codigo', code, 'categoria', category, 'indicacao', indication, 'decisao', decision, 'antiviral', antiviral, 'data', collected_on)
                FROM hbv_screenings WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY collected_on DESC, recorded_at DESC LIMIT 1) AS hepatite_b,
             (SELECT jsonb_build_object('codigo', code, 'risco', risk, 'slt_laboratorial', lab_tls, 'plano', plan, 'data', assessed_on)
-               FROM tls_assessments WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS lise_tumoral,
+               FROM tls_assessments WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS lise_tumoral,
             (SELECT jsonb_build_object('codigo', c.code, 'agente', c.agent, 'status', c.status, 'suspeita_osteonecrose', c.onj_suspected,
                     'ultima_dose', (SELECT max(given_on) FROM bone_agent_doses d WHERE d.course_id = c.id AND d.invalidated_at IS NULL), 'intervalo_semanas', c.interval_weeks)
                FROM bone_agent_courses c WHERE c.patient_id = $1 AND c.status <> 'encerrado') AS protecao_ossea,
@@ -353,15 +354,12 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
             (SELECT jsonb_build_object('codigo', code, 'qtc', qtc_ms, 'classificacao', classification, 'liberado', released_at IS NOT NULL, 'data', ecg_on)
                FROM qtc_ecgs WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY ecg_on DESC, recorded_at DESC LIMIT 1) AS qtc,
             (SELECT jsonb_build_object('codigo', code, 'pjp', pjp_agent, 'hsv', hsv_agent, 'aderente', adherent, 'data', assessed_on)
-               FROM infection_prophylaxis_plans WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS profilaxia,
+               FROM infection_prophylaxis_plans WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS profilaxia,
             (SELECT jsonb_agg(jsonb_build_object('codigo', code, 'droga', drug, 'decisao', decision)) FROM desensitization_plans WHERE patient_id = $1 AND status = 'ativo') AS dessensibilizacao`, [patientId]);
   const genetica = alertaGeneticoDe(pq.genetica);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
-  if (p.birth_date) {
-    const nasc = new Date(p.birth_date), h = new Date();
-    idade = h.getFullYear() - nasc.getFullYear() - (h < new Date(h.getFullYear(), nasc.getMonth(), nasc.getDate()) ? 1 : 0);
-  }
+  if (p.birth_date) idade = idadeHoje(p.birth_date, ctx.timezone);
   return {
     paciente: { id: p.id, nome: p.name, prontuario: p.medical_record, nascimento: ymd(p.birth_date), idade, convenio: p.convenio ?? 'Particular/SUS', cns: p.cns },
     alergias: {
@@ -569,18 +567,27 @@ const TIMELINE_SQL = `
              || CASE ct.decision WHEN 'liberar' THEN 'ciclo liberado' WHEN 'reduzir' THEN 'reduzir ' || ct.reduction_pct || '%'
                                  WHEN 'adiar' THEN 'adiar ' || ct.postpone_days || ' dia(s)' ELSE 'suspender o tratamento' END, ct.code, ct.status, ct.justification
       FROM chemo_toxicity_assessments ct WHERE ct.patient_id = $1    UNION ALL
+    SELECT ar.started_at, 'anestesia', 'Anestesia · ASA ' || pa.asa || ' · ' || ar.technique, NULL, CASE WHEN pd.id IS NOT NULL THEN 'alta da recuperação' WHEN ar.ended_at IS NOT NULL THEN 'recuperação' ELSE 'em anestesia' END,
+           CASE WHEN pd.id IS NOT NULL THEN 'Destino: ' || pd.destination END
+      FROM anesthesia_records ar JOIN preanesthetic_assessments pa ON pa.id = ar.assessment_id JOIN surgeries sg ON sg.id = ar.surgery_id JOIN appointments ap ON ap.id = sg.appointment_id
+      LEFT JOIN pacu_discharges pd ON pd.surgery_id = sg.id WHERE ap.patient_id = $1    UNION ALL
+    SELECT od.created_at, 'quimio_oral', 'Quimioterapia oral · ' || ot.drug || ' · ciclo ' || od.cycle || ' · ' || od.quantity || ' comprimidos', ot.code,
+           CASE WHEN od.counted_on IS NULL THEN 'em uso' ELSE 'contado' END, CASE WHEN od.adherence_pct IS NOT NULL THEN 'Adesão de ' || replace(od.adherence_pct::text, '.', ',') || '%' ELSE od.count_reason END
+      FROM oral_chemo_dispensings od JOIN oral_chemo_treatments ot ON ot.id = od.treatment_id WHERE ot.patient_id = $1    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 
-export async function linhaDoTempo(db: Db, _ctx: Ctx, q: z.infer<typeof linhaDoTempoSchema>) {
+export async function linhaDoTempo(db: Db, ctx: Ctx, q: z.infer<typeof linhaDoTempoSchema>) {
   const { patientId } = await paciente(db, q);
   const { rows } = await db.query(TIMELINE_SQL, [patientId, q.tipo || null]);
   const eventos = rows.map((r: any) => ({ em: r.em, tipo: r.tipo, titulo: r.titulo, ref: r.ref, situacao: r.situacao, detalhe: r.detalhe }));
-  // Duas linhas do tempo (ADR-671): "agendados" são os atendimentos marcados ainda por vir (agenda em aberto, data futura);
-  // "anteriores" é todo o resto — o histórico clínico já ocorrido, inclusive atendimentos realizados, faltas e cancelamentos.
-  const agora = Date.now();
-  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && ['agendado', 'confirmado'].includes(e.situacao ?? '') && new Date(e.em).getTime() >= agora;
+  // Duas linhas do tempo (ADR-671/674). "agendados": agenda em aberto de hoje em diante e quem está em atendimento agora.
+  // "anteriores": só o que aconteceu; do agendamento, apenas o realizado (falta, cancelado, reagendado e o que ficou em aberto
+  // sem o paciente vir não entram; continuam no Histórico de agendamentos), e nada que tenha sido cancelado.
+  const hoje = hojeDe(ctx), dia = (e: typeof eventos[number]) => hojeEm(ctx.timezone, new Date(e.em));
+  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && (e.situacao === 'em_atendimento' || (['agendado', 'confirmado'].includes(e.situacao ?? '') && dia(e) >= hoje));
+  const ocorreu = (e: typeof eventos[number]) => (e.tipo === 'agendamento' ? e.situacao === 'realizado' : !/^cancelad/.test(e.situacao ?? ''));
   const agendados = eventos.filter(futuro).sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime());
-  const anteriores = eventos.filter((e) => !futuro(e));   // já vem em ordem decrescente do SQL
+  const anteriores = eventos.filter(ocorreu);   // já vem em ordem decrescente do SQL
   return { eventos, anteriores, agendados };
 }

@@ -8,7 +8,7 @@
 import { falaDaSenha } from '../services/recepcaoFila.js';
 import express from 'express';
 import QRCode from 'qrcode';
-import { pool, withTenantTx } from '../db.js';
+import { conectar, withTenantTx } from '../db.js';
 import * as ch from '../services/chamada.js';
 import { esc } from './assinar.js';
 
@@ -42,7 +42,7 @@ ${refresh ? `<meta http-equiv="refresh" content="${ATUALIZA_S}">` : ''}<meta nam
 
 painelRouter.get('/:token', async (req, res, next) => {
   try {
-    const c = await pool.connect();
+    const c = await conectar();
     let p: Awaited<ReturnType<typeof ch.localizarPainel>>;
     try { p = await ch.localizarPainel(c, req.params.token); } finally { c.release(); }
     if (!p) return html(res, 404, 'Painel não encontrado', '<p class="vazio">Painel não encontrado ou desativado. Peça um novo link ao administrador.</p>', false);
@@ -93,7 +93,7 @@ senhaRouter.get('/:codigo', async (req, res, next) => {
 <meta name="robots" content="noindex"><title>Sua senha</title><style>${ESTILO_SENHA}</style></head><body><main>${corpo}</main></body></html>`);
     const cod = req.params.codigo;
     if (!/^[A-Za-z0-9]{16}$/.test(cod)) return pag(404, '<p class="cx">Senha não encontrada.</p>', false);
-    const c = await pool.connect();
+    const c = await conectar();
     let r: { ticket_id: string; tenant_id: string } | undefined;
     try { ({ rows: [r] } = await c.query(`SELECT * FROM queue_ticket_lookup($1)`, [cod])); } finally { c.release(); }
     if (!r) return pag(404, '<p class="cx">Senha não encontrada ou de outro dia. Peça ajuda na recepção.</p>', false);

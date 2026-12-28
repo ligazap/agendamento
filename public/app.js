@@ -358,6 +358,8 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
+  docFaixa(tab);
+  ({ segprescricao: loadSegPresc, quimiooral: loadQuimioOral, anestesia: loadAnestesia })[tab]?.();
   ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, adiantamento: adcCarregar, orcavulso: oaCarregar, repasseeixos: reCarregar, hubdash: paCarregar, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, sumarios: loadDischargeSummaries, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, atualcadastro: loadUpdateRequests, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, lembreteescalonado: loadStaggered, pesquisawhatsapp: loadSurveyWa, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, puncaovenosa: loadPeripheralIv, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, consultorio: loadConsultorio, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, laudoportal: loadReportPortal, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, infusao: loadInfusion, examesdia: loadExamWorklist, validacaofarmacia: loadPharmaQueue, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 
@@ -9496,6 +9498,54 @@ $('#hnApurar').onclick = run(async () => {
 
 // ------------------------------------------------------------------ atestado e declaração de comparecimento (ADR-096)
 const MD_TIPO = { atestado: 'Atestado', comparecimento: 'Declaração' };
+// Documentos abertos pelo prontuário ou pelo consultório (ADR-674): o paciente vai junto. A tela mostra de quem é, lista só os
+// documentos dele e a emissão já sai com o atendimento dele escolhido. Abrir a tela pelo menu começa sem paciente.
+const DOC_TELAS = { atestados: '#md', receitas: '#rx', pedidosexame: '#px', encaminhamentos: '#ec', relmedicos: '#rm', sumarios: '#sum' };
+let docCtx = null, docIndo = false;
+async function docAbrir(tab, pac, origem, protocolo) {
+  const tl = await api('GET', `/records/timeline?prontuario=${encodeURIComponent(pac.prontuario)}&tipo=agendamento`);
+  const ats = tl.eventos.filter((e) => ['em_atendimento', 'realizado'].includes(e.situacao));
+  const da = ats.find((e) => e.ref === protocolo) ?? ats.find((e) => e.situacao === 'em_atendimento') ?? ats[0];
+  docCtx = { prontuario: pac.prontuario, nome: pac.nome, origem, protocolo: da?.ref ?? '',
+    atendimentos: ats.slice(0, 30).map((e) => [e.ref, `${dataHora(e.em)} · ${e.titulo ?? ''} · ${e.ref}${e.situacao === 'em_atendimento' ? ' (em atendimento)' : ''}`]) };
+  docIr(tab);
+}
+function docIr(tab) {
+  const pre = DOC_TELAS[tab];
+  $(`${pre}Busca`).value = docCtx.prontuario;
+  for (const x of ['Situacao', 'Tipo', 'Destino', 'Prioridade', 'Finalidade']) { const el = $(`${pre}${x}`); if (el) el.value = ''; }   // todos os documentos dele
+  docIndo = true;
+  try { irPara({ tab }); } finally { docIndo = false; }
+}
+/** Chamado ao abrir qualquer tela: mostra (ou tira) a faixa do paciente. */
+function docFaixa(tab) {
+  if (!DOC_TELAS[tab]) return;
+  if (!docIndo) docLimpar();
+  const sec = $(`#tab-${tab}`);
+  sec.querySelector('.doc-pac')?.remove();
+  if (!docCtx) return;
+  const d = document.createElement('div');
+  d.className = 'notice doc-pac';
+  d.innerHTML = `<div>Paciente: <b>${esc(docCtx.nome)}</b> <span class="sub">${esc(docCtx.prontuario)}</span>${docCtx.atendimentos.length ? '' : '<div class="small">Sem atendimento em andamento ou realizado: o documento só sai a partir de um atendimento.</div>'}</div>
+    <div class="actions"><button type="button" class="sm primary" data-doc-voltar>${docCtx.origem === 'consultorio' ? 'Voltar ao consultório' : 'Voltar ao prontuário'}</button>
+    ${PP_DOCS.filter(([t]) => t !== tab).map(([t, n]) => `<button type="button" class="sm" data-doc-ir="${t}">${n}</button>`).join('')}
+    <button type="button" class="sm" data-doc-todos>Ver todos os pacientes</button></div>`;
+  sec.querySelector('.toolbar').before(d);
+  d.querySelector('[data-doc-voltar]').onclick = () => irPara({ tab: docCtx.origem });
+  d.querySelectorAll('[data-doc-ir]').forEach((b) => b.onclick = () => docIr(b.dataset.docIr));
+  d.querySelector('[data-doc-todos]').onclick = () => { docLimpar(); d.remove(); carregarAba(tab); };
+}
+function docLimpar() {
+  if (!docCtx) return;
+  for (const pre of Object.values(DOC_TELAS)) { const el = $(`${pre}Busca`); if (el.value === docCtx.prontuario) el.value = ''; }
+  docCtx = null;
+}
+/** Campo do atendimento: a lista do paciente aberto ou, sem ele, o protocolo digitado. */
+const docProto = (valor = '') => (docCtx?.atendimentos.length ? { name: 'protocolo', label: 'Atendimento', required: true, options: docCtx.atendimentos, value: docCtx.protocolo }
+  : { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: docCtx ? '' : valor });
+const docTitulo = (t) => (docCtx ? `${t} · ${docCtx.prontuario}` : t);   // o rascunho guardado também fica separado por paciente
+const docPara = () => (docCtx ? `<p>Paciente: <b>${esc(docCtx.nome)}</b></p>` : '');
+
 const mdPodeEmitir = () => ['recepcao', 'admin'].includes(state.me?.papel);
 const loadMedDocs = run(async () => {
   const b = $('#mdBusca').value.trim(), t = $('#mdTipo').value;
@@ -9528,14 +9578,14 @@ async function mdImprimir(id) {
 }
 async function mdEmitido(d) {
   toast(`${MD_TIPO[d.tipo]} ${d.codigo} emitido`);
-  $('#mdBusca').value = d.protocolo; await loadMedDocs(); await mdImprimir(d.id);
+  $('#mdBusca').value = docCtx?.prontuario ?? d.protocolo; await loadMedDocs(); await mdImprimir(d.id);
 }
 $('#mdRefresh').onclick = () => loadMedDocs();
 $('#mdTipo').onchange = () => loadMedDocs();
 $('#mdBusca').onkeydown = (e) => { if (e.key === 'Enter') loadMedDocs(); };
 $('#mdAtestado').onclick = run(async () => {
-  const f = await ask('Emitir atestado', '<p class="small">Do atendimento em andamento ou realizado, com o médico do atendimento (o CRM precisa estar no cadastro). Até 7 dias depois do atendimento; o afastamento começa no dia do atendimento ou no seguinte. O CID só vai com a autorização expressa do paciente.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: $('#mdBusca').value.trim() },
+  const f = await ask(docTitulo('Emitir atestado'), docPara() + '<p class="small">Do atendimento em andamento ou realizado, com o médico do atendimento (o CRM precisa estar no cadastro). Até 7 dias depois do atendimento; o afastamento começa no dia do atendimento ou no seguinte. O CID só vai com a autorização expressa do paciente.</p>', [
+    docProto($('#mdBusca').value.trim()),
     { name: 'dias', label: 'Dias de afastamento', type: 'number', step: '1', value: 1, required: true },
     { name: 'inicio', label: 'A partir de (vazio = dia do atendimento)', type: 'date' },
     { name: 'cid', label: 'CID-10 (opcional)', placeholder: 'ex.: C50.9' },
@@ -9547,8 +9597,8 @@ $('#mdAtestado').onclick = run(async () => {
   await mdEmitido(d);
 });
 $('#mdDecl').onclick = run(async () => {
-  const f = await ask('Declaração de comparecimento', '<p class="small">Sem horários, usa a chegada e o término marcados no atendimento (ou o horário agendado). Não cita o procedimento. Para o acompanhante, informe o nome: sai uma declaração para ele.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: $('#mdBusca').value.trim() },
+  const f = await ask(docTitulo('Declaração de comparecimento'), docPara() + '<p class="small">Sem horários, usa a chegada e o término marcados no atendimento (ou o horário agendado). Não cita o procedimento. Para o acompanhante, informe o nome: sai uma declaração para ele.</p>', [
+    docProto($('#mdBusca').value.trim()),
     { name: 'entrada', label: 'Entrada (opcional)', type: 'time' }, { name: 'saida', label: 'Saída (opcional)', type: 'time' },
     { name: 'acompanhante', label: 'Nome do acompanhante (opcional)' }]);
   if (!f) return;
@@ -9605,18 +9655,19 @@ $('#rxRefresh').onclick = () => loadRx();
 $('#rxTipo').onchange = () => loadRx();
 $('#rxBusca').onkeydown = (e) => { if (e.key === 'Enter') loadRx(); };
 $('#rxNova').onclick = run(async () => {
-  const f = await ask('Nova receita', `<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Um item por linha:
+  const f = await ask(docTitulo('Nova receita'), `${docPara()}<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Um item por linha:
     <code>medicamento e concentração; quantidade; posologia; via; dias</code> (via e dias opcionais; dias obrigatório no controle especial, até 60, e no antimicrobiano).<br>
     Controle especial: só listas C1/C5. Morfina, metilfenidato, benzodiazepínicos e outros das listas A e B saem no talão da Vigilância Sanitária.</p>`, [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: $('#rxBusca').value.trim() },
+    docProto($('#rxBusca').value.trim()),
     { name: 'tipo', label: 'Tipo', options: [['simples', 'Simples (1 via)'], ['controle_especial', 'Controle especial, listas C1/C5 (2 vias, 30 dias)'], ['antimicrobiano', 'Antimicrobiano (2 vias, 10 dias)']] },
     { name: 'itens', label: 'Itens', type: 'textarea', rows: 5, required: true },
     { name: 'endereco_paciente', label: 'Endereço completo do paciente (controle especial)' },
     { name: 'listas', label: 'Controle especial: as substâncias são das listas C1/C5?', options: [['nao', 'Não se aplica'], ['sim', 'Sim, confirmo: listas C (não A nem B)']] }]);
   if (!f) return;
-  const r = await api('POST', '/prescriptions', { tipo: f.tipo, protocolo: f.protocolo, itens: rxItens(f.itens),
+  const r = await comAlertas('/prescriptions', { tipo: f.tipo, protocolo: f.protocolo, itens: rxItens(f.itens),
     endereco_paciente: f.endereco_paciente || undefined, confirma_listas_c: f.tipo === 'controle_especial' ? f.listas === 'sim' : undefined });
-  toast(`Receita ${r.codigo} emitida`); $('#rxBusca').value = r.codigo; await loadRx(); await rxImprimir(r.id);
+  if (!r) return toast('Receita não emitida', true);
+  toast(`Receita ${r.codigo} emitida${avisosPresc(r)}`); $('#rxBusca').value = docCtx?.prontuario ?? r.codigo; await loadRx(); await rxImprimir(r.id);
 });
 $('#rxEmitente').onclick = run(async () => {
   const e = rxEmitente ?? {};
@@ -9677,8 +9728,8 @@ async function ecImprimir(id) {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 $('#ecNovo').onclick = run(async () => {
-  const f = await ask('Novo encaminhamento', '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Interno: escolha a especialidade do hospital. Externo: escreva a especialidade e, se souber, o serviço.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo encaminhamento'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Interno: escolha a especialidade do hospital. Externo: escreva a especialidade e, se souber, o serviço.</p>', [
+    docProto(),
     { name: 'destino', label: 'Destino', options: [['interno', 'Interno (especialidade do hospital)'], ['externo', 'Externo (outro serviço)']] },
     { name: 'especialidade_id', label: 'Especialidade do hospital (interno)', options: [['', '—'], ...state.catalog.especialidades.map((e) => [e.id, e.nome])] },
     { name: 'especialidade', label: 'Especialidade (externo)' },
@@ -9732,8 +9783,8 @@ async function pxImprimir(id) {
 }
 $('#pxNovo').onclick = run(async () => {
   const exames = state.catalog.procedimentos.filter((p) => p.tipo === 'exame');
-  const f = await ask('Novo pedido de exames', '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Marque os exames do hospital e escreva os de fora, um por linha.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo pedido de exames'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Marque os exames do hospital e escreva os de fora, um por linha.</p>', [
+    docProto(),
     { name: 'internos', label: 'Exames do hospital', type: 'checks', options: exames.map((p) => [p.id, p.nome]) },
     { name: 'externos', label: 'Exames de fora (um por linha)', type: 'textarea', rows: 3 },
     { name: 'indicacao_clinica', label: 'Indicação clínica', type: 'textarea', rows: 3, required: true },
@@ -9780,8 +9831,8 @@ async function rmImprimir(id) {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 $('#rmNovo').onclick = run(async () => {
-  const f = await ask('Novo relatório médico', '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo relatório médico'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
+    docProto(),
     { name: 'finalidade', label: 'Finalidade', options: Object.entries(RM_FIN) },
     { name: 'destinatario', label: 'Destinatário (obrigatório em "Outra")' },
     { name: 'quadro_clinico', label: 'Quadro clínico', type: 'textarea', rows: 4, required: true },
@@ -9829,8 +9880,8 @@ async function sumImprimir(id) {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 $('#sumNovo').onclick = run(async () => {
-  const f = await ask('Novo sumário de alta', '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo sumário de alta'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
+    docProto(),
     { name: 'internado_de', label: 'Internado desde (opcional, AAAA-MM-DD)' },
     { name: 'motivo', label: 'Motivo da internação/atendimento', type: 'textarea', rows: 2, required: true },
     { name: 'diagnosticos', label: 'Diagnósticos', type: 'textarea', rows: 2, required: true },
@@ -15785,7 +15836,7 @@ $('#xpRefresh').onclick = () => loadWeightLimits();
 $('#xpPeso').onclick = run(async () => {
   const f = await ask('Peso do paciente', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'peso', label: 'Peso (kg)', type: 'number', required: true }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', `/patients/${p.id}/weight`, { peso_kg: Number(f.peso) }); toast(`Peso registrado: ${esc(p.nome)}`);
 });
@@ -15892,7 +15943,7 @@ $('#zrNova').onclick = run(async () => {
 $('#zrPaciente').onclick = run(async () => {
   const f = await ask('Histórico de radiação', '', [{ name: 'pront', label: 'Prontuário', required: true }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   const h = await api('GET', `/patients/${p.id}/radiation-exposure`);
   $('#zrHist').innerHTML = `<h3>${esc(p.nome)} · ${h.exames_na_janela_ate_hoje} exame(s) em ${h.janela_dias} dias até hoje${h.limite ? ` (limite ${h.limite})` : ''}, ${h.futuros} marcado(s)</h3>`
@@ -16285,7 +16336,7 @@ $('#zvProcs').onclick = () => loadIvProcs();
 $('#zvMarcar').onclick = run(async () => {
   const f = await ask('Acesso venoso difícil', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'motivo', label: 'Motivo (ex.: veias finas após quimioterapia)', required: true }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', '/difficult-iv-access', { paciente_id: p.id, motivo: f.motivo }); toast('Paciente marcado'); loadIvAccess();
 });
@@ -16582,7 +16633,7 @@ $('#voMarcar').onclick = run(async () => {
   const f = await ask('Paciente em oxigênio', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'fluxo', label: 'Fluxo (L/min)', type: 'number', value: '2', required: true },
     { name: 'disp', label: 'Dispositivo', options: VO_DISP }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', '/oxygen-patients', { paciente_id: p.id, fluxo_lpm: Number(f.fluxo), dispositivo: f.disp }); toast('Paciente marcado'); loadOxygen();
 });
@@ -16777,7 +16828,7 @@ $('#zpNova').onclick = run(async () => {
 $('#zpMarcar').onclick = run(async () => {
   const f = await ask('Paciente com prótese mamária', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'lado', label: 'Prótese', options: ZP_LADO }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrada');
   await api('POST', '/breast-implant-patients', { paciente_id: p.id, lado: f.lado }); toast('Paciente marcada'); loadBreastImplants();
 });
@@ -16809,7 +16860,7 @@ $('#wgData').onchange = () => loadGlucoseDevices();
 $('#wgMarcar').onclick = run(async () => {
   const f = await ask('Sensor de glicose ou bomba de insulina', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'disp', label: 'Dispositivo', options: WG_DISP }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', '/glucose-device-patients', { paciente_id: p.id, dispositivo: f.disp }); toast('Paciente marcado'); loadGlucoseDevices();
 });
@@ -16940,7 +16991,7 @@ $('#ymMarcar').onclick = run(async () => {
   const f = await ask('Dispositivo cardíaco RM-condicional', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'disp', label: 'Dispositivo', options: YM_DISP },
     { name: 'modelo', label: 'Modelo', required: true }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', '/cardiac-device-patients', { paciente_id: p.id, dispositivo: f.disp, modelo: f.modelo }); toast('Paciente marcado'); loadCardiacDevices();
 });
@@ -17004,7 +17055,7 @@ $('#xoNovo').onclick = run(async () => {
     { name: 'mci', label: 'Atividade (mCi)', type: 'number', required: true }, { name: 'dias', label: 'Dias de isolamento (1 a 30)', type: 'number', value: '7', required: true },
     { name: 'obs', label: 'Observação (opcional)' }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   const r = await api('POST', '/radioiodine-doses', { paciente_id: p.id, data: f.data, atividade_mci: Number(f.mci), dias_isolamento: Number(f.dias), ...(f.obs ? { observacao: f.obs } : {}) });
   toast(r.agendamentos_para_remarcar.length ? `Dose registrada: ${r.agendamentos_para_remarcar.length} agendamento(s) para remarcar` : 'Dose registrada'); loadRadioiodine();
@@ -17036,7 +17087,7 @@ $('#xmRefresh').onclick = () => loadMenstrual();
 $('#xmDum').onclick = run(async () => {
   const f = await ask('Data da última menstruação', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'data', label: 'DUM', type: 'date', value: today(), required: true }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', '/menstrual-dates', { paciente_id: p.id, data: f.data }); toast('DUM registrada'); loadMenstrual();
 });
@@ -17075,7 +17126,7 @@ $('#xtNovo').onclick = run(async () => {
   const f = await ask('Tatuagem ou maquiagem definitiva', '', [{ name: 'pront', label: 'Prontuário', required: true }, { name: 'tipo', label: 'Tipo', options: XT_TIPO },
     { name: 'regiao', label: 'Região do corpo', required: true }, { name: 'data', label: 'Data em que foi feita', type: 'date', value: today(), required: true }]);
   if (!f) return;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) return toast('Paciente não encontrado');
   await api('POST', '/tattoo-patients', { paciente_id: p.id, tipo: f.tipo, regiao: f.regiao, data: f.data }); toast('Tatuagem registrada'); loadTattoos();
 });
@@ -17421,7 +17472,7 @@ document.querySelector('#tab-exameanterior').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-ye-reg],[data-ye-rec],[data-ye-disp]'); if (!bt) return;
   if (bt.dataset.yeReg) {
     const f = await ask('Exame anterior', '', [{ name: 'desc', label: 'Exame (tipo, data e serviço)', required: true },
-      { name: 'prazo', label: 'Prazo para trazer', type: 'date', value: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), required: true }]);
+      { name: 'prazo', label: 'Prazo para trazer', type: 'date', value: new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: state.tz }), required: true }]);
     if (!f) return;
     await api('POST', `/appointments/${bt.dataset.yeReg}/prior-exam`, { descricao: f.desc, prazo: f.prazo });
   } else if (bt.dataset.yeRec) {
@@ -18504,7 +18555,7 @@ document.querySelector('#tab-aquecedor').onclick = run(async (ev) => {
 const wwPaciente = async () => {
   const f = await ask('Paciente', '', [{ name: 'pront', label: 'Prontuário', required: true }]);
   if (!f) return null;
-  const p = (await api('GET', `/patients?busca=${encodeURIComponent(f.pront)}`)).pacientes?.find((x) => x.prontuario === f.pront.trim());
+  const p = (await api('GET', `/patients?prontuario=${encodeURIComponent(f.pront.trim())}`)).pacientes?.[0];
   if (!p) { toast('Paciente não encontrado'); return null; }
   return { id: p.id, name: p.nome ?? p.name ?? f.pront };
 };
@@ -18955,6 +19006,95 @@ document.querySelector('#tab-cirurgiasegura').onclick = run(async (ev) => {
   await api('POST', `/surgeries/${bt.dataset.uqId}/safe-surgery`, { fase: bt.dataset.uqFase, itens: f.itens, ...(f.obs ? { observacao: f.obs } : {}) }); toast('Fase registrada'); loadSafeSurgery();
 });
 
+// ------------------------------------------------------------------ anestesia e recuperação (ADR-677)
+let anmDados = null;
+const ANM_ETAPA = { sem_avaliacao: ['pendente', 'sem avaliação'], avaliado: ['confirmado', 'avaliado'], inapto: ['cancelado', 'inapto'], anestesia: ['em_atendimento', 'em anestesia'], recuperacao: ['pendente', 'recuperação'], liberado: ['realizado', 'alta da recuperação'] };
+const anmProf = () => (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'anestesista').map((p) => [p.id, p.nome]);
+const loadAnestesia = run(async () => {
+  const r = anmDados = await api('GET', `/anesthesia?data=${$('#anmData').value || today()}`), s = r.resumo, pode = ['recepcao', 'admin'].includes(state.me?.papel);
+  $('#anmResumo').innerHTML = `<div><b>${s.cirurgias}</b><span>cirurgias</span></div><div class="${s.sem_avaliacao ? 'err' : ''}"><b>${s.sem_avaliacao}</b><span>sem avaliação</span></div><div><b>${s.em_anestesia}</b><span>em anestesia</span></div><div><b>${s.na_recuperacao}</b><span>na recuperação</span></div><div><b>${s.liberados}</b><span>com alta</span></div>`;
+  const bot = (c) => {
+    const b = (a, t) => `<button class="sm" data-anm="${a}" data-anm-id="${c.id}">${t}</button>`, l = [];
+    if (pode && !c.ficha) l.push(b('avaliar', c.avaliacao ? 'Refazer avaliação' : 'Avaliar'));
+    if (pode && c.etapa === 'avaliado' && c.status_mapa === 'em_sala') l.push(b('iniciar', 'Iniciar anestesia'));
+    if (pode && c.etapa === 'anestesia') l.push(b('sinais', 'Sinais'), b('droga', 'Droga'), b('fluido', 'Fluido'), b('evento', 'Evento'), b('encerrar', 'Encerrar'));
+    if (pode && c.status_mapa === 'rpa' && !c.alta) l.push(b('aldrete', 'Aldrete'));
+    if (pode && c.etapa === 'recuperacao') l.push(b('alta', 'Alta'));
+    if (c.avaliacao || c.ficha) l.push(b('ver', 'Ver ficha'));
+    return `<div class="actions">${l.join('')}</div>`;
+  };
+  $('#anmList').innerHTML = r.itens.length ? table([['Hora', (c) => `${esc(hhmm(c.inicio))}<div class="sub">${esc(c.sala)}</div>`],
+    ['Paciente', (c) => `${esc(c.paciente.nome)}<div class="sub">${esc(c.paciente.prontuario ?? '')} · ${esc(c.procedimento)}</div>`],
+    ['Avaliação', (c) => c.avaliacao ? `ASA ${c.avaliacao.asa}${c.avaliacao.emergencia ? 'E' : ''} · ${esc(r.tecnicas[c.avaliacao.tecnica])}${c.avaliacao.via_aerea_dificil ? ` ${bdg('cancelado', 'via aérea difícil')}` : ''}${c.avaliacao.conclusao_nota ? `<div class="sub">${esc(c.avaliacao.conclusao_nota)}</div>` : ''}` : '—'],
+    ['Situação', (c) => `${bdg(...ANM_ETAPA[c.etapa])}${c.ultimo_aldrete ? `<div class="sub">Aldrete ${c.ultimo_aldrete.total} às ${esc(hhmm(c.ultimo_aldrete.em))}</div>` : ''}${c.minutos_rpa != null ? `<div class="sub">${c.minutos_rpa} min na recuperação</div>` : ''}${c.alta ? `<div class="sub">${esc(r.destinos[c.alta.destino])}</div>` : ''}`],
+    ['', bot]], r.itens) : '<p class="muted">Nenhuma cirurgia no mapa deste dia.</p>';
+});
+$('#anmRefresh').onclick = () => loadAnestesia();
+$('#anmData').onchange = () => loadAnestesia();
+function anmVer(c) {
+  const r = anmDados, v = c.avaliacao, f = c.ficha, li = (t, x) => (x ? `<div class="small"><b>${t}:</b> ${esc(x)}</div>` : '');
+  const desc = (l) => l.tipo === 'sinais' ? `PA ${l.pas}/${l.pad} · FC ${l.fc} · SpO₂ ${l.spo2}%${l.etco2 != null ? ` · EtCO₂ ${l.etco2}` : ''}${l.temperatura != null ? ` · ${String(l.temperatura).replace('.', ',')} °C` : ''}`
+    : l.tipo === 'droga' ? `${esc(l.nome)} ${esc(l.dose)} ${esc(l.via)}` : l.tipo === 'fluido' ? `${l.sentido === 'entrada' ? '+' : '−'}${l.volume_ml} mL ${esc(l.nome)}` : esc(l.descricao);
+  return ask(`Anestesia · ${c.paciente.nome}`, `${c.alergias.length ? `<p class="err small">Alergias: ${c.alergias.map((a) => `${esc(a.substancia)} (${esc(a.gravidade)})`).join(', ')}</p>` : ''}
+    ${v ? `<h3>Avaliação</h3>${li('ASA', `${v.asa}${v.emergencia ? 'E' : ''}`)}${li('Peso e altura', `${v.peso} kg, ${v.altura} cm (IMC ${String(v.imc).replace('.', ',')})`)}${li('Mallampati', v.mallampati)}${li('Via aérea', v.via_aerea_nota)}${li('Histórico', v.historico)}${li('Medicamentos', v.medicamentos)}${li('Exames', v.exames)}${li('Conclusão', { apto: 'Apto', apto_ressalvas: 'Apto com ressalvas', inapto: 'Inapto' }[v.conclusao] + (v.conclusao_nota ? `: ${v.conclusao_nota}` : ''))}${li('Por', `${v.anestesista} em ${dataHora(v.em)}`)}` : ''}
+    ${f ? `<h3>Ficha</h3>${li('Técnica', `${r.tecnicas[f.tecnica]}, ${f.via_aerea}`)}${li('Período', `${dataHora(f.inicio)}${f.fim ? ` a ${dataHora(f.fim)}` : ' (em andamento)'}`)}${li('Jejum curto', f.justificativa_jejum)}${li('Balanço', `+${c.balanco.entradas_ml} mL e −${c.balanco.saidas_ml} mL`)}${li('Encerramento', f.observacao)}
+      ${c.lancamentos.length ? table([['Hora', (l) => esc(hhmm(l.em))], ['Lançamento', desc], ['Por', (l) => `<span class="small">${esc(l.por)}</span>`]], c.lancamentos) : '<p class="muted small">Sem lançamentos.</p>'}` : ''}
+    ${c.aldrete.length ? `<h3>Recuperação</h3>${table([['Hora', (a) => esc(hhmm(a.em))], ['Aldrete', (a) => `<b>${a.total}</b>`], ['Dor', (a) => a.dor], ['Náusea', (a) => (a.nausea ? 'sim' : 'não')]], c.aldrete)}` : ''}
+    ${c.alta ? li('Alta', `${r.destinos[c.alta.destino]}, ${dataHora(c.alta.em)}, ${c.alta.anestesista}${c.alta.acompanhante ? `, com ${c.alta.acompanhante}` : ''}${c.alta.justificativa ? `. ${c.alta.justificativa}` : ''}`) : ''}`);
+}
+document.querySelector('#anmList').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-anm]'); if (!bt || !anmDados) return;
+  const a = bt.dataset.anm, id = bt.dataset.anmId, r = anmDados, op = (o) => Object.entries(o), num = (v) => (v === '' ? undefined : Number(String(v).replace(',', '.'))), tx = (v) => v || undefined;
+  const post = (c, b) => api('POST', `/anesthesia/${id}/${c}`, b), c = await api('GET', `/anesthesia/${id}`), v = c.avaliacao, quem = `<p><b>${esc(c.paciente.nome)}</b> · ${esc(c.procedimento)}</p>`;
+  const alerg = c.alergias.length ? `<p class="err small">Alergias: ${c.alergias.map((x) => `${esc(x.substancia)} (${esc(x.gravidade)})`).join(', ')}</p>` : '<p class="small">Sem alergias ativas no prontuário.</p>';
+  if (a === 'ver') return void await anmVer(c);
+  if (a === 'avaliar') {
+    const sn = [['nao', 'Não'], ['sim', 'Sim']], b = (x) => (x == null ? undefined : x ? 'sim' : 'nao');
+    const f = await ask('Avaliação pré-anestésica', quem + alerg, [{ name: 'p', label: 'Anestesista', options: anmProf() }, { name: 'asa', label: 'ASA', value: v?.asa, options: [['1', '1 · saudável'], ['2', '2 · doença leve'], ['3', '3 · doença grave'], ['4', '4 · ameaça constante à vida'], ['5', '5 · moribundo'], ['6', '6 · doador de órgãos']] },
+      { name: 'em', label: 'Emergência', options: sn, value: b(v?.emergencia) }, { name: 'pe', label: 'Peso (kg)', type: 'number', step: 'any', required: true, value: v?.peso }, { name: 'al', label: 'Altura (cm)', type: 'number', step: 'any', required: true, value: v?.altura },
+      { name: 'ma', label: 'Mallampati', value: v?.mallampati, options: [['', 'Não avaliado'], ['1', 'I'], ['2', 'II'], ['3', 'III'], ['4', 'IV']] }, { name: 'va', label: 'Via aérea difícil prevista', options: sn, value: b(v?.via_aerea_dificil) }, { name: 'vn', label: 'Plano para a via aérea (obrigatório se difícil)', value: v?.via_aerea_nota },
+      { name: 'hi', label: 'Doenças e anestesias anteriores', type: 'textarea', rows: 2, value: v?.historico }, { name: 'me', label: 'Medicamentos em uso', type: 'textarea', rows: 2, value: v?.medicamentos }, { name: 'ex', label: 'Exames', type: 'textarea', rows: 2, value: v?.exames },
+      { name: 'te', label: 'Técnica prevista', options: op(r.tecnicas), value: v?.tecnica }, { name: 'ok', label: 'Confirmações', type: 'checks', options: [['al', 'Alergias conferidas com o paciente'], ['co', 'Consentimento da anestesia assinado']] },
+      { name: 'cn', label: 'Conclusão', value: v?.conclusao, options: [['apto', 'Apto'], ['apto_ressalvas', 'Apto com ressalvas'], ['inapto', 'Inapto']] }, { name: 'no', label: 'Ressalva ou motivo (se não for apto)', value: v?.conclusao_nota }]);
+    if (!f) return;
+    await post('assessment', { anestesista_id: f.p, asa: Number(f.asa), emergencia: f.em === 'sim', peso: num(f.pe), altura: num(f.al), mallampati: num(f.ma), via_aerea_dificil: f.va === 'sim', via_aerea_nota: tx(f.vn), alergias_conferidas: f.ok.includes('al'),
+      historico: tx(f.hi), medicamentos: tx(f.me), exames: tx(f.ex), tecnica: f.te, consentimento: f.ok.includes('co'), conclusao: f.cn, conclusao_nota: tx(f.no) }); toast('Avaliação registrada');
+  } else if (a === 'iniciar') {
+    const f = await ask('Iniciar anestesia', `${quem}${alerg}<p class="small">Jejum mínimo: ${r.jejum.solidos_h} h de sólidos e ${r.jejum.liquidos_h} h de líquidos claros.</p>`, [{ name: 'p', label: 'Anestesista', options: anmProf() }, { name: 't', label: 'Técnica', options: op(r.tecnicas), value: v.tecnica }, { name: 'v', label: 'Via aérea', options: op(r.vias_aereas) },
+      { name: 's', label: 'Última refeição', type: 'datetime-local', required: !v.emergencia }, { name: 'l', label: 'Último líquido claro', type: 'datetime-local', required: !v.emergencia }, { name: 'j', label: 'Justificativa, se o jejum for menor' }]);
+    if (!f) return;
+    const iso = (x) => (x ? new Date(x).toISOString() : undefined);
+    await post('start', { anestesista_id: f.p, tecnica: f.t, via_aerea: f.v, solidos_em: iso(f.s), liquidos_em: iso(f.l), justificativa_jejum: tx(f.j) }); toast('Anestesia iniciada');
+  } else if (['sinais', 'droga', 'fluido', 'evento'].includes(a)) {
+    const n = (name, label, required = true) => ({ name, label, type: 'number', step: 'any', required });
+    const campos = { sinais: [n('pas', 'PA sistólica'), n('pad', 'PA diastólica'), n('fc', 'Frequência cardíaca'), n('spo2', 'SpO₂ (%)'), n('etco2', 'EtCO₂ (mmHg)', false), n('temperatura', 'Temperatura (°C)', false)],
+      droga: [{ name: 'nome', label: 'Droga', required: true }, { name: 'dose', label: 'Dose', required: true }, { name: 'via', label: 'Via', options: op(r.vias_droga) }],
+      fluido: [{ name: 'sentido', label: 'Sentido', options: [['entrada', 'Entrada'], ['saida', 'Saída']] }, { name: 'nome', label: 'Fluido (ex.: Ringer lactato, diurese, sangramento)', required: true }, n('volume_ml', 'Volume (mL)')],
+      evento: [{ name: 'descricao', label: 'Evento', type: 'textarea', rows: 2, required: true }] }[a];
+    const f = await ask({ sinais: 'Sinais vitais', droga: 'Droga administrada', fluido: 'Fluido', evento: 'Evento' }[a], quem + (a === 'droga' ? alerg : ''), campos);
+    if (!f) return;
+    const b = { tipo: a, ...Object.fromEntries(campos.map((x) => [x.name, x.type === 'number' ? num(f[x.name]) : f[x.name]])) };
+    let x;
+    try { x = await post('entries', b); } catch (e) {
+      if (e.code !== 'ALERGIA_REGISTRADA' || !await ask('Alergia registrada', `<p class="err">${esc(e.message)}</p>`)) throw e;
+      x = await post('entries', { ...b, ciente_alergia: true });
+    }
+    toast(x.avisos.length ? `Atenção: ${x.avisos.join('; ')}` : 'Lançado na ficha', x.avisos.length > 0);
+  } else if (a === 'encerrar') {
+    const f = await ask('Encerrar a anestesia', `${quem}<p class="small">Depois de encerrada, a ficha não recebe lançamentos. O envio para a recuperação é no mapa cirúrgico.</p>`, [{ name: 'o', label: 'Condições ao fim (opcional)', type: 'textarea', rows: 2 }]);
+    if (!f) return; await post('end', { observacao: tx(f.o) }); toast('Ficha encerrada');
+  } else if (a === 'aldrete') {
+    const f = await ask('Escala de Aldrete', quem, [...op(r.aldrete).map(([k, i]) => ({ name: k, label: i.nome, value: '2', options: i.opcoes.map((o, n) => [String(n), `${n} · ${o}`]).reverse() })), { name: 'dor', label: 'Dor (0 a 10)', type: 'number', value: '0', required: true }, { name: 'na', label: 'Náusea ou vômito', options: [['nao', 'Não'], ['sim', 'Sim']] }, { name: 'o', label: 'Observação' }]);
+    if (!f) return;
+    const x = await post('recovery', { ...Object.fromEntries(Object.keys(r.aldrete).map((k) => [k, Number(f[k])])), dor: Number(f.dor), nausea: f.na === 'sim', observacao: tx(f.o) }); toast(`Aldrete ${x.total}${x.pode_ter_alta ? ': pode ter alta' : `: a alta pede ${r.aldrete_alta} ou mais`}`);
+  } else {
+    const u = c.ultimo_aldrete;
+    const f = await ask('Alta da recuperação', `${quem}<p class="small">${u ? `Último Aldrete: ${u.total} às ${esc(hhmm(u.em))}.` : 'Sem Aldrete: só a UTI recebe.'}</p>`, [{ name: 'p', label: 'Anestesista', options: anmProf() }, { name: 'd', label: 'Destino', options: op(r.destinos) }, { name: 'a', label: 'Acompanhante (se for para casa)' }, { name: 'j', label: `Justificativa (se o Aldrete for menor que ${r.aldrete_alta})` }]);
+    if (!f) return; await post('discharge', { anestesista_id: f.p, destino: f.d, acompanhante: tx(f.a), justificativa: tx(f.j) }); toast('Alta da recuperação registrada');
+  }
+  loadAnestesia();
+});
+
 // ------------------------------------------------------------------ balanço hídrico (ADR-323)
 const loadFluidBalance = run(async () => {
   const r = await api('GET', `/fluid-balance${$('#uwData').value ? `?data=${$('#uwData').value}` : ''}`);
@@ -19120,7 +19260,7 @@ const loadMedSchedule = run(async () => {
   $('#vzResumo').innerHTML = `<div><b>${r.resumo.prescricoes}</b><span>prescrições</span></div><div><b>${r.resumo.administrados}/${r.resumo.horarios}</b><span>horários administrados</span></div>`
     + `<div class="${r.resumo.atrasados ? 'err' : ''}"><b>${r.resumo.atrasados}</b><span>atrasados (60 min)</span></div><div><b>${r.resumo.nao_administrados}</b><span>não administrados</span></div>`;
   $('#vzList').innerHTML = r.itens.length ? table([['Paciente', (o) => esc(o.paciente)],
-    ['Medicamento', (o) => `${esc(o.medicamento)} ${esc(o.dose)} ${esc(o.via_nome)} ${o.intervalo_h}/${o.intervalo_h} h${o.alta_vigilancia ? ' ' + bdg('cancelado', 'alta vigilância') : ''}<div class="sub">${esc(o.prescrito_por)}</div>`],
+    ['Medicamento', (o) => `${esc(o.medicamento)} ${esc(o.dose)} ${esc(o.via_nome)} ${o.intervalo_h}/${o.intervalo_h} h${o.alta_vigilancia ? ' ' + bdg('cancelado', 'alta vigilância') : ''}<div class="sub">${esc(o.prescrito_por)}</div>${o.alerta_justificado ? `<div class="err small">${o.alerta_justificado.alertas.map(esc).join('<br>')}<br>Justificativa: ${esc(o.alerta_justificado.justificativa)}</div>` : ''}`],
     ['Horários', (o) => o.horarios.map((h) => h.situacao === 'administrado' || h.situacao === 'nao_administrado' ? `${bdg(VZ_SIT[h.situacao][0], `${hhmm(h.horario)} ${VZ_SIT[h.situacao][1]}`)}`
       : `<button class="small${h.situacao === 'atrasado' ? ' danger' : ''}" data-vz-chk="${o.id}" data-vz-h="${h.horario}" data-vz-av="${o.alta_vigilancia ? 1 : ''}">${esc(hhmm(h.horario))}</button>`).join(' ')],
     ['', (o) => pode ? `<button class="small" data-vz-susp="${o.id}">Suspender</button>` : '']], r.itens)
@@ -19135,8 +19275,10 @@ $('#vzNova').onclick = run(async () => {
     { name: 'dias', label: 'Duração (dias)', type: 'number', value: '7', required: true }, { name: 'av', label: 'Alta vigilância', options: [['nao', 'Não'], ['sim', 'Sim']] },
     { name: 'pr', label: 'Prescrito por', required: true }]);
   if (!f) return;
-  await api('POST', '/med-orders', { paciente_id: p.id, medicamento: f.m, dose: f.d, via: f.v, intervalo_h: Number(f.i), primeiro_horario: new Date(f.ini).toISOString(), dias: Number(f.dias),
-    alta_vigilancia: f.av === 'sim', prescrito_por: f.pr }); toast('Prescrição aprazada'); loadMedSchedule();
+  const r = await comAlertas('/med-orders', { paciente_id: p.id, medicamento: f.m, dose: f.d, via: f.v, intervalo_h: Number(f.i), primeiro_horario: new Date(f.ini).toISOString(), dias: Number(f.dias),
+    alta_vigilancia: f.av === 'sim', prescrito_por: f.pr });
+  if (!r) return toast('Prescrição não gravada', true);
+  toast(`Prescrição aprazada${avisosPresc(r)}`); loadMedSchedule();
 });
 document.querySelector('#tab-aprazamento').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-vz-chk],[data-vz-susp]'); if (!bt) return;
@@ -19151,6 +19293,147 @@ document.querySelector('#tab-aprazamento').onclick = run(async (ev) => {
   const r = await api('POST', `/med-orders/${bt.dataset.vzChk}/administrations`, { horario: bt.dataset.vzH, administrado: f.a === 'sim', ...(f.mot ? { motivo: f.mot } : {}), ...(f.dc ? { segunda_checagem: f.dc } : {}) });
   toast(r.atrasado ? `Checado com ${r.atraso_min} min de atraso` : 'Checagem registrada'); loadMedSchedule();
 });
+
+// ------------------------------------------------------------------ alergia e interação na prescrição (ADR-675)
+/** Envia a prescrição; com alerta que exige justificativa, mostra os alertas e pergunta. null = desistiu. */
+async function comAlertas(path, corpo) {
+  try { return await api('POST', path, corpo); } catch (e) {
+    if (e.code !== 'ALERTA_DE_PRESCRICAO') throw e;
+    const l = (exige) => (e.details?.alertas ?? []).filter((a) => a.exige === exige).map((a) => `<li>${esc(a.texto)}</li>`).join('');
+    const f = await ask('Alerta na prescrição', `<ul class="err small">${l(true)}</ul>${l(false) ? `<ul class="small">${l(false)}</ul>` : ''}
+      <p class="small">Feche para trocar o medicamento. Para prescrever mesmo assim, justifique: fica registrado com o seu nome.</p>`,
+    [{ name: 'j', label: 'Justificativa (mínimo de 10 caracteres)', type: 'textarea', rows: 3, required: true }]);
+    return f ? api('POST', path, { ...corpo, justificativa_alerta: f.j }) : null;
+  }
+}
+const avisosPresc = (r) => (r.alertas?.length ? `. Atenção: ${r.alertas.join('; ')}` : '');
+const SGP_SIT = { em_revisao: ['pendente', 'em revisão'], validada: ['confirmado', 'validada'], inativa: ['cancelado', 'inativa'] };
+const SGP_GRAV = { contraindicada: ['cancelado', 'contraindicada'], grave: ['cancelado', 'grave'], moderada: ['pendente', 'moderada'] };
+const loadSegPresc = run(async () => {
+  const r = await api('GET', '/prescription-safety'), pode = ['farmacia', 'admin'].includes(state.me?.papel), s = r.resumo, ver = $('#sgpVer').value;
+  for (const b of ['#sgpInter', '#sgpGrupo', '#sgpSug']) $(b).hidden = !pode;
+  $('#sgpResumo').innerHTML = `<div><b>${s.interacoes_validadas}</b><span>interações valendo</span></div><div class="${s.interacoes_em_revisao ? 'err' : ''}"><b>${s.interacoes_em_revisao}</b><span>interações em revisão</span></div>`
+    + `<div><b>${s.grupos_validados}</b><span>grupos valendo</span></div><div class="${s.grupos_em_revisao ? 'err' : ''}"><b>${s.grupos_em_revisao}</b><span>grupos em revisão</span></div><div><b>${s.justificativas_30d}</b><span>prescrições justificadas em 30 dias</span></div>`;
+  const sit = (x) => `${bdg(...SGP_SIT[x.situacao])}<div class="sub">${esc(x.inativado ? `${x.inativado.por}: ${x.inativado.motivo}` : x.validado ? x.validado.por : x.criado.por)}</div>`;
+  const bot = (t) => (x) => (!pode || x.situacao === 'inativa' ? '' : `<div class="actions">${x.situacao === 'em_revisao' ? `<button class="sm" data-sgp-val="${t}/${x.id}">Validar</button>` : ''}<button class="sm" data-sgp-off="${t}/${x.id}">Inativar</button></div>`);
+  $('#sgpList').innerHTML = ver === 'grupos' ? (r.grupos.length ? table([['Grupo', (g) => `<b>${esc(g.nome)}</b>`], ['Medicamentos', (g) => esc(g.medicamentos.join(', '))], ['Situação', sit], ['', bot('groups')]], r.grupos)
+    : '<p class="muted">Nenhum grupo. Sem grupos, a alergia a penicilina não alerta na amoxicilina.</p>')
+    : ver === 'justificativas' ? (r.justificativas.length ? table([['Quando', (j) => `${esc(dataHora(j.em))}<div class="sub">${esc(j.por)}</div>`], ['Paciente', (j) => `${esc(j.paciente)}<div class="sub">${esc(j.prontuario ?? '')} · ${esc(j.origem_nome)}</div>`],
+      ['Alertas', (j) => j.alertas.map((a) => `<div class="small">${esc(a)}</div>`).join('')], ['Justificativa', (j) => esc(j.justificativa)]], r.justificativas) : '<p class="muted">Nenhuma prescrição justificada em 30 dias.</p>')
+      : r.interacoes.length ? table([['Interação', (i) => `<b>${esc(i.a)}</b> × <b>${esc(i.b)}</b>`], ['Gravidade', (i) => bdg(...SGP_GRAV[i.gravidade])],
+        ['Efeito e conduta', (i) => `${esc(i.efeito)}${i.conduta ? `<div class="sub">${esc(i.conduta)}</div>` : ''}`], ['Situação', sit], ['', bot('interactions')]], r.interacoes)
+        : '<p class="muted">Nenhuma interação cadastrada. "Carregar sugestões" traz uma lista inicial para a farmácia revisar.</p>';
+});
+$('#sgpRefresh').onclick = () => loadSegPresc();
+$('#sgpVer').onchange = () => loadSegPresc();
+$('#sgpInter').onclick = run(async () => {
+  const f = await ask('Nova interação', '<p class="small">Informe o princípio ativo ou o nome de um grupo cadastrado. Só vale depois de validada.</p>', [{ name: 'a', label: 'Medicamento ou grupo', required: true },
+    { name: 'b', label: 'Com', required: true }, { name: 'g', label: 'Gravidade', options: [['grave', 'Grave (exige justificativa)'], ['contraindicada', 'Contraindicada (exige justificativa)'], ['moderada', 'Moderada (só avisa)']] },
+    { name: 'e', label: 'Efeito', required: true }, { name: 'c', label: 'Conduta (opcional)' }]);
+  if (!f) return;
+  await api('POST', '/prescription-safety/interactions', { a: f.a, b: f.b, gravidade: f.g, efeito: f.e, ...(f.c ? { conduta: f.c } : {}) });
+  toast('Interação cadastrada, em revisão'); $('#sgpVer').value = 'interacoes'; loadSegPresc();
+});
+$('#sgpGrupo').onclick = run(async () => {
+  const f = await ask('Novo grupo', '<p class="small">Medicamentos da mesma família, para a alergia cruzada e para usar nas interações.</p>', [{ name: 'n', label: 'Nome do grupo', required: true },
+    { name: 'm', label: 'Medicamentos, separados por vírgula', type: 'textarea', rows: 3, required: true }]);
+  if (!f) return;
+  await api('POST', '/prescription-safety/groups', { nome: f.n, medicamentos: f.m.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) });
+  toast('Grupo cadastrado, em revisão'); $('#sgpVer').value = 'grupos'; loadSegPresc();
+});
+$('#sgpSug').onclick = run(async () => {
+  if (!await ask('Carregar sugestões', '<p class="small">Inclui grupos e interações conhecidos como "em revisão". Nada passa a valer antes de a farmácia validar cada um.</p>')) return;
+  const r = await api('POST', '/prescription-safety/suggestions', {}); toast(`${r.interacoes} interações e ${r.grupos} grupos incluídos para revisão`); loadSegPresc();
+});
+document.querySelector('#sgpList').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-sgp-val],[data-sgp-off]'); if (!bt) return;
+  if (bt.dataset.sgpVal) { await api('POST', `/prescription-safety/${bt.dataset.sgpVal}/validate`, {}); toast('Regra validada: já vale nas prescrições'); return loadSegPresc(); }
+  const f = await ask('Inativar regra', '<p class="small">Deixa de valer nas próximas prescrições.</p>', [{ name: 'm', label: 'Motivo', required: true }]);
+  if (!f) return;
+  await api('POST', `/prescription-safety/${bt.dataset.sgpOff}/deactivate`, { motivo: f.m }); toast('Regra inativada'); loadSegPresc();
+});
+
+// ------------------------------------------------------------------ quimioterapia oral (ADR-676)
+let qorDados = null;
+const QOR_PASSO = { entregar: 'Entregar', contar: 'Contar a sobra do', avaliar: 'Avaliação médica no' };
+const QOR_CLASSE = { baixa: 'cancelado', adequada: 'confirmado', excesso: 'cancelado' };
+const qorPct = (n) => `${String(n).replace('.', ',')}%`;
+const qorMedicos = () => (state.catalog?.profissionais ?? []).filter((p) => p.categoria === 'medico').map((m) => [m.id, m.nome]);
+const loadQuimioOral = run(async () => {
+  const q = new URLSearchParams({ situacao: $('#qorSit').value }); if ($('#qorBusca').value.trim()) q.set('busca', $('#qorBusca').value.trim());
+  const r = qorDados = await api('GET', `/oral-chemo?${q}`), s = r.resumo, papel = state.me?.papel, clin = ['recepcao', 'admin'].includes(papel), farm = ['farmacia', 'admin'].includes(papel);
+  $('#qorNovo').hidden = !clin;
+  $('#qorResumo').innerHTML = `<div><b>${s.ativos}</b><span>em uso</span></div><div class="${s.avaliacao_pendente ? 'err' : ''}"><b>${s.avaliacao_pendente}</b><span>aguardando avaliação médica</span></div><div class="${s.ligacoes_hoje ? 'err' : ''}"><b>${s.ligacoes_hoje}</b><span>ligações para fazer</span></div>`
+    + `<div class="${s.atrasados ? 'err' : ''}"><b>${s.atrasados}</b><span>ciclos atrasados</span></div><div><b>${s.adesao_media_90d == null ? '—' : `${s.adesao_media_90d}%`}</b><span>adesão média em 90 dias${s.adesao_baixa_90d ? ` (${s.adesao_baixa_90d} baixa)` : ''}</span></div>`;
+  $('#qorLig').innerHTML = r.ligacoes.length ? `<h3>Ligações para fazer</h3>${table([['Paciente', (l) => `${esc(l.paciente.nome)}<div class="sub">${esc(l.paciente.prontuario ?? '')} · ${esc(l.paciente.telefone ?? 'sem telefone')}</div>`], ['Medicamento', (l) => esc(l.medicamento)],
+    ['Prevista', (l) => `${ppData(l.prevista)}${l.tentativas ? `<div class="sub">${l.tentativas} tentativa(s) sem contato</div>` : ''}`], ['', (l) => (clin || farm ? `<button class="small primary" data-qor-lig="${l.id}">Registrar ligação</button>` : '')]], r.ligacoes)}<h3>Tratamentos</h3>` : '';
+  $('#qorList').innerHTML = r.itens.length ? table([
+    ['Paciente', (t) => `${esc(t.paciente.nome)}<div class="sub">${esc(t.paciente.prontuario ?? '')} · ${esc(t.codigo)}</div>`],
+    ['Esquema', (t) => `<b>${esc(t.medicamento)}</b> ${String(t.comprimido_mg).replace('.', ',')} mg<div class="sub">${t.comprimidos_por_dose} comprimido(s), ${t.doses_por_dia}x ao dia · ${t.dias_uso} dias a cada ${t.dias_ciclo} · ${esc(t.medico)}</div>`],
+    ['Ciclos', (t) => t.entregas.length ? t.entregas.slice(-3).map((e) => `<div class="small">${e.ciclo}/${t.ciclos}: ${e.quantidade} em ${ppData(e.em)} ${e.contagem ? (e.contagem.trouxe ? bdg(QOR_CLASSE[e.contagem.classe], `adesão ${qorPct(e.contagem.adesao_pct)}`) : bdg('pendente', 'sem contagem')) : bdg('pendente', 'em uso')}</div>`).join('') : `0/${t.ciclos}`],
+    ['Próximo passo', (t) => t.proximo ? `${QOR_PASSO[t.proximo.passo]} ciclo ${t.proximo.ciclo}${t.proximo.atrasado ? ` ${bdg('cancelado', 'atrasado')}` : ''}${t.proximo.a_partir_de ? `<div class="sub">a partir de ${ppData(t.proximo.a_partir_de)}</div>` : ''}`
+      : `${bdg(t.situacao === 'encerrado' ? 'realizado' : 'pendente', t.situacao)}<div class="sub">${esc(t.motivo_situacao ?? '')}</div>`],
+    ['', (t) => { const p = t.proximo?.passo, av = t.ligacoes.find((l) => l.avaliacao === 'pendente'); return `<div class="actions">${p === 'entregar' && farm ? `<button class="sm" data-qor-ent="${t.id}">Entregar</button>` : ''}${p === 'contar' && farm ? `<button class="sm" data-qor-cont="${t.id}">Contar</button>` : ''}`
+      + `${av && clin ? `<button class="sm" data-qor-av="${t.id}">Avaliar</button>` : ''}<button class="sm" data-qor-ver="${t.id}">Histórico</button>${t.situacao !== 'encerrado' && (clin || farm) ? `<button class="sm" data-qor-sit="${t.id}">Situação</button>` : ''}</div>`; }]], r.itens)
+    : '<p class="muted">Nenhum tratamento oral nesta lista.</p>';
+});
+$('#qorRefresh').onclick = () => loadQuimioOral();
+$('#qorSit').onchange = () => loadQuimioOral();
+$('#qorBusca').onkeydown = (e) => { if (e.key === 'Enter') loadQuimioOral(); };
+$('#qorNovo').onclick = run(async () => {
+  const f = await ask('Novo tratamento oral', '<p class="small">Para mudar a dose depois, encerre este e abra outro. As alergias e interações são conferidas ao confirmar.</p>', [{ name: 'pr', label: 'Prontuário', required: true },
+    { name: 'md', label: 'Médico prescritor', options: qorMedicos() }, { name: 'med', label: 'Medicamento (princípio ativo)', required: true }, { name: 'mg', label: 'Comprimido (mg)', type: 'number', step: 'any', required: true },
+    { name: 'un', label: 'Comprimidos por dose', type: 'number', value: '1', required: true }, { name: 'dd', label: 'Doses por dia', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
+    { name: 'on', label: 'Dias de uso no ciclo', type: 'number', required: true }, { name: 'cy', label: 'Duração do ciclo (dias, com a pausa)', type: 'number', required: true }, { name: 'n', label: 'Ciclos previstos', type: 'number', required: true },
+    { name: 'pt', label: 'Protocolo (exige consentimento assinado)', options: [['', 'Sem protocolo'], ...(state.catalog?.protocolos_terapeuticos ?? []).map((p) => [p.id, `${p.codigo} · ${p.nome}`])] },
+    { name: 'o', label: 'Orientações ao paciente (opcional)', type: 'textarea', rows: 2 }]);
+  if (!f) return;
+  const r = await comAlertas('/oral-chemo', { prontuario: f.pr, medico_id: f.md, medicamento: f.med, comprimido_mg: Number(f.mg), comprimidos_por_dose: Number(f.un), doses_por_dia: Number(f.dd), dias_uso: Number(f.on), dias_ciclo: Number(f.cy), ciclos: Number(f.n),
+    ...(f.pt ? { protocolo_id: f.pt } : {}), ...(f.o ? { orientacoes: f.o } : {}) });
+  if (!r) return toast('Tratamento não gravado', true);
+  toast(`Tratamento ${r.codigo} aberto${avisosPresc(r)}`); loadQuimioOral();
+});
+document.querySelector('#tab-quimiooral').addEventListener('click', run(async (ev) => {
+  const bt = ev.target.closest('[data-qor-lig],[data-qor-ent],[data-qor-cont],[data-qor-av],[data-qor-ver],[data-qor-sit]'); if (!bt || !qorDados) return;
+  const d = bt.dataset, t = qorDados.itens.find((x) => x.id === (d.qorEnt ?? d.qorCont ?? d.qorAv ?? d.qorVer ?? d.qorSit)), ult = t?.entregas.at(-1), quem = t && `<p><b>${esc(t.paciente.nome)}</b> · ${esc(t.medicamento)}</p>`;
+  if (d.qorEnt) {
+    const f = await ask(`Entrega do ciclo ${t.proximo.ciclo}`, `${quem}<p class="small">O ciclo usa ${t.comprimidos_ciclo} comprimidos.${t.item_estoque_id ? ' O lote é baixado do estoque.' : ''}</p>`, [{ name: 'q', label: 'Comprimidos entregues', type: 'number', value: String(t.comprimidos_ciclo), required: true },
+      { name: 'l', label: 'Lote', required: true }, { name: 'v', label: t.item_estoque_id ? 'Validade (vazio: a do estoque)' : 'Validade', type: 'date', required: !t.item_estoque_id }, { name: 'i', label: 'Início do uso (vazio: hoje ou a data do ciclo)', type: 'date' },
+      { name: 'r', label: 'Recebido por', value: t.paciente.nome, required: true }, { name: 'o', label: 'Observação (obrigatória se entregar menos)' }, { name: 'ok', label: 'Orientado sobre horário, efeitos, guarda e devolução da sobra', type: 'checks', options: [['sim', 'Sim, orientado']] }]);
+    if (!f) return;
+    await api('POST', `/oral-chemo/${t.id}/dispense`, { quantidade: Number(f.q), lote: f.l, ...(f.v ? { validade: f.v } : {}), ...(f.i ? { inicio: f.i } : {}), recebido_por: f.r, orientado: f.ok.includes('sim'), ...(f.o ? { observacao: f.o } : {}) });
+    toast('Entrega registrada, com as ligações marcadas');
+  } else if (d.qorCont) {
+    const f = await ask(`Contagem do ciclo ${ult.ciclo}`, `${quem}<p class="small">Entregues ${ult.quantidade} comprimidos, uso desde ${ppData(ult.inicio)}. Descarte a sobra no resíduo quimioterápico.</p>`, [{ name: 't', label: 'O paciente trouxe a embalagem?', options: [['sim', 'Sim'], ['nao', 'Não trouxe']] },
+      { name: 'q', label: 'Comprimidos que sobraram (0 se nenhum)', type: 'number' }, { name: 'm', label: 'Motivo (adesão fora de 80% a 105%, ou não trouxe)' }]);
+    if (!f) return;
+    if (f.t === 'sim' && f.q === '') throw new Error('Informe quantos comprimidos sobraram (0 se nenhum)');
+    const r = await api('POST', `/oral-chemo/dispensings/${ult.id}/count`, { trouxe: f.t === 'sim', ...(f.t === 'sim' ? { devolvidos: Number(f.q) } : {}), ...(f.m ? { motivo: f.m } : {}) });
+    const c = r.entregas.find((e) => e.id === ult.id).contagem; toast(c.trouxe ? `Adesão de ${qorPct(c.adesao_pct)}` : 'Contagem registrada sem a sobra');
+  } else if (d.qorLig) {
+    const l = qorDados.ligacoes.find((x) => x.id === d.qorLig), g = (n) => ({ name: `g${n}`, label: `Grau do sintoma ${n}`, options: [['1', '1 leve'], ['2', '2 moderado'], ['3', '3 grave'], ['4', '4 ameaça à vida']] }), e = (n) => ({ name: `s${n}`, label: `Sintoma ${n}`, options: [['', 'Nenhum'], ...Object.entries(qorDados.eventos)] });
+    const f = await ask('Ligação de acompanhamento', `<p><b>${esc(l.paciente.nome)}</b> · ${esc(l.medicamento)} · ${esc(l.paciente.telefone ?? 'sem telefone')}</p>`, [{ name: 'a', label: 'Atendeu?', options: [['sim', 'Sim'], ['nao', 'Não atendeu (tentar de novo)']] },
+      { name: 'd', label: 'Doses esquecidas', type: 'number', value: '0' }, e(1), g(1), e(2), g(2), e(3), g(3), { name: 'o', label: 'Observação', type: 'textarea', rows: 2 }]);
+    if (!f) return;
+    const r = await api('POST', `/oral-chemo/calls/${l.id}/record`, f.a === 'sim' ? { atendeu: true, doses_esquecidas: Number(f.d || 0), sintomas: [1, 2, 3].filter((n) => f[`s${n}`]).map((n) => ({ evento: f[`s${n}`], grau: Number(f[`g${n}`]) })), ...(f.o ? { observacao: f.o } : {}) } : { atendeu: false });
+    toast(r.avaliacao_aberta ? 'Sintoma grave: avise o médico, a próxima entrega está travada' : f.a === 'sim' ? 'Ligação registrada' : 'Tentativa registrada', r.avaliacao_aberta);
+  } else if (d.qorAv) {
+    const l = t.ligacoes.find((x) => x.avaliacao === 'pendente');
+    const f = await ask('Avaliação médica', `${quem}<p class="small">${l.sintomas.map((s) => `${esc(s.nome)} grau ${s.grau}`).join('; ')}${l.observacao ? `. ${esc(l.observacao)}` : ''}</p>`, [{ name: 'm', label: 'Médico', options: qorMedicos() }, { name: 'd', label: 'Decisão', options: [['manter', 'Manter o tratamento'], ['suspender', 'Suspender']] }, { name: 'n', label: 'Conduta', type: 'textarea', rows: 3, required: true }]);
+    if (!f) return;
+    await api('POST', `/oral-chemo/calls/${l.id}/review`, { medico_id: f.m, decisao: f.d, nota: f.n }); toast('Avaliação registrada');
+  } else if (d.qorSit) {
+    const f = await ask('Situação do tratamento', quem, [{ name: 'a', label: 'Ação', options: [...(t.situacao === 'ativo' ? [['suspender', 'Suspender']] : [['retomar', 'Retomar']]), ['encerrar', 'Encerrar']] }, { name: 'm', label: 'Motivo', required: true }]);
+    if (!f || !await comAlertas(`/oral-chemo/${t.id}/status`, { acao: f.a, motivo: f.m })) return;
+    toast('Situação atualizada');
+  } else {
+    await ask(`${t.codigo} · ${t.paciente.nome}`, `${t.orientacoes ? `<p class="small">${esc(t.orientacoes)}</p>` : ''}${t.entregas.length ? table([['Ciclo', (e) => e.ciclo], ['Entrega', (e) => `${e.quantidade} em ${ppData(e.em)}<div class="sub">lote ${esc(e.lote)}, até ${ppData(e.validade)} · ${esc(e.por)}</div>`],
+      ['Contagem', (e) => e.contagem ? `${e.contagem.trouxe ? `${e.contagem.devolvidos} de volta · adesão ${qorPct(e.contagem.adesao_pct)}` : 'não trouxe'}<div class="sub">${ppData(e.contagem.em)}${e.contagem.motivo ? ` · ${esc(e.contagem.motivo)}` : ''}</div>` : 'em uso']], t.entregas) : '<p class="muted">Nenhuma entrega.</p>'}
+      ${t.ligacoes.length ? table([['Ligação', (l) => ppData(l.prevista)], ['Resultado', (l) => l.feita ? `${l.doses_esquecidas} dose(s) esquecida(s)${l.sintomas.map((s) => `<div class="small">${esc(s.nome)} grau ${s.grau}</div>`).join('')}${l.avaliada ? `<div class="sub">${l.avaliada.decisao}: ${esc(l.avaliada.nota)}</div>` : ''}` : `pendente${l.tentativas ? ` (${l.tentativas} sem contato)` : ''}`]], t.ligacoes) : ''}`);
+    return;
+  }
+  loadQuimioOral();
+}));
 
 // ------------------------------------------------------------------ hemoculturas (ADR-328)
 const UA_RES = { negativo: ['confirmado', 'negativo'], positivo: ['cancelado', 'positivo'], contaminante: ['pendente', 'contaminante'] };
@@ -20549,7 +20832,7 @@ $('#soCarrinho').onclick = run(async () => {
 const PP_GRAV = { leve: 'leve', moderada: 'moderada', grave: 'grave', anafilaxia: 'anafilaxia' };
 const PP_CAT = { medicamento: 'Medicamento', alimento: 'Alimento', latex: 'Látex', contraste: 'Contraste', outro: 'Outro' };
 const PP_TIPO = { consulta: 'Consulta', evolucao: 'Evolução', intercorrencia: 'Intercorrência', orientacao: 'Orientação' };
-const PP_TL = { agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
+const PP_TL = { anestesia: 'Anestesia', quimio_oral: 'Quimioterapia oral', agendamento: 'Agenda', quimioterapia: 'Quimioterapia', laboratorio: 'Laboratório', vacina: 'Vacina', nutricao: 'Nutrição', dieta: 'Dieta',
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
   reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência', toxicidade: 'Toxicidade', consentimento_qt: 'Consentimento de QT', rastreamento: 'Rastreamento', biomarcador: 'Biomarcador', recist: 'RECIST', marcador: 'Marcador sérico', linfedema: 'Linfedema', cardio: 'Cardio-oncologia', khorana: 'Khorana', gcsf: 'G-CSF', g8: 'G8', hepatite_b: 'Hepatite B', lise_tumoral: 'Lise tumoral', antiemetico: 'Antiemético', protecao_ossea: 'Proteção óssea', imunoterapia: 'Imunoterapia', qtc: 'QTc', profilaxia_infecciosa: 'Profilaxia infecciosa', dessensibilizacao: 'Dessensibilização' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
@@ -20701,7 +20984,7 @@ const ppAbrir = async (pr) => {
       ${e.adendos.map((d) => `<p class="pp-adendo"><b>Adendo ${esc(d.codigo)}</b> · ${dataHora(d.assinado.em)} · ${esc(d.profissional)}: ${esc(d.texto)}</p>`).join('')}
       <div class="sub">assinado por ${esc(e.assinado.por)}</div></article>`).join('') : '<p class="muted">Nenhuma evolução.</p>';
   $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
-  $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento anterior.');
+  $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   ppRenderVitais(sv.afericoes);
   const q = (sel, fn) => document.querySelectorAll(`#tab-prontuario ${sel}`).forEach((b) => b.onclick = run(() => fn(b)));
   q('[data-pp-ainat]', async (b) => {
@@ -20720,7 +21003,7 @@ const ppAbrir = async (pr) => {
     if (!f) return;
     await api('POST', `/records/notes/${b.dataset.ppAd}/addendum`, f); toast('Adendo assinado'); ppAbrir(ppAtual);
   });
-  document.querySelectorAll('#ppCab [data-pp-doc]').forEach((b) => b.onclick = () => irPara({ tab: b.dataset.ppDoc }));
+  document.querySelectorAll('#ppCab [data-pp-doc]').forEach((b) => b.onclick = run(() => docAbrir(b.dataset.ppDoc, r.paciente, 'prontuario')));
 };
 const loadRecord = run(async () => { if (ppAtual) await ppAbrir(ppAtual); });
 $('#ppBuscar').onclick = run(async () => { const pr = $('#ppProntuario').value.trim().toUpperCase(); if (pr) await ppAbrir(pr); });
@@ -20822,10 +21105,10 @@ const cmAbrir = async (pr, ticket) => {
     <div id="cmLinha"></div>`;
   ppRenderVitais(sv.afericoes, '#cmVitais');
   $('#cmAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
-  $('#cmLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento anterior.');
+  $('#cmLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   $('#cmEvoluir').onclick = run(() => ppNovaEvolucao(cmAtual, () => cmAbrir(cmAtual, cmTicket)));
   $('#cmPep').onclick = () => abrirFichaPaciente(cmAtual);
-  document.querySelectorAll('#cmFicha [data-pp-doc]').forEach((b) => b.onclick = () => irPara({ tab: b.dataset.ppDoc }));
+  document.querySelectorAll('#cmFicha [data-pp-doc]').forEach((b) => b.onclick = run(() => docAbrir(b.dataset.ppDoc, r.paciente, 'consultorio', cmTicket?.agendamento.protocolo)));
   const cc = $('#cmConcluir');
   if (cc) cc.onclick = run(async () => {
     const c = await ask('Concluir atendimento', `<p>Marcar o atendimento de <b>${esc(r.paciente.nome)}</b> como realizado?</p><p class="muted small">A senha sai da fila do consultório.</p>`, []);

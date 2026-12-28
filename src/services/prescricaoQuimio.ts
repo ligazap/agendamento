@@ -31,6 +31,7 @@ import { alertasPrescricao as alertasIrae } from './imunoterapia.js';
 import { alertasPrescricao as alertasQtc } from './qtc.js';
 import { alertasPrescricao as alertasProfilaxia } from './profilaxiaInfecciosa.js';
 import { alertasPrescricao as alertasDessens } from './dessensibilizacao.js';
+import { idadeHoje } from './dia.js';
 
 const UNIDADES = ['mg/m2', 'mg/kg', 'mg', 'AUC', 'UI/m2'] as const;
 export const drogaSchema = z.object({
@@ -135,8 +136,8 @@ export async function calcular(db: Db, ctx: Ctx, b: z.infer<typeof calculoSchema
   let idade = b.idade;
   if (idade === undefined) {
     if (!a.birth_date) throw new AppError(422, 'IDADE_OBRIGATORIA', 'Paciente sem data de nascimento: informe a idade');
-    const nasc = new Date(a.birth_date), hoje = new Date();
-    idade = hoje.getFullYear() - nasc.getFullYear() - (hoje < new Date(hoje.getFullYear(), nasc.getMonth(), nasc.getDate()) ? 1 : 0);
+    // a idade no dia de hoje no fuso do hospital: no relógio do servidor (UTC), o aniversário chegava às 21h da véspera
+    idade = idadeHoje(a.birth_date, ctx.timezone);
   }
   const usaAuc = drogas.some((d: any) => d.dose_unit === 'AUC');
   const lab = await laboratorioRecente(db, a.patient_id);

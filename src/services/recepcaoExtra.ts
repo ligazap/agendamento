@@ -315,7 +315,7 @@ export async function aniversariantes(db: Db, ctx: Ctx, q: z.infer<typeof aniver
     const texto = `Feliz aniversário, ${String(r.nome).split(/\s+/)[0]}! 🎉 A equipe do ${ctx.tenantName} deseja muita saúde e alegria no seu novo ano.`;
     const recusa = recusaWa.has(r.id);
     return { id: r.id, nome: r.nome, prontuario: r.prontuario, telefone: maskPhone(r.telefone), dia: r.nascimento.slice(5) === '02-29' && !mmdd.includes('02-29') ? '02-28' : r.nascimento.slice(5),
-      completa: Number(ano) - Number(r.nascimento.slice(0, 4)), enviado_este_ano: !!r.enviado_em && new Date(r.enviado_em).toISOString().slice(0, 4) === ano,
+      completa: Number(ano) - Number(r.nascimento.slice(0, 4)), enviado_este_ano: !!r.enviado_em && diaIso(r.enviado_em, ctx.timezone).slice(0, 4) === ano,
       recusa_mensagens: recusa, mensagem: texto, whatsapp: recusa ? null : wa(r.telefone, texto) };
   }) };
 }

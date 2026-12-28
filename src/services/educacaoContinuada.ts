@@ -12,6 +12,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hoje = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -80,9 +81,9 @@ export async function presenca(db: Db, ctx: Ctx, id: string, b: z.infer<typeof p
 export async function painel(db: Db) {
   const { rows: sessoes } = await db.query(
     `SELECT s.id, s.topic AS tema, s.instructor AS instrutor, s.held_on::text AS data, s.hours::float AS horas, (SELECT count(*)::int FROM education_attendance a WHERE a.session_id = s.id) AS presentes
-       FROM education_sessions s WHERE s.held_on >= current_date - 365 ORDER BY s.held_on DESC LIMIT 300`);
+       FROM education_sessions s WHERE s.held_on >= ${HOJE_SQL} - 365 ORDER BY s.held_on DESC LIMIT 300`);
   const { rows } = await db.query(
-    `SELECT m.id, m.name AS nome, m.job_role AS funcao, m.sector AS setor, coalesce(sum(s.hours) FILTER (WHERE s.held_on >= current_date - 365), 0)::float AS horas
+    `SELECT m.id, m.name AS nome, m.job_role AS funcao, m.sector AS setor, coalesce(sum(s.hours) FILTER (WHERE s.held_on >= ${HOJE_SQL} - 365), 0)::float AS horas
        FROM staff_members m LEFT JOIN education_attendance a ON a.staff_id = m.id LEFT JOIN education_sessions s ON s.id = a.session_id
       WHERE m.active GROUP BY m.id ORDER BY horas, m.name LIMIT 2000`);
   const itens = rows.map((r: any) => ({ ...r, abaixo_meta: r.horas < META_HORAS }));

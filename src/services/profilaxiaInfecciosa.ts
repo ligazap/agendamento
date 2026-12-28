@@ -12,6 +12,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -118,7 +119,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT * FROM (SELECT DISTINCT ON (f.patient_id) f.*, p.name AS paciente, p.medical_record FROM infection_prophylaxis_plans f JOIN patients p ON p.id = f.patient_id
-       WHERE f.invalidated_at IS NULL AND f.assessed_on > current_date - 180 ORDER BY f.patient_id, f.assessed_on DESC, f.recorded_at DESC) x
+       WHERE f.invalidated_at IS NULL AND f.assessed_on > ${HOJE_SQL} - 180 ORDER BY f.patient_id, f.assessed_on DESC, f.recorded_at DESC) x
       ORDER BY x.adherent, x.assessed_on DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -135,7 +136,7 @@ export async function alertasPrescricao(db: Db, patientId: string, drogas: strin
   const precisa = [ind.pjp ? 'pneumocistose' : null, ind.hsv ? 'herpes' : null].filter(Boolean).join(' e ');
   const { rows: [a] } = await db.query(
     `SELECT code, pjp_agent, hsv_agent, justification FROM infection_prophylaxis_plans
-      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 180 AND (until_on IS NULL OR until_on >= current_date)
+      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 180 AND (until_on IS NULL OR until_on >= ${HOJE_SQL})
       ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
   const nomes = drogas.filter((d) => DROGAS.some(([re]) => re.test(d))).join(', ');
   if (!a) return [`${nomes}: profilaxia de ${precisa} não avaliada nos últimos 180 dias`];

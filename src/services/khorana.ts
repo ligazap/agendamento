@@ -12,6 +12,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -161,7 +162,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT * FROM (SELECT DISTINCT ON (k.patient_id) k.*, p.name AS paciente, p.medical_record FROM khorana_assessments k JOIN patients p ON p.id = k.patient_id
-       WHERE k.invalidated_at IS NULL AND k.assessed_on > current_date - 90 ORDER BY k.patient_id, k.assessed_on DESC, k.recorded_at DESC) x
+       WHERE k.invalidated_at IS NULL AND k.assessed_on > ${HOJE_SQL} - 90 ORDER BY k.patient_id, k.assessed_on DESC, k.recorded_at DESC) x
       ORDER BY (x.score >= 2 AND x.decided_at IS NULL) DESC, x.assessed_on DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -176,7 +177,7 @@ export async function painel(db: Db) {
 export async function alertasPrescricao(db: Db, patientId: string, ciclo: number | null) {
   const { rows: [k] } = await db.query(
     `SELECT code, score, decided_at, decision, anticoagulant, assessed_on FROM khorana_assessments
-      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 90 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
+      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 90 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
   if (!k) return (ciclo ?? 1) <= 1 ? ['Sem escore de Khorana nos últimos 90 dias: avaliar o risco de trombose antes do 1º ciclo'] : [];
   if (k.score >= 2 && !k.decided_at) return [`Khorana ${k.score} (${k.code}, ${br(k.assessed_on)}): registrar a decisão sobre a profilaxia de trombose`];
   if (k.decision === 'profilaxia') return [`Profilaxia de trombose em curso (${k.code}): ${ANTICOAGULANTES[k.anticoagulant as keyof typeof ANTICOAGULANTES]}`];

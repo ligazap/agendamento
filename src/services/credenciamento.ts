@@ -13,6 +13,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hoje = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -57,14 +58,14 @@ export async function suspender(db: Db, ctx: Ctx, id: string, b: z.infer<typeof 
 }
 
 export async function privilegio(db: Db, profissionalId: string, priv: string) {
-  const { rows: [c] } = await db.query(`SELECT 1 FROM clinical_credentials WHERE professional_id = $1 AND active AND expires_on >= current_date AND $2 = ANY(privileges)`, [profissionalId, priv]);
+  const { rows: [c] } = await db.query(`SELECT 1 FROM clinical_credentials WHERE professional_id = $1 AND active AND expires_on >= ${HOJE_SQL} AND $2 = ANY(privileges)`, [profissionalId, priv]);
   return !!c;
 }
 
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT p.id, p.name, p.kind, c.id AS cred_id, c.council_number, c.specialty, c.rqe, c.privileges, c.granted_on::text AS desde, c.expires_on::text AS validade,
-            (c.expires_on - current_date) AS dias
+            (c.expires_on - ${HOJE_SQL}) AS dias
        FROM professionals p LEFT JOIN clinical_credentials c ON c.professional_id = p.id AND c.active
       WHERE p.active ORDER BY c.expires_on NULLS FIRST, p.name LIMIT 1000`);
   const itens = rows.map((r: any) => ({ profissional_id: r.id, nome: r.name, tipo: r.kind, credenciamento_id: r.cred_id, conselho: r.council_number, especialidade: r.specialty, rqe: r.rqe,

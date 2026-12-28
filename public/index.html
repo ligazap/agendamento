@@ -114,12 +114,14 @@
         <button data-tab="sintomas">Sintomas</button>
         <button data-tab="contencao">Contenção mecânica</button>
         <button data-tab="cirurgiasegura">Cirurgia segura</button>
+        <button data-tab="anestesia">Anestesia e recuperação</button>
         <button data-tab="balancohidrico">Balanço hídrico</button>
         <button data-tab="glasgow">Escala de Glasgow</button>
         <button data-tab="news">NEWS2</button>
         <button data-tab="sondavesical">Cateter vesical</button>
         <button data-tab="puncaovenosa">Acesso venoso periférico</button>
         <button data-tab="aprazamento">Aprazamento da medicação</button>
+        <button data-tab="segprescricao">Alergias e interações</button>
         <button data-tab="ventilacao">Ventilação mecânica</button>
         <button data-tab="parenteral">Nutrição parenteral</button>
         <button data-tab="portaagulha">AVC e infarto</button>
@@ -385,6 +387,7 @@
         <button data-tab="transplantes">Transplantes</button>
         <button data-tab="conforto">Conforto e Dietas</button>
         <button data-tab="quimio">Prescrição de QT</button>
+        <button data-tab="quimiooral">Quimioterapia oral</button>
         <button data-tab="infusao">Central de Infusão</button>
         <button data-tab="examesdia">Exames do dia</button>
         <button data-tab="validacaofarmacia">Validação farmacêutica</button>
@@ -5213,6 +5216,43 @@
         <p class="muted small">Horários do dia por prescrição; checagem até 60 minutos antes; alta vigilância com dupla checagem.</p>
         <div id="vzResumo" class="ld-resumo"></div>
         <div id="vzList"></div>
+      </section>
+      <section id="tab-segprescricao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="sgpVer" aria-label="O que mostrar">
+            <option value="interacoes">Interações</option>
+            <option value="grupos">Grupos de medicamentos</option>
+            <option value="justificativas">Prescrições justificadas (30 dias)</option>
+          </select>
+          <button id="sgpRefresh">Atualizar</button>
+          <button id="sgpInter" class="primary">Nova interação</button>
+          <button id="sgpGrupo">Novo grupo</button>
+          <button id="sgpSug">Carregar sugestões</button>
+        </div>
+        <p class="muted small">A receita, a prescrição de horário e a quimioterapia oral conferem as alergias do prontuário, o que o paciente já usa e as interações desta lista. Só valem as regras validadas pela farmácia; alerta grave exige justificativa de quem prescreve.</p>
+        <div id="sgpResumo" class="ld-resumo"></div>
+        <div id="sgpList"></div>
+      </section>
+      <section id="tab-quimiooral" class="tab" hidden>
+        <div class="toolbar">
+          <select id="qorSit" aria-label="Situação"><option value="abertos">Em tratamento</option><option value="encerrado">Encerrados</option><option value="todos">Todos</option></select>
+          <input id="qorBusca" type="search" placeholder="Paciente, prontuário ou medicamento" aria-label="Buscar">
+          <button id="qorRefresh">Atualizar</button>
+          <button id="qorNovo" class="primary">Novo tratamento</button>
+        </div>
+        <p class="muted small">Comprimidos de quimioterapia que o paciente toma em casa: entrega por ciclo, contagem da sobra na volta, adesão (80% a 105%) e ligações nos dias 3 e 10. Sintoma grau 3 ou 4 trava a próxima entrega até a avaliação médica. A sobra vai para o resíduo quimioterápico, nunca para o estoque.</p>
+        <div id="qorResumo" class="ld-resumo"></div>
+        <div id="qorLig"></div>
+        <div id="qorList"></div>
+      </section>
+      <section id="tab-anestesia" class="tab" hidden>
+        <div class="toolbar">
+          <input id="anmData" type="date" aria-label="Dia">
+          <button id="anmRefresh">Atualizar</button>
+        </div>
+        <p class="muted small">Avaliação pré-anestésica, ficha da anestesia e recuperação por cirurgia. A indução pede avaliação, consentimento, cirurgia segura e jejum (8 h de sólidos, 2 h de líquidos claros); a alta da recuperação pede Aldrete de 9 ou mais nos últimos 30 minutos.</p>
+        <div id="anmResumo" class="ld-resumo"></div>
+        <div id="anmList"></div>
       </section>
       <section id="tab-hemocultura" class="tab" hidden>
         <div class="toolbar">

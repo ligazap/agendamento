@@ -10,6 +10,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -155,7 +156,7 @@ export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT * FROM (SELECT DISTINCT ON (g.patient_id) g.*, p.name AS paciente, p.medical_record, pr.name AS profissional
        FROM g8_assessments g JOIN patients p ON p.id = g.patient_id JOIN professionals pr ON pr.id = g.professional_id
-      WHERE g.invalidated_at IS NULL AND g.assessed_on > current_date - 180 ORDER BY g.patient_id, g.assessed_on DESC, g.recorded_at DESC) x
+      WHERE g.invalidated_at IS NULL AND g.assessed_on > ${HOJE_SQL} - 180 ORDER BY g.patient_id, g.assessed_on DESC, g.recorded_at DESC) x
       ORDER BY (x.abnormal AND x.cga_recorded_at IS NULL) DESC, x.assessed_on DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -170,7 +171,7 @@ export async function alertasPrescricao(db: Db, patientId: string, idade: number
   if (idade < 70) return [];
   const { rows: [g] } = await db.query(
     `SELECT code, score, abnormal, assessed_on, cga_referred_at, cga_conclusion, cga_done_on FROM g8_assessments
-      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
+      WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
   if (!g) return [`Paciente de ${idade} anos sem triagem geriátrica G8 nos últimos 180 dias`];
   if (!g.abnormal) return [];
   if (!g.cga_conclusion) return [`G8 = ${num(Number(g.score))} (${g.code}, ${br(g.assessed_on)}): avaliação geriátrica ampla ${g.cga_referred_at ? 'encaminhada, sem resultado' : 'pendente'}`];

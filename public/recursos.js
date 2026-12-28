@@ -53,49 +53,82 @@ async function alternarNotificacoes(caixa) {
 // ------------------------------------------------------------------ ADR-364: ditado por voz (opcional, desligado por padrão)
 const LS_DIT = 'lsDitado';
 const Reconhecedor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+const DIT_ERROS = { 'not-allowed': 'O microfone está bloqueado: clique no cadeado ao lado do endereço do site e permita o microfone.',
+  'service-not-allowed': 'O navegador não permitiu a transcrição aqui. Use o Chrome ou o Edge atualizados.',
+  'audio-capture': 'Nenhum microfone encontrado. Confira se ele está ligado e escolhido no sistema.',
+  'language-not-supported': 'Este navegador não transcreve em português. Use o Chrome ou o Edge atualizados.',
+  network: 'O serviço de transcrição do navegador não respondeu. Confira a internet ou use o Chrome ou o Edge.' };
 function ditado() {
   if (!Reconhecedor) return;
-  let ativo = null;
+  let ativo = null;   // { ta, parar } do campo que está ouvindo
+  // Primeiro tenta transcrever no próprio computador; sem o pacote de português o Chrome recusa, e aí vai pelo serviço do navegador
+  // (ADR-674). Não use SpeechRecognition.available() para descobrir antes: derruba a página em alguns navegadores Chromium.
+  let local = true;
+  const juntar = (a, b) => (a && b ? `${a.replace(/\s+$/, '')} ${b.replace(/^\s+/, '')}` : a || b);
+  function iniciar(ta, b, dizer) {
+    let base = ta.value, dito = '', parcial = '', nosso = false, querer = true, vazias = 0, rec = null, erro = null;
+    const mostrar = () => { nosso = true; ta.value = juntar(base, juntar(dito, parcial)); ta.dispatchEvent(new Event('input', { bubbles: true })); nosso = false; };
+    // o que for digitado durante o ditado vale: vira a nova base
+    const digitou = () => { if (!nosso) { base = ta.value; dito = ''; parcial = ''; } };
+    const fim = (msg) => {
+      querer = false; ta.removeEventListener('input', digitou); b.classList.remove('gravando'); b.setAttribute('aria-pressed', 'false');
+      if (ativo?.ta === ta) ativo = null;
+      dizer(msg ?? '');
+    };
+    const ouvir = () => {
+      rec = new Reconhecedor(); erro = null;
+      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;   // mostra o texto ao vivo enquanto fala
+      if ('processLocally' in rec) rec.processLocally = local;
+      rec.onstart = () => querer && dizer('Ouvindo… fale; clique de novo para parar.');
+      rec.onresult = (e) => {
+        vazias = 0; parcial = '';
+        for (let i = e.resultIndex; i < e.results.length; i += 1) {
+          const t = e.results[i][0].transcript.trim();
+          if (e.results[i].isFinal) dito = juntar(dito, t); else parcial = juntar(parcial, t);
+        }
+        mostrar();
+      };
+      rec.onerror = (e) => { erro = e.error; };
+      rec.onend = () => {
+        if (parcial) { dito = juntar(dito, parcial); parcial = ''; }   // a última frase não se perde ao parar
+        if (!ta.isConnected || !querer) return fim();
+        if (local && ['language-not-supported', 'service-not-allowed', 'network'].includes(erro)) { local = false; return religar(); }
+        if (erro && erro !== 'no-speech' && erro !== 'aborted') return fim(DIT_ERROS[erro] ?? 'Não foi possível transcrever agora.');
+        // o navegador encerra sozinho no silêncio: volta a ouvir até a pessoa parar, ou desiste depois de três silêncios seguidos
+        vazias += 1;
+        if (vazias >= 3) return fim('Não ouvi nada; confira o microfone e clique para tentar de novo.');
+        return religar();
+      };
+      rec.start();
+    };
+    const religar = () => { try { ouvir(); } catch { fim('Não foi possível continuar o ditado.'); } };
+    ta.addEventListener('input', digitou);
+    b.classList.add('gravando'); b.setAttribute('aria-pressed', 'true');
+    ativo = { ta, parar: () => { querer = false; try { rec?.stop(); } catch { fim(); } } };
+    try { ouvir(); } catch { fim('Não foi possível iniciar o ditado.'); }
+  }
   const equipar = (raiz) => raiz.querySelectorAll?.('textarea:not([data-ditado])').forEach((ta) => {
     if (ls.get(LS_DIT) !== 'sim' || ta.readOnly || ta.disabled) return;
     ta.dataset.ditado = '1';
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'dit-btn'; b.title = 'Ditar (fale em português; clique de novo para parar)'; b.innerHTML = `${icone('microfone')}<span class="sr-only">Ditar</span>`;
+    b.setAttribute('aria-pressed', 'false');
     ta.after(b);
     const aviso = document.createElement('small');
     aviso.className = 'dit-aviso'; aviso.hidden = true; aviso.setAttribute('aria-live', 'polite');
     b.after(aviso);
     const dizer = (txt) => { aviso.textContent = txt; aviso.hidden = !txt; };
-    b.addEventListener('click', () => {
-      if (ativo) { ativo.stop(); return; }
-      const rec = new Reconhecedor();
-      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;   // mostra o texto ao vivo enquanto fala
-      if ('processLocally' in rec) rec.processLocally = true;   // no próprio computador, quando o navegador permite
-      const base = ta.value;
-      let dito = '';
-      rec.onresult = (e) => {
-        let parcial = '';
-        for (let i = e.resultIndex; i < e.results.length; i += 1) {
-          const t = e.results[i][0].transcript;
-          if (e.results[i].isFinal) dito += t.trim() + ' '; else parcial += t;   // parcial aparece na hora
-        }
-        ta.value = (base ? base.replace(/\s*$/, ' ') : '') + (dito + parcial).trim();
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-      };
-      rec.onstart = () => dizer('Ouvindo… fale; clique de novo para parar.');
-      rec.onend = () => { ativo = null; b.classList.remove('gravando'); if (!dito.trim()) dizer(''); else dizer(''); };
-      rec.onerror = (e) => {
-        ativo = null; b.classList.remove('gravando');
-        dizer({ 'not-allowed': 'Permita o microfone no navegador para ditar.', 'service-not-allowed': 'O navegador não permitiu a transcrição aqui.',
-          'no-speech': 'Não ouvi nada; tente de novo mais perto do microfone.', 'audio-capture': 'Nenhum microfone encontrado.',
-          network: 'Sem conexão para transcrever agora.' }[e.error] ?? 'Não foi possível transcrever agora.');
-      };
-      try { dizer(''); rec.start(); ativo = rec; b.classList.add('gravando'); }
-      catch { dizer('Não foi possível iniciar o ditado.'); }
+    b.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const era = ativo?.ta;
+      ativo?.parar();
+      if (era !== ta) iniciar(ta, b, dizer);   // clicar em outro campo passa o ditado para ele
     });
   });
   equipar(document);
-  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && equipar(n.matches?.('textarea') ? n.parentElement : n))))
+  // fechar a janela (Confirmar, Fechar, Esc) desliga o microfone
+  document.addEventListener('close', () => ativo?.parar(), true);
+  new MutationObserver((ms) => { if (ativo && !ativo.ta.isConnected) ativo.parar(); ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && equipar(n.matches?.('textarea') ? n.parentElement : n))); })
     .observe(document.body, { childList: true, subtree: true });
   return equipar;
 }
@@ -119,7 +152,7 @@ function prefsExtras(equiparDitado) {
   d?.addEventListener('change', () => {
     ls.set(LS_DIT, d.checked ? 'sim' : 'nao');
     if (d.checked) equiparDitado?.(document);
-    else document.querySelectorAll('.dit-btn').forEach((b) => { b.previousElementSibling?.removeAttribute('data-ditado'); b.remove(); });
+    else document.querySelectorAll('.dit-btn').forEach((b) => { b.previousElementSibling?.removeAttribute('data-ditado'); if (b.nextElementSibling?.matches('.dit-aviso')) b.nextElementSibling.remove(); b.remove(); });
   });
 }
 
@@ -232,6 +265,27 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzo', data: 'dezembro de 2026', titulo: 'Anestesia e recuperação', aba: 'anestesia', itens: [
+    'No Centro Cirúrgico, a tela Anestesia e recuperação reúne a avaliação pré-anestésica, a ficha da anestesia e a escala de Aldrete.',
+    'Quando a cirurgia tem ficha de anestesia, ela só é concluída depois da alta da recuperação.',
+  ] },
+  { versao: '2026-12-zzn', data: 'dezembro de 2026', titulo: 'Quimioterapia oral', aba: 'quimiooral', itens: [
+    'Em Oncologia, a tela Quimioterapia oral controla o comprimido que o paciente leva para casa: entrega por ciclo, contagem da sobra na volta e adesão.',
+    'As ligações dos dias 3 e 10 aparecem numa lista. Sintoma grave trava a próxima entrega até a avaliação do médico.',
+  ] },
+  { versao: '2026-12-zzm', data: 'dezembro de 2026', titulo: 'Alergia e interação na hora de prescrever', aba: 'segprescricao', itens: [
+    'A receita e a prescrição de horário conferem as alergias do prontuário, o que o paciente já usa e as interações. Alerta grave pede justificativa, que fica registrada e aparece para a enfermagem.',
+    'Farmácia: a tela Alergias e interações traz uma lista inicial para revisar. Cada regra só vale depois de validada.',
+  ] },
+  { versao: '2026-12-zzl', data: 'dezembro de 2026', titulo: 'Ditado funcionando e documentos com o paciente aberto', itens: [
+    'Ditado por voz: o microfone estava bloqueado pelo próprio sistema em todas as telas. Agora o texto aparece enquanto você fala; na primeira vez, permita o microfone no navegador.',
+    'No prontuário e no Consultório, atestado, receita, pedido de exames, encaminhamento, relatório e sumário abrem já com o paciente, e um botão volta ao prontuário.',
+    'Atendimentos anteriores mostram só o que foi realizado: agendados, cancelados, remarcados e faltas ficam de fora.',
+  ] },
+  { versao: '2026-12-zzk', data: 'dezembro de 2026', titulo: 'Datas certas também à noite', itens: [
+    'Das 21h à meia-noite, prazos, vencimentos e idade agora seguem o dia do hospital: a receita não aparece mais vencida antes da hora, e a resposta da ouvidoria no último dia conta como no prazo.',
+    'NFS-e cancelada na última noite do mês fica no mês certo do resumo e do livro.',
+  ] },
   { versao: '2026-12-zzj', data: 'dezembro de 2026', titulo: 'Ditado, campo de evolução, portal permanente e calendário retroativo', itens: [
     'Ditado por voz: o que você fala aparece no campo em tempo real e, se algo der errado (microfone bloqueado, sem internet), um aviso explica o motivo. Continua desligado até você ligar.',
     'Campo de evolução cresce sozinho conforme você escreve — nada de texto espremido ou cortado.',

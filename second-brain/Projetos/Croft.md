@@ -784,6 +784,11 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-670: radioterapia — time-out de posicionamento por fração (tabela radiotherapy_timeouts, migration 273, gate no realizado via changeStatus, coluna no cronograma) (27/12/2026)
 - [x] ADR-671: Consultório Médico em tela própria (data-tab consultorio, fila do consultório, evolução/documentos/concluir) e duas linhas do tempo no PEP (agendados × anteriores; linhaDoTempo devolve anteriores/agendados, sem migration) (27/12/2026)
 - [x] ADR-672: otimizações — ditado por voz com retorno ao vivo e avisos (recursos.js); textarea.ta-grow que cresce com o conteúdo (app.js/style.css); portal com validade de 1 ano renovada a cada acesso/agendamento (janela deslizante, LINK_DIAS=365, sem migration) e emitido no ato do comprovante (portal.garantirLink); visual clínico do portal/comprovante/evolução SOAP; calendário do novo agendamento navega meses anteriores (nvIrMes, piso 24 meses, só visualização) (28/12/2026)
+- [x] ADR-673: dia do hospital (e não o de UTC) em prazos, vencimentos, idade e mês; consultas em fila no pg (`src/services/dia.ts`, `conectar()`), sem migration; substitui o PR 104 (28/12/2026)
+- [x] ADR-674: ditado por voz (microfone estava bloqueado pela Permissions-Policy), documentos do prontuário e do Consultório com o paciente aberto e "Atendimentos anteriores" só com os realizados, sem migration (28/12/2026)
+- [x] ADR-675: alergia, repetição e interação na receita e na prescrição de horário, com justificativa registrada; grupos e interações validados pela farmácia (migration 274) (28/12/2026)
+- [x] ADR-676: quimioterapia oral — entrega por ciclo com lote, contagem da sobra, adesão, ligações nos dias 3 e 10 e avaliação médica do sintoma grave (migration 275) (28/12/2026)
+- [x] ADR-677: registro anestésico e recuperação — avaliação pré-anestésica, ficha com jejum e lançamentos, escala de Aldrete e alta da RPA antes de concluir a cirurgia (migration 276) (28/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
