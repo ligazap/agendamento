@@ -127,23 +127,46 @@ export async function extrasImpressos(db: Db, ctx: Ctx, appointmentId: string, u
   return { qrHtml, localHtml, preparoHtml };
 }
 
-/** `rodape`: bloco fora do texto congelado (o kit da primeira consulta, ADR-565). `extras`: QR, local e preparo (ADR-633). */
+/** Bloco do portal do paciente no comprovante (ADR-672): no ato do agendamento, o paciente já sai com o acesso ao portal. */
+export function portalBlocoImpresso(portal: { ja_ativo: boolean; link: string | null } | null | undefined) {
+  if (!portal) return '';
+  if (portal.link) return `<section class="bloco portal"><h2>Portal do paciente</h2>
+    <p>Acompanhe seus agendamentos, o preparo, seus laudos e seus dados por este link pessoal:</p>
+    <p class="texto"><b>${esc(portal.link)}</b></p>
+    <p class="muted small">O acesso pede sua data de nascimento e continua válido enquanto você usar. É pessoal: não repasse.</p></section>`;
+  if (portal.ja_ativo) return `<section class="bloco portal"><h2>Portal do paciente</h2>
+    <p>Você já tem acesso ao portal do paciente pelo link enviado anteriormente — ele continua válido.</p></section>`;
+  return '';
+}
+
+/** `rodape`: bloco fora do texto congelado (o kit da primeira consulta, ADR-565). `extras`: QR, local, preparo e portal (ADR-633/672). */
 export function paginaImpressa(c: Comprovante, hospital: string, tz: string, url: string, topo = '', rodape = '',
-  extras: { qrHtml?: string; localHtml?: string; preparoHtml?: string } = {}) {
+  extras: { qrHtml?: string; localHtml?: string; preparoHtml?: string; portalHtml?: string } = {}) {
   const aviso = c.situacao === 'valido' ? '' : `<div class="card">Atenção: este agendamento está ${esc(c.situacao.replace('_', ' '))}. O comprovante não vale mais.</div>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Comprovante ${esc(c.codigo)}</title>
-<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:20px 16px 48px;color:#1f2933;background:#f7f9fa;line-height:1.5}
-.muted{color:#5f6b76}.card{border:1px solid #f3b2b2;background:#fdecec;border-radius:12px;padding:10px 14px;margin:10px 0}
-.verif{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid #d6e0e6;border-radius:12px;padding:10px 14px;margin:14px 0;background:#fff}
-.verif .qr{width:104px;height:104px;flex:0 0 auto}.verif .qr svg{width:100%;height:100%}
-.bloco{border:1px solid #d6e0e6;border-radius:12px;padding:10px 16px;margin:12px 0;background:#fff}
-.bloco h2{font-size:15px;margin:.2rem 0 .4rem}.bloco ul{margin:.2rem 0;padding-left:1.1rem}.bloco li{margin:2px 0}${ESTILO_IMPRESSO}</style></head>
-<body>${topo}<div class="doc">${aviso}<p class="muted">${esc(hospital)}</p><h1>Comprovante de agendamento</h1>
-<p class="texto">${esc(c.texto).replace(/\n/g, '<br>')}</p><p>Emitido em ${esc(diaBR(c.emitido.em, tz))}.</p>
+<style>
+:root{--marca:#0f766e;--marca2:#0d9488;--ink:#13303a;--muted:#5a6b74;--linha:#dde7eb}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:0 16px 48px;color:var(--ink);background:#eef3f5;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:6px;background:linear-gradient(90deg,var(--marca),var(--marca2));z-index:2}
+.doc{background:#fff;border:1px solid var(--linha);border-radius:16px;padding:22px 22px 10px;margin:18px 0;box-shadow:0 1px 2px rgba(16,40,50,.04),0 8px 22px rgba(16,40,50,.06)}
+h1{font-size:1.45rem;margin:2px 0 10px;letter-spacing:-.01em}
+.muted{color:var(--muted)}.small{font-size:.82rem}
+.card{border:1px solid #f0b8b2;background:#fef3f2;border-radius:12px;padding:10px 14px;margin:10px 0}
+.verif{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1px solid var(--linha);border-radius:14px;padding:12px 16px;margin:16px 0;background:#f7fbfb}
+.verif .qr{width:108px;height:108px;flex:0 0 auto}.verif .qr svg{width:100%;height:100%}
+.bloco{border:1px solid var(--linha);border-radius:14px;padding:12px 18px;margin:14px 0;background:#fff}
+.bloco.portal{background:#f3faf8;border-color:#bfe3db}
+.bloco h2{font-size:15px;margin:.2rem 0 .5rem;color:var(--marca);display:flex;align-items:center;gap:7px}
+.bloco h2::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--marca2);flex:0 0 auto}
+.bloco ul{margin:.2rem 0;padding-left:1.1rem}.bloco li{margin:3px 0}
+.texto{font-size:1.06rem;line-height:1.6}${ESTILO_IMPRESSO}</style></head>
+<body>${topo}<div class="doc">${aviso}<p class="muted small" style="margin:0 0 2px;text-transform:uppercase;letter-spacing:.06em;font-weight:600">${esc(hospital)}</p><h1>Comprovante de agendamento</h1>
+<p class="texto">${esc(c.texto).replace(/\n/g, '<br>')}</p><p class="muted small">Emitido em ${esc(diaBR(c.emitido.em, tz))}.</p>
 <div class="verif">${extras.qrHtml ?? ''}<div><p class="muted small" style="margin:0">Comprovante ${esc(c.codigo)}</p>
-<p style="margin:2px 0"><b>Verificação ${esc(c.verificacao)}</b></p><p class="muted small" style="margin:0">Confira em ${esc(url)}</p></div></div>
-${extras.localHtml ?? ''}${extras.preparoHtml ?? ''}</div>${rodape}
+<p style="margin:2px 0;font-size:1.05rem"><b>Verificação ${esc(c.verificacao)}</b></p><p class="muted small" style="margin:0">Confira em ${esc(url)}</p></div></div>
+${extras.localHtml ?? ''}${extras.preparoHtml ?? ''}${extras.portalHtml ?? ''}</div>${rodape}
 <p class="muted small naoimprime">Imprima pelo navegador (Ctrl+P). Hash do conteúdo: ${esc(c.hash)}</p></body></html>`;
 }
 

@@ -112,7 +112,7 @@ function ask(title, html, fields = []) {
   $('#modalBody').innerHTML = `<h2>${esc(title)}</h2>${html ?? ''}` + fields.map((f) => `<label>${esc(f.label)}${
     f.type === 'checks' ? `<span class="checks" data-checks="${f.name}">${f.options.map((o) => `<label class="small"><input type="checkbox" value="${esc(o[0])}"${(f.value ?? []).includes(o[0]) ? ' checked' : ''}> ${esc(o[1])}</label>`).join(' ')}</span>`
     : f.options ? `<select name="${f.name}">${f.options.map((o) => `<option value="${esc(o[0])}"${f.value != null && String(o[0]) === String(f.value) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`
-              : f.type === 'textarea' ? `<textarea name="${f.name}" rows="${f.rows ?? 5}" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder ?? '')}">${esc(f.value ?? '')}</textarea>`
+              : f.type === 'textarea' ? `<textarea class="ta-grow" name="${f.name}" rows="${f.rows ?? 5}" ${f.required ? 'required' : ''} placeholder="${esc(f.placeholder ?? '')}">${esc(f.value ?? '')}</textarea>`
               : `<input name="${f.name}" type="${f.type ?? 'text'}" ${f.step ? `step="${f.step}" min="0"` : ''} ${f.required ? 'required' : ''} value="${esc(f.value ?? '')}">`}</label>`).join('');
   $('#modalOk').hidden = false;
   const draft = modalDraft(title, fields);
@@ -128,6 +128,16 @@ function ask(title, html, fields = []) {
     };
     dlg.returnValue = '';
     dlg.showModal();
+    ajustarTextareas($('#modalBody'));   // o campo cresce conforme o texto (ADR-672)
+  });
+}
+
+/** Faz os <textarea class="ta-grow"> crescerem com o conteúdo, sem barra interna nem texto cortado (ADR-672). */
+function ajustarTextareas(raiz) {
+  raiz.querySelectorAll('textarea.ta-grow').forEach((ta) => {
+    const crescer = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, Math.round(innerHeight * 0.6))}px`; };
+    if (!ta.dataset.grow) { ta.dataset.grow = '1'; ta.addEventListener('input', crescer); }
+    crescer();
   });
 }
 
@@ -745,14 +755,16 @@ async function nvFeriadosDoAno(ano) {
 /** Mês do calendário: define o período da busca (de hoje, ou do dia 1, até o fim do mês). */
 async function nvIrMes(ym) {
   const hoje = today();
-  if (ym < hoje.slice(0, 7)) ym = hoje.slice(0, 7);
+  // Permite navegar meses anteriores só para visualização (ADR-672); o piso é 24 meses atrás e marcar no passado segue bloqueado.
+  const piso = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 1 - 24, 1)).toISOString().slice(0, 7);
+  if (ym < piso) ym = piso;
   nv.mes = ym;
   const [Y, M] = ym.split('-').map(Number);
   const ultimo = new Date(Date.UTC(Y, M, 0)).getUTCDate();
-  $('#nvIni').value = `${ym}-01` < hoje ? hoje : `${ym}-01`;
+  $('#nvIni').value = ym === hoje.slice(0, 7) ? hoje : `${ym}-01`;
   $('#nvFim').value = `${ym}-${String(ultimo).padStart(2, '0')}`;
   $('#nvMes').textContent = nvTitulo(nvMesNome());
-  $('#nvMesAnt').disabled = ym <= hoje.slice(0, 7);
+  $('#nvMesAnt').disabled = ym <= piso;
   await nvFeriadosDoAno(Y);
   nvCalendario(); nvListaFeriados();
 }
@@ -20681,11 +20693,13 @@ const ppAbrir = async (pr) => {
     ['Situação', (p) => `${badge(p.situacao)}${p.resolucao ? `<div class="sub">${ppData(p.resolucao.data)}: ${esc(p.resolucao.observacao)}</div>` : ''}`],
     ['', (p) => (p.situacao === 'ativo' ? `<button class="sm" data-pp-pres="${p.id}">Resolver</button>` : '')],
   ], r.problemas);
-  $('#ppEvolucoes').innerHTML = r.evolucoes.length ? r.evolucoes.map((e) => `<div class="pp-ev"><div><b>${esc(PP_TIPO[e.tipo] ?? e.tipo)}</b> · ${esc(e.codigo)} · ${dataHora(e.assinado.em)}
-      · ${esc(e.profissional)}${e.atendimento ? ` · ${esc(e.atendimento)}` : ''} <button class="sm" data-pp-ad="${e.id}">Adendo</button></div>
-      ${e.subjetivo ? `<p><b>S</b> ${esc(e.subjetivo)}</p>` : ''}${e.objetivo ? `<p><b>O</b> ${esc(e.objetivo)}</p>` : ''}<p><b>A</b> ${esc(e.avaliacao)}</p><p><b>P</b> ${esc(e.plano)}</p>
+  const soap = (k, rotulo, txt) => (txt ? `<div class="soap"><span class="soap-k soap-${k.toLowerCase()}" title="${rotulo}">${k}</span><span class="soap-t">${esc(txt)}</span></div>` : '');
+  $('#ppEvolucoes').innerHTML = r.evolucoes.length ? r.evolucoes.map((e) => `<article class="pp-ev"><header class="pp-ev-cab"><span class="pp-ev-tipo">${esc(PP_TIPO[e.tipo] ?? e.tipo)}</span>
+      <span class="sub">${esc(e.codigo)} · ${dataHora(e.assinado.em)} · ${esc(e.profissional)}${e.atendimento ? ` · ${esc(e.atendimento)}` : ''}</span>
+      <button class="sm" data-pp-ad="${e.id}">Adendo</button></header>
+      <div class="pp-soap">${soap('S', 'Subjetivo', e.subjetivo)}${soap('O', 'Objetivo', e.objetivo)}${soap('A', 'Avaliação', e.avaliacao)}${soap('P', 'Plano', e.plano)}</div>
       ${e.adendos.map((d) => `<p class="pp-adendo"><b>Adendo ${esc(d.codigo)}</b> · ${dataHora(d.assinado.em)} · ${esc(d.profissional)}: ${esc(d.texto)}</p>`).join('')}
-      <div class="sub">assinado por ${esc(e.assinado.por)}</div></div>`).join('') : '<p class="muted">Nenhuma evolução.</p>';
+      <div class="sub">assinado por ${esc(e.assinado.por)}</div></article>`).join('') : '<p class="muted">Nenhuma evolução.</p>';
   $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
   $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento anterior.');
   ppRenderVitais(sv.afericoes);

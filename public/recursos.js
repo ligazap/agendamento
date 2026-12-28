@@ -62,21 +62,36 @@ function ditado() {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'dit-btn'; b.title = 'Ditar (fale em português; clique de novo para parar)'; b.innerHTML = `${icone('microfone')}<span class="sr-only">Ditar</span>`;
     ta.after(b);
+    const aviso = document.createElement('small');
+    aviso.className = 'dit-aviso'; aviso.hidden = true; aviso.setAttribute('aria-live', 'polite');
+    b.after(aviso);
+    const dizer = (txt) => { aviso.textContent = txt; aviso.hidden = !txt; };
     b.addEventListener('click', () => {
       if (ativo) { ativo.stop(); return; }
       const rec = new Reconhecedor();
-      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = false;
+      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;   // mostra o texto ao vivo enquanto fala
       if ('processLocally' in rec) rec.processLocally = true;   // no próprio computador, quando o navegador permite
       const base = ta.value;
       let dito = '';
       rec.onresult = (e) => {
-        for (let i = e.resultIndex; i < e.results.length; i += 1) if (e.results[i].isFinal) dito += e.results[i][0].transcript.trim() + ' ';
-        ta.value = (base ? base.replace(/\s*$/, ' ') : '') + dito.trim();
+        let parcial = '';
+        for (let i = e.resultIndex; i < e.results.length; i += 1) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) dito += t.trim() + ' '; else parcial += t;   // parcial aparece na hora
+        }
+        ta.value = (base ? base.replace(/\s*$/, ' ') : '') + (dito + parcial).trim();
         ta.dispatchEvent(new Event('input', { bubbles: true }));
       };
-      rec.onend = () => { ativo = null; b.classList.remove('gravando'); };
-      rec.onerror = () => { ativo = null; b.classList.remove('gravando'); };
-      rec.start(); ativo = rec; b.classList.add('gravando');
+      rec.onstart = () => dizer('Ouvindo… fale; clique de novo para parar.');
+      rec.onend = () => { ativo = null; b.classList.remove('gravando'); if (!dito.trim()) dizer(''); else dizer(''); };
+      rec.onerror = (e) => {
+        ativo = null; b.classList.remove('gravando');
+        dizer({ 'not-allowed': 'Permita o microfone no navegador para ditar.', 'service-not-allowed': 'O navegador não permitiu a transcrição aqui.',
+          'no-speech': 'Não ouvi nada; tente de novo mais perto do microfone.', 'audio-capture': 'Nenhum microfone encontrado.',
+          network: 'Sem conexão para transcrever agora.' }[e.error] ?? 'Não foi possível transcrever agora.');
+      };
+      try { dizer(''); rec.start(); ativo = rec; b.classList.add('gravando'); }
+      catch { dizer('Não foi possível iniciar o ditado.'); }
     });
   });
   equipar(document);
@@ -217,6 +232,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzj', data: 'dezembro de 2026', titulo: 'Ditado, campo de evolução, portal permanente e calendário retroativo', itens: [
+    'Ditado por voz: o que você fala aparece no campo em tempo real e, se algo der errado (microfone bloqueado, sem internet), um aviso explica o motivo. Continua desligado até você ligar.',
+    'Campo de evolução cresce sozinho conforme você escreve — nada de texto espremido ou cortado.',
+    'Portal do paciente: o link não vence mais para quem usa (renova a cada acesso e a cada novo agendamento; só expira após 1 ano sem uso) e já sai no comprovante, no ato do agendamento.',
+    'Visual mais caprichado no portal, no comprovante e na evolução do prontuário (SOAP com marcadores S/O/A/P).',
+    'No calendário do novo agendamento dá para voltar meses anteriores e consultar os atendimentos passados (marcar no passado continua bloqueado).',
+  ] },
   { versao: '2026-12-zzi', data: 'dezembro de 2026', titulo: 'Consultório Médico com área própria e duas linhas do tempo no prontuário', aba: 'consultorio', itens: [
     'Consultório Médico agora é uma tela só sua, separada do PEP: a fila do consultório abre a ficha num clique, com resumo clínico, sinais vitais, evolução SOAP, os documentos (atestado, receita, pedido de exames, encaminhamento, relatório, sumário) e o botão de concluir o atendimento.',
     'Prontuário Eletrônico: a linha do tempo virou duas — "Atendimentos agendados" (o que ainda vai acontecer) e "Atendimentos anteriores" (todo o histórico já ocorrido). As duas também aparecem, compactas, no Consultório.',

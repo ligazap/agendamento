@@ -225,9 +225,18 @@ label.inline > input { margin-top: 0; width: auto; }
 .pp-alerg { display: inline-block; margin: 2px 4px 0 0; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; background: #fee2e2; color: #991b1b; }
 .pp-alerg.pp-leve { background: #fef3c7; color: #92400e; }
 .pp-alerg.pp-anafilaxia { background: #991b1b; color: #fff; }
-.pp-ev { border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.pp-ev { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; background: var(--card); box-shadow: var(--shadow-1); border-left: 4px solid var(--accent); }
 .pp-ev p { margin: 4px 0; }
-.pp-adendo { background: #f8fafc; border-left: 3px solid #94a3b8; padding: 4px 8px; }
+.pp-ev-cab { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.pp-ev-tipo { font-weight: 700; color: var(--brand); font-size: 1.02rem; }
+.pp-ev-cab .sub { color: var(--muted); font-size: 12px; }
+.pp-ev-cab button { margin-left: auto; }
+.pp-soap { display: grid; gap: 6px; }
+.soap { display: grid; grid-template-columns: 1.7rem 1fr; gap: .55rem; align-items: start; }
+.soap-k { width: 1.5rem; height: 1.5rem; border-radius: 7px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; background: var(--accent); }
+.soap-s { background: var(--cyan); } .soap-o { background: var(--brand); } .soap-a { background: #b45309; } .soap-p { background: #047857; }
+.soap-t { line-height: 1.5; white-space: pre-line; align-self: center; }
+.pp-adendo { background: var(--surface-2); border-left: 3px solid var(--muted); border-radius: 0 8px 8px 0; padding: 5px 10px; margin: 6px 0; }
 /* Resumo clínico do PEP (ADR-632) */
 .pp-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0; }
 .pp-rc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface-2); }
@@ -252,6 +261,7 @@ label.inline > input { margin-top: 0; width: auto; }
 
 /* Licitações */
 textarea { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: .4rem .5rem; width: 100%; background: #fff; margin-top: .2rem; resize: vertical; }
+textarea.ta-grow { overflow-y: hidden; resize: none; line-height: 1.45; }   /* cresce com o conteúdo (ADR-672) */
 .checks { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin-top: .3rem; }
 .checks label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; color: var(--ink); }
 .checks input { width: auto; margin: 0; }

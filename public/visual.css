@@ -460,6 +460,7 @@ body.modo-painel { overflow: hidden; }
   padding: 0; border-radius: 50%; color: var(--accent); }
 .dit-btn .ico { width: 16px; height: 16px; }
 .dit-btn.gravando { background: #ef4444; border-color: #ef4444; color: #fff; animation: md-pulso 1.4s infinite; }
+.dit-aviso { display: block; clear: both; margin: -1.4rem .2rem .3rem; font-size: 12px; color: var(--muted); }
 .prefs-chk { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; margin: .2rem 0 .5rem; font-size: 13px; }
 .prefs-chk input { width: auto; height: auto; margin: 0; }
 .prefs-chk small { flex-basis: 100%; padding-left: 1.4rem; color: var(--muted); }

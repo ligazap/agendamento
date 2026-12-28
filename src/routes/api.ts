@@ -5046,16 +5046,23 @@ api.post('/task-forces/:id/cancel', allow('admin'), h(async (req, res) => {
 // ---------------------------------------------------------------- comprovante de agendamento (ADR-183)
 api.post('/appointments/:id/receipt', allow(...BOT_AND_STAFF), h(async (req, res) => {
   const id = uuidParam(req);
-  const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
-  res.status(r.ja_emitido ? 200 : 201).json(r);
+  const { r, portal } = await tx(req, async (db) => ({   // ADR-672: emite o portal no ato do comprovante
+    r: await cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`),
+    portal: await portalSvc.garantirLinkDoAgendamento(db, req.ctx, id, baseLink(req)),
+  }));
+  const out: typeof r & { portal?: unknown } = { ...r, portal };
+  if (portal?.link) out.mensagem_whatsapp = `${r.mensagem_whatsapp}\n\n🔐 Seu portal do paciente: ${portal.link}`;
+  res.status(r.ja_emitido ? 200 : 201).json(out);
 }));
 api.get('/appointments/:id/receipt/print', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
-  const r = await tx(req, (db) => cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`));
+  const { r, kit, extras, portal } = await tx(req, async (db) => {
+    const rr = await cmp.emitir(db, req.ctx, id, (v) => `${baseLink(req)}/verificar/${v}`);
+    return { r: rr, kit: await rf.kitHtml(db, id), extras: await cmp.extrasImpressos(db, req.ctx, id, rr.url),
+      portal: await portalSvc.garantirLinkDoAgendamento(db, req.ctx, id, baseLink(req)) };
+  });
   res.type('html').setHeader('Content-Disposition', `inline; filename="${r.codigo}.html"`);
-  const kit = await tx(req, (db) => rf.kitHtml(db, id));
-  const extras = await tx(req, (db) => cmp.extrasImpressos(db, req.ctx, id, r.url));
-  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url, '', kit, extras));
+  res.send(cmp.paginaImpressa(r, req.ctx.tenantName, req.ctx.timezone, r.url, '', kit, { ...extras, portalHtml: cmp.portalBlocoImpresso(portal) }));
 }));
 
 // ---------------------------------------------------------------- check-out da consulta (ADR-184)
