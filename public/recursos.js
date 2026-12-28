@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzm', data: 'dezembro de 2026', titulo: 'Alergia e interação na hora de prescrever', aba: 'segprescricao', itens: [
+    'A receita e a prescrição de horário conferem as alergias do prontuário, o que o paciente já usa e as interações. Alerta grave pede justificativa, que fica registrada e aparece para a enfermagem.',
+    'Farmácia: a tela Alergias e interações traz uma lista inicial para revisar. Cada regra só vale depois de validada.',
+  ] },
   { versao: '2026-12-zzl', data: 'dezembro de 2026', titulo: 'Ditado funcionando e documentos com o paciente aberto', itens: [
     'Ditado por voz: o microfone estava bloqueado pelo próprio sistema em todas as telas. Agora o texto aparece enquanto você fala; na primeira vez, permita o microfone no navegador.',
     'No prontuário e no Consultório, atestado, receita, pedido de exames, encaminhamento, relatório e sumário abrem já com o paciente, e um botão volta ao prontuário.',

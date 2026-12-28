@@ -359,6 +359,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
   docFaixa(tab);
+  ({ segprescricao: loadSegPresc })[tab]?.();
   ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, adiantamento: adcCarregar, orcavulso: oaCarregar, repasseeixos: reCarregar, hubdash: paCarregar, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, sumarios: loadDischargeSummaries, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, atualcadastro: loadUpdateRequests, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, lembreteescalonado: loadStaggered, pesquisawhatsapp: loadSurveyWa, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, puncaovenosa: loadPeripheralIv, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, consultorio: loadConsultorio, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, laudoportal: loadReportPortal, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, infusao: loadInfusion, examesdia: loadExamWorklist, validacaofarmacia: loadPharmaQueue, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 
@@ -9663,9 +9664,10 @@ $('#rxNova').onclick = run(async () => {
     { name: 'endereco_paciente', label: 'Endereço completo do paciente (controle especial)' },
     { name: 'listas', label: 'Controle especial: as substâncias são das listas C1/C5?', options: [['nao', 'Não se aplica'], ['sim', 'Sim, confirmo: listas C (não A nem B)']] }]);
   if (!f) return;
-  const r = await api('POST', '/prescriptions', { tipo: f.tipo, protocolo: f.protocolo, itens: rxItens(f.itens),
+  const r = await comAlertas('/prescriptions', { tipo: f.tipo, protocolo: f.protocolo, itens: rxItens(f.itens),
     endereco_paciente: f.endereco_paciente || undefined, confirma_listas_c: f.tipo === 'controle_especial' ? f.listas === 'sim' : undefined });
-  toast(`Receita ${r.codigo} emitida`); $('#rxBusca').value = docCtx?.prontuario ?? r.codigo; await loadRx(); await rxImprimir(r.id);
+  if (!r) return toast('Receita não emitida', true);
+  toast(`Receita ${r.codigo} emitida${avisosPresc(r)}`); $('#rxBusca').value = docCtx?.prontuario ?? r.codigo; await loadRx(); await rxImprimir(r.id);
 });
 $('#rxEmitente').onclick = run(async () => {
   const e = rxEmitente ?? {};
@@ -19169,7 +19171,7 @@ const loadMedSchedule = run(async () => {
   $('#vzResumo').innerHTML = `<div><b>${r.resumo.prescricoes}</b><span>prescrições</span></div><div><b>${r.resumo.administrados}/${r.resumo.horarios}</b><span>horários administrados</span></div>`
     + `<div class="${r.resumo.atrasados ? 'err' : ''}"><b>${r.resumo.atrasados}</b><span>atrasados (60 min)</span></div><div><b>${r.resumo.nao_administrados}</b><span>não administrados</span></div>`;
   $('#vzList').innerHTML = r.itens.length ? table([['Paciente', (o) => esc(o.paciente)],
-    ['Medicamento', (o) => `${esc(o.medicamento)} ${esc(o.dose)} ${esc(o.via_nome)} ${o.intervalo_h}/${o.intervalo_h} h${o.alta_vigilancia ? ' ' + bdg('cancelado', 'alta vigilância') : ''}<div class="sub">${esc(o.prescrito_por)}</div>`],
+    ['Medicamento', (o) => `${esc(o.medicamento)} ${esc(o.dose)} ${esc(o.via_nome)} ${o.intervalo_h}/${o.intervalo_h} h${o.alta_vigilancia ? ' ' + bdg('cancelado', 'alta vigilância') : ''}<div class="sub">${esc(o.prescrito_por)}</div>${o.alerta_justificado ? `<div class="err small">${o.alerta_justificado.alertas.map(esc).join('<br>')}<br>Justificativa: ${esc(o.alerta_justificado.justificativa)}</div>` : ''}`],
     ['Horários', (o) => o.horarios.map((h) => h.situacao === 'administrado' || h.situacao === 'nao_administrado' ? `${bdg(VZ_SIT[h.situacao][0], `${hhmm(h.horario)} ${VZ_SIT[h.situacao][1]}`)}`
       : `<button class="small${h.situacao === 'atrasado' ? ' danger' : ''}" data-vz-chk="${o.id}" data-vz-h="${h.horario}" data-vz-av="${o.alta_vigilancia ? 1 : ''}">${esc(hhmm(h.horario))}</button>`).join(' ')],
     ['', (o) => pode ? `<button class="small" data-vz-susp="${o.id}">Suspender</button>` : '']], r.itens)
@@ -19184,8 +19186,10 @@ $('#vzNova').onclick = run(async () => {
     { name: 'dias', label: 'Duração (dias)', type: 'number', value: '7', required: true }, { name: 'av', label: 'Alta vigilância', options: [['nao', 'Não'], ['sim', 'Sim']] },
     { name: 'pr', label: 'Prescrito por', required: true }]);
   if (!f) return;
-  await api('POST', '/med-orders', { paciente_id: p.id, medicamento: f.m, dose: f.d, via: f.v, intervalo_h: Number(f.i), primeiro_horario: new Date(f.ini).toISOString(), dias: Number(f.dias),
-    alta_vigilancia: f.av === 'sim', prescrito_por: f.pr }); toast('Prescrição aprazada'); loadMedSchedule();
+  const r = await comAlertas('/med-orders', { paciente_id: p.id, medicamento: f.m, dose: f.d, via: f.v, intervalo_h: Number(f.i), primeiro_horario: new Date(f.ini).toISOString(), dias: Number(f.dias),
+    alta_vigilancia: f.av === 'sim', prescrito_por: f.pr });
+  if (!r) return toast('Prescrição não gravada', true);
+  toast(`Prescrição aprazada${avisosPresc(r)}`); loadMedSchedule();
 });
 document.querySelector('#tab-aprazamento').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-vz-chk],[data-vz-susp]'); if (!bt) return;
@@ -19199,6 +19203,65 @@ document.querySelector('#tab-aprazamento').onclick = run(async (ev) => {
   if (!f) return;
   const r = await api('POST', `/med-orders/${bt.dataset.vzChk}/administrations`, { horario: bt.dataset.vzH, administrado: f.a === 'sim', ...(f.mot ? { motivo: f.mot } : {}), ...(f.dc ? { segunda_checagem: f.dc } : {}) });
   toast(r.atrasado ? `Checado com ${r.atraso_min} min de atraso` : 'Checagem registrada'); loadMedSchedule();
+});
+
+// ------------------------------------------------------------------ alergia e interação na prescrição (ADR-675)
+/** Envia a prescrição; com alerta que exige justificativa, mostra os alertas e pergunta. null = desistiu. */
+async function comAlertas(path, corpo) {
+  try { return await api('POST', path, corpo); } catch (e) {
+    if (e.code !== 'ALERTA_DE_PRESCRICAO') throw e;
+    const l = (exige) => (e.details?.alertas ?? []).filter((a) => a.exige === exige).map((a) => `<li>${esc(a.texto)}</li>`).join('');
+    const f = await ask('Alerta na prescrição', `<ul class="err small">${l(true)}</ul>${l(false) ? `<ul class="small">${l(false)}</ul>` : ''}
+      <p class="small">Feche para trocar o medicamento. Para prescrever mesmo assim, justifique: fica registrado com o seu nome.</p>`,
+    [{ name: 'j', label: 'Justificativa (mínimo de 10 caracteres)', type: 'textarea', rows: 3, required: true }]);
+    return f ? api('POST', path, { ...corpo, justificativa_alerta: f.j }) : null;
+  }
+}
+const avisosPresc = (r) => (r.alertas?.length ? `. Atenção: ${r.alertas.join('; ')}` : '');
+const SGP_SIT = { em_revisao: ['pendente', 'em revisão'], validada: ['confirmado', 'validada'], inativa: ['cancelado', 'inativa'] };
+const SGP_GRAV = { contraindicada: ['cancelado', 'contraindicada'], grave: ['cancelado', 'grave'], moderada: ['pendente', 'moderada'] };
+const loadSegPresc = run(async () => {
+  const r = await api('GET', '/prescription-safety'), pode = ['farmacia', 'admin'].includes(state.me?.papel), s = r.resumo, ver = $('#sgpVer').value;
+  for (const b of ['#sgpInter', '#sgpGrupo', '#sgpSug']) $(b).hidden = !pode;
+  $('#sgpResumo').innerHTML = `<div><b>${s.interacoes_validadas}</b><span>interações valendo</span></div><div class="${s.interacoes_em_revisao ? 'err' : ''}"><b>${s.interacoes_em_revisao}</b><span>interações em revisão</span></div>`
+    + `<div><b>${s.grupos_validados}</b><span>grupos valendo</span></div><div class="${s.grupos_em_revisao ? 'err' : ''}"><b>${s.grupos_em_revisao}</b><span>grupos em revisão</span></div><div><b>${s.justificativas_30d}</b><span>prescrições justificadas em 30 dias</span></div>`;
+  const sit = (x) => `${bdg(...SGP_SIT[x.situacao])}<div class="sub">${esc(x.inativado ? `${x.inativado.por}: ${x.inativado.motivo}` : x.validado ? x.validado.por : x.criado.por)}</div>`;
+  const bot = (t) => (x) => (!pode || x.situacao === 'inativa' ? '' : `<div class="actions">${x.situacao === 'em_revisao' ? `<button class="sm" data-sgp-val="${t}/${x.id}">Validar</button>` : ''}<button class="sm" data-sgp-off="${t}/${x.id}">Inativar</button></div>`);
+  $('#sgpList').innerHTML = ver === 'grupos' ? (r.grupos.length ? table([['Grupo', (g) => `<b>${esc(g.nome)}</b>`], ['Medicamentos', (g) => esc(g.medicamentos.join(', '))], ['Situação', sit], ['', bot('groups')]], r.grupos)
+    : '<p class="muted">Nenhum grupo. Sem grupos, a alergia a penicilina não alerta na amoxicilina.</p>')
+    : ver === 'justificativas' ? (r.justificativas.length ? table([['Quando', (j) => `${esc(dataHora(j.em))}<div class="sub">${esc(j.por)}</div>`], ['Paciente', (j) => `${esc(j.paciente)}<div class="sub">${esc(j.prontuario ?? '')} · ${esc(j.origem_nome)}</div>`],
+      ['Alertas', (j) => j.alertas.map((a) => `<div class="small">${esc(a)}</div>`).join('')], ['Justificativa', (j) => esc(j.justificativa)]], r.justificativas) : '<p class="muted">Nenhuma prescrição justificada em 30 dias.</p>')
+      : r.interacoes.length ? table([['Interação', (i) => `<b>${esc(i.a)}</b> × <b>${esc(i.b)}</b>`], ['Gravidade', (i) => bdg(...SGP_GRAV[i.gravidade])],
+        ['Efeito e conduta', (i) => `${esc(i.efeito)}${i.conduta ? `<div class="sub">${esc(i.conduta)}</div>` : ''}`], ['Situação', sit], ['', bot('interactions')]], r.interacoes)
+        : '<p class="muted">Nenhuma interação cadastrada. "Carregar sugestões" traz uma lista inicial para a farmácia revisar.</p>';
+});
+$('#sgpRefresh').onclick = () => loadSegPresc();
+$('#sgpVer').onchange = () => loadSegPresc();
+$('#sgpInter').onclick = run(async () => {
+  const f = await ask('Nova interação', '<p class="small">Informe o princípio ativo ou o nome de um grupo cadastrado. Só vale depois de validada.</p>', [{ name: 'a', label: 'Medicamento ou grupo', required: true },
+    { name: 'b', label: 'Com', required: true }, { name: 'g', label: 'Gravidade', options: [['grave', 'Grave (exige justificativa)'], ['contraindicada', 'Contraindicada (exige justificativa)'], ['moderada', 'Moderada (só avisa)']] },
+    { name: 'e', label: 'Efeito', required: true }, { name: 'c', label: 'Conduta (opcional)' }]);
+  if (!f) return;
+  await api('POST', '/prescription-safety/interactions', { a: f.a, b: f.b, gravidade: f.g, efeito: f.e, ...(f.c ? { conduta: f.c } : {}) });
+  toast('Interação cadastrada, em revisão'); $('#sgpVer').value = 'interacoes'; loadSegPresc();
+});
+$('#sgpGrupo').onclick = run(async () => {
+  const f = await ask('Novo grupo', '<p class="small">Medicamentos da mesma família, para a alergia cruzada e para usar nas interações.</p>', [{ name: 'n', label: 'Nome do grupo', required: true },
+    { name: 'm', label: 'Medicamentos, separados por vírgula', type: 'textarea', rows: 3, required: true }]);
+  if (!f) return;
+  await api('POST', '/prescription-safety/groups', { nome: f.n, medicamentos: f.m.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) });
+  toast('Grupo cadastrado, em revisão'); $('#sgpVer').value = 'grupos'; loadSegPresc();
+});
+$('#sgpSug').onclick = run(async () => {
+  if (!await ask('Carregar sugestões', '<p class="small">Inclui grupos e interações conhecidos como "em revisão". Nada passa a valer antes de a farmácia validar cada um.</p>')) return;
+  const r = await api('POST', '/prescription-safety/suggestions', {}); toast(`${r.interacoes} interações e ${r.grupos} grupos incluídos para revisão`); loadSegPresc();
+});
+document.querySelector('#sgpList').onclick = run(async (ev) => {
+  const bt = ev.target.closest('[data-sgp-val],[data-sgp-off]'); if (!bt) return;
+  if (bt.dataset.sgpVal) { await api('POST', `/prescription-safety/${bt.dataset.sgpVal}/validate`, {}); toast('Regra validada: já vale nas prescrições'); return loadSegPresc(); }
+  const f = await ask('Inativar regra', '<p class="small">Deixa de valer nas próximas prescrições.</p>', [{ name: 'm', label: 'Motivo', required: true }]);
+  if (!f) return;
+  await api('POST', `/prescription-safety/${bt.dataset.sgpOff}/deactivate`, { motivo: f.m }); toast('Regra inativada'); loadSegPresc();
 });
 
 // ------------------------------------------------------------------ hemoculturas (ADR-328)

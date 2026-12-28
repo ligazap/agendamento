@@ -3,6 +3,7 @@
  *  - Prescrição de horário (farmácia, admin): paciente, medicamento, dose, via, intervalo (1, 2, 3, 4, 6, 8, 12 ou
  *    24 h), primeiro horário, duração em dias (até 30), quem prescreveu e se é de alta vigilância. Os horários saem do
  *    primeiro horário + múltiplos do intervalo. Suspensa (desativada) com o motivo; não muda.
+ *    Alergia, interação e repetição são conferidas antes (ADR-675); o que foi justificado aparece no painel.
  *  - Checagem (equipe): cada horário uma vez (409 HORARIO_CHECADO), só um horário do aprazamento (422 HORARIO_INVALIDO)
  *    e no máximo 60 minutos antes (422 ANTECIPADO). Administrado ou não administrado (com o motivo). Alta vigilância
  *    administrada exige a dupla checagem por outro profissional (422 DUPLA_CHECAGEM). Só inserção.
@@ -14,6 +15,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import * as seg from './segurancaPrescricao.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 export const VIAS: Record<string, string> = { oral: 'VO', iv: 'IV', im: 'IM', sc: 'SC', sonda: 'Sonda', inalatoria: 'Inalatória', topica: 'Tópica', outra: 'Outra' };
@@ -22,7 +24,7 @@ export const TOLERANCIA_MIN = 60;
 export const prescricaoSchema = z.object({ paciente_id: z.string().uuid(), medicamento: z.string().trim().min(2).max(120), dose: z.string().trim().min(1).max(60),
   via: z.enum(['oral', 'iv', 'im', 'sc', 'sonda', 'inalatoria', 'topica', 'outra']), intervalo_h: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(6), z.literal(8), z.literal(12), z.literal(24)]),
   primeiro_horario: z.string().datetime({ offset: true }), dias: z.number().int().min(1).max(30), alta_vigilancia: z.boolean().default(false),
-  prescrito_por: z.string().trim().min(3).max(120) }).strict();
+  prescrito_por: z.string().trim().min(3).max(120), justificativa_alerta: seg.justificativaCampo }).strict();
 export const suspensaoSchema = z.object({ motivo: z.string().trim().min(3).max(300) }).strict();
 export const checagemSchema = z.object({ horario: z.string().datetime({ offset: true }), administrado: z.boolean(), motivo: z.string().trim().min(3).max(300).optional(),
   segunda_checagem: z.string().trim().min(3).max(120).optional() }).strict();
@@ -46,11 +48,13 @@ export async function prescrever(db: Db, ctx: Ctx, b: z.infer<typeof prescricaoS
   const ini = new Date(b.primeiro_horario);
   if (ini.getTime() < Date.now() - 24 * 3600000) throw new AppError(400, 'VALIDACAO', 'O primeiro horário não pode ser de mais de 24 horas atrás');
   const fim = new Date(ini.getTime() + b.dias * 86400000);
+  const conferencia = await seg.exigir(db, ctx, b.paciente_id, 'enfermagem', [b.medicamento], b.justificativa_alerta);
   const { rows: [r] } = await db.query(
     `INSERT INTO med_orders (tenant_id, patient_id, drug, dose, route, interval_hours, first_at, ends_at, high_alert, prescriber, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
     [ctx.tenantId, b.paciente_id, b.medicamento, b.dose, b.via, b.intervalo_h, ini.toISOString(), fim.toISOString(), b.alta_vigilancia, b.prescrito_por, ator(ctx)]);
   await audit(db, ctx, { entity: 'med_order', entityId: r.id, action: 'prescricao', diff: b });
-  return { id: r.id as string, ...b, termina_em: fim.toISOString(), doses_previstas: horarios(ini, b.intervalo_h, fim).length };
+  await seg.registrar(db, ctx, b.paciente_id, 'enfermagem', r.id, conferencia);
+  return { id: r.id as string, ...b, alertas: conferencia.alertas.map((x) => x.texto), termina_em: fim.toISOString(), doses_previstas: horarios(ini, b.intervalo_h, fim).length };
 }
 
 export async function suspender(db: Db, ctx: Ctx, id: string, b: z.infer<typeof suspensaoSchema>) {
@@ -92,7 +96,8 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
   const { rows: [jan] } = await db.query(`SELECT ($1::date::timestamp AT TIME ZONE $2) AS ini, (($1::date + 1)::timestamp AT TIME ZONE $2) AS fim`, [dia, ctx.timezone]);
   const de = new Date(jan.ini); const ate = new Date(jan.fim);
   const { rows } = await db.query(
-    `SELECT o.*, p.name AS paciente FROM med_orders o JOIN patients p ON p.id = o.patient_id
+    `SELECT o.*, p.name AS paciente, v.alerts, v.justification FROM med_orders o JOIN patients p ON p.id = o.patient_id
+       LEFT JOIN prescription_overrides v ON v.origin = 'enfermagem' AND v.record_id = o.id
       WHERE o.active AND o.first_at < $2 AND o.ends_at > $1 AND ($3::uuid IS NULL OR o.patient_id = $3) ORDER BY p.name, o.drug LIMIT 500`, [jan.ini, jan.fim, q.paciente_id ?? null]);
   const ids = rows.map((r: any) => r.id);
   const { rows: adm } = ids.length ? await db.query(`SELECT order_id, scheduled_at, given, reason, recorded_by, second_checker FROM med_administrations WHERE order_id = ANY($1) AND scheduled_at >= $2 AND scheduled_at < $3`,
@@ -106,7 +111,8 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
       return { horario: t.toISOString(), situacao, por: a?.recorded_by ?? null, motivo: a?.reason ?? null, dupla: a?.second_checker ?? null };
     });
     return { id: o.id, paciente_id: o.patient_id, paciente: o.paciente, medicamento: o.drug, dose: o.dose, via: o.route, via_nome: VIAS[o.route], intervalo_h: o.interval_hours,
-      alta_vigilancia: o.high_alert, prescrito_por: o.prescriber, termina_em: o.ends_at, horarios: hs };
+      alta_vigilancia: o.high_alert, prescrito_por: o.prescriber, termina_em: o.ends_at, horarios: hs,
+      alerta_justificado: o.alerts ? { alertas: o.alerts.map((a: { texto: string }) => a.texto), justificativa: o.justification } : null };
   });
   const todos = itens.flatMap((i) => i.horarios);
   return { data: dia, vias: VIAS, resumo: { prescricoes: itens.length, horarios: todos.length, administrados: todos.filter((h) => h.situacao === 'administrado').length,

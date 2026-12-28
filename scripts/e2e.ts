@@ -18,6 +18,7 @@ import { PREFIXOS, planoDe, cobre } from '../src/middleware/plano.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
 import { regraRealizado } from '../src/services/appointments.js';
 import { crc32 } from '../src/lib/zip.js';
+import { mesmoMedicamento } from '../src/services/segurancaPrescricao.js';
 import { startReceiver, type ReceivedEvent } from './mock-whatsapp.js';
 
 const KEYS = {
@@ -8495,6 +8496,7 @@ async function main() {
     await secaoEstoqueContagemRt(q1);
     await secaoPortalPermanenteComprovante(q1);
     await secaoFusoHospital();
+    await secaoSegurancaPrescricao(q1);
   }
 
 
@@ -21744,4 +21746,94 @@ async function secaoFusoHospital() {
   check('credenciamento vence pelo dia do hospital', r.priv === !adiantado, { priv: r.priv, adiantado });
   check('ouvidoria: resposta às 22h30 do último dia do prazo está no prazo', r.ouv === true, r.ouv);
   check('NFS-e: cancelada às 22h30 do último dia conta no mês certo', r.nfse?.[0] === 1 && r.nfse?.[1] === 0, r.nfse);
+}
+
+/** Alergia, repetição e interação na prescrição (ADR-675). */
+async function secaoSegurancaPrescricao(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzP. Alergia e interação na prescrição: regras validadas pela farmácia e justificativa (ADR-675)');
+  const T = '10000000-0000-4000-8000-000000000001', B = '/api/v1/prescription-safety';
+  const cod = (r: any) => r.body?.erro?.codigo;
+  check('nomes: ignora dose, forma e sal; associação contém o princípio; palavra inteira',
+    mesmoMedicamento('Losartana potássica 50 mg comprimido', 'losartana 100mg') && mesmoMedicamento('Paracetamol + codeína 500/30 mg', 'Paracetamol 750 mg')
+    && !mesmoMedicamento('Insulina NPH', 'Insulina regular') && !mesmoMedicamento('Vitamina A', 'Vitamina E') && !mesmoMedicamento('Ácido fólico 5 mg', 'Ácido acetilsalicílico 100 mg') && !mesmoMedicamento('500 mg', '10 mg'));
+
+  const pid = (await call('recepcao', 'POST', '/api/v1/patients', { ...newPatient(67501), nome: 'Seguranca Prescricao 675' })).body?.id as string;
+  const [{ pr }] = await q1(`SELECT medical_record AS pr FROM patients WHERE id = $1`, [pid]);
+  const ordem = (medicamento: string, extra: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'farmacia') => call(k, 'POST', '/api/v1/med-orders', { paciente_id: pid, medicamento, dose: '1 dose', via: 'oral',
+    intervalo_h: 8, primeiro_horario: new Date().toISOString(), dias: 5, prescrito_por: 'Dr. Prescritor 675', ...extra });
+  const conf = async (medicamentos: string[], origem = 'enfermagem') => (await call('recepcao', 'POST', `${B}/check`, { origem, paciente_id: pid, medicamentos })).body;
+  const c0 = await conf(['Omeprazol 20 mg']);
+  check('sem alergia verificada: só avisa', c0?.exige_justificativa === false && c0.alertas?.[0]?.tipo === 'alergias_nao_verificadas', c0);
+
+  await call('recepcao', 'POST', '/api/v1/records/allergies', { prontuario: pr, substancia: 'Penicilina', categoria: 'medicamento', reacao: 'Edema de glote', gravidade: 'anafilaxia' });
+  const direta = await ordem('Penicilina G benzatina');
+  check('alergia pelo nome trava sem justificativa e nada é gravado', direta.status === 409 && cod(direta) === 'ALERTA_DE_PRESCRICAO' && direta.body.erro.detalhes?.alertas?.[0]?.tipo === 'alergia'
+    && (await q1(`SELECT count(*)::int AS n FROM med_orders WHERE patient_id = $1`, [pid]))[0].n === 0, direta.body);
+  check('antes de a farmácia validar o grupo, a amoxicilina não alerta', (await conf(['Amoxicilina 500 mg']))?.exige_justificativa === false);
+
+  const sug = await call('farmacia', 'POST', `${B}/suggestions`, {}), sug2 = await call('farmacia', 'POST', `${B}/suggestions`, {});
+  check('sugestões entram em revisão, uma vez; recepção não mexe nas regras (403)', sug.status === 201 && sug.body.interacoes >= 15 && sug.body.grupos >= 10 && sug2.body.interacoes === 0 && sug2.body.grupos === 0
+    && (await call('recepcao', 'POST', `${B}/suggestions`, {})).status === 403 && (await conf(['Amoxicilina 500 mg']))?.exige_justificativa === false, sug.body);
+  const p0 = (await call('recepcao', 'GET', B)).body;
+  const validar = (c: string, id: string) => call('farmacia', 'POST', `${B}/${c}/${id}/validate`, {});
+  const grupo = (n: string) => p0.grupos.find((g: any) => g.nome === n);
+  const inter = (a: string, b: string) => p0.interacoes.find((i: any) => i.a === a && i.b === b);
+  const v1 = await validar('groups', grupo('Penicilinas').id);
+  check('grupo validado uma vez (409 na repetição)', v1.body?.situacao === 'validada' && cod(await validar('groups', grupo('Penicilinas').id)) === 'REGRA_VALIDADA');
+  const cruz = await conf(['Amoxicilina 500 mg + clavulanato']);
+  check('alergia cruzada pelo grupo: penicilina × amoxicilina', cruz?.exige_justificativa === true && /mesmo grupo \(Penicilinas\)/.test(cruz.alertas[0].texto), cruz);
+
+  const varf = await ordem('Varfarina 5 mg', { intervalo_h: 24 });
+  const semRegra = await conf(['Ibuprofeno 600 mg']);
+  await validar('groups', grupo('Anti-inflamatórios (AINE)').id); await validar('groups', grupo('Anticoagulantes').id);
+  await validar('interactions', inter('Anticoagulantes', 'Anti-inflamatórios (AINE)').id);
+  const ibu = await ordem('Ibuprofeno 600 mg');
+  check('interação só vale depois de validada; entre grupos, com o que o paciente já usa', varf.status === 201 && semRegra?.exige_justificativa === false && cod(ibu) === 'ALERTA_DE_PRESCRICAO'
+    && /INTERAÇÃO GRAVE: Ibuprofeno 600 mg × Varfarina 5 mg/.test(ibu.body.erro.mensagem), ibu.body);
+  check('justificativa curta → 400', (await ordem('Ibuprofeno 600 mg', { justificativa_alerta: 'ok' })).status === 400);
+  const ibuJ = await ordem('Ibuprofeno 600 mg', { justificativa_alerta: 'Dose única sob vigilância, INR 2,1 hoje' });
+  const [ov] = await q1(`SELECT origin, alerts, justification, created_by FROM prescription_overrides WHERE record_id = $1`, [ibuJ.body?.id]);
+  const dia = (await call('recepcao', 'GET', `/api/v1/med-schedule?paciente_id=${pid}`)).body?.itens?.find((i: any) => i.id === ibuJ.body?.id);
+  check('com justificativa grava, com os alertas e o autor, e a enfermagem vê no aprazamento', ibuJ.status === 201 && ov?.origin === 'enfermagem' && ov.alerts.length === 1 && ov.alerts[0].tipo === 'interacao'
+    && /farmacia/.test(ov.created_by) && dia?.alerta_justificado?.justificativa === ov.justification, { ov, dia });
+  const rep = await ordem('Varfarina sódica 2,5 mg');
+  check('repetido no mesmo lugar trava; suspenso deixa de contar', cod(rep) === 'ALERTA_DE_PRESCRICAO' && /REPETIDO/.test(rep.body.erro.mensagem)
+    && (await call('farmacia', 'POST', `/api/v1/med-orders/${varf.body.id}/suspend`, { motivo: 'Troca de dose' })).status === 200 && (await ordem('Varfarina sódica 2,5 mg', { justificativa_alerta: 'INR controlado, com o ibuprofeno já avaliado' })).status === 201, rep.body);
+
+  // receita: entre os itens e com a prescrição de horário
+  const [med] = await q1(`INSERT INTO professionals (tenant_id, name, kind, council) VALUES ($1, 'Dr. Receita 675', 'medico', 'CRM-SP 675675') RETURNING id`, [T]);
+  const [proc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 LIMIT 1`, [T]);
+  const [sala] = await q1(`INSERT INTO rooms (tenant_id, name, kind) SELECT $1, 'Sala 675', kind FROM rooms WHERE tenant_id = $1 LIMIT 1 RETURNING id`, [T]);
+  const [ag] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+    VALUES ($1, next_protocol(), 'consulta', 'retorno', 'realizado', $2, $3, $4, $5, now() - interval '30 minutes', now(), 'recepcao', 'e2e') RETURNING protocol`, [T, pid, proc.id, med.id, sala.id]);
+  const rec = (itens: [string, number?][], extra: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/prescriptions', { tipo: 'simples', protocolo: ag.protocol,
+    itens: itens.map(([medicamento, duracao_dias]) => ({ medicamento, quantidade: '1 caixa', posologia: '1 comprimido ao dia', duracao_dias })), ...extra });
+  const r1 = await rec([['Losartana 50 mg', 60], ['Losartana potássica 100 mg', 60]]);
+  const r2 = await rec([['Losartana 50 mg', 60]]);
+  const r3 = await rec([['Losartana 50 mg', 60]]);
+  const r4 = await rec([['Metformina 850 mg']]), r5 = await rec([['Metformina 850 mg']]);
+  check('receita: repetido no documento e em uso com prazo longo travam; sem duração informada só avisa', cod(r1) === 'ALERTA_DE_PRESCRICAO' && r2.status === 201 && cod(r3) === 'ALERTA_DE_PRESCRICAO'
+    && r4.status === 201 && r5.status === 201 && r5.body.alertas.some((a: string) => a.startsWith('REPETIDO')), [r1.body, r2.status, r3.body, r5.body?.alertas]);
+  const r6 = await rec([['Naproxeno 500 mg', 5]]);
+  const r7 = await rec([['Naproxeno 500 mg', 5]], { justificativa_alerta: 'Curso curto, com protetor gástrico e INR em 3 dias' });
+  await call('recepcao', 'POST', `/api/v1/prescriptions/${r2.body.id}/cancel`, { motivo: 'Ajuste de dose' });
+  check('receita × prescrição de horário; justificada; cancelada deixa de contar', cod(r6) === 'ALERTA_DE_PRESCRICAO' && r7.status === 201 && (await rec([['Losartana 50 mg', 60]])).status === 201, r6.body);
+
+  // regras: conteúdo congelado, repetida, inativação
+  const nova = await call('farmacia', 'POST', `${B}/interactions`, { a: 'Metformina', b: 'Contraste iodado', gravidade: 'moderada', efeito: 'Risco de acidose lática' });
+  check('par repetido (em qualquer ordem) → 409; mesmo medicamento → 422', nova.status === 201 && cod(await call('farmacia', 'POST', `${B}/interactions`, { a: 'contraste iodado', b: 'metformina', gravidade: 'grave', efeito: 'Repetida' })) === 'INTERACAO_JA_EXISTE'
+    && cod(await call('farmacia', 'POST', `${B}/interactions`, { a: 'Metformina', b: 'metformina', gravidade: 'grave', efeito: 'Mesmo' })) === 'MESMO_MEDICAMENTO');
+  await validar('interactions', nova.body.id);
+  const mod = await conf(['Contraste iodado']);
+  const off = await call('farmacia', 'POST', `${B}/interactions/${nova.body.id}/deactivate`, { motivo: 'Revisão da farmácia' });
+  check('moderada só avisa; inativada deixa de valer e não volta', mod?.exige_justificativa === false && mod.alertas.some((a: any) => a.tipo === 'interacao') && off.body?.situacao === 'inativa'
+    && !(await conf(['Contraste iodado']))?.alertas.some((a: any) => a.tipo === 'interacao') && cod(await validar('interactions', nova.body.id)) === 'REGRA_INATIVA', mod);
+  const trava = await tentarAlterar([`UPDATE drug_groups SET members = ARRAY['x'] WHERE id = '${grupo('Penicilinas').id}'`, `UPDATE drug_interactions SET status = 'validada' WHERE id = '${nova.body.id}'`,
+    `UPDATE prescription_overrides SET justification = 'outra coisa qualquer'`, `DELETE FROM drug_groups`]);
+  check('regra congelada, justificativa só de inserção e sem DELETE', trava.length === 4 && trava.every((x) => x !== 'alterou'), trava);
+  const pf = (await call('farmacia', 'GET', B)).body;
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS x FROM audit_logs WHERE entity IN ('drug_group','drug_interaction','prescription_override')`)).map((r) => r.x);
+  check('painel com as justificativas, auditoria e isolamento (RLS)', pf.justificativas.length >= 3 && pf.resumo.interacoes_validadas === 1
+    && ['drug_interaction:sugestoes', 'drug_interaction:cadastro', 'drug_interaction:validacao', 'drug_interaction:inativacao', 'drug_group:validacao', 'prescription_override:justificativa'].every((x) => aud.includes(x))
+    && await linhasOutroTenant(['drug_groups', 'drug_interactions', 'prescription_overrides']) === 0, { aud, r: pf.resumo });
 }

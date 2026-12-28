@@ -74,7 +74,7 @@ export const MODULOS = [
       t('Pronto-Atendimento', 'pa', ['portaagulha'], { desc: 'Urgência: chegada, classificação de risco, sepse com antibiótico em 60 min e desfecho.' }),
       t('Enfermagem', 'enfermagem', ['aprazamento', 'balancohidrico', 'glasgow', 'news', 'sondavesical', 'puncaovenosa', 'contencao', 'transporteinterno', 'escala'],
         { desc: 'Sinais vitais, checagem à beira do leito, escalas, balanço hídrico, acesso venoso periférico e escala de plantão.' }),
-      t('Prescrição Eletrônica', 'aprazamento', ['parenteral'], { desc: 'Aprazamento da medicação e nutrição parenteral.' }),
+      t('Prescrição Eletrônica', 'aprazamento', ['segprescricao', 'parenteral'], { desc: 'Aprazamento da medicação, alergias e interações e nutrição parenteral.' }),
       t('Check-up', 'checkup', [], { desc: 'Pacotes de exames com consulta de devolutiva e preço fechado.' }),
       t('Home Care', 'homecare', [], { desc: 'Atendimento domiciliar: elegibilidade, plano de visitas, evolução e insumos.' }),
       t('Centro Cirúrgico', 'cirurgico', ['cirurgiasegura', 'filacirurgica'], { plano: 'hospitais_cc', desc: 'Mapa cirúrgico por sala, cirurgia segura e fila cirúrgica.' }),

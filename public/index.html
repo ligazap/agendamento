@@ -120,6 +120,7 @@
         <button data-tab="sondavesical">Cateter vesical</button>
         <button data-tab="puncaovenosa">Acesso venoso periférico</button>
         <button data-tab="aprazamento">Aprazamento da medicação</button>
+        <button data-tab="segprescricao">Alergias e interações</button>
         <button data-tab="ventilacao">Ventilação mecânica</button>
         <button data-tab="parenteral">Nutrição parenteral</button>
         <button data-tab="portaagulha">AVC e infarto</button>
@@ -5213,6 +5214,22 @@
         <p class="muted small">Horários do dia por prescrição; checagem até 60 minutos antes; alta vigilância com dupla checagem.</p>
         <div id="vzResumo" class="ld-resumo"></div>
         <div id="vzList"></div>
+      </section>
+      <section id="tab-segprescricao" class="tab" hidden>
+        <div class="toolbar">
+          <select id="sgpVer" aria-label="O que mostrar">
+            <option value="interacoes">Interações</option>
+            <option value="grupos">Grupos de medicamentos</option>
+            <option value="justificativas">Prescrições justificadas (30 dias)</option>
+          </select>
+          <button id="sgpRefresh">Atualizar</button>
+          <button id="sgpInter" class="primary">Nova interação</button>
+          <button id="sgpGrupo">Novo grupo</button>
+          <button id="sgpSug">Carregar sugestões</button>
+        </div>
+        <p class="muted small">A receita, a prescrição de horário e a quimioterapia oral conferem as alergias do prontuário, o que o paciente já usa e as interações desta lista. Só valem as regras validadas pela farmácia; alerta grave exige justificativa de quem prescreve.</p>
+        <div id="sgpResumo" class="ld-resumo"></div>
+        <div id="sgpList"></div>
       </section>
       <section id="tab-hemocultura" class="tab" hidden>
         <div class="toolbar">

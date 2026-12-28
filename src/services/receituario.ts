@@ -15,6 +15,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import * as seg from './segurancaPrescricao.js';
 import { ATIVOS, ESTILO_IMPRESSO, MEDICOS, abreviar, codigoVerificacao, diaIso, formatarVerificacao, somaDias } from './atestados.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -43,6 +44,8 @@ export const emitirSchema = z.object({
   endereco_paciente: z.string().trim().min(10).max(300).optional(),
   // controle especial: quem emite confirma que são substâncias das listas C (A e B têm talão próprio)
   confirma_listas_c: z.boolean().optional(),
+  // alergia, interação ou repetição (ADR-675): por que prescrever mesmo assim
+  justificativa_alerta: seg.justificativaCampo,
 }).strict();
 export const configSchema = z.object({
   endereco: z.string().trim().min(10).max(300),
@@ -102,6 +105,7 @@ export async function emitir(db: Db, ctx: Ctx, b: z.infer<typeof emitirSchema>) 
     throw new AppError(422, 'SEM_DURACAO', 'Antimicrobiano: informe a duração do tratamento de cada item');
   if (!emitente) emitente = (await db.query(`SELECT address, city_uf, phone FROM tenant_prescription`)).rows[0] ?? null;
 
+  const conferencia = await seg.exigir(db, ctx, a.patient_id, 'receita', b.itens.map((i) => i.medicamento), b.justificativa_alerta);
   const validade = VALIDADE_DIAS[b.tipo] ? somaDias(hoje, VALIDADE_DIAS[b.tipo]!) : null;
   const ano = hoje.slice(0, 4);
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('receita:codigo:' || $1))`, [ctx.tenantId]);
@@ -119,7 +123,8 @@ export async function emitir(db: Db, ctx: Ctx, b: z.infer<typeof emitirSchema>) 
      b.tipo === 'controle_especial' ? b.endereco_paciente : null, JSON.stringify(itens), validade, hash, codigoVerificacao(), ator(ctx)]);
   await audit(db, ctx, { entity: 'prescription', entityId: r.id, action: 'emissao',
     diff: { codigo: code, tipo: b.tipo, protocolo: a.protocol, itens: itens.length } });
-  return ver(db, r.id);
+  await seg.registrar(db, ctx, a.patient_id, 'receita', r.id, conferencia);
+  return { ...await ver(db, r.id), alertas: conferencia.alertas.map((x) => x.texto) };
 }
 
 // ---------------------------------------------------------------- consultar

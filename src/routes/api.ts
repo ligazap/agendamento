@@ -62,6 +62,7 @@ import * as com from '../services/comissoes.js';
 import * as orp from '../services/orcamentoParticular.js';
 import * as atd from '../services/atestados.js';
 import * as rec from '../services/receituario.js';
+import * as seg from '../services/segurancaPrescricao.js';
 import * as rtn from '../services/retornos.js';
 import * as ch from '../services/chamada.js';
 import * as pre from '../services/preConsulta.js';
@@ -7593,6 +7594,37 @@ api.post('/med-orders/:id/administrations', allow(...STAFF), h(async (req, res) 
   const b = apz.checagemSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => apz.checar(db, req.ctx, id, b)));
 }));
+
+// ── Alergia e interação na prescrição (ADR-675): a farmácia mantém e valida as regras ──
+api.get('/prescription-safety', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => seg.painel(db)));
+}));
+api.post('/prescription-safety/check', allow(...STAFF), h(async (req, res) => {
+  const b = seg.conferirSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => seg.conferir(db, b)));
+}));
+api.post('/prescription-safety/suggestions', allow('farmacia', 'admin'), h(async (req, res) => {
+  res.status(201).json(await tx(req, (db) => seg.carregarSugestoes(db, req.ctx)));
+}));
+api.post('/prescription-safety/groups', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = seg.grupoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => seg.criarGrupo(db, req.ctx, b)));
+}));
+api.post('/prescription-safety/interactions', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = seg.interacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => seg.criarInteracao(db, req.ctx, b)));
+}));
+for (const [caminho, tipo] of [['groups', 'grupo'], ['interactions', 'interacao']] as const) {
+  api.post(`/prescription-safety/${caminho}/:id/validate`, allow('farmacia', 'admin'), h(async (req, res) => {
+    const id = uuidParam(req);
+    res.json(await tx(req, (db) => seg.validar(db, req.ctx, tipo, id)));
+  }));
+  api.post(`/prescription-safety/${caminho}/:id/deactivate`, allow('farmacia', 'admin'), h(async (req, res) => {
+    const id = uuidParam(req);
+    const b = seg.inativarSchema.parse(req.body ?? {});
+    res.json(await tx(req, (db) => seg.inativar(db, req.ctx, tipo, id, b)));
+  }));
+}
 
 // ── Hemoculturas (ADR-328) ──
 api.get('/blood-cultures', allow(...STAFF), h(async (req, res) => {
