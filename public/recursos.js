@@ -265,6 +265,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzt', data: 'dezembro de 2026', titulo: 'Agenda da semana, legendas, caixa por período e consultório', aba: 'agendasemana', itens: [
+    'Agenda da semana: vários profissionais lado a lado, com livres e agendados.',
+    'Na agenda do médico: filtro por paciente, situação, turno e legenda, ordem de chegada e tempo de espera.',
+    'Legendas da agenda: marcas do hospital em cores, postas pelo menu Ações.',
+    'Caixa por período: recebimentos por forma, profissional e operador, sangrias e turnos (faturamento e administração).',
+    'Consultório Médico: chamar o paciente pela própria tela, tempo de atendimento e atendimentos finalizados do dia.',
+  ] },
   { versao: '2026-12-zzs', data: 'dezembro de 2026', titulo: '"Sem lembretes" passa a valer de verdade', aba: 'pacientes', itens: [
     'Quem pediu para não receber lembretes deixa de recebê-los. O aviso de que a vaga será liberada continua saindo.',
     'No lembrete do dia, esse paciente aparece como "pediu sem lembretes": confirme por telefone.',

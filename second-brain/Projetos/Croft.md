@@ -793,6 +793,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-679: link do portal em cada agendamento e na mensagem do WhatsApp, com texto mais completo e por situação (sem migration) (28/12/2026)
 - [x] ADR-680: link do portal nos lembretes automáticos (migration 277) e prontuário, consultório e documentos em nova guia (28/12/2026)
 - [x] ADR-681: "sem lembretes" passa a valer para os lembretes automáticos (migration 278) (28/12/2026)
+- [x] ADR-682: agenda da semana com vários profissionais (28/12/2026)
+- [x] ADR-683: filtros e legendas da agenda (migration 279) (28/12/2026)
+- [x] ADR-684: caixa por período (28/12/2026)
+- [x] ADR-685: consultório com chamada, tempo de atendimento e finalizados (28/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

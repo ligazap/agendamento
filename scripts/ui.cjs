@@ -510,6 +510,67 @@ async function axe(p, seletor) {
     await q.context().close(); paginaAtual = p;
     }
 
+    if (roda(13)) {
+    secao('13. Agenda da semana, legendas, caixa por período e consultório (ADR-682 a 685)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q;
+    const H = { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' };
+    const http = async (m, c, corpo, h = {}) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { ...H, ...h }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png`, fullPage: true }); };
+    const consulta = (await http('GET', '/catalog')).procedimentos.find((x) => x.tipo === 'consulta' && x.subtipo === 'primeira_consulta' && x.especialidade === 'ONC_CLIN');
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), fim = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const av = await http('GET', `/availability?tipo=consulta&procedimento_id=${consulta.id}&profissional_id=${ANA}&data_inicio=${hoje}&data_fim=${fim}&limite=40&max_por_dia=3`);
+    let ag = null;
+    for (const v of (av.resultados?.[0]?.slots ?? []).slice(3, 12)) { ag = await http('POST', '/appointments', { slot_token: v.slot_token, paciente: { telefone: '+5511999990001' } }, { 'idempotency-key': `ui13-${v.inicio}` }); if (ag.id) break; }
+    const dia = ag?.id ? new Date(ag.inicio).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : hoje;
+    check('preparo: um agendamento da Dra. Ana', !!ag?.id, [av.erro, ag]);
+
+    await abrirAba(q, 'legendas'); await q.click('#lgNova');
+    await q.fill('dialog[open] [name="nome"]', 'Trazer exames'); await q.selectOption('dialog[open] [name="cor"]', 'laranja'); await q.click('#modalOk'); await q.waitForTimeout(600);
+    check('legenda criada aparece na lista', /Trazer exames/.test(await q.locator('#lgLista').textContent()));
+
+    const semana = async () => { await abrirAba(q, 'agendasemana'); await q.fill('#asDia', dia); await q.dispatchEvent('#asDia', 'change'); await q.selectOption('#asProf', ANA); await q.waitForTimeout(900); };
+    await semana();
+    const card = q.locator(`#asLista [data-as-ver="${ag?.id}"]`);
+    check('semana com 7 dias e o paciente com o nome curto', await q.locator('#asLista .as-dia').count() === 7 && /Maria S\./.test(await card.textContent().catch(() => '')), await q.locator('#asLista').textContent().catch(() => ''));
+    await foto('semana');
+    await q.uncheck('#asOcup'); check('sem "Agendados", só os livres', await card.count() === 0 && await q.locator('#asLista [data-as-livre]').count() > 0); await q.check('#asOcup');
+    await card.click(); await q.waitForSelector('dialog[open]'); check('clique no paciente abre os detalhes', (await q.locator('dialog[open]').textContent()).includes(ag.protocolo)); await q.evaluate(() => document.querySelector('dialog[open]').close());
+    const v1 = await axe(q, '#tab-agendasemana'); check('acessibilidade: agenda da semana', !v1.length, v1);
+
+    await q.locator(`#asLista [data-as-livre][data-as-dia="${dia}"]:not([disabled])`).first().click(); await q.waitForSelector('.aa-grade-dia', { timeout: 10000 }).catch(() => {}); await q.waitForTimeout(1500);
+    check('horário livre abre a agenda do profissional naquele dia', await q.locator('#tab-novo').isVisible() && /Ana/.test(await q.locator('#nvGradeTit').textContent().catch(() => '')) && (await q.locator('.aa-gd-cab .sub').textContent().catch(() => '')).includes(dia.split('-').reverse().join('/')), await q.locator('#nvHorarios').textContent().catch(() => ''));
+    const linhaMaria = q.locator('.aa-gd-t tbody tr', { hasText: ag.protocolo }).first();   // a consulta de 40 min ocupa 2 linhas de 20
+    await linhaMaria.locator('.aa-menu summary').click(); await linhaMaria.locator('[data-act="label"]').click(); await q.waitForSelector('dialog[open] [name="legenda"]'); await q.click('#modalOk'); await q.waitForTimeout(2000);
+    check('legenda posta pelo menu Ações', /Trazer exames/.test(await linhaMaria.textContent()));
+    await q.fill('#gfNome', 'maria'); await q.waitForTimeout(200);
+    const visiveis = () => q.locator('.aa-gd-t tbody tr:visible').count(), total = await q.locator('.aa-gd-t tbody tr').count();
+    const nNome = await visiveis(); await q.fill('#gfNome', ''); await q.selectOption('#gfSit', 'livre'); const nLivre = await visiveis(); await q.selectOption('#gfSit', '');
+    await q.selectOption('#gfLeg', { label: 'Trazer exames' }); const nLeg = await visiveis(), aviso = await q.locator('#gfTotal').textContent(); await foto('grade-filtros'); await q.selectOption('#gfLeg', '');
+    check('filtros por paciente, situação e legenda, com a contagem', nNome >= 1 && nNome < total && nLivre >= 1 && nLivre < total && nLeg >= 1 && nLeg < total && aviso === `${nLeg} de ${total} horários` && await visiveis() === total, { nNome, nLivre, nLeg, total, aviso });
+    const v2 = await axe(q, '.aa-grade-dia'); check('acessibilidade: agenda com filtros e legenda', !v2.length, v2);
+
+    const cx = await http('POST', '/cash/registers', { nome: 'Caixa UI 13' }), cxId = cx.caixas?.find((c) => c.nome === 'Caixa UI 13')?.id ?? cx.id, tu = await http('POST', '/cash/sessions', { caixa_id: cxId, troco: 100 });
+    await http('POST', `/cash/sessions/${tu.id}/withdrawal`, { valor: 30, destino: 'Cofre da tesouraria' });
+    await abrirAba(q, 'caixaperiodo'); await q.waitForTimeout(900);
+    check('caixa por período: turno e sangria', /30,00/.test(await q.locator('#cxpResumo').textContent()) && /Cofre da tesouraria/.test(await q.locator('#cxpGaveta').textContent()) && (await q.locator('#cxpTurnos').textContent()).includes(tu.codigo), await q.locator('#cxpResumo').textContent());
+    await foto('caixa-periodo');
+    const v3 = await axe(q, '#tab-caixaperiodo'); check('acessibilidade: caixa por período', !v3.length, v3);
+
+    // consultório: a senha é simulada (a demonstração não tem fila), para conferir a chamada e o cronômetro
+    const senha = (s, x = {}) => ({ id: '00000000-0000-4000-8000-00000000000a', senha: 'N013', situacao: s, paciente: { nome: MARIA.nome, prontuario: MARIA.pr }, agendamento: { id: ag.id, protocolo: ag.protocolo, inicio: ag.inicio, procedimento: 'Consulta' }, sala: { id: 'sala-1', nome: 'Consultório 1' }, espera_min: 12, guiche: null, chamada: null, inicio_atendimento_em: null, ...x });
+    let estado = senha('aguardando');
+    await q.route('**/api/v1/queue', (r) => r.fulfill({ status: 200, json: { senhas: [estado] } }));
+    await q.route('**/api/v1/queue/tickets/*/call', (r) => { estado = senha('chamado', { chamada: { sala: 'Consultório 1' } }); return r.fulfill({ status: 200, json: estado }); });
+    await q.route('**/api/v1/queue/tickets/*/open', (r) => { estado = senha('em_atendimento', { inicio_atendimento_em: new Date(Date.now() - 65e3).toISOString() }); return r.fulfill({ status: 200, json: estado }); });
+    await abrirAba(q, 'consultorio'); await q.click('#cmFila [data-cm-chamar]'); await q.waitForTimeout(500);
+    check('consultório: chama quem espera pela própria tela', /Chamar de novo/.test(await q.locator('#cmFila').textContent()));
+    await q.click('#cmFila [data-cm-abrir]'); await q.waitForSelector('#cmTempo'); const t1 = await q.locator('#cmTempo').textContent(); await q.waitForTimeout(1300); const t2 = await q.locator('#cmTempo').textContent();
+    check('tempo de atendimento conta do início e avança', /^00:01:\d\d$/.test(t1) && t2 > t1, [t1, t2]);
+    check('ao abrir a ficha, a fila passa a "em atendimento"', /1em atendimento/.test(await q.locator('#cmGeral').textContent()), await q.locator('#cmGeral').textContent());
+    await foto('consultorio');
+    const v4 = await axe(q, '#tab-consultorio'); check('acessibilidade: consultório', !v4.length, v4);
+    check('sem erro no console', !erros.length, erros);
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

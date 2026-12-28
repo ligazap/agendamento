@@ -52,10 +52,10 @@ export const MODULOS = [
   ] },
   { id: 'atendimento', nome: 'Atendimento', icone: 'agenda', secao: 'atendimento', plano: 'clinicas', roda: true,
     descricao: 'Porta de entrada do paciente: agenda, recepção, fila e relacionamento.', telas: [
-      t('Agenda', 'agenda', ['novo', 'pacientes', 'agendaprof', 'calendario', 'mapaocupacao', 'sobreaviso', 'reservas', 'remarcacao', 'retornos',
+      t('Agenda', 'agenda', ['novo', 'agendasemana', 'pacientes', 'agendaprof', 'calendario', 'mapaocupacao', 'sobreaviso', 'reservas', 'remarcacao', 'retornos',
         'trocahorario', 'cedervaga', 'antecipacao', 'series', 'grupos', 'mutirao', 'familia', 'convites', 'respostaszap', 'avisoatraso', 'atrasomedico', 'faltosos',
         'reativacao', 'checkout', 'teleconsulta', 'portal', 'interconsulta', 'segundaopiniao', 'prazoclinico', 'consultaresultado', 'valorcritico', 'posalta',
-        'gradeagenda', 'fechamentodia', 'quadrohorarios', 'gradesociosas'],
+        'gradeagenda', 'fechamentodia', 'quadrohorarios', 'gradesociosas', 'legendas'],
       { desc: 'Agenda do dia com confirmação, check-in, falta e cancelamento; grade, quadro de horários e fechamento do dia.' }),
       t('Paciente', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'docsatend', 'atualcadastro'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
       t('Recepção', 'guiches', ['balcao', 'permanencia', 'esperahora', 'passagemturno', 'escalaguiches', 'presencamedicos', 'filacaixa', 'prodrecepcao', 'kitprimeira', 'ligrecebidas', 'modelosmsg', 'mapasalas', 'pendamanha'], { plano: 'hospitais', desc: 'Operação do balcão: guichês, senhas, permanência, passagem de turno e produtividade da recepção.' }),
@@ -154,7 +154,7 @@ export const MODULOS = [
     ] },
   { id: 'financeiro', nome: 'Financeiro', icone: 'moedas', secao: 'financeira', plano: 'clinicas', roda: true,
     descricao: 'Caixa do hospital: pagar, receber, bancos e repasses.', telas: [
-      t('Tesouraria', 'tesouraria', ['dmed'], { desc: 'Caixa da recepção: turnos, recebimento, sangria e fechamento.' }),
+      t('Tesouraria', 'tesouraria', ['caixaperiodo', 'dmed'], { desc: 'Caixa da recepção: turnos, recebimento, sangria e fechamento.' }),
       t('Adiantamento do paciente', 'adiantamento', [], { desc: 'Paciente paga adiantado no caixa e fica com saldo; depois o saldo abate uma conta particular em aberto.' }),
       t('Orçamento avulso', 'orcavulso', [], { desc: 'Orçamento rápido para quem ainda não é paciente; editável enquanto aberto, com impressão e atalho para agendar.' }),
       t('Contas a Pagar', 'contas', [], { desc: 'Títulos, parcelas, vencidos e pagamentos.' }),
