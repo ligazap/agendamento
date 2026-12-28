@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzs', data: 'dezembro de 2026', titulo: '"Sem lembretes" passa a valer de verdade', aba: 'pacientes', itens: [
+    'Quem pediu para não receber lembretes deixa de recebê-los. O aviso de que a vaga será liberada continua saindo.',
+    'No lembrete do dia, esse paciente aparece como "pediu sem lembretes": confirme por telefone.',
+  ] },
   { versao: '2026-12-zzr', data: 'dezembro de 2026', titulo: 'Prontuário e consultório em nova guia, portal nos lembretes', aba: 'prontuario', itens: [
     'Prontuário Eletrônico, Consultório Médico e os documentos do paciente abrem em outra guia do navegador, sem perder a tela em uso. Se o navegador bloquear, permita janelas pop-up para o Croft.',
     'Os lembretes automáticos do WhatsApp levam o link do portal do paciente.',
