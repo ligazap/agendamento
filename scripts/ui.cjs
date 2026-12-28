@@ -29,8 +29,9 @@ async function subirServidor() {
   throw new Error(`o servidor não subiu na porta ${PORTA}: ${erro.slice(-500)}`);
 }
 
-async function entrar(b, opcoes) {
+async function entrar(b, opcoes, inicio) {
   const ctx = await b.newContext({ ...opcoes, bypassCSP: true });   // o axe é injetado na página
+  if (inicio) await ctx.addInitScript(inicio);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
@@ -510,6 +511,10 @@ async function axe(p, seletor) {
     }
     if (roda(9)) {
     secao('9. Tempo de abertura de cada tela e chamadas à API (ADR-521)');
+    // login próprio, sem as atualizações de fundo (1, 2, 5, 10 min): aos 10 minutos disparam 8 juntas e contavam para a tela aberta naquela hora
+    const { p } = await entrar(b, { viewport: { width: 1440, height: 1000 } }, () => {
+      const f0 = window.setInterval; window.setInterval = (f, ms, ...a) => (ms >= 60000 ? 0 : f0(f, ms, ...a));
+    });
     await p.evaluate(() => {
       const w = window; if (w.__med) return; w.__med = { pend: 0, total: 0 };
       const f0 = w.fetch.bind(w);
