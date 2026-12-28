@@ -13,8 +13,11 @@ export function montarMensagem(a: any, preparo: any, fin: any, o: { tz: string; 
   const ativo = ['agendado', 'confirmado'].includes(a.status), inicio = new Date(a.start_at);
   const nome = String(a.patient_name ?? '').trim().split(/\s+/)[0];
   const dia = weekdayLocal(inicio, o.tz), [data] = fmtLocal(inicio, o.tz).split(' ');
-  const l = [`🏥 *${o.hospital}*`, `Olá${nome ? `, ${nome}` : ''}! ${FRASE[a.status] ?? 'Veja os dados do seu agendamento.'}`, '',
+  const remarcado = a.status === 'agendado' && a.inicio_anterior ? new Date(a.inicio_anterior) : null;   // o novo agendamento de uma remarcação
+  const frase = remarcado ? '🔄 Seu agendamento foi remarcado.' : FRASE[a.status] ?? 'Veja os dados do seu agendamento.';
+  const l = [`🏥 *${o.hospital}*`, `Olá${nome ? `, ${nome}` : ''}! ${frase}`, '',
     `📌 *${a.proc_name}*`, `📅 ${dia[0].toUpperCase()}${dia.slice(1)}, ${data}, às *${hora(inicio, o.tz)}*`];
+  if (remarcado && +remarcado !== +inicio) l.push(`↩️ Antes: ${fmtLocal(remarcado, o.tz).split(' ')[0]}, às ${hora(remarcado, o.tz)}`);
   if (ativo && !a.teleconsulta) {
     const min = a.chegada_min ?? 15;
     l.push(`⏰ Chegue às ${hora(new Date(inicio.getTime() - min * 60_000), o.tz)} (${min} min antes${a.chegada_motivo ? `: ${a.chegada_motivo}` : ''})`);

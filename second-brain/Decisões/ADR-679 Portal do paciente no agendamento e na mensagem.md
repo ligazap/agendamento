@@ -17,7 +17,7 @@ O link do portal só saía no comprovante, e só na primeira vez: o banco guarda
 - **Tela do agendamento**: campo com o link e botão de copiar. Agendamento antigo gera ao abrir (`POST /appointments/:id/portal-link`).
 - **Revogado ou bloqueado** não volta sozinho: a tela avisa e a recepção gera outro.
 - **Pedido do link pela conversa** (ADR-345) devolve o link em uso; antes trocava e derrubava o anterior.
-- **Mensagem** (`src/services/mensagemAgendamento.ts`): saudação, hospital, serviço, data, hora de chegada (regra do ADR-244 ou 15 min), profissional, local, endereço do hospital se cadastrado, protocolo, documentos, preparo, portal e como remarcar. O texto acompanha a situação (marcado, confirmado, cancelado, remarcado).
+- **Mensagem** (`src/services/mensagemAgendamento.ts`): saudação, hospital, serviço, data, hora de chegada (regra do ADR-244 ou 15 min), profissional, local, endereço do hospital se cadastrado, protocolo, documentos, preparo, portal e como remarcar. O texto acompanha a situação (marcado, confirmado, cancelado, remarcado). O novo agendamento de uma remarcação diz "foi remarcado" e mostra o horário anterior.
 
 ## Consequências
 - Trocar `SLOT_TOKEN_SECRET` invalida os links cifrados já enviados; o próximo aviso leva o novo.

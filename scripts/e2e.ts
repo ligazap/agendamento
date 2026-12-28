@@ -22067,6 +22067,19 @@ async function secaoPortalNaMensagem(q1: (sql: string, params?: unknown[]) => Pr
   check('link antigo vencido: agendar renova; o antigo e o da mensagem abrem, sem criar outro', B.status === 201 && await nLinks(p2.id) === 1
     && (await entrar(`${BASE}/portal/l/${antigo}`, '1982-04-09')).status === 303 && (await entrar(String(B.body.portal?.link), '1982-04-09')).status === 303, B.body?.erro ?? B.body?.portal);
 
+  // remarcação: a mensagem diz que foi remarcado e mostra o horário anterior
+  const local = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ', às ');
+  const p6 = await paciente(6), R = await marcar('recepcao', { id: p6.id });
+  let N: any = { status: 0 };
+  for (const v of vagas.filter((x: any) => !usados.has(x.slot_token) && x.inicio !== R.body?.inicio)) {
+    usados.add(v.slot_token);
+    N = await call('recepcao', 'PATCH', `/api/v1/appointments/${R.body.id}/reschedule`, { slot_token: v.slot_token, motivo: 'Pedido do paciente' });
+    if (N.status !== 409) break;
+  }
+  const er = (await q1(`SELECT payload FROM webhook_outbox WHERE event_type = 'appointment.rescheduled' AND payload->>'agendamento_anterior_id' = $1 LIMIT 1`, [R.body.id]))[0]?.payload;
+  check('remarcado: a mensagem diz que foi remarcado, com o horário anterior e o link', N.status < 300 && /🔄 Seu agendamento foi remarcado\./.test(er?.mensagem_whatsapp ?? '') && !/está marcado/.test(er.mensagem_whatsapp)
+    && er.mensagem_whatsapp.includes(`Antes: ${local(R.body.inicio)}`) && /\/portal\/l\/[\w-]{80}/.test(er.mensagem_whatsapp) && !/Antes:/.test(R.body.mensagem_whatsapp), [N.status, N.body?.erro, er?.mensagem_whatsapp, R.body?.inicio]);
+
   // acesso retirado pela equipe não volta sozinho
   const [l1] = await q1(`SELECT id FROM portal_links WHERE patient_id = $1`, [p1.id]);
   await call('recepcao', 'POST', `/api/v1/portal/links/${l1.id}/revoke`, { motivo: 'Celular perdido' });
@@ -22094,7 +22107,7 @@ async function secaoPortalNaMensagem(q1: (sql: string, params?: unknown[]) => Pr
   const ec = await evento('appointment.cancelled', D.body.id);
   check('cancelado: a mensagem diz que foi cancelado, sem chegada nem documentos', /❌ Seu agendamento foi cancelado/.test(ec?.mensagem_whatsapp ?? '') && !/Chegue às|Leve documento/.test(ec.mensagem_whatsapp), ec?.mensagem_whatsapp);
   const aud = await q1(`SELECT diff->>'origem' AS o FROM audit_logs WHERE entity = 'portal_link' AND diff->>'prontuario' LIKE 'POR679-%' AND action = 'inclusao'`);
-  check('criação do link auditada', aud.length === 3 && aud.every((x: any) => x.o === 'agendamento'), aud);
+  check('criação do link auditada', aud.length === 4 && aud.every((x: any) => x.o === 'agendamento'), aud);
 }
 
 /** Link do portal nos lembretes automáticos, que nascem no banco (ADR-680). */
