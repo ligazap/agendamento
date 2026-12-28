@@ -797,6 +797,10 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-683: filtros e legendas da agenda (migration 279) (28/12/2026)
 - [x] ADR-684: caixa por período (28/12/2026)
 - [x] ADR-685: consultório com chamada, tempo de atendimento e finalizados (28/12/2026)
+- [x] ADR-686: ações em lote na agenda (28/12/2026)
+- [x] ADR-687: repetir agendamento em outros dias (28/12/2026)
+- [x] ADR-688: transferência entre caixas (migration 280) (28/12/2026)
+- [x] ADR-689: central de ajuda e meus relatos (28/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

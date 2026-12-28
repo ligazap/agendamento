@@ -9,7 +9,7 @@ import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
 import { iniciarRecursos, registrarAplicativo } from './recursos.js';
-import { iniciarSuporte } from './suporte.js';
+import { centralDeAjuda, iniciarSuporte } from './suporte.js';
 import { iniciarExtras, telaInicial, mapaCalor } from './extras.js';
 import { iniciarEquipe, carregarEquipe, buscarRamais } from './equipe.js';
 import { iniciarRotina, carregarRotina } from './rotina.js';
@@ -293,6 +293,7 @@ async function boot() {
       { id: 'imprimir', titulo: 'Imprimir esta tela', icone: 'impressora', rodar: () => print() },
       { id: 'atalhos', titulo: 'Atalhos de teclado', icone: 'teclado', rodar: () => paleta?.ajuda() },
     ] });
+    centralDeAjuda([...recursos.acoes, ...suporte, ...extras.acoes, ...equipe, ...servicosAcoes, ...qualidadeAcoes, ...engajaAcoes, { id: 'atalhos', titulo: 'Atalhos de teclado', icone: 'teclado', rodar: () => paleta?.ajuda() }]);   // ADR-689
     // busca única do menu e rodapé compacto (ADR-501)
     configurarBusca({ api, abrirPaleta: (t) => paleta?.buscar(t),
       abrirPaciente: (p) => { if (recursos.abrirFicha) return recursos.abrirFicha(p);
@@ -440,6 +441,7 @@ function acoesDe(a, role) {
   if (front && active && a.tipo !== 'cirurgia') out.push(btn('resched', 'Remarcar'));
   if (front && ['faltou', 'cancelado'].includes(a.status) && a.tipo !== 'cirurgia') out.push(btn('rebook', 'Reagendar'));
   if (front && !['cancelado', 'reagendado'].includes(a.status)) out.push(btn('label', 'Legenda'));   // ADR-683
+  if (front && ['consulta', 'exame'].includes(a.tipo ?? $('#nvTipo')?.value) && !['cancelado', 'reagendado'].includes(a.status)) out.push(btn('replicate', 'Repetir em outros dias'));   // ADR-687
   if (front && doDia && a.status === 'faltou') out.push(btn('undo', 'Desfazer falta'));
   if (front && doDia && a.status === 'em_atendimento' && a.tipo !== 'cirurgia') out.push(btn('undo', 'Desfazer check-in'));
   return out;
@@ -451,6 +453,7 @@ const doAction = run(async (act, id) => {
   if (act === 'resched' || act === 'rebook') return rmtRemarcar(id, act);
   if (act === 'undo') return rmtDesfazer(id);
   if (act === 'label') return lgMarcar(id);
+  if (act === 'replicate') return rpReplicar(id);
   if (act === 'confirm') await api('PATCH', `/appointments/${id}/confirm`, {});
   if (act === 'checkin') await api('PATCH', `/appointments/${id}/status`, { status: 'em_atendimento' });
   if (act === 'arrive') return qcChegada((await api('GET', `/appointments/${id}`)).protocolo);
@@ -1111,10 +1114,12 @@ function nvGradeDia(r, seletor, precisa) {
     return `<button type="button" class="sm" data-act="ver" data-id="${esc(a.id)}">Ver detalhes</button>${lista.length ? `<details class="aa-menu"><summary aria-label="Ações de ${esc(a.paciente.nome)}, ${esc(l.hora)}">Ações <span aria-hidden="true">▾</span></summary>
       <div class="aa-menu-lista" role="menu">${lista.map(([x, rot]) => `<button type="button" role="menuitem" data-act="${x}" data-id="${esc(a.id)}">${esc(rot)}</button>`).join('')}</div></details>` : ''}`;
   };
+  // ações em lote (ADR-686): só o que ainda pode ser confirmado, faltar ou ser cancelado
+  const marcavel = (l) => ['recepcao', 'admin'].includes(role) && l.agendamento?.id && !l.continuacao && ['agendado', 'confirmado'].includes(l.agendamento.status);
   const linha = (l) => {
     const a = l.agendamento, [conv, ...pl] = (a?.plano ?? '').split(' · ');
     return `<tr class="aa-st aa-st-${esc(l.situacao)}${l.passado ? ' is-passado' : ''}" data-g-sit="${esc(l.situacao)}" data-g-hora="${esc(l.hora)}" data-g-leg="${esc(a?.legenda?.id ?? '')}" data-g-txt="${esc(nvNorm(a ? `${a.paciente.nome} ${a.protocolo} ${a.paciente.prontuario ?? ''}` : ''))}">
-      <td><b>${esc(l.hora)}</b>${l.sala ? `<small>${esc(l.sala)}</small>` : ''}</td>
+      <td>${marcavel(l) ? `<input type="checkbox" class="aa-marca" value="${esc(a.id)}" aria-label="Selecionar ${esc(a.paciente.nome)}, ${esc(l.hora)}">` : ''}<b>${esc(l.hora)}</b>${l.sala ? `<small>${esc(l.sala)}</small>` : ''}</td>
       <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${l.continuacao ? '<small>continua</small>' : ''}${a?.chegada ? `<small>chegou ${esc(a.chegada.hora)}${l.situacao === 'presente' ? ` · espera ${a.chegada.espera_min} min` : ''}</small>` : ''}${aaTags(l)}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
       <td>${a ? `<b class="aa-nome">${esc(a.paciente.nome)}</b><small>${esc(a.protocolo)}</small><small class="aa-gd-mais">${[a.paciente.idade != null ? `${a.paciente.idade} anos` : '', a.paciente.prontuario ?? '', a.plano ?? ''].filter(Boolean).map(esc).join(' · ')}</small>` : '<span class="muted">—</span>'}</td>
       <td>${a ? `${a.paciente.idade != null ? `${a.paciente.idade} anos` : '—'}<small>${esc(a.paciente.prontuario ?? '—')}</small>` : '<span class="muted">—</span>'}</td>
@@ -1133,7 +1138,12 @@ function nvGradeDia(r, seletor, precisa) {
         <select id="gfTurno" aria-label="Turno">${[['', 'Dia todo'], ['m', 'Manhã'], ['t', 'Tarde'], ['n', 'Noite']].map(([k, v]) => `<option value="${k}"${nv.gFil.turno === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
         ${legs.length ? `<select id="gfLeg" aria-label="Legenda"><option value="">Todas as legendas</option>${legs.map((x) => `<option value="${esc(x.id)}"${nv.gFil.leg === x.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>` : ''}
         <label class="small"><input type="checkbox" id="gfChegada"${nv.gOrd.c === 'chegada' ? ' checked' : ''}> Ordem de chegada</label>
+        ${linhas.some(marcavel) ? '<label class="small"><input type="checkbox" id="gfTodos"> Selecionar todos</label>' : ''}
         <span id="gfTotal" class="small muted" role="status"></span>
+      </div>
+      <div class="aa-gd-filtros aa-lote" id="gfLote" role="group" aria-label="Ações para os selecionados" hidden>
+        <b id="gfQtd" role="status"></b><button type="button" class="sm" data-lote="confirmar">Confirmar</button>${nv.dia <= today() ? '<button type="button" class="sm" data-lote="falta">Registrar falta</button>' : ''}
+        <button type="button" class="sm danger" data-lote="cancelar">Cancelar</button><button type="button" class="sm" id="gfLimpar">Limpar seleção</button>
       </div>
     </header>
     ${seletor ? `<div class="aa-gd-sel">${seletor}</div>` : ''}
@@ -1145,10 +1155,22 @@ function nvGradeDia(r, seletor, precisa) {
   </section>`;
   box.querySelectorAll('[data-aa-h]').forEach((b) => b.onclick = () => book(r, nv.diaSlots[Number(b.dataset.aaH)]));
   box.querySelectorAll('[data-aa-agsel]').forEach((b) => b.onclick = () => { nv.agSel = b.dataset.aaAgsel; nvHorarios(); });
+  const marcas = () => [...box.querySelectorAll('.aa-marca')].filter((m) => !m.closest('tr').hidden);
+  const contar = () => {
+    const vis = marcas(), n = vis.filter((m) => m.checked).length, t = $('#gfTodos');
+    $('#gfLote').hidden = !n; $('#gfQtd').textContent = `${n} selecionado(s)`;
+    if (t) { t.checked = !!n && n === vis.length; t.indeterminate = !!n && n < vis.length; t.disabled = !vis.length; }
+  };
+  box.querySelectorAll('.aa-marca').forEach((m) => m.onchange = contar);
+  if ($('#gfTodos')) $('#gfTodos').onchange = (ev) => { marcas().forEach((m) => { m.checked = ev.target.checked; }); contar(); };
+  $('#gfLimpar').onclick = () => { marcas().forEach((m) => { m.checked = false; }); contar(); };
+  box.querySelectorAll('[data-lote]').forEach((b) => b.onclick = () => agLote(b.dataset.lote, marcas().filter((m) => m.checked).map((m) => m.value)));
   const filtrar = () => {
     const f = nv.gFil, t = nvNorm(f.nome), trs = [...box.querySelectorAll('.aa-gd-t tbody tr')];
     const turno = (h) => (h < '12:00' ? 'm' : h < '18:00' ? 't' : 'n');
     trs.forEach((tr) => { const d = tr.dataset; tr.hidden = !!((t && !d.gTxt.includes(t)) || (f.sit && d.gSit !== f.sit) || (f.turno && turno(d.gHora) !== f.turno) || (f.leg && d.gLeg !== f.leg)); });
+    trs.forEach((tr) => { if (tr.hidden) { const m = tr.querySelector('.aa-marca'); if (m) m.checked = false; } });   // o que o filtro esconde sai da seleção
+    contar();
     const vis = trs.filter((tr) => !tr.hidden).length;
     $('#gfTotal').textContent = t || f.sit || f.turno || f.leg ? `${vis} de ${trs.length} horários` : '';
   };
@@ -8082,8 +8104,9 @@ const CX_SIT = { aberto: 'aberto', fechado: 'fechado — a conferir', conferido:
 let cxTurno = null;
 const loadCash = run(async () => {
   if (!$('#cxDia').value) $('#cxDia').value = today();
-  const [cx, meu, pn] = await Promise.all([api('GET', '/cash/registers'), api('GET', '/cash/mine'), api('GET', `/cash?data=${$('#cxDia').value}`)]);
+  const [cx, meu, tr, pn] = await Promise.all([api('GET', '/cash/registers'), api('GET', '/cash/mine'), api('GET', '/cash/transfers'), api('GET', `/cash?data=${$('#cxDia').value}`)]);
   cxTurno = meu.turno;
+  cxTransfPendentes(tr.pendentes);
   $('#cxCaixa').innerHTML = cx.caixas.filter((c) => c.ativo).map((c) => `<option value="${c.id}" ${c.turno_aberto ? 'disabled' : ''}>${esc(c.nome)}${c.turno_aberto ? ` (em uso: ${esc(c.turno_aberto.operador)})` : ''}</option>`).join('')
     || '<option value="">Nenhum caixa cadastrado</option>';
   $('#cxAbrirBox').hidden = !!cxTurno;
@@ -8091,7 +8114,7 @@ const loadCash = run(async () => {
   if (t) {
     const ativos = t.movimentos;
     $('#cxMeu').innerHTML = `<div class="card"><p><b>Turno ${esc(t.codigo)}</b> · ${esc(t.caixa.nome)} · aberto às ${dataHora(t.abertura)} · troco inicial ${brl(t.troco_inicial)}</p>
-      <div class="toolbar"><button class="primary" id="cxSangria">Sangria</button><button id="cxSuprimento">Suprimento</button><button id="cxFechar">Fechar turno</button></div>
+      <div class="toolbar"><button class="primary" id="cxSangria">Sangria</button><button id="cxSuprimento">Suprimento</button><button id="cxTransferir">Transferir para outro caixa</button><button id="cxFechar">Fechar turno</button></div>
       <p class="muted small">Fechamento cego: conte a gaveta e os comprovantes de PIX e cartão; o sistema só compara depois que você informar.</p>
       ${table([['Hora', (m) => dataHora(m.em)], ['Movimento', (m) => `${esc(CX_MOV[m.tipo])}${m.estornado ? ' <span class="ps-alerta">estornado</span>' : ''}`],
         ['Forma', (m) => esc(CX_FORMA[m.forma])], ['Valor', (m) => `${m.tipo === 'sangria' || m.tipo === 'estorno' ? '−' : ''}${brl(m.valor)}${m.troco ? `<div class="sub">entregue ${brl(m.entregue)} · troco ${brl(m.troco)}</div>` : ''}`],
@@ -8100,6 +8123,7 @@ const loadCash = run(async () => {
     $('#cxSangria').onclick = () => cxDinheiro('withdrawal');
     $('#cxSuprimento').onclick = () => cxDinheiro('deposit');
     $('#cxFechar').onclick = () => cxFechar();
+    $('#cxTransferir').onclick = () => cxTransferir(tr.destinos);
     document.querySelectorAll('#cxMeu [data-cx-est]').forEach((b) => b.onclick = run(async () => {
       const f = await ask('Estornar recebimento', '<p class="muted small">O atendimento volta para "particular pendente".</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
       if (!f) return;
@@ -8178,6 +8202,29 @@ const cxDinheiro = run(async (tipo) => {
   if (!f) return;
   await api('POST', `/cash/sessions/${cxTurno.id}/${tipo}`, { ...f, valor: reaisCampo(f.valor) }); toast(sg ? 'Sangria registrada' : 'Suprimento registrado'); loadCash();
 });
+// Transferência entre caixas (ADR-688): o dinheiro só muda de gaveta quando o outro operador confirma.
+const cxTransferir = run(async (destinos) => {
+  if (!destinos.length) return toast('Nenhum outro caixa com turno aberto agora', true);
+  const f = await ask('Transferir para outro caixa', '<p class="muted small">O valor continua no seu caixa até o outro operador confirmar que recebeu. Com transferência pendente, nenhum dos dois turnos fecha.</p>', [
+    { name: 'destino_turno_id', label: 'Caixa de destino', options: destinos.map((d) => [d.turno_id, `${d.caixa} · ${d.operador}`]) },
+    { name: 'valor', label: 'Valor em dinheiro (R$)', type: 'number', step: '0.01', required: true }, { name: 'observacao', label: 'Motivo (ex.: reforço de troco)', required: true }]);
+  if (!f) return;
+  await api('POST', `/cash/sessions/${cxTurno.id}/transfer`, { ...f, valor: reaisCampo(f.valor) }); toast('Transferência enviada: falta o outro caixa confirmar'); loadCash();
+});
+function cxTransfPendentes(lista) {
+  $('#cxTransf').innerHTML = lista.length ? `<h3 class="mn-h">Transferências pendentes</h3>${table([
+    ['Enviada', (t) => dataHora(t.enviada.em)], ['Valor', (t) => `<b>${brl(t.valor)}</b><div class="sub">${esc(t.observacao)}</div>`],
+    ['De', (t) => `${esc(t.de.caixa)}<div class="sub">${esc(t.de.turno)} · ${esc(t.de.operador)}</div>`], ['Para', (t) => `${esc(t.para.caixa)}<div class="sub">${esc(t.para.turno)} · ${esc(t.para.operador)}</div>`],
+    ['', (t) => `${t.posso_receber ? `<button class="sm primary" data-cxt="receive" data-id="${t.id}">Recebi o dinheiro</button> <button class="sm" data-cxt="refuse" data-id="${t.id}">Recusar</button> ` : ''}${t.posso_cancelar ? `<button class="sm" data-cxt="cancel" data-id="${t.id}">Cancelar envio</button>` : ''}`]], lista)}` : '';
+  document.querySelectorAll('#cxTransf [data-cxt]').forEach((b) => b.onclick = run(async () => {
+    const t = lista.find((x) => x.id === b.dataset.id), k = b.dataset.cxt;
+    const f = k === 'receive' ? await ask('Confirmar o recebimento', `<p>Você contou e recebeu <b>${brl(t.valor)}</b> de ${esc(t.de.caixa)}?</p>`)
+      : await ask(k === 'refuse' ? 'Recusar transferência' : 'Cancelar envio', '<p class="muted small">O dinheiro continua no caixa de origem.</p>', [{ name: 'motivo', label: 'Motivo', required: true }]);
+    if (!f) return;
+    await api('POST', `/cash/transfers/${t.id}/${k}`, k === 'receive' ? {} : f);
+    toast(k === 'receive' ? 'Dinheiro lançado no seu caixa' : k === 'refuse' ? 'Transferência recusada' : 'Envio cancelado'); loadCash();
+  }));
+}
 const cxFechar = run(async () => {
   const f = await ask(`Fechar turno ${cxTurno.codigo}`, '<p class="muted small">Informe o que contou. Se não bater com o sistema, será pedida a justificativa.</p>', [
     { name: 'dinheiro', label: 'Dinheiro na gaveta (R$)', type: 'number', step: '0.01', required: true }, { name: 'pix', label: 'PIX (R$)', type: 'number', step: '0.01', required: true },
@@ -21358,6 +21405,75 @@ async function lgMarcar(id) {
   toast(r.legenda ? `Legenda "${r.legenda.nome}" posta` : 'Agendamento sem legenda'); loadAgenda();
 }
 
+// ------------------------------------------------------------------ ações em lote (ADR-686) e repetir em outros dias (ADR-687)
+const agLote = run(async (acao, ids) => {
+  if (!ids.length) return;
+  const n = ids.length, corpo = { acao, ids };
+  if (acao === 'cancelar') {
+    const motivos = await kcAtivos();
+    const f = await ask(`Cancelar ${n} agendamento(s)`, '<p class="notice warn">Libera os horários, e cada paciente recebe a mensagem de cancelamento. Não dá para desfazer em lote.</p>',
+      [...(motivos.length ? [{ name: 'motivo_id', label: 'Motivo', options: [['', '(escolha)'], ...motivos.map((m) => [m.id, `${m.nome} · ${m.categoria_nome}`])] }] : []),
+        { name: 'motivo', label: motivos.length ? 'Detalhe (opcional)' : 'Motivo', required: !motivos.length }]);
+    if (!f) return;
+    if (!f.motivo && !f.motivo_id) return toast('Escolha o motivo do cancelamento', true);
+    if (f.motivo) corpo.motivo = f.motivo;
+    if (f.motivo_id) corpo.motivo_id = f.motivo_id;
+  } else if (!await ask(acao === 'confirmar' ? `Confirmar ${n} agendamento(s)` : `Registrar falta de ${n} paciente(s)`,
+    `<p class="muted small">${acao === 'confirmar' ? 'Use quando o paciente já confirmou a presença com a recepção.' : 'Libera os horários, e cada paciente recebe a mensagem da falta.'}</p>`)) return;
+  const r = await api('POST', '/appointments/bulk', corpo, { 'idempotency-key': crypto.randomUUID() });
+  const feito = { confirmar: 'confirmado(s)', falta: 'com falta registrada', cancelar: 'cancelado(s)' }[acao];
+  toast(`${r.feitos} agendamento(s) ${feito}${r.falhas ? `; ${r.falhas} não` : ''}`, !!r.falhas);
+  loadAgenda();
+  const ver = r.itens.filter((i) => !i.ok || i.aviso);
+  if (ver.length) await ask(r.falhas ? `${r.falhas} não foi(ram) feito(s)` : 'Avisos', table([['Paciente', (i) => `${esc(i.paciente ?? '—')}<div class="sub">${esc(i.protocolo ?? '')}</div>`],
+    ['Resultado', (i) => (i.ok ? esc(i.aviso) : `<span class="ps-alerta">${esc(i.erro.mensagem)}</span>`)]], ver));
+});
+/** Datas da repetição, a partir do dia do agendamento: `n` vezes, sem contar a original. */
+function rpDatas(dia, modo, n) {
+  const base = new Date(`${dia}T12:00:00Z`), out = [];
+  for (let i = 1; out.length < n; i++) {
+    const d = new Date(base);
+    if (modo === 'mensal') { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i); d.setUTCDate(Math.min(base.getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); }
+    else d.setUTCDate(d.getUTCDate() + i * ({ semanal: 7, quinzenal: 14 }[modo] ?? 1));
+    if (modo === 'diaria' && [0, 6].includes(d.getUTCDay())) continue;
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+/** "05/01/2027, 12/01/2027" → datas ISO; null se alguma não for uma data. */
+function rpLer(t) {
+  const out = t.split(/[,;\s]+/).filter(Boolean).map((x) => { const m = x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; });
+  return out.length && out.every((d) => d && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d)) ? out : null;
+}
+async function rpReplicar(id) {
+  const a = await api('GET', `/appointments/${id}`), dia = new Date(a.inicio).toLocaleDateString('en-CA', { timeZone: state.tz });
+  let f = { modo: 'semanal', vezes: '4', datas: '' };
+  for (;;) {
+    f = await ask('Repetir em outros dias', `<p><b>${esc(a.procedimento.nome)}</b> · ${esc(a.inicio_local)}</p><p class="muted small">Copia o agendamento com o mesmo profissional, serviço e convênio. Antes de marcar, você vê os horários livres de cada dia.</p>`, [
+      { name: 'modo', label: 'Repetir', options: [['diaria', 'Todo dia útil'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 15 dias'], ['mensal', 'Todo mês'], ['datas', 'Nas datas que eu escolher']], value: f.modo },
+      { name: 'vezes', label: 'Quantas vezes (até 12)', options: Array.from({ length: 12 }, (_, i) => [String(i + 1), String(i + 1)]), value: f.vezes },
+      { name: 'datas', label: 'Datas escolhidas (dd/mm/aaaa, separadas por vírgula)', value: f.datas }]);
+    if (!f) return;
+    const dias = f.modo === 'datas' ? rpLer(f.datas) : rpDatas(dia, f.modo, Number(f.vezes));
+    if (!dias) { toast('Escreva as datas como 05/01/2027, separadas por vírgula', true); continue; }
+    if (dias.length > 12) { toast('Escolha até 12 datas por vez', true); continue; }
+    let o;
+    try { o = await api('POST', `/appointments/${id}/replicate-options`, { dias }); } catch (e) { toast(e.message, true); if (e.code === 'DATA_INVALIDA' || f.modo === 'datas') continue; return; }
+    const livres = o.dias.filter((d) => d.slot_token), sem = o.dias.filter((d) => !d.slot_token);
+    const rot = (d) => `${nvSemanaCap(d.dia)}, ${diaBR(d.dia)} às ${d.hora}${d.situacao === 'outro_horario' ? ` (${o.agendamento.hora} está ocupado)` : ''}`;
+    if (!livres.length) { toast('Nenhum horário livre nessas datas: escolha outras', true); continue; }
+    const g = await ask('Escolha os dias', sem.length ? `<p class="notice warn">Sem vaga: ${sem.map((d) => diaBR(d.dia)).join(', ')}.</p>` : '', [
+      { name: 'dias', label: 'Marcar em', type: 'checks', options: livres.map((d) => [d.dia, rot(d)]), value: livres.filter((d) => d.situacao === 'mesmo_horario').map((d) => d.dia) },
+      { name: 'avisar', label: 'Mensagem ao paciente', options: [['sim', 'Enviar a confirmação de cada dia'], ['nao', 'Não enviar agora (os lembretes continuam)']] }]);
+    if (!g) return;
+    if (!g.dias.length) { toast('Nenhum dia escolhido', true); continue; }
+    const r = await api('POST', `/appointments/${id}/replicate`, { slot_tokens: livres.filter((d) => g.dias.includes(d.dia)).map((d) => d.slot_token), avisar: g.avisar === 'sim' }, { 'idempotency-key': crypto.randomUUID() });
+    toast(`${r.criados.length} agendamento(s) criado(s)${r.falhas.length ? `; ${r.falhas.length} não` : ''}`, !!r.falhas.length); loadAgenda();
+    await ask('Agendamentos criados', table([['Dia', (x) => dataHora(x.inicio)], ['Resultado', (x) => (x.protocolo ? esc(x.protocolo) : `<span class="ps-alerta">${esc(x.erro.mensagem)}</span>`)]], [...r.criados, ...r.falhas].sort((x, y) => x.inicio.localeCompare(y.inicio))));
+    return;
+  }
+}
+
 // ------------------------------------------------------------------ caixa por período (ADR-684)
 const cpAbrir = run(async () => {
   if (!$('#cxpDe').value) { $('#cxpDe').value = `${today().slice(0, 7)}-01`; $('#cxpAte').value = today(); }
@@ -21373,7 +21489,7 @@ async function cpBuscar() {
   for (const [s, k] of [['#cxpCaixa', 'caixa_id'], ['#cxpProf', 'profissional_id'], ['#cxpForma', 'forma']]) if ($(s).value) qs.set(k, $(s).value);
   const r = await api('GET', `/cash/period?${qs}`), t = r.totais;
   $('#cxpResumo').innerHTML = `<div><b>${brl(t.total)}</b>recebido líquido</div><div><b>${brl(t.dinheiro)}</b>dinheiro</div><div><b>${brl(t.pix)}</b>PIX</div><div><b>${brl(t.cartao)}</b>cartão</div>
-    <div><b>${brl(t.sangrias)}</b>sangrias</div><div><b>${brl(t.suprimentos)}</b>suprimentos</div>`;
+    <div><b>${brl(t.sangrias)}</b>sangrias</div><div><b>${brl(t.suprimentos)}</b>suprimentos</div>${t.transferencias_enviadas || t.transferencias_recebidas ? `<div><b>${brl(t.transferencias_enviadas)}</b>enviado a outros caixas</div><div><b>${brl(t.transferencias_recebidas)}</b>recebido de outros caixas</div>` : ''}`;
   const cols = (rot) => [[rot, (x) => esc(x.nome)], ['Recebimentos', (x) => x.recebimentos], ['Dinheiro', (x) => brl(x.dinheiro)], ['PIX', (x) => brl(x.pix)], ['Cartão', (x) => brl(x.cartao)], ['Total', (x) => `<b>${brl(x.total)}</b>`]];
   $('#cxpProfs').innerHTML = table(cols('Profissional'), r.por_profissional);
   $('#cxpOpers').innerHTML = table(cols('Operador'), r.por_operador);
@@ -21384,8 +21500,9 @@ async function cpBuscar() {
   document.querySelectorAll('#cxpTurnos [data-cp-ver]').forEach((b) => b.onclick = () => cxVer(b.dataset.cpVer));
   const mov = { ...CX_MOV, adiantamento: 'Adiantamento', devolucao: 'Devolução' }, sai = ['sangria', 'estorno', 'devolucao'];
   const valor = (m) => `${sai.includes(m.tipo) ? '−' : ''}${brl(m.valor)}`;
+  const rotMov = (m) => (m.transferencia ? 'Transferência' : mov[m.tipo]);
   const gaveta = r.movimentos.filter((m) => ['sangria', 'suprimento'].includes(m.tipo)), pag = r.movimentos.filter((m) => !['sangria', 'suprimento'].includes(m.tipo));
-  $('#cxpGaveta').innerHTML = table([['Quando', (m) => dataHora(m.em)], ['Movimento', (m) => mov[m.tipo]], ['Valor', valor], ['Descrição', (m) => esc(m.descricao ?? '')], ['Caixa', (m) => `${esc(m.caixa)}<div class="sub">${esc(m.turno)} · ${esc(m.operador)}</div>`]], gaveta);
+  $('#cxpGaveta').innerHTML = table([['Quando', (m) => dataHora(m.em)], ['Movimento', rotMov], ['Valor', valor], ['Descrição', (m) => esc(m.descricao ?? '')], ['Caixa', (m) => `${esc(m.caixa)}<div class="sub">${esc(m.turno)} · ${esc(m.operador)}</div>`]], gaveta);
   $('#cxpMovs').innerHTML = (r.movimentos_total > r.movimentos.length ? `<p class="notice info">Mostrando os ${r.movimentos.length} movimentos mais recentes de ${r.movimentos_total}. Os totais acima contam todos; reduza o período para ver o restante.</p>` : '')
     + table([['Quando', (m) => dataHora(m.em)], ['Movimento', (m) => mov[m.tipo]], ['Paciente', (m) => `${esc(m.paciente ?? '—')}<div class="sub">${esc(m.atendimento ?? '')}</div>`],
       ['Profissional', (m) => `${esc(m.profissional ?? '—')}<div class="sub">${esc(m.procedimento ?? '')}</div>`], ['Forma', (m) => esc(CX_FORMA[m.forma])], ['Valor', valor],

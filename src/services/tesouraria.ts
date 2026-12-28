@@ -24,7 +24,7 @@ const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const reais = z.number().finite().nonnegative().max(10_000_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'no máximo 2 casas decimais');
-const positivo = reais.refine((v) => v > 0, 'informe um valor maior que zero');
+export const positivo = reais.refine((v) => v > 0, 'informe um valor maior que zero');
 const FORMAS = ['dinheiro', 'pix', 'cartao'] as const;
 
 export const caixaSchema = z.object({ nome: z.string().trim().min(2).max(60) });
@@ -83,19 +83,22 @@ export async function desativarCaixa(db: Db, ctx: Ctx, id: string) {
 // ---------------------------------------------------------------- turno
 async function saldos(db: Db, sessionId: string) {
   const { rows } = await db.query(
-    `SELECT method, kind, coalesce(sum(amount), 0)::float AS total, count(*)::int AS n FROM cash_movements WHERE session_id = $1 GROUP BY 1, 2`, [sessionId]);
+    `SELECT method, kind, coalesce(sum(amount), 0)::float AS total, count(*)::int AS n,
+            coalesce(sum(amount) FILTER (WHERE transfer_id IS NOT NULL), 0)::float AS transferido FROM cash_movements WHERE session_id = $1 GROUP BY 1, 2`, [sessionId]);
   const v = (m: string, k: string) => rows.find((r: any) => r.method === m && r.kind === k)?.total ?? 0;
+  const transf = (k: string) => rows.find((r: any) => r.method === 'dinheiro' && r.kind === k)?.transferido ?? 0;   // entre caixas (ADR-688): já conta na gaveta
   return {
     // o adiantamento (ADR-635) é dinheiro que entra no turno, como o recebimento; o estorno e a devolução (ADR-658) saem
     recebido: { dinheiro: r2(v('dinheiro', 'recebimento') + v('dinheiro', 'adiantamento') - v('dinheiro', 'estorno') - v('dinheiro', 'devolucao')),
                 pix: r2(v('pix', 'recebimento') + v('pix', 'adiantamento') - v('pix', 'estorno') - v('pix', 'devolucao')),
                 cartao: r2(v('cartao', 'recebimento') + v('cartao', 'adiantamento') - v('cartao', 'estorno')) },
     sangrias: v('dinheiro', 'sangria'), suprimentos: v('dinheiro', 'suprimento'),
+    transferido: { enviado: transf('sangria') as number, recebido: transf('suprimento') as number },
     recebimentos: rows.filter((r: any) => r.kind === 'recebimento').reduce((s: number, r: any) => s + r.n, 0),
     estornos: rows.filter((r: any) => r.kind === 'estorno').reduce((s: number, r: any) => s + r.n, 0),
   };
 }
-async function esperado(db: Db, s: any) {
+export async function esperado(db: Db, s: any) {
   const x = await saldos(db, s.id);
   return { ...x, dinheiro_na_gaveta: r2(Number(s.opening_cash) + x.recebido.dinheiro + x.suprimentos - x.sangrias) };
 }
@@ -144,7 +147,7 @@ export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof abrirSchema>) {
   return obterTurno(db, ctx, s.id);
 }
 
-async function turnoDoOperador(db: Db, ctx: Ctx, id: string) {
+export async function turnoDoOperador(db: Db, ctx: Ctx, id: string) {
   const { rows: [s] } = await db.query(`SELECT * FROM cash_sessions WHERE id = $1 FOR UPDATE`, [id]);
   if (!s) throw notFound('Turno de caixa');
   if (s.status !== 'aberto') throw new AppError(409, 'TURNO_FECHADO', `O turno ${s.code} já foi fechado`);
@@ -322,6 +325,9 @@ export async function fechar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof fec
   const s = ehAdmin(ctx.role) && s0.operator_id !== ctx.actorId
     ? (await db.query(`SELECT * FROM cash_sessions WHERE id = $1 FOR UPDATE`, [id])).rows[0] : await turnoDoOperador(db, ctx, id);
   if (s.status !== 'aberto') throw new AppError(409, 'TURNO_FECHADO', `O turno ${s.code} já foi fechado`);
+  // dinheiro a caminho de outro caixa: confirme, recuse ou cancele antes (ADR-688)
+  const { rows: [tr] } = await db.query(`SELECT 1 FROM cash_transfers WHERE status = 'pendente' AND (from_session_id = $1 OR to_session_id = $1) LIMIT 1`, [id]);
+  if (tr) throw new AppError(409, 'TRANSFERENCIA_PENDENTE', 'Há transferência entre caixas pendente neste turno: confirme, recuse ou cancele antes de fechar');
   const e = await esperado(db, s);
   const dif = { dinheiro: r2(b.dinheiro - e.dinheiro_na_gaveta), pix: r2(b.pix - e.recebido.pix), cartao: r2(b.cartao - e.recebido.cartao) };
   const temDif = Object.values(dif).some((v) => v !== 0);
@@ -359,12 +365,12 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
   for (const s of ss) {
     const x = await saldos(db, s.id);
     const doDia = new Date(s.opened_at).toLocaleDateString('sv-SE', { timeZone: tz }) === dia;
-    if (doDia) { tot.dinheiro += x.recebido.dinheiro; tot.pix += x.recebido.pix; tot.cartao += x.recebido.cartao; tot.sangrias += x.sangrias; }
+    if (doDia) { tot.dinheiro += x.recebido.dinheiro; tot.pix += x.recebido.pix; tot.cartao += x.recebido.cartao; tot.sangrias += x.sangrias - x.transferido.enviado; }
     const diferenca = s.status === 'aberto' ? null
       : r2(Number(s.counted_cash) - Number(s.expected_cash) + Number(s.counted_pix) - Number(s.expected_pix) + Number(s.counted_card) - Number(s.expected_card));
     if (doDia && diferenca) tot.diferenca += diferenca;
     turnos.push({ id: s.id, codigo: s.code, caixa: s.caixa, operador: s.opened_by, situacao: s.status, abertura: s.opened_at, fechamento: s.closed_at,
-                  recebido: x.recebido, recebimentos: x.recebimentos, estornos: x.estornos, sangrias: x.sangrias, suprimentos: x.suprimentos,
+                  recebido: x.recebido, recebimentos: x.recebimentos, estornos: x.estornos, sangrias: r2(x.sangrias - x.transferido.enviado), suprimentos: r2(x.suprimentos - x.transferido.recebido), transferido: x.transferido,
                   diferenca, justificativa: s.difference_note, de_outro_dia: !doDia, conferido_por: s.reviewed_by });
   }
   const { rows: fora } = await db.query(

@@ -5,7 +5,7 @@
 import { icone } from './icones.js';
 
 /** Ordem das opções no menu do usuário; Sair vem depois de uma linha. */
-const ORDEM = ['contaBtn', 'novBtn', 'instalarBtn', 'prefsBtn', 'temaBtn', 'changePw'];
+const ORDEM = ['contaBtn', 'ajudaBtn', 'novBtn', 'instalarBtn', 'prefsBtn', 'temaBtn', 'changePw'];
 
 export const iniciais = (nome) => {
   const partes = String(nome ?? '').replace(/^chave:\s*/i, '').replace(/\(.*?\)/g, '').trim().split(/\s+/)

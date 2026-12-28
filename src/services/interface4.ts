@@ -26,6 +26,16 @@ export async function relatar(db: Db, ctx: Ctx, b: z.infer<typeof relatoSchema>)
   return { id: r.id as string, registrado_em: r.reported_at as Date };
 }
 
+/** Os meus relatos e a resposta do administrador (ADR-689): pelo autor registrado na auditoria, não pelo nome. */
+export async function meusRelatos(db: Db, ctx: Ctx) {
+  const { rows } = await db.query(
+    `SELECT r.id, r.screen, r.description, r.reported_at, r.status, r.resolved_at, r.resolution_note FROM interface_reports r
+      WHERE EXISTS (SELECT 1 FROM audit_logs l WHERE l.entity = 'interface_report' AND l.entity_id = r.id::text AND l.action = 'relatar_problema' AND l.actor_id = $1)
+      ORDER BY r.reported_at DESC LIMIT 50`, [ctx.actorId]);
+  return { relatos: rows.map((r) => ({ id: r.id as string, tela: r.screen as string, descricao: r.description as string, em: r.reported_at as Date, situacao: r.status as string,
+    resposta: r.resolved_at ? { em: r.resolved_at as Date, nota: r.resolution_note as string } : null })) };
+}
+
 export async function relatos(db: Db, q: z.infer<typeof listaRelatosSchema>) {
   const filtro = { abertos: `status = 'aberto'`, resolvidos: `status = 'resolvido'`, todos: 'true' }[q.situacao];
   const { rows } = await db.query(`SELECT * FROM interface_reports WHERE ${filtro} ORDER BY status, reported_at DESC LIMIT 300`);

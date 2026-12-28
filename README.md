@@ -212,6 +212,10 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Filtros e legendas da agenda:** filtro por paciente, situação, turno e legenda, ordem de chegada com tempo de espera e marcas do hospital em cores. Ver ADR-683.
 - **Caixa por período:** recebimentos por forma, profissional e operador, sangrias, suprimentos e turnos entre duas datas. Ver ADR-684.
 - **Consultório com chamada:** o médico chama pela própria tela, vê quem espera, o tempo de atendimento e os finalizados do dia. Ver ADR-685.
+- **Ações em lote na agenda:** confirmar, registrar falta ou cancelar vários agendamentos de uma vez, com as regras e mensagens de cada um. Ver ADR-686.
+- **Repetir em outros dias:** copia o agendamento por semana, quinzena, mês ou datas escolhidas, mostrando antes os horários livres. Ver ADR-687.
+- **Transferência entre caixas:** o dinheiro só muda de gaveta quando o outro operador confirma, e nenhum dos turnos fecha com envio pendente. Ver ADR-688.
+- **Central de ajuda:** ajuda da tela, novidades, atalhos, relatos (com a resposta) e chamados num lugar só. Ver ADR-689.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

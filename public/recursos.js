@@ -265,6 +265,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzu', data: 'dezembro de 2026', titulo: 'Ações em lote, repetir agendamento, transferência entre caixas e central de ajuda', aba: 'novo', itens: [
+    'Agenda do médico: selecione vários pacientes e confirme, registre falta ou cancele de uma vez.',
+    'Repetir em outros dias, no menu Ações: copia o agendamento por semana, quinzena, mês ou nas datas escolhidas, com os horários livres antes de marcar.',
+    'Caixa: transfira dinheiro para outro caixa aberto; o valor só muda de gaveta quando o outro operador confirma.',
+    'Ajuda e suporte, no menu do usuário: ajuda da tela, novidades, tour, atalhos, relatos e chamados num lugar só, com a resposta aos seus relatos.',
+  ] },
   { versao: '2026-12-zzt', data: 'dezembro de 2026', titulo: 'Agenda da semana, legendas, caixa por período e consultório', aba: 'agendasemana', itens: [
     'Agenda da semana: vários profissionais lado a lado, com livres e agendados.',
     'Na agenda do médico: filtro por paciente, situação, turno e legenda, ordem de chegada e tempo de espera.',

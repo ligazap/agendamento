@@ -365,3 +365,9 @@ tr.aa-st-bloqueado > td { background: var(--bloq-bg); }
 .as-h:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); }
 .as-bloq { margin: 0; padding: .4rem; border-radius: var(--radius-s); background: var(--bloq-bg); color: var(--bloq); font-size: 12px; text-align: center; }
 .as-sem { text-align: center; }
+
+/* ações em lote na grade do dia (ADR-686) */
+.aa-gd-filtros[hidden] { display: none; }
+.aa-lote { padding: .4rem .55rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--info-bg); color: var(--ink); }
+.aa-marca { width: 18px; height: 18px; margin: 0 .4rem 0 0; vertical-align: middle; }
+#cxTransf:not(:empty) { margin-bottom: 1rem; }

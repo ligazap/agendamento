@@ -28,7 +28,7 @@ export async function periodo(db: Db, ctx: Ctx, q: z.infer<typeof periodoSchema>
   if (dias >= MAX_DIAS) throw new AppError(422, 'PERIODO_LONGO', `Consulte até ${MAX_DIAS} dias por vez`);
   const tz = ctx.timezone;
   const { rows: mv } = await db.query(
-    `SELECT m.id, m.kind, m.method, m.amount::float AS valor, m.description, m.created_at, s.code AS turno, r.name AS caixa, s.opened_by AS operador,
+    `SELECT m.id, m.kind, m.method, m.amount::float AS valor, m.description, m.created_at, m.transfer_id, s.code AS turno, r.name AS caixa, s.opened_by AS operador,
             a.protocol, p.name AS paciente, pf.id AS prof_id, pf.name AS profissional, pr.name AS procedimento
        FROM cash_movements m JOIN cash_sessions s ON s.id = m.session_id JOIN cash_registers r ON r.id = s.register_id
        LEFT JOIN financial_records f ON f.id = m.financial_record_id LEFT JOIN appointments a ON a.id = f.appointment_id
@@ -38,11 +38,13 @@ export async function periodo(db: Db, ctx: Ctx, q: z.infer<typeof periodoSchema>
         AND ($4::uuid IS NULL OR s.register_id = $4) AND ($5::uuid IS NULL OR a.professional_id = $5) AND ($6::text IS NULL OR m.method = $6)
       ORDER BY m.created_at DESC, m.id`, [q.de, q.ate, tz, q.caixa_id ?? null, q.profissional_id ?? null, q.forma ?? null]);
 
-  const tot = zero(), gaveta = { sangrias: 0, suprimentos: 0 };
+  const tot = zero(), gaveta = { sangrias: 0, suprimentos: 0, transferencias_enviadas: 0, transferencias_recebidas: 0 };
   const porProf = new Map<string, any>(), porOper = new Map<string, any>();
   const soma = (l: Linha, m: any, v: number) => { l[m.method as 'pix'] = r2(l[m.method as 'pix'] + v); l.total = r2(l.total + v); };
   const grupo = (mapa: Map<string, any>, k: string, nome: string) => { if (!mapa.has(k)) mapa.set(k, { nome, recebimentos: 0, ...zero() }); return mapa.get(k); };
   for (const m of mv) {
+    // entre caixas (ADR-688): o dinheiro continua no hospital, não é sangria nem suprimento
+    if (m.transfer_id) { const k = m.kind === 'sangria' ? 'transferencias_enviadas' : 'transferencias_recebidas'; gaveta[k] = r2(gaveta[k] + m.valor); continue; }
     if (m.kind === 'sangria') { gaveta.sangrias = r2(gaveta.sangrias + m.valor); continue; }
     if (m.kind === 'suprimento') { gaveta.suprimentos = r2(gaveta.suprimentos + m.valor); continue; }
     const v = ENTRA.includes(m.kind) ? m.valor : SAI.includes(m.kind) ? -m.valor : 0;
@@ -67,7 +69,7 @@ export async function periodo(db: Db, ctx: Ctx, q: z.infer<typeof periodoSchema>
     turnos: ts.map((s: any) => ({ id: s.id, codigo: s.code, caixa: s.caixa, operador: s.opened_by, situacao: s.status, abertura: s.opened_at, fechamento: s.closed_at,
       recebido: s.recebido, diferenca: s.status === 'aberto' ? null : r2(s.diferenca), justificativa: s.difference_note, conferido_por: s.reviewed_by })),
     movimentos: mv.slice(0, LIMITE).map((m: any) => ({ id: m.id, tipo: m.kind, forma: m.method, valor: m.valor, em: m.created_at, turno: m.turno, caixa: m.caixa, operador: m.operador,
-      atendimento: m.protocol ?? null, paciente: m.paciente ?? null, profissional: m.profissional ?? null, procedimento: m.procedimento ?? null, descricao: m.description })),
+      atendimento: m.protocol ?? null, paciente: m.paciente ?? null, profissional: m.profissional ?? null, procedimento: m.procedimento ?? null, descricao: m.description, transferencia: !!m.transfer_id })),
     movimentos_total: mv.length,
   };
 }

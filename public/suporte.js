@@ -205,6 +205,38 @@ function lembretes(toast) {
   };
 }
 
+async function meusRelatos(api) {
+  const corpo = janela('spMeusRelatos', 'Meus relatos', 'conversa');
+  try {
+    const { relatos } = await api('GET', '/me/interface-reports');
+    corpo.innerHTML = relatos.length ? `<ul class="sp-lista">${relatos.map((x) => `<li><div><b>${esc(x.tela)}</b> · ${esc(quando(x.em))} · ${x.situacao === 'aberto' ? 'aguardando' : 'resolvido'}
+      <p>${esc(x.descricao)}</p>${x.resposta ? `<p class="sp-ok">Resposta em ${esc(quando(x.resposta.em))}: ${esc(x.resposta.nota)}</p>` : ''}</div></li>`).join('')}</ul>`
+      : '<p class="muted estado-vazio">Você ainda não relatou nenhum problema.</p>';
+  } catch (e) { corpo.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; }
+}
+
+// ------------------------------------------------------------------ ADR-689: central de ajuda (um lugar só para o que já existia espalhado)
+const CENTRAL = [
+  ['Aprender a usar', ['ajuda', 'novidades', 'tour', 'atalhos', 'pops']],
+  ['Pedir ajuda', ['relatar', 'meusrelatos', 'chamado', 'ideia']],
+  ['Administração do sistema', ['relatos', 'status']],
+];
+export function centralDeAjuda(acoes) {
+  const menu = document.querySelector('.topbar .user-acoes');
+  if (!menu || document.getElementById('ajudaBtn')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'ajudaBtn'; b.className = 'link'; b.innerHTML = `${icone('documento')}Ajuda e suporte`;
+  b.addEventListener('click', () => {
+    const corpo = janela('spCentral', 'Ajuda e suporte', 'documento'), d = corpo.closest('dialog');
+    const grupos = CENTRAL.map(([nome, ids]) => [nome, ids.map((id) => acoes.find((a) => a.id === id)).filter(Boolean)]).filter(([, l]) => l.length);
+    corpo.innerHTML = grupos.map(([nome, l]) => `<h4>${esc(nome)}</h4><div class="sp-central">${l.map((a) => `<button type="button" data-central="${esc(a.id)}">${icone(a.icone ?? 'pulso')}<span><b>${esc(a.titulo)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ''}</span></button>`).join('')}</div>`).join('')
+      + `<p class="muted small">Versão ${esc(String(versaoAtual ?? '—').slice(0, 12))}. Não escreva nome, CPF ou dado clínico de paciente nos relatos.</p>`;
+    corpo.querySelectorAll('[data-central]').forEach((x) => x.addEventListener('click', () => { d.close(); acoes.find((a) => a.id === x.dataset.central)?.rodar(); }));
+    corpo.querySelector('button')?.focus();
+  });
+  menu.prepend(b);
+}
+
 /** Liga a leva 4. Devolve as ações para a busca geral. */
 export function iniciarSuporte({ api, toast, getMe }) {
   barraCarregamento();
@@ -219,17 +251,15 @@ export function iniciarSuporte({ api, toast, getMe }) {
       <button type="button" data-a="atividade">${icone('historico')}Minha atividade</button>
       <button type="button" data-a="acessos">${icone('cadeado')}Meus acessos</button>
       <button type="button" data-a="lembretes" id="lembBtn">${icone('relogio')}Lembretes do plantão</button>
-      <button type="button" data-a="foco">${icone('grade')}Modo foco (Alt+M)</button>
-      <button type="button" data-a="relatar">${icone('alerta')}Relatar um problema</button>
-      ${getMe()?.papel === 'admin' ? `<button type="button" data-a="relatos">${icone('documento')}Relatos recebidos</button>` : ''}</div>`;
+      <button type="button" data-a="foco">${icone('grade')}Modo foco (Alt+M)</button></div>`;
     acoesTopo.prepend(menu);
-    const fazer = { atividade: () => minhaAtividade(api), acessos: () => meusAcessos(api, toast), lembretes: abrirLembretes, foco: alternarFoco,
-      relatar: () => relatar(api, toast), relatos: () => relatosAdmin(api, toast) };
+    const fazer = { atividade: () => minhaAtividade(api), acessos: () => meusAcessos(api, toast), lembretes: abrirLembretes, foco: alternarFoco };
     menu.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (b) { menu.open = false; fazer[b.dataset.a]?.(); } });
     document.addEventListener('click', (ev) => { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
   }
   return [
     { id: 'relatar', titulo: 'Relatar um problema', sub: 'Envia ao administrador com a tela e os erros técnicos', icone: 'alerta', rodar: () => relatar(api, toast) },
+    { id: 'meusrelatos', titulo: 'Meus relatos', sub: 'O que você relatou e a resposta do administrador', icone: 'conversa', rodar: () => meusRelatos(api) },
     { id: 'atividade', titulo: 'Minha atividade', sub: 'O que você registrou nos últimos 30 dias', icone: 'historico', rodar: () => minhaAtividade(api) },
     { id: 'acessos', titulo: 'Meus acessos', sub: 'Onde sua conta está aberta; encerrar outros', icone: 'cadeado', rodar: () => meusAcessos(api, toast) },
     { id: 'lembretes', titulo: 'Lembretes do plantão', icone: 'relogio', rodar: abrirLembretes },
