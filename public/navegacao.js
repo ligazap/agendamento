@@ -77,7 +77,7 @@ export const MODULOS = [
       t('Prescrição Eletrônica', 'aprazamento', ['segprescricao', 'parenteral'], { desc: 'Aprazamento da medicação, alergias e interações e nutrição parenteral.' }),
       t('Check-up', 'checkup', [], { desc: 'Pacotes de exames com consulta de devolutiva e preço fechado.' }),
       t('Home Care', 'homecare', [], { desc: 'Atendimento domiciliar: elegibilidade, plano de visitas, evolução e insumos.' }),
-      t('Centro Cirúrgico', 'cirurgico', ['cirurgiasegura', 'filacirurgica'], { plano: 'hospitais_cc', desc: 'Mapa cirúrgico por sala, cirurgia segura e fila cirúrgica.' }),
+      t('Centro Cirúrgico', 'cirurgico', ['cirurgiasegura', 'anestesia', 'filacirurgica'], { plano: 'hospitais_cc', desc: 'Mapa cirúrgico por sala, cirurgia segura, anestesia e recuperação e fila cirúrgica.' }),
       t('UTI / Terapia Intensiva', 'leitos', ['ventilacao', 'morteencefalica'], { plano: 'hospitais_cc', ir: { bedKind: 'uti' }, desc: 'Leitos de UTI, ventilação mecânica e protocolo de morte encefálica.' }),
     ] },
   { id: 'oncologia', nome: 'Oncologia', icone: 'fita', secao: 'clinico', plano: 'hospitais_onco', roda: true,

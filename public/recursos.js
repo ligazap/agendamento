@@ -265,6 +265,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzo', data: 'dezembro de 2026', titulo: 'Anestesia e recuperação', aba: 'anestesia', itens: [
+    'No Centro Cirúrgico, a tela Anestesia e recuperação reúne a avaliação pré-anestésica, a ficha da anestesia e a escala de Aldrete.',
+    'Quando a cirurgia tem ficha de anestesia, ela só é concluída depois da alta da recuperação.',
+  ] },
   { versao: '2026-12-zzn', data: 'dezembro de 2026', titulo: 'Quimioterapia oral', aba: 'quimiooral', itens: [
     'Em Oncologia, a tela Quimioterapia oral controla o comprimido que o paciente leva para casa: entrega por ciclo, contagem da sobra na volta e adesão.',
     'As ligações dos dias 3 e 10 aparecem numa lista. Sintoma grave trava a próxima entrega até a avaliação do médico.',

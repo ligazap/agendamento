@@ -567,6 +567,10 @@ const TIMELINE_SQL = `
              || CASE ct.decision WHEN 'liberar' THEN 'ciclo liberado' WHEN 'reduzir' THEN 'reduzir ' || ct.reduction_pct || '%'
                                  WHEN 'adiar' THEN 'adiar ' || ct.postpone_days || ' dia(s)' ELSE 'suspender o tratamento' END, ct.code, ct.status, ct.justification
       FROM chemo_toxicity_assessments ct WHERE ct.patient_id = $1    UNION ALL
+    SELECT ar.started_at, 'anestesia', 'Anestesia · ASA ' || pa.asa || ' · ' || ar.technique, NULL, CASE WHEN pd.id IS NOT NULL THEN 'alta da recuperação' WHEN ar.ended_at IS NOT NULL THEN 'recuperação' ELSE 'em anestesia' END,
+           CASE WHEN pd.id IS NOT NULL THEN 'Destino: ' || pd.destination END
+      FROM anesthesia_records ar JOIN preanesthetic_assessments pa ON pa.id = ar.assessment_id JOIN surgeries sg ON sg.id = ar.surgery_id JOIN appointments ap ON ap.id = sg.appointment_id
+      LEFT JOIN pacu_discharges pd ON pd.surgery_id = sg.id WHERE ap.patient_id = $1    UNION ALL
     SELECT od.created_at, 'quimio_oral', 'Quimioterapia oral · ' || ot.drug || ' · ciclo ' || od.cycle || ' · ' || od.quantity || ' comprimidos', ot.code,
            CASE WHEN od.counted_on IS NULL THEN 'em uso' ELSE 'contado' END, CASE WHEN od.adherence_pct IS NOT NULL THEN 'Adesão de ' || replace(od.adherence_pct::text, '.', ',') || '%' ELSE od.count_reason END
       FROM oral_chemo_dispensings od JOIN oral_chemo_treatments ot ON ot.id = od.treatment_id WHERE ot.patient_id = $1    UNION ALL

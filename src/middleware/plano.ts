@@ -40,7 +40,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
   ...grupo('hospitais', 'SUS AIH', 'aih'),
   ...grupo('hospitais', 'Controladoria', 'accounting costs budgets assets investments'),
   // ---- Hospitais com Centro Cirúrgico
-  ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries safe-surgery surgical-queue ventilations brain-death cme'),
+  ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries anesthesia safe-surgery surgical-queue ventilations brain-death cme'),
   // ---- Hospitais Oncológicos
   ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
     hbv-screenings khorana qtc irae cardio-oncology infection-prophylaxis bone-agents g8 radiotherapy tumor-boards tumor-board-cases cancer-cases

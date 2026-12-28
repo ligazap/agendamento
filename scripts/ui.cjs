@@ -372,6 +372,111 @@ async function axe(p, seletor) {
     await ctx.close();
     }
 
+    if (roda(12)) {
+    secao('12. Alergias e interações, quimioterapia oral e anestesia (ADR-675 a 677)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1280, height: 900 } }); paginaAtual = q;
+    const H = { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' };
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: H, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const preencher = async (campos) => {
+      await q.waitForSelector('dialog[open] #modalOk:visible');
+      for (const [n, v] of Object.entries(campos)) {
+        const c = q.locator(`dialog[open] [name="${n}"]`);
+        if (Array.isArray(v)) for (const o of v) await q.check(`dialog[open] [data-checks="${n}"] input[value="${o}"]`);
+        else if (await c.evaluate((e) => e.tagName) === 'SELECT') await c.selectOption(v); else await c.fill(v);
+      }
+    };
+    const ok1 = async (campos = {}) => { await preencher(campos); await q.click('#modalOk'); await q.waitForTimeout(700); };
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png` }); };
+    const eh = (d) => new Date(Date.now() - d * 3600000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+    // regras da farmácia
+    await abrirAba(q, 'segprescricao');
+    await q.click('#sgpSug'); await ok1();
+    const linha = (t) => q.locator('#sgpList tr', { hasText: t });
+    await linha('Opioides').filter({ hasText: 'Benzodiazepínicos' }).locator('[data-sgp-val]').click(); await q.waitForTimeout(500);
+    await q.selectOption('#sgpVer', 'grupos'); await q.waitForTimeout(500);
+    for (const g of ['Opioides', 'Benzodiazepínicos', 'Penicilinas']) { await linha(g).first().locator('[data-sgp-val]').click(); await q.waitForTimeout(500); }
+    check('farmácia carrega as sugestões em revisão e valida uma a uma', /validada/.test(await linha('Penicilinas').first().textContent()) && /em revisão/.test(await linha('Sulfas').first().textContent()));
+    await foto('seg-grupos');
+
+    // receita com alergia cruzada: alerta, desistência e justificativa
+    await http('POST', '/records/allergies', { prontuario: 'PR-000104', substancia: 'Penicilina', categoria: 'medicamento', reacao: 'Urticária', gravidade: 'grave' });
+    await abrirAba(q, 'prontuario'); await q.fill('#ppProntuario', 'PR-000104'); await q.click('#ppBuscar');
+    await q.waitForSelector('#ppCab [data-pp-doc="receitas"]'); await q.click('#ppCab [data-pp-doc="receitas"]'); await q.waitForSelector('#tab-receitas .doc-pac'); await q.waitForTimeout(400);
+    // o atendimento da demonstração é antigo: a receita só sai no dia, então a API é simulada até o alerta
+    let corpo = null;
+    await q.route('**/api/v1/prescriptions', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      corpo = r.request().postDataJSON();
+      if (!corpo.justificativa_alerta) return r.fulfill({ status: 409, json: { erro: { codigo: 'ALERTA_DE_PRESCRICAO', mensagem: 'ALERGIA', detalhes: { alertas: [{ tipo: 'alergia', exige: true, texto: 'ALERGIA a Penicilina <b>x</b>' }] } } } });
+      return r.fulfill({ status: 201, json: { id: '00000000-0000-4000-8000-000000000000', codigo: 'REC-UI', alertas: [] } });
+    });
+    await q.route('**/prescriptions/*/print', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>ok</p>' }));
+    const receitar = async () => { await q.click('#rxNova'); await ok1({ itens: 'Amoxicilina 500 mg; 21 cápsulas; 1 cápsula de 8 em 8 horas; oral; 7' }); };
+    await receitar();
+    const alerta = await q.locator('dialog[open]').innerHTML().catch(() => '');
+    await foto('receita-alerta');
+    await q.evaluate(() => document.querySelector('#modal').close()); await q.waitForTimeout(300);
+    check('receita com alergia mostra o alerta (escapado) e, ao fechar, não emite', /ALERGIA a Penicilina &lt;b&gt;/.test(alerta) && corpo && !corpo.justificativa_alerta);
+    await receitar(); await ok1({ j: 'Teste de alergia negativo em 2025' });
+    check('com justificativa, a receita segue', corpo?.justificativa_alerta === 'Teste de alergia negativo em 2025', corpo);
+    await q.unroute('**/api/v1/prescriptions'); await q.unroute('**/prescriptions/*/print');
+
+    // prescrição de horário: o servidor de verdade
+    const ordem = async (m) => { await abrirAba(q, 'aprazamento'); await q.click('#vzNova'); await ok1({ pront: 'PR-000104' }); await ok1({ m, d: '500 mg', ini: eh(0), pr: 'Dr. Tela' }); };
+    await ordem('Amoxicilina');
+    const cruz = await q.locator('dialog[open]').textContent().catch(() => '');
+    await ok1({ j: 'Teste de alergia negativo em 2025' });
+    check('prescrição de horário: alergia cruzada pede justificativa, que aparece na lista', /mesmo grupo \(Penicilinas\)/.test(cruz) && /Justificativa: Teste de alergia negativo/.test(await q.textContent('#vzList')), cruz);
+    await foto('aprazamento-justificado');
+
+    // quimioterapia oral
+    await abrirAba(q, 'quimiooral'); await q.click('#qorNovo');
+    await ok1({ pr: 'PR-000104', med: 'Capecitabina', mg: '500', un: '3', dd: '2', on: '14', cy: '21', n: '6' });
+    await q.click('#qorList [data-qor-ent]');
+    await ok1({ l: 'CAP-UI', v: new Date(Date.now() + 200 * 864e5).toISOString().slice(0, 10), ok: ['sim'] });
+    check('quimioterapia oral: tratamento aberto e ciclo 1 entregue, com 84 comprimidos', /1\/6: 84/.test(await q.textContent('#qorList')) && /Contar a sobra/.test(await q.textContent('#qorList')), await q.textContent('#qorList'));
+    await q.click('#qorList [data-qor-ver]'); await q.waitForSelector('dialog[open]');
+    check('histórico com a entrega e as duas ligações', /lote CAP-UI/.test(await q.textContent('#modalBody')) && (await q.locator('#modalBody table').nth(1).locator('tbody tr').count()) === 2);
+    await foto('quimio-oral'); await q.evaluate(() => document.querySelector('#modal').close());
+
+    // anestesia: a cirurgia da demonstração, da avaliação à alta
+    const dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    let cir = null, dc = null;
+    for (let n = -5; n < 20 && !cir; n++) { dc = dia(n); cir = (await http('GET', `/anesthesia?data=${dc}`)).itens?.find((c) => c.status_mapa !== 'suspenso' && c.etapa === 'sem_avaliacao'); }
+    if (!cir) {   // a demonstração não traz cirurgia: agenda uma
+      const v = (await http('GET', `/availability?tipo=cirurgia&procedimento_codigo=30602238-MAST&cpf=${MARIA.cpf}&data_inicio=${dia(1)}&data_fim=${dia(15)}&limite=1`)).resultados?.[0]?.slots?.[0];
+      await http('POST', '/appointments', { slot_token: v?.slot_token, paciente: { cpf: MARIA.cpf }, guia: { numero: 'G-UI12', senha: 'S-UI12' }, cirurgia: { anestesia: 'geral', lateralidade: 'esquerda', equipe: [{ profissional_id: '30000000-0000-4000-8000-000000000005', papel: 'anestesista' }] } });
+      dc = new Date(v?.inicio ?? Date.now()).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); cir = (await http('GET', `/anesthesia?data=${dc}`)).itens?.[0];
+    }
+    const anm = (a) => q.locator(`#anmList [data-anm="${a}"][data-anm-id="${cir?.id}"]`);
+    const recarregar = async () => { await q.click('#anmRefresh'); await q.waitForTimeout(600); };
+    await abrirAba(q, 'anestesia'); await q.fill('#anmData', dc); await q.dispatchEvent('#anmData', 'change'); await q.waitForTimeout(700);
+    await anm('avaliar').click(); await ok1({ asa: '2', pe: '70', al: '165', ma: '2', ok: ['al', 'co'] });
+    check('anestesia: avaliação registrada (ASA 2)', /ASA 2/.test(await q.textContent('#anmList')), await q.textContent('#anmList'));
+    await http('PATCH', `/appointments/${(await http('GET', `/surgeries/map?data=${dc}`)).salas.flatMap((s) => s.cirurgias).find((c) => c.id === cir.id).agendamento_id}/status`, { status: 'em_atendimento' });
+    await http('POST', `/surgeries/${cir.id}/safe-surgery`, { fase: 'sign_in', itens: (await http('GET', '/safe-surgery')).fases.sign_in.itens.map((i) => i.id) });
+    await recarregar(); await anm('iniciar').click(); await ok1({ v: 'tubo_orotraqueal', s: eh(10), l: eh(3) });
+    await anm('sinais').click(); await ok1({ pas: '120', pad: '70', fc: '72', spo2: '99' });
+    await anm('droga').click(); await ok1({ nome: 'Propofol', dose: '140 mg' });
+    await anm('ver').click(); await q.waitForSelector('dialog[open]');
+    check('ficha com sinais e droga', /PA 120\/70/.test(await q.textContent('#modalBody')) && /Propofol 140 mg IV/.test(await q.textContent('#modalBody')), await q.textContent('#modalBody'));
+    await foto('anestesia-ficha'); await q.evaluate(() => document.querySelector('#modal').close());
+    await anm('encerrar').click(); await ok1();
+    await http('PATCH', `/surgeries/${cir.id}/rpa`); await recarregar();
+    await anm('aldrete').click(); await foto('aldrete'); await ok1();
+    await anm('alta').click(); await ok1();
+    check('Aldrete 10 e alta da recuperação', /Aldrete 10/.test(await q.textContent('#anmList')) && /alta da recuperação/.test(await q.textContent('#anmList')), await q.textContent('#anmList'));
+    await foto('anestesia');
+    const graves = [];
+    for (const t of ['segprescricao', 'quimiooral', 'anestesia']) { await abrirAba(q, t); await q.addScriptTag({ path: AXE }); graves.push(...await q.evaluate(async (x) => (await window.axe.run(document.querySelector(`#tab-${x}`), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations.map((v) => `${x}: ${v.id} ${v.nodes[0].target}`), t)); }
+    check('as 3 telas sem problema de acessibilidade (axe)', !graves.length, graves);
+    // o 409 do alerta aparece no console do navegador como recurso que falhou: é o esperado
+    const ruins = erros.filter((e) => !/409/.test(e));
+    check('nenhum erro na página (3 módulos)', !ruins.length, ruins);
+    await q.context().close(); paginaAtual = p;
+    }
+
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

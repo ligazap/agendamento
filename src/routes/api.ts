@@ -64,6 +64,7 @@ import * as atd from '../services/atestados.js';
 import * as rec from '../services/receituario.js';
 import * as seg from '../services/segurancaPrescricao.js';
 import * as qor from '../services/quimioOral.js';
+import * as anes from '../services/anestesia.js';
 import * as rtn from '../services/retornos.js';
 import * as ch from '../services/chamada.js';
 import * as pre from '../services/preConsulta.js';
@@ -412,7 +413,7 @@ import {
   negarApac, negarSchema, obterApac, solicitarApac, solicitarSchema,
 } from '../services/apac.js';
 import {
-  createPatient, getPatient, patientCreateSchema, patientUpdateSchema, searchPatients, updatePatient, duplicadosSchema, possiveisDuplicados,
+  createPatient, getPatient, patientCreateSchema, patientUpdateSchema, patientByRecord, searchPatients, updatePatient, duplicadosSchema, possiveisDuplicados,
 } from '../services/patientAdmin.js';
 import { buscarCep } from '../services/cep.js';
 import * as fichaPac from '../services/fichaPaciente.js';
@@ -701,8 +702,9 @@ api.get('/appointments', allow(...STAFF), h(async (req, res) => {
 // endereço pelo CEP para o cadastro (ADR-525): o servidor consulta o ViaCEP; a página não fala com sites de fora
 api.get('/cep/:cep', allow(...STAFF), h(async (req, res) => { res.json(await buscarCep(String(req.params.cep))); }));
 api.get('/patients', allow(...STAFF), h(async (req, res) => {
-  const q = z.object({ busca: z.string().trim().min(2, 'digite ao menos 2 caracteres') }).parse(req.query);
-  res.json({ pacientes: await tx(req, (db) => searchPatients(db, q.busca)) });
+  const q = z.union([z.object({ prontuario: z.string().trim().min(2).max(40) }).strict(), z.object({ busca: z.string().trim().min(2, 'digite ao menos 2 caracteres') })]).parse(req.query);
+  // o prontuário exato vem do seletor de paciente, que já achou a pessoa pelo CPF ou nome (ADR-516)
+  res.json({ pacientes: await tx(req, (db) => ('prontuario' in q ? patientByRecord(db, q.prontuario) : searchPatients(db, q.busca))) });
 }));
 
 // possível cadastro duplicado, antes de salvar (ADR-526): aviso, não bloqueio
@@ -7527,6 +7529,46 @@ api.post('/surgeries/:id/safe-surgery', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   const b = csg.faseSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => csg.registrar(db, req.ctx, id, b)));
+}));
+
+// ── Registro anestésico e recuperação (ADR-677); :id é a cirurgia ──
+api.get('/anesthesia', allow(...STAFF), h(async (req, res) => {
+  const q = anes.diaSchema.parse(req.query);
+  res.json(await tx(req, (db) => anes.painel(db, req.ctx, q)));
+}));
+api.get('/anesthesia/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => anes.ver(db, id)));
+}));
+api.post('/anesthesia/:id/assessment', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = anes.avaliacaoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => anes.avaliar(db, req.ctx, id, b)));
+}));
+api.post('/anesthesia/:id/start', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = anes.inicioSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => anes.iniciar(db, req.ctx, id, b)));
+}));
+api.post('/anesthesia/:id/entries', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = anes.lancamentoSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => anes.lancar(db, req.ctx, id, b)));
+}));
+api.post('/anesthesia/:id/end', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = anes.encerrarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => anes.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/anesthesia/:id/recovery', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = anes.aldreteSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => anes.pontuar(db, req.ctx, id, b)));
+}));
+api.post('/anesthesia/:id/discharge', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = anes.altaSchema.parse(req.body ?? {});
+  res.status(201).json(await tx(req, (db) => anes.liberar(db, req.ctx, id, b)));
 }));
 
 // ── Balanço hídrico (ADR-323) ──

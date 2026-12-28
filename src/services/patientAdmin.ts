@@ -109,6 +109,11 @@ export async function searchPatients(db: Db, term: string) {
     [arg, /^[A-Z0-9./-]{3,30}$/.test(doc) && /[A-Z]/.test(doc) ? doc : ''])).rows;
 }
 
+/** O paciente do prontuário exato (zero ou um), sem o cadastro unificado em outro. */
+export async function patientByRecord(db: Db, prontuario: string) {
+  return (await db.query(`SELECT ${COLS} ${FROM} WHERE p.medical_record = $1 AND pd.merged_into IS NULL`, [prontuario])).rows;
+}
+
 export async function getPatient(db: Db, id: string) {
   const { rows } = await db.query(`SELECT ${COLS} ${FROM} WHERE p.id = $1`, [id]);
   if (!rows[0]) throw new AppError(404, 'PACIENTE_NAO_ENCONTRADO', 'Paciente não encontrado');
