@@ -803,6 +803,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-689: central de ajuda e meus relatos (28/12/2026)
 - [x] ADR-690: reabrir turno de caixa, só o admin (28/12/2026)
 - [x] ADR-691: baixa retroativa de pagamento particular, só o admin (28/12/2026)
+- [x] ADR-692: quem acessou o prontuário, com motivo e avisos (28/12/2026)
+- [x] ADR-693: importar pacientes e agenda por planilha (28/12/2026)
+- [x] ADR-694: médicos encaminhadores e carta de retorno (28/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

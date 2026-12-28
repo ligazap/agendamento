@@ -95,6 +95,7 @@
         <button data-tab="encaminhamentos">Encaminhamentos</button>
         <button data-tab="pedidosexame">Pedidos de exame</button>
         <button data-tab="relmedicos">Relatórios médicos</button>
+        <button data-tab="encaminhadores">Médicos encaminhadores</button>
         <button data-tab="sumarios">Sumários de alta</button>
         <button data-tab="fluxo" data-apac-fat>Fluxo de caixa</button>
         <button data-tab="banco" data-apac-fat>Bancos</button>
@@ -449,6 +450,8 @@
         <button data-tab="relatorios">Relatórios</button>
         <button data-tab="auditoria">Auditoria</button>
         <button data-tab="usuarios" data-role="admin">Usuários</button>
+        <button data-tab="acessospep" data-role="admin">Acessos ao prontuário</button>
+        <button data-tab="importar" data-role="admin">Importar por planilha</button>
         <button data-tab="webhooks" data-role="admin">Webhooks</button>
       </nav>
       <div class="user"><span id="userName" class="muted"></span><span id="roleBadge" class="badge"></span>
@@ -5534,6 +5537,47 @@
         <div id="rpList"></div>
       </section>
       <section id="tab-auditoria" class="tab" hidden><label class="inline"><input type="checkbox" id="auditSuporte"> Só ações do suporte</label><div id="auditList"></div></section>
+      <section id="tab-acessospep" class="tab" hidden>
+        <p class="muted small">Quem abriu o prontuário, a ficha, a linha do tempo, um documento ou um módulo clínico de cada paciente, mesmo sem alterar nada. Os avisos são indícios para você conferir. Quem não tem vínculo com o paciente informa o motivo antes de abrir o prontuário.</p>
+        <div id="axAvisos"></div>
+        <form id="axForm" class="toolbar">
+          <label class="inline">De <input type="date" id="axDe"></label>
+          <label class="inline">Até <input type="date" id="axAte"></label>
+          <input id="axPac" placeholder="Prontuário do paciente">
+          <input id="axPessoa" placeholder="Quem acessou" aria-label="Quem acessou">
+          <select id="axVinc" aria-label="Vínculo"><option value="">Todos os vínculos</option><option value="sem_vinculo">Sem vínculo</option><option value="justificado">Justificados</option><option value="agenda">Com agendamento</option><option value="profissional">Paciente do profissional</option><option value="pronto_atendimento">Pronto-atendimento</option></select>
+          <button class="primary">Buscar</button>
+          <button type="button" id="axRegras">Regras</button>
+        </form>
+        <div id="axLista"></div>
+      </section>
+      <section id="tab-importar" class="tab" hidden>
+        <p class="muted small">Traga pacientes e a agenda de outro sistema. O arquivo é conferido primeiro: você vê os erros e os duplicados e só então confirma. Quem já está cadastrado não é alterado. Importe os pacientes antes da agenda.</p>
+        <form id="iplForm" class="toolbar">
+          <label class="inline">O que importar <select id="iplTipo"><option value="pacientes">Pacientes</option><option value="agenda">Agenda (consultas e exames futuros)</option></select></label>
+          <label class="inline">Planilha (.xlsx ou .csv, até 2.000 linhas) <input type="file" id="iplArq" accept=".xlsx,.csv,text/csv" required></label>
+          <button id="iplEnviar" class="primary">Conferir planilha</button>
+          <button type="button" id="iplModelo">Baixar modelo</button>
+        </form>
+        <div id="iplLote"></div>
+        <h3>Planilhas enviadas</h3>
+        <div id="iplHist"></div>
+      </section>
+      <section id="tab-encaminhadores" class="tab" hidden>
+        <p class="muted small">Quem encaminha pacientes para o hospital, quantos vieram por cada um e a carta de retorno sobre o atendimento, que o médico assina à mão. Quem recebe confere o código da carta em <code>/verificar</code>; o texto e o CID não aparecem lá. Sem datas, valem os últimos 12 meses.</p>
+        <form id="mzForm" class="toolbar">
+          <label class="inline">De <input type="date" id="mzDe"></label>
+          <label class="inline">Até <input type="date" id="mzAte"></label>
+          <input id="mzBusca" placeholder="Nome, registro, especialidade ou cidade" aria-label="Buscar encaminhador">
+          <label class="inline"><input type="checkbox" id="mzInat"> Mostrar inativos</label>
+          <button>Atualizar</button>
+          <button type="button" id="mzReg" class="primary mz-equipe">Registrar paciente encaminhado</button>
+          <button type="button" id="mzNovo" class="mz-equipe">Novo encaminhador</button>
+        </form>
+        <div id="mzResumo" class="ld-resumo"></div>
+        <div id="mzLista"></div>
+        <div id="mzEnc"></div>
+      </section>
       <section id="tab-usuarios" class="tab" hidden>
         <div class="toolbar">
           <button id="userNew" class="primary">Novo usuário</button>

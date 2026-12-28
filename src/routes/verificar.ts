@@ -15,6 +15,7 @@ import * as rec from '../services/receituario.js';
 import * as encm from '../services/encaminhamentos.js';
 import * as pex from '../services/pedidoExames.js';
 import * as rlm from '../services/relatorioMedico.js';
+import * as encd from '../services/encaminhadores.js';
 import * as alta from '../services/sumarioAlta.js';
 import * as cmp from '../services/comprovante.js';
 import { esc, pagina } from './assinar.js';
@@ -25,7 +26,7 @@ const dia = (d: Date | string, tz: string) => new Date(d).toLocaleDateString('pt
 const hora = (d: Date | string, tz: string) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
 const isoBR = (d: string) => d.split('-').reverse().join('/');
 
-const formulario = (valor = '', erro?: string) => `<h1>Conferir atestado, declaração, receita, encaminhamento, pedido de exames, relatório médico ou comprovante de agendamento</h1>
+const formulario = (valor = '', erro?: string) => `<h1>Conferir atestado, declaração, receita, encaminhamento, pedido de exames, relatório médico, carta de retorno ou comprovante de agendamento</h1>
 <p class="muted">Digite o código de verificação impresso no rodapé do documento (10 letras e números).</p>
 ${erro ? `<div class="card aviso">${esc(erro)}</div>` : ''}
 <form method="get" action="/verificar" class="card"><label for="c">Código de verificação</label>
@@ -37,7 +38,7 @@ async function conferir(res: express.Response, codigo: string) {
     const c = await conectar();
     let r: Awaited<ReturnType<typeof atd.localizar>>, rc: Awaited<ReturnType<typeof rec.localizar>> = null, en: Awaited<ReturnType<typeof encm.localizar>> = null;
     let px: Awaited<ReturnType<typeof pex.localizar>> = null, rl: Awaited<ReturnType<typeof rlm.localizar>> = null;
-    let cp: Awaited<ReturnType<typeof cmp.localizar>> = null, al: Awaited<ReturnType<typeof alta.localizar>> = null;
+    let cp: Awaited<ReturnType<typeof cmp.localizar>> = null, al: Awaited<ReturnType<typeof alta.localizar>> = null, cr: Awaited<ReturnType<typeof encd.localizar>> = null;
     try {
       r = await atd.localizar(c, codigo);
       if (!r) rc = await rec.localizar(c, codigo);
@@ -46,6 +47,7 @@ async function conferir(res: express.Response, codigo: string) {
       if (!r && !rc && !en && !px) rl = await rlm.localizar(c, codigo);
       if (!r && !rc && !en && !px && !rl) cp = await cmp.localizar(c, codigo);
       if (!r && !rc && !en && !px && !rl && !cp) al = await alta.localizar(c, codigo);
+      if (!r && !rc && !en && !px && !rl && !cp && !al) cr = await encd.localizar(c, codigo);
     } finally { c.release(); }
     if (rc) return await receita(res, rc);
     if (en) return await encaminhamento(res, en);
@@ -53,6 +55,7 @@ async function conferir(res: express.Response, codigo: string) {
     if (rl) return await relatorio(res, rl);
     if (cp) return await comprovante(res, cp);
     if (al) return await sumarioAlta(res, al);
+    if (cr) return await cartaRetorno(res, cr);
     if (!r) return pagina(res, 404, 'Documento não encontrado', formulario(codigo, 'Nenhum documento com esse código. Confira se digitou igual ao impresso.'));
     const d = await withTenantTx(r.tenant_id, (db) => atd.conferencia(db, r!.document_id, r!.tenant_id), 'verificar');
     const linhas: [string, string][] = [
@@ -139,6 +142,20 @@ async function relatorio(res: express.Response, rl: NonNullable<Awaited<ReturnTy
   pagina(res, 200, `Conferência ${d.codigo}`, `<h1>Conferência de relatório médico</h1>${sit}
 <div class="card"><table style="width:100%;border-collapse:collapse">${linhas.map(([k, v]) => `<tr><td class="muted" style="padding:6px 8px 6px 0;vertical-align:top">${esc(k)}</td><td style="padding:6px 0">${esc(v)}</td></tr>`).join('')}</table></div>
 <p class="muted">Confira se os dados batem com o papel. O texto do relatório e o diagnóstico não aparecem aqui (sigilo médico): para conferir o conteúdo, compare o hash do rodapé impresso. Hash do conteúdo: <code style="word-break:break-all">${esc(d.hash)}</code></p>
+<p><a href="/verificar">Conferir outro código</a></p>`);
+}
+
+async function cartaRetorno(res: express.Response, cr: NonNullable<Awaited<ReturnType<typeof encd.localizar>>>) {
+  const d = await withTenantTx(cr.tenant_id, (db) => encd.conferencia(db, cr.letter_id, cr.tenant_id), 'verificar.carta');
+  const linhas: [string, string][] = [
+    ['Documento', `Carta de retorno ${d.codigo}`], ['Hospital', d.hospital], ['Emitida em', dia(d.emitido_em, d.tz)],
+    ['Paciente', d.paciente], ['Atendido em', isoBR(d.atendido_em)], ['Para', d.destinatario], ['Médico', `${d.medico.nome} · ${d.medico.conselho}`],
+  ];
+  const sit = d.cancelado_em ? `<div class="card erro"><b>Carta cancelada</b> em ${esc(dia(d.cancelado_em, d.tz))}. Não tem mais validade.</div>`
+    : '<div class="card ok"><b>Carta válida.</b> Emitida por este hospital e não cancelada.</div>';
+  pagina(res, 200, `Conferência ${d.codigo}`, `<h1>Conferência de carta de retorno</h1>${sit}
+<div class="card"><table style="width:100%;border-collapse:collapse">${linhas.map(([k, v]) => `<tr><td class="muted" style="padding:6px 8px 6px 0;vertical-align:top">${esc(k)}</td><td style="padding:6px 0">${esc(v)}</td></tr>`).join('')}</table></div>
+<p class="muted">Confira se os dados batem com o papel. O texto da carta e o diagnóstico não aparecem aqui (sigilo médico). Hash do conteúdo: <code style="word-break:break-all">${esc(d.hash)}</code></p>
 <p><a href="/verificar">Conferir outro código</a></p>`);
 }
 

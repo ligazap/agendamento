@@ -668,6 +668,69 @@ async function axe(p, seletor) {
     check('desfazer devolve a conta para pendente', (await http('GET', '/financial?status=particular_pendente')).registros.some((f) => f.id === id));
     check('sem erro no console', !erros.length, erros);
     }
+    if (roda(16)) {
+    secao('16. Acessos ao prontuário, importação por planilha e encaminhadores (ADR-692 a 694)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q; q.setDefaultTimeout(10_000);
+    const http = async (m, c, corpo, tk = CHAVE) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { ...(tk ? { authorization: `Bearer ${tk}` } : {}), 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png` }); };
+    const cpf = (n) => { const x = String(n).padStart(9, '0'), dv = (s) => { const r = ([...s].reduce((a, c, i) => a + Number(c) * (s.length + 1 - i), 0) * 10) % 11; return r === 10 ? 0 : r; }, d = dv(x); return x + d + dv(x + d); };
+    // uma planilha do Excel de verdade: zip comprimido, textos compartilhados e data em número
+    const xlsx = (linhas) => {
+      const zlib = require('zlib'), txt = [], ref = (i) => String.fromCharCode(65 + i), x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const folha = linhas.map((l, r) => `<row r="${r + 1}">${l.map((v, c) => (v === '' ? '' : typeof v === 'number' ? `<c r="${ref(c)}${r + 1}"><v>${v}</v></c>` : `<c r="${ref(c)}${r + 1}" t="s"><v>${txt.push(v) - 1}</v></c>`)).join('')}</row>`).join('');
+      const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', arq = {
+        'xl/workbook.xml': `<workbook ${ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="P" sheetId="1" r:id="rId7"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Target="worksheets/folha.xml"/></Relationships>',
+        'xl/worksheets/folha.xml': `<worksheet ${ns}><sheetData>${folha}</sheetData></worksheet>`, 'xl/sharedStrings.xml': `<sst ${ns}>${txt.map((t) => `<si><t>${x(t)}</t></si>`).join('')}</sst>` };
+      const loc = [], cen = []; let em = 0;
+      for (const [n, c] of Object.entries(arq)) {
+        const d = zlib.deflateRawSync(Buffer.from(c)), nome = Buffer.from(n), h = Buffer.alloc(30), k = Buffer.alloc(46);
+        h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(d.length, 18); h.writeUInt16LE(nome.length, 26);
+        k.writeUInt32LE(0x02014b50, 0); k.writeUInt16LE(8, 10); k.writeUInt32LE(d.length, 20); k.writeUInt16LE(nome.length, 28); k.writeUInt32LE(em, 42);
+        loc.push(h, nome, d); cen.push(k, nome); em += 30 + nome.length + d.length;
+      }
+      const cd = Buffer.concat(cen), f = Buffer.alloc(22); f.writeUInt32LE(0x06054b50, 0); f.writeUInt16LE(4, 8); f.writeUInt16LE(4, 10); f.writeUInt32LE(cd.length, 12); f.writeUInt32LE(em, 16);
+      return Buffer.concat([...loc, cd, f]);
+    };
+
+    await abrirAba(q, 'importar');
+    const cab = ['Nome', 'CPF', 'Nascimento', 'Telefone', 'Prontuário'], v0 = await axe(q, '#tab-importar'); check('acessibilidade: importar por planilha', !v0.length, v0);
+    await q.setInputFiles('#iplArq', { name: 'pacientes.xlsx', mimeType: 'application/octet-stream', buffer: xlsx([cab, ['Planilha Um & Cia', cpf(16000001), 25601, 11986450016, 'UI16A'], ['', '', '', '', ''], ['Data Ruim', cpf(16000002), '40/01/1970', '11986450016', '']]) });
+    await q.click('#iplEnviar'); await q.waitForSelector('#iplConfirmar');
+    const tx = await q.locator('#iplLinhas').textContent();
+    check('planilha do Excel lida e conferida, com o erro na linha certa', /Planilha Um & Cia/.test(tx) && /02\/02\/1970/.test(tx) && /data inválida/.test(tx) && /1 linha/.test(await q.locator('#iplConfirmar').textContent()), tx);
+    await foto('importar'); const v1 = await axe(q, '#tab-importar'); check('acessibilidade: conferência da planilha', !v1.length, v1);
+    q.once('dialog', (d) => d.accept()); await q.click('#iplConfirmar'); await q.waitForFunction(() => /concluída/.test(document.querySelector('#iplLote h3')?.textContent ?? ''));
+    const novo = (await http('GET', '/patients?busca=Planilha%20Um')).pacientes.find((x) => x.prontuario === 'UI16A');
+    check('depois do OK, o paciente está cadastrado', novo?.cpf === cpf(16000001) && novo.data_nascimento === '1970-02-02', novo);
+    await q.setInputFiles('#iplArq', { name: 'antigo.csv', mimeType: 'text/csv', buffer: Buffer.from(`Nome;CPF;Nascimento;Telefone\r\n"João; da Conceição";${cpf(16000003)};01/05/1960;11986450016\r\nPlanilha Um & Cia;${cpf(16000004)};02/02/1970;11986450016\r\n`, 'latin1') });
+    await q.click('#iplEnviar'); await q.waitForSelector('[data-ipl-av]');
+    check('CSV antigo com acento e aspas; a parecida só entra se for marcada', /João; da Conceição/.test(await q.locator('#iplLinhas').textContent()) && /1 linha/.test(await q.locator('#iplConfirmar').textContent())
+      && (await q.check('[data-ipl-av]'), /2 linha/.test(await q.locator('#iplConfirmar').textContent()))); await foto('importar-parecida');
+    q.once('dialog', (d) => d.accept()); await q.click('#iplCancelar'); await q.waitForFunction(() => /cancelada/.test(document.querySelector('#iplLote h3')?.textContent ?? ''));
+
+    await abrirAba(q, 'encaminhadores'); await q.click('#mzNovo');
+    for (const [k, v] of [['nome', 'Dra. Encaminha UI'], ['numero', '160016'], ['uf', 'SP'], ['especialidade', 'Ginecologia']]) await q.fill(`#modal [name="${k}"]`, v);
+    await foto('encaminhador-novo'); await q.click('#modalOk'); await q.waitForFunction(() => /Encaminha UI/.test(document.querySelector('#mzLista').textContent));
+    await q.evaluate((id) => { sessionStorage.setItem('lsFichaPac', id); document.querySelector('#tabs button[data-tab="fichapac"]').click(); }, novo.id);
+    await q.click('.fp-mais summary'); await q.click('#fpEncam'); await q.fill('#modal [name="motivo"]', 'Avaliação de nódulo'); await foto('encaminhado'); await q.click('#modalOk');
+    await q.waitForFunction(() => /Encaminhado por/.test(document.querySelector('#fpRoot').textContent)); check('a ficha mostra quem encaminhou', /Dra\. Encaminha UI, em/.test(await q.locator('#fpRoot').textContent()));
+    await abrirAba(q, 'encaminhadores'); await q.click('[data-mz-pac]'); await q.waitForSelector('[data-mz-ce]');
+    check('relatório por encaminhador com os pacientes', /Planilha Um & Cia/.test(await q.locator('#mzEnc').textContent())); await foto('encaminhadores'); const v2 = await axe(q, '#tab-encaminhadores'); check('acessibilidade: encaminhadores', !v2.length, v2);
+
+    const u = await http('POST', '/users', { nome: 'Pessoa Ui Dezesseis', email: 'ui16@hospital.test', papel: 'admin' }), senha = 'TelaNova2026x';
+    const t0 = (await http('POST', '/auth/login', { email: 'ui16@hospital.test', senha: u.senha_provisoria }, '')).token; await http('POST', '/auth/password', { senha_atual: u.senha_provisoria, nova_senha: senha }, t0);
+    await q.evaluate((k) => sessionStorage.setItem('ligasystemKey', k), t0); erros.length = 0; await q.reload(); await q.waitForSelector('#app:not([hidden])'); await q.waitForTimeout(800);
+    check('recarregar a página numa destas telas não dá erro', !(await q.locator('.toast.err, .toast.erro').count()) && !/Cannot read/.test(await q.locator('body').innerText()) && /Encaminha UI/.test(await q.locator('#mzLista').textContent()));
+    await abrirAba(q, 'prontuario'); await q.fill('#ppProntuario', 'UI16A'); await q.keyboard.press('Enter'); await q.waitForSelector('#modal[open] [name="descricao"]', { timeout: 8000 });
+    await foto('justificar'); const v3 = await axe(q, '#modal'); check('acessibilidade: pedido do motivo', !v3.length, v3);
+    await q.fill('#modal [name="descricao"]', 'Conferir a importação da planilha'); await q.click('#modalOk'); await q.waitForFunction(() => /Planilha Um/.test(document.querySelector('#ppCab').textContent));
+    check('sem vínculo, o prontuário pede o motivo uma vez e abre', !(await q.locator('#modal').evaluate((d) => d.open)));
+    await abrirAba(q, 'acessospep'); await q.waitForFunction(() => /Conferir a importação da planilha/.test(document.querySelector('#axLista').textContent));
+    check('o acesso aparece na consulta, com o motivo', /Pessoa Ui Dezesseis/.test(await q.locator('#axLista').textContent())); await foto('acessos');
+    const v4 = await axe(q, '#tab-acessospep'); check('acessibilidade: acessos ao prontuário', !v4.length, v4);
+    check('sem erro no console (fora o 428 do motivo)', !erros.filter((e) => !/428/.test(e)).length, erros);
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

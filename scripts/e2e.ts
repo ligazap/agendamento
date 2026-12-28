@@ -8506,6 +8506,7 @@ async function main() {
     await secaoAgendaCaixaConceive(q1);
     await secaoLoteReplicarTransferir(q1);
     await secaoCorrecoesCaixa(q1);
+    await secaoAcessosImportarEncaminhadores(q1);
   }
 
 
@@ -18838,7 +18839,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 10 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 11 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18861,7 +18862,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 10 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 11 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -22506,4 +22507,170 @@ async function secaoCorrecoesCaixa(q1: (sql: string, params?: unknown[]) => Prom
   await call('admin', 'PATCH', `/api/v1/card/acquirers/${maq?.id}`, { ativa: false });
   const aud = await q1(`SELECT entity_id, action, reason FROM audit_logs WHERE tenant_id = $1 AND ((entity = 'cash_session' AND action = 'reabertura' AND entity_id = $2) OR (entity = 'financial_record' AND entity_id = $3 AND (diff ? 'retroativa' OR diff ? 'baixa_retroativa')))`, [T, t.id, c2]);
   check('tudo auditado com o motivo; outro hospital não alcança', aud.length === 3 && aud.every((x: any) => x.reason?.length >= 10) && await linhasOutroTenant(['cash_sessions', 'financial_records']) === 0, aud);
+}
+
+async function secaoAcessosImportarEncaminhadores(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzY. Acessos ao prontuário, importação por planilha e médicos encaminhadores (ADR-692 a 694)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), br = (d: string) => d.split('-').reverse().join('/');
+  const mais = (n: number) => new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const cpf = (n: number) => { const b = String(n).padStart(9, '0'); const dv = (s: string) => { const r = ([...s].reduce((a, x, i) => a + Number(x) * (s.length + 1 - i), 0) * 10) % 11; return r === 10 ? 0 : r; }; const d = dv(b); return b + d + dv(b + d); };
+  const http = async (method: string, path: string, token: string, body?: unknown) => {
+    const r = await fetch(`${BASE}/api/v1${path}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.60.6.92', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    return { status: r.status, body: (await r.json().catch(() => null)) as any };
+  };
+  const pessoa = async (nome: string, email: string, papel: string, profissional_id?: string) => {
+    const u = (await call('admin', 'POST', '/api/v1/users', { nome, email, papel, profissional_id })).body, senha = 'Prontuario692x';
+    const t = (await http('POST', '/auth/login', '', { email, senha: u.senha_provisoria })).body.token;
+    await http('POST', '/auth/password', t, { senha_atual: u.senha_provisoria, nova_senha: senha });
+    return { id: u.usuario.id as string, token: t as string, usuario: u.usuario };
+  };
+  const [proc] = await q1(`SELECT id, specialty_id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const prof = async (nome: string, crm: string) => (await q1(`INSERT INTO professionals (tenant_id, name, specialty_id, council) VALUES ($1, $2, $3, $4) RETURNING id`, [T, nome, proc.specialty_id, crm]))[0].id as string;
+  const pf1 = await prof('Dra. Vínculo 692', 'CRM-SP 692001'), pf2 = await prof('Dr. Outro 692', 'CRM-SP 692002');
+  const [sala] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala 692', 'consultorio') RETURNING id`, [T]);
+  const pac = async (nome: string, mrn: string) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, '+5511986450692', $3, '1970-02-02') RETURNING id`, [T, nome, mrn]))[0].id as string;
+  let n = 0;
+  const atende = async (pid: string, prf: string, dia: string, status: string) => { const h = 7 + n++; return (await q1(
+    `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, $2, 'consulta', 'retorno', $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz + interval '20 minutes', 'recepcao', 'e2e') RETURNING protocol`,
+    [T, `AX692-${n}`, status, pid, proc.id, prf, sala.id, `${dia}T${String(h).padStart(2, '0')}:00:00-03:00`]))[0].protocol as string; };
+  const p1 = await pac('Vinculado Teste', 'AX692A'), p2 = await pac('Antigo Teste', 'AX692B'), p3 = await pac('Colega Secreta', 'AX692C');
+  const prot = await atende(p1, pf1, mais(-10), 'realizado'); await atende(p2, pf1, mais(-200), 'realizado');
+
+  // ---- quem acessou o prontuário
+  const rec = await pessoa('Recepção Curiosa', 'curiosa692@hospital.test', 'recepcao'), med = await pessoa('Outro Médico', 'outro692@hospital.test', 'recepcao', pf2);
+  const colega = await pessoa('Colega Secreta', 'colega692@hospital.test', 'recepcao', pf1);
+  check('o login pode ser ligado a um profissional da agenda; id inválido → 422', med.usuario.profissional === 'Dr. Outro 692'
+    && (await call('admin', 'PATCH', `/api/v1/users/${rec.id}`, { profissional_id: p1 })).body?.erro?.codigo === 'PROFISSIONAL_INVALIDO');
+  const abre = (t: string, mrn: string) => http('GET', `/records?prontuario=${mrn}`, t);
+  const reg = async (actor: string, pid: string) => q1(`SELECT screen, bond, reason FROM record_accesses WHERE actor_id = $1 AND patient_id = $2 ORDER BY created_at`, [actor, pid]);
+  const tres = await Promise.all([abre(rec.token, 'ax692a'), http('GET', '/records/timeline?prontuario=AX692A', rec.token), http('GET', '/records/vital-signs?prontuario=AX692A', rec.token)]);
+  await new Promise((r) => setTimeout(r, 50));
+  const r1 = await reg(rec.id, p1);
+  check('paciente com agendamento abre direto; as três leituras da tela viram um registro (ou dois, com a grafia diferente)', tres.every((x) => x.status === 200) && r1.length >= 1 && r1.length <= 2 && r1.every((x: any) => x.bond === 'agenda'), r1);
+  const neg = await abre(rec.token, 'AX692B');
+  check('paciente fora da janela pede o motivo (428) e nada é aberto nem registrado', neg.status === 428 && neg.body.erro.codigo === 'JUSTIFICATIVA_NECESSARIA' && neg.body.erro.detalhes.prontuario === 'AX692B' && !neg.body.paciente && !(await reg(rec.id, p2)).length, neg.body);
+  check('login ligado a outro profissional também informa o motivo; o do profissional certo, não', (await abre(med.token, 'AX692A')).status === 428
+    && (await abre(colega.token, 'AX692A')).status === 200 && (await reg(colega.id, p1))[0].bond === 'profissional');
+  const just = (t: string, b: unknown) => http('POST', '/record-accesses/justify', t, b);
+  check('motivo curto → 400; justificado abre, e fica com o motivo', (await just(rec.token, { prontuario: 'AX692B', motivo: 'outro', descricao: 'x' })).status === 400
+    && (await just(rec.token, { prontuario: 'AX692B', motivo: 'pedido_paciente', descricao: 'Pediu cópia do prontuário' })).status === 201 && (await abre(rec.token, 'AX692B')).status === 200
+    && (await reg(rec.id, p2)).every((x: any) => x.bond === 'justificado' && /cópia/.test(x.reason)) && (await reg(rec.id, p2)).length === 1);
+  check('quem tem vínculo não precisa justificar; prontuário inexistente segue 404', (await just(rec.token, { prontuario: 'AX692A', motivo: 'outro', descricao: 'Sem precisar' })).body?.necessaria === false && (await abre(rec.token, 'NAOEXISTE692')).status === 404);
+  check('a chave de API só registra; a ficha registra sem perguntar', (await call('recepcao', 'GET', '/api/v1/records?prontuario=AX692B')).status === 200 && (await http('GET', `/patients/${p2}/ficha`, med.token)).status === 200
+    && (await reg(med.id, p2)).some((x: any) => x.screen === 'ficha' && x.bond === 'sem_vinculo') && (await q1(`SELECT 1 FROM record_accesses WHERE patient_id = $1 AND actor_type = 'api_key'`, [p2])).length === 1);
+  await http('GET', '/pain/patient?prontuario=AX692A', rec.token);
+  check('módulo clínico do paciente também fica registrado', (await q1(`SELECT detail FROM record_accesses WHERE actor_id = $1 AND screen = 'modulo'`, [rec.id])).length === 1);
+  await just(med.token, { prontuario: 'AX692C', motivo: 'atendimento', descricao: 'Interconsulta pedida' }); await atende(p3, pf2, mais(-150), 'realizado');
+  await just(colega.token, { prontuario: 'AX692C', motivo: 'outro', descricao: 'Ver o meu exame' });
+  const av = (await call('admin', 'GET', '/api/v1/record-accesses/alerts')).body, meus = (id: string) => av.alertas.filter((a: any) => a.chave.includes(id));
+  check('avisos: o próprio prontuário e o de um colega', meus(colega.id).some((a: any) => a.tipo === 'proprio') && meus(med.id).some((a: any) => a.tipo === 'colega' && a.paciente.prontuario === 'AX692C'), av.alertas);
+  const noDia = async () => (await call('admin', 'GET', '/api/v1/meu-dia')).body.indicadores.find((i: any) => i.id === 'acessos_prontuario'), diaAntes = await noDia();
+  const conf = await call('admin', 'POST', '/api/v1/record-accesses/alerts/review', { chave: meus(med.id)[0].chave, conclusao: 'esperado', observacao: 'Interconsulta confirmada' });
+  check('conferir um aviso guarda a conclusão; aviso inexistente → 404', conf.body.alertas.find((a: any) => a.chave === meus(med.id)[0].chave)?.revisao?.conclusao === 'esperado'
+    && (await call('admin', 'POST', '/api/v1/record-accesses/alerts/review', { chave: 'volume:nada:2020-01-01', conclusao: 'esperado', observacao: 'Nada aqui' })).status === 404);
+  const diaDepois = await noDia();
+  check('o Meu dia da administração conta os avisos a conferir', diaAntes?.total >= 2 && diaDepois.total === diaAntes.total - 1, [diaAntes, diaDepois]);
+  const regra = { exigir_justificativa: false, dias_vinculo: 365, limite_dia: 50, limite_justificativas: 5 };
+  const rg = await call('admin', 'PUT', '/api/v1/record-accesses/settings', regra);
+  check('com a pergunta desligada, só registra; janela maior reconhece o vínculo', rg.body?.exigir_justificativa === false && (await abre(med.token, 'AX692A')).status === 200 && (await reg(med.id, p1)).at(-1).bond === 'sem_vinculo'
+    && (await http('GET', '/pain/patient?prontuario=AX692B', rec.token)).status === 200 && (await q1(`SELECT bond FROM record_accesses WHERE patient_id = $1 AND screen = 'modulo'`, [p2]))[0]?.bond === 'agenda');
+  await call('admin', 'PUT', '/api/v1/record-accesses/settings', { ...regra, exigir_justificativa: true, dias_vinculo: 90 });
+  const l1 = (await call('admin', 'GET', `/api/v1/record-accesses?prontuario=ax692b&vinculo=justificado`)).body;
+  check('consulta por paciente, pessoa e vínculo; só a administração vê', l1.total === 1 && l1.acessos[0].pessoa === 'Recepção Curiosa' && (await call('admin', 'GET', '/api/v1/record-accesses?pessoa=curiosa')).body.acessos.every((a: any) => a.pessoa === 'Recepção Curiosa')
+    && (await call('recepcao', 'GET', '/api/v1/record-accesses')).status === 403 && (await http('PUT', '/record-accesses/settings', rec.token, regra)).status === 403, l1);
+  let mudou = false; try { await q1(`UPDATE record_accesses SET actor_name = 'Ninguém' WHERE patient_id = $1`, [p2]); mudou = true; } catch { /* esperado */ }
+  check('o registro de acesso não pode ser alterado', !mudou);
+  const tit = (await call('admin', 'GET', '/api/v1/privacy/patients/AX692B/report')).body;
+  check('o relatório do titular (LGPD) mostra quem leu o prontuário', tit?.leituras_do_prontuario?.some((x: any) => x.por === 'Recepção Curiosa' && /cópia/.test(x.motivo)), tit?.erro);
+
+  // ---- importar por planilha
+  const imp = (b: Record<string, unknown>, k: Parameters<typeof call>[0] = 'admin') => call(k, 'POST', '/api/v1/imports', { tipo: 'pacientes', arquivo: 'pacientes 693.xlsx', ...b });
+  const [jaCpf] = await q1(`SELECT cpf FROM patients WHERE cpf IS NOT NULL AND tenant_id = $1 LIMIT 1`, [T]);
+  const col = ['Nome completo', 'C.P.F.', 'Data de Nascimento', 'Celular', 'Convênio', 'Sexo', 'Prontuário', 'Cor favorita'];
+  const lin = (nome: string, c: string, nasc = '10/03/1980', tel = '(11) 98645-0693', conv = '', sexo = 'Feminino', mrn = '') => [nome, c, nasc, tel, conv, sexo, mrn, 'azul'];
+  check('só a administração importa; coluna obrigatória faltando → 422 e diz qual', (await imp({ colunas: col, linhas: [lin('A', '')] }, 'recepcao')).status === 403
+    && /Nascimento/.test((await imp({ colunas: ['Nome', 'CPF', 'Telefone'], linhas: [['a', 'b', 'c']] })).body?.erro?.mensagem ?? ''));
+  const zero = cpf(6930001);   // começa com zeros: a planilha come os da esquerda
+  const pl = await imp({ colunas: col, linhas: [
+    lin('Importada Um Silva', zero.replace(/^0{1,2}/, ''), '29290', '11986450693', 'bradesco saude', 'f', 'imp693a'), lin('Importado Dois', cpf(693000200), '1975-12-31'), ['', '', '', '', '', '', '', ''],
+    lin('Repetido Existente', jaCpf.cpf), lin('Repetido Planilha', cpf(693000200)), lin('Antigo Teste', cpf(693000300), '02/02/1970'), lin('Data Errada', cpf(693000400), '31/02/1980'),
+    lin('Cpf Errado', '11111111111'), lin('Convênio Errado', cpf(693000500), '10/03/1980', '11986450693', 'Convênio Zzz'), lin('Reservado', cpf(693000600), '10/03/1980', '11986450693', '', 'M', 'PR-000999')] });
+  const L = (k: number) => pl.body.linhas.find((x: any) => x.linha === k), c1 = pl.body?.contagem;
+  check('conferência: 2 prontas, 1 parecida, 2 repetidas e 4 com erro; nada foi gravado', pl.status === 201 && c1.ok === 2 && c1.aviso === 1 && c1.duplicado === 2 && c1.erro === 4 && !(await q1(`SELECT 1 FROM patients WHERE medical_record = 'IMP693A'`)).length, pl.body);
+  check('cada linha diz o problema, com o número da linha da planilha', L(2).situacao === 'ok' && L(5).situacao === 'duplicado' && /linha 3/.test(L(6).mensagens[0]) && L(7).situacao === 'aviso' && /AX692B/.test(L(7).mensagens[0]) && /data inválida/.test(L(8).mensagens[0])
+    && /CPF/.test(L(9).mensagens[0]) && /não cadastrado/.test(L(10).mensagens[0]) && /reservado/.test(L(11).mensagens[0]) && pl.body.colunas_ignoradas.join() === 'Cor favorita', pl.body.linhas);
+  const [cru] = await q1(`SELECT count(*)::int AS n FROM import_rows WHERE batch_id = $1 AND position(convert_to($2, 'UTF8') in data_enc) > 0`, [pl.body.id, 'Importada']);
+  check('os dados da planilha ficam cifrados no banco e o CPF aparece mascarado', cru.n === 0 && /^\*\*\*/.test(L(2).dados.cpf));
+  const id = pl.body.id, passo = (a: string, b?: unknown, i = id) => call('admin', 'POST', `/api/v1/imports/${i}/${a}`, b ?? {});
+  check('não grava sem confirmar', (await passo('run')).body?.erro?.codigo === 'IMPORTACAO_NAO_CONFIRMADA');
+  const okc = await passo('confirm', { avisos: [] }), [g1, g2] = await Promise.all([passo('run'), passo('run')]), fimLote = (await passo('run')).body;
+  const novos = await q1(`SELECT p.id, p.name, p.cpf, p.birth_date::text AS d, p.phone_whatsapp AS t, p.medical_record AS m, i.name AS conv, d.sex FROM patients p JOIN patients_data d ON d.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id WHERE p.name LIKE 'Importad%' ORDER BY p.name`);
+  check('confirmada, entra uma vez só mesmo com dois cliques; a parecida não marcada fica de fora', okc.body.situacao === 'importando' && novos.length === 2 && g1.body.gravadas + g2.body.gravadas === 2 && fimLote.contagem.importado === 2 && fimLote.contagem.descartado === 1 && fimLote.situacao === 'concluido', [okc.body, g1.body, g2.body]);
+  check('dados certos: zeros do CPF, data em número do Excel, telefone, convênio, sexo e prontuário', novos[0].cpf === zero && novos[0].d === '1980-03-10' && novos[0].t === '+5511986450693' && novos[0].conv === 'Bradesco Saúde' && novos[0].sex === 'F' && novos[0].m === 'IMP693A' && /^PR-/.test(novos[1].m), novos);
+  check('os dados da planilha são apagados depois de importar', (await q1(`SELECT 1 FROM import_rows WHERE batch_id = $1 AND data_enc IS NOT NULL`, [id])).length === 0);
+  check('importação encerrada não se confirma nem se cancela', (await passo('confirm')).status === 409 && (await passo('cancel')).status === 409);
+  const p5 = (await imp({ colunas: col, linhas: [lin('Antigo Teste', cpf(693000300), '02/02/1970'), lin('Corrida Teste', cpf(693000700))] })).body;
+  await passo('confirm', { avisos: [2] }, p5.id);
+  await call('recepcao', 'POST', '/api/v1/patients', { nome: 'Corrida Teste', cpf: cpf(693000700), data_nascimento: '1980-03-10', telefone: '11986450693' });
+  await passo('run', {}, p5.id); const r5 = (await call('admin', 'GET', `/api/v1/imports/${p5.id}`)).body;
+  check('a parecida marcada entra; quem foi cadastrado nesse meio-tempo não entra de novo', r5.contagem.importado === 1 && r5.contagem.falhou === 1 && /depois da conferência/.test(r5.linhas.find((x: any) => x.situacao === 'falhou').mensagens[0]), r5);
+  const muitos = (await imp({ colunas: col, linhas: Array.from({ length: 450 }, (_, i) => lin(`Volume ${['Alfa', 'Beta', 'Gama'][i % 3]} ${i}`, cpf(694000000 + i), `${String(1 + (i % 28)).padStart(2, '0')}/0${1 + (i % 9)}/19${50 + (i % 40)}`)) })).body;
+  await passo('confirm', { avisos: 'todos' }, muitos.id); const partes: number[] = [];
+  for (let r = 1; r > 0 && partes.length < 9;) { r = (await passo('run', {}, muitos.id)).body.restam; partes.push(r); }
+  check('planilha grande entra em partes', partes.length === 3 && partes.at(-1) === 0, partes);
+  const velha = (await imp({ colunas: col, linhas: [lin('Vencida Teste', cpf(693000800))] })).body;
+  await q1(`UPDATE import_batches SET created_at = now() - interval '8 days' WHERE id = $1`, [velha.id]);
+  check('conferência com mais de 7 dias vence e os dados somem', (await call('admin', 'GET', '/api/v1/imports')).body.lotes.find((x: any) => x.id === velha.id).situacao === 'vencido' && (await q1(`SELECT 1 FROM import_rows WHERE batch_id = $1 AND data_enc IS NOT NULL`, [velha.id])).length === 0);
+
+  const fut = (() => { let d = 40; while ([0, 6].includes(new Date(`${mais(d)}T12:00:00Z`).getUTCDay())) d++; return mais(d); })();
+  const ca = ['Prontuário', 'CPF', 'Dia', 'Horário', 'Médico', 'Procedimento', 'Sala', 'Tipo'];
+  const ag = (await imp({ tipo: 'agenda', arquivo: 'agenda.csv', colunas: ca, linhas: [
+    ['AX692A', '', br(fut), '08:00', 'vinculo 692', '10101012-ONC1', 'Sala 692', 'Retorno'], ['AX692B', '', fut, '0.375', 'CRM-SP 692001', '10101012-ONC1', 'Sala 692', ''],
+    ['AX692C', '', br(fut), '8h05', 'Dra. Vínculo 692', '10101012-ONC1', 'Sala 692', ''], ['AX692A', '', br(fut), '08:00', 'Dra. Vínculo 692', '10101012-ONC1', 'Sala 692', ''],
+    ['NAOTEM692', '', br(fut), '10:00', 'Dra. Vínculo 692', '10101012-ONC1', 'Sala 692', ''], ['AX692A', '', br(mais(-3)), '10:00', 'Dra. Vínculo 692', '10101012-ONC1', 'Sala 692', ''],
+    ['AX692A', '', br(fut), '25:00', 'Ninguém', 'Nada', 'Sala 692', '']] })).body;
+  const A = (k: number) => ag.linhas.find((x: any) => x.linha === k);
+  check('agenda: aceita data e hora de vários jeitos; aponta choque, repetido, paciente ausente e passado', ag.contagem.ok === 2 && /linha 2/.test(A(4).mensagens[0]) && A(4).situacao === 'erro' && A(5).situacao === 'duplicado' && /não cadastrado/.test(A(6).mensagens[0]) && /passou/.test(A(7).mensagens[0]) && A(8).mensagens.length === 3, ag.linhas);
+  const antesMsg = (await q1(`SELECT count(*)::int AS n FROM webhook_outbox`))[0].n;
+  await passo('confirm', {}, ag.id); await Promise.all([1, 2, 3, 4].map(() => passo('run', {}, ag.id))); let ra: any; for (let i = 0; i < 5; i++) { ra = (await passo('run', {}, ag.id)).body; if (!ra.restam) break; }
+  const marc = await q1(`SELECT a.status::text AS s, to_char(a.start_at AT TIME ZONE $2, 'YYYY-MM-DD HH24:MI') AS q, a.subtype::text AS sub, f.id IS NOT NULL AS fin FROM appointments a LEFT JOIN financial_records f ON f.appointment_id = a.id WHERE a.professional_id = $1 AND a.start_at > now() ORDER BY a.start_at`, [pf1, TZ]);
+  check('agenda importada pelas regras do sistema, com financeiro e sem mensagem ao paciente', ra.contagem.importado === 2 && marc.map((x: any) => x.q).join() === `${fut} 08:00,${fut} 09:00` && marc[0].sub === 'retorno' && marc.every((x: any) => x.s === 'agendado' && x.fin)
+    && (await q1(`SELECT count(*)::int AS n FROM webhook_outbox`))[0].n === antesMsg, [ra, marc]);
+  const ag2 = (await imp({ tipo: 'agenda', arquivo: 'agenda.csv', colunas: ca, linhas: [['AX692A', '', br(fut), '08:00', 'Dra. Vínculo 692', '10101012-ONC1', 'Sala 692', '']] })).body;
+  check('enviar a mesma agenda de novo não duplica', ag2.contagem.duplicado === 1 && (await passo('confirm', {}, ag2.id)).body?.erro?.codigo === 'NADA_A_IMPORTAR' && (await passo('cancel', {}, ag2.id)).body?.situacao === 'cancelado');
+
+  // ---- médicos encaminhadores e carta de retorno
+  const novo = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', '/api/v1/referring-physicians', { nome: 'Dr. Encaminha 694', conselho: 'CRM', numero: '694694', uf: 'sp', especialidade: 'Clínica geral', telefone: '11 98645-0694', email: '', ...b });
+  const m = (await novo()).body;
+  check('cadastro de encaminhador; registro repetido → 409; só a recepção cadastra', m.registro === 'CRM-SP 694694' && m.telefone === '+5511986450694' && (await novo()).status === 409 && (await novo({ numero: '1' }, 'farmacia')).status === 403);
+  const enc = (b: Record<string, unknown> = {}) => call('recepcao', 'POST', '/api/v1/patient-referrals', { prontuario: 'ax692a', medico_id: m.id, data: mais(-20), motivo: 'Avaliação', ...b });
+  const e1 = (await enc()).body, [org] = await q1(`SELECT origin, origin_detail FROM patients_data WHERE id = $1`, [p1]);
+  check('paciente ligado a quem encaminhou, com a origem preenchida; repetido e data futura não entram', e1.atendimentos[0].protocolo === prot && org.origin === 'indicacao_medica' && org.origin_detail === 'Dr. Encaminha 694' && (await enc()).status === 409 && (await enc({ data: mais(1) })).status === 422, e1);
+  const texto = { protocolo: prot, avaliacao: 'Paciente avaliado, sem sinais de alarme no exame.', conduta: 'Mantida a medicação em uso.', seguimento: 'Retorno em 6 meses.' };
+  const carta = (b: Record<string, unknown> = {}, k: Parameters<typeof call>[0] = 'recepcao') => call(k, 'POST', `/api/v1/patient-referrals/${e1.id}/letters`, { ...texto, ...b });
+  const pend = async () => (await call('admin', 'GET', '/api/v1/patient-referrals?pendentes=true')).body.encaminhamentos.some((x: any) => x.id === e1.id);
+  const rel = async () => (await call('admin', 'GET', '/api/v1/referring-physicians?busca=694694')).body.medicos[0];
+  const antes = [await pend(), await rel()] as const;
+  check('o relatório conta pacientes, atendidos e quem está sem carta', antes[0] && antes[1].pacientes === 1 && antes[1].atendidos === 1 && antes[1].sem_carta === 1, antes);
+  check('carta: CID só com autorização, atendimento do próprio paciente e perfil certo', (await carta({ cid: 'C50.9' })).body?.erro?.codigo === 'CID_SEM_AUTORIZACAO' && (await carta({ protocolo: 'AX692-2' })).status === 404 && (await carta({}, 'faturamento')).status === 403);
+  const c = (await carta({ cid: 'c50.9', cid_autorizado: true })).body;
+  check('carta em nome do médico do atendimento, para quem encaminhou; uma válida por atendimento', /^CAR-\d{4}-\d{6}$/.test(c.codigo) && c.medico.nome === 'Dra. Vínculo 692' && /Prezado\(a\) Dr\. Encaminha 694 \(CRM-SP 694694\)/.test(c.texto) && (await carta()).body?.erro?.codigo === 'JA_EMITIDA' && !(await pend()) && (await rel()).cartas === 1, c);
+  const pub = async () => (await fetch(`${BASE}/verificar/${c.verificacao}`)).text(), v = await pub();
+  check('conferência pública sem o texto, sem o CID e com o paciente abreviado', /Carta válida/.test(v) && /Dr\. Encaminha 694/.test(v) && !/C50/.test(v) && !/medicação em uso/.test(v) && !/Vinculado Teste/.test(v), v.slice(-900));
+  const imprime = await fetch(`${BASE}/api/v1/referral-letters/${c.id}/print`, { headers: { authorization: `Bearer ${KEYS.recepcao}` } });
+  check('impressão com o texto e a linha de assinatura', /assinatura e carimbo/.test(await imprime.text()) && imprime.status === 200);
+  const env = () => call('recepcao', 'POST', `/api/v1/referral-letters/${c.id}/sent`, { forma: 'correio' });
+  check('envio registrado uma vez', (await env()).body?.envio?.forma === 'Correio' && (await env()).status === 409);
+  let alt = false; try { await q1(`UPDATE referral_letters SET content = content || ' alterado aqui' WHERE id = $1`, [c.id]); alt = true; } catch { /* esperado */ }
+  check('o texto da carta não muda; registro com carta válida não se cancela', !alt && (await call('recepcao', 'POST', `/api/v1/patient-referrals/${e1.id}/cancel`, { motivo: 'Médico errado' })).body?.erro?.codigo === 'TEM_CARTA');
+  const can = await call('recepcao', 'POST', `/api/v1/referral-letters/${c.id}/cancel`, { motivo: 'Texto incompleto' });
+  check('cancelada, a conferência avisa e outra pode ser emitida', can.body?.situacao === 'cancelada' && /Carta cancelada/.test(await pub()) && (await carta()).status === 201);
+  const fic = (await call('recepcao', 'GET', `/api/v1/patients/${p1}/ficha`)).body;
+  await call('recepcao', 'PATCH', `/api/v1/referring-physicians/${m.id}`, { ativo: false });
+  check('a ficha mostra quem encaminhou; encaminhador inativo não recebe paciente novo', fic.encaminhador?.nome === 'Dr. Encaminha 694' && fic.encaminhador.data === mais(-20) && (await enc({ prontuario: 'AX692B' })).body?.erro?.codigo === 'ENCAMINHADOR_INATIVO', fic.encaminhador);
+  const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE tenant_id = $1 AND entity IN ('record_access_settings','record_access_alert','import_batch','referring_physician','patient_referral','referral_letter')`, [T])).map((x: any) => x.a);
+  check('tudo auditado; outro hospital não alcança', ['record_access_settings:regras_de_acesso', 'record_access_alert:aviso_conferido', 'import_batch:conferencia', 'import_batch:confirmacao', 'import_batch:conclusao', 'referring_physician:cadastro', 'patient_referral:registro', 'referral_letter:emissao', 'referral_letter:envio', 'referral_letter:cancelamento'].every((x) => aud.includes(x))
+    && await linhasOutroTenant(['record_accesses', 'record_access_settings', 'record_access_reviews', 'import_batches', 'import_rows', 'referring_physicians', 'patient_referrals', 'referral_letters']) === 0, aud);
 }

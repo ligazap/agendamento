@@ -265,6 +265,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzw', data: 'dezembro de 2026', titulo: 'Acessos ao prontuário, importação por planilha e médicos encaminhadores', aba: 'encaminhadores', itens: [
+    'Ao abrir o prontuário de um paciente sem atendimento recente, o sistema pede o motivo. Ele fica registrado e vale por 12 horas.',
+    'Acessos ao prontuário (administração): quem abriu, quando e com qual vínculo, com avisos do que foge do padrão.',
+    'Importar por planilha (administração): pacientes e agenda de outro sistema, em Excel ou CSV, conferidos antes de gravar.',
+    'Médicos encaminhadores: quem encaminha pacientes, quantos vieram por cada um e a carta de retorno sobre o atendimento.',
+  ] },
   { versao: '2026-12-zzv', data: 'dezembro de 2026', titulo: 'Reabrir turno de caixa e baixa retroativa', aba: 'tesouraria', itens: [
     'Caixa: o administrador reabre um turno fechado ou conferido, com motivo; o operador corrige, conta e fecha de novo. A contagem anterior fica guardada.',
     'Financeiro: o administrador dá baixa num pagamento particular recebido em outro dia, com a data certa e o motivo, e pode desfazer se errar.',
