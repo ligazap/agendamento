@@ -295,6 +295,83 @@ async function axe(p, seletor) {
     if (await menu.count()) { await menu.click(); await cel.p.waitForTimeout(300); check('o menu Ações abre', (await cel.p.locator('.aa-menu[open]').count()) === 1); }
     check('nenhum erro no console (celular)', cel.erros.length === 0, cel.erros);
     }
+    if (roda(11)) {
+    secao('11. Ditado por voz e documentos do prontuário com o paciente (ADR-674)');
+    const ctx = await b.newContext({ bypassCSP: true, viewport: { width: 1280, height: 900 } });
+    // o reconhecedor de mentira imita o Chrome: recusa a transcrição local sem o pacote de português e encerra sozinho no silêncio
+    await ctx.addInitScript(() => {
+      localStorage.setItem('lsTourVisto', '1'); localStorage.setItem('lsDitado', 'sim');
+      window.__recs = [];
+      class Falso {
+        static async available() { throw new Error('não chamar: derruba a página em alguns navegadores'); }
+        constructor() { this.processLocally = false; window.__recs.push(this); }
+        start() { setTimeout(() => { if (this.processLocally) { this.onerror?.({ error: 'language-not-supported' }); this.onend?.(); } else this.onstart?.(); }, 10); }
+        stop() { setTimeout(() => this.onend?.(), 10); }
+        dizer(t, final) { this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: final })] }); }
+      }
+      window.SpeechRecognition = Falso; window.webkitSpeechRecognition = Falso;
+    });
+    const p = await ctx.newPage(); paginaAtual = p;
+    const erros = []; p.on('pageerror', (e) => erros.push(String(e)));
+    const resp = await p.goto(URL);
+    check('a página pode usar o microfone (Permissions-Policy)', /microphone=\(self\)/.test(resp.headers()['permissions-policy'] ?? '')
+      && await p.evaluate(() => document.featurePolicy?.allowsFeature('microphone') ?? true), resp.headers()['permissions-policy']);
+    await p.click('#loginMode'); await p.fill('#apiKey', CHAVE); await p.click('#loginBtn');
+    await p.waitForSelector('#app:not([hidden])', { timeout: 15000 }); await p.waitForTimeout(800);
+    await abrirAba(p, 'prontuario');
+    await p.fill('#ppProntuario', 'PR-000104'); await p.click('#ppBuscar');
+    await p.waitForSelector('#ppCab [data-pp-doc]', { timeout: 8000 });
+    check('atendimentos anteriores mostra o realizado', /realizado/i.test(await p.textContent('#ppLinha')), await p.textContent('#ppLinha'));
+
+    await p.click('#ppEvoluir'); await p.waitForSelector('dialog[open] [name="modelo"]'); await p.click('#modalOk');
+    await p.waitForSelector('dialog[open] [name="objetivo"]'); await p.waitForTimeout(300);
+    const mic = (n) => p.locator(`dialog[open] textarea[name="${n}"] + .dit-btn`), campo = (n) => p.locator(`dialog[open] textarea[name="${n}"]`);
+    const fala = (t, f) => p.evaluate(([x, y]) => window.__recs.at(-1).dizer(x, y), [t, f]);
+    await campo('objetivo').fill('Exame:');
+    await mic('objetivo').click(); await p.waitForTimeout(150);
+    await fala('bom estado', false);
+    check('ditado: o texto aparece enquanto a pessoa fala', (await campo('objetivo').inputValue()) === 'Exame: bom estado', await campo('objetivo').inputValue());
+    await fala('bom estado geral', true);
+    await p.evaluate(() => window.__recs.at(-1).onend()); await p.waitForTimeout(100);   // silêncio: o navegador encerra
+    await fala('sem dor', true);
+    check('ditado: continua depois do silêncio sem perder o que foi dito', (await campo('objetivo').inputValue()) === 'Exame: bom estado geral sem dor', await campo('objetivo').inputValue());
+    await campo('objetivo').press('End'); await campo('objetivo').pressSequentially('.');
+    await fala('afebril', true);
+    check('ditado: o que se digita no meio não é apagado', (await campo('objetivo').inputValue()) === 'Exame: bom estado geral sem dor. afebril', await campo('objetivo').inputValue());
+    await mic('plano').click(); await p.waitForTimeout(150);
+    await fala('retorno em trinta dias', true);
+    check('ditado: outro campo recebe a fala com um clique', /retorno em trinta dias$/.test(await campo('plano').inputValue()) && !/trinta/.test(await campo('objetivo').inputValue())
+      && (await p.locator('dialog[open] .dit-btn.gravando').count()) === 1);
+    await p.evaluate(() => { const r = window.__recs.at(-1); r.onerror({ error: 'not-allowed' }); r.onend(); });
+    check('ditado: microfone bloqueado mostra o motivo', /bloqueado/.test(await p.textContent('dialog[open] textarea[name="plano"] ~ .dit-aviso')) && (await p.locator('.dit-btn.gravando').count()) === 0);
+    await mic('plano').click(); await p.waitForTimeout(100);
+    await p.evaluate(() => document.querySelector('#modal').close()); await p.waitForTimeout(150);
+    check('ditado: fechar a janela desliga o microfone', (await p.locator('.dit-btn.gravando').count()) === 0);
+
+    const DOCS = [['atestados', 'mdAtestado', 'mdBusca'], ['receitas', 'rxNova', 'rxBusca'], ['pedidosexame', 'pxNovo', 'pxBusca'], ['encaminhamentos', 'ecNovo', 'ecBusca'],
+      ['relmedicos', 'rmNovo', 'rmBusca'], ['sumarios', 'sumNovo', 'sumBusca']];
+    const ruins = [];
+    for (const [tab, novo, busca] of DOCS) {
+      await p.click(`#ppCab [data-pp-doc="${tab}"]`); await p.waitForSelector(`#tab-${tab} .doc-pac`, { timeout: 8000 }); await p.waitForTimeout(400);
+      const faixa = await p.textContent(`#tab-${tab} .doc-pac`), q = await p.inputValue(`#${busca}`);
+      await p.click(`#${novo}`); await p.waitForSelector('dialog[open] [name="protocolo"]');
+      const prot = await p.locator('dialog[open] select[name="protocolo"]').inputValue().catch(() => '');
+      const quem = await p.textContent('#modalBody');
+      if (!/Pedro Henrique/.test(faixa) || q !== 'PR-000104' || !prot || !/Pedro Henrique/.test(quem)) ruins.push({ tab, faixa, q, prot });
+      if (process.env.UI_SHOT && tab === 'receitas') await p.screenshot({ path: `${process.env.UI_SHOT}/doc-receita.png` });
+      await p.evaluate(() => document.querySelector('#modal').close());
+      if (process.env.UI_SHOT && tab === 'receitas') await p.screenshot({ path: `${process.env.UI_SHOT}/doc-faixa.png` });
+      await p.click(`#tab-${tab} [data-doc-voltar]`); await p.waitForSelector('#ppCab [data-pp-doc]'); await p.waitForTimeout(500);
+      if (!/Pedro Henrique/.test(await p.textContent('#ppCab'))) ruins.push({ tab, voltar: 'perdeu o paciente' });
+    }
+    check('os 6 documentos abrem com o paciente, o atendimento já escolhido, e voltam ao prontuário dele', !ruins.length, ruins);
+    await p.click('#ppCab [data-pp-doc="receitas"]'); await p.waitForSelector('#tab-receitas .doc-pac');
+    await abrirAba(p, 'prontuario'); await abrirAba(p, 'receitas');
+    check('aberta pelo menu, a tela começa sem paciente', (await p.locator('#tab-receitas .doc-pac').count()) === 0 && (await p.inputValue('#rxBusca')) === '');
+    check('nenhum erro na página (ditado e documentos)', !erros.length, erros);
+    await ctx.close();
+    }
+
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

@@ -461,6 +461,9 @@ body.modo-painel { overflow: hidden; }
 .dit-btn .ico { width: 16px; height: 16px; }
 .dit-btn.gravando { background: #ef4444; border-color: #ef4444; color: #fff; animation: md-pulso 1.4s infinite; }
 .dit-aviso { display: block; clear: both; margin: -1.4rem .2rem .3rem; font-size: 12px; color: var(--muted); }
+/* paciente que veio do prontuário nas telas de documentos (ADR-674) */
+.doc-pac { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.doc-pac .actions { flex-wrap: wrap; }
 .prefs-chk { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; margin: .2rem 0 .5rem; font-size: 13px; }
 .prefs-chk input { width: auto; height: auto; margin: 0; }
 .prefs-chk small { flex-basis: 100%; padding-left: 1.4rem; color: var(--muted); }

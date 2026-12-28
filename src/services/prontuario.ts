@@ -33,7 +33,7 @@ import { doProntuario as biomarcadoresDoPaciente } from './biomarcadores.js';
 import { doProntuario as recistDoPaciente } from './recist.js';
 import { doProntuario as marcadoresDoPaciente } from './marcadoresSericos.js';
 import { doProntuario as linfedemaDoPaciente } from './linfedema.js';
-import { HOJE_SQL, idadeHoje } from './dia.js';
+import { HOJE_SQL, hojeEm, idadeHoje } from './dia.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -570,15 +570,17 @@ const TIMELINE_SQL = `
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 
-export async function linhaDoTempo(db: Db, _ctx: Ctx, q: z.infer<typeof linhaDoTempoSchema>) {
+export async function linhaDoTempo(db: Db, ctx: Ctx, q: z.infer<typeof linhaDoTempoSchema>) {
   const { patientId } = await paciente(db, q);
   const { rows } = await db.query(TIMELINE_SQL, [patientId, q.tipo || null]);
   const eventos = rows.map((r: any) => ({ em: r.em, tipo: r.tipo, titulo: r.titulo, ref: r.ref, situacao: r.situacao, detalhe: r.detalhe }));
-  // Duas linhas do tempo (ADR-671): "agendados" são os atendimentos marcados ainda por vir (agenda em aberto, data futura);
-  // "anteriores" é todo o resto — o histórico clínico já ocorrido, inclusive atendimentos realizados, faltas e cancelamentos.
-  const agora = Date.now();
-  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && ['agendado', 'confirmado'].includes(e.situacao ?? '') && new Date(e.em).getTime() >= agora;
+  // Duas linhas do tempo (ADR-671/674). "agendados": agenda em aberto de hoje em diante e quem está em atendimento agora.
+  // "anteriores": só o que aconteceu; do agendamento, apenas o realizado (falta, cancelado, reagendado e o que ficou em aberto
+  // sem o paciente vir não entram; continuam no Histórico de agendamentos), e nada que tenha sido cancelado.
+  const hoje = hojeDe(ctx), dia = (e: typeof eventos[number]) => hojeEm(ctx.timezone, new Date(e.em));
+  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && (e.situacao === 'em_atendimento' || (['agendado', 'confirmado'].includes(e.situacao ?? '') && dia(e) >= hoje));
+  const ocorreu = (e: typeof eventos[number]) => (e.tipo === 'agendamento' ? e.situacao === 'realizado' : !/^cancelad/.test(e.situacao ?? ''));
   const agendados = eventos.filter(futuro).sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime());
-  const anteriores = eventos.filter((e) => !futuro(e));   // já vem em ordem decrescente do SQL
+  const anteriores = eventos.filter(ocorreu);   // já vem em ordem decrescente do SQL
   return { eventos, anteriores, agendados };
 }

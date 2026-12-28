@@ -1642,11 +1642,13 @@ async function main() {
   // ADR-671: a linha do tempo se divide em "anteriores" (histórico já ocorrido) e "agendados" (atendimentos futuros em aberto)
   const pe_tls = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PR-000101')).body;
   const pe_ag = pe_tls?.agendados ?? [], pe_an = pe_tls?.anteriores ?? [];
-  const pe_fut = (x: any) => x.tipo === 'agendamento' && ['agendado', 'confirmado'].includes(x.situacao) && new Date(x.em).getTime() >= Date.now();
+  const pe_dia = (x: any) => hojeEm('America/Sao_Paulo', new Date(x.em)), pe_hoje = hojeEm('America/Sao_Paulo');
+  const pe_fut = (x: any) => x.tipo === 'agendamento' && (x.situacao === 'em_atendimento' || (['agendado', 'confirmado'].includes(x.situacao) && pe_dia(x) >= pe_hoje));
   const pe_esp = pe_tls?.eventos?.filter(pe_fut) ?? [];
-  check('agendados = atendimentos futuros em aberto da linha do tempo', pe_ag.length === pe_esp.length && pe_ag.every(pe_fut), { ag: pe_ag.length, esp: pe_esp.length });
-  check('anteriores = o restante (histórico já ocorrido), e anteriores + agendados = eventos',
-        pe_an.every((x: any) => !pe_fut(x)) && pe_ag.length + pe_an.length === pe_tl.length, { ag: pe_ag.length, an: pe_an.length, total: pe_tl.length });
+  check('agendados = em atendimento e os em aberto de hoje em diante', pe_ag.length === pe_esp.length && pe_ag.every(pe_fut), { ag: pe_ag.length, esp: pe_esp.length });
+  check('anteriores: do agendamento só o realizado, e nada cancelado; os registros clínicos seguem',
+        pe_an.every((x: any) => (x.tipo === 'agendamento' ? x.situacao === 'realizado' : !/^cancelad/.test(x.situacao ?? '')))
+        && pe_an.filter((x: any) => x.tipo === 'evolucao').length === pe_tl.filter((x: any) => x.tipo === 'evolucao').length, { an: pe_an.length, total: pe_tl.length });
   check('agendados em ordem crescente (mais próximo primeiro) e anteriores decrescente (mais recente primeiro)',
         pe_ag.every((x: any, i: number) => i === 0 || new Date(pe_ag[i - 1].em).getTime() <= new Date(x.em).getTime())
         && pe_an.every((x: any, i: number) => i === 0 || new Date(pe_an[i - 1].em).getTime() >= new Date(x.em).getTime()), { ag: pe_ag.length, an: pe_an.length });

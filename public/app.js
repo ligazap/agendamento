@@ -358,6 +358,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
 });
 /** Carrega os dados de uma tela (na troca de tela e no painel lateral dos Relacionados). */
 function carregarAba(tab) {
+  docFaixa(tab);
   ({ agenda: loadAgenda, novo: nvAbrirTela, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, adiantamento: adcCarregar, orcavulso: oaCarregar, repasseeixos: reCarregar, hubdash: paCarregar, fila: loadWait, auditoria: loadAudit,
      apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, sumarios: loadDischargeSummaries, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, atualcadastro: loadUpdateRequests, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, lembreteescalonado: loadStaggered, pesquisawhatsapp: loadSurveyWa, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, puncaovenosa: loadPeripheralIv, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, consultorio: loadConsultorio, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, laudoportal: loadReportPortal, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, infusao: loadInfusion, examesdia: loadExamWorklist, validacaofarmacia: loadPharmaQueue, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 
@@ -9496,6 +9497,54 @@ $('#hnApurar').onclick = run(async () => {
 
 // ------------------------------------------------------------------ atestado e declaração de comparecimento (ADR-096)
 const MD_TIPO = { atestado: 'Atestado', comparecimento: 'Declaração' };
+// Documentos abertos pelo prontuário ou pelo consultório (ADR-674): o paciente vai junto. A tela mostra de quem é, lista só os
+// documentos dele e a emissão já sai com o atendimento dele escolhido. Abrir a tela pelo menu começa sem paciente.
+const DOC_TELAS = { atestados: '#md', receitas: '#rx', pedidosexame: '#px', encaminhamentos: '#ec', relmedicos: '#rm', sumarios: '#sum' };
+let docCtx = null, docIndo = false;
+async function docAbrir(tab, pac, origem, protocolo) {
+  const tl = await api('GET', `/records/timeline?prontuario=${encodeURIComponent(pac.prontuario)}&tipo=agendamento`);
+  const ats = tl.eventos.filter((e) => ['em_atendimento', 'realizado'].includes(e.situacao));
+  const da = ats.find((e) => e.ref === protocolo) ?? ats.find((e) => e.situacao === 'em_atendimento') ?? ats[0];
+  docCtx = { prontuario: pac.prontuario, nome: pac.nome, origem, protocolo: da?.ref ?? '',
+    atendimentos: ats.slice(0, 30).map((e) => [e.ref, `${dataHora(e.em)} · ${e.titulo ?? ''} · ${e.ref}${e.situacao === 'em_atendimento' ? ' (em atendimento)' : ''}`]) };
+  docIr(tab);
+}
+function docIr(tab) {
+  const pre = DOC_TELAS[tab];
+  $(`${pre}Busca`).value = docCtx.prontuario;
+  for (const x of ['Situacao', 'Tipo', 'Destino', 'Prioridade', 'Finalidade']) { const el = $(`${pre}${x}`); if (el) el.value = ''; }   // todos os documentos dele
+  docIndo = true;
+  try { irPara({ tab }); } finally { docIndo = false; }
+}
+/** Chamado ao abrir qualquer tela: mostra (ou tira) a faixa do paciente. */
+function docFaixa(tab) {
+  if (!DOC_TELAS[tab]) return;
+  if (!docIndo) docLimpar();
+  const sec = $(`#tab-${tab}`);
+  sec.querySelector('.doc-pac')?.remove();
+  if (!docCtx) return;
+  const d = document.createElement('div');
+  d.className = 'notice doc-pac';
+  d.innerHTML = `<div>Paciente: <b>${esc(docCtx.nome)}</b> <span class="sub">${esc(docCtx.prontuario)}</span>${docCtx.atendimentos.length ? '' : '<div class="small">Sem atendimento em andamento ou realizado: o documento só sai a partir de um atendimento.</div>'}</div>
+    <div class="actions"><button type="button" class="sm primary" data-doc-voltar>${docCtx.origem === 'consultorio' ? 'Voltar ao consultório' : 'Voltar ao prontuário'}</button>
+    ${PP_DOCS.filter(([t]) => t !== tab).map(([t, n]) => `<button type="button" class="sm" data-doc-ir="${t}">${n}</button>`).join('')}
+    <button type="button" class="sm" data-doc-todos>Ver todos os pacientes</button></div>`;
+  sec.querySelector('.toolbar').before(d);
+  d.querySelector('[data-doc-voltar]').onclick = () => irPara({ tab: docCtx.origem });
+  d.querySelectorAll('[data-doc-ir]').forEach((b) => b.onclick = () => docIr(b.dataset.docIr));
+  d.querySelector('[data-doc-todos]').onclick = () => { docLimpar(); d.remove(); carregarAba(tab); };
+}
+function docLimpar() {
+  if (!docCtx) return;
+  for (const pre of Object.values(DOC_TELAS)) { const el = $(`${pre}Busca`); if (el.value === docCtx.prontuario) el.value = ''; }
+  docCtx = null;
+}
+/** Campo do atendimento: a lista do paciente aberto ou, sem ele, o protocolo digitado. */
+const docProto = (valor = '') => (docCtx?.atendimentos.length ? { name: 'protocolo', label: 'Atendimento', required: true, options: docCtx.atendimentos, value: docCtx.protocolo }
+  : { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: docCtx ? '' : valor });
+const docTitulo = (t) => (docCtx ? `${t} · ${docCtx.prontuario}` : t);   // o rascunho guardado também fica separado por paciente
+const docPara = () => (docCtx ? `<p>Paciente: <b>${esc(docCtx.nome)}</b></p>` : '');
+
 const mdPodeEmitir = () => ['recepcao', 'admin'].includes(state.me?.papel);
 const loadMedDocs = run(async () => {
   const b = $('#mdBusca').value.trim(), t = $('#mdTipo').value;
@@ -9528,14 +9577,14 @@ async function mdImprimir(id) {
 }
 async function mdEmitido(d) {
   toast(`${MD_TIPO[d.tipo]} ${d.codigo} emitido`);
-  $('#mdBusca').value = d.protocolo; await loadMedDocs(); await mdImprimir(d.id);
+  $('#mdBusca').value = docCtx?.prontuario ?? d.protocolo; await loadMedDocs(); await mdImprimir(d.id);
 }
 $('#mdRefresh').onclick = () => loadMedDocs();
 $('#mdTipo').onchange = () => loadMedDocs();
 $('#mdBusca').onkeydown = (e) => { if (e.key === 'Enter') loadMedDocs(); };
 $('#mdAtestado').onclick = run(async () => {
-  const f = await ask('Emitir atestado', '<p class="small">Do atendimento em andamento ou realizado, com o médico do atendimento (o CRM precisa estar no cadastro). Até 7 dias depois do atendimento; o afastamento começa no dia do atendimento ou no seguinte. O CID só vai com a autorização expressa do paciente.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: $('#mdBusca').value.trim() },
+  const f = await ask(docTitulo('Emitir atestado'), docPara() + '<p class="small">Do atendimento em andamento ou realizado, com o médico do atendimento (o CRM precisa estar no cadastro). Até 7 dias depois do atendimento; o afastamento começa no dia do atendimento ou no seguinte. O CID só vai com a autorização expressa do paciente.</p>', [
+    docProto($('#mdBusca').value.trim()),
     { name: 'dias', label: 'Dias de afastamento', type: 'number', step: '1', value: 1, required: true },
     { name: 'inicio', label: 'A partir de (vazio = dia do atendimento)', type: 'date' },
     { name: 'cid', label: 'CID-10 (opcional)', placeholder: 'ex.: C50.9' },
@@ -9547,8 +9596,8 @@ $('#mdAtestado').onclick = run(async () => {
   await mdEmitido(d);
 });
 $('#mdDecl').onclick = run(async () => {
-  const f = await ask('Declaração de comparecimento', '<p class="small">Sem horários, usa a chegada e o término marcados no atendimento (ou o horário agendado). Não cita o procedimento. Para o acompanhante, informe o nome: sai uma declaração para ele.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: $('#mdBusca').value.trim() },
+  const f = await ask(docTitulo('Declaração de comparecimento'), docPara() + '<p class="small">Sem horários, usa a chegada e o término marcados no atendimento (ou o horário agendado). Não cita o procedimento. Para o acompanhante, informe o nome: sai uma declaração para ele.</p>', [
+    docProto($('#mdBusca').value.trim()),
     { name: 'entrada', label: 'Entrada (opcional)', type: 'time' }, { name: 'saida', label: 'Saída (opcional)', type: 'time' },
     { name: 'acompanhante', label: 'Nome do acompanhante (opcional)' }]);
   if (!f) return;
@@ -9605,10 +9654,10 @@ $('#rxRefresh').onclick = () => loadRx();
 $('#rxTipo').onchange = () => loadRx();
 $('#rxBusca').onkeydown = (e) => { if (e.key === 'Enter') loadRx(); };
 $('#rxNova').onclick = run(async () => {
-  const f = await ask('Nova receita', `<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Um item por linha:
+  const f = await ask(docTitulo('Nova receita'), `${docPara()}<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Um item por linha:
     <code>medicamento e concentração; quantidade; posologia; via; dias</code> (via e dias opcionais; dias obrigatório no controle especial, até 60, e no antimicrobiano).<br>
     Controle especial: só listas C1/C5. Morfina, metilfenidato, benzodiazepínicos e outros das listas A e B saem no talão da Vigilância Sanitária.</p>`, [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true, value: $('#rxBusca').value.trim() },
+    docProto($('#rxBusca').value.trim()),
     { name: 'tipo', label: 'Tipo', options: [['simples', 'Simples (1 via)'], ['controle_especial', 'Controle especial, listas C1/C5 (2 vias, 30 dias)'], ['antimicrobiano', 'Antimicrobiano (2 vias, 10 dias)']] },
     { name: 'itens', label: 'Itens', type: 'textarea', rows: 5, required: true },
     { name: 'endereco_paciente', label: 'Endereço completo do paciente (controle especial)' },
@@ -9616,7 +9665,7 @@ $('#rxNova').onclick = run(async () => {
   if (!f) return;
   const r = await api('POST', '/prescriptions', { tipo: f.tipo, protocolo: f.protocolo, itens: rxItens(f.itens),
     endereco_paciente: f.endereco_paciente || undefined, confirma_listas_c: f.tipo === 'controle_especial' ? f.listas === 'sim' : undefined });
-  toast(`Receita ${r.codigo} emitida`); $('#rxBusca').value = r.codigo; await loadRx(); await rxImprimir(r.id);
+  toast(`Receita ${r.codigo} emitida`); $('#rxBusca').value = docCtx?.prontuario ?? r.codigo; await loadRx(); await rxImprimir(r.id);
 });
 $('#rxEmitente').onclick = run(async () => {
   const e = rxEmitente ?? {};
@@ -9677,8 +9726,8 @@ async function ecImprimir(id) {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 $('#ecNovo').onclick = run(async () => {
-  const f = await ask('Novo encaminhamento', '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Interno: escolha a especialidade do hospital. Externo: escreva a especialidade e, se souber, o serviço.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo encaminhamento'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Interno: escolha a especialidade do hospital. Externo: escreva a especialidade e, se souber, o serviço.</p>', [
+    docProto(),
     { name: 'destino', label: 'Destino', options: [['interno', 'Interno (especialidade do hospital)'], ['externo', 'Externo (outro serviço)']] },
     { name: 'especialidade_id', label: 'Especialidade do hospital (interno)', options: [['', '—'], ...state.catalog.especialidades.map((e) => [e.id, e.nome])] },
     { name: 'especialidade', label: 'Especialidade (externo)' },
@@ -9732,8 +9781,8 @@ async function pxImprimir(id) {
 }
 $('#pxNovo').onclick = run(async () => {
   const exames = state.catalog.procedimentos.filter((p) => p.tipo === 'exame');
-  const f = await ask('Novo pedido de exames', '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Marque os exames do hospital e escreva os de fora, um por linha.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo pedido de exames'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (no dia ou no seguinte), em nome do médico do atendimento. Marque os exames do hospital e escreva os de fora, um por linha.</p>', [
+    docProto(),
     { name: 'internos', label: 'Exames do hospital', type: 'checks', options: exames.map((p) => [p.id, p.nome]) },
     { name: 'externos', label: 'Exames de fora (um por linha)', type: 'textarea', rows: 3 },
     { name: 'indicacao_clinica', label: 'Indicação clínica', type: 'textarea', rows: 3, required: true },
@@ -9780,8 +9829,8 @@ async function rmImprimir(id) {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 $('#rmNovo').onclick = run(async () => {
-  const f = await ask('Novo relatório médico', '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo relatório médico'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
+    docProto(),
     { name: 'finalidade', label: 'Finalidade', options: Object.entries(RM_FIN) },
     { name: 'destinatario', label: 'Destinatário (obrigatório em "Outra")' },
     { name: 'quadro_clinico', label: 'Quadro clínico', type: 'textarea', rows: 4, required: true },
@@ -9829,8 +9878,8 @@ async function sumImprimir(id) {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 $('#sumNovo').onclick = run(async () => {
-  const f = await ask('Novo sumário de alta', '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
-    { name: 'protocolo', label: 'Protocolo do atendimento', required: true },
+  const f = await ask(docTitulo('Novo sumário de alta'), docPara() + '<p class="small">Do atendimento em andamento ou realizado (até 30 dias depois), em nome do médico do atendimento, que assina à mão. O texto não muda depois de emitido.</p>', [
+    docProto(),
     { name: 'internado_de', label: 'Internado desde (opcional, AAAA-MM-DD)' },
     { name: 'motivo', label: 'Motivo da internação/atendimento', type: 'textarea', rows: 2, required: true },
     { name: 'diagnosticos', label: 'Diagnósticos', type: 'textarea', rows: 2, required: true },
@@ -20701,7 +20750,7 @@ const ppAbrir = async (pr) => {
       ${e.adendos.map((d) => `<p class="pp-adendo"><b>Adendo ${esc(d.codigo)}</b> · ${dataHora(d.assinado.em)} · ${esc(d.profissional)}: ${esc(d.texto)}</p>`).join('')}
       <div class="sub">assinado por ${esc(e.assinado.por)}</div></article>`).join('') : '<p class="muted">Nenhuma evolução.</p>';
   $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
-  $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento anterior.');
+  $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   ppRenderVitais(sv.afericoes);
   const q = (sel, fn) => document.querySelectorAll(`#tab-prontuario ${sel}`).forEach((b) => b.onclick = run(() => fn(b)));
   q('[data-pp-ainat]', async (b) => {
@@ -20720,7 +20769,7 @@ const ppAbrir = async (pr) => {
     if (!f) return;
     await api('POST', `/records/notes/${b.dataset.ppAd}/addendum`, f); toast('Adendo assinado'); ppAbrir(ppAtual);
   });
-  document.querySelectorAll('#ppCab [data-pp-doc]').forEach((b) => b.onclick = () => irPara({ tab: b.dataset.ppDoc }));
+  document.querySelectorAll('#ppCab [data-pp-doc]').forEach((b) => b.onclick = run(() => docAbrir(b.dataset.ppDoc, r.paciente, 'prontuario')));
 };
 const loadRecord = run(async () => { if (ppAtual) await ppAbrir(ppAtual); });
 $('#ppBuscar').onclick = run(async () => { const pr = $('#ppProntuario').value.trim().toUpperCase(); if (pr) await ppAbrir(pr); });
@@ -20822,10 +20871,10 @@ const cmAbrir = async (pr, ticket) => {
     <div id="cmLinha"></div>`;
   ppRenderVitais(sv.afericoes, '#cmVitais');
   $('#cmAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
-  $('#cmLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento anterior.');
+  $('#cmLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   $('#cmEvoluir').onclick = run(() => ppNovaEvolucao(cmAtual, () => cmAbrir(cmAtual, cmTicket)));
   $('#cmPep').onclick = () => abrirFichaPaciente(cmAtual);
-  document.querySelectorAll('#cmFicha [data-pp-doc]').forEach((b) => b.onclick = () => irPara({ tab: b.dataset.ppDoc }));
+  document.querySelectorAll('#cmFicha [data-pp-doc]').forEach((b) => b.onclick = run(() => docAbrir(b.dataset.ppDoc, r.paciente, 'consultorio', cmTicket?.agendamento.protocolo)));
   const cc = $('#cmConcluir');
   if (cc) cc.onclick = run(async () => {
     const c = await ask('Concluir atendimento', `<p>Marcar o atendimento de <b>${esc(r.paciente.nome)}</b> como realizado?</p><p class="muted small">A senha sai da fila do consultório.</p>`, []);
