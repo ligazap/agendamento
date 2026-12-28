@@ -371,3 +371,14 @@ tr.aa-st-bloqueado > td { background: var(--bloq-bg); }
 .aa-lote { padding: .4rem .55rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--info-bg); color: var(--ink); }
 .aa-marca { width: 18px; height: 18px; margin: 0 .4rem 0 0; vertical-align: middle; }
 #cxTransf:not(:empty) { margin-bottom: 1rem; }
+
+/* duas etapas, cópia de segurança e contingência (ADR-695 a 697) */
+.aviso-faixa { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+#mfCorpo form, .mf-fim { display: grid; gap: 12px; }
+#mfPolitica, #tab-copiaseg h3, #tab-contingencia h3, #tab-usuarios > h3 { margin-top: 1rem; }
+#mfPolitica { margin-top: .5rem; }
+.mf-qr { background: #fff; border-radius: 8px; padding: 8px; width: 220px; margin: 8px auto; }
+.mf-qr img { display: block; width: 100%; }
+.mf-codigos { columns: 2; font-size: 1rem; line-height: 1.9; padding: 12px; border: 1px solid var(--line); border-radius: 8px; user-select: all; }
+#bsBarra { width: min(480px, 100%); }
+#cgLista input[type="time"] { width: 7.5rem; }

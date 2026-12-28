@@ -14,7 +14,7 @@ import { painelRouter, senhaRouter } from './routes/painel.js';
 import { totemRouter } from './routes/totem.js';
 import { errorHandler } from './middleware/errors.js';
 import { pool } from './db.js';
-import { login, loginSchema } from './services/users.js';
+import { login, loginSchema, loginSegundaEtapa, segundaEtapaSchema } from './services/users.js';
 import * as sso from './services/sso.js';
 import { AppError } from './lib/errors.js';
 import { config } from './config.js';
@@ -58,6 +58,12 @@ export function buildApp() {
   app.post('/api/v1/auth/login', async (req, res, next) => {
     try {
       res.json(await login(loginSchema.parse(req.body), req.ip ?? '', req.header('user-agent') ?? ''));
+    } catch (e) { next(e); }
+  });
+  // Segunda etapa: o desafio que o login devolveu e o código do celular (ADR-695).
+  app.post('/api/v1/auth/login/code', async (req, res, next) => {
+    try {
+      res.json(await loginSegundaEtapa(segundaEtapaSchema.parse(req.body), req.ip ?? '', req.header('user-agent') ?? ''));
     } catch (e) { next(e); }
   });
   // Login pelo provedor do hospital (OIDC): antes da autenticação, como o login por senha.

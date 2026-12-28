@@ -55,8 +55,8 @@ export const MODULOS = [
       t('Agenda', 'agenda', ['novo', 'agendasemana', 'pacientes', 'agendaprof', 'calendario', 'mapaocupacao', 'sobreaviso', 'reservas', 'remarcacao', 'retornos',
         'trocahorario', 'cedervaga', 'antecipacao', 'series', 'grupos', 'mutirao', 'familia', 'convites', 'respostaszap', 'avisoatraso', 'atrasomedico', 'faltosos',
         'reativacao', 'checkout', 'teleconsulta', 'portal', 'interconsulta', 'segundaopiniao', 'prazoclinico', 'consultaresultado', 'valorcritico', 'posalta',
-        'gradeagenda', 'fechamentodia', 'quadrohorarios', 'gradesociosas', 'legendas'],
-      { desc: 'Agenda do dia com confirmação, check-in, falta e cancelamento; grade, quadro de horários e fechamento do dia.' }),
+        'gradeagenda', 'fechamentodia', 'contingencia', 'quadrohorarios', 'gradesociosas', 'legendas'],
+      { desc: 'Agenda do dia com confirmação, check-in, falta e cancelamento; grade, quadro de horários, fechamento do dia e plano para queda de internet.' }),
       t('Paciente', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'docsatend', 'atualcadastro'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
       t('Recepção', 'guiches', ['balcao', 'permanencia', 'esperahora', 'passagemturno', 'escalaguiches', 'presencamedicos', 'filacaixa', 'prodrecepcao', 'kitprimeira', 'ligrecebidas', 'modelosmsg', 'mapasalas', 'pendamanha'], { plano: 'hospitais', desc: 'Operação do balcão: guichês, senhas, permanência, passagem de turno e produtividade da recepção.' }),
       t('SAC', 'sac', ['ligacoes'], { desc: 'Ouvidoria com protocolo e prazo, resposta, reabertura e pesquisa de satisfação.' }),
@@ -187,7 +187,7 @@ export const MODULOS = [
     ] },
   { id: 'cfg_acesso', nome: 'Acesso', icone: 'chave', secao: 'config', plano: 'clinicas', perfis: ['admin'],
     descricao: 'Quem entra no sistema e o que fez.', telas: [
-      t('Usuários e Acessos', 'usuarios', ['acessospep', 'auditoria', 'importar', 'webhooks'], { desc: 'Logins, papéis, quem acessou o prontuário, trilha de auditoria, importação por planilha e integrações.' }),
+      t('Usuários e Acessos', 'usuarios', ['acessospep', 'auditoria', 'importar', 'copiaseg', 'webhooks'], { desc: 'Logins, papéis, duas etapas, quem acessou o prontuário, trilha de auditoria, importação por planilha, cópia de segurança e integrações.' }),
     ] },
   { id: 'cfg_licencas', nome: 'Licenças', icone: 'cadeado', secao: 'config', plano: 'clinicas', perfis: ['admin'],
     descricao: 'Plano contratado e módulos ativos.', telas: [

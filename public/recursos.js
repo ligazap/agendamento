@@ -265,6 +265,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzx', data: 'dezembro de 2026', titulo: 'Login em duas etapas, cópia de segurança e plano para queda de internet', aba: 'contingencia', itens: [
+    'Login em duas etapas (Minha conta): depois da senha, um código do aplicativo autenticador do celular. O hospital pode exigir da administração ou de todos.',
+    'Cópia de segurança (administração): um arquivo cifrado com todos os dados do hospital, para guardar fora do sistema, com teste de que ele abre.',
+    'Contingência: o pacote do dia com a agenda, os contatos, as alergias e fichas em branco, para trabalhar sem internet.',
+    'Quando o sistema voltar, lance de uma vez quem foi atendido e quem faltou.',
+  ] },
   { versao: '2026-12-zzw', data: 'dezembro de 2026', titulo: 'Acessos ao prontuário, importação por planilha e médicos encaminhadores', aba: 'encaminhadores', itens: [
     'Ao abrir o prontuário de um paciente sem atendimento recente, o sistema pede o motivo. Ele fica registrado e vale por 12 horas.',
     'Acessos ao prontuário (administração): quem abriu, quando e com qual vínculo, com avisos do que foge do padrão.',

@@ -30,6 +30,8 @@ export interface Ctx {
   sessionId?: string;
   email?: string;
   mustChangePassword?: boolean;
+  /** o hospital exige duas etapas e a pessoa ainda não cadastrou (ADR-695) */
+  mfaPending?: boolean;
   role: Role;
   origin: Origin;
   isBot: boolean;
@@ -47,6 +49,8 @@ declare global {
 
 /** Rotas liberadas enquanto o usuário ainda precisa trocar a senha provisória. */
 const ALLOWED_BEFORE_PASSWORD_CHANGE = new Set(['GET /me', 'POST /auth/password', 'POST /auth/logout']);
+/** Rotas liberadas enquanto falta cadastrar as duas etapas exigidas pelo hospital. */
+const ALLOWED_BEFORE_MFA = new Set(['GET /me', 'POST /auth/logout', 'GET /auth/mfa', 'POST /auth/mfa/start', 'POST /auth/mfa/confirm']);
 
 /**
  * Aceita "Authorization: Bearer <credencial>" ou "X-API-Key: ...":
@@ -66,11 +70,13 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       req.ctx = {
         tenantId: s.tenant_id, tenantName: s.tenant_name, timezone: s.tenant_timezone,
         actorType: 'user', actorId: s.user_id, actorName: s.user_name, sessionId: s.session_id, email: s.email,
-        mustChangePassword: s.must_change_password, role: s.role, origin: 'recepcao', isBot: false,
+        mustChangePassword: s.must_change_password, mfaPending: s.mfa_pending, role: s.role, origin: 'recepcao', isBot: false,
         settings: s.settings, licenses: s.licenses, requestId, ip: req.ip ?? '',
       };
       if (s.must_change_password && !ALLOWED_BEFORE_PASSWORD_CHANGE.has(`${req.method} ${req.path}`))
         throw new AppError(403, 'TROCA_DE_SENHA_OBRIGATORIA', 'Troque a senha provisória antes de continuar');
+      if (!s.must_change_password && s.mfa_pending && !ALLOWED_BEFORE_MFA.has(`${req.method} ${req.path}`))
+        throw new AppError(403, 'DUAS_ETAPAS_OBRIGATORIAS', 'O hospital exige o login em duas etapas. Cadastre o seu aplicativo autenticador antes de continuar');
       return next();
     }
 

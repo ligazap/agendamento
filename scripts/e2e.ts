@@ -8507,6 +8507,7 @@ async function main() {
     await secaoLoteReplicarTransferir(q1);
     await secaoCorrecoesCaixa(q1);
     await secaoAcessosImportarEncaminhadores(q1);
+    await secaoDuasEtapasCopiaContingencia(q1);
   }
 
 
@@ -18839,7 +18840,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 11 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 13 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18862,7 +18863,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 11 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 13 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -22673,4 +22674,177 @@ async function secaoAcessosImportarEncaminhadores(q1: (sql: string, params?: unk
   const aud = (await q1(`SELECT DISTINCT entity || ':' || action AS a FROM audit_logs WHERE tenant_id = $1 AND entity IN ('record_access_settings','record_access_alert','import_batch','referring_physician','patient_referral','referral_letter')`, [T])).map((x: any) => x.a);
   check('tudo auditado; outro hospital não alcança', ['record_access_settings:regras_de_acesso', 'record_access_alert:aviso_conferido', 'import_batch:conferencia', 'import_batch:confirmacao', 'import_batch:conclusao', 'referring_physician:cadastro', 'patient_referral:registro', 'referral_letter:emissao', 'referral_letter:envio', 'referral_letter:cancelamento'].every((x) => aud.includes(x))
     && await linhasOutroTenant(['record_accesses', 'record_access_settings', 'record_access_reviews', 'import_batches', 'import_rows', 'referring_physicians', 'patient_referrals', 'referral_letters']) === 0, aud);
+}
+
+async function secaoDuasEtapasCopiaContingencia(_app: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzZ. Login em duas etapas, cópia de segurança e plano para queda de internet (ADR-695 a 697)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo', SENHA = 'DuasEtapas695x';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), mais = (n: number) => new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  // o app não alcança login_challenges nem as chaves: as conferências usam o dono do banco
+  const dono = new URL(process.env.DATABASE_URL!); dono.username = 'ligasystem_owner'; dono.password = process.env.OWNER_PASSWORD ?? 'ligasystem';
+  const pgm = (await import('pg')).default, dbDono = new pgm.Client({ connectionString: dono.href }); await dbDono.connect();
+  const q1 = async (sql: string, params: unknown[] = []) => (await dbDono.query(sql, params)).rows as any[];
+  let ip = 0;
+  const http = async (method: string, path: string, token: string, body?: unknown) => {
+    const r = await fetch(`${BASE}/api/v1${path}`, { method, body: body ? JSON.stringify(body) : undefined,
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.60.7.${1 + Math.floor(ip++ / 12)}`, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch { /* html */ }
+    return { status: r.status, body: j, texto: t, cab: r.headers };
+  };
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const pessoa = async (nome: string, email: string, papel: string) => {
+    const u = (await call('admin', 'POST', '/api/v1/users', { nome, email, papel })).body, t = (await http('POST', '/auth/login', '', { email, senha: u.senha_provisoria })).body.token;
+    await http('POST', '/auth/password', t, { senha_atual: u.senha_provisoria, nova_senha: SENHA });
+    return { id: u.usuario.id as string, email, token: t as string };
+  };
+  const { codigoDoPasso, passoAtual, conferir } = await import('../src/lib/totp.js');
+
+  // ---- duas etapas
+  // vetor da RFC 6238 (SHA-1, segredo "12345678901234567890", 8 dígitos 94287082 → 6 finais)
+  check('código confere com o vetor da RFC 6238; vale um passo para cada lado e não vale duas vezes', codigoDoPasso('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1) === '287082'
+    && conferir('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', null, 89_000) === 1 && conferir('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', null, 91_000) === null && conferir('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', 1, 59_000) === null);
+  const ad = await pessoa('Admin Duas Etapas', 'admin695@hospital.test', 'admin'), re = await pessoa('Recepção Duas Etapas', 'recepcao695@hospital.test', 'recepcao');
+  const outra = (await http('POST', '/auth/login', '', { email: ad.email, senha: SENHA })).body.token;
+  check('começa desligada; senha errada não abre o cadastro; chave de API não tem', (await http('GET', '/auth/mfa', ad.token)).body.ativa === false && cod(await http('POST', '/auth/mfa/start', ad.token, { senha: 'errada' })) === 'SENHA_ATUAL_INCORRETA'
+    && cod(await call('admin', 'GET', '/api/v1/auth/mfa')) === 'SOMENTE_USUARIOS');
+  check('exigir dos outros sem ter a sua → 409', cod(await http('PUT', '/auth/mfa/policy', ad.token, { exigir: 'admin' })) === 'ATIVE_A_SUA_PRIMEIRO');
+  const ini = (await http('POST', '/auth/mfa/start', ad.token, { senha: SENHA })).body, seg = ini.segredo as string, c = (d = 0) => codigoDoPasso(seg, passoAtual() + d), livre = () => q1(`UPDATE users SET mfa_last_step = NULL WHERE id = $1`, [ad.id]);
+  check('o cadastro devolve a chave e o QR; antes de confirmar, o login continua só com a senha', /^[A-Z2-7]{32}$/.test(seg) && /^<svg/.test(ini.qr) && !!(await http('POST', '/auth/login', '', { email: ad.email, senha: SENHA })).body.token);
+  const errado = c() === '000000' ? '000001' : '000000';
+  check('código errado não ativa', cod(await http('POST', '/auth/mfa/confirm', ad.token, { codigo: errado })) === 'CODIGO_INCORRETO');
+  const conf = (await http('POST', '/auth/mfa/confirm', ad.token, { codigo: c(-1) })).body;
+  check('ativa com o código: 8 códigos de recuperação e as outras sessões caem', conf.codigos?.length === 8 && conf.codigos.every((x: string) => /^[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(x)) && (await http('GET', '/me', outra)).status === 401 && (await http('GET', '/me', ad.token)).status === 200, conf);
+  const [cru] = await q1(`SELECT encode(mfa_secret_enc, 'escape') AS s, (SELECT string_agg(code_hash, ',') FROM user_recovery_codes WHERE user_id = $1) AS h FROM users WHERE id = $1`, [ad.id]);
+  check('no banco, o segredo fica cifrado e os códigos só em hash', !cru.s.includes(seg) && !cru.h.includes(conf.codigos[0].replace('-', '')));
+  const entra = async () => (await http('POST', '/auth/login', '', { email: ad.email, senha: SENHA })).body, passo2 = (desafio: string, codigo: string) => http('POST', '/auth/login/code', '', { desafio, codigo });
+  const d1 = await entra();
+  check('login: a senha certa devolve só o desafio, sem sessão', d1.segunda_etapa === true && /^[0-9a-f]{64}$/.test(d1.desafio) && !d1.token && (await http('GET', '/me', d1.desafio)).status === 401);
+  const e1 = await passo2(d1.desafio, errado), n0 = c(), ok1 = await passo2(d1.desafio, n0);
+  check('código errado → 401; o certo abre a sessão', cod(e1) === 'CODIGO_INCORRETO' && /^lss_/.test(ok1.body?.token ?? '') && (await http('GET', '/me', ok1.body.token)).body.email === ad.email, [e1.body, ok1.body]);
+  const d2 = await entra();
+  check('o desafio usado e o código usado não valem de novo', cod(await passo2(d1.desafio, c(1))) === 'DESAFIO_VENCIDO' && cod(await passo2(d2.desafio, n0)) === 'CODIGO_INCORRETO');
+  const rc = await passo2(d2.desafio, conf.codigos[0].toLowerCase()), d3 = await entra();
+  check('código de recuperação entra uma vez só', rc.body?.recuperacao === true && !!rc.body.token && cod(await passo2(d3.desafio, conf.codigos[0])) === 'CODIGO_INCORRETO' && (await http('GET', '/auth/mfa', ad.token)).body.codigos_restantes === 7);
+  await q1(`UPDATE login_challenges SET created_at = now() - interval '6 minutes' WHERE user_id = $1 AND done_at IS NULL`, [ad.id]);
+  check('desafio com mais de 5 minutos não vale', cod(await passo2(d3.desafio, conf.codigos[1])) === 'DESAFIO_VENCIDO');
+  await q1(`DELETE FROM login_challenges WHERE user_id = $1`, [ad.id]); await livre();
+  const d4 = await entra(), d5 = await entra(), d6 = await entra(), cinco = await Promise.all(Array.from({ length: 8 }, () => passo2(d4.desafio, errado)));
+  check('5 tentativas por login, mesmo em paralelo; depois nem o código certo', cinco.filter((x) => cod(x) === 'CODIGO_INCORRETO').length === 5 && cod(await passo2(d4.desafio, c())) === 'DESAFIO_VENCIDO', cinco.map(cod));
+  for (let i = 0; i < 5; i++) await passo2(d5.desafio, errado);
+  check('10 códigos errados em 15 minutos bloqueiam a conta, mesmo com desafio novo', cod(await passo2(d6.desafio, c())) === 'MUITAS_TENTATIVAS');
+  await q1(`DELETE FROM login_challenges WHERE user_id = $1`, [ad.id]);
+
+  check('exigência: recepção não vê nem muda; admin com a sua ativa exige de todos', (await http('GET', '/auth/mfa/policy', re.token)).status === 403 && (await http('PUT', '/auth/mfa/policy', ad.token, { exigir: 'todos' })).body.exigir === 'todos');
+  const bl = await http('GET', `/appointments?data=${hoje}`, re.token);
+  check('quem não cadastrou só alcança o cadastro', cod(bl) === 'DUAS_ETAPAS_OBRIGATORIAS' && (await http('GET', '/me', re.token)).body.duas_etapas_obrigatorias === true && (await http('GET', '/auth/mfa', re.token)).body.obrigatoria === true && (await http('GET', `/appointments?data=${hoje}`, ad.token)).status === 200, bl.body);
+  check('chave de API não é afetada pela exigência', (await call('admin', 'GET', '/api/v1/users')).status === 200);
+  const ir = (await http('POST', '/auth/mfa/start', re.token, { senha: SENHA })).body, cr = await http('POST', '/auth/mfa/confirm', re.token, { codigo: codigoDoPasso(ir.segredo, passoAtual()) });
+  check('cadastrou: a mesma sessão volta a funcionar', cr.status === 200 && (await http('GET', `/appointments?data=${hoje}`, re.token)).status === 200);
+  check('exigência só do admin não alcança a recepção', (await http('PUT', '/auth/mfa/policy', ad.token, { exigir: 'admin' })).status === 200 && (await http('GET', '/auth/mfa', re.token)).body.obrigatoria === false);
+  check('zerar: recepção não pode; o admin não zera a própria; a de outro cai com as sessões', (await http('POST', `/users/${ad.id}/mfa/reset`, re.token, { motivo: 'perdeu o celular' })).status === 403
+    && cod(await http('POST', `/users/${ad.id}/mfa/reset`, ad.token, { motivo: 'perdi o celular' })) === 'USE_MINHA_CONTA' && (await http('POST', `/users/${re.id}/mfa/reset`, ad.token, { motivo: 'perdeu o celular' })).status === 200
+    && (await http('GET', '/me', re.token)).status === 401 && !!(re.token = (await http('POST', '/auth/login', '', { email: re.email, senha: SENHA })).body.token));
+  check('lista de usuários mostra quem usa', (await call('admin', 'GET', '/api/v1/users')).body.usuarios.find((x: any) => x.id === ad.id).duas_etapas === true);
+  await livre(); const nv = await http('POST', '/auth/mfa/recovery-codes', ad.token, { senha: SENHA, codigo: c() });
+  check('códigos novos cancelam os anteriores', nv.body.codigos?.length === 8 && cod(await passo2((await entra()).desafio, conf.codigos[2])) === 'CODIGO_INCORRETO' && !!(await passo2((await entra()).desafio, nv.body.codigos[0])).body.token, nv.body);
+  await http('PUT', '/auth/mfa/policy', ad.token, { exigir: 'ninguem' });
+  // troca da chave de cifra: o segredo novo e as colunas que a versão antiga da função esquecia
+  const abre = `SELECT (SELECT private.pii_dec(mfa_secret_enc) FROM users WHERE id = $1) AS s, (SELECT md5(string_agg(private.pii_dec(cpf_enc) || cpf_hash, ',' ORDER BY id)) FROM patients_data) AS p,
+    (SELECT md5(string_agg(private.pii_dec(taker_doc_enc), ',' ORDER BY id)) FROM service_invoices) AS n, (SELECT md5(string_agg(private.pii_dec(cpf_enc), ',' ORDER BY tenant_id, patient_id)) FROM patient_payers) AS y`;
+  const [ant] = await q1(abre, [ad.id]); await q1(`SELECT private.pii_rotacionar()`); const [dep] = await q1(abre, [ad.id]);
+  check('trocar a chave de cifra mantém legíveis o segredo, as notas e os responsáveis financeiros; o hash do CPF muda', dep.s === seg && dep.n === ant.n && dep.y === ant.y && dep.p !== ant.p
+    && (await q1(`SELECT count(*)::int AS n FROM patients_data WHERE cpf_enc IS NOT NULL AND cpf_hash <> private.pii_hash(private.pii_dec(cpf_enc))`))[0].n === 0, [ant, dep]);
+
+  // ---- cópia de segurança
+  const bk = await http('POST', '/backups', ad.token, { senha: SENHA });
+  check('cópia: quem usa duas etapas informa também o código; recepção, chave de API e senha errada não', cod(bk) === 'CODIGO_NECESSARIO' && (await http('POST', '/backups', re.token, { senha: SENHA })).status === 403
+    && cod(await call('admin', 'POST', '/api/v1/backups', { senha: SENHA })) === 'SOMENTE_ADMINISTRADOR' && cod(await http('POST', '/backups', ad.token, { senha: 'errada' })) === 'SENHA_ATUAL_INCORRETA');
+  await livre(); const b0 = (await http('POST', '/backups', ad.token, { senha: SENHA, codigo: c() })).body;
+  // @ts-ignore módulo do navegador, sem tipos
+  const codec = await import('../public/copia.js'), partes: Uint8Array[] = [], FRASE = 'frase longa da cópia 696';
+  const w = await codec.escritor(FRASE, { em: b0.em, hospital: 'e2e' }, async (u: Uint8Array) => { partes.push(u); });
+  let pos: any = { tabela: 0, depois: null }, linhas = 0, nPartes = 0, maior = 0; const n: Record<string, number> = {}, bruto: string[] = [], ms: number[] = [];
+  while (pos) { const t0 = Date.now(), r = await http('POST', `/backups/${b0.id}/part`, ad.token, pos); if (r.status !== 200) { check('parte da cópia', false, [pos, r.body]); break; } ms.push(Date.now() - t0);
+    if (r.body.texto) { await w.bloco(r.body.texto); bruto.push(r.body.texto); maior = Math.max(maior, r.body.texto.length); } for (const [k, q] of Object.entries(r.body.n as Record<string, number>)) { n[k] = (n[k] ?? 0) + q; linhas += q; } pos = r.body.proximo; nPartes++; }
+  await w.fechar({ hospital_id: T, tabelas: n, linhas, omitidas: b0.omitidas });
+  const arq = new Blob(partes as any), tudo = bruto.join('\n');
+  console.log(`  · ${linhas} linhas, ${Object.keys(n).length} tabelas, ${nPartes} partes (até ${Math.max(...ms)} ms e ${(maior / 1e6).toFixed(1)} MB), arquivo de ${(arq.size / 1e6).toFixed(2)} MB`);
+  check('as partes cobrem todas as linhas do hospital, em tamanho limitado', linhas >= b0.linhas && linhas < b0.linhas + 200 && nPartes < 120 && maior < 12e6, [linhas, b0.linhas, nPartes, maior]);
+  const [cf] = await q1(`SELECT private.pii_dec(cpf_enc) AS cpf, (SELECT password_hash FROM users WHERE id = $2) AS ph, (SELECT string_agg(secret, '|') FROM webhook_subscriptions WHERE tenant_id = $1) AS wh FROM patients_data WHERE tenant_id = $1 AND cpf_enc IS NOT NULL LIMIT 1`, [T, ad.id]);
+  const outros = (await q1(`SELECT id FROM tenants WHERE id <> $1`, [T])).map((x: any) => x.id as string);
+  check('dentro da cópia: CPF legível; sem senha, segredo, sessão nem dado de outro hospital', tudo.includes(`"cpf_enc": "${cf.cpf}"`) && !tudo.includes(cf.ph) && !tudo.includes(seg) && !/"(password_hash|mfa_secret_enc|secret|client_secret_enc)":/.test(tudo)
+    && !(cf.wh ?? '').split('|').some((s: string) => s && tudo.includes(s)) && !/^(user_sessions|portal_sessions|login_challenges|user_recovery_codes)\t/m.test(tudo) && !outros.some((o) => tudo.includes(`"tenant_id": "${o}"`)));
+  const fim = async (p: Promise<any>) => p.then(() => 'abriu', (e: Error) => e.message);
+  const bytes = new Uint8Array(await arq.arrayBuffer()), virado = bytes.slice(); virado[virado.length >> 1] ^= 1;
+  const ultimo = partes.slice(0, -3), claro = new TextDecoder('latin1').decode(bytes);
+  check('arquivo: abre e confere; senha errada, byte trocado, final cortado ou outro arquivo não', (await codec.testar(arq, FRASE)).linhas === linhas && /senha não abre/.test(await fim(codec.testar(arq, `${FRASE}!`))) && (await fim(codec.testar(new Blob([virado]), FRASE))) !== 'abriu'
+    && /incompleto/.test(await fim(codec.testar(new Blob(ultimo as any), FRASE))) && /não é uma cópia/.test(await fim(codec.testar(new Blob(['abc\n']), FRASE))) && !claro.includes(cf.cpf));
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  const fn = await http('POST', `/backups/${b0.id}/finish`, ad.token, { sha256: sha, bytes: arq.size, linhas });
+  check('concluída entra na lista; não aceita mais partes nem outra conclusão', fn.body?.ultima?.dias === 0 && fn.body.ultima.testada === false && cod(await http('POST', `/backups/${b0.id}/part`, ad.token, { tabela: 0, depois: null })) === 'COPIA_ENCERRADA'
+    && cod(await http('POST', `/backups/${b0.id}/finish`, ad.token, { sha256: sha, bytes: 1, linhas: 1 })) === 'COPIA_ENCERRADA', fn.body);
+  check('testar o arquivo marca a cópia; hash desconhecido não', (await http('POST', '/backups/verified', ad.token, { sha256: sha })).body.ultima.testada === true && (await http('POST', '/backups/verified', ad.token, { sha256: '0'.repeat(64) })).body.registrada === false);
+
+  // ida e volta: restaura num banco novo, só com as migrations e com OUTRA chave de cifra, e compara linha a linha
+  const { execFileSync, spawnSync } = await import('node:child_process'), { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), pathM = await import('node:path');
+  const alvo = `restaura_${process.pid}`, pasta = mkdtempSync(pathM.join(tmpdir(), 'croft-')), arqP = pathM.join(pasta, 'c.croft'); dono.pathname = `/${alvo}`;
+  try {
+    writeFileSync(arqP, bytes); execFileSync('bash', ['scripts/db-reset.sh', '--no-seed'], { env: { ...process.env, DB_NAME: alvo }, stdio: 'pipe' });
+    const roda = (senha: string) => { const r = spawnSync('node', ['scripts/copia.mjs', 'restaurar', arqP, dono.href], { env: { ...process.env, CROFT_COPIA_SENHA: senha }, encoding: 'utf8' }); return { ok: r.status === 0, saida: `${r.stdout}${r.stderr}` }; };
+    const errada = roda('senha errada qualquer'), rs = roda(FRASE);
+    check('restaurar: senha errada não grava nada; a certa restaura, sem ligação perdida, com senha provisória para os administradores', !errada.ok && rs.ok && /Restaurado: \d+ linhas/.test(rs.saida) && rs.saida.includes(ad.email) && !/Atenção/.test(rs.saida), rs.saida.slice(-600));
+    const novo = new pgm.Client({ connectionString: dono.href }); await novo.connect();
+    try {
+      const muda = ['audit_logs', 'backup_runs', 'users', 'webhook_subscriptions', 'tenant_sso', 'webhook_outbox', 'api_keys'], difer: string[] = [];
+      const cols = await q1(`SELECT c.relname AS t, coalesce(array_agg(a.attname::text) FILTER (WHERE a.atttypid = 'bytea'::regtype AND a.attname LIKE '%\\_enc'), '{}') AS enc FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped WHERE c.relname = ANY($1) AND c.relnamespace = 'public'::regnamespace GROUP BY 1`, [Object.keys(n).filter((k) => n[k] && !muda.includes(k))]);
+      for (const { t, enc } of cols) {
+        const sql = `SELECT count(*)::int AS n, md5(string_agg(j, '|' ORDER BY j)) AS h FROM (SELECT ((to_jsonb(x) - $1::text[])${enc.map((e: string) => ` || jsonb_build_object('${e}', private.pii_dec(x."${e}"))`).join('')})::text AS j FROM public."${t}" x WHERE x.tenant_id = $2) s`.replace('x.tenant_id = $2', t === 'tenants' ? 'x.id = $2' : 'x.tenant_id = $2');
+        const p = [[...enc, ...enc.map((e: string) => e.replace(/_enc$/, '_hash'))], T], [a] = await q1(sql, p), [z] = (await novo.query(sql, p)).rows; if (a.n !== z.n || a.h !== z.h) difer.push(`${t} ${a.n}/${z.n}`);
+      }
+      check(`restaurado = original em ${cols.length} tabelas, linha a linha`, cols.length > 25 && !difer.length, difer);
+      const [x] = (await novo.query(`SELECT (SELECT count(*)::int FROM patients_data WHERE cpf_enc IS NOT NULL AND cpf_hash <> private.pii_hash(private.pii_dec(cpf_enc))) AS hash, (SELECT count(*)::int FROM users WHERE NOT must_change_password) AS sem_troca,
+        (SELECT count(*)::int FROM webhook_subscriptions WHERE active) AS wh, (SELECT count(*)::int FROM users WHERE mfa_enabled_at IS NOT NULL) AS mfa, nextval(pg_get_serial_sequence('audit_logs', 'id')) > (SELECT max(id) FROM audit_logs) AS seq, private.pii_key() AS chave`)).rows;
+      check('no banco novo: busca por CPF com a chave de lá, todos trocam a senha, webhooks desligados, numeração continua', x.hash === 0 && x.sem_troca === 0 && x.wh === 0 && x.mfa === 0 && x.seq === true && x.chave !== (await q1('SELECT private.pii_key() AS k'))[0].k, { ...x, chave: undefined });
+      const { verifyPassword } = await import('../src/lib/password.js'), prov = new RegExp(`${ad.email.replace('.', '\\.')}  (\\S+)`).exec(rs.saida)?.[1] ?? '';
+      check('a senha provisória impressa entra', await verifyPassword(prov, (await novo.query('SELECT password_hash FROM users WHERE id = $1', [ad.id])).rows[0].password_hash));
+    } finally { await novo.end(); }
+    check('restaurar de novo no mesmo banco → recusado', /já existe/.test(roda(FRASE).saida));
+  } finally { rmSync(pasta, { recursive: true, force: true }); await q1(`DROP DATABASE IF EXISTS ${alvo} WITH (FORCE)`); }
+
+  // ---- contingência
+  const [proc] = await q1(`SELECT id, specialty_id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]), [pf] = await q1(`INSERT INTO professionals (tenant_id, name, specialty_id, council) VALUES ($1, 'Dra. Papel 697', $2, 'CRM-SP 697001') RETURNING id`, [T, proc.specialty_id]);
+  const [sala] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala 697', 'consultorio') RETURNING id`, [T]);
+  const pac = async (nome: string, mrn: string) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, '+5511986450697', $3, '1970-02-02') RETURNING id`, [T, nome, mrn]))[0].id as string;
+  const ag = async (pid: string, quando: string, i: number) => (await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+     VALUES ($1, $2, 'consulta', 'retorno', 'agendado', $3, $4, $5, $6, ($7::timestamp AT TIME ZONE '${TZ}'), ($7::timestamp AT TIME ZONE '${TZ}') + interval '10 minutes', 'recepcao', 'e2e') RETURNING id`, [T, `CG697-${i}`, pid, proc.id, pf.id, sala.id, quando]))[0].id as string;
+  const pa = await pac('Papel <b>Primeiro</b>', 'CG697A'), pb = await pac('Papel Segundo', 'CG697B'), pc = await pac('Papel Terceiro', 'CG697C');
+  await q1(`INSERT INTO patient_allergies (tenant_id, patient_id, substance, category, reaction, severity, recorded_by) VALUES ($1, $2, 'Dipirona 697', 'medicamento', 'Urticária', 'grave', 'e2e')`, [T, pa]);
+  const ontem = mais(-1), a1 = await ag(pa, `${ontem} 08:00`, 1), a2 = await ag(pb, `${ontem} 08:20`, 2), a3 = await ag(pc, `${mais(-2)} 08:00`, 3); await ag(pa, `${mais(1)} 08:00`, 4);
+  const mdia = async () => (await http('GET', '/meu-dia', re.token)).body?.indicadores?.find((x: any) => x.id === 'contingencia');
+  const antes = await mdia(), pk = await http('POST', '/contingency/package', re.token, { dia: mais(1), fichas: 3 });
+  check('pacote: uma página sem script nem endereço externo, com contato, alergia, fichas e nomes escapados', pk.status === 200 && /attachment/.test(pk.cab.get('content-disposition') ?? '') && pk.texto.includes('Papel &lt;b&gt;Primeiro') && /ALERGIA: Dipirona 697/.test(pk.texto)
+    && pk.texto.includes('+5511986450697') && (pk.texto.match(/Ficha de atendimento \(sem sistema\)/g) ?? []).length === 3 && !/<script|https?:\/\/|<link|<img/.test(pk.texto), pk.texto.slice(0, 300));
+  check('pacote só de hoje em diante (7 dias); farmácia não gera', cod(await http('POST', '/contingency/package', re.token, { dia: ontem })) === 'DIA_FORA_DO_PRAZO' && cod(await http('POST', '/contingency/package', re.token, { dia: mais(9) })) === 'DIA_FORA_DO_PRAZO'
+    && (await call('farmacia', 'POST', '/api/v1/contingency/package', { dia: hoje })).status === 403);
+  const meio = await mdia(); await http('POST', '/contingency/package', re.token, { dia: hoje, fichas: 0 }); const depois = await mdia();
+  check('Meu dia: só cobra o pacote de hoje de quem já usa', antes?.total === 0 && meio?.total === 1 && depois?.total === 0, [antes, meio, depois]);
+  const v = (await http('GET', `/contingency?dia=${ontem}`, re.token)).body;
+  check('o que falta lançar de ontem aparece', v.a_lancar.some((x: any) => x.id === a1) && v.a_lancar.some((x: any) => x.id === a2) && !v.a_lancar.some((x: any) => x.id === a3) && v.pacotes.length >= 2);
+  const lc = (await http('POST', '/contingency/entries', re.token, { dia: ontem, itens: [{ id: a1, resultado: 'realizado', hora: '08:10', obs: 'atendida no papel' }, { id: a2, resultado: 'faltou' }, { id: a3, resultado: 'realizado' }] })).body;
+  const st = async (id: string) => (await q1('SELECT status::text AS s FROM appointments WHERE id = $1', [id]))[0].s;
+  check('lança em lote; o de outro dia falha sem derrubar os demais', lc.feitos === 2 && lc.falhas === 1 && lc.itens.find((x: any) => x.id === a3).erro.codigo === 'OUTRO_DIA' && await st(a1) === 'realizado' && await st(a2) === 'faltou' && await st(a3) === 'agendado', lc);
+  const v2 = (await http('GET', `/contingency?dia=${ontem}`, re.token)).body;
+  check('o lançado sai da lista e fica no registro; lançar de novo falha', !v2.a_lancar.some((x: any) => x.id === a1) && v2.lancados.some((x: any) => x.hora === '08:10' && x.obs === 'atendida no papel') && (await http('POST', '/contingency/entries', re.token, { dia: ontem, itens: [{ id: a1, resultado: 'faltou' }] })).body.falhas === 1);
+  const sa = await http('POST', '/contingency/unscheduled', re.token, { dia: ontem, paciente: 'Visitante Sem Agenda', hora: '09:00', obs: 'curativo feito' });
+  check('sem agendamento: vira pendência no Meu dia até resolver, uma vez', sa.status === 201 && (await mdia()).total === 1 && (await http('POST', `/contingency/unscheduled/${sa.body.id}/resolve`, re.token, { como: 'Prontuário CG697X' })).status === 200
+    && cod(await http('POST', `/contingency/unscheduled/${sa.body.id}/resolve`, re.token, { como: 'outra vez' })) === 'JA_RESOLVIDA' && (await mdia()).total === 0);
+  check('lançamento é imutável no banco', await q1(`UPDATE contingency_entries SET note = 'mudou' WHERE appointment_id = $1`, [a1]).then(() => false, (e: any) => e.code === '23514'));
+
+  const au = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE tenant_id = $1 AND created_at > now() - interval '1 hour'`, [T])).map((x: any) => x.action);
+  check('auditoria dos três módulos', ['duas_etapas_ativada', 'duas_etapas_zerada', 'duas_etapas_exigencia', 'duas_etapas_codigos_novos', 'copia_iniciada', 'copia_concluida', 'copia_testada', 'pacote_gerado', 'lancamento_do_papel', 'sem_agendamento', 'resolvido'].every((x) => au.includes(x)), au);
+  const novas = ['user_recovery_codes', 'login_policies', 'login_challenges', 'backup_runs', 'contingency_packages', 'contingency_entries'];
+  const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del,
+    has_table_privilege('ligasystem_app', 'login_challenges', 'SELECT') AS des, has_function_privilege('ligasystem_worker', 'auth_mfa_try(text)', 'EXECUTE') AS wk FROM pg_class c WHERE c.relname = ANY($1) AND c.relkind = 'r'`, [novas]);
+  check('RLS nas 6 tabelas, sem DELETE; os desafios só por função', rl.rls === 6 && rl.pol === 6 && !rl.del && !rl.des && !rl.wk, rl);
+  await dbDono.end();
 }

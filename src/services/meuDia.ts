@@ -5,6 +5,7 @@
  */
 import type { Db } from '../db.js';
 import type { Ctx, Role } from '../middleware/auth.js';
+import { DIAS_ALERTA, DIAS_AVISO } from './copiaSeguranca.js';
 import { alertasSql } from './acessosProntuario.js';
 
 type Indicador = {
@@ -48,6 +49,17 @@ const INDICADORES: Indicador[] = [
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE a.tipo IN ('colega','volume'))::int AS extra FROM (${alertasSql(7)}) a
            WHERE NOT EXISTS (SELECT 1 FROM record_access_reviews r WHERE r.alert_key = a.chave)`,
     descricao: (n) => (n ? `${n} aviso(s) a conferir nos últimos 7 dias` : 'Nenhum acesso fora do padrão') },
+  // cópia de segurança velha ou nunca feita (ADR-696)
+  { id: 'copia_seguranca', titulo: 'Cópia de segurança', aba: 'copiaseg', perfis: ['admin'], icone: 'baixar', alerta: true,
+    sql: `SELECT (x.dias IS NULL OR x.dias >= ${DIAS_AVISO})::int AS n, (x.dias IS NULL OR x.dias >= ${DIAS_ALERTA})::int AS extra
+            FROM (SELECT extract(day FROM now() - max(finished_at)) AS dias FROM backup_runs WHERE status = 'concluida') x`,
+    descricao: (n, e) => (n ? (e ? `Sem cópia nos últimos ${DIAS_ALERTA} dias` : `A última tem mais de ${DIAS_AVISO} dias`) : 'Em dia') },
+  // só para o hospital que já usa o pacote: hoje ainda não foi gerado, ou há atendimento em papel a registrar (ADR-697)
+  { id: 'contingencia', titulo: 'Contingência', aba: 'contingencia', perfis: ['recepcao', 'admin'], icone: 'alerta',
+    sql: `SELECT (EXISTS (SELECT 1 FROM contingency_packages WHERE created_at > now() - interval '15 days')
+              AND NOT EXISTS (SELECT 1 FROM contingency_packages WHERE day = (now() AT TIME ZONE $1)::date))::int + p.n AS n, p.n AS extra
+            FROM (SELECT count(*)::int AS n FROM contingency_entries WHERE outcome = 'sem_agendamento' AND resolved_at IS NULL) p`,
+    descricao: (n, e) => (n ? [n > e ? 'gerar o pacote de hoje' : '', e ? `${e} atendimento(s) em papel a registrar` : ''].filter(Boolean).join('; ') : 'Nada pendente') },
   { id: 'lista_espera', titulo: 'Lista de espera', aba: 'fila', perfis: ['recepcao', 'admin'], icone: 'fila',
     sql: `SELECT count(*)::int AS n, 0 AS extra FROM waitlist WHERE status::text = 'aguardando'`,
     descricao: (n) => (n ? `${n} paciente(s) aguardando vaga` : 'Ninguém aguardando') },
