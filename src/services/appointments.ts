@@ -589,7 +589,6 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
                                       'em', pc.created_at, 'canal', pc.channel) FROM prechecks pc WHERE pc.appointment_id = a.id) AS pre_checkin,
             (SELECT s.guide_number FROM session_authorizations s WHERE s.id = a.session_authorization_id) AS guia_sessoes,
             EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS teleconsulta,
-            (SELECT o.start_at FROM appointments o WHERE o.id = a.rescheduled_from) AS inicio_anterior,
             ar.minutes_before AS chegada_min, ar.reason AS chegada_motivo
        FROM appointments a
        LEFT JOIN LATERAL (SELECT minutes_before, reason FROM arrival_rules WHERE procedure_id = a.procedure_id AND active LIMIT 1) ar ON true
