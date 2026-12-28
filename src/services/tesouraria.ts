@@ -55,6 +55,11 @@ async function contador(db: Db, ctx: Ctx, prefixo: string) {
   return `${prefixo}-${ano}-${String(k.value).padStart(6, '0')}`;
 }
 
+/** Último movimento de pagamento do registro na auditoria: diz se o que está pago veio de uma baixa retroativa. */
+export const BAIXA_SQL = `(SELECT CASE WHEN l.new_status = 'particular_pago' AND l.diff->>'retroativa' IS NOT NULL
+    THEN jsonb_build_object('por', l.actor_name, 'em', l.created_at, 'motivo', l.reason) END
+  FROM audit_logs l WHERE l.entity = 'financial_record' AND l.entity_id = f.id::text AND l.new_status IN ('particular_pago', 'particular_pendente') ORDER BY l.id DESC LIMIT 1)`;
+
 // ---------------------------------------------------------------- caixas
 export async function listarCaixas(db: Db) {
   const { rows } = await db.query(
@@ -112,6 +117,8 @@ export async function obterTurno(db: Db, ctx: Ctx, id: string) {
        FROM cash_movements m LEFT JOIN financial_records f ON f.id = m.financial_record_id LEFT JOIN appointments a ON a.id = f.appointment_id
        LEFT JOIN patients p ON p.id = coalesce(f.patient_id, m.patient_id) WHERE m.session_id = $1 ORDER BY m.created_at, m.id`, [id]);
   const aberto = s.status === 'aberto';
+  const { rows: rea } = await db.query(
+    `SELECT created_at, actor_name, reason, diff FROM audit_logs WHERE entity = 'cash_session' AND entity_id = $1 AND action = 'reabertura' ORDER BY id`, [id]);
   // fechamento cego: com o turno aberto, o operador não vê o esperado (só quem confere, e só depois de fechado)
   const e = aberto ? null : { dinheiro: Number(s.expected_cash), pix: Number(s.expected_pix), cartao: Number(s.expected_card) };
   const c = aberto ? null : { dinheiro: Number(s.counted_cash), pix: Number(s.counted_pix), cartao: Number(s.counted_card) };
@@ -124,6 +131,8 @@ export async function obterTurno(db: Db, ctx: Ctx, id: string) {
     fechamento: aberto ? null : { por: s.closed_by, em: s.closed_at, contado: c, esperado: e,
       diferenca: { dinheiro: r2(c!.dinheiro - e!.dinheiro), pix: r2(c!.pix - e!.pix), cartao: r2(c!.cartao - e!.cartao) }, justificativa: s.difference_note },
     conferencia: s.reviewed_at ? { por: s.reviewed_by, em: s.reviewed_at, observacao: s.review_note } : null,
+    // reaberturas (ADR-690): a contagem anterior só aparece com o turno fechado, para a nova contagem continuar cega
+    reaberturas: rea.map((x: any) => ({ em: x.created_at, por: x.actor_name, motivo: x.reason, ...(aberto ? {} : { fechamento_anterior: x.diff?.fechamento ?? null, conferencia_anterior: x.diff?.conferencia ?? null }) })),
   };
 }
 
@@ -156,8 +165,8 @@ export async function turnoDoOperador(db: Db, ctx: Ctx, id: string) {
 }
 
 /** Marca o atendimento particular como pago e, se houver turno, lança o recebimento nele. */
-async function pagarRegistro(db: Db, ctx: Ctx, registroId: string, forma: string, sessao: any | null, valorEntregue?: number, motivo?: string,
-                             cartao?: z.infer<typeof cartaoVendaSchema>) {
+export async function pagarRegistro(db: Db, ctx: Ctx, registroId: string, forma: string, sessao: any | null, valorEntregue?: number, motivo?: string,
+                             cartao?: z.infer<typeof cartaoVendaSchema>, dataPassada?: string) {   // dataPassada: baixa retroativa (ADR-691)
   const { rows: [f] } = await db.query(
     `SELECT f.*, a.protocol FROM financial_records f JOIN appointments a ON a.id = f.appointment_id WHERE f.id = $1 FOR UPDATE OF f`, [registroId]);
   if (!f) throw new AppError(404, 'NAO_ENCONTRADO', 'Registro financeiro não encontrado');
@@ -178,10 +187,12 @@ async function pagarRegistro(db: Db, ctx: Ctx, registroId: string, forma: string
     mov = { id: m.id, troco };
   }
   if (forma !== 'cartao' && cartao) throw new AppError(422, 'CARTAO_SEM_FORMA_CARTAO', 'Dados da maquininha só valem para pagamento no cartão');
-  const venda = forma === 'cartao' && valor > 0 ? await registrarVenda(db, ctx, registroId, valor, mov?.id ?? null, cartao) : null;
-  await db.query(`UPDATE financial_records SET status = 'particular_pago', billed_at = now() WHERE id = $1`, [registroId]);
+  const venda = forma === 'cartao' && valor > 0 ? await registrarVenda(db, ctx, registroId, valor, mov?.id ?? null, cartao, dataPassada) : null;
+  if (dataPassada && !(valor > 0)) throw new AppError(422, 'VALOR_ZERADO', 'Atendimento sem valor a receber: confira o preço particular do procedimento');
+  await db.query(`UPDATE financial_records SET status = 'particular_pago', billed_at = coalesce(($2::date + time '12:00') AT TIME ZONE $3, now()) WHERE id = $1`,
+                 [registroId, dataPassada ?? null, ctx.timezone]);
   await audit(db, ctx, { entity: 'financial_record', entityId: registroId, action: 'pagamento', oldStatus: f.status, newStatus: 'particular_pago', reason: motivo,
-                         diff: { forma, valor, caixa: sessao?.code ?? null, ...(venda ? { cartao: { maquininha: venda.maquininha, modalidade: venda.modalidade, parcelas: venda.parcelas } } : {}) } });
+                         diff: { forma, valor, ...(dataPassada ? { retroativa: dataPassada } : {}), caixa: sessao?.code ?? null, ...(venda ? { cartao: { maquininha: venda.maquininha, modalidade: venda.modalidade, parcelas: venda.parcelas } } : {}) } });
   return { id: registroId, status: 'particular_pago', atendimento: f.protocol, valor, caixa: mov ? sessao.code : null, troco: mov?.troco ?? null, cartao: venda };
 }
 
@@ -375,7 +386,8 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
   }
   const { rows: fora } = await db.query(
     `SELECT f.id, f.amount_expected::float AS valor, f.billed_at, a.protocol, p.name AS paciente,
-            (SELECT l.diff->>'forma' FROM audit_logs l WHERE l.entity = 'financial_record' AND l.entity_id = f.id::text AND l.action = 'pagamento' ORDER BY l.created_at DESC LIMIT 1) AS forma
+            (SELECT l.diff->>'forma' FROM audit_logs l WHERE l.entity = 'financial_record' AND l.entity_id = f.id::text AND l.action = 'pagamento' ORDER BY l.created_at DESC LIMIT 1) AS forma,
+            ${BAIXA_SQL} AS baixa
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id
       WHERE f.status = 'particular_pago' AND (f.billed_at AT TIME ZONE $2)::date = $1
         AND NOT EXISTS (SELECT 1 FROM cash_movements m WHERE m.financial_record_id = f.id AND m.kind = 'recebimento'
@@ -387,7 +399,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
               diferenca: r2(tot.diferenca), turnos_abertos: turnos.filter((t) => t.situacao === 'aberto').length,
               a_conferir: turnos.filter((t) => t.situacao === 'fechado').length },
     turnos,
-    fora_do_caixa: fora.map((f: any) => ({ id: f.id, valor: f.valor, atendimento: f.protocol, paciente: f.paciente, forma: f.forma, em: f.billed_at })),
+    fora_do_caixa: fora.map((f: any) => ({ id: f.id, valor: f.valor, atendimento: f.protocol, paciente: f.paciente, forma: f.forma, em: f.billed_at, baixa_retroativa: f.baixa })),
   };
 }
 

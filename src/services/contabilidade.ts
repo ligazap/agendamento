@@ -262,7 +262,7 @@ export async function definirIntegracao(db: Db, ctx: Ctx, b: z.infer<typeof inte
 }
 
 // ------------------------------------------------------------------ lançamentos
-async function periodoFechado(db: Db, comp: string) {
+export async function periodoFechado(db: Db, comp: string) {
   const { rows: [p] } = await db.query(`SELECT status FROM accounting_periods WHERE competence = $1`, [comp]);
   return p?.status === 'fechado';
 }

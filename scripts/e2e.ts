@@ -8505,6 +8505,7 @@ async function main() {
     await secaoSemLembretes(q1);
     await secaoAgendaCaixaConceive(q1);
     await secaoLoteReplicarTransferir(q1);
+    await secaoCorrecoesCaixa(q1);
   }
 
 
@@ -22424,4 +22425,85 @@ async function secaoLoteReplicarTransferir(q1: (sql: string, params?: unknown[])
   await call('admin', 'POST', `/api/v1/interface-reports/${rel.body?.id}/resolve`, { nota: 'Corrigido na versão nova' });
   const meu = async (k: Parameters<typeof call>[0]) => (await call(k, 'GET', '/api/v1/me/interface-reports')).body?.relatos.find((x: any) => x.id === rel.body?.id);
   check('quem relatou vê a resposta; os colegas não veem o relato', (await meu('recepcao'))?.resposta?.nota === 'Corrigido na versão nova' && !(await meu('faturamento')), rel.body);
+}
+
+/** Correções do caixa só do admin: reabrir turno (ADR-690) e baixa retroativa (ADR-691). */
+async function secaoCorrecoesCaixa(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzX. Reabrir turno de caixa e baixa retroativa, só pelo admin (ADR-690 e 691)');
+  const T = '10000000-0000-4000-8000-000000000001', MOT = 'Recebimento esquecido no dia';
+  type K = Parameters<typeof call>[0];
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const mais = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const [proc] = await q1(`SELECT id, specialty_id FROM procedures WHERE tenant_id = $1 AND code = '10101012-ONC1'`, [T]);
+  const [prof] = await q1(`INSERT INTO professionals (tenant_id, name, specialty_id) VALUES ($1, 'Dra. Caixa 690', $2) RETURNING id`, [T, proc.specialty_id]);
+  const [room] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala Caixa 690', 'consultorio') RETURNING id`, [T]);
+  const [pac] = await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, 'Baixa Paciente', '+5511986450690', 'BX690', '1970-01-01') RETURNING id`, [T]);
+  let n = 0;
+  const conta = async (valor: number) => {
+    const h = 7 + n++, [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+      VALUES ($1, $2, 'consulta', 'retorno', 'realizado', $3, $4, $5, $6, $7::timestamptz, $7::timestamptz + interval '20 minutes', 'recepcao', 'e2e') RETURNING id`,
+      [T, `BX690-${n}`, pac.id, proc.id, prof.id, room.id, `${mais(hoje, -10)}T${String(h).padStart(2, '0')}:00:00-03:00`]);
+    return (await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', $4) RETURNING id`, [T, a.id, pac.id, valor]))[0].id as string;
+  };
+
+  // ---- reabrir
+  const meu = (await call('recepcao', 'GET', '/api/v1/cash/mine')).body?.turno;
+  if (meu) await call('recepcao', 'POST', `/api/v1/cash/sessions/${meu.id}/close`, { dinheiro: 0, pix: 0, cartao: 0, justificativa: 'Fechado para o teste 690' });
+  const caixa = async (nome: string) => (await q1(`INSERT INTO cash_registers (tenant_id, name, created_by) VALUES ($1, $2, 'e2e') RETURNING id`, [T, nome]))[0].id;
+  const cx1 = await caixa('Caixa 690 A'), cx2 = await caixa('Caixa 690 B');
+  const abrir = async (caixa_id: string, k: K = 'recepcao') => (await call(k, 'POST', '/api/v1/cash/sessions', { caixa_id, troco: 50 })).body;
+  const fechar = (id: string, dinheiro: number, just?: string, k: K = 'recepcao') => call(k, 'POST', `/api/v1/cash/sessions/${id}/close`, { dinheiro, pix: 0, cartao: 0, ...(just ? { justificativa: just } : {}) });
+  const reab = (id: string, b: unknown = { motivo: MOT }, k: K = 'admin') => call(k, 'POST', `/api/v1/cash/sessions/${id}/reopen`, b);
+  const t = await abrir(cx1);
+  check('turno aberto não se reabre → 409', (await reab(t.id)).body?.erro?.codigo === 'TURNO_ABERTO');
+  await fechar(t.id, 150, 'Sobraram cem reais na gaveta');
+  await call('faturamento', 'POST', `/api/v1/cash/sessions/${t.id}/review`, { observacao: 'Apurar a sobra' });
+  check('só o admin reabre, com motivo de 10 letras', (await reab(t.id, { motivo: MOT }, 'recepcao')).status === 403 && (await reab(t.id, { motivo: MOT }, 'faturamento')).status === 403 && (await reab(t.id, {})).status === 400 && (await reab(t.id, { motivo: 'erro' })).status === 400);
+  const t2 = await abrir(cx2);
+  check('operador com outro turno aberto → 409', (await reab(t.id)).body?.erro?.codigo === 'OPERADOR_COM_TURNO_ABERTO');
+  await fechar(t2.id, 50);
+  const mf = (await call('faturamento', 'GET', '/api/v1/cash/mine')).body?.turno;
+  if (mf) await fechar(mf.id, 0, 'Fechado para o teste 690', 'faturamento');
+  const t3 = await abrir(cx1, 'faturamento');
+  check('caixa em uso por outra pessoa → 409', (await reab(t.id)).body?.erro?.codigo === 'CAIXA_EM_USO');
+  await fechar(t3.id, 50, undefined, 'faturamento');
+  const [r1, r2] = await Promise.all([reab(t.id), reab(t.id)]), r = r1.status === 200 ? r1 : r2;
+  check('reabre uma vez só; volta ao operador, sem fechamento nem conferência', [r1.status, r2.status].sort().join() === '200,409' && r.body.situacao === 'aberto' && r.body.fechamento === null && r.body.conferencia === null, [r1.body, r2.body]);
+  const visto = (await call('recepcao', 'GET', '/api/v1/cash/mine')).body?.turno;
+  check('o operador vê o motivo, sem a contagem anterior (fechamento cego)', visto?.id === t.id && visto.reaberturas.length === 1 && visto.reaberturas[0].motivo === MOT && !('fechamento_anterior' in visto.reaberturas[0]), visto);
+  const c1 = await conta(100);
+  await call('recepcao', 'POST', `/api/v1/cash/sessions/${t.id}/receive`, { registro_id: c1, forma: 'dinheiro' });
+  const f = (await fechar(t.id, 150)).body;
+  check('com o recebimento lançado, fecha sem diferença e guarda a contagem anterior', f?.fechamento?.diferenca.dinheiro === 0 && f.reaberturas[0].fechamento_anterior?.contado.dinheiro === 150 && f.reaberturas[0].fechamento_anterior.esperado.dinheiro === 50
+    && f.reaberturas[0].conferencia_anterior?.observacao === 'Apurar a sobra' && (await call('faturamento', 'POST', `/api/v1/cash/sessions/${t.id}/review`, {})).body?.situacao === 'conferido', f);
+
+  // ---- baixa retroativa
+  const dia = mais(hoje, -5), c2 = await conta(80);
+  const baixa = (id: string, b: Record<string, unknown> = {}, k: K = 'admin') => call(k, 'POST', `/api/v1/financial/${id}/backdated-payment`, { data: dia, forma: 'pix', motivo: MOT, ...b });
+  const undo = (id: string, k: K = 'admin', motivo = 'Data lançada errada') => call(k, 'POST', `/api/v1/financial/${id}/backdated-payment/undo`, { motivo });
+  check('só o admin dá baixa retroativa; motivo e data válida são obrigatórios', (await baixa(c2, {}, 'faturamento')).status === 403 && (await baixa(c2, {}, 'recepcao')).status === 403 && (await baixa(c2, { motivo: 'x' })).status === 400 && (await baixa(c2, { data: '2026-02-31' })).status === 400);
+  check('hoje, futuro e mais de um ano atrás → 422', (await Promise.all([hoje, mais(hoje, 1), mais(hoje, -366)].map((data) => baixa(c2, { data })))).every((x) => x.body?.erro?.codigo === 'DATA_INVALIDA'));
+  const velho = mais(hoje, -200), comp = velho.slice(0, 7);
+  const [jaTem] = await q1(`SELECT id FROM accounting_periods WHERE tenant_id = $1 AND competence = $2`, [T, comp]);
+  if (!jaTem) {
+    await q1(`INSERT INTO accounting_periods (tenant_id, competence, status, closed_by, closed_at) VALUES ($1, $2, 'fechado', 'e2e 690', now())`, [T, comp]);
+    check('competência contábil fechada → 422', (await baixa(c2, { data: velho })).body?.erro?.codigo === 'PERIODO_FECHADO');
+    await q1(`UPDATE accounting_periods SET status = 'reaberto', reopened_by = 'e2e 690', reopened_at = now(), reopen_reason = 'Fim do teste 690' WHERE tenant_id = $1 AND competence = $2 AND closed_by = 'e2e 690'`, [T, comp]);
+  }
+  const b1 = await baixa(c2), [g] = await q1(`SELECT status::text AS s, (billed_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS d FROM financial_records WHERE id = $1`, [c2]);
+  check('pago na data em que ocorreu, sem entrar em turno; não dá baixa duas vezes', b1.status === 200 && g.s === 'particular_pago' && g.d === dia && (await q1(`SELECT count(*)::int AS n FROM cash_movements WHERE financial_record_id = $1`, [c2]))[0].n === 0 && (await baixa(c2)).status === 409, [b1.body, g]);
+  const fora = (await call('faturamento', 'GET', `/api/v1/cash?data=${dia}`)).body?.fora_do_caixa.find((x: any) => x.id === c2);
+  const naLista = (await call('admin', 'GET', '/api/v1/financial?status=particular_pago')).body?.registros.find((x: any) => x.id === c2);
+  check('aparece no dia certo como baixa retroativa, com autor e motivo', fora?.forma === 'pix' && fora.baixa_retroativa?.motivo === MOT && !!fora.baixa_retroativa.por && naLista?.baixa_retroativa?.motivo === MOT, [fora, naLista]);
+  check('desfazer: só o admin e só baixa retroativa', (await undo(c2, 'faturamento')).status === 403 && (await undo(c1)).body?.erro?.codigo === 'SEM_BAIXA_RETROATIVA');
+  check('desfeita, a conta volta a pendente e pode ser recebida de novo', (await undo(c2)).body?.status === 'particular_pendente' && (await undo(c2)).status === 409 && (await call('faturamento', 'PATCH', `/api/v1/financial/${c2}/payment`, { forma: 'pix' })).status === 200
+    && (await undo(c2)).body?.erro?.codigo === 'SEM_BAIXA_RETROATIVA');
+  const maq = (await call('admin', 'POST', '/api/v1/card/acquirers', { nome: 'Maquininha 691', debito: { taxa: 1, dias: 1 }, credito: { taxa: 3, dias: 30 }, parcelado: { taxa: 4, dias_por_parcela: 30, max_parcelas: 6 } })).body;
+  const c3 = await conta(200), b3 = await baixa(c3, { forma: 'cartao', cartao: { maquininha_id: maq?.id, modalidade: 'credito' } });
+  const rec = async () => (await q1(`SELECT sale_date::text AS d, status FROM card_receivables WHERE financial_record_id = $1`, [c3]))[0];
+  const antes = await rec(); await undo(c3);
+  check('no cartão, a venda fica na data do pagamento; desfazer cancela o recebível', b3.status === 200 && antes?.d === dia && antes.status === 'previsto' && (await rec())?.status === 'cancelado', [b3.body, antes]);
+  await call('admin', 'PATCH', `/api/v1/card/acquirers/${maq?.id}`, { ativa: false });
+  const aud = await q1(`SELECT entity_id, action, reason FROM audit_logs WHERE tenant_id = $1 AND ((entity = 'cash_session' AND action = 'reabertura' AND entity_id = $2) OR (entity = 'financial_record' AND entity_id = $3 AND (diff ? 'retroativa' OR diff ? 'baixa_retroativa')))`, [T, t.id, c2]);
+  check('tudo auditado com o motivo; outro hospital não alcança', aud.length === 3 && aud.every((x: any) => x.reason?.length >= 10) && await linhasOutroTenant(['cash_sessions', 'financial_records']) === 0, aud);
 }

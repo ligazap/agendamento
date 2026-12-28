@@ -130,7 +130,8 @@ export function simular(m: any, gross: number, venda: string, modalidade: 'debit
 }
 
 /** Chamado pelo recebimento particular no cartão (tesouraria). Sem maquininha ativa, a venda segue sem recebível. */
-export async function registrarVenda(db: Db, ctx: Ctx, registroId: string, valor: number, movimentoId: string | null, c?: z.infer<typeof cartaoVendaSchema>) {
+export async function registrarVenda(db: Db, ctx: Ctx, registroId: string, valor: number, movimentoId: string | null, c?: z.infer<typeof cartaoVendaSchema>,
+                                     venda = hojeDe(ctx)) {   // baixa retroativa (ADR-691): a data em que o cartão passou
   if (!c) {
     const { rows: [k] } = await db.query(`SELECT count(*)::int AS n FROM card_acquirers WHERE active`);
     if (k.n) throw new AppError(422, 'INFORME_A_MAQUININHA', 'Venda no cartão: informe a maquininha e a modalidade (débito, crédito ou parcelado)');
@@ -141,14 +142,14 @@ export async function registrarVenda(db: Db, ctx: Ctx, registroId: string, valor
   const parcelas = c.modalidade === 'parcelado' ? c.parcelas : 1;
   if (c.modalidade === 'parcelado' && (parcelas < 2 || parcelas > m.max_installments))
     throw new AppError(422, 'PARCELAS_INVALIDAS', `Parcelado nessa maquininha: de 2 a ${m.max_installments} parcelas`);
-  const linhas = simular(m, valor, hojeDe(ctx), c.modalidade, parcelas);
+  const linhas = simular(m, valor, venda, c.modalidade, parcelas);
   if (linhas.some((l) => l.liquido <= 0)) throw new AppError(422, 'PARCELA_ZERADA', 'Parcelas demais para esse valor');
   await db.query(
     `INSERT INTO card_receivables (tenant_id, financial_record_id, cash_movement_id, acquirer_id, modality, installments, installment, authorization_code,
                                    sale_date, expected_date, gross, fee, net, rate, created_by)
      SELECT $1, $2, $3, $4, $5, x.parcelas, x.parcela, $6, $7, x.previsto, x.bruto, x.taxa, x.liquido, x.aliquota, $8
        FROM jsonb_to_recordset($9::jsonb) AS x(parcela int, parcelas int, bruto numeric, taxa numeric, liquido numeric, aliquota numeric, previsto date)`,
-    [ctx.tenantId, registroId, movimentoId, m.id, c.modalidade, c.autorizacao ?? null, hojeDe(ctx), ator(ctx), JSON.stringify(linhas)]);
+    [ctx.tenantId, registroId, movimentoId, m.id, c.modalidade, c.autorizacao ?? null, venda, ator(ctx), JSON.stringify(linhas)]);
   return { maquininha: m.name, modalidade: c.modalidade, parcelas, taxa: r2(linhas.reduce((s, l) => s + l.taxa, 0)),
            liquido: r2(linhas.reduce((s, l) => s + l.liquido, 0)), recebiveis: linhas.map((l) => ({ parcela: l.parcela, valor: l.liquido, previsto: l.previsto })) };
 }

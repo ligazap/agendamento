@@ -148,6 +148,7 @@ import * as agd from '../services/agendaDia.js';
 import * as lga from '../services/legendasAgenda.js';
 import * as agl from '../services/agendaLote.js';
 import * as trf from '../services/transferenciaCaixa.js';
+import * as ccx from '../services/caixaCorrecoes.js';
 import * as cxp from '../services/caixaPeriodo.js';
 import * as rgr from '../services/retorno.js';
 import * as hpc from '../services/historicoPaciente.js';
@@ -1326,7 +1327,7 @@ api.get('/financial', allow(...STAFF), h(async (req, res) => {
   res.json(await tx(req, async (db) => ({ registros: (await db.query(
     `SELECT f.id, f.status, f.guide_number AS guia, f.authorization_number AS senha, f.amount_expected AS valor_previsto,
             f.copay_amount AS coparticipacao, f.warnings AS avisos, coalesce(i.name,'Particular') AS convenio, pl.name AS plano,
-            a.id AS agendamento_id, a.protocol AS protocolo, a.start_at, a.status AS status_agendamento, p.name AS paciente, pr.name AS procedimento
+            a.id AS agendamento_id, a.protocol AS protocolo, a.start_at, a.status AS status_agendamento, p.name AS paciente, pr.name AS procedimento, f.billed_at AS pago_em, ${tes.BAIXA_SQL} AS baixa_retroativa
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id
        JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN insurers i ON i.id = f.insurer_id LEFT JOIN insurance_plans pl ON pl.id = f.plan_id
       WHERE ($1::text IS NULL OR f.status::text = $1) ORDER BY a.start_at DESC LIMIT 200`, [q.status || null])).rows })));
@@ -9127,6 +9128,19 @@ api.post('/cash/sessions/:id/close', allow(...CAIXA), h(async (req, res) => {
 api.post('/cash/sessions/:id/review', allow('faturamento'), h(async (req, res) => {
   const id = uuidParam(req); const b = tes.conferirSchema.parse(req.body);
   res.json(await tx(req, (db) => tes.conferir(db, req.ctx, id, b)));
+}));
+// correções só do admin, com motivo: reabrir turno (ADR-690) e baixa retroativa (ADR-691)
+api.post('/cash/sessions/:id/reopen', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = ccx.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ccx.reabrir(db, req.ctx, id, b)));
+}));
+api.post('/financial/:id/backdated-payment', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = ccx.baixaSchema.parse(req.body);
+  res.json(await tx(req, (db) => ccx.baixar(db, req.ctx, id, b)));
+}));
+api.post('/financial/:id/backdated-payment/undo', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = ccx.motivoSchema.parse(req.body);
+  res.json(await tx(req, (db) => ccx.desfazerBaixa(db, req.ctx, id, b)));
 }));
 api.post('/cash/movements/:id/reverse', allow(...CAIXA), h(async (req, res) => {
   const id = uuidParam(req); const b = tes.estornoSchema.parse(req.body);
