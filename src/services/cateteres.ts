@@ -15,6 +15,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -121,8 +122,8 @@ export async function listar(db: Db, q: z.infer<typeof listaSchema>) {
     `SELECT (SELECT count(*) FROM vascular_devices WHERE status = 'ativo')::int AS ativos,
             (SELECT count(*) FROM vascular_device_events WHERE kind = 'complicacao' AND occurred_at > now() - interval '30 days')::int AS complicacoes_30d,
             (SELECT count(*) FROM vascular_device_events WHERE complication = 'infeccao_corrente' AND occurred_at > now() - interval '30 days')::int AS infeccoes_30d,
-            (SELECT count(*) FROM vascular_devices WHERE status = 'retirado' AND removed_on > current_date - 365)::int AS retirados_12m,
-            (SELECT count(*) FROM vascular_devices WHERE status = 'retirado' AND removed_on > current_date - 365 AND removal_reason = ANY($1))::int AS retirados_complicacao_12m`,
+            (SELECT count(*) FROM vascular_devices WHERE status = 'retirado' AND removed_on > ${HOJE_SQL} - 365)::int AS retirados_12m,
+            (SELECT count(*) FROM vascular_devices WHERE status = 'retirado' AND removed_on > ${HOJE_SQL} - 365 AND removal_reason = ANY($1))::int AS retirados_complicacao_12m`,
     [RETIRADA_POR_COMPLICACAO]);
   const { rows: ativos } = await db.query(`${D_SQL} WHERE d.status = 'ativo'`);
   return {

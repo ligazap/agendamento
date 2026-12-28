@@ -14,6 +14,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -130,7 +131,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT * FROM (SELECT DISTINCT ON (h.patient_id) h.*, p.name AS paciente, p.medical_record FROM hbv_screenings h JOIN patients p ON p.id = h.patient_id
-       WHERE h.invalidated_at IS NULL AND h.collected_on > current_date - 365 ORDER BY h.patient_id, h.collected_on DESC, h.recorded_at DESC) x
+       WHERE h.invalidated_at IS NULL AND h.collected_on > ${HOJE_SQL} - 365 ORDER BY h.patient_id, h.collected_on DESC, h.recorded_at DESC) x
       ORDER BY (x.indication <> 'nenhuma' AND x.decided_at IS NULL) DESC, x.collected_on DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -145,7 +146,7 @@ export async function alertasPrescricao(db: Db, patientId: string, drogas: strin
   const cd20 = drogas.filter((d) => ANTI_CD20.test(d));
   const { rows: [h] } = await db.query(
     `SELECT code, collected_on, indication, decision, antiviral, category FROM hbv_screenings
-      WHERE patient_id = $1 AND invalidated_at IS NULL AND collected_on > current_date - 365 ORDER BY collected_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
+      WHERE patient_id = $1 AND invalidated_at IS NULL AND collected_on > ${HOJE_SQL} - 365 ORDER BY collected_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
   if (!h) {
     if (cd20.length) {
       const bloqueio = `${cd20.join(', ')} sem triagem de hepatite B (HBsAg e anti-HBc) nos últimos 12 meses`;

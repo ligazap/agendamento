@@ -19,6 +19,7 @@ import { audit } from './audit.js';
 import { createPatient, patientCreateSchema as createSchema, patientCreateShape, getPatient, updatePatient, patientUpdateSchema as updateSchema } from './patientAdmin.js';
 import { getProcedure } from './catalog.js';
 import { evaluateCoverage } from './financial.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
@@ -115,13 +116,12 @@ export async function anexar(db: Db, ctx: Ctx, pacId: string, b: z.infer<typeof 
   return (await anexos(db, pacId)).find((x) => x.id === r.id)!;
 }
 export async function anexos(db: Db, pacId: string, todos = false) {
-  const { rows } = await db.query(`SELECT id, kind, title, file_name, mime, size_bytes, sha256, valid_until::text AS validade, created_by, created_at,
+  const { rows } = await db.query(`SELECT id, kind, title, file_name, mime, size_bytes, sha256, valid_until::text AS validade, coalesce(valid_until < ${HOJE_SQL}, false) AS vencido, created_by, created_at,
       removed_by, removed_at, removed_reason, patient_id <> $1 AS do_unificado
     FROM patient_attachments WHERE patient_id = ANY($2::uuid[]) ${todos ? '' : 'AND removed_at IS NULL'} ORDER BY created_at DESC`, [pacId, await idsUnificados(db, pacId)]);
-  const hoje = new Date().toISOString().slice(0, 10);
   return rows.map((r: any) => ({ id: r.id as string, tipo: r.kind as string, tipo_nome: TIPOS_ANEXO[r.kind as keyof typeof TIPOS_ANEXO], titulo: r.title as string,
     nome_arquivo: r.file_name as string, mime: r.mime as string, bytes: r.size_bytes as number, sha256: r.sha256 as string,
-    validade: r.validade as string | null, vencido: !!r.validade && r.validade < hoje, anexado_por: r.created_by as string, anexado_em: r.created_at as Date,
+    validade: r.validade as string | null, vencido: r.vencido as boolean, anexado_por: r.created_by as string, anexado_em: r.created_at as Date,
     retirado: r.removed_at ? { por: r.removed_by as string, em: r.removed_at as Date, motivo: r.removed_reason as string } : null, do_cadastro_unificado: r.do_unificado as boolean }));
 }
 export async function arquivoAnexo(db: Db, pacId: string, anexoId: string) {

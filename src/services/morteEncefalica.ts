@@ -15,6 +15,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 export const PRE_REQ: Record<string, string> = { lesao_conhecida: 'Lesão encefálica de causa conhecida e irreversível', sem_confusores: 'Sem fatores de confusão (sedação, distúrbio metabólico)',
@@ -30,7 +31,7 @@ export const etapaSchema = z.object({ etapa: z.enum(['exame_1', 'exame_2', 'apne
   em: z.string().datetime({ offset: true }).optional() }).strict();
 
 export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof aberturaSchema>) {
-  const { rows: [p] } = await db.query(`SELECT id, birth_date::text AS nasc, (now()::date - birth_date) AS dias FROM patients WHERE id = $1`, [b.paciente_id]);
+  const { rows: [p] } = await db.query(`SELECT id, birth_date::text AS nasc, (${HOJE_SQL} - birth_date) AS dias FROM patients WHERE id = $1`, [b.paciente_id]);
   if (!p) throw notFound('Paciente');
   const faltam = Object.entries(b.pre_requisitos).filter(([, v]) => !v).map(([k]) => PRE_REQ[k]);
   if (faltam.length) throw new AppError(422, 'PRE_REQUISITOS', 'Pré-requisitos não atendidos para abrir o protocolo', { faltam });

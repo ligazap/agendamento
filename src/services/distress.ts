@@ -14,6 +14,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -124,7 +125,7 @@ export async function fila(db: Db, ctx: Ctx) {
              (SELECT count(*) FROM t WHERE significant AND EXISTS (SELECT 1 FROM distress_referrals e WHERE e.screening_id = t.id))::int AS encaminhadas,
              (SELECT count(*) FROM t WHERE channel = 'portal')::int AS portal,
              (SELECT round(avg(e.closed_on - (e.created_at AT TIME ZONE $1)::date), 1) FROM distress_referrals e
-               WHERE e.status = 'atendido' AND e.closed_on > current_date - 30) AS dias_atendimento`, [ctx.timezone]),
+               WHERE e.status = 'atendido' AND e.closed_on > ${HOJE_SQL} - 30) AS dias_atendimento`, [ctx.timezone]),
   ]);
   const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : null);
   const revisar = rv.map((t: any) => triView(t));

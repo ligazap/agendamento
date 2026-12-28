@@ -15,6 +15,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -145,7 +146,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 /** Painel: protocolos com o risco emetogênico e os esquemas válidos dos últimos 180 dias. */
 export async function painel(db: Db) {
   const { rows: protocolos } = await db.query(`SELECT id, code, name, emetogenic_risk FROM therapy_protocols ORDER BY code`);
-  const { rows } = await db.query(`${SQL} WHERE e.invalidated_at IS NULL AND e.planned_on > current_date - 180 ORDER BY e.adherent, e.planned_on DESC, e.recorded_at DESC LIMIT 300`);
+  const { rows } = await db.query(`${SQL} WHERE e.invalidated_at IS NULL AND e.planned_on > ${HOJE_SQL} - 180 ORDER BY e.adherent, e.planned_on DESC, e.recorded_at DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
     protocolos: protocolos.map((t: any) => ({ id: t.id as string, codigo: t.code as string, nome: t.name as string, risco_emetogenico: t.emetogenic_risk as string | null })),
@@ -160,7 +161,7 @@ export async function alertasPrescricao(db: Db, patientId: string, protocoloId: 
   const { rows: [x] } = await db.query(
     `SELECT t.code, t.emetogenic_risk, e.code AS esquema, e.nk1, e.ht3, e.dexamethasone_days, e.olanzapine, e.other_agent, e.adherent
        FROM therapy_protocols t LEFT JOIN LATERAL (SELECT * FROM antiemetic_plans e WHERE e.patient_id = $1 AND e.protocol_id = t.id AND e.invalidated_at IS NULL
-         AND e.planned_on > current_date - 180 ORDER BY e.planned_on DESC, e.recorded_at DESC LIMIT 1) e ON true
+         AND e.planned_on > ${HOJE_SQL} - 180 ORDER BY e.planned_on DESC, e.recorded_at DESC LIMIT 1) e ON true
       WHERE t.id = $2`, [patientId, protocoloId]);
   if (!x) return [];
   if (!x.esquema) return x.emetogenic_risk === 'alto' || x.emetogenic_risk === 'moderado'

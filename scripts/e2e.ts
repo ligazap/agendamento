@@ -8,6 +8,11 @@ import { createHash, createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { buildApp } from '../src/app.js';
 import { pool, observarConsultas } from '../src/db.js';
+import pg from 'pg';
+import { HOJE_SQL, hojeEm, idadeHoje } from '../src/services/dia.js';
+import * as cred from '../src/services/credenciamento.js';
+import * as ouvd from '../src/services/ouvidoria.js';
+import * as nfs from '../src/services/nfse.js';
 import { criarLimitador } from '../src/middleware/rateLimit.js';
 import { PREFIXOS, planoDe, cobre } from '../src/middleware/plano.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
@@ -81,6 +86,10 @@ const waitFor = async (pred: () => boolean, ms = 8000) => { const t = Date.now()
 const TETO_CONSULTAS_GET = 30;
 const consultasGet = new Map<string, number>();
 observarConsultas((rota, n) => { if (rota.startsWith('GET ')) consultasGet.set(rota, Math.max(n, consultasGet.get(rota) ?? 0)); });
+
+/** Consultas em paralelo no mesmo cliente deixam de funcionar no pg 9: o aviso não pode voltar (ADR-673). */
+const avisosPg: string[] = [];
+process.on('warning', (w) => { if (w.name === 'DeprecationWarning' && /client\.query\(\)|already executing a query/.test(w.message)) avisosPg.push(w.message); });
 
 async function main() {
   const server = buildApp().listen(3999);
@@ -8483,12 +8492,15 @@ async function main() {
     await secaoAcessoNotaTecnica(q1);
     await secaoEstoqueContagemRt(q1);
     await secaoPortalPermanenteComprovante(q1);
+    await secaoFusoHospital();
   }
 
 
   section('99. Desempenho: consultas por leitura');
   const acima = [...consultasGet].filter(([, n]) => n > TETO_CONSULTAS_GET).sort((a, b) => b[1] - a[1]);
   check(`${consultasGet.size} rotas GET exercitadas, nenhuma acima de ${TETO_CONSULTAS_GET} consultas`, acima.length === 0, Object.fromEntries(acima));
+
+  check('nenhuma consulta em paralelo no mesmo cliente do pg (ADR-673)', avisosPg.length === 0, avisosPg);
 
   console.log(`\n${failed ? '❌' : '✅'} ${passed} verificações OK, ${failed} falha(s)`);
   worker.kill(); receiver.close(); server.close(); await pool.end();
@@ -21684,4 +21696,50 @@ async function secaoPortalPermanenteComprovante(q1: (sql: string, params?: unkno
   check('sem data de nascimento: comprovante sai, mas o portal não é liberado (sem derrubar o agendamento)',
     r3.status === 201 && r3.body?.portal?.bloqueado === 'sem_nascimento'
     && (await q1(`SELECT count(*)::int AS n FROM portal_links WHERE patient_id = $1`, [pid2]))[0].n === 0, r3.body?.portal);
+}
+
+/** Fuso do hospital nas datas de "hoje" e nos dias de fechamento (ADR-673). Chama os serviços direto para fixar horário e fuso; tudo é desfeito. */
+async function secaoFusoHospital() {
+  section('98zzzzzzzzzzO. Das 21h à meia-noite o dia ainda é o do hospital, não o de UTC (ADR-673)');
+  const T = '10000000-0000-4000-8000-000000000001', SP = 'America/Sao_Paulo';
+  // idade: 22h30 da véspera do aniversário em São Paulo já é o aniversário em UTC
+  check('idade só muda no aniversário do hospital (22h30 da véspera ainda conta a idade anterior)',
+    idadeHoje('1980-06-15', SP, new Date('2026-06-15T01:30:00Z')) === 45 && idadeHoje('1980-06-15', SP, new Date('2026-06-15T03:00:00Z')) === 46
+    && idadeHoje('2000-02-29', SP, new Date('2026-02-28T15:00:00Z')) === 25 && idadeHoje('2000-02-29', SP, new Date('2026-03-01T15:00:00Z')) === 26);
+
+  // a qualquer hora, um destes fusos está num dia diferente do de UTC
+  const utc = new Date().toISOString().slice(0, 10);
+  const tz = ['Pacific/Kiritimati', 'Etc/GMT+12'].find((z) => hojeEm(z) !== utc)!;
+  const local = hojeEm(tz), adiantado = local > utc;
+  const ctx = (timezone: string): any => ({ tenantId: T, tenantName: 'E2E', timezone, actorType: 'user', actorId: 'e2e', actorName: 'E2E', role: 'admin', origin: 'recepcao' });
+  const r: Record<string, any> = {};
+  const u = new URL(process.env.DATABASE_URL!); u.username = 'ligasystem_owner'; u.password = process.env.OWNER_PASSWORD ?? 'ligasystem';
+  const c: any = new pg.Client({ connectionString: u.toString() });   // dono: a API não pode mudar o fuso do hospital
+  await c.connect();
+  try {
+    await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T]);
+    await c.query(`UPDATE tenants SET timezone = $2 WHERE id = $1`, [T, tz]);
+    r.hoje = (await c.query(`SELECT ${HOJE_SQL}::text AS d`)).rows[0].d;
+    // credenciamento que vence no menor dos dois dias: vencido só se o hospital já passou dele
+    const vence = adiantado ? utc : local;
+    const [pf] = (await c.query(`INSERT INTO professionals (tenant_id, name) VALUES ($1, 'Dr. Fuso 673') RETURNING id`, [T])).rows;
+    await c.query(`INSERT INTO clinical_credentials (tenant_id, professional_id, council_number, specialty, privileges, granted_on, expires_on, created_by)
+      VALUES ($1, $2, 'CRM-SP 673673', 'Oncologia', ARRAY['quimioterapia'], $3::date - 730, $3::date, 'e2e')`, [T, pf.id, vence]);
+    r.priv = await cred.privilegio(c, pf.id, 'quimioterapia');
+
+    // carimbos às 22h30 de São Paulo do último dia do prazo ou do mês
+    await c.query(`UPDATE tenants SET timezone = $2 WHERE id = $1`, [T, SP]);
+    const noite = '2025-03-31T22:30:00-03:00';
+    const [ouv] = (await c.query(`SELECT id FROM ombudsman_cases WHERE tenant_id = $1 AND response IS NOT NULL LIMIT 1`, [T])).rows;
+    await c.query(`UPDATE ombudsman_cases SET due_on = '2025-03-31', responded_at = $2, status = 'respondida' WHERE id = $1`, [ouv.id, noite]);
+    r.ouv = (await ouvd.listar(c, ctx(SP), ouvd.listaSchema.parse({ situacao: 'todas' }))).manifestacoes.find((m: any) => m.id === ouv.id)?.resposta?.no_prazo;
+    const nf = (await c.query(`SELECT id FROM service_invoices WHERE tenant_id = $1 AND status = 'cancelada' AND was_issued LIMIT 1`, [T])).rows[0];
+    await c.query(`UPDATE service_invoices SET canceled_at = $2 WHERE id = $1`, [nf.id, noite]);
+    const canc = async (mes: string) => (await nfs.listar(c, ctx(SP), nfs.listaSchema.parse({ mes }))).resumo.canceladas;
+    r.nfse = [await canc('2025-03'), await canc('2025-04')];
+  } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
+  check('current_date do hospital segue o fuso dele (HOJE_SQL)', r.hoje === local && r.hoje !== utc, { ...r, utc, tz });
+  check('credenciamento vence pelo dia do hospital', r.priv === !adiantado, { priv: r.priv, adiantado });
+  check('ouvidoria: resposta às 22h30 do último dia do prazo está no prazo', r.ouv === true, r.ouv);
+  check('NFS-e: cancelada às 22h30 do último dia conta no mês certo', r.nfse?.[0] === 1 && r.nfse?.[1] === 0, r.nfse);
 }

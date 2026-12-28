@@ -33,6 +33,7 @@ import { doProntuario as biomarcadoresDoPaciente } from './biomarcadores.js';
 import { doProntuario as recistDoPaciente } from './recist.js';
 import { doProntuario as marcadoresDoPaciente } from './marcadoresSericos.js';
 import { doProntuario as linfedemaDoPaciente } from './linfedema.js';
+import { HOJE_SQL, idadeHoje } from './dia.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const pacienteRef = { atendimento: z.string().trim().min(3).max(40).optional(), prontuario: z.string().trim().min(1).max(40).optional() };
@@ -343,7 +344,7 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
             (SELECT jsonb_build_object('codigo', code, 'categoria', category, 'indicacao', indication, 'decisao', decision, 'antiviral', antiviral, 'data', collected_on)
                FROM hbv_screenings WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY collected_on DESC, recorded_at DESC LIMIT 1) AS hepatite_b,
             (SELECT jsonb_build_object('codigo', code, 'risco', risk, 'slt_laboratorial', lab_tls, 'plano', plan, 'data', assessed_on)
-               FROM tls_assessments WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS lise_tumoral,
+               FROM tls_assessments WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 30 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS lise_tumoral,
             (SELECT jsonb_build_object('codigo', c.code, 'agente', c.agent, 'status', c.status, 'suspeita_osteonecrose', c.onj_suspected,
                     'ultima_dose', (SELECT max(given_on) FROM bone_agent_doses d WHERE d.course_id = c.id AND d.invalidated_at IS NULL), 'intervalo_semanas', c.interval_weeks)
                FROM bone_agent_courses c WHERE c.patient_id = $1 AND c.status <> 'encerrado') AS protecao_ossea,
@@ -353,15 +354,12 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
             (SELECT jsonb_build_object('codigo', code, 'qtc', qtc_ms, 'classificacao', classification, 'liberado', released_at IS NOT NULL, 'data', ecg_on)
                FROM qtc_ecgs WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY ecg_on DESC, recorded_at DESC LIMIT 1) AS qtc,
             (SELECT jsonb_build_object('codigo', code, 'pjp', pjp_agent, 'hsv', hsv_agent, 'aderente', adherent, 'data', assessed_on)
-               FROM infection_prophylaxis_plans WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > current_date - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS profilaxia,
+               FROM infection_prophylaxis_plans WHERE patient_id = $1 AND invalidated_at IS NULL AND assessed_on > ${HOJE_SQL} - 180 ORDER BY assessed_on DESC, recorded_at DESC LIMIT 1) AS profilaxia,
             (SELECT jsonb_agg(jsonb_build_object('codigo', code, 'droga', drug, 'decisao', decision)) FROM desensitization_plans WHERE patient_id = $1 AND status = 'ativo') AS dessensibilizacao`, [patientId]);
   const genetica = alertaGeneticoDe(pq.genetica);
   const alergias = als.map(alergiaView), ativas = alergias.filter((a) => a.situacao === 'ativa');
   let idade: number | null = null;
-  if (p.birth_date) {
-    const nasc = new Date(p.birth_date), h = new Date();
-    idade = h.getFullYear() - nasc.getFullYear() - (h < new Date(h.getFullYear(), nasc.getMonth(), nasc.getDate()) ? 1 : 0);
-  }
+  if (p.birth_date) idade = idadeHoje(p.birth_date, ctx.timezone);
   return {
     paciente: { id: p.id, nome: p.name, prontuario: p.medical_record, nascimento: ymd(p.birth_date), idade, convenio: p.convenio ?? 'Particular/SUS', cns: p.cns },
     alergias: {

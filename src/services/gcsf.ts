@@ -13,6 +13,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -136,7 +137,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 export async function painel(db: Db) {
   const { rows: protocolos } = await db.query(`SELECT id, code, name, fn_risk FROM therapy_protocols ORDER BY code`);
   const { rows } = await db.query(
-    `${SQL} WHERE g.invalidated_at IS NULL AND g.assessed_on > current_date - 180
+    `${SQL} WHERE g.invalidated_at IS NULL AND g.assessed_on > ${HOJE_SQL} - 180
       ORDER BY (g.indicated AND g.decided_at IS NULL) DESC, g.assessed_on DESC, g.recorded_at DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -152,7 +153,7 @@ export async function alertasPrescricao(db: Db, patientId: string, protocoloId: 
   const { rows: [x] } = await db.query(
     `SELECT t.code, t.fn_risk, g.code AS avaliacao, g.indicated, g.decision, g.agent
        FROM therapy_protocols t LEFT JOIN LATERAL (SELECT * FROM gcsf_assessments g WHERE g.patient_id = $1 AND g.protocol_id = t.id AND g.invalidated_at IS NULL
-         AND g.assessed_on > current_date - 180 ORDER BY g.assessed_on DESC, g.recorded_at DESC LIMIT 1) g ON true
+         AND g.assessed_on > ${HOJE_SQL} - 180 ORDER BY g.assessed_on DESC, g.recorded_at DESC LIMIT 1) g ON true
       WHERE t.id = $2`, [patientId, protocoloId]);
   if (!x) return [];
   if (!x.avaliacao) return x.fn_risk === 'alto' || x.fn_risk === 'intermediario'

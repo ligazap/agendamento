@@ -232,6 +232,10 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzk', data: 'dezembro de 2026', titulo: 'Datas certas também à noite', itens: [
+    'Das 21h à meia-noite, prazos, vencimentos e idade agora seguem o dia do hospital: a receita não aparece mais vencida antes da hora, e a resposta da ouvidoria no último dia conta como no prazo.',
+    'NFS-e cancelada na última noite do mês fica no mês certo do resumo e do livro.',
+  ] },
   { versao: '2026-12-zzj', data: 'dezembro de 2026', titulo: 'Ditado, campo de evolução, portal permanente e calendário retroativo', itens: [
     'Ditado por voz: o que você fala aparece no campo em tempo real e, se algo der errado (microfone bloqueado, sem internet), um aviso explica o motivo. Continua desligado até você ligar.',
     'Campo de evolução cresce sozinho conforme você escreve — nada de texto espremido ou cortado.',

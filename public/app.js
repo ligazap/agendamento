@@ -17421,7 +17421,7 @@ document.querySelector('#tab-exameanterior').onclick = run(async (ev) => {
   const bt = ev.target.closest('[data-ye-reg],[data-ye-rec],[data-ye-disp]'); if (!bt) return;
   if (bt.dataset.yeReg) {
     const f = await ask('Exame anterior', '', [{ name: 'desc', label: 'Exame (tipo, data e serviço)', required: true },
-      { name: 'prazo', label: 'Prazo para trazer', type: 'date', value: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), required: true }]);
+      { name: 'prazo', label: 'Prazo para trazer', type: 'date', value: new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: state.tz }), required: true }]);
     if (!f) return;
     await api('POST', `/appointments/${bt.dataset.yeReg}/prior-exam`, { descricao: f.desc, prazo: f.prazo });
   } else if (bt.dataset.yeRec) {

@@ -10,6 +10,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hoje = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -45,7 +46,7 @@ export async function painel(db: Db, q: z.infer<typeof periodoSchema>) {
   const dias = q.dias ?? 90;
   const { rows } = await db.query(
     `SELECT r.*, p.name AS paciente, pr.name AS profissional FROM record_reviews r JOIN patients p ON p.id = r.patient_id LEFT JOIN professionals pr ON pr.id = r.professional_id
-      WHERE r.reviewed_on >= current_date - $1::int ORDER BY r.reviewed_on DESC, r.created_at DESC LIMIT 1000`, [dias]);
+      WHERE r.reviewed_on >= ${HOJE_SQL} - $1::int ORDER BY r.reviewed_on DESC, r.created_at DESC LIMIT 1000`, [dias]);
   const media = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, x) => a + x, 0) / xs.length) * 10) / 10 : null);
   const porItem = Object.entries(ITENS).map(([id, nome]) => {
     const v = rows.map((r: any) => r.items[id]).filter((x: string) => x && x !== 'nao_se_aplica');

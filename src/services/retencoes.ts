@@ -13,6 +13,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { lancarTitulo, type Tributo } from './contasPagar.js';
+import { FUSO_SQL } from './dia.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 const competencia = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'use AAAA-MM');
@@ -45,7 +46,7 @@ export function vencimentoPadrao(comp: string, d: number) {
 
 // competência da retenção: mês do pagamento (IRRF, CSRF; só título pago) ou da emissão (INSS, ISS)
 const COMP_SQL = `CASE WHEN w.tax IN ('irrf','csrf') THEN CASE WHEN t.status = 'pago' THEN to_char(t.paid_on, 'YYYY-MM') END
-                       ELSE to_char(coalesce(t.issued_on, t.created_at::date), 'YYYY-MM') END`;
+                       ELSE to_char(coalesce(t.issued_on, (t.created_at AT TIME ZONE ${FUSO_SQL})::date), 'YYYY-MM') END`;
 const ITENS_SQL = `
   SELECT w.id, w.tax, w.rate::float AS aliquota, w.base::float AS base, w.amount::float AS valor, w.guide_id,
          t.id AS titulo_id, t.description, t.document, t.status AS titulo_status, to_char(t.issued_on, 'YYYY-MM-DD') AS emissao,

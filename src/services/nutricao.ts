@@ -13,6 +13,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { idadeHoje } from './dia.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 export const SINTOMAS = ['anorexia', 'nausea', 'vomito', 'mucosite', 'diarreia', 'constipacao', 'disgeusia', 'xerostomia', 'disfagia', 'saciedade_precoce'] as const;
@@ -74,11 +75,11 @@ async function paciente(db: Db, b: { atendimento?: string; prontuario?: string }
     const { rows: [a] } = await db.query(
       `SELECT a.id, a.patient_id, p.birth_date FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.protocol = upper($1)`, [b.atendimento]);
     if (!a) throw new AppError(404, 'ATENDIMENTO_NAO_ENCONTRADO', `Atendimento ${b.atendimento} não encontrado`);
-    return { patientId: a.patient_id as string, apptId: a.id as string | null, nascimento: a.birth_date as Date | null };
+    return { patientId: a.patient_id as string, apptId: a.id as string | null, nascimento: a.birth_date as string | null };
   }
   const { rows: [p] } = await db.query(`SELECT id, birth_date FROM patients WHERE medical_record = $1`, [b.prontuario]);
   if (!p) throw new AppError(404, 'PACIENTE_NAO_ENCONTRADO', `Prontuário ${b.prontuario} não encontrado`);
-  return { patientId: p.id as string, apptId: null, nascimento: p.birth_date as Date | null };
+  return { patientId: p.id as string, apptId: null, nascimento: p.birth_date as string | null };
 }
 
 async function contador(db: Db, ctx: Ctx, prefixo: string) {
@@ -150,8 +151,7 @@ export async function avaliar(db: Db, ctx: Ctx, b: z.infer<typeof avaliacaoSchem
   let idade = b.idade;
   if (idade === undefined) {
     if (!nascimento) throw new AppError(422, 'IDADE_OBRIGATORIA', 'Paciente sem data de nascimento: informe a idade');
-    const nasc = new Date(nascimento), h = new Date();
-    idade = h.getFullYear() - nasc.getFullYear() - (h < new Date(h.getFullYear(), nasc.getMonth(), nasc.getDate()) ? 1 : 0);
+    idade = idadeHoje(nascimento, ctx.timezone);
   }
   const imcV = imc(b.peso, b.altura);
   const perda = b.peso_habitual !== undefined ? r1(((b.peso_habitual - b.peso) / b.peso_habitual) * 100) : null;

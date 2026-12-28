@@ -11,6 +11,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -155,7 +156,7 @@ export async function painel(db: Db, ctx: Ctx) {
   const { rows: ps } = await db.query(
     `SELECT DISTINCT o.patient_id AS id FROM lab_results r JOIN lab_analytes a ON a.id = r.analyte_id JOIN lab_orders o ON o.id = r.order_id
       WHERE o.status = 'liberado' AND a.code = ANY($1) AND coalesce(o.collected_at, o.released_at) > now() - interval '180 days'
-     UNION SELECT patient_id FROM serum_marker_results WHERE invalidated_at IS NULL AND collected_on > current_date - 180 LIMIT 2000`, [Object.keys(MARCADORES)]);
+     UNION SELECT patient_id FROM serum_marker_results WHERE invalidated_at IS NULL AND collected_on > ${HOJE_SQL} - 180 LIMIT 2000`, [Object.keys(MARCADORES)]);
   const ids = ps.map((r: any) => r.id as string);
   const vs = ids.length ? await valoresDe(db, ctx, ids) : new Map();
   const { rows: nomes } = ids.length ? await db.query(`SELECT id, name, medical_record FROM patients WHERE id = ANY($1)`, [ids]) : { rows: [] as any[] };

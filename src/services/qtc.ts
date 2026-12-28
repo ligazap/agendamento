@@ -11,6 +11,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -134,7 +135,7 @@ export async function doPaciente(db: Db, q: z.infer<typeof pacienteSchema>) {
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT * FROM (SELECT DISTINCT ON (e.patient_id) e.*, p.name AS paciente, p.medical_record FROM qtc_ecgs e JOIN patients p ON p.id = e.patient_id
-       WHERE e.invalidated_at IS NULL AND e.ecg_on > current_date - 90 ORDER BY e.patient_id, e.ecg_on DESC, e.recorded_at DESC) x
+       WHERE e.invalidated_at IS NULL AND e.ecg_on > ${HOJE_SQL} - 90 ORDER BY e.patient_id, e.ecg_on DESC, e.recorded_at DESC) x
       ORDER BY (x.classification = 'critico' AND x.released_at IS NULL) DESC, x.qtc_ms DESC LIMIT 300`);
   const lista = rows.map(view);
   return {
@@ -149,7 +150,7 @@ export async function painel(db: Db) {
 export async function alertasPrescricao(db: Db, patientId: string, drogas: string[]) {
   const risco = drogas.filter((d) => DROGAS_QT.test(d));
   const { rows: [e] } = await db.query(
-    `SELECT code, ecg_on, qtc_ms, delta_ms, potassium, magnesium, qt_drugs, classification, released_at, ecg_on > current_date - 30 AS recente
+    `SELECT code, ecg_on, qtc_ms, delta_ms, potassium, magnesium, qt_drugs, classification, released_at, ecg_on > ${HOJE_SQL} - 30 AS recente
        FROM qtc_ecgs WHERE patient_id = $1 AND invalidated_at IS NULL ORDER BY ecg_on DESC, recorded_at DESC LIMIT 1`, [patientId]);
   if (!risco.length) {
     return { alertas: e?.recente && e.classification === 'critico' && !e.released_at ? [`QTc ${e.qtc_ms} ms (${e.code}, ${br(e.ecg_on)}): crítico`] : [], bloqueio: null as string | null };

@@ -6,7 +6,7 @@
  */
 import * as rf from '../services/recepcaoFila.js';
 import express from 'express';
-import { pool, withTenantTx } from '../db.js';
+import { conectar, withTenantTx } from '../db.js';
 import * as rx from '../services/recepcaoExtra.js';
 import { esc } from './assinar.js';
 
@@ -44,7 +44,7 @@ const formulario = (acao: string, erro?: string, doc = '', pesquisa = false) => 
 const CARAS: Record<number, string> = { 1: '😠', 2: '🙁', 3: '😐', 4: '🙂', 5: '😄' };
 
 async function totem(token: string) {
-  const c = await pool.connect();
+  const c = await conectar();
   try { return await rx.localizarTotem(c, token); } finally { c.release(); }
 }
 

@@ -11,6 +11,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { HOJE_SQL } from './dia.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hoje = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -41,9 +42,9 @@ export async function revisar(db: Db, ctx: Ctx, obitoId: string, b: z.infer<type
 export async function painel(db: Db) {
   const { rows } = await db.query(
     `SELECT d.id, d.death_date::text AS dia, d.source, p.name AS paciente, p.medical_record, r.id AS revisao_id, r.classification, r.factors, r.meeting_on::text AS reuniao,
-            (current_date - d.death_date) AS dias
+            (${HOJE_SQL} - d.death_date) AS dias
        FROM patient_deaths d JOIN patients p ON p.id = d.patient_id LEFT JOIN death_reviews r ON r.death_id = d.id
-      WHERE d.revoked_at IS NULL AND (d.death_date >= current_date - 180 OR r.id IS NULL) ORDER BY r.id IS NOT NULL, d.death_date LIMIT 500`);
+      WHERE d.revoked_at IS NULL AND (d.death_date >= ${HOJE_SQL} - 180 OR r.id IS NULL) ORDER BY r.id IS NOT NULL, d.death_date LIMIT 500`);
   const itens = rows.map((r: any) => ({ id: r.id, paciente: r.paciente, prontuario: r.medical_record, data_obito: r.dia, origem: r.source, revisado: !!r.revisao_id,
     classificacao: r.classification, fatores: r.factors ?? [], reuniao: r.reuniao, atrasada: !r.revisao_id && r.dias > PRAZO_DIAS,
     no_prazo: r.revisao_id ? (Date.parse(r.reuniao) - Date.parse(r.dia)) / 86400000 <= PRAZO_DIAS : null }));
