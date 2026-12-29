@@ -21,7 +21,7 @@ const roda = (n) => !process.env.UI_SO || process.env.UI_SO.split(',').includes(
 
 async function subirServidor() {
   const srv = spawn('npx', ['tsx', '--env-file-if-exists=.env', 'src/server.ts'], {
-    env: { ...process.env, PORT: String(PORTA), RATE_LIMIT_PER_MIN: '100000' }, stdio: ['ignore', 'ignore', 'pipe'], detached: true,
+    env: { ...process.env, PORT: String(PORTA), RATE_LIMIT_PER_MIN: '100000', FALTA_AUTOMATICA: 'desligada' }, stdio: ['ignore', 'ignore', 'pipe'], detached: true,
   });
   let erro = ''; srv.stderr.on('data', (d) => { erro += d; });
   for (let i = 0; i < 60; i++) {
@@ -1170,8 +1170,63 @@ async function axe(p, seletor) {
     check(`atualizar não abre "Sair do site?" e devolve o que foi digitado (${alvo.tab})`, avisos === 0 && (await q.locator(alvo.sel).inputValue()) === 'Rascunho 708', { avisos, alvo, v: await q.locator(alvo.sel).inputValue() });
     check('nenhum erro de JavaScript', !e22.length, e22); await q.context().close();
     }
+    if (roda(23)) {
+    secao('23. Atendimentos sem desfecho, recurso de negativa e qualidade de vida (ADR-709 a 711)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n, sel, pg = q) => { if (process.env.UI_SHOT) await (sel ? pg.locator(sel) : pg).screenshot({ path: `${process.env.UI_SHOT}/${n}.png`, ...(sel ? {} : { fullPage: true }) }); };
+    const nada = async (sel, n, pg = q) => { const v = await axe(pg, sel); check(`acessibilidade: ${n}`, !v.length, v); };
+    try { process.loadEnvFile('.env'); } catch { /* o ambiente já traz o endereço do banco */ }
+    const { Client } = require('pg'), db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect(); const T = '10000000-0000-4000-8000-000000000001'; await db.query(`SELECT set_config('app.tenant_id', $1, false)`, [T]);
+    const um = async (sql, v) => (await db.query(sql, v)).rows[0];
+    const pac = await um(`INSERT INTO patients (tenant_id, medical_record, name, birth_date, phone_whatsapp) VALUES ($1, 'PT-UI-23', 'Desfecho Ui Vinte', '1970-02-02', '+5511986450723') RETURNING id`, [T]);
+    const sala = await um(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório Ui 23', 'consultorio') RETURNING id`, [T]), med = await um(`INSERT INTO professionals (tenant_id, name, kind, council) VALUES ($1, 'Dra. Desfecho Ui', 'medico', 'CRM-SP 230230') RETURNING id`, [T]);
+    const proc = await um(`SELECT id FROM procedures WHERE tenant_id = $1 AND name ILIKE 'retorno%' LIMIT 1`, [T]), conv = await um(`SELECT id FROM insurers WHERE tenant_id = $1 AND kind = 'convenio' AND active ORDER BY name LIMIT 1`, [T]);
+    const marcar = async (n, dias, status, fin) => { const a = await um(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by) VALUES ($1, $2, 'consulta', 'retorno', $3, $4, $5, $6, $7,
+        date_trunc('day', now()) + make_interval(days => $8::int, hours => 15), date_trunc('day', now()) + make_interval(days => $8::int, hours => 15, mins => 20), 'recepcao', 'ui') RETURNING id`, [T, `AG-UI-23${n}`, status, pac.id, med.id, proc.id, sala.id, dias]);
+      await db.query(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status) VALUES ($1, $2, $3, $4, $5)`, [T, a.id, pac.id, conv.id, fin]); return a.id; };
+    await marcar('A', -2, 'agendado', 'pendente_autorizacao'); await marcar('B', -3, 'confirmado', 'pendente_autorizacao'); const veio = await marcar('C', -4, 'faltou', 'pendente_autorizacao');
+    await db.query(`INSERT INTO auto_no_shows (tenant_id, appointment_id, previous_status, previous_billing, notified) VALUES ($1, $2, 'agendado', 'pendente_autorizacao', false)`, [T, veio]); await marcar('D', 5, 'agendado', 'negado');
+
+    // sem desfecho
+    await abrirAba(q, 'semdesfecho'); await q.waitForSelector('#sdfLista [data-sdf]'); await q.selectOption('#sdfMedico', { label: 'Dra. Desfecho Ui' });
+    check('lista os dias passados em aberto, filtra pelo médico e explica a regra', (await q.locator('#sdfLista [data-sdf]').count()) === 2 && /Falta automática ligada/.test(await q.locator('#sdfRegra').textContent()) && /nenhum sinal/.test(await q.locator('#sdfLista').textContent()));
+    await nada('#tab-semdesfecho', 'atendimentos sem desfecho'); await foto('semdesfecho');
+    check('sem marcar ninguém, os botões ficam desligados', await q.locator('#sdfRealizado').isDisabled()); await q.check('#sdfTodos'); check('marcar todos conta no botão', (await q.textContent('#sdfRealizado')) === 'Marcar realizado (2)');
+    await q.uncheck('#sdfTodos'); await q.locator('#sdfLista [data-sdf]').first().check(); await q.click('#sdfRealizado'); await q.waitForSelector('#modal [name="motivo"]'); await nada('#modal', 'marcar realizado'); await q.click('#modalOk'); await q.waitForFunction(() => document.querySelectorAll('#sdfLista [data-sdf]').length === 1);
+    await q.locator('#sdfLista [data-sdf]').first().check(); await q.click('#sdfFalta'); await q.waitForSelector('#modal [name="motivo"]'); await q.click('#modalOk'); await q.waitForFunction(() => ![...document.querySelectorAll('#sdfLista tr')].some((t) => /Desfecho Ui Vinte/.test(t.textContent)));
+    const sts = (await db.query(`SELECT string_agg(status::text, ',' ORDER BY protocol) AS s FROM appointments WHERE protocol IN ('AG-UI-23A', 'AG-UI-23B')`)).rows[0].s; check('um realizado e uma falta gravados', sts.split(',').sort().join() === 'faltou,realizado', sts);
+    await q.click(`[data-sdf-veio="${veio}"]`); await q.waitForSelector('#modal [name="motivo"]'); await q.fill('#modal [name="motivo"]', 'Chegou e não retirou senha'); await q.click('#modalOk'); await q.waitForFunction(() => /corrigida por/.test(document.querySelector('#sdfAuto').textContent)); check('a falta do sistema é corrigida pela tela', true);
+    await q.click('#sdfConfig'); await q.waitForSelector('#modal [name="ligada"]'); await q.selectOption('#modal [name="ligada"]', 'nao'); await q.click('#modalOk'); await q.waitForFunction(() => /desligada/.test(document.querySelector('#sdfRegra').textContent)); await http('PUT', '/unresolved-appointments/settings', { ligada: true, avisar: true }); check('o administrador desliga a regra', true);
+
+    // recurso de negativa
+    await abrirAba(q, 'recursonegativa'); await q.locator('#rngSem tr', { hasText: 'Desfecho Ui Vinte' }).locator('button').click(); await q.waitForSelector('#modal [name="motivo_tipo"]'); await nada('#modal', 'abrir recurso');
+    await q.fill('#modal [name="motivo"]', 'Procedimento fora da diretriz'); if (!(await q.inputValue('#modal [name="responsavel"]'))) await q.fill('#modal [name="responsavel"]', 'Equipe'); await q.click('#modalOk'); await q.waitForSelector('#rngForm');
+    check('o recurso abre avisando que a resposta pode não chegar a tempo', /pode não chegar antes/.test(await q.locator('#rngDetalhe [role="alert"]').textContent())); await nada('#tab-recursonegativa', 'recurso em preparo');
+    await q.fill('#rngForm [name="texto"]', 'O tratamento é indicado para o caso e a espera traz risco ao paciente.'); await q.check('#rngForm [data-doc="0"]'); await q.fill('#rngOutro', 'Parecer da equipe'); await foto('recurso');
+    const [imp] = await Promise.all([q.context().waitForEvent('page'), q.click('#rngImprimir')]); await imp.waitForLoadState(); check('imprime o recurso com o texto gravado', /espera traz risco/.test(await imp.locator('body').textContent())); await imp.close();
+    await q.click('#rngEnviar'); await q.waitForSelector('#modal [name="protocolo"]'); check('ao enviar, avisa o que falta juntar', /Relatório médico/.test(await q.locator('#modal').textContent())); await q.fill('#modal [name="protocolo"]', 'OP-23'); await q.click('#modalOk'); await q.waitForSelector('#rngResultado');
+    check('enviado: protocolo, prazo e andamento', /OP-23/.test(await q.locator('#rngDetalhe').textContent()) && /Parecer da equipe/.test(await q.locator('#rngDetalhe').textContent())); await nada('#tab-recursonegativa', 'recurso enviado');
+    await q.click('#rngResultado'); await q.waitForSelector('#modal [name="senha"]'); await q.fill('#modal [name="senha"]', 'SENHA23'); await q.click('#modalOk'); await q.waitForFunction(() => /Aceito/.test(document.querySelector('#rngDetalhe').textContent));
+    check('aceito: a senha vai para o agendamento', (await um(`SELECT authorization_number AS n FROM financial_records f JOIN appointments a ON a.id = f.appointment_id WHERE a.protocol = 'AG-UI-23D'`)).n === 'SENHA23');
+
+    // qualidade de vida: consultório, curva, revisão, prontuário e portal
+    const boas = { energia: 4, dor: 0, tarefas: 4, cuidado: 0, tristeza: 1, prazer: 3, apoio: 4, peso: 0, geral: 9 }; await db.query(`INSERT INTO quality_of_life_answers (tenant_id, code, patient_id, channel, answers, score, domains, worsened, reasons, recorded_by, answered_at) VALUES ($1, 'QDV-2020-000023', $2, 'equipe', $3, 93, '{"corpo":100,"dia_a_dia":100,"emocoes":75,"convivio":100,"geral":90}', false, '{}', 'ui', now() - interval '9 days')`, [T, pac.id, JSON.stringify(boas)]);
+    const link = (await http('POST', '/portal/links', { prontuario: 'PT-UI-23' })).link.replace(/^https?:\/\/[^/]+/, URL), cel = await (await b.newContext({ ...devices['iPhone 13'], bypassCSP: true })).newPage(); await cel.goto(link); await cel.fill('[name="nascimento"]', '1970-02-02'); await cel.click('button[type="submit"]'); await cel.click('a:has-text("Responder agora")');
+    await nada('body', 'questionário no portal', cel); await foto('portal-qualidade', null, cel); check('questionário no celular: não rola de lado', await cel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    for (const [k, v] of Object.entries({ energia: 1, dor: 3, tarefas: 1, cuidado: 2, tristeza: 3, prazer: 1, apoio: 4, peso: 2 })) await cel.check(`[name="${k}"][value="${v}"]`); await cel.selectOption('#geral', '3'); await cel.click('button[type="submit"]'); await cel.waitForURL(/m=qualidade_piora/);
+    check('o paciente vê a orientação e quando responde de novo', /semana foi mais difícil/.test(await cel.locator('body').textContent()) && /Pode responder de novo/.test(await cel.locator('body').textContent())); await cel.context().close();
+    await abrirAba(q, 'qualidadevida'); await q.locator('#qdvRevisar tr', { hasText: 'Desfecho Ui Vinte' }).locator('[data-qdv-pac]').click(); await q.waitForSelector('#qdvPaciente .fi-graf'); check('a curva aparece para o total e os 5 temas', (await q.locator('#qdvPaciente .fi-graf').count()) === 6);
+    await nada('#tab-qualidadevida', 'qualidade de vida'); await foto('qualidade');
+    await q.locator('#qdvRevisar tr', { hasText: 'Desfecho Ui Vinte' }).locator('[data-qdv-rev]').click(); await q.fill('#modal [name="conduta"]', 'Consulta adiantada'); await q.click('#modalOk'); await q.waitForFunction(() => !/Desfecho Ui Vinte/.test(document.querySelector('#qdvRevisar').textContent)); check('conduta registrada tira da fila', true);
+    await q.fill('#qdvBusca', 'PT-UI-23'); await q.click('#qdvNova'); await q.waitForSelector('#qdvForm form'); await nada('#qdvForm', 'questionário no consultório'); await foto('qualidade-form', '#qdvForm');
+    for (const [k, v] of Object.entries(boas)) if (k !== 'geral') await q.check(`#qdvForm [name="${k}"][value="${v}"]`); await q.selectOption('#qdvForm [name="geral"]', '9'); await q.click('#qdvForm .primary'); await q.waitForFunction(() => /Consulta adiantada/.test(document.querySelector('#qdvPaciente').textContent)); check('resposta no consultório gravada, e a conduta aparece no histórico', (await q.locator('#qdvPaciente tbody tr').count()) >= 3);
+    await abrirAba(q, 'prontuario'); await q.fill('#ppProntuario', 'PT-UI-23'); await q.click('#ppBuscar'); await q.waitForSelector('#peIdent h3'); await q.click('#peAba-cuidados'); await q.waitForSelector('#peQdv .fi-graf'); await nada('#pePainel-cuidados', 'qualidade de vida no prontuário'); await foto('pep-qualidade', '#peQdv'); check('o prontuário mostra a curva em Cuidados', /de 100/.test(await q.locator('#peQdv').textContent()));
+    await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); for (const t of ['semdesfecho', 'recursonegativa', 'qualidadevida']) { await abrirAba(q, t); await q.waitForTimeout(500); check(`${t} no celular: não rola de lado`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); }
+    await db.end(); check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
+    }
   } catch (e) {
-    falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n')[0]}`);
+    falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n').slice(0, 4).join(' ')}`);
     if (process.env.UI_SHOT && paginaAtual) await paginaAtual.screenshot({ path: `${process.env.UI_SHOT}/parou.png`, fullPage: true }).catch(() => {});
   } finally {
     await b.close();

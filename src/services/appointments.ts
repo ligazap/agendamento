@@ -866,7 +866,8 @@ export async function rescheduleAppointment(db: Db, ctx: Ctx, id: string, b: z.i
 /** Só o e2e (no mesmo processo) liga isto, para os cenários que agendam em dias futuros; não há variável de ambiente. ADR-520 */
 export const regraRealizado = { liberarFuturo: false };
 
-export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<typeof statusSchema>) {
+/** opts: semAviso não manda mensagem ao paciente e semTaxa não lança a taxa de falta (desfecho de dias atrás, ADR-709). */
+export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<typeof statusSchema>, opts: { semAviso?: boolean; semTaxa?: boolean } = {}) {
   const dto = await getAppointment(db, ctx, id, true);
   // "Realizado" num dia futuro liberaria o horário para outro paciente (o atendimento não aconteceu): só a partir do dia
   // do agendamento; no próprio dia vale antes da hora (consulta adiantada). ADR-520
@@ -918,14 +919,14 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
     const finAntes = dto.financeiro?.status;
     const r = await releaseAppointment(db, ctx, dto, 'faltou', b.motivo ?? 'Paciente não compareceu');
     // Taxa de falta (ADR-175)
-    const taxa = await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
+    const taxa = opts.semTaxa ? null : await taxas.aplicar(db, ctx, { appointmentId: id, patientId: dto._internal.patient_id, procedureId: dto._internal.procedure_id,
       start: new Date(dto.inicio), financeiro: finAntes, tipo: 'falta' });
     const out = await getAppointment(db, ctx, id);
     // mensagem da falta (ADR-345): a resposta do paciente vai para a busca ativa pelo LigaZap
     const nomeF = String(out.paciente?.nome ?? '').split(' ')[0];
     const msgFalta = [`Olá${nomeF ? `, ${nomeF}` : ''}! Sentimos a sua falta em ${out.procedimento?.nome} (${out.inicio_local}, protocolo ${out.protocolo}).`,
       ...(taxa?.mensagem ? [taxa.mensagem] : []), 'Responda aqui para remarcar ou contar o que aconteceu.'].join('\n');
-    await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, { ...(taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}), mensagem_whatsapp: msgFalta }));
+    if (!opts.semAviso) await enqueue(db, ctx.tenantId, 'appointment.no_show', webhookData(out, { ...(taxa ? { taxa: { valor: taxa.valor, mensagem: taxa.mensagem } } : {}), mensagem_whatsapp: msgFalta }));
     return { ...publicView(out), fila_espera_notificados: r.notified, taxa };
   }
   if (b.status === 'realizado') await tecnicoHabilitado.exigirNoRealizado(db, id);   // técnico habilitado (ADR-290)
@@ -944,7 +945,7 @@ export async function changeStatus(db: Db, ctx: Ctx, id: string, b: z.infer<type
   if (b.status === 'em_atendimento') await db.query(`UPDATE surgeries SET map_status = 'em_sala' WHERE appointment_id = $1`, [id]);
   await audit(db, ctx, { entity: 'appointment', entityId: id, action: b.status, oldStatus: dto.status, newStatus: b.status, reason: b.motivo });
   const out = await getAppointment(db, ctx, id);
-  if (b.status === 'realizado') {
+  if (b.status === 'realizado' && !opts.semAviso) {
     await enqueue(db, ctx.tenantId, 'appointment.completed', webhookData(out));
     // Orientações pós-procedimento (ADR-176)
     const pos = await posProc.enviar(db, ctx, id, 'automatico');

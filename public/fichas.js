@@ -115,7 +115,7 @@ const emTexto = (f) => respondidos(f).map((c) => `${c.rotulo}: ${valor(c, f.resp
 /** Uma série por gráfico: linha fina, pontos com a data e o valor ao passar o mouse, primeiro e último valor escritos. */
 export function grafico(s) {
   const p = s.pontos, W = 320, H = 116, E = 12, D = 12, C = 24, B = 22, vs = p.map((x) => x.valor), t = p.map((x) => +new Date(x.em));
-  let mi = Math.min(...vs), ma = Math.max(...vs); if (mi === ma) { mi -= 1; ma += 1; }
+  let mi = s.min ?? Math.min(...vs), ma = s.max ?? Math.max(...vs); if (mi === ma) { mi -= 1; ma += 1; }
   const x = (i) => E + (t.at(-1) === t[0] ? i / (p.length - 1) : (t[i] - t[0]) / (t.at(-1) - t[0])) * (W - E - D), y = (v) => C + (1 - (v - mi) / (ma - mi)) * (H - C - B);
   const u = p.length - 1, rot = (i, a) => `<text x="${x(i)}" y="${y(vs[i]) - 8}" text-anchor="${a}">${num(vs[i])}</text>`;
   return `<figure class="fi-graf"><figcaption><b>${esc(s.campo)}</b>${s.unidade ? ` (${esc(s.unidade)})` : ''}<span class="muted small"> ${esc(s.ficha)}</span></figcaption>
@@ -123,7 +123,7 @@ export function grafico(s) {
       <line class="fi-eixo" x1="${E}" x2="${W - D}" y1="${H - B + 4}" y2="${H - B + 4}"/><polyline points="${p.map((_, i) => `${x(i).toFixed(1)},${y(vs[i]).toFixed(1)}`).join(' ')}"/>
       ${p.map((q, i) => `<g><circle class="fi-ponto" cx="${x(i).toFixed(1)}" cy="${y(vs[i]).toFixed(1)}" r="4"/><circle class="fi-alvo" cx="${x(i).toFixed(1)}" cy="${y(vs[i]).toFixed(1)}" r="12"><title>${dia(q.em)}: ${num(q.valor)}${s.unidade ? ` ${esc(s.unidade)}` : ''}</title></circle></g>`).join('')}
       ${rot(0, 'start')}${rot(u, 'end')}<text class="fi-data" x="${E}" y="${H - 4}">${dia(p[0].em)}</text><text class="fi-data" x="${W - D}" y="${H - 4}" text-anchor="end">${dia(p[u].em)}</text></svg>
-    <details><summary>Valores</summary>${G.table([['Data', (q) => dia(q.em)], ['Valor', (q) => num(q.valor)], ['Ficha', (q) => esc(q.codigo)]], [...p].reverse())}</details></figure>`;
+    <details><summary>Valores</summary>${G.table([['Data', (q) => dia(q.em)], ['Valor', (q) => num(q.valor)], [s.coluna ?? 'Ficha', (q) => esc(q.codigo)]], [...p].reverse())}</details></figure>`;
 }
 
 // ------------------------------------------------------------------ fichas do paciente (consultório e prontuário)

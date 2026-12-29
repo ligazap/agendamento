@@ -17,6 +17,7 @@ import { criarLimitador } from '../src/middleware/rateLimit.js';
 import { PREFIXOS, planoDe, cobre } from '../src/middleware/plano.js';
 import { somaDiasUteis } from '../src/services/laudos.js';
 import { regraRealizado } from '../src/services/appointments.js';
+import { regraFaltaAutomatica } from '../src/services/semDesfecho.js';
 import { crc32 } from '../src/lib/zip.js';
 import { previstosAte } from '../src/services/quimioOral.js';
 import { mesmoMedicamento } from '../src/services/segurancaPrescricao.js';
@@ -102,6 +103,7 @@ async function main() {
   const D1 = weekday(3), D2 = weekday(10);
   // os cenários agendam em dias futuros (D1) e dão alta para conferir estoque, faturamento e laudo; a regra é testada na seção 98z5
   regraRealizado.liberarFuturo = true;
+  regraFaltaAutomatica.ligada = false;   // as seções deixam consultas passadas em aberto; a rotina é testada na seção da ADR-709
 
   section('1. Autenticação, licença e catálogo');
   check('sem API key → 401', (await fetch(BASE + '/api/v1/me')).status === 401);
@@ -8521,6 +8523,7 @@ async function main() {
     await secaoBeiraFeridasProducao(q1);
     await secaoMensagensSimuladorCirurgia(q1);
     await pacienteDensoE2e(q1);
+    await secaoFaltaRecursoQualidade(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
   }
 
@@ -18854,7 +18857,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 16 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 18 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18877,7 +18880,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 16 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 18 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -23333,4 +23336,137 @@ async function pacienteDensoE2e(q1: (sql: string, params?: unknown[]) => Promise
   await q1(`INSERT INTO schedule_templates (tenant_id, name, professional_id, room_id, appointment_type, weekday, start_time, end_time, slot_minutes, valid_from) VALUES ($1, 'Grade 707', $2, $3, 'consulta', extract(isodow FROM $4::date), '02:00', '02:20', 20, $4::date)`, [T, md.id, sl.id, li.d]);
   const sd = (await g(`/schedule-day?dia=${li.d}&profissional_id=${md.id}`)).body?.prestadores?.[0], semLinhas = (await g(`/schedule-day?dia=${li.d}`)).body?.prestadores;
   check('agenda do dia: encaixes, retornos e prioridades por médico, também na lista sem as linhas', sd?.destaques?.retorno === 1 && sd.destaques.encaixe === 1 && sd.destaques.prioridade === 1 && semLinhas?.every((x: any) => x.destaques && !x.linhas) && semLinhas.some((x: any) => x.profissional?.id === md.id && x.destaques.prioridade === 1), [sd, li]);
+}
+
+/** Falta automática e sem desfecho (ADR-709), recurso de negativa (ADR-710) e qualidade de vida (ADR-711). */
+async function secaoFaltaRecursoQualidade(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB3. Falta automática, recurso de negativa e qualidade de vida (ADR-709 a 711)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), soma = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const A = (m: string, p: string, b?: unknown) => call('admin', m, `/api/v1${p}`, b), F = (m: string, p: string, b?: unknown) => call('farmacia', m, `/api/v1${p}`, b), Rc = (m: string, p: string, b?: unknown) => call('recepcao', m, `/api/v1${p}`, b), Ft = (m: string, p: string, b?: unknown) => call('faturamento', m, `/api/v1${p}`, b);
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const paciente = async (nome: string, pr: string, fone: string) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, $4, $3, '1970-02-02') RETURNING id`, [T, nome, pr, fone]))[0].id as string;
+  const [sl] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório 709', 'consultorio') RETURNING id`, [T]), [md] = await q1(`INSERT INTO professionals (tenant_id, name, kind, council) VALUES ($1, 'Dr. Desfecho 709', 'medico', 'CRM-SP 709709') RETURNING id`, [T]);
+  const [pc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND name ILIKE 'retorno%' LIMIT 1`, [T]), [cv] = await q1(`SELECT id FROM insurers WHERE tenant_id = $1 AND kind = 'convenio' AND active ORDER BY name LIMIT 1`, [T]);
+  let hora = 0;
+  const marcar = async (pac: string, dias: number, status = 'agendado', fin = 'pendente_autorizacao', extra = 0) => { hora++;
+    const ini = `${soma(hoje, dias)}T${String(6 + (hora % 16)).padStart(2, '0')}:${String((hora * 7) % 60).padStart(2, '0')}:00-03:00`, [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by${status === 'em_atendimento' ? ', started_at' : ''})
+      VALUES ($1, $2, 'consulta', 'retorno', $3, $4, $5, $6, $7, $8::timestamptz + make_interval(mins => $9), $8::timestamptz + make_interval(mins => $9 + 5), 'recepcao', 'e2e'${status === 'em_atendimento' ? ', $8::timestamptz + make_interval(mins => $9)' : ''}) RETURNING id`, [T, `AG-709-${hora}`, status, pac, md.id, pc.id, sl.id, ini, extra]);
+    await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status) VALUES ($1, $2, $3, $4, $5)`, [T, a.id, pac, cv.id, fin]); return a.id as string; };
+  const st = async (id: string) => (await q1(`SELECT a.status::text AS s, a.finished_at, a.end_at, f.status::text AS f FROM appointments a LEFT JOIN financial_records f ON f.appointment_id = a.id WHERE a.id = $1`, [id]))[0];
+  const avisos = async (id: string) => (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = 'appointment.no_show' AND payload->>'id' = $1`, [id]))[0].n as number;
+
+  // ---- falta automática
+  const { processar, regraFaltaAutomatica } = await import('../src/services/semDesfecho.js');
+  const ctx: any = { tenantId: T, tenantName: 'Hospital', timezone: TZ, actorType: 'user', actorId: 'x', actorName: 'Alguém', role: 'recepcao', origin: 'recepcao', isBot: false };
+  // os cenários das outras seções deixam consultas passadas em aberto: aqui só valem as deste teste
+  await q1(`UPDATE appointments SET status = 'cancelado', cancel_reason = 'fora do teste 709' WHERE status IN ('agendado', 'confirmado', 'em_atendimento') AND end_at <= ($1::date)::timestamp AT TIME ZONE $2 RETURNING id`, [hoje, TZ]);
+  const p1 = await paciente('Desfecho Um', 'PT709A', '+5511986450709'), p2 = await paciente('Desfecho Dois', 'PT709B', '+5511986450710');
+  await q1(`UPDATE auto_no_show_settings SET active_from = $2 WHERE tenant_id = $1`, [T, soma(hoje, -2)]);
+  await q1(`INSERT INTO no_show_fee_policies (tenant_id, procedure_id, late_cancel_hours, late_cancel_amount, no_show_amount, created_by) VALUES ($1, $2, 24, 0, 50, 'e2e') ON CONFLICT DO NOTHING`, [T, pc.id]);
+  const ontem = await marcar(p1, -1, 'agendado', 'particular_pendente'), conf = await marcar(p1, -2, 'confirmado'), velha = await marcar(p1, -3), antiga = await marcar(p1, -20, 'agendado', 'particular_pendente'), hj = await marcar(p1, 0), fut = await marcar(p1, 5);
+  const senha = await marcar(p2, -1), emAt = await marcar(p2, -9, 'em_atendimento'), nota = await marcar(p2, -4);
+  await q1(`INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, status, arrived_at, checked_in_by) VALUES ($1, $5::date, 7090, 'N7090', $2, $3, $4, 'aguardando', now() - interval '1 day', 'e2e')`, [T, senha, p2, sl.id, soma(hoje, -1)]);
+  const desl = await processar(ctx); regraFaltaAutomatica.ligada = true;
+  await A('PUT', '/unresolved-appointments/settings', { ligada: false, avisar: true }); const off = await processar(ctx);
+  check('desligada pelo administrador, não marca nada; só ele configura', desl.faltas === 0 && off.faltas === 0 && (await st(ontem)).s === 'agendado' && (await Rc('PUT', '/unresolved-appointments/settings', { ligada: true, avisar: true })).status === 403, [desl, off]);
+  const liga = await A('PUT', '/unresolved-appointments/settings', { ligada: true, avisar: true });
+  check('religar vale de hoje em diante', liga.body.ligada === true && liga.body.desde === hoje, liga.body);
+  await q1(`UPDATE auto_no_show_settings SET active_from = $2 WHERE tenant_id = $1`, [T, soma(hoje, -2)]);
+  await q1(`INSERT INTO clinical_notes (tenant_id, code, patient_id, appointment_id, professional_id, kind, subjective, assessment, plan, signed_by) VALUES ($1, 'EV-709-1', $2, $3, $4, 'evolucao', 'Veio.', 'Bem.', 'Seguir.', 'e2e')`, [T, p2, nota, md.id]);
+  // a própria requisição acima pode disparar a rotina em segundo plano: a conta que vale é a do banco
+  const [r1, r2] = await Promise.all([processar(ctx), processar(ctx)]), r3 = await processar(ctx);
+  check('passou o dia e não veio: vira falta, uma vez só mesmo com duas rotinas juntas', r1.faltas + r2.faltas >= 1 && !r1.erros && !r2.erros && r3.faltas === 0 && (await Promise.all([ontem, conf, velha, antiga].map(st))).every((x) => x.s === 'faltou') && (await q1(`SELECT count(*)::int AS n FROM auto_no_shows`))[0].n === 4, [r1, r2, r3]);
+  check('hoje e futuro não são tocados; quem tem senha, evolução ou está em atendimento fica para a equipe', (await st(hj)).s === 'agendado' && (await st(fut)).s === 'agendado' && (await st(senha)).s === 'agendado' && (await st(nota)).s === 'agendado' && (await st(emAt)).s === 'em_atendimento');
+  check('a mensagem só vai para a falta recente, depois de a regra valer', (await avisos(ontem)) === 1 && (await avisos(conf)) === 1 && (await avisos(velha)) === 0 && (await avisos(antiga)) === 0);
+  const [hr] = await q1(`SELECT (next_attempt_at AT TIME ZONE $2)::time::text AS t, status, next_attempt_at <= now() AS ja FROM webhook_outbox WHERE event_type = 'appointment.no_show' AND payload->>'id' = $1`, [ontem, TZ]), hAgora = Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: '2-digit', hour12: false })) % 24;
+  check('a mensagem sai entre 8h e 20h', (hAgora >= 8 && hAgora < 20) || (hr.t === '08:00:00' && !hr.ja && hr.status === 'pendente'), [hr, hAgora]);
+  const [quem] = await q1(`SELECT actor_name, reason FROM audit_logs WHERE entity = 'appointment' AND entity_id = $1 AND new_status = 'faltou'`, [ontem]);
+  check('o autor da falta é o sistema, não quem usava o Croft na hora', quem?.actor_name?.startsWith('Falta automática') && /não compareceu/.test(quem.reason), quem);
+  const ls = await Rc('GET', '/unresolved-appointments'), it = (id: string) => ls.body.itens?.find((x: any) => x.id === id), fa = (id: string) => ls.body.faltas_automaticas?.find((x: any) => x.id === id);
+  check('a lista mostra o que ficou em aberto, com o sinal, e as faltas do sistema', ls.body.itens?.length === 3 && it(senha)?.sinal === 'senha de chegada' && it(nota)?.sinal === 'evolução no prontuário' && it(emAt)?.sinal === 'atendimento iniciado' && it(emAt)?.dias === 9 && ls.body.resumo.mais_de_7_dias === 1 && fa(ontem)?.avisado && !fa(antiga)?.avisado && fa(ontem)?.pode_corrigir, ls.body);
+  const mdia = (await Rc('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'sem_desfecho');
+  check('Meu dia avisa quantos há; farmácia e bot não abrem a lista', mdia?.total === 3 && mdia.tom === 'alerta' && (await F('GET', '/unresolved-appointments')).status === 403 && (await call('bot', 'GET', '/api/v1/unresolved-appointments')).status === 403, mdia);
+
+  const taxa = async (id: string) => (await q1(`SELECT status, waive_reason FROM appointment_fees WHERE appointment_id = $1`, [id]))[0];
+  check('a taxa de falta do particular só entra na falta recente', (await taxa(ontem))?.status === 'pendente' && !(await taxa(antiga)), [await taxa(ontem), await taxa(antiga)]);
+  const cr = await Rc('POST', `/unresolved-appointments/${ontem}/correct`, { motivo: 'Paciente veio, esqueceram a senha' }), dep = await st(ontem);
+  check('falta corrigida vira realizado, com o fim no horário marcado e o financeiro de volta', cr.status === 200 && dep.s === 'realizado' && +new Date(dep.finished_at) === +new Date(dep.end_at) && dep.f.startsWith('particular') && cr.body.taxa_isenta && (await taxa(ontem)).status === 'isenta', [cr.body, dep]);
+  check('não corrige duas vezes nem falta marcada à mão', cod(await Rc('POST', `/unresolved-appointments/${ontem}/correct`, { motivo: 'De novo' })) === 'JA_CORRIGIDA' && cod(await Rc('POST', `/unresolved-appointments/${senha}/correct`, { motivo: 'De novo' })) === 'FALTA_MANUAL');
+  const l1 = await Rc('POST', '/unresolved-appointments/batch', { ids: [emAt, nota, hj], desfecho: 'realizado', motivo: 'Atendido e não encerrado' });
+  check('lote: marca realizado e recusa o de hoje, sem perder os outros', l1.body.feitos === 2 && l1.body.itens.find((x: any) => x.id === hj)?.erro?.codigo === 'DIA_NAO_ENCERRADO' && (await st(emAt)).s === 'realizado' && (await st(nota)).s === 'realizado', l1.body);
+  const emAt2 = await marcar(p2, -5, 'em_atendimento'), l2 = await Rc('POST', '/unresolved-appointments/batch', { ids: [senha, emAt2, emAt, '00000000-0000-4000-8000-000000000009'], desfecho: 'falta', motivo: 'Saiu sem ser atendido' });
+  check('lote de faltas: a decisão da equipe vale sobre o sinal; quem já tem desfecho não muda', l2.body.feitos === 2 && l2.body.falhas === 2 && (await st(senha)).s === 'faltou' && (await st(emAt2)).s === 'faltou' && (await st(emAt)).s === 'realizado', l2.body);
+  check('mensagem de falta de 5 dias atrás não sai', (await avisos(emAt2)) === 0);
+  regraFaltaAutomatica.ligada = false;
+
+  // ---- recurso de negativa
+  const p3 = await paciente('Recurso Três', 'PT710A', '+5511986450711'), neg = await marcar(p3, 12, 'agendado', 'negado'), perto = await marcar(p3, 4, 'agendado', 'negado'), ok3 = await marcar(p3, 13);
+  const pn0 = await Ft('GET', '/authorization-appeals');
+  check('a negativa sem recurso aparece na lista; farmácia não abre', [neg, perto].every((id) => pn0.body.sem_recurso?.some((x: any) => x.agendamento.id === id)) && !pn0.body.sem_recurso.some((x: any) => x.agendamento.id === ok3) && (await F('GET', '/authorization-appeals')).status === 403, pn0.body);
+  const novoR = (id: string, b: any = {}) => Ft('POST', '/authorization-appeals', { agendamento_id: id, motivo_tipo: 'fora_do_rol', motivo: 'Fora das diretrizes <b>de uso</b>', ...b });
+  const a1 = await novoR(neg), a2 = await novoR(perto);
+  check('abre com código, prazo de 7 dias e documentos padrão; o de 4 dias já nasce ameaçado', a1.status === 201 && /^RNG-\d{4}-\d{6}$/.test(a1.body.codigo) && a1.body.prazo_envio === soma(hoje, 7) && a1.body.documentos.length === 5 && a1.body.risco === 'no_prazo' && a2.body.risco === 'tratamento_ameacado', [a1.body, a2.body]);
+  check('um recurso aberto por agendamento, e só se houve negativa', cod(await novoR(neg)) === 'RECURSO_ABERTO' && cod(await novoR(ok3)) === 'SEM_NEGATIVA' && cod(await novoR(neg, { prazo_envio: soma(hoje, -1) })) !== undefined);
+  const u = `/authorization-appeals/${a1.body.id}`;
+  check('não envia sem texto', cod(await Ft('POST', `${u}/send`, {})) === 'TEXTO_OBRIGATORIO');
+  const pr = await Rc('PUT', u, { texto: 'O tratamento é indicado <script>x</script> pela diretriz do serviço.', responsavel: 'Fulana do Faturamento' });
+  check('grava o texto e o responsável; relatório de outro paciente não entra', pr.status === 200 && pr.body.responsavel === 'Fulana do Faturamento' && cod(await Rc('PUT', u, { relatorio_id: p1 })) === 'RELATORIO_INVALIDO', pr.body);
+  const imp = await fetch(`${BASE}/api/v1${u}/print`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } }).then(async (x) => ({ s: x.status, t: await x.text() }));
+  check('impressão com o texto escapado e a marca de rascunho', imp.s === 200 && imp.t.includes('&lt;script&gt;') && !imp.t.includes('<script>') && imp.t.includes('RASCUNHO') && imp.t.includes('Recurso Três'), imp.t.slice(0, 400));
+  const sd = await Ft('POST', `${u}/send`, {});
+  check('avisa os documentos que faltam e só envia confirmando', cod(sd) === 'DOCUMENTOS_FALTANDO' && (await Ft('POST', `${u}/send`, { sem_documentos: true, protocolo_operadora: 'OP-1', resposta_ate: soma(hoje, 5) })).body.situacao === 'enviado', sd.body);
+  check('enviado, o conteúdo não muda', cod(await Ft('PUT', u, { texto: 'Outro texto qualquer, maior que vinte.' })) === 'SITUACAO_INVALIDA');
+  const an = await Rc('POST', `${u}/notes`, { nota: 'A operadora pediu mais prazo', resposta_ate: soma(hoje, 13) });
+  check('andamento muda o prazo da resposta e o risco', an.body.resposta_ate === soma(hoje, 13) && an.body.risco === 'tratamento_ameacado' && an.body.andamento.at(-1).tipo === 'andamento', an.body);
+  check('a resposta é do faturamento e pede motivo ou senha', (await Rc('POST', `${u}/result`, { resultado: 'indeferido', motivo: 'Mantida' })).status === 403 && cod(await Ft('POST', `${u}/result`, { resultado: 'indeferido' })) === 'MOTIVO_OBRIGATORIO' && cod(await Ft('POST', `${u}/result`, { resultado: 'deferido' })) === 'SENHA_OBRIGATORIA');
+  const ind = await Ft('POST', `${u}/result`, { resultado: 'indeferido', motivo: 'Negativa mantida' }), b1 = await novoR(neg, { instancia: 'ouvidoria' });
+  check('não aceito: volta à lista e o novo recurso aponta o anterior', ind.body.situacao === 'indeferido' && b1.status === 201 && b1.body.anterior === a1.body.codigo && b1.body.instancia === 'ouvidoria', [ind.body, b1.body]);
+  const v = `/authorization-appeals/${b1.body.id}`; await Ft('PUT', v, { texto: 'Segundo recurso, com novos documentos.' }); await Ft('POST', `${v}/send`, { sem_documentos: true });
+  const df = await Ft('POST', `${v}/result`, { resultado: 'deferido', senha: 'SENHA710', validade: soma(hoje, 40) }), [fr] = await q1(`SELECT status::text AS s, authorization_number AS n FROM financial_records WHERE appointment_id = $1`, [neg]);
+  check('aceito: a senha entra no financeiro do agendamento', df.body.situacao === 'deferido' && !df.body.aviso && fr.s === 'autorizado' && fr.n === 'SENHA710', [df.body, fr]);
+  const md2 = (await Ft('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'recursos_negativa');
+  check('Meu dia: recursos em alerta quando o tratamento está ameaçado', md2?.total >= 1 && md2.tom === 'alerta', md2);
+  const ec = await Rc('POST', `/authorization-appeals/${a2.body.id}/close`, { motivo: 'Paciente trocou de convênio' }), pn1 = await Ft('GET', '/authorization-appeals?situacao=todos');
+  check('encerrado não volta a cobrar recurso', ec.body.situacao === 'encerrado' && !pn1.body.sem_recurso.some((x: any) => x.agendamento.id === perto) && pn1.body.itens.length >= 3 && pn1.body.resumo.deferidos_pct !== null, pn1.body.resumo);
+
+  // ---- qualidade de vida
+  const boa = { energia: 4, dor: 0, tarefas: 4, cuidado: 0, tristeza: 0, prazer: 4, apoio: 4, peso: 0, geral: 10 }, ruim = { energia: 1, dor: 3, tarefas: 1, cuidado: 3, tristeza: 3, prazer: 1, apoio: 4, peso: 0, geral: 3 };
+  const p4 = await paciente('Qualidade Quatro', 'PT711A', '+5511986450712'), q0 = await A('POST', '/quality-of-life', { prontuario: 'pt711a', respostas: boa });
+  check('a equipe aplica: 100 quando tudo vai bem, sem piora na primeira resposta', q0.status === 201 && /^QDV-\d{4}-\d{6}$/.test(q0.body.codigo) && q0.body.total === 100 && !q0.body.piora && q0.body.anterior === null, q0.body);
+  check('resposta faltando ou fora da escala é recusada; faturamento lê mas não aplica', (await A('POST', '/quality-of-life', { prontuario: 'PT711A', respostas: { ...boa, dor: 5 } })).status === 400 && (await A('POST', '/quality-of-life', { prontuario: 'PT711A', respostas: { energia: 1 } })).status === 400 && (await Ft('POST', '/quality-of-life', { prontuario: 'PT711A', respostas: boa })).status === 403 && cod(await A('POST', '/quality-of-life', { prontuario: 'NAOEXISTE', respostas: boa })) === 'NAO_ENCONTRADO');
+  const entrar = async (px: string) => { const l = String((await Rc('POST', '/portal/links', { prontuario: px })).body.link).split('/portal/l/')[1];
+    const r = await fetch(`${BASE}/portal/l/${l}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1970-02-02', headers: { 'content-type': 'application/x-www-form-urlencoded' } }), s = r.headers.get('set-cookie')?.match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? '', csrf = createHash('sha256').update(`${s}:csrf`).digest('hex').slice(0, 32);
+    return { ver: async (c: string) => { const x = await fetch(`${BASE}/portal${c}`, { headers: { cookie: `lsportal=${s}` } }); return { status: x.status, t: await x.text() }; },
+      enviar: async (b: Record<string, unknown>) => { const x = await fetch(`${BASE}/portal/qualidade-de-vida`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ csrf, ...Object.fromEntries(Object.entries(b).map(([k, y]) => [k, String(y)])) }), headers: { cookie: `lsportal=${s}`, 'content-type': 'application/x-www-form-urlencoded' } }); return x.headers.get('location') ?? `${x.status}`; } }; };
+  const u4 = await entrar('PT711A'), u3 = await entrar('PT710A');
+  check('no portal, só para quem está em tratamento ou já respondeu', !(await u3.ver('/')).t.includes('qualidade-de-vida') && (await u3.ver('/qualidade-de-vida')).status === 404 && (await u3.enviar(boa)).endsWith('=erro'));
+  check('uma vez por semana', (await u4.ver('/')).t.includes('Pode responder de novo') && (await u4.enviar(boa)).endsWith('JA_RESPONDEU'));
+  const c = await pool.connect();
+  try { await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T]); await c.query('SAVEPOINT x'); await c.query(`UPDATE quality_of_life_answers SET answered_at = now() - interval '8 days' WHERE patient_id = $1`, [p4]).then(() => check('a data da resposta é travada pelo banco', false), () => check('a data da resposta é travada pelo banco', true)); await c.query('ROLLBACK'); } finally { c.release(); }
+  // a semana passada entra direto no banco, porque a data não muda depois
+  const p5 = await paciente('Qualidade Cinco', 'PT711B', '+5511986450713');
+  await q1(`INSERT INTO quality_of_life_answers (tenant_id, code, patient_id, channel, answers, score, domains, worsened, reasons, recorded_by, answered_at) VALUES ($1, 'QDV-2020-000001', $2, 'equipe', $3, 100, '{"corpo":100,"dia_a_dia":100,"emocoes":100,"convivio":100,"geral":100}', false, '{}', 'e2e', now() - interval '8 days')`, [T, p5, JSON.stringify(boa)]);
+  const u5 = await entrar('PT711B'), casa = await u5.ver('/'), form = await u5.ver('/qualidade-de-vida');
+  check('passada a semana, o portal oferece o questionário, sem script e com o aviso de urgência', casa.t.includes('Responder agora') && form.status === 200 && (form.t.match(/<fieldset/g) ?? []).length === 8 && form.t.includes('192') && !form.t.includes('<script'), form.t.slice(0, 300));
+  check('faltou uma pergunta: não grava', (await u5.enviar({ ...ruim, geral: '' })).endsWith('VALIDACAO'));
+  const env = await u5.enviar({ ...ruim, observacao: 'Muito cansaço' });
+  check('piorou: o paciente recebe a orientação', env.endsWith('qualidade_piora') && (await u5.ver('/?m=qualidade_piora')).t.includes('esta semana foi mais difícil'), env);
+  const fl = await F('GET', '/quality-of-life'), x5 = fl.body.revisar?.find((x: any) => x.paciente.prontuario === 'PT711B');
+  check('a resposta entra na revisão com o que piorou', x5?.total === 41 && x5.anterior === 100 && x5.canal === 'portal' && x5.motivos.includes('Caiu de 100 para 41') && x5.motivos.some((m: string) => m.startsWith('Dia a dia')) && !x5.motivos.some((m: string) => m.startsWith('Convívio')) && x5.observacao === 'Muito cansaço' && fl.body.formulario.perguntas.length === 8, x5);
+  const rv = await F('POST', `/quality-of-life/${x5?.id}/review`, { conduta: 'Ligamos e adiantamos a consulta' });
+  check('revisada uma vez, com a conduta; sem piora não há o que revisar', rv.body.revisao?.conduta === 'Ligamos e adiantamos a consulta' && cod(await F('POST', `/quality-of-life/${x5?.id}/review`, { conduta: 'De novo' })) === 'JA_REVISADA' && cod(await F('POST', `/quality-of-life/${q0.body.id}/review`, { conduta: 'Nada' })) === 'SEM_PIORA', rv.body);
+  const cu = await Ft('GET', '/quality-of-life/patient?prontuario=PT711B');
+  check('a curva do paciente: total e 5 temas, do mais antigo ao mais novo', cu.body.series?.length === 6 && cu.body.series[0].pontos.map((x: any) => x.valor).join() === '100,41' && cu.body.series.every((s: any) => s.min === 0 && s.max === 100), cu.body.series);
+  check('outro hospital não vê', cod(await call('recVida', 'GET', '/api/v1/quality-of-life/patient?prontuario=PT711B')) !== undefined);
+
+  // ---- banco
+  const tr = await Promise.all([`UPDATE authorization_appeals SET argument = 'outro texto bem comprido aqui' WHERE id = '${a1.body.id}'`, `UPDATE authorization_appeals SET status = 'enviado', result_at = NULL, result_by = NULL WHERE id = '${a1.body.id}'`, `UPDATE auto_no_shows SET marked_at = now() - interval '1 year'`,
+    `UPDATE quality_of_life_answers SET score = 1 WHERE patient_id = '${p5}'`, `UPDATE quality_of_life_answers SET review_note = 'outra' WHERE id = '${x5?.id}'`].map((s) => q1(s).then(() => `passou: ${s.slice(0, 60)}`, () => 'travou')));
+  check('o banco trava o recurso enviado, a falta registrada e a resposta', tr.every((x) => x === 'travou'), tr);
+  const au = (await q1(`SELECT DISTINCT entity || '.' || action AS k FROM audit_logs WHERE created_at > now() - interval '1 hour'`)).map((x) => x.k);
+  check('auditoria', ['auto_no_show_settings.configuracao', 'appointment.falta_corrigida', 'authorization_appeal.abertura', 'authorization_appeal.preparo', 'authorization_appeal.envio', 'authorization_appeal.andamento', 'authorization_appeal.resultado', 'authorization_appeal.encerramento', 'quality_of_life.resposta', 'quality_of_life.revisao'].every((k) => au.includes(k)), au);
+  const novas = ['auto_no_show_settings', 'auto_no_shows', 'authorization_appeals', 'authorization_appeal_events', 'quality_of_life_answers'];
+  const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'authorization_appeal_events', 'UPDATE') AS ev FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
+  const outro = await linhasOutroTenant(novas.slice(1)); check('RLS nas 5 tabelas, sem DELETE, andamento sem UPDATE, outro hospital não vê nada', rl.rls === 5 && rl.pol === 5 && !rl.del && !rl.ev && outro === 0, [rl, outro]);
 }

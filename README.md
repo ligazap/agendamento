@@ -235,6 +235,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Descrição cirúrgica e implantes:** relato do cirurgião com texto congelado, lote e série dos implantes e busca de recolhimento. Ver ADR-706.
 - **Paciente e prontuário em alta densidade:** prontuário em abas com a faixa do paciente fixa, resumo ao lado da agenda, legenda que filtra e busca por nascimento. Ver ADR-707.
 - **Paciente pelo CPF ou nome:** os campos de paciente mostram o nome, com o CPF e o prontuário ao lado; a busca ignora acentos, aceita só algumas palavras e tem o prontuário como terceira opção. Atualizar a página não abre mais o aviso do navegador, o prontuário e o consultório abrem na mesma guia pelo menu, e consulta esquecida "em atendimento" aparece em "Falta concluir". Ver ADR-708.
+- **Falta automática e atendimentos sem desfecho:** passou o dia e o paciente não veio, o agendamento vira falta sozinho. Quem tem sinal de que veio (senha, evolução, exame) fica numa lista para a equipe marcar realizado ou falta em lote, e a falta errada pode ser corrigida. O administrador liga, desliga e escolhe se o paciente é avisado. Ver ADR-709.
+- **Recurso de negativa:** autorização negada pelo convênio vira recurso com prazo, responsável, documentos, texto para imprimir e resultado; avisa quando o prazo ameaça o tratamento. Ver ADR-710.
+- **Qualidade de vida:** questionário curto e próprio pelo portal ou no consultório, curva no prontuário e fila de quem piorou. Ver ADR-711.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

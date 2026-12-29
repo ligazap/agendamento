@@ -447,3 +447,11 @@ button.aa-nome .ico { flex: none; color: var(--accent); opacity: .75; } button.a
 .aa-cardl-pe { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .35rem; cursor: default; }
 .aa-hora { min-height: 26px; padding: 0 .55rem; border: 1px solid color-mix(in srgb, var(--st-livre) 45%, var(--line)); border-radius: var(--radius-s); background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .aa-hora:hover { background: color-mix(in srgb, var(--st-livre) 14%, var(--card)); } .aa-cardl-tags { margin-left: auto; }
+
+/* recurso de negativa e qualidade de vida (ADR-710 e 711) */
+.rng-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .rng-topo h3 { margin: 0; } .rng-topo > button { margin-left: auto; }
+.rng-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px 16px; } .rng-campos label { margin: 0; min-width: 0; } .rng-campos input, .rng-campos select, #rngForm textarea { width: 100%; }
+.rng-docs { border: 1px solid var(--line); border-radius: var(--radius-s); margin: 12px 0; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; } .rng-texto { white-space: pre-line; overflow-wrap: anywhere; max-width: 80ch; }
+.rng-and { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; } .rng-and li { border-left: 3px solid var(--line); padding-left: 10px; overflow-wrap: anywhere; }
+.qdv-p { border: 1px solid var(--line); border-radius: var(--radius-s); margin: 10px 0; padding: 6px 12px 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; } .qdv-p legend { font-weight: 600; padding: 0 4px; } .qdv-geral { display: block; margin: 12px 0; } #qdvForm textarea { width: 100%; }
+.qdv-resp { margin: 6px 0; padding-left: 18px; }

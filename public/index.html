@@ -203,6 +203,7 @@
           <button data-tab="checkout">Check-out</button>
           <button data-tab="janelaenvio">Janela de envio</button>
           <button data-tab="autprevia">Autorização prévia</button>
+          <button data-tab="recursonegativa">Recurso de negativa</button>
           <button data-tab="avisosagenda">Avisos da agenda</button>
           <button data-tab="distribuicao">Distribuição equilibrada</button>
           <button data-tab="limitefuturo">Limite de marcações</button>
@@ -265,6 +266,7 @@
           <button data-tab="gradeagenda">Grade dos médicos</button>
           <button data-tab="simagenda">Simulador de agenda</button>
           <button data-tab="fechamentodia">Fechamento do dia</button>
+          <button data-tab="semdesfecho">Atendimentos sem desfecho</button>
           <button data-tab="quadrohorarios">Quadro de horários</button>
           <button data-tab="gradesociosas">Grades ociosas</button>
           <button data-tab="avisoatraso">Aviso de atraso</button>
@@ -375,6 +377,7 @@
         <button data-tab="oncogenetica">Oncogenética</button>
         <button data-tab="dor">Controle da dor</button>
         <button data-tab="distress">Distress psicossocial</button>
+        <button data-tab="qualidadevida">Qualidade de vida</button>
         <button data-tab="navegacao">Navegação</button>
         <button data-tab="fertilidade">Oncofertilidade</button>
         <button data-tab="sobrevivencia">Sobrevivência</button>
@@ -2072,7 +2075,7 @@
 
           <div id="pePainel-estadiamento" data-pe-painel="estadiamento" role="tabpanel" aria-labelledby="peAba-estadiamento" hidden><div id="peRhc"></div></div>
           <div id="pePainel-navegacao" data-pe-painel="navegacao" role="tabpanel" aria-labelledby="peAba-navegacao" hidden><div id="peNav"></div></div>
-          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peCuidLista"></div></div>
+          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidLista"></div></div>
 
           <div id="pePainel-linha" data-pe-painel="linha" role="tabpanel" aria-labelledby="peAba-linha" hidden>
             <div class="pe-filtros"><select id="ppTipo" aria-label="Tipo de registro"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select></div>
@@ -2733,6 +2736,15 @@
         <div id="dxPaciente"></div>
       </section>
 
+      <section id="tab-qualidadevida" class="tab" hidden>
+        <p class="muted small">Oito perguntas sobre a última semana e uma nota geral, de 0 a 100 (maior é melhor). O paciente responde no portal uma vez por semana ou com a equipe. As perguntas são do Croft, sem validação científica: use para comparar o paciente com ele mesmo.</p>
+        <div class="toolbar"><input id="qdvBusca" placeholder="Prontuário"><button type="button" id="qdvVer">Ver paciente</button><button type="button" id="qdvAtualizar">Atualizar</button><button type="button" id="qdvNova" class="primary">Aplicar o questionário</button></div>
+        <div id="qdvResumo" class="ld-resumo"></div>
+        <div id="qdvForm"></div>
+        <div id="qdvPaciente"></div>
+        <h3>Pioraram, a revisar</h3><div id="qdvRevisar"></div>
+        <h3>Respostas dos últimos 30 dias</h3><div id="qdvRecentes"></div>
+      </section>
       <section id="tab-distress" class="tab" hidden>
         <div class="toolbar">
           <input id="dtBusca" placeholder="Prontuário">
@@ -3597,6 +3609,24 @@
         <p class="muted small">Autorização prévia: agendamentos futuros que aguardam a senha do convênio, com o pedido à operadora (canal, protocolo e prazo de resposta: consulta 14, exame 10, cirurgia 21 e medicação 10 dias, ou informado) e o risco: sem pedido, prazo vencido, prazo depois do atendimento ou atendimento em até 48 h.</p>
         <div id="kbResumo" class="ld-resumo"></div>
         <div id="kbList"></div>
+      </section>
+      <section id="tab-recursonegativa" class="tab" hidden>
+        <p class="muted small">Quando o convênio nega a autorização: monte o recurso, junte os documentos, envie no prazo e registre a resposta. Não é o recurso de glosa, que trata de cobrança já feita.</p>
+        <div class="toolbar"><label class="inline">Mostrar <select id="rngSituacao"><option value="abertos">Em aberto</option><option value="encerrados">Decididos e encerrados</option><option value="todos">Todos</option></select></label>
+          <button type="button" id="rngAtualizar">Atualizar</button></div>
+        <div id="rngResumo" class="ld-resumo"></div>
+        <div id="rngDetalhe"></div>
+        <h3>Negativas sem recurso</h3><div id="rngSem"></div>
+        <h3>Recursos</h3><div id="rngLista"></div>
+      </section>
+      <section id="tab-semdesfecho" class="tab" hidden>
+        <p class="muted small">Atendimentos de dias passados que ninguém encerrou. Quem não deixou nenhum sinal de que veio vira falta sozinho depois que o dia acaba. Aqui ficam os que têm algum sinal, como senha de chegada ou evolução, para a equipe decidir.</p>
+        <div class="toolbar"><label class="inline">Médico <select id="sdfMedico"><option value="">Todos</option></select></label><button type="button" id="sdfAtualizar">Atualizar</button>
+          <button type="button" class="primary" id="sdfRealizado" disabled>Marcar realizado</button><button type="button" id="sdfFalta" disabled>Marcar falta</button><button type="button" id="sdfConfig" hidden>Falta automática</button></div>
+        <p id="sdfRegra" class="small"></p>
+        <div id="sdfResumo" class="ld-resumo"></div>
+        <div id="sdfLista"></div>
+        <h3>Faltas marcadas pelo sistema (30 dias)</h3><div id="sdfAuto"></div>
       </section>
       <section id="tab-avisosagenda" class="tab" hidden>
         <div class="toolbar">
