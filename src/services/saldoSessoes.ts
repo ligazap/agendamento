@@ -48,7 +48,7 @@ const view = (r: any) => ({ id: r.id as string, guia: r.guide_number as string,
 
 export async function lista(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
   const { rows } = await db.query(
-    `${SQL} WHERE ($2 = 'todas' OR s.active) AND ($3::text IS NULL OR p.name ILIKE '%' || $3 || '%' OR p.medical_record = $3 OR s.guide_number = $3)
+    `${SQL} WHERE ($2 = 'todas' OR s.active) AND ($3::text IS NULL OR p.name ILIKE '%' || $3 || '%' OR p.medical_record = $3 OR s.guide_number = $3 OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = s.patient_id AND cp.cpf = nullif(regexp_replace($3, '\\D', '', 'g'), '')))
       ORDER BY s.active DESC, s.valid_until, p.name LIMIT 300`, [ctx.timezone, q.situacao, q.busca || null]);
   const todas = rows.map(view);
   const guias = q.situacao === 'atencao' ? todas.filter((g) => ['esgotando', 'esgotada', 'vencendo', 'vencida'].includes(g.situacao)) : todas;

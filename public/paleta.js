@@ -79,7 +79,7 @@ export function iniciarPaleta({ api, irPara, acoes = [], abrirPaciente = null, l
         const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(termo)}`);
         if (meu !== seq) return;
         itens = [...pacientes.slice(0, 6).map((p) => ({ tipo: 'Paciente', titulo: p.nome, ico: 'pessoa',
-          sub: `Prontuário ${p.prontuario}${p.convenio ? ' · ' + p.convenio : ''}`,
+          sub: [p.cpf ? `CPF ***.${p.cpf.slice(3, 6)}.${p.cpf.slice(6, 9)}-**` : '', p.data_nascimento ? `nasc. ${p.data_nascimento.split('-').reverse().join('/')}` : '', p.prontuario, p.convenio].filter(Boolean).join(' · '),
           rodar: () => { if (abrirPaciente) return abrirPaciente(p);   // ficha rápida (ADR-369)
             irPara({ tab: 'pacientes' }); const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario; c.form?.requestSubmit(); } } })), ...itens].slice(0, 16);
         desenhar();

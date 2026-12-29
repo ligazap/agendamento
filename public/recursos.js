@@ -270,6 +270,13 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzz', data: 'dezembro de 2026', titulo: 'Paciente pelo CPF ou nome, atualizar sem aviso', aba: 'prontuario', itens: [
+    'Os campos de paciente mostram o nome da pessoa, com o CPF e o prontuário logo abaixo. Procure pelo CPF ou pelo nome completo; o prontuário também é aceito.',
+    'A busca pelo nome ignora acentos e aceita só algumas palavras (ex.: primeiro e último nome).',
+    'Atualizar a página não abre mais o aviso "Sair do site?": o que foi digitado volta sozinho.',
+    'Prontuário Eletrônico e Consultório Médico abrem na mesma guia pelo menu.',
+    'Consulta de outro dia que ficou "em atendimento" sai dos próximos e aparece em "Falta concluir".',
+  ] },
   { versao: '2026-12-zzzzz', data: 'dezembro de 2026', titulo: 'Prontuário em abas, resumo do paciente e agenda mais compacta', aba: 'prontuario', itens: [
     'Prontuário: a faixa do paciente fica fixa com foto, alergias e alertas, e o conteúdo foi dividido em abas. Resumo, evoluções, tratamento, exames, estadiamento, navegação, cuidados, linha do tempo e anexos.',
     'Evoluções: filtre por texto, tipo ou profissional e imprima só as que aparecem na tela.',

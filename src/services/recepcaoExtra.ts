@@ -100,7 +100,7 @@ export async function checkinTotem(db: Db, kioskId: string, b: z.infer<typeof ch
   const { rows: pacs } = await db.query(
     `SELECT p.id, p.name, p.birth_date::text AS nasc FROM patients p JOIN patients_data pd ON pd.id = p.id
       WHERE pd.merged_into IS NULL AND (($1 <> '' AND p.cpf_hash = private.pii_hash($1)) OR upper(p.medical_record) = upper($2)
-        OR pd.foreign_doc_number = upper(regexp_replace($2, '\s', '', 'g')))`,
+        OR pd.foreign_doc_number = upper(regexp_replace($2, '\\s', '', 'g')))`,
     [digitos.length === 11 ? digitos : '', doc]);
   const p = pacs.find((x: any) => x.nasc === b.nascimento);
   const naoAchou = (): ResultadoTotem => { anotarErro(kioskId); return { ok: false, codigo: 'NAO_ENCONTRADO', mensagem: 'Não encontramos atendimento para hoje com esses dados. Confira e tente de novo, ou procure a recepção.' }; };

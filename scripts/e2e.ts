@@ -19242,13 +19242,13 @@ async function secaoMarcadosNoCard(q1: (sql: string, params?: unknown[]) => Prom
     && r.body.agendamentos.every((x: any) => 'profissional_id' in x), item);
 }
 
-/** Busca de paciente por CPF ou nome, não pelo prontuário (ADR-516). */
+/** Busca de paciente por CPF ou nome; o prontuário é a terceira opção (ADR-516 e 708). */
 async function secaoBuscaCpfNome(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
-  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Paciente por CPF ou nome em todo o sistema, não pelo prontuário (ADR-516)');
+  section('98zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Paciente por CPF ou nome em todo o sistema; prontuário como terceira opção (ADR-516 e 708)');
   const [p] = await q1(`SELECT id, cpf, medical_record AS pr, name FROM patients WHERE cpf IS NOT NULL AND medical_record IS NOT NULL ORDER BY name LIMIT 1`);
   const busca = async (t: string) => (await call('recepcao', 'GET', `/api/v1/patients?busca=${encodeURIComponent(t)}`)).body?.pacientes ?? [];
   const [porPr, porParte, porNome, porCpf] = [await busca(p.pr), await busca(p.cpf.slice(2, 9)), await busca(p.name.split(' ')[0]), await busca(p.cpf)];
-  check('o prontuário não acha mais o paciente; parte do CPF, o nome e o CPF completo acham', !porPr.some((x: any) => x.id === p.id)
+  check('parte do CPF, o nome e o CPF completo acham; o prontuário exato também', porPr.length === 1 && porPr[0].id === p.id
     && porParte.some((x: any) => x.id === p.id) && porNome.some((x: any) => x.id === p.id) && porCpf.length === 1 && porCpf[0].id === p.id,
     { porPr: porPr.length, porParte: porParte.length, porNome: porNome.length, porCpf: porCpf.length });
   const fmt = `${p.cpf.slice(0, 3)}.${p.cpf.slice(3, 6)}.${p.cpf.slice(6, 9)}-${p.cpf.slice(9)}`;
@@ -19256,6 +19256,34 @@ async function secaoBuscaCpfNome(q1: (sql: string, params?: unknown[]) => Promis
     await call('recepcao', 'GET', `/api/v1/belongings/patient?situacao=todos&busca=${encodeURIComponent(p.pr)}`)];
   check('filtros de lista aceitam o CPF (consulta de resultado) e não filtram pelo prontuário (pertences)', rc.status === 200 && pt.status === 200
     && (pt.body?.pertences ?? []).every((x: any) => x.prontuario !== p.pr), { rc: rc.status, pt: pt.status, n: pt.body?.pertences?.length });
+
+  // nome: sem acento, só algumas palavras, nome completo primeiro; prontuário por último (ADR-708)
+  const T = '10000000-0000-4000-8000-000000000001';
+  const novo = async (nome: string, pr: string, cpf: string, social: string | null = null) => (await q1(`INSERT INTO patients_data (tenant_id, medical_record, name, social_name, birth_date, cpf_enc, cpf_hash, sex)
+    SELECT $1, $2, $3, $5, '1950-05-05', private.pii_enc($4), private.pii_hash($4), 'M' RETURNING id`, [T, pr, nome, cpf, social]))[0].id as string;
+  const jose = await novo('José Antônio Gonçalves', 'PR-708001', '70870870801'); await novo('Ana José Antônio Gonçalves Neta', 'PR-708002', '70870870802'); await novo('Beto Civil', 'PR-708003', '70870870803', 'Bárbara Social');
+  const prs = async (t: string) => (await busca(t)).map((x: any) => x.prontuario).join();
+  check('nome completo sem acento acha, e o nome exato vem primeiro', (await prs('jose antonio goncalves')) === 'PR-708001,PR-708002', await prs('jose antonio goncalves'));
+  check('primeiro e último nome bastam, e o nome social também acha', (await prs('Antônio neta')) === 'PR-708002' && (await prs('barbara social')) === 'PR-708003');
+  check('prontuário: inteiro, em minúsculas ou só o número; outro hospital não acha', (await prs('pr-708001')) === 'PR-708001' && (await prs('708001')).split(',').at(-1) === 'PR-708001'
+    && (await call('recVida', 'GET', '/api/v1/patients?busca=PR-708001')).body?.pacientes?.length === 0);
+  check('sinais de busca do banco valem como texto', (await prs('%%')) === '' && (await prs('a_b%')) === '' && (await call('recepcao', 'GET', `/api/v1/patients?busca=${encodeURIComponent('x1(')}`)).status === 200);
+
+  // o CPF com pontos e traço filtra as listas (antes, a pontuação não saía e ninguém era achado)
+  await q1(`INSERT INTO patient_belongings (tenant_id, code, patient_id, seal, items, storage, received_by) SELECT $1, 'GV-970801', $2, 'LAC-708', '[{"item":"Relógio","quantidade":1}]'::jsonb, 'Cofre', 'e2e' RETURNING id`, [T, jose]);
+  const lp = await call('recepcao', 'GET', `/api/v1/belongings/patient?situacao=todos&busca=${encodeURIComponent('708.708.708-01')}`);
+  check('pertences: o CPF com pontuação acha', lp.body?.pertences?.length === 1 && lp.body.pertences[0].prontuario === 'PR-708001', lp.body);
+  const rotas = ['/oral-chemo?situacao=todos', '/patient-deaths?situacao=todos', '/session-authorizations?situacao=todas', '/appointment-fees?situacao=todas', '/ombudsman?situacao=todas'];
+  const st = await Promise.all(rotas.map(async (r) => (await call('admin', 'GET', `/api/v1${r}&busca=${encodeURIComponent('708.708.708-01')}`)).status));
+  check('as listas que só filtravam pelo nome aceitam o CPF', st.every((x) => x === 200), st);
+
+  // consulta de outro dia que ficou em atendimento não é um próximo agendamento
+  const [m] = await q1(`SELECT procedure_id, room_id, professional_id FROM appointments WHERE tenant_id = $1 AND type = 'consulta' LIMIT 1`, [T]);
+  for (const [n, d] of [['1', -9], ['2', 0], ['3', 3]] as const) await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by)
+    SELECT $1, 'AG-708-' || $2, 'consulta', 'retorno', $6::appointment_status, $3, NULL, $4, $5, x.i, x.i + interval '5 minutes', 'recepcao', 'e2e'
+      FROM (SELECT ((now() AT TIME ZONE t.timezone)::date + $7::int + time '03:10') AT TIME ZONE t.timezone AS i FROM tenants t WHERE t.id = $1) x RETURNING id`, [T, n, jose, m.procedure_id, m.room_id, n === '3' ? 'agendado' : 'em_atendimento', d]);
+  const tl = (await call('recepcao', 'GET', '/api/v1/records/timeline?prontuario=PR-708001')).body;
+  check('"em atendimento" de outro dia sai dos próximos e aparece em "Falta concluir"', tl?.agendados?.map((x: any) => x.ref).join() === 'AG-708-2,AG-708-3' && tl.nao_encerrados.map((x: any) => x.ref).join() === 'AG-708-1', tl);
 }
 
 /** "Realizado" só a partir do dia do atendimento: num dia futuro, liberaria o horário (ADR-520). */

@@ -1,6 +1,6 @@
 // Croft — service worker (ADR-360). Só cuida dos arquivos da interface: rede primeiro, cópia local se cair.
 // Nunca guarda respostas da API, do portal ou de links públicos: dado de paciente não vai para o cache.
-const CACHE = 'croft-interface-v68';
+const CACHE = 'croft-interface-v69';
 const SHELL = ['/', '/index.html', '/style.css', '/hub.css', '/tema.css', '/agendamento.css', '/visual.css', '/app.js', '/hub.js', '/menu.js',
   '/navegacao.js', '/icones.js', '/telas.js', '/tabelas.js', '/pacbusca.js', '/rotulos.js', '/paleta.js', '/preferencias.js', '/recursos.js', '/suporte.js', '/extras.js', '/equipe.js', '/rotina.js', '/servicos.js', '/gestaoadm.js', '/qualidade.js', '/engajamento.js', '/facilidades.js', '/pertences.js', '/voluntariado.js', '/terceiros.js', '/apoiogeral.js', '/rodape.js', '/utilidades.js', '/tabagismo.js', '/acessos.js', '/importar.js', '/duasetapas.js', '/copia.js', '/copiatela.js', '/contingencia.js', '/fichas.js', '/codigo39.js', '/beiraleito.js', '/feridas.js', '/mensagens.js', '/simulador.js', '/descricao.js', '/producao.js', '/controlados.js', '/encaminhadores.js', '/pep.js', '/manifest.webmanifest',
   '/app-icones/croft-192.png', '/app-icones/croft-512.png'];

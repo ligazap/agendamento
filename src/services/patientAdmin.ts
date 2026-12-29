@@ -87,7 +87,10 @@ const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento
 const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 
 const dataExiste = (d: string) => { const x = new Date(`${d}T12:00:00Z`); return !Number.isNaN(+x) && x.toISOString().slice(0, 10) === d; };
-/** Busca por CPF (completo ou parte), telefone, parte do nome ou data de nascimento; não pelo prontuário (ADR-516). Máx. 30 resultados. */
+const SEM_ACENTO = (c: string) => `translate(lower(${c}), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')`;
+const semAcento = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Busca de paciente, nesta ordem (ADR-708): CPF (completo ou parte), nome (completo ou só algumas palavras, com ou sem acento; vale o
+ *  nome social) e, por último, o prontuário exato. Também telefone, documento de estrangeiro e data de nascimento. Máx. 30 resultados. */
 export async function searchPatients(db: Db, term: string, nascimento?: string) {
   // data de nascimento (ADR-707): sozinha, no campo próprio ou digitada junto do nome ("Maria 14/03/1968")
   const data = term.match(/(?:^|\s)(\d{2})\/(\d{2})\/(\d{4})(?=\s|$)/);
@@ -97,7 +100,7 @@ export async function searchPatients(db: Db, term: string, nascimento?: string) 
   if (nasc && !t) return (await db.query(`SELECT ${COLS} ${FROM} WHERE p.birth_date = $1 AND pd.merged_into IS NULL ORDER BY p.name LIMIT 50`, [nasc])).rows;
   const digits = t.replace(/\D/g, '');
   let where: string;
-  let arg: string;
+  let arg: string | string[];
   if (/^[\d.\-\s]+$/.test(t) && digits.length === 11 && isValidCpf(digits)) {
     where = 'p.cpf_hash = private.pii_hash($1)'; arg = digits;
   } else if (/^[+\d()\-\s]+$/.test(t) && digits.length >= 10) {
@@ -105,14 +108,17 @@ export async function searchPatients(db: Db, term: string, nascimento?: string) 
   } else {
     // só dígitos (e pontuação de CPF): parte do CPF; senão, parte do nome
     const soCpf = /^[\d.\-\s]+$/.test(t) && digits.length >= 3;
-    where = soCpf ? 'p.cpf LIKE $1' : 'p.name ILIKE $1';
-    arg = soCpf ? `%${digits}%` : `%${t.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+    where = soCpf ? 'p.cpf LIKE $1' : `(${SEM_ACENTO('p.name')} LIKE ALL($1::text[]) OR ${SEM_ACENTO('pd.social_name')} LIKE ALL($1::text[]))`;
+    arg = soCpf ? `%${digits}%` : semAcento(t).split(/\s+/).filter(Boolean).map((w) => `%${w.replace(/[%_\\]/g, (c) => '\\' + c)}%`);
   }
+  // o prontuário (inteiro, ou só o número dele) é a última opção: vem depois de quem casou pelo CPF ou pelo nome
+  const PRONT = `($4 <> '' AND (upper(p.medical_record) = $4 OR ($7 <> '' AND p.medical_record ~ ('^[A-Za-z]+-0*' || $7 || '$'))))`;
   // o cadastro unificado em outro (ADR-534) sai da busca
   // documento de estrangeiro (ADR-561): o número exato
   const doc = t.toUpperCase().replace(/\s+/g, '');
-  return (await db.query(`SELECT ${COLS} ${FROM} WHERE ((${where}) OR ($2 <> '' AND pd.foreign_doc_number = $2)) AND ($3::date IS NULL OR p.birth_date = $3) AND pd.merged_into IS NULL ORDER BY p.name LIMIT 30`,
-    [arg, /^[A-Z0-9./-]{3,30}$/.test(doc) && /[A-Z]/.test(doc) ? doc : '', nasc])).rows;
+  return (await db.query(`SELECT ${COLS} ${FROM} WHERE ((${where}) OR ($2 <> '' AND pd.foreign_doc_number = $2) OR ${PRONT}) AND ($3::date IS NULL OR p.birth_date = $3) AND pd.merged_into IS NULL
+      ORDER BY (${PRONT}) IS TRUE, ${SEM_ACENTO('p.name')} = $5 DESC, ${SEM_ACENTO('p.name')} LIKE $6 || '%' DESC, p.name LIMIT 30`,
+    [arg, /^[A-Z0-9./-]{3,30}$/.test(doc) && /[A-Z]/.test(doc) ? doc : '', nasc, /\d/.test(doc) ? doc : '', semAcento(t), semAcento(t).replace(/[%_\\]/g, (c) => '\\' + c), /^\d{4,}$/.test(t) ? t.replace(/^0+(?=\d)/, '') : ''])).rows;
 }
 
 /** O paciente do prontuário exato (zero ou um), sem o cadastro unificado em outro. */
