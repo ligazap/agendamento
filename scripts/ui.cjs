@@ -848,7 +848,7 @@ async function axe(p, seletor) {
     // previsão de compra
     await abrirAba(q, 'compras'); await q.waitForSelector(`[data-pv-q="${it2.id}"]`); await foto('compras'); await nada('#tab-compras', 'compras');
     await q.locator(`[data-pv-aj="${it2.id}"]`).click(); await q.fill('#modal [name="prazo"]', '12'); await q.click('#modalOk'); await q.waitForFunction((id) => /12 dia/.test(document.querySelector(`[data-pv-aj="${id}"]`)?.closest('tr').textContent ?? ''), it2.id);
-    for (const c of await q.locator('[data-pv-l]:checked').all()) await c.uncheck(); check('sem nada marcado, não pede', await q.locator('#pcPedirSug').isDisabled());
+    while (await q.locator('[data-pv-l]:checked').count()) await q.locator('[data-pv-l]:checked').first().uncheck(); check('sem nada marcado, não pede', await q.locator('#pcPedirSug').isDisabled());
     await q.check(`[data-pv-l="${it2.id}"]`); await q.fill(`[data-pv-q="${it2.id}"]`, '40'); await q.click('#pcPedirSug'); await q.waitForSelector('#modal[open]'); await q.click('#modalOk'); await q.waitForFunction(() => /PC-\d{4}-/.test(document.querySelector('#pcList').textContent));
     check('pede a quantidade que a farmácia ajustou', /: 40 /.test(await q.locator('#pcList').textContent())); await q.check('#pcTodos'); await q.waitForFunction(() => /coberto/.test(document.querySelector('#pcSug').textContent)); check('mostra os cobertos quando pedido', true);
     await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); for (const t of ['compras', 'controlados', 'fichasesp']) { await abrirAba(q, t); await q.waitForTimeout(500); check(`celular: ${t} não rola de lado`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await foto(`cel-${t}`); }
