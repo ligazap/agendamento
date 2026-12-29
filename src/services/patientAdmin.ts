@@ -86,9 +86,15 @@ const COLS = `p.id, p.name AS nome, p.cpf, p.birth_date::text AS data_nascimento
 // nome social e acomodação ficam em patients_data, fora da view cifrada (migration 200)
 const FROM = `FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id`;
 
-/** Busca por CPF (completo ou parte), telefone ou parte do nome; não pelo prontuário (ADR-516). Máx. 30 resultados. */
-export async function searchPatients(db: Db, term: string) {
-  const t = term.trim();
+const dataExiste = (d: string) => { const x = new Date(`${d}T12:00:00Z`); return !Number.isNaN(+x) && x.toISOString().slice(0, 10) === d; };
+/** Busca por CPF (completo ou parte), telefone, parte do nome ou data de nascimento; não pelo prontuário (ADR-516). Máx. 30 resultados. */
+export async function searchPatients(db: Db, term: string, nascimento?: string) {
+  // data de nascimento (ADR-707): sozinha, no campo próprio ou digitada junto do nome ("Maria 14/03/1968")
+  const data = term.match(/(?:^|\s)(\d{2})\/(\d{2})\/(\d{4})(?=\s|$)/);
+  const nasc = nascimento ?? (data ? `${data[3]}-${data[2]}-${data[1]}` : null);
+  if (nasc && !dataExiste(nasc)) throw new AppError(422, 'DATA_INVALIDA', 'Data de nascimento inválida');
+  const t = (data ? term.replace(data[0], ' ') : term).trim();
+  if (nasc && !t) return (await db.query(`SELECT ${COLS} ${FROM} WHERE p.birth_date = $1 AND pd.merged_into IS NULL ORDER BY p.name LIMIT 50`, [nasc])).rows;
   const digits = t.replace(/\D/g, '');
   let where: string;
   let arg: string;
@@ -105,8 +111,8 @@ export async function searchPatients(db: Db, term: string) {
   // o cadastro unificado em outro (ADR-534) sai da busca
   // documento de estrangeiro (ADR-561): o número exato
   const doc = t.toUpperCase().replace(/\s+/g, '');
-  return (await db.query(`SELECT ${COLS} ${FROM} WHERE ((${where}) OR ($2 <> '' AND pd.foreign_doc_number = $2)) AND pd.merged_into IS NULL ORDER BY p.name LIMIT 30`,
-    [arg, /^[A-Z0-9./-]{3,30}$/.test(doc) && /[A-Z]/.test(doc) ? doc : ''])).rows;
+  return (await db.query(`SELECT ${COLS} ${FROM} WHERE ((${where}) OR ($2 <> '' AND pd.foreign_doc_number = $2)) AND ($3::date IS NULL OR p.birth_date = $3) AND pd.merged_into IS NULL ORDER BY p.name LIMIT 30`,
+    [arg, /^[A-Z0-9./-]{3,30}$/.test(doc) && /[A-Z]/.test(doc) ? doc : '', nasc])).rows;
 }
 
 /** O paciente do prontuário exato (zero ou um), sem o cadastro unificado em outro. */

@@ -521,12 +521,14 @@
 
       <!-- PACIENTES -->
       <section id="tab-pacientes" class="tab" hidden>
+        <p class="muted small">Busque pelo nome, CPF ou data de nascimento e confira o nome da mãe quando houver homônimos.</p>
         <form id="pacSearch" class="toolbar">
-          <input id="pacBusca" placeholder="CPF ou nome do paciente" style="min-width:320px">
+          <input id="pacBusca" placeholder="CPF ou nome do paciente" aria-label="CPF ou nome do paciente">
+          <label class="small">Nascimento <input type="date" id="pacNasc" min="1900-01-01"></label>
           <button type="submit">Buscar</button>
           <button type="button" id="pacNovo" class="primary" data-front>Novo paciente</button>
         </form>
-        <div id="pacList"><p class="muted">Busque um paciente ou cadastre um novo.</p></div>
+        <div id="pacList"><p class="muted">Busque pelo CPF, pelo nome ou só pela data de nascimento.</p></div>
       </section>
 
       <!-- NOVO AGENDAMENTO: agendamento ambulatorial (filtros no topo, calendário do mês e agendas disponíveis; ADR-221) -->
@@ -535,7 +537,7 @@
         <form id="searchForm" class="card aa-filtros" autocomplete="off">
           <div class="aa-linha aa-linha-pac">
             <label class="aa-c4">Paciente
-              <input id="nvPacBusca" placeholder="CPF ou nome" title="Digite o CPF ou o nome do paciente" autocomplete="off" inputmode="search" aria-describedby="nvPacDica">
+              <input id="nvPacBusca" placeholder="CPF, nome ou nasc." title="Digite o CPF, o nome ou a data de nascimento (dd/mm/aaaa) do paciente" autocomplete="off" inputmode="search" aria-describedby="nvPacDica">
             </label>
             <div class="aa-c7 aa-campo"><span>Nome do paciente</span><div class="aa-ro" id="nvPacNome"></div></div>
             <div class="aa-c4 aa-campo"><span>Data de nascimento</span><div class="aa-ro" id="nvPacNasc"></div></div>
@@ -543,7 +545,7 @@
             <label class="aa-c5">Convênio <select name="convenio_id" id="nvConv"><option value="">(do cadastro do paciente)</option></select></label>
             <label class="aa-c4">Plano <select name="plano_id" id="nvPlano"><option value="">—</option></select></label>
           </div>
-          <div id="nvPacRes" class="aa-pacres" aria-live="polite"></div><span id="nvPacDica" class="sr-only">O resultado aparece ao digitar o CPF completo ou ao menos 3 letras do nome.</span>
+          <div id="nvPacRes" class="aa-pacres" aria-live="polite"></div><span id="nvPacDica" class="sr-only">O resultado aparece ao digitar o CPF completo, a data de nascimento ou ao menos 3 letras do nome.</span>
           <div id="nvPacSel" class="aa-pacsel" hidden></div>
 
           <div class="aa-linha">
@@ -566,6 +568,7 @@
           <input type="hidden" name="data_inicio" id="nvIni"><input type="hidden" name="data_fim" id="nvFim">
 
           <div class="aa-extra">
+            <span id="nvCtx" class="aa-ctx"></span>
             <label class="check"><input type="checkbox" id="nvParticular"> Aceita particular se não houver cobertura</label>
             <button type="button" class="aa-icobtn" id="encAbrir" disabled title="Encaixe: escolha o médico e o dia no calendário"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M12 12.5v5 M9.5 15h5"/></svg><span>Encaixe</span></button>
             <button type="button" class="aa-icobtn" id="nvEspontanea" disabled title="Chegada sem agendamento: escolha o médico e o dia de hoje"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4a3 3 0 1 1 0 6a3 3 0 0 1 0-6z M6 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M18 4v6 M15 7h6"/></svg><span>Chegou sem agendamento</span></button>
@@ -2005,36 +2008,83 @@
       </section>
 
       <section id="tab-prontuario" class="tab" hidden>
+        <p class="muted small">Tudo do paciente em abas, com alergias e alertas sempre à vista. A evolução assinada não se altera: a correção é por adendo.</p>
         <div class="toolbar">
           <input id="ppProntuario" placeholder="Prontuário (PR-…)">
           <button id="ppBuscar" class="primary">Abrir</button>
-          <span id="ppAcoes" hidden>
-            <button id="ppEvoluir" class="primary">Evolução</button>
-            <button id="ppAlergia">Alergia</button>
-            <button id="ppNega">Nega alergias</button>
-            <button id="ppProblema">Problema (CID-10)</button>
-            <button id="ppModelos">Modelos</button>
-          </span>
-          <select id="ppTipo"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select>
         </div>
-        <p class="muted small">Alergias (ou "nega alergias" registrado), lista de problemas por CID-10 e evoluções SOAP assinadas, que não se alteram: a correção é por adendo. A alergia ativa aparece na central de infusão e nos alertas da prescrição de quimioterapia. As duas linhas do tempo separam o que já aconteceu do que ainda está marcado.</p>
-        <div id="ppCab"></div>
-        <h3 class="mn-h">Alergias</h3>
-        <div id="ppAlergias"></div>
-        <h3 class="mn-h">Problemas</h3>
-        <div id="ppProblemas"></div>
-        <h3 class="mn-h">Evoluções</h3>
-        <div id="ppEvolucoes"></div>
-        <h3 class="mn-h">Fichas da especialidade</h3>
-        <div id="ppFichas"></div>
-        <h3 class="mn-h">Sinais vitais</h3>
-        <div id="ppVitais"></div>
-        <h3 class="mn-h">Atendimentos agendados</h3>
-        <p class="muted small">Consultas, exames e medicações ainda por realizar (agenda em aberto), do mais próximo ao mais distante.</p>
-        <div id="ppAgenda"></div>
-        <h3 class="mn-h">Atendimentos anteriores</h3>
-        <p class="muted small">Tudo que já aconteceu — atendimentos realizados e o restante do histórico clínico. Use o filtro acima para focar um tipo.</p>
-        <div id="ppLinha"></div>
+        <!-- prontuário em abas (ADR-707, public/pep.js): faixa fixa do paciente e um painel por área -->
+        <div id="ppCorpo" data-tb-simples hidden>
+          <div id="ppFaixa" class="card">
+            <div class="pe-topo">
+              <div id="peIdent" class="pe-ident"></div>
+              <div class="pe-acoes">
+                <span id="ppAcoes" class="actions" hidden>
+                  <button id="ppEvoluir" class="primary sm">Evolução</button>
+                  <button id="ppAlergia" class="sm">Alergia</button>
+                  <button id="ppNega" class="sm">Nega alergias</button>
+                  <button id="ppProblema" class="sm">Problema (CID-10)</button>
+                </span>
+                <span class="actions">
+                  <button type="button" id="peProximos" class="sm">Próximos</button>
+                  <button type="button" id="peAnteriores" class="sm">Anteriores</button>
+                  <button type="button" id="peFicha" class="sm">Ficha do paciente</button>
+                </span>
+              </div>
+            </div>
+            <div id="peAbas" class="fp-abas pe-abas" role="tablist" aria-label="Áreas do prontuário"></div>
+          </div>
+
+          <div id="pePainel-resumo" data-pe-painel="resumo" role="tabpanel" aria-labelledby="peAba-resumo">
+            <div id="ppCab"></div>
+            <div class="pe-duas">
+              <div><h3 class="mn-h">Alergias</h3><div id="ppAlergias"></div></div>
+              <div><h3 class="mn-h">Problemas</h3><div id="ppProblemas"></div></div>
+            </div>
+            <h3 class="mn-h">Sinais vitais</h3>
+            <div id="ppVitais"></div>
+          </div>
+
+          <div id="pePainel-evolucoes" data-pe-painel="evolucoes" role="tabpanel" aria-labelledby="peAba-evolucoes" hidden>
+            <div class="pe-filtros" role="group" aria-label="Filtrar as evoluções">
+              <input type="search" id="peEvTexto" placeholder="Procurar no texto" aria-label="Procurar no texto das evoluções" data-sem-rascunho>
+              <select id="peEvTipo" aria-label="Tipo de evolução" data-sem-rascunho><option value="">Todos os tipos</option></select>
+              <select id="peEvProf" aria-label="Profissional" data-sem-rascunho><option value="">Todos os profissionais</option></select>
+              <span id="peEvTotal" class="small muted" role="status"></span>
+              <span class="pe-dir"><button id="ppModelos" class="sm">Modelos</button> <button type="button" id="peEvImprimir" class="sm">Imprimir evoluções</button></span>
+            </div>
+            <div id="ppEvolucoes"></div>
+            <p id="peEvVazio" class="muted estado-vazio" hidden>Nenhuma evolução com esses filtros.</p>
+            <h3 class="mn-h">Fichas da especialidade</h3>
+            <div id="ppFichas"></div>
+          </div>
+
+          <div id="pePainel-tratamento" data-pe-painel="tratamento" role="tabpanel" aria-labelledby="peAba-tratamento" hidden>
+            <div id="peCiclos"></div>
+            <div id="peTratLista"></div>
+          </div>
+
+          <div id="pePainel-exames" data-pe-painel="exames" role="tabpanel" aria-labelledby="peAba-exames" hidden>
+            <div id="peExLista"></div>
+            <h3 class="mn-h">Imagem e procedimentos diagnósticos</h3>
+            <div id="peImagem"></div>
+          </div>
+
+          <div id="pePainel-estadiamento" data-pe-painel="estadiamento" role="tabpanel" aria-labelledby="peAba-estadiamento" hidden><div id="peRhc"></div></div>
+          <div id="pePainel-navegacao" data-pe-painel="navegacao" role="tabpanel" aria-labelledby="peAba-navegacao" hidden><div id="peNav"></div></div>
+          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peCuidLista"></div></div>
+
+          <div id="pePainel-linha" data-pe-painel="linha" role="tabpanel" aria-labelledby="peAba-linha" hidden>
+            <div class="pe-filtros"><select id="ppTipo" aria-label="Tipo de registro"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select></div>
+            <h3 class="mn-h">Atendimentos agendados</h3>
+            <div id="ppAgenda"></div>
+            <h3 class="mn-h">Atendimentos anteriores</h3>
+            <div id="ppLinha"></div>
+          </div>
+
+          <div id="pePainel-anexos" data-pe-painel="anexos" role="tabpanel" aria-labelledby="peAba-anexos" hidden><div id="peAnexos"></div></div>
+          <div id="pePainel-acessos" data-pe-painel="acessos" role="tabpanel" aria-labelledby="peAba-acessos" hidden><div id="peAcessos"></div></div>
+        </div>
       </section>
 
       <section id="tab-consultorio" class="tab" hidden>

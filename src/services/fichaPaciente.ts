@@ -9,6 +9,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { getPatient } from './patientAdmin.js';
 import { avaliar } from './bloqueioDebito.js';
+import { doPaciente as responsaveisDo } from './responsaveis.js';
 import { alertas as alertasDo, idsUnificados } from './pacienteExtra.js';
 
 export const FALTA_MUITO = { faltas: 3, taxa: 0.3 };
@@ -64,8 +65,19 @@ export async function ficha(db: Db, ctx: Ctx, patientId: string) {
         WHERE r.patient_id = ANY($2::uuid[]) AND r.cancelled_at IS NULL ORDER BY r.referred_on DESC, r.created_at DESC LIMIT 1) AS encaminhador`, [patientId, ids]),
     db.query(`SELECT m.source_id AS id, p.medical_record AS prontuario, m.merged_at AS em, m.merged_by AS por, m.kept AS ficou
       FROM patient_merges m JOIN patients p ON p.id = m.source_id WHERE m.target_id = $1 ORDER BY m.merged_at`, [patientId])]);
+  // histórico de chegadas (senha da recepção) e, só para quem mexe no cadastro, os responsáveis ativos (ADR-707)
+  const { rows: chegadas } = await db.query(
+    `SELECT q.arrived_at AS em, q.code AS senha, q.status AS situacao, pr.name AS servico, pf.name AS prestador,
+            CASE WHEN q.first_called_at IS NOT NULL THEN greatest(0, round(extract(epoch FROM q.first_called_at - q.arrived_at) / 60))::int END AS espera_min
+       FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id JOIN procedures pr ON pr.id = a.procedure_id
+       LEFT JOIN professionals pf ON pf.id = a.professional_id
+      WHERE q.patient_id = ANY($1::uuid[]) AND q.status <> 'cancelado' ORDER BY q.arrived_at DESC LIMIT 5`, [ids]);
+  const responsaveis = ['recepcao', 'admin'].includes(ctx.role)
+    ? (await responsaveisDo(db, { prontuario: paciente.prontuario })).responsaveis.filter((r) => !r.revogado) : null;
   return {
     paciente,
+    chegadas: chegadas as { em: Date; senha: string; situacao: string; servico: string; prestador: string | null; espera_min: number | null }[],
+    responsaveis,
     alergias: { ativas: alergias, nega_alergias: sem?.nega === true && !alergias.length, verificado: sem?.nega !== null && sem?.nega !== undefined || alergias.length > 0 },
     proximos,
     documentos,

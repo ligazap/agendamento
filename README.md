@@ -233,6 +233,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Mensagens pelo portal:** o paciente tira dúvidas no portal; a equipe responde numa fila com responsável, prazo e respostas prontas. Não serve para urgência. Ver ADR-704.
 - **Simulador de agenda:** efeito de abrir turno, dar férias ou mudar a duração, com vagas e pacientes afetados, antes de aplicar. Ver ADR-705.
 - **Descrição cirúrgica e implantes:** relato do cirurgião com texto congelado, lote e série dos implantes e busca de recolhimento. Ver ADR-706.
+- **Paciente e prontuário em alta densidade:** prontuário em abas com a faixa do paciente fixa, resumo ao lado da agenda, legenda que filtra e busca por nascimento. Ver ADR-707.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

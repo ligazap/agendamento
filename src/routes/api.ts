@@ -796,9 +796,10 @@ api.get('/appointments', allow(...STAFF), h(async (req, res) => {
 // endereço pelo CEP para o cadastro (ADR-525): o servidor consulta o ViaCEP; a página não fala com sites de fora
 api.get('/cep/:cep', allow(...STAFF), h(async (req, res) => { res.json(await buscarCep(String(req.params.cep))); }));
 api.get('/patients', allow(...STAFF), h(async (req, res) => {
-  const q = z.union([z.object({ prontuario: z.string().trim().min(2).max(40) }).strict(), z.object({ busca: z.string().trim().min(2, 'digite ao menos 2 caracteres') })]).parse(req.query);
+  const q = z.union([z.object({ prontuario: z.string().trim().min(2).max(40) }).strict(), z.object({ nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'data no formato AAAA-MM-DD'), busca: z.string().trim().max(120).default('') }).strict(),
+    z.object({ busca: z.string().trim().min(2, 'digite ao menos 2 caracteres') })]).parse(req.query);
   // o prontuário exato vem do seletor de paciente, que já achou a pessoa pelo CPF ou nome (ADR-516)
-  res.json({ pacientes: await tx(req, (db) => ('prontuario' in q ? patientByRecord(db, q.prontuario) : searchPatients(db, q.busca))) });
+  res.json({ pacientes: await tx(req, (db) => ('prontuario' in q ? patientByRecord(db, q.prontuario) : searchPatients(db, q.busca, 'nascimento' in q ? q.nascimento : undefined))) });
 }));
 
 // possível cadastro duplicado, antes de salvar (ADR-526): aviso, não bloqueio

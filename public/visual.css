@@ -938,3 +938,78 @@ main:has(> .eq-urgente) > :is(#tab-inicio, #tab-meudia) { margin-top: 0; }
 .tab table[data-larga] { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .tab table[data-larga] thead th { position: static; }
 @media (max-width: 700px) { .tela-cab { gap: .5rem; } }
+
+/* ============================================================ paciente e prontuário em alta densidade (ADR-707) */
+.cpf-m { font-variant-numeric: tabular-nums; white-space: nowrap; } .cpf-ver, .pp-rc .link { min-height: 24px; padding: 0; font-size: 12px; } .fp-alerta-chip .link { min-height: 22px; padding: 0 .2rem; font-size: 12.5px; }
+
+/* resumo do paciente ao lado da tela */
+.ficha-rapida { width: min(480px, 100vw); padding: 1rem 1.1rem; }
+.fr-cab { gap: .7rem; margin-bottom: .6rem; padding-right: 0; } .fr-cab > div { min-width: 0; overflow-wrap: anywhere; }
+.fr-cab h2 { font-size: 1.1rem; } .fr-avatar { width: 56px; height: 56px; border-radius: var(--radius); overflow: hidden; }
+.fr-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.fr-alertas { margin-bottom: .6rem; } .ficha-rapida .fr-acoes { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .7rem; }
+.fr-dados { gap: .3rem .8rem; margin-bottom: .5rem; }
+.fr-dados div { min-width: 0; padding: .15rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.fr-dados dt { font-size: 11.5px; font-weight: 600; text-transform: none; letter-spacing: 0; } .fr-dados dd { overflow-wrap: anywhere; font-size: 13px; }
+.fr-dados .fr-largo { grid-column: 1 / -1; } .fr-num { grid-template-columns: repeat(3, 1fr); }
+.ficha-rapida h3 { margin: .8rem 0 .3rem; font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.fr-lista { gap: 0; } .fr-lista li { padding: .3rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.fr-espera { color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .ficha-rapida { animation: none; } }
+
+/* lista de pacientes */
+#pacBusca { flex: 1 1 260px; max-width: 420px; }
+#pacList td { font-size: 13.5px; } #pacList td:first-child { min-width: 170px; } #pacList td:nth-child(2), #pacList td:nth-child(3), #pacList td:nth-child(4), #pacList .sub { white-space: nowrap; }
+.pac-acoes { min-width: 200px; gap: .25rem; } .pac-ver, .pac-acoes button { white-space: nowrap; }
+.pac-ver { display: inline-grid; place-items: center; min-width: 34px; padding: 0 .4rem; }
+.pac-ver .ico, .aa-nome .ico { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ficha: rótulo em cima do valor, em colunas, para caber mais sem cortar */
+.fp-grupos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: .7rem; }
+.fp-grupos section { padding: .6rem .8rem .7rem; }
+.fp-grupos h3 { margin: 0 0 .35rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.fp-grupos dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem .9rem; }
+.fp-grupos dl > div { display: block; min-width: 0; padding: 0; border: 0; }
+.fp-grupos dt { font-size: 12px; } .fp-grupos dd { font-size: 13.5px; overflow-wrap: anywhere; }
+.fp-ind-topo { gap: .5rem; margin-bottom: .7rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } .fp-ind-topo > div { padding: .4rem .7rem; }
+.fp-cheg { margin: 0; padding: 0; list-style: none; } .fp-cheg li { display: flex; flex-wrap: wrap; gap: .1rem .6rem; padding: .25rem 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.fp-cheg li:last-child { border-bottom: 0; } .fp-cheg small { margin-left: auto; color: var(--muted); }
+.fp-acoes { flex-wrap: wrap; }
+
+/* prontuário: faixa fixa do paciente com as abas */
+#ppFaixa { position: sticky; top: calc(var(--topo-h) + var(--faixa-h)); z-index: 7; margin: 0 0 .8rem; padding: .55rem .8rem 0; box-shadow: var(--shadow-1); }
+.pe-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .4rem 1rem; }
+.pe-ident { display: flex; flex: 1 1 460px; gap: .7rem; min-width: 0; }
+.pe-foto { display: grid; place-items: center; flex: none; width: 56px; height: 56px; overflow: hidden; border-radius: var(--radius); background: var(--primaria); color: #fff; font-size: 18px; font-weight: 700; }
+.pe-foto img { width: 100%; height: 100%; object-fit: cover; }
+.pe-quem { min-width: 0; } .pe-quem h3 { margin: 0; font-size: 1.1rem; color: var(--ink); overflow-wrap: anywhere; } .pe-quem h3 small { color: var(--muted); font-weight: 400; }
+.pe-dados { display: flex; flex-wrap: wrap; gap: 0 .9rem; margin: .1rem 0 .3rem; font-size: 13px; color: var(--ink); } .pe-dados small { color: var(--muted); font-size: 12px; }
+.pe-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem .8rem; } .pe-acoes .actions { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; }
+.pe-acoes .actions[hidden] { display: none; }
+.pe-abas { margin: .35rem -.8rem 0; padding: 0 .4rem; border-bottom: 0; border-top: 1px solid var(--line); scrollbar-width: thin; }
+.fp-abas [role=tab] { flex: none; white-space: nowrap; }
+.pe-abas [role=tab] { padding: .35rem .4rem; font-size: 13px; white-space: nowrap; }
+.pe-n { display: inline-block; min-width: 18px; padding: 0 .3rem; border-radius: 9px; background: var(--surface-2); color: var(--ink); font-size: 11.5px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+#ppCorpo thead th { top: calc(var(--topo-h) + var(--faixa-h) + var(--pe-alto, 0px)); }
+#ppCorpo > [data-pe-painel] { scroll-margin-top: calc(var(--topo-h) + var(--faixa-h) + var(--pe-alto, 0px)); }
+.pe-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 0 1rem; } .pe-duas > div { min-width: 0; overflow-x: auto; }
+.pe-avisos:empty { display: none; }
+#ppCab .pp-resumo { gap: .5rem; margin: 0 0 .6rem; } #ppCab .pp-rc { padding: .45rem .7rem; background: var(--card); } #ppCab .pp-rc h4 { margin-bottom: .25rem; text-transform: none; letter-spacing: 0; }
+.pe-filtros, .pe-grupos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+.pe-filtros input, .pe-filtros select { width: auto; } .pe-filtros input[type=search] { flex: 1 1 200px; max-width: 320px; } .pe-dir { margin-left: auto; }
+.pe-grupos [aria-pressed="true"], .pe-cats [aria-pressed="true"] { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+#ppEvolucoes .pp-ev { margin: 0 0 .6rem; padding: .5rem .8rem; border-left: 1px solid var(--line); box-shadow: none; font-size: 13.5px; line-height: 1.5; }
+#ppEvolucoes .pp-ev-cab { margin-bottom: .3rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); } #ppEvolucoes .pp-ev > p { max-width: 95ch; }
+.pe-cartao { margin: 0 0 .7rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.pe-cartao > header { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; } .pe-cartao h4 { margin: 0; font-size: 14.5px; color: var(--ink); } .pe-cartao header .sub { margin-left: auto; }
+.pe-estadio { display: flex; align-items: baseline; gap: .6rem; margin: .4rem 0; } .pe-estadio b { font-size: 1.7rem; line-height: 1.1; color: var(--ink); } .pe-estadio span { color: var(--muted); font-size: 13px; }
+.pe-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .4rem .9rem; margin: 0; } .pe-dl dt { color: var(--muted); font-size: 12px; } .pe-dl dd { margin: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.pe-ciclos, .pe-etapas { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0; padding: 0; list-style: none; }
+.pe-ciclos li, .pe-etapas li { display: grid; min-width: 104px; padding: .3rem .55rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface-2); font-size: 13px; }
+.pe-ciclos small, .pe-etapas small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pe-ciclos .is-feito, .pe-etapas .is-feito { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); background: var(--ok-bg); } .pe-ciclos .is-feito small, .pe-etapas .is-feito small { color: var(--ink); }
+.pe-anexos { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; align-items: start; } .pe-cats { display: grid; gap: .25rem; }
+.pe-cats button { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 32px; padding: .25rem .6rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card); color: var(--ink); text-align: left; font-size: 13px; }
+.pe-dialogo { max-height: 60vh; overflow: auto; }
+@media (max-width: 900px), (max-height: 620px) { #ppFaixa { position: static; } #ppCorpo { --pe-alto: 0px !important; } }
+@media (max-width: 700px) { .pe-anexos { grid-template-columns: 1fr; } .pe-acoes { justify-content: flex-start; } }

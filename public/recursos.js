@@ -1,6 +1,7 @@
 // Croft — leva 3 de melhorias (ADR-360 a ADR-369), tudo no navegador e sem serviço pago:
 // aplicativo instalável, notificações, modo painel (TV), ditado por voz, leitor de código pela câmera, tour,
 // novidades e ficha rápida do paciente. Colunas das tabelas ficam em tabelas.js; carga da semana em telas.js.
+import { idadeCompleta, iniciais } from './pep.js';
 import { lerCodigo39 } from './codigo39.js';
 import { icone } from './icones.js';
 
@@ -269,6 +270,14 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzz', data: 'dezembro de 2026', titulo: 'Prontuário em abas, resumo do paciente e agenda mais compacta', aba: 'prontuario', itens: [
+    'Prontuário: a faixa do paciente fica fixa com foto, alergias e alertas, e o conteúdo foi dividido em abas. Resumo, evoluções, tratamento, exames, estadiamento, navegação, cuidados, linha do tempo e anexos.',
+    'Evoluções: filtre por texto, tipo ou profissional e imprima só as que aparecem na tela.',
+    'Agenda: clique no nome do paciente para ver o resumo dele ao lado, sem sair da grade. A legenda mostra quantos há em cada situação e filtra ao clicar.',
+    'Médicos do dia: cada cartão traz os próximos horários livres e quantos são encaixe, retorno e prioridade.',
+    'Pacientes: busque só pela data de nascimento e confira o nome da mãe na lista.',
+    'CPF: aparece mascarado no resumo, na ficha e no prontuário. Recepção, faturamento e administração podem mostrar.',
+  ] },
   { versao: '2026-12-zzzz', data: 'dezembro de 2026', titulo: 'Mensagens do portal, simulador de agenda e descrição cirúrgica', aba: 'mensagensportal', itens: [
     'Mensagens do portal: o paciente escreve a dúvida no portal e ela cai numa fila com prazo, responsável e respostas prontas. O WhatsApp avisa quando a equipe responde.',
     'Simulador de agenda: veja as vagas e os pacientes afetados antes de abrir um turno, marcar férias ou mudar a duração da consulta. Nada muda até você confirmar.',
@@ -714,44 +723,71 @@ function novidades() {
   return abrir;
 }
 
-// ------------------------------------------------------------------ ADR-369: ficha rápida do paciente
-function fichaRapida(api, irPara) {
+// ------------------------------------------------------------------ CPF mascarado nas telas de consulta (ADR-707)
+// Recepção, faturamento e administração veem o número ao clicar em "Mostrar"; os demais, só a parte do meio.
+export const cpfMascarado = (c) => (c ? `***.${c.slice(3, 6)}.${c.slice(6, 9)}-**` : '');
+export const cpfHtml = (c, papel) => (!c ? '' : `<span class="cpf-m">${cpfMascarado(c)}</span>${['recepcao', 'faturamento', 'admin'].includes(papel) ? ` <button type="button" class="link cpf-ver" data-cpf="${esc(c)}" aria-label="Mostrar o CPF completo">Mostrar</button>` : ''}`);
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest?.('.cpf-ver');
+  if (!b) return;
+  const m = b.previousElementSibling, aberto = !m.textContent.startsWith('*');
+  m.textContent = aberto ? cpfMascarado(b.dataset.cpf) : b.dataset.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  b.textContent = aberto ? 'Mostrar' : 'Ocultar'; b.setAttribute('aria-label', aberto ? 'Mostrar o CPF completo' : 'Ocultar o CPF');
+});
+
+// ------------------------------------------------------------------ ADR-369 e ADR-707: ficha rápida do paciente (resumo 360 ao lado da tela)
+function fichaRapida(api, irPara, g = {}) {
   const ficha = document.createElement('aside');
-  ficha.id = 'fichaRapida'; ficha.className = 'ficha-rapida'; ficha.hidden = true; ficha.setAttribute('aria-label', 'Ficha rápida do paciente');
+  ficha.id = 'fichaRapida'; ficha.className = 'ficha-rapida'; ficha.hidden = true; ficha.setAttribute('aria-label', 'Resumo do paciente');
   (document.getElementById('app') ?? document.body).append(ficha);
-  const fechar = () => { ficha.hidden = true; };
+  let volta = null, seq = 0, foto = null;
+  const fechar = () => { seq += 1; ficha.hidden = true; if (foto) { URL.revokeObjectURL(foto); foto = null; } if (volta?.isConnected) volta.focus(); volta = null; };
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ficha.hidden && !document.querySelector('dialog[open]')) fechar(); });
+  const hm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: g.tz?.() });
+  const dt = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: g.tz?.() });
   return async (pac) => {
+    if (ficha.hidden) volta = document.activeElement;
+    if (foto) { URL.revokeObjectURL(foto); foto = null; }
+    const n = ++seq;
     ficha.hidden = false;
-    ficha.innerHTML = `<p class="muted estado-carregando" role="status">Carregando…</p>`;
-    let d;
-    try { d = await api('GET', `/patients/${pac.id}/appointments?limite=40`); } catch (e) { ficha.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p><button type="button" data-fechar>Fechar</button>`; ficha.querySelector('[data-fechar]').onclick = fechar; return; }
-    const p = d.paciente, agora = Date.now();
-    const ativos = ['agendado', 'confirmado', 'em_atendimento'];
-    const prox = d.agendamentos.filter((a) => new Date(a.inicio).getTime() >= agora - 3600e3 && ativos.includes(a.status)).sort((a, b) => new Date(a.inicio) - new Date(b.inicio)).slice(0, 5);
-    const pass = d.agendamentos.filter((a) => new Date(a.inicio).getTime() < agora - 3600e3).sort((a, b) => new Date(b.inicio) - new Date(a.inicio)).slice(0, 5);
-    const faltas = d.agendamentos.filter((a) => a.status === 'faltou').length;
-    const linha = (a) => `<li><span class="fr-quando">${dataBr(a.inicio)} ${new Date(a.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
-      <span class="fr-o-que">${esc(a.servico)}<small>${esc([a.sala, a.prestador?.nome].filter(Boolean).join(' · '))}</small></span><span class="badge b-${esc(a.status)}">${esc(a.status.replace('_', ' '))}</span></li>`;
-    ficha.innerHTML = `<header class="fr-cab"><span class="fr-avatar">${esc((p.nome_social || p.nome).split(' ').map((x) => x[0]).slice(0, 2).join(''))}</span>
-        <div><h2>${esc(p.nome_social || p.nome)}</h2><p>${p.nome_social ? `Nome civil: ${esc(p.nome)} · ` : ''}${p.idade != null ? `${p.idade} anos · ` : ''}${esc(p.sexo ?? '')}</p></div>
+    ficha.innerHTML = `<p class="muted estado-carregando" role="status">Carregando…</p><button type="button" class="fr-fechar" aria-label="Fechar">×</button>`;
+    ficha.querySelector('.fr-fechar').onclick = fechar;
+    let f, d;
+    try { [f, d] = await Promise.all([api('GET', `/patients/${pac.id}/ficha`), api('GET', `/patients/${pac.id}/appointments?limite=40`)]); }
+    catch (e) { if (n !== seq) return; ficha.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p><button type="button" data-fechar>Fechar</button>`; ficha.querySelector('[data-fechar]').onclick = fechar; return; }
+    if (n !== seq) return;   // já abriu outro paciente ou fechou
+    const p = f.paciente, i = f.indicadores, papel = g.papel?.(), agora = Date.now(), nome = p.nome_social || p.nome;
+    const pass = d.agendamentos.filter((a) => new Date(a.inicio).getTime() < agora - 3600e3).slice(0, 5);
+    const linha = (quando, o, sub, sit) => `<li><span class="fr-quando">${esc(quando)}</span><span class="fr-o-que">${esc(o)}<small>${esc(sub)}</small></span>${sit}</li>`;
+    const selo = (st) => (g.badge ? g.badge(st) : `<span class="badge b-${esc(st)}">${esc(String(st).replaceAll('_', ' '))}</span>`);
+    const dado = (rot, html, largo) => `<div${largo ? ' class="fr-largo"' : ''}><dt>${rot}</dt><dd>${html || '<span class="muted">—</span>'}</dd></div>`;
+    const venc = p.carteirinha_validade, hoje = new Date().toLocaleDateString('sv-SE', { timeZone: g.tz?.() });
+    const fone = (t) => (g.fone ? g.fone(t) : t) ?? '';
+    const emerg = [p.contato_emergencia, p.parentesco_emergencia && `(${p.parentesco_emergencia})`, fone(p.telefone_emergencia)].filter(Boolean).join(' ');
+    const podeAgendar = ['recepcao', 'admin'].includes(papel) && !p.unificado_em;
+    ficha.innerHTML = `<header class="fr-cab"><span class="fr-avatar" id="frFoto" aria-hidden="true">${esc(iniciais(nome))}</span>
+        <div><h2>${esc(nome)}</h2><p>${p.nome_social ? `Nome civil: ${esc(p.nome)} · ` : ''}${esc([idadeCompleta(p.data_nascimento, hoje), { F: 'feminino', M: 'masculino' }[p.sexo], p.data_nascimento && `nasc. ${p.data_nascimento.split('-').reverse().join('/')}`].filter(Boolean).join(' · '))}</p></div>
         <button type="button" class="fr-fechar" title="Fechar (Esc)" aria-label="Fechar">×</button></header>
-      <dl class="fr-dados"><div><dt>Prontuário</dt><dd>${esc(p.prontuario ?? '—')}</dd></div><div><dt>Convênio</dt><dd>${esc(p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular')}</dd></div>
-        <div><dt>CNS</dt><dd>${esc(p.cns ?? '—')}</dd></div><div><dt>Atendimentos</dt><dd>${Number(d.total)}${faltas ? ` · <b class="fr-faltas">${faltas} falta(s)</b>` : ''}</dd></div></dl>
-      <h3>Próximos</h3>${prox.length ? `<ul class="fr-lista">${prox.map(linha).join('')}</ul>` : '<p class="muted small">Nenhum horário marcado.</p>'}
-      <h3>Últimos</h3>${pass.length ? `<ul class="fr-lista">${pass.map(linha).join('')}</ul>` : '<p class="muted small">Sem histórico.</p>'}
-      <div class="fr-acoes"><button type="button" class="primary" data-fr-abrir>Abrir em Pacientes</button></div>`;
-    ficha.querySelector('.fr-fechar').addEventListener('click', fechar);
-    ficha.querySelector('[data-fr-abrir]').addEventListener('click', () => {
-      fechar(); irPara({ tab: 'pacientes' });
-      const c = document.getElementById('pacBusca'); if (c) { c.value = p.prontuario ?? p.nome; c.form?.requestSubmit(); }
-    });
+      <div class="fp-alertas fr-alertas">${g.alertas?.(f) ?? ''}</div>
+      <div class="fr-acoes">${podeAgendar ? '<button type="button" class="primary sm" data-fr="agendar">Agendar</button>' : ''}<button type="button" class="sm" data-fr="ficha">Ficha completa</button><button type="button" class="sm" data-fr="pep">Prontuário</button><button type="button" class="sm" data-fr="hist">Histórico</button></div>
+      <dl class="fr-dados">${dado('Prontuário', esc(p.prontuario ?? ''))}${dado('CPF', cpfHtml(p.cpf, papel))}
+        ${dado('Convênio', esc(p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular'))}${dado('Carteirinha', venc ? `${venc < hoje ? '<b class="fr-faltas">vencida em ' : '<span>válida até '}${esc(venc.split('-').reverse().join('/'))}${venc < hoje ? '</b>' : '</span>'}` : '')}
+        ${dado('WhatsApp', esc(fone(p.telefone)))}${dado('Nome da mãe', esc(p.nome_mae ?? ''))}
+        ${dado('Emergência', esc(emerg), true)}${(f.responsaveis ?? []).length ? dado('Responsáveis', f.responsaveis.map((r) => `${esc(r.nome)} (${esc(r.parentesco_nome)}${r.responsavel_legal ? ', legal' : ''}) ${esc(fone(r.telefone))}`).join('<br>'), true) : ''}</dl>
+      <dl class="fr-dados fr-num">${dado('Atendidos', String(i.realizados))}${dado('Faltas', i.falta_muito ? `<b class="fr-faltas">${i.faltas}</b>` : String(i.faltas))}${dado('Em aberto', f.financeiro.pendencia.quantidade ? `<b class="fr-faltas">${f.financeiro.pendencia.quantidade} pendência(s)</b>` : 'nada')}</dl>
+      <h3>Próximos</h3>${f.proximos.length ? `<ul class="fr-lista">${f.proximos.slice(0, 5).map((a) => linha(`${a.data.split('-').reverse().join('/')} ${a.hora}`, a.servico, [a.sala, a.prestador].filter(Boolean).join(' · '), selo(a.status))).join('')}</ul>` : '<p class="muted small">Nenhum horário marcado.</p>'}
+      <h3>Últimas chegadas</h3>${(f.chegadas ?? []).length ? `<ul class="fr-lista">${f.chegadas.map((c) => linha(`${dt(c.em)} ${hm(c.em)}`, c.servico, [`senha ${c.senha}`, c.prestador].filter(Boolean).join(' · '), c.espera_min == null ? '' : `<span class="fr-espera">esperou ${c.espera_min} min</span>`)).join('')}</ul>` : '<p class="muted small">Nenhuma chegada registrada na recepção.</p>'}
+      <h3>Atendimentos anteriores</h3>${pass.length ? `<ul class="fr-lista">${pass.map((a) => linha(`${dt(a.inicio)} ${hm(a.inicio)}`, a.servico, [a.sala, a.prestador?.nome].filter(Boolean).join(' · '), selo(a.status))).join('')}</ul>` : '<p class="muted small">Sem histórico.</p>'}`;
+    ficha.scrollTop = 0;
+    ficha.querySelector('.fr-fechar').onclick = fechar;
+    ficha.querySelectorAll('[data-fr]').forEach((b) => b.addEventListener('click', () => { volta = null; fechar(); g[b.dataset.fr]?.(p); }));
+    if (f.tem_foto && g.apiBlob) g.apiBlob(`/patients/${p.id}/foto`).then((x) => { if (n !== seq) return; foto = URL.createObjectURL(x); ficha.querySelector('#frFoto').innerHTML = `<img src="${foto}" alt="">`; }).catch(() => {});
     ficha.querySelector('.fr-fechar').focus();
   };
 }
 
 /** Liga a leva 3. Devolve as ações para a busca geral e o abridor da ficha do paciente. */
-export function iniciarRecursos({ api, irPara }) {
+export function iniciarRecursos({ api, irPara, paciente }) {
   const acoesTopo = document.querySelector('.topbar .user-acoes');
   if (acoesTopo && !document.getElementById('instalarBtn')) {
     acoesTopo.insertAdjacentHTML('afterbegin', `<button type="button" id="instalarBtn" class="link" ${pedidoInstalar ? '' : 'hidden'}>${icone('baixar')}Instalar aplicativo</button>`);
@@ -762,7 +798,7 @@ export function iniciarRecursos({ api, irPara }) {
   prefsExtras(equipar);
   const painel = modoPainel();
   const abrirNovidades = novidades();
-  const abrirFicha = fichaRapida(api, irPara);
+  const abrirFicha = fichaRapida(api, irPara, paciente);
   setTimeout(() => tour(), 1200);
   return {
     abrirFicha, lerCodigo: temLeitor() ? lerCodigo : null,

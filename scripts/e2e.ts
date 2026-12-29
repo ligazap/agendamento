@@ -8519,7 +8519,8 @@ async function main() {
     await secaoAcessosImportarEncaminhadores(q1);
     await secaoFichasControladosCompra(q1);
     await secaoBeiraFeridasProducao(q1);
-  await secaoMensagensSimuladorCirurgia(q1);
+    await secaoMensagensSimuladorCirurgia(q1);
+    await pacienteDensoE2e(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
   }
 
@@ -23270,4 +23271,38 @@ async function secaoMensagensSimuladorCirurgia(q1: (sql: string, params?: unknow
   const novas = ['portal_threads', 'portal_messages', 'portal_reply_templates', 'portal_message_settings', 'surgical_note_templates', 'surgical_notes', 'surgical_implants'];
   const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'portal_messages', 'UPDATE') AS msg FROM pg_class c WHERE c.relname = ANY($1)`, [novas]), outro = await linhasOutroTenant(novas);
   check('RLS nas 7 tabelas, sem DELETE, mensagem sem UPDATE, outro hospital não vê nada', rl.rls === 7 && rl.pol === 7 && !rl.del && !rl.msg && outro === 0, [rl, outro]);
+}
+
+/** Paciente em alta densidade (ADR-707): busca por nascimento, chegadas e responsáveis na ficha, faixa do prontuário e destaques da agenda. */
+async function pacienteDensoE2e(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB2. Paciente e prontuário em alta densidade (ADR-707)');
+  const T = '10000000-0000-4000-8000-000000000001', p = (r: any) => (r.body?.pacientes ?? []).map((x: any) => x.prontuario).sort().join();
+  const novo = async (nome: string, pr: string, cpf: string, mae: string, social: string | null = null) => (await q1(`INSERT INTO patients_data (tenant_id, medical_record, name, social_name, birth_date, cpf_enc, cpf_hash, mother_name, sex) SELECT $1, $2, $3, $6, '1941-02-28', private.pii_enc($4), private.pii_hash($4), $5, 'F' RETURNING id`, [T, pr, nome, cpf, mae, social]))[0].id as string;
+  const a = await novo('Homônima Teste Densa', 'PT707A', '70770770707', 'Mãe Um');
+  await novo('Homônima Teste Densa', 'PT707B', '70770770708', 'Mãe Dois', 'Hô Densa');
+  const g = (c: string, k: any = 'recepcao') => call(k, 'GET', `/api/v1${c}`), so = await g('/patients?nascimento=1941-02-28');
+  check('busca só pela data de nascimento, com o nome da mãe de cada homônimo', so.status === 200 && p(so) === 'PT707A,PT707B' && so.body.pacientes.map((x: any) => x.nome_mae).sort().join() === 'Mãe Dois,Mãe Um', so.body);
+  check('nascimento com o nome, e a data digitada junto do nome', p(await g('/patients?nascimento=1941-02-28&busca=Densa')) === 'PT707A,PT707B' && p(await g(`/patients?busca=${encodeURIComponent('Densa 28/02/1941')}`)) === 'PT707A,PT707B' && p(await g(`/patients?busca=${encodeURIComponent('28/02/1941')}`)) === 'PT707A,PT707B' && p(await g('/patients?nascimento=1941-02-27&busca=Densa')) === '');
+  check('data que não existe ou fora do formato é recusada', (await g('/patients?nascimento=1941-02-30')).body?.erro?.codigo === 'DATA_INVALIDA' && (await g(`/patients?busca=${encodeURIComponent('31/02/1941')}`)).status === 422 && (await g('/patients?nascimento=28/02/1941')).status === 400);
+  check('outro hospital não acha pela data; o bot não lista pacientes', p(await g('/patients?nascimento=1941-02-28', 'recVida')) === '' && (await g('/patients?nascimento=1941-02-28', 'bot')).status === 403);
+
+  // uma consulta de retorno, com a chegada na recepção
+  const [pc] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND name ILIKE 'retorno%' LIMIT 1`, [T]), [sl] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório 707', 'consultorio') RETURNING id`, [T]);
+  const [md] = await q1(`INSERT INTO professionals (tenant_id, name, kind, council) VALUES ($1, 'Dra. Densa 707', 'medico', 'CRM-SP 707707') RETURNING id`, [T]);
+  const [ap] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by) VALUES ($1, 'AG-707-1', 'consulta', 'retorno', 'realizado', $2, $3, $4, $5, now() - interval '2 days', now() - interval '2 days' + interval '20 minutes', 'recepcao', 'e2e') RETURNING id`, [T, a, md.id, pc.id, sl.id]);
+  await q1(`INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, status, arrived_at, checked_in_by, first_called_at, called_at, called_by, called_room_id, served_at) VALUES ($1, current_date - 2, 7070, 'N7070', $2, $3, $4, 'em_atendimento', now() - interval '49 hours', 'e2e', now() - interval '49 hours' + interval '12 minutes', now() - interval '48 hours', 'e2e', $4, now() - interval '48 hours')`, [T, ap.id, a, sl.id]);
+  await call('recepcao', 'POST', '/api/v1/guardians', { prontuario: 'PT707A', nome: 'Filha Densa', parentesco: 'filho', telefone: '11986450777', responsavel_legal: true });
+  const [fr, ff] = [await g(`/patients/${a}/ficha`), await g(`/patients/${a}/ficha`, 'farmacia')];
+  check('ficha: a chegada com senha, serviço e espera, e o responsável', fr.body?.chegadas?.length === 1 && fr.body.chegadas[0].senha === 'N7070' && fr.body.chegadas[0].espera_min === 12 && fr.body.chegadas[0].prestador === 'Dra. Densa 707' && fr.body.responsaveis?.[0]?.nome === 'Filha Densa', fr.body);
+  check('a farmácia vê as chegadas, mas não os responsáveis (como na tela deles)', ff.status === 200 && ff.body.chegadas.length === 1 && ff.body.responsaveis === null, ff.body);
+  check('outro hospital não abre a ficha', (await g(`/patients/${a}/ficha`, 'recVida')).status === 404);
+
+  const [ra, rb] = [(await g('/records?prontuario=PT707A')).body?.paciente, (await g('/records?prontuario=PT707B')).body?.paciente];
+  check('prontuário: nome social, sexo, sem foto nem anexos, e o CPF só mascarado', rb?.nome_social === 'Hô Densa' && ra?.nome_social === null && ra?.sexo === 'F' && ra?.tem_foto === false && ra?.anexos === 0 && ra?.cpf_mascarado === '***.707.707-**' && !JSON.stringify(ra).includes('70770770707'), [ra, rb]);
+
+  // destaques do cartão do médico: as mesmas etiquetas da grade
+  const [li] = await q1(`SELECT (start_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS d FROM appointments WHERE id = $1`, [ap.id]);
+  await q1(`INSERT INTO schedule_templates (tenant_id, name, professional_id, room_id, appointment_type, weekday, start_time, end_time, slot_minutes, valid_from) VALUES ($1, 'Grade 707', $2, $3, 'consulta', extract(isodow FROM $4::date), '02:00', '02:20', 20, $4::date)`, [T, md.id, sl.id, li.d]);
+  const sd = (await g(`/schedule-day?dia=${li.d}&profissional_id=${md.id}`)).body?.prestadores?.[0], semLinhas = (await g(`/schedule-day?dia=${li.d}`)).body?.prestadores;
+  check('agenda do dia: encaixes, retornos e prioridades por médico, também na lista sem as linhas', sd?.destaques?.retorno === 1 && sd.destaques.encaixe === 1 && sd.destaques.prioridade === 1 && semLinhas?.every((x: any) => x.destaques && !x.linhas) && semLinhas.some((x: any) => x.profissional?.id === md.id && x.destaques.prioridade === 1), [sd, li]);
 }
