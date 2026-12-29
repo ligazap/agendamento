@@ -296,6 +296,9 @@ export async function devolverInsumo(db: Db, ctx: Ctx, admId: string, b: z.infer
   const i = await itemPorCodigo(db, b.item_codigo);
   const saldo = await saldoNoDomicilio(db, admId, i.id);
   if (b.quantidade > saldo + 1e-9) throw new AppError(422, 'DEVOLUCAO_ACIMA_DO_ENVIADO', `No domicílio há ${num3(saldo)} ${i.unit} de ${i.name}`);
+  // controlado sem lote conhecido não volta à prateleira por aqui (ADR-699)
+  if ((await db.query(`SELECT 1 FROM inventory_items WHERE id = $1 AND controlled_list IS NOT NULL`, [i.id])).rowCount)
+    throw new AppError(422, 'CONTROLADO_DEVOLVIDO', `${i.name} é controlado: entregue à farmácia, que registra a entrada em Estoque com o lote e a validade`);
   // Devolução volta como lote sem identificação: o domicílio não informa de qual lote veio.
   await entrada(db, ctx, i.id, b.quantidade, { nota: `Home care ${a.code}: devolução do domicílio${b.nota ? ` (${b.nota})` : ''}` });
   await db.query(`INSERT INTO homecare_supplies (tenant_id, admission_id, inventory_item_id, kind, quantity, note, created_by) VALUES ($1,$2,$3,'devolucao',$4,$5,$6)`,

@@ -14,7 +14,7 @@ import {
   rescheduleSchema, statusSchema, updateAuthorization, cancelAppointment,
 } from '../services/appointments.js';
 import { audit } from '../services/audit.js';
-import { definirCota, descartarLote, entrada, lotesDoItem, lotesVencendo } from '../services/inventory.js';
+import { definirCota, definirReposicao, descartarLote, entrada, lotesDoItem, lotesVencendo } from '../services/inventory.js';
 import * as contagem from '../services/contagemEstoque.js';
 import * as rtTimeout from '../services/rtTimeout.js';
 import { ligazap } from './ligazap.js';
@@ -34,7 +34,7 @@ import {
 import {
   aprovarPedido, aprovarSchema, ativarFornecedor, cancelarPedido, cancelarPedidoSchema, criarFornecedor, criarPedido, enviarPedido,
   enviarSchema, fornecedorAtivoSchema, fornecedorSchema, listaPedidosSchema, listarFornecedores, listarPedidos, obterPedido, pedidoSchema,
-  receberPedido, receberSchema, sugestaoCompra,
+  receberPedido, receberSchema,
 } from '../services/compras.js';
 import {
   cancelarTitulo, cancelarTituloSchema, doPedidoSchema, lancarDoPedido, lancarTitulo, listaTitulosSchema, listarTitulos, pagarSchema,
@@ -77,6 +77,9 @@ import * as encd from '../services/encaminhadores.js';
 import * as mfa from '../services/duasEtapas.js';
 import * as bkp from '../services/copiaSeguranca.js';
 import * as ctg from '../services/contingencia.js';
+import * as fic from '../services/fichas.js';
+import * as ctl from '../services/controlados.js';
+import * as pvc from '../services/previsaoCompra.js';
 import * as alta from '../services/sumarioAlta.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
@@ -1398,8 +1401,43 @@ api.post('/inventory/lots/:id/discard', allow('farmacia'), h(async (req, res) =>
 
 api.patch('/inventory/:id', allow('farmacia'), h(async (req, res) => {
   const id = uuidParam(req);
-  const b = z.object({ cota_diaria: z.number().positive().nullable() }).strict().parse(req.body);
-  res.json(await tx(req, (db) => definirCota(db, req.ctx, id, b.cota_diaria)));
+  const b = z.object({ cota_diaria: z.number().positive().nullable().optional(), minimo: z.number().min(0).max(1_000_000).optional(),
+                       prazo_dias: z.number().int().min(0).max(180).nullable().optional(), cobertura_dias: z.number().int().min(1).max(180).nullable().optional() })
+    .strict().refine((x) => Object.keys(x).length > 0, 'Nada a alterar').parse(req.body);
+  const { cota_diaria, ...rep } = b;
+  res.json(await tx(req, async (db) => {
+    const r = Object.keys(rep).length ? { reposicao: await definirReposicao(db, req.ctx, id, rep) } : {};
+    return cota_diaria !== undefined ? { ...await definirCota(db, req.ctx, id, cota_diaria), ...r } : r;
+  }));
+}));
+
+// ---------------------------------------------------------------- livro de medicamentos controlados (ADR-699)
+api.get('/controlled', allow('farmacia'), h(async (req, res) => { res.json(await tx(req, (db) => ctl.painel(db, req.ctx))); }));
+api.post('/controlled/book', allow('farmacia'), h(async (req, res) => {
+  const b = ctl.livroSchema.parse(req.body);
+  const html = await tx(req, (db) => ctl.livroImpresso(db, req.ctx, b));
+  res.type('html').setHeader('Content-Disposition', `attachment; filename="livro-controlados-${b.de}-${b.ate}.html"`);
+  res.send(html);
+}));
+api.post('/controlled/check', allow('farmacia'), h(async (req, res) => {
+  const b = ctl.conferirSchema.parse(req.body);
+  res.json(await tx(req, (db) => ctl.conferir(db, req.ctx, b)));
+}));
+api.get('/controlled/items/:id', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req), q = ctl.periodoSchema.parse(req.query);
+  res.json(await tx(req, (db) => ctl.livroDoItem(db, req.ctx, id, q)));
+}));
+api.put('/controlled/items/:id', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req), b = ctl.definirSchema.parse(req.body);
+  res.json(await tx(req, (db) => ctl.definir(db, req.ctx, id, b)));
+}));
+api.post('/controlled/lots/:id/loss', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req), b = ctl.perdaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ctl.perda(db, req.ctx, id, b)));
+}));
+api.post('/controlled/lots/:id/output', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req), b = ctl.saidaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ctl.saida(db, req.ctx, id, b)));
 }));
 
 api.get('/financial', allow(...STAFF), h(async (req, res) => {
@@ -1852,7 +1890,10 @@ api.get('/purchase-orders', allow('farmacia'), h(async (req, res) => {
   const q = listaPedidosSchema.parse(req.query);
   res.json(await tx(req, (db) => listarPedidos(db, req.ctx, q)));
 }));
-api.get('/purchase-orders/suggestion', allow('farmacia'), h(async (req, res) => { res.json(await tx(req, (db) => sugestaoCompra(db))); }));
+api.get('/purchase-orders/suggestion', allow('farmacia'), h(async (req, res) => {   // ADR-700: consumo, agenda, prazo e validade
+  const q = pvc.previsaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => pvc.sugestaoCompra(db, req.ctx, q)));
+}));
 api.get('/purchase-orders/:id', allow('farmacia'), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => obterPedido(db, req.ctx, id)));
@@ -9624,6 +9665,28 @@ api.post('/records/note-templates', allow(...STAFF), h(async (req, res) => {
 api.post('/records/note-templates/:id/inactivate', allow(...STAFF), h(async (req, res) => {
   const id = uuidParam(req);
   res.json(await tx(req, (db) => pep.inativarModelo(db, req.ctx, id)));
+}));
+// fichas por especialidade (ADR-698): modelo do administrador e fichas do paciente
+api.get('/clinical-forms', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => fic.listar(db))); }));
+api.post('/clinical-forms', allow('admin'), h(async (req, res) => {
+  const b = fic.fichaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fic.criar(db, req.ctx, b)));
+}));
+api.put('/clinical-forms/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = fic.fichaSchema.parse(req.body);
+  res.json(await tx(req, (db) => fic.alterar(db, req.ctx, id, b)));
+}));
+api.patch('/clinical-forms/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = fic.situacaoSchema.parse(req.body);
+  res.json(await tx(req, (db) => fic.situacao(db, req.ctx, id, b)));
+}));
+api.get('/records/forms', allow(...STAFF), h(async (req, res) => {
+  const q = fic.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => fic.doPaciente(db, q)));
+}));
+api.post('/records/forms', allow(...STAFF), h(async (req, res) => {
+  const b = fic.preencherSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => fic.preencher(db, req.ctx, b)));
 }));
 api.get('/records/vital-signs', allow(...STAFF), h(async (req, res) => {   // ADR-649: série p/ gráfico de sinais vitais
   const q = z.object({ prontuario: z.string().trim().min(1).max(40) }).parse(req.query);

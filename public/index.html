@@ -126,6 +126,7 @@
         <button data-tab="patrimonio" data-apac-fat>Patrimônio</button>
         <button data-tab="contasaud" data-apac-fat>Auditoria de contas</button>
         <button data-tab="compras" data-compras>Compras</button>
+        <button data-tab="controlados" data-compras>Medicamentos controlados</button>
         <button data-tab="fila">Fila de espera</button>
         <button data-tab="retornos">Retornos</button>
         <button data-tab="chamada">Chamada</button>
@@ -421,6 +422,7 @@
         <button data-tab="nutricao">Nutrição</button>
         <button data-tab="prontuario">Prontuário</button>
         <button data-tab="consultorio">Consultório Médico</button>
+        <button data-tab="fichasesp">Fichas por especialidade</button>
         <button data-tab="sos">SOS</button>
         <button data-tab="laudos">Laudos</button>
         <button data-tab="patologia">Anatomia patológica</button>
@@ -1794,6 +1796,10 @@
           <button id="pcForn">Fornecedores</button>
         </div>
         <h3 class="mn-h">Sugestão de compra</h3>
+        <div class="toolbar">
+          <label class="inline">Comprar para <select id="pcCobertura"><option value="15">15 dias</option><option value="30" selected>30 dias</option><option value="45">45 dias</option><option value="60">60 dias</option><option value="90">90 dias</option></select></label>
+          <label class="inline"><input type="checkbox" id="pcTodos"> Mostrar também os itens cobertos</label>
+        </div>
         <p class="muted small" id="pcCriterio"></p>
         <div id="pcSug"></div>
         <h3 class="mn-h">Pedidos de compra</h3>
@@ -2002,7 +2008,7 @@
             <button id="ppProblema">Problema (CID-10)</button>
             <button id="ppModelos">Modelos</button>
           </span>
-          <select id="ppTipo"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select>
+          <select id="ppTipo"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select>
         </div>
         <p class="muted small">Alergias (ou "nega alergias" registrado), lista de problemas por CID-10 e evoluções SOAP assinadas, que não se alteram: a correção é por adendo. A alergia ativa aparece na central de infusão e nos alertas da prescrição de quimioterapia. As duas linhas do tempo separam o que já aconteceu do que ainda está marcado.</p>
         <div id="ppCab"></div>
@@ -2012,6 +2018,8 @@
         <div id="ppProblemas"></div>
         <h3 class="mn-h">Evoluções</h3>
         <div id="ppEvolucoes"></div>
+        <h3 class="mn-h">Fichas da especialidade</h3>
+        <div id="ppFichas"></div>
         <h3 class="mn-h">Sinais vitais</h3>
         <div id="ppVitais"></div>
         <h3 class="mn-h">Atendimentos agendados</h3>
@@ -5602,6 +5610,36 @@
         </form>
         <h3>Cópias geradas</h3>
         <div id="bsHist"></div>
+      </section>
+      <section id="tab-fichasesp" class="tab" hidden>
+        <p class="muted small">A ficha de cada especialidade, com os campos que o hospital escolher. O médico preenche no Consultório ou no Prontuário, assina, e os números marcados viram gráfico entre as consultas. Só o administrador cria e muda fichas.</p>
+        <div class="toolbar" id="fiNovas" hidden>
+          <label class="inline">Começar por <select id="fiExemplo"></select></label>
+          <button type="button" id="fiNova" class="primary">Nova ficha</button>
+        </div>
+        <div id="fiEditor"></div>
+        <div id="fiLista"></div>
+      </section>
+      <section id="tab-controlados" class="tab" hidden>
+        <p class="muted small">Livro de registro dos medicamentos da Portaria 344: toda entrada, saída, perda e acerto do estoque vira uma linha com o saldo do lote, e outra pessoa confere com o próprio login. As linhas não se alteram. Confirme com a Vigilância Sanitária da sua cidade se o livro informatizado é aceito no lugar do manuscrito.</p>
+        <h3>Esperando a segunda conferência</h3>
+        <div id="ctPend"></div>
+        <h3>Medicamentos com livro</h3>
+        <form id="ctAbrir" class="toolbar">
+          <select id="ctNovoItem" required aria-label="Item do estoque"></select>
+          <select id="ctNovaLista" required aria-label="Lista da Portaria 344"></select>
+          <button>Abrir livro</button>
+        </form>
+        <div id="ctItens"></div>
+        <h3>Consultar e imprimir</h3>
+        <form id="ctPeriodo" class="toolbar">
+          <label class="inline">De <input type="date" id="ctDe" required></label>
+          <label class="inline">Até <input type="date" id="ctAte" required></label>
+          <button value="ver">Atualizar</button>
+          <label class="inline">Responsável técnico <input id="ctResp" minlength="3" maxlength="120" placeholder="Nome e CRF"></label>
+          <button class="primary" value="imprimir">Imprimir livro</button>
+        </form>
+        <div id="ctLivro"></div>
       </section>
       <section id="tab-contingencia" class="tab" hidden>
         <p class="muted small">Para trabalhar quando a internet ou o sistema cair. Gere o pacote no começo do dia e deixe impresso ou salvo no computador da recepção. Quando o sistema voltar, lance aqui o que foi feito no papel.</p>

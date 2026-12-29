@@ -382,3 +382,25 @@ tr.aa-st-bloqueado > td { background: var(--bloq-bg); }
 .mf-codigos { columns: 2; font-size: 1rem; line-height: 1.9; padding: 12px; border: 1px solid var(--line); border-radius: 8px; user-select: all; }
 #bsBarra { width: min(480px, 100%); }
 #cgLista input[type="time"] { width: 7.5rem; }
+
+/* fichas por especialidade, livro de controlados e previsão de compra (ADR-698 a 700) */
+#tab-controlados h3, #tab-controlados h4, #fiLista { margin-top: 1rem; }
+.fi-cab, .fi-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; align-items: start; margin: 10px 0; }
+.fi-campo { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; align-items: end; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 8px 12px; margin: 8px 0; min-width: 0; }
+.fi-titulo { background: var(--surface-2); }
+.fi-campos > label { margin: 0; } .fi-largo, .fi-sec, .fi-marcas { grid-column: 1 / -1; }
+.fi-campo .fi-largo { grid-column: span 2; }
+.fi-marcas { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; } .fi-marcas .actions { margin-left: auto; }
+.fi-sec { margin: 10px 0 0; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.fi-ops { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; } .fi-ops legend { padding: 0; margin-bottom: 4px; } .fi-ops .error { flex-basis: 100%; }
+.fi-ob { color: var(--err); } .fi-prof { max-width: 420px; } .fi-previa { border: 1px dashed var(--line); border-radius: var(--radius-s); padding: 8px 12px; margin: 8px 0; }
+.fi-grafs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 10px 0; }
+.fi-graf { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card); }
+.fi-graf svg { display: block; width: 100%; height: auto; overflow: visible; } .fi-graf polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.fi-graf text { font-size: 11px; fill: var(--ink); } .fi-graf .fi-data { fill: var(--muted); font-size: 10px; } .fi-eixo { stroke: var(--line); }
+.fi-ponto { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .fi-alvo { fill: transparent; } .fi-graf g:hover .fi-ponto { stroke: var(--accent); }
+.fi-feita { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 8px 12px; margin: 8px 0; background: var(--card); } .fi-velha summary { color: var(--muted); text-decoration: line-through; }
+.fi-feita dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin: 10px 0; } .fi-feita dt { color: var(--muted); font-size: 12px; } .fi-feita dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-q { width: 6.5rem; }
+@media (max-width: 560px) { .fi-campo .fi-largo { grid-column: 1 / -1; } }
+#ctAbrir select, #cmFichas select, #ppFichas select { max-width: min(100%, 380px); min-width: 0; }

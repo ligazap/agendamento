@@ -2,7 +2,7 @@
  * Compras: fornecedores e pedidos de compra para o estoque.
  * Fluxo: solicitado (farmácia) → aprovado (admin, com fornecedor e preço de todos os itens) → enviado → recebido
  * (parcial ou total) ou cancelado. O recebimento dá entrada no estoque pelo ledger (inventory_movements 'entrada'),
- * com lote, validade e nota fiscal. A sugestão lista o que está abaixo do mínimo, descontando o que já foi pedido.
+ * com lote, validade e nota fiscal. A sugestão do que comprar fica em previsaoCompra.ts (ADR-700).
  */
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -84,27 +84,6 @@ export async function ativarFornecedor(db: Db, ctx: Ctx, id: string, b: z.infer<
   if (!s) throw notFound('Fornecedor');
   await audit(db, ctx, { entity: 'supplier', entityId: id, action: b.ativo ? 'reativacao' : 'desativacao' });
   return s;
-}
-
-// ------------------------------------------------------------------ sugestão de compra
-/** Itens com disponível abaixo do mínimo; sugere repor até o dobro do mínimo, descontando o que já está pedido. */
-export async function sugestaoCompra(db: Db) {
-  const { rows } = await db.query(
-    `SELECT i.id, i.code AS codigo, i.name AS nome, i.category AS categoria, i.unit AS unidade, i.min_stock AS minimo,
-            i.quantity_on_hand - i.quantity_reserved AS disponivel,
-            coalesce((SELECT sum(pi.quantity - pi.received_quantity) FROM purchase_order_items pi JOIN purchase_orders o ON o.id = pi.order_id
-                       WHERE pi.inventory_item_id = i.id AND o.status IN ('solicitado','aprovado','enviado','recebido_parcial')), 0) AS a_receber
-       FROM inventory_items i
-      WHERE i.active AND i.min_stock > 0 AND i.quantity_on_hand - i.quantity_reserved < i.min_stock
-      ORDER BY (i.quantity_on_hand - i.quantity_reserved) / nullif(i.min_stock, 0), i.name`);
-  return {
-    criterio: 'disponível abaixo do mínimo; sugere repor até 2× o mínimo, descontando o que já está pedido',
-    itens: rows.map((r: any) => {
-      const [disp, min, rec] = [Number(r.disponivel), Number(r.minimo), Number(r.a_receber)];
-      return { item_id: r.id, codigo: r.codigo, nome: r.nome, categoria: r.categoria, unidade: r.unidade, disponivel: disp, minimo: min,
-               a_receber: rec, sugerido: Math.max(0, Math.ceil(2 * min - disp - rec)) };
-    }),
-  };
 }
 
 // ------------------------------------------------------------------ pedidos

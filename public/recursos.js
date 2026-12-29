@@ -265,6 +265,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzy', data: 'dezembro de 2026', titulo: 'Fichas por especialidade, livro de controlados e previsão de compra', aba: 'consultorio', itens: [
+    'Fichas por especialidade: o administrador monta os campos; o médico preenche no Consultório ou no Prontuário e os números viram gráfico entre as consultas.',
+    'Medicamentos controlados: livro da Portaria 344 escrito pelo próprio estoque, com saldo por lote, perdas, conferência por outra pessoa e impressão.',
+    'Compras: a sugestão agora usa o consumo médio, a agenda, o prazo do fornecedor e a validade, e diz até quando pedir.',
+    'No recebimento de um medicamento controlado, o lote, a validade e a nota fiscal passam a ser obrigatórios.',
+  ] },
   { versao: '2026-12-zzx', data: 'dezembro de 2026', titulo: 'Login em duas etapas, cópia de segurança e plano para queda de internet', aba: 'contingencia', itens: [
     'Login em duas etapas (Minha conta): depois da senha, um código do aplicativo autenticador do celular. O hospital pode exigir da administração ou de todos.',
     'Cópia de segurança (administração): um arquivo cifrado com todos os dados do hospital, para guardar fora do sistema, com teste de que ele abre.',

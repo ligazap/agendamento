@@ -79,7 +79,8 @@ async function guarda(db: Db, ctx: Ctx, pacienteId: string) {
   const { rows: [g] } = await db.query(
     `SELECT count(*)::int AS n, to_char(max(d), 'YYYY-MM-DD') AS ultimo FROM (
        SELECT (start_at AT TIME ZONE $2)::date AS d FROM appointments WHERE patient_id = $1 AND status IN ('realizado', 'em_atendimento')
-       UNION ALL SELECT (signed_at AT TIME ZONE $2)::date FROM clinical_notes WHERE patient_id = $1) x`, [pacienteId, ctx.timezone]);
+       UNION ALL SELECT (signed_at AT TIME ZONE $2)::date FROM clinical_notes WHERE patient_id = $1
+       UNION ALL SELECT (signed_at AT TIME ZONE $2)::date FROM clinical_form_entries WHERE patient_id = $1) x`, [pacienteId, ctx.timezone]);
   const ate = g.ultimo ? `${Number(g.ultimo.slice(0, 4)) + GUARDA_PRONTUARIO_ANOS}${g.ultimo.slice(4)}` : null;
   return { tem_prontuario: g.n > 0, registros_clinicos: g.n, ultimo_registro: g.ultimo, guarda_ate: ate,
            pode_eliminar: g.n === 0,
