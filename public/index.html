@@ -423,6 +423,9 @@
         <button data-tab="conforto">Conforto e Dietas</button>
         <button data-tab="quimio">Prescrição de QT</button>
         <button data-tab="quimiooral">Quimioterapia oral</button>
+        <button data-tab="ligaquimio">Ligação após a quimio</button>
+        <button data-tab="dosequimio">Dose planejada e realizada</button>
+        <button data-tab="altocusto">Medicamento de alto custo</button>
         <button data-tab="infusao">Central de Infusão</button>
         <button data-tab="examesdia">Exames do dia</button>
         <button data-tab="validacaofarmacia">Validação farmacêutica</button>
@@ -2067,6 +2070,8 @@
 
           <div id="pePainel-tratamento" data-pe-painel="tratamento" role="tabpanel" aria-labelledby="peAba-tratamento" hidden>
             <div id="peCiclos"></div>
+            <div id="peDose"></div>
+            <div id="peAltoCusto"></div>
             <div id="peTratLista"></div>
           </div>
 
@@ -2778,6 +2783,31 @@
         <div id="sbvPaciente"></div>
         <div id="sbvSem"></div>
         <div id="sbvObito"></div>
+      </section>
+      <section id="tab-ligaquimio" class="tab" hidden>
+        <p class="muted small">Toda infusão realizada pede uma ligação da enfermagem entre 24 e 72 horas depois. Dias seguidos de infusão pedem uma só, depois do último. Os sintomas entram no diário, e o sinal de alarme vai para a fila de Sintomas.</p>
+        <div class="toolbar"><button type="button" id="lqmAtualizar">Atualizar</button></div>
+        <div id="lqmResumo" class="ld-resumo"></div>
+        <div id="lqmForm"></div>
+        <h3>Para ligar</h3><div id="lqmLista"></div>
+        <h3>Ligações dos últimos 30 dias</h3><div id="lqmFeitas"></div>
+      </section>
+      <section id="tab-altocusto" class="tab" hidden>
+        <p class="muted small">Remédio do paciente que vem da farmácia do Estado, de ação judicial, de doação ou do laboratório. O sistema avisa 15 dias antes de faltar para o próximo uso. O saldo é do paciente e não entra no estoque do hospital.</p>
+        <div id="acmResumo" class="ld-resumo"></div>
+        <form id="acmFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="acmSituacao"><option value="abertos">Abertos</option><option value="encerrados">Encerrados</option><option value="todos">Todos</option></select></label><label class="inline">De onde vem <select id="acmVia"><option value="">Todas</option></select></label><input id="acmBusca" aria-label="Buscar pedido" placeholder="CPF, nome ou medicamento"><button>Buscar</button><button type="button" id="acmNovo" class="primary" hidden>Novo pedido</button></form>
+        <div id="acmDetalhe"></div>
+        <div id="acmLista"></div>
+      </section>
+      <section id="tab-dosequimio" class="tab" hidden>
+        <p class="muted small">Intensidade de dose relativa: quanto da dose do protocolo foi dado, no tempo planejado. 100% é o tratamento como previsto; abaixo de 85% merece atenção. É um indicador de acompanhamento: a conduta é do médico. Comprimidos ficam em Quimioterapia oral.</p>
+        <div class="toolbar"><label class="inline">Período <select id="dzrDias"><option value="90">3 meses</option><option value="180" selected>6 meses</option><option value="365">1 ano</option><option value="1095">3 anos</option></select></label><label class="inline">Protocolo <select id="dzrProtocolo"><option value="">Todos</option></select></label><label class="inline"><input type="checkbox" id="dzrAbaixo"> Só abaixo de 85%</label><input id="dzrBusca" placeholder="Prontuário"><button type="button" id="dzrVer">Ver paciente</button></div>
+        <div id="dzrResumo" class="ld-resumo"></div>
+        <div id="dzrAviso"></div>
+        <div id="dzrPaciente"></div>
+        <h3>Tratamentos</h3><div id="dzrLista"></div>
+        <div id="dzrProtocolos"></div>
+        <div id="dzrMotivos"></div>
       </section>
       <section id="tab-cuidador" class="tab" hidden>
         <p class="muted small">Quem cuida também adoece: dez perguntas medem a sobrecarga, de 0 a 100 (maior é mais pesado). As perguntas são do Croft, sem validação científica: use para comparar a pessoa com ela mesma. Depois do óbito, a equipe acompanha a família com contatos marcados.</p>

@@ -241,6 +241,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Sobrevida:** curvas de Kaplan-Meier por estádio e tumor a partir das fichas do RHC, com o último contato e a lista de quem está sem acompanhamento. Ver ADR-712.
 - **Regulação SUS (SISREG):** solicitações com prazo, agendamento, baixa e devolução, vagas do mês e importação de planilha; sem integração direta. Ver ADR-713.
 - **Cuidador e luto:** sobrecarga de quem cuida, com perguntas próprias e fila de revisão, e contatos programados com a família depois do óbito. Ver ADR-714.
+- **Ligação após a quimio:** quem ligar entre 24 e 72 horas depois da infusão, com roteiro de sintomas; o alarme entra na fila que já existe. Ver ADR-715.
+- **Medicamento de alto custo:** pedidos ao Estado, ações judiciais, doações e programas de laboratório, com documentos, prazos, saldo do paciente e aviso antes de faltar. Ver ADR-716.
+- **Dose planejada e realizada:** intensidade de dose relativa por paciente e protocolo, com o motivo dos atrasos e das reduções. Ver ADR-717.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

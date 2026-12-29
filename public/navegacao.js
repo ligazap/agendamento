@@ -82,7 +82,7 @@ export const MODULOS = [
     ] },
   { id: 'oncologia', nome: 'Oncologia', icone: 'fita', secao: 'clinico', plano: 'hospitais_onco', roda: true,
     descricao: 'Linha de cuidado oncológica: quimioterapia, radioterapia, estadiamento e navegação.', telas: [
-      t('Quimioterapia', 'quimio', ['quimiooral', 'ciclos', 'manipulacao', 'consentimento', 'toxicidade', 'antiemese', 'gcsf', 'dessens', 'lise', 'hepatiteb', 'khorana',
+      t('Quimioterapia', 'quimio', ['quimiooral', 'ligaquimio', 'dosequimio', 'altocusto', 'ciclos', 'manipulacao', 'consentimento', 'toxicidade', 'antiemese', 'gcsf', 'dessens', 'lise', 'hepatiteb', 'khorana',
         'qtc', 'irae', 'cardio', 'profilaxia', 'ossea', 'g8'], { desc: 'Prescrição por superfície corporal, peso ou AUC, ciclos, manipulação e toxicidade.' }),
       t('Radioterapia', 'radioterapia', [], { desc: 'Planos de tratamento (dose, frações, CID) com as sessões no acelerador.' }),
       t('Central de Infusão', 'infusao', [], { desc: 'Mapa das poltronas em uso no dia, com protocolo, status e validação farmacêutica.' }),

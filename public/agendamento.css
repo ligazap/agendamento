@@ -475,3 +475,13 @@ button.aa-nome .ico { flex: none; color: var(--accent); opacity: .75; } button.a
 .cdl-linha { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
 .cdl-linha li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-top: 3px solid var(--field-line); border-radius: var(--radius-s); overflow-wrap: anywhere; }
 .cdl-linha small { color: var(--muted); font-size: 12px; } .cdl-linha .is-feito { border-top-color: var(--ok); } .cdl-linha .is-atrasado { border-top-color: var(--err); }
+/* ADR-715: ligação após a quimio */
+.lqm-sint { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 0 12px; } .lqm-sint .qdv-p { min-width: 0; margin: 6px 0; }
+/* ADR-716: medicamento de alto custo */
+.acm-grave { color: var(--err); font-weight: 600; } .acm-aviso { color: var(--warn); } #acmDetalhe .pe-dl { margin-top: 8px; }
+.acm-docs { border: 1px solid var(--line); border-radius: var(--radius-s); margin: 10px 0; padding: 6px 12px 10px; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; } .acm-docs p { flex-basis: 100%; margin: 0; }
+/* ADR-717: dose planejada e realizada */
+.dzr-trat { border-top: 1px solid var(--line); padding: 10px 0; } .dzr-trat h4 { margin: 0; } #tab-dosequimio .toolbar label { min-width: 0; max-width: 100%; } #tab-dosequimio .toolbar select { min-width: 0; max-width: 100%; }
+.dzr-barra { display: flex; align-items: center; gap: 8px; min-width: 110px; max-width: 260px; } .dzr-trilho { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.dzr-trilho i { display: block; height: 100%; background: var(--ok); } .dzr-barra.is-baixa b { color: var(--err); } .dzr-barra.is-baixa i { background: var(--err); }
+#dzrProtocolos h3, #dzrMotivos h3, #tab-ligaquimio > h3 { margin-top: 18px; }

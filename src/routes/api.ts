@@ -457,6 +457,9 @@ import * as qdv from '../services/qualidadeVida.js';
 import * as sobrevida from '../services/sobrevida.js';
 import * as regulacao from '../services/regulacao.js';
 import * as cuidador from '../services/cuidador.js';
+import * as ligacaoQt from '../services/ligacaoQuimio.js';
+import * as altoCusto from '../services/altoCusto.js';
+import * as doseQt from '../services/doseIntensidade.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -3414,6 +3417,59 @@ api.post('/family-care/bereavement/:id/close', allow(...CUIDA), h(async (req, re
 api.post('/family-care/contacts/:id', allow(...CUIDA), h(async (req, res) => {
   const id = uuidParam(req), b = cuidador.contatoSchema.parse(req.body);
   res.json(await tx(req, (db) => cuidador.registrarContato(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- ligação depois da quimioterapia (ADR-715)
+api.get('/chemo-calls', allow(...CUIDA), h(async (req, res) => {
+  res.json(await tx(req, (db) => ligacaoQt.painel(db)));
+}));
+api.post('/chemo-calls/:id', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = ligacaoQt.registrarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ligacaoQt.registrar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- medicamento de alto custo (ADR-716)
+api.get('/drug-access', allow(...STAFF), h(async (req, res) => {
+  const q = altoCusto.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => altoCusto.listar(db, req.ctx, q)));
+}));
+api.get('/drug-access/patient', allow(...STAFF), h(async (req, res) => {
+  const q = altoCusto.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => altoCusto.doPaciente(db, req.ctx, q)));
+}));
+api.post('/drug-access', allow(...CUIDA), h(async (req, res) => {
+  const b = altoCusto.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => altoCusto.criar(db, req.ctx, b)));
+}));
+api.get('/drug-access/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => altoCusto.ver(db, req.ctx, id)));
+}));
+api.patch('/drug-access/:id', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = altoCusto.editarSchema.parse(req.body);
+  res.json(await tx(req, (db) => altoCusto.editar(db, req.ctx, id, b)));
+}));
+api.post('/drug-access/:id/steps', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = altoCusto.andamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => altoCusto.andamento(db, req.ctx, id, b)));
+}));
+api.post('/drug-access/:id/moves', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = altoCusto.movimentoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => altoCusto.movimentar(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- dose planejada e realizada (ADR-717)
+api.get('/dose-intensity', allow(...STAFF), h(async (req, res) => {
+  const q = doseQt.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => doseQt.painel(db, req.ctx, q)));
+}));
+api.get('/dose-intensity/patient', allow(...STAFF), h(async (req, res) => {
+  const q = doseQt.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => doseQt.doPaciente(db, req.ctx, q)));
+}));
+api.post('/dose-intensity/reasons', allow(...CUIDA), h(async (req, res) => {
+  const b = doseQt.motivoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => doseQt.registrarMotivo(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- qualidade de vida (ADR-711)

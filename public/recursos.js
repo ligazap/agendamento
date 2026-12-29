@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzz', data: 'dezembro de 2026', titulo: 'Ligação após a quimio, alto custo e dose realizada', aba: 'ligaquimio', itens: [
+    'Ligação após a quimio: a lista de quem ligar entre 24 e 72 horas depois da infusão, com o roteiro de sintomas. Sinal de alarme vai para a fila de Sintomas.',
+    'Medicamento de alto custo: pedidos à farmácia do Estado, ações judiciais, doações e programas de laboratório, com documentos, prazos, entregas e aviso 15 dias antes de faltar.',
+    'Dose planejada e realizada: quanto da quimioterapia prevista cada paciente recebeu, e no tempo certo, com o motivo dos atrasos e das reduções.',
+  ] },
   { versao: '2026-12-zzzzzzzz', data: 'dezembro de 2026', titulo: 'Sobrevida, regulação do SUS, cuidador e luto', aba: 'regulacao', itens: [
     'Regulação SUS: as solicitações do SISREG com prazo, agendamento, baixa e devolução da vaga, digitadas ou importadas da planilha. O Croft não se conecta ao SISREG.',
     'Sobrevida: curvas por estádio e por tumor a partir das fichas do registro de câncer, e a lista de quem está sem contato há mais de um ano.',
