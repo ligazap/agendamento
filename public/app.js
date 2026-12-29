@@ -8,7 +8,7 @@ import { iniciarRotulos } from './rotulos.js';
 import { iniciarTabelas } from './tabelas.js';
 import { iniciarPaleta } from './paleta.js';
 import { aplicarPrefs, iniciarPreferencias } from './preferencias.js';
-import { iniciarRecursos, registrarAplicativo, lerCodigo } from './recursos.js';
+import { iniciarRecursos, registrarAplicativo, lerCodigo, cpfHtml, cpfMascarado } from './recursos.js';
 import { centralDeAjuda, iniciarSuporte } from './suporte.js';
 import { iniciarExtras, telaInicial, mapaCalor } from './extras.js';
 import { iniciarEquipe, carregarEquipe, buscarRamais } from './equipe.js';
@@ -25,6 +25,7 @@ import { iniciarApoioGeral, carregarApoioGeral } from './apoiogeral.js';
 import { iniciarUtilidades, carregarUtilidades } from './utilidades.js';
 import { iniciarTabagismo, carregarTabagismo } from './tabagismo.js';
 import { iniciarAcessos, carregarAcessos, pedirJustificativa } from './acessos.js';
+import { iniciarPep, pepMostrar, idadeCompleta } from './pep.js';
 import { iniciarImportar, carregarImportar } from './importar.js';
 import { iniciarDuasEtapas, pedirCodigo, telaDuasEtapas, cartaoExigencia, situacaoUsuario, botaoZerar, ligarZerar } from './duasetapas.js';
 import { iniciarCopia, carregarCopia } from './copiatela.js';
@@ -288,7 +289,10 @@ async function boot() {
     iniciarBuscaPaciente({ api });   // CPF ou nome no lugar do prontuário em todo o sistema (ADR-516)
     iniciarRotulos();   // nome acessível para os filtros sem rótulo (ADR-519)
     const prefs = iniciarPreferencias({ aplicarTema });
-    const recursos = iniciarRecursos({ api, irPara });
+    const recursos = iniciarRecursos({ api, irPara, paciente: { apiBlob, badge, fone: fmtPhone, tz: () => state.tz, papel: () => state.me?.papel, alertas: (f) => fpAlertas(f, false),
+      agendar: (p) => { selectPatient(p); irPara({ tab: 'novo' }); }, ficha: (p) => abrirFicha(p.id, (sessionStorage.getItem('lsTab') || 'pacientes').replace('fichapac', 'pacientes')),
+      pep: (p) => abrirFichaPaciente(p.prontuario), hist: (p) => abrirHistorico(p.id, 'pacientes') } });
+    verPaciente = recursos.abrirFicha;
     const suporte = iniciarSuporte({ api, toast, getMe: () => state.me });
     const extras = iniciarExtras({ api, toast, getMe: () => state.me, getTz: () => state.tz });
     $('#agCalorBtn')?.addEventListener('click', () => mapaCalor(api));
@@ -1042,7 +1046,7 @@ async function nvEscolherDia(d) {
 
 function nvHorarios() {
   const box = $('#nvHorarios');
-  nvEncaixeEstado();
+  nvEncaixeEstado(); nvContexto();
   if (!box) return;
   const ag = nv.agenda;
   if (!ag) { box.innerHTML = ''; return; }
@@ -1139,22 +1143,23 @@ function nvGradeDia(r, seletor, precisa) {
   };
   // ações em lote (ADR-686): só o que ainda pode ser confirmado, faltar ou ser cancelado
   const marcavel = (l) => ['recepcao', 'admin'].includes(role) && l.agendamento?.id && !l.continuacao && ['agendado', 'confirmado'].includes(l.agendamento.status);
+  const salas = new Set(linhas.map((l) => l.sala).filter(Boolean)).size;   // uma sala só já está no título
   const linha = (l) => {
     const a = l.agendamento, [conv, ...pl] = (a?.plano ?? '').split(' · ');
-    return `<tr class="aa-st aa-st-${esc(l.situacao)}${l.passado ? ' is-passado' : ''}" data-g-sit="${esc(l.situacao)}" data-g-hora="${esc(l.hora)}" data-g-leg="${esc(a?.legenda?.id ?? '')}" data-g-txt="${esc(nvNorm(a ? `${a.paciente.nome} ${a.protocolo} ${a.paciente.prontuario ?? ''}` : ''))}">
-      <td>${marcavel(l) ? `<input type="checkbox" class="aa-marca" value="${esc(a.id)}" aria-label="Selecionar ${esc(a.paciente.nome)}, ${esc(l.hora)}">` : ''}<b>${esc(l.hora)}</b>${l.sala ? `<small>${esc(l.sala)}</small>` : ''}</td>
-      <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${l.continuacao ? '<small>continua</small>' : ''}${a?.chegada ? `<small>chegou ${esc(a.chegada.hora)}${l.situacao === 'presente' ? ` · espera ${a.chegada.espera_min} min` : ''}</small>` : ''}${aaTags(l)}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
-      <td>${a ? `<b class="aa-nome">${esc(a.paciente.nome)}</b><small>${esc(a.protocolo)}</small><small class="aa-gd-mais">${[a.paciente.idade != null ? `${a.paciente.idade} anos` : '', a.paciente.prontuario ?? '', a.plano ?? ''].filter(Boolean).map(esc).join(' · ')}</small>` : '<span class="muted">—</span>'}</td>
+    return `<tr class="aa-st aa-st-${esc(l.situacao)}${l.passado ? ' is-passado' : ''}${l.continuacao ? ' is-cont' : ''}" data-g-sit="${esc(l.situacao)}" data-g-hora="${esc(l.hora)}" data-g-leg="${esc(a?.legenda?.id ?? '')}" data-g-txt="${esc(nvNorm(a ? `${a.paciente.nome} ${a.protocolo} ${a.paciente.prontuario ?? ''}` : ''))}">
+      <td>${marcavel(l) ? `<input type="checkbox" class="aa-marca" value="${esc(a.id)}" aria-label="Selecionar ${esc(a.paciente.nome)}, ${esc(l.hora)}">` : ''}<b>${esc(l.hora)}</b>${l.sala && salas > 1 ? `<small>${esc(l.sala)}</small>` : ''}</td>${l.continuacao ? `<td><small>continua</small></td><td><small>${esc(a?.paciente.nome ?? l.motivo ?? '')}</small></td><td></td><td></td><td></td><td></td></tr>` : `
+      <td><span class="aa-pill">${esc(AA_SIT[l.situacao] ?? l.situacao)}</span>${a?.chegada ? `<small>chegou ${esc(a.chegada.hora)}${l.situacao === 'presente' ? ` · espera ${a.chegada.espera_min} min` : ''}</small>` : ''}${aaTags(l)}${l.motivo ? `<small title="${esc(l.motivo)}">${esc(l.motivo)}</small>` : ''}</td>
+      <td>${a ? `${a.paciente.id ? `<button type="button" class="aa-nome" data-g-pac="${esc(a.paciente.id)}" title="Ver o resumo do paciente">${esc(a.paciente.nome)}${IC_OLHO}</button>` : `<b class="aa-nome">${esc(a.paciente.nome)}</b>`}<small>${esc(a.protocolo)}</small><small class="aa-gd-mais">${[a.paciente.idade != null ? `${a.paciente.idade} anos` : '', a.paciente.prontuario ?? '', a.plano ?? ''].filter(Boolean).map(esc).join(' · ')}</small>` : '<span class="muted">—</span>'}</td>
       <td>${a ? `${a.paciente.idade != null ? `${a.paciente.idade} anos` : '—'}<small>${esc(a.paciente.prontuario ?? '—')}</small>` : '<span class="muted">—</span>'}</td>
-      <td>${a || l.j !== undefined ? `${esc(a?.servico ?? ag.serv)}${l.min ? `<small>${l.min} min</small>` : ''}` : '<span class="muted">—</span>'}</td>
+      <td>${a ? `${esc(a.servico)}${l.min ? `<small>${l.min} min</small>` : ''}` : l.j !== undefined && l.min ? `<span class="aa-livre-min" title="${esc(ag.serv)}">${l.min} min</span>` : '<span class="muted">—</span>'}</td>
       <td>${a ? `${esc(conv)}${pl.length ? `<small>${esc(pl.join(' · '))}</small>` : ''}` : '<span class="muted">—</span>'}</td>
-      <td><div class="aa-gd-acoes">${celAcoes(l)}</div></td></tr>`;
+      <td><div class="aa-gd-acoes">${celAcoes(l)}</div></td></tr>`}`;
   };
   box.innerHTML = `<section class="aa-grade-dia" aria-labelledby="nvGradeTit">
     <header class="aa-gd-cab">
       <div class="aa-gd-topo"><button type="button" class="sm aa-gd-imp" id="nvImpAgenda" title="Imprimir a agenda do dia">Imprimir</button><h3 id="nvGradeTit">${esc(ag.prest)}<span> · ${esc(ag.esp !== '—' ? ag.esp : ag.serv)}${local ? ` · ${esc(local)}` : ''}</span></h3>${p ? nvContadores((nv.agendasDia?.length ?? 0) > 1 ? c : p.totais) : ''}</div>
       <p class="sub">${esc(nvSemanaCap(nv.dia))}, ${diaBR(nv.dia)} · ${esc(ag.serv)}${dur ? ` · ${dur} min` : ''} · ${esc(ag.plano)}</p>
-      ${nvLegenda()}
+      ${nvLegenda(linhas)}
       <div class="aa-gd-filtros" role="group" aria-label="Filtrar a agenda">
         <input type="search" id="gfNome" placeholder="Paciente ou protocolo" aria-label="Paciente ou protocolo" value="${esc(nv.gFil.nome)}">
         <select id="gfSit" aria-label="Situação"><option value="">Todas as situações</option>${Object.entries(AA_SIT).map(([k, v]) => `<option value="${k}"${nv.gFil.sit === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
@@ -1197,7 +1202,10 @@ function nvGradeDia(r, seletor, precisa) {
     const vis = trs.filter((tr) => !tr.hidden).length;
     $('#gfTotal').textContent = t || f.sit || f.turno || f.leg ? `${vis} de ${trs.length} horários` : '';
   };
-  [['#gfNome', 'nome'], ['#gfSit', 'sit'], ['#gfTurno', 'turno'], ['#gfLeg', 'leg']].forEach(([s, k]) => { const el = $(s); if (el) el.oninput = () => { nv.gFil[k] = el.value; filtrar(); }; });
+  const situacaoSel = () => box.querySelectorAll('[data-g-leg-sit]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gLegSit === nv.gFil.sit)));
+  box.querySelectorAll('[data-g-leg-sit]').forEach((b) => b.onclick = () => { nv.gFil.sit = nv.gFil.sit === b.dataset.gLegSit ? '' : b.dataset.gLegSit; $('#gfSit').value = nv.gFil.sit; situacaoSel(); filtrar(); });
+  box.querySelectorAll('[data-g-pac]').forEach((b) => b.onclick = () => verPaciente({ id: b.dataset.gPac }));
+  [['#gfNome', 'nome'], ['#gfSit', 'sit'], ['#gfTurno', 'turno'], ['#gfLeg', 'leg']].forEach(([s, k]) => { const el = $(s); if (el) el.oninput = () => { nv.gFil[k] = el.value; situacaoSel(); filtrar(); }; });
   $('#gfChegada').onchange = (ev) => { nv.gOrd = { c: ev.target.checked ? 'chegada' : 'hora', d: 1 }; nvHorarios(); };
   filtrar();
   if ($('#nvImpAgenda')) $('#nvImpAgenda').onclick = () => nvImprimirAgenda(ag, linhas, local);
@@ -1235,7 +1243,24 @@ const AA_SIT = {
 const nvSexo = (s) => (s === 'F' ? 'Feminino' : s === 'M' ? 'Masculino' : '—');
 const nvAndar = (a) => (!a ? '' : /andar/i.test(a) ? a : `${a} andar`);
 const nvLocal = (p) => p.locais.map((l) => [l.sala, nvAndar(l.andar)].filter(Boolean).join(' · ')).join(', ');
-const nvLegenda = () => `<ul class="aa-legenda">${Object.entries(AA_SIT).map(([k, v]) => `<li><i class="aa-st-${k}"></i>${v}</li>`).join('')}</ul>`;
+/** Legenda da grade (ADR-707): a contagem de cada situação que existe no dia; o clique filtra, e outro clique tira o filtro. */
+function nvLegenda(linhas) {
+  const n = {};
+  linhas.forEach((l) => { if (!l.continuacao) n[l.situacao] = (n[l.situacao] ?? 0) + 1; });
+  return `<div class="aa-legenda aa-leg-f" role="group" aria-label="Situações do dia">${Object.entries(AA_SIT).filter(([k]) => n[k]).map(([k, v]) =>
+    `<button type="button" data-g-leg-sit="${k}" aria-pressed="${nv.gFil.sit === k}"><i class="aa-st-${k}"></i>${v} <b>${n[k]}</b></button>`).join('')}</div>`;
+}
+/** Quem, quando e com quem: aparece na barra de filtros quando ela está presa no topo e a linha do paciente saiu da tela (ADR-707). */
+function nvContexto() {
+  const el = $('#nvCtx');
+  if (!el) return;
+  el.innerHTML = [state.patient ? `<b>${esc(state.patient.nome_social || state.patient.nome)}</b>` : 'Sem paciente escolhido', nv.agenda && esc(nv.agenda.prest), nv.dia && esc(diaBR(nv.dia))].filter(Boolean).join(' · ');
+}
+/** Encaixes, retornos e prioridades do dia do prestador, no cartão dele. */
+function nvDestaques(k = {}) {
+  const nomes = { encaixe: ['encaixe', 'encaixes'], retorno: ['retorno', 'retornos'], prioridade: ['prioridade', 'prioridades'] };
+  return Object.entries(nomes).filter(([t]) => k[t]).map(([t, [um, mais]]) => `<span class="aa-tag t-${t}">${k[t]} ${k[t] === 1 ? um : mais}</span>`).join('');
+}
 
 /** Agenda do médico na busca: a do serviço escolhido ou, sem ele, a consulta comum antes de pareceres e retornos. */
 function nvAgendaDoProf(id) {
@@ -1276,11 +1301,15 @@ async function nvCards(carregar = true) {
   box.innerHTML = lista.length ? `<div class="aa-cards-lin">${lista.map((p) => {
     const ag = nvAgendaDoCard(p);
     const nome = p.profissional?.nome ?? nvLocal(p);
-    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"${ag ? ` data-aa-v="${esc(ag.k)}" tabindex="0" role="button"` : ''}>
+    // próximos livres do médico (ADR-707): o clique abre a agenda dele já no horário
+    const livres = ag ? p.proximos ?? [] : [], destaques = nvDestaques(p.destaques);
+    return `<article class="aa-cardl${p.totais.livres ? '' : ' is-cheio'}${ag ? ' is-click' : ''}"><div class="aa-cardl-ir"${ag ? ` data-aa-v="${esc(ag.k)}" tabindex="0" role="button"` : ''}>
       ${ag ? '<span class="sr-only">Abrir a agenda: </span>' : ''}<div class="aa-gd-topo"><h4><b>${esc(nome)}</b><span> · ${esc(p.especialidade?.nome ?? '—')}${p.profissional ? ` · ${esc(nvLocal(p))}` : ''}</span></h4>${nvContadores(p.totais)}</div>
-      <p class="sub">${esc(nvSemanaCap(d))}, ${diaBR(d)}${ag ? ` · ${esc(ag.serv)}${ag.dur ? ` · ${ag.dur} min` : ''} · ${esc(ag.plano)}` : ' · sem vaga para o serviço buscado'}</p>
+      <p class="sub">${esc(nvSemanaCap(d))}, ${diaBR(d)}${ag ? ` · ${esc(ag.serv)}${ag.dur ? ` · ${ag.dur} min` : ''} · ${esc(ag.plano)}` : ' · sem vaga para o serviço buscado'}</p></div>
+      ${livres.length || destaques ? `<div class="aa-cardl-pe">${livres.length ? `<span class="small muted">Próximos livres</span>${livres.map((l) => `<button type="button" class="aa-hora" data-aa-livre="${esc(l.hora)}" data-k="${esc(ag.k)}" aria-label="Abrir a agenda de ${esc(nome)} às ${esc(l.hora)}">${esc(l.hora)}</button>`).join('')}` : ''}${destaques ? `<span class="aa-tags aa-cardl-tags">${destaques}</span>` : ''}</div>` : ''}
     </article>`;
   }).join('')}</div>` : `<div class="aa-dica">Nenhuma agenda em ${diaBR(d)} para esses filtros.</div>`;
+  box.querySelectorAll('[data-aa-livre]').forEach((b) => b.onclick = run(() => nvCardVer(b.dataset.k, b.dataset.aaLivre)));
   box.querySelectorAll('[data-aa-v]').forEach((b) => {
     const abrir = run(() => nvCardVer(b.dataset.aaV));
     b.onclick = abrir;
@@ -1289,8 +1318,11 @@ async function nvCards(carregar = true) {
 }
 
 /** Abre a agenda do card (prestador ou sala + serviço buscado) no dia dos cards. */
-async function nvCardVer(k) {
+async function nvCardVer(k, hora) {
+  if (hora) nv.gFil = { nome: '', sit: '', turno: '', leg: '' };   // um filtro antigo esconderia o horário pedido
   await nvEscolherAgenda(k, nv.cardsDia);
+  const tr = hora && document.querySelector(`#nvHorarios .aa-gd-t tr[data-g-hora="${CSS.escape(hora)}"]`);
+  if (tr) { tr.classList.add('is-alvo'); tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); tr.querySelector('[data-aa-h]')?.focus({ preventScroll: true }); return; }
   $('#nvHorarios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 $('#searchForm').onsubmit = run(async (ev) => {
@@ -1722,15 +1754,24 @@ const patientCard = (p) => `<b>${esc(p.nome)}</b> · ${esc(p.prontuario)}<div cl
   esc(fmtDate(p.data_nascimento))} · ${esc(fmtPhone(p.telefone))}</div><div class="sub">${p.convenio ? esc(p.convenio) +
   (p.plano ? ' · ' + esc(p.plano) : '') + (p.carteirinha_validade ? ` · carteirinha até ${esc(fmtDate(p.carteirinha_validade))}` : '') : 'Particular'}</div>`;
 
-const loadPatients = run(async (term) => {
-  if (!term || term.length < 2) return;
-  const { pacientes } = await api('GET', `/patients?busca=${encodeURIComponent(term)}`);
+let verPaciente = () => {};   // resumo do paciente ao lado da tela (recursos.js, ADR-707)
+const IC_OLHO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6"/></svg>';
+const cpfLista = (c) => (['recepcao', 'faturamento', 'admin'].includes(state.me?.papel) ? fmtCpf(c) : cpfMascarado(c));
+const loadPatients = run(async (term = $('#pacBusca').value.trim(), nasc = $('#pacNasc').value) => {
+  if (!nasc && (!term || term.length < 2)) return;
+  const { pacientes } = await api('GET', `/patients?${new URLSearchParams({ ...(nasc ? { nascimento: nasc } : {}), ...(term || !nasc ? { busca: term } : {}) })}`);
   state.pacList = pacientes;
-  $('#pacList').innerHTML = table([
-    ['Paciente', (p) => patientCard(p)],
-    ['', (p) => `<div class="actions"><button class="sm primary" data-pac-book="${p.id}">Agendar</button><button class="sm" data-pac-ficha="${p.id}">Ficha</button><button class="sm" data-pac-hist="${p.id}">Histórico</button>${
+  $('#pacList').innerHTML = (pacientes.length ? `<p class="small muted" role="status">${pacientes.length} paciente(s) encontrado(s)${pacientes.length >= (nasc && !term ? 50 : 30) ? '. A lista mostra só os primeiros: complete a busca' : ''}</p>` : '') + table([
+    ['Paciente', (p) => `<b>${esc(p.nome_social || p.nome)}</b>${p.nome_social ? `<div class="sub">Nome civil: ${esc(p.nome)}</div>` : ''}<div class="sub">${esc(fmtPhone(p.telefone))}</div>`],
+    ['Prontuário', (p) => esc(p.prontuario)],
+    ['CPF', (p) => (p.cpf || !p.documento_tipo ? esc(cpfLista(p.cpf)) || '—' : `${esc(PF_DOCS[p.documento_tipo])} ${esc(p.documento_numero)}`)],
+    ['Nascimento', (p) => (p.data_nascimento ? `${esc(fmtDate(p.data_nascimento))}<div class="sub">${fpIdade(p.data_nascimento)} anos</div>` : '—')],
+    ['Nome da mãe', (p) => esc(p.nome_mae || '—')],
+    ['Convênio', (p) => `${esc(p.convenio ?? 'Particular')}${p.plano ? `<div class="sub">${esc(p.plano)}</div>` : ''}`],
+    ['', (p) => `<div class="actions pac-acoes"><button type="button" class="sm pac-ver" data-pac-ver="${p.id}" title="Visualizar" aria-label="Visualizar ${esc(p.nome)}">${IC_OLHO}</button><button class="sm primary" data-pac-book="${p.id}">Agendar</button><button class="sm" data-pac-ficha="${p.id}">Ficha</button><button class="sm" data-pac-hist="${p.id}">Histórico</button>${
       isFront() ? `<button class="sm" data-pac-edit="${p.id}">Editar</button>` : ''}</div>`],
   ], pacientes) + (pacientes.length ? '' : `<p class="muted">Ninguém encontrado. ${isFront() ? 'Use "Novo paciente".' : ''}</p>`);
+  document.querySelectorAll('[data-pac-ver]').forEach((b) => b.onclick = () => verPaciente({ id: b.dataset.pacVer }));
   document.querySelectorAll('[data-pac-book]').forEach((b) => b.onclick = () => {
     const p = state.pacList.find((x) => x.id === b.dataset.pacBook);
     selectPatient(p);
@@ -1740,15 +1781,15 @@ const loadPatients = run(async (term) => {
   document.querySelectorAll('[data-pac-ficha]').forEach((b) => b.onclick = () => abrirFicha(b.dataset.pacFicha, 'pacientes'));
   document.querySelectorAll('[data-pac-edit]').forEach((b) => b.onclick = run(async () => {
     const saved = await patientForm(state.pacList.find((p) => p.id === b.dataset.pacEdit));
-    if (saved) { toast('Cadastro atualizado'); if (state.patient?.id === saved.id) selectPatient(saved); loadPatients($('#pacBusca').value.trim()); }
+    if (saved) { toast('Cadastro atualizado'); if (state.patient?.id === saved.id) selectPatient(saved); loadPatients(); }
   }));
 });
-$('#pacSearch').onsubmit = (ev) => { ev.preventDefault(); loadPatients($('#pacBusca').value.trim()); };
+$('#pacSearch').onsubmit = (ev) => { ev.preventDefault(); loadPatients(); };
 $('#pacNovo').onclick = run(async () => {
   const saved = await patientForm();
   if (!saved) return;
   toast(`Paciente cadastrado: ${saved.prontuario}`);
-  $('#pacBusca').value = saved.cpf; loadPatients(saved.cpf);
+  $('#pacNasc').value = ''; $('#pacBusca').value = saved.cpf || saved.nome; loadPatients();
 });
 
 /** Paciente escolhido para o agendamento: a busca de horários já checa conflito e carteirinha dele. */
@@ -1758,6 +1799,7 @@ function selectPatient(p) {
   $('#nvPacRes').innerHTML = '';
   $('#nvPacBusca').value = '';
   $('#nvPacSel').hidden = !p;
+  nvContexto();
   $('#nvPacNome').textContent = p?.nome ?? '';
   $('#nvPacNasc').textContent = p?.data_nascimento ? fmtDate(p.data_nascimento) : '';
   $('#nvPacCns').textContent = p?.cns ?? '';
@@ -1766,11 +1808,13 @@ function selectPatient(p) {
   $('#nvPacSel').innerHTML = `<span>Prontuário <b>${esc(p.prontuario)}</b> · CPF ${esc(fmtCpf(p.cpf))} · ${esc(fmtPhone(p.telefone))} · ${p.convenio ? esc(p.convenio) +
     (p.plano ? ' · ' + esc(p.plano) : '') + (p.carteirinha_validade ? ` · carteirinha até ${esc(fmtDate(p.carteirinha_validade))}` : '') : 'Particular'}</span>
     <span class="aa-pac-acoes">
+      <button type="button" class="aa-pac-ico" id="nvPacVer" title="Resumo do paciente" aria-label="Resumo do paciente">${IC_OLHO}</button>
       <button type="button" class="aa-pac-ico" id="nvPacFicha" title="Ficha do paciente" aria-label="Ficha do paciente"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6"/></svg></button>
       <button type="button" class="aa-pac-ico" id="nvPacHist" title="Histórico de agendamentos" aria-label="Histórico de agendamentos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 7v5l3 2 M3 12a9 9 0 1 0 2.6-6.4 M3 4v3h3"/></svg></button>
       <button type="button" class="aa-pac-ico" id="nvPacTroca" title="Trocar paciente" aria-label="Trocar paciente"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h13 M14 5l3 3-3 3 M20 16H7 M10 13l-3 3 3 3"/></svg></button>
     </span>
     ${p.cadastro_pendente?.length ? `<span class="aa-pac-incompleto">Cadastro incompleto: falta ${esc(p.cadastro_pendente.join(', '))}${isFront() ? ' <button type="button" class="link" id="nvPacCompletar">Completar</button>' : ''}</span>` : ''}`;
+  $('#nvPacVer').onclick = () => verPaciente({ id: p.id });
   $('#nvPacHist').onclick = run(nvHistorico);
   $('#nvPacFicha').onclick = () => abrirFicha(p.id, 'novo');
   // quem falta muito (ADR-532): aviso no paciente escolhido e no resumo, sem bloquear
@@ -1803,7 +1847,7 @@ async function nvPacProcurar(auto = false) {
   if ($('#nvPacNovo')) $('#nvPacNovo').onclick = run(async () => {
     // cadastro rápido (ADR-527): o que foi digitado entra como CPF (só dígitos) ou como nome
     const d = term.replace(/\D/g, '');
-    const s = await patientForm(null, { rapido: true, inicial: /^[\d.\-\s]+$/.test(term) ? { cpf: d } : { nome: term } });
+    const s = await patientForm(null, { rapido: true, inicial: /^[\d.\-\s]+$/.test(term) ? { cpf: d } : /\d{2}\/\d{2}\/\d{4}/.test(term) ? {} : { nome: term } });
     if (s) { selectPatient(s); toast(`Paciente cadastrado: ${s.prontuario}. Complete o cadastro na chegada.`); }
   });
   return pacientes.length;
@@ -1824,7 +1868,8 @@ function abrirFicha(pacId, volta = 'pacientes') {
 const fpIdade = (nasc) => { if (!nasc) return null; const [y, m, d] = nasc.split('-').map(Number); const h = new Date();
   return h.getFullYear() - y - (h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d) ? 1 : 0); };
 const fpMoeda = (v) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-function fpAlertas(f) {
+/** Alertas do paciente em etiquetas. `acoes`: com os botões de retirar o alerta e de conferir o contato (só na ficha). */
+function fpAlertas(f, acoes = true) {
   const a = [];
   const al = f.alergias;
   if (al.ativas.length) a.push(`<span class="fp-alerta-chip tom-alerta" title="${esc(al.ativas.map((x) => `${x.substancia}: ${x.reacao} (${x.gravidade})`).join('; '))}">Alergia: ${esc(al.ativas.map((x) => x.substancia).join(', '))}</span>`);
@@ -1833,25 +1878,32 @@ function fpAlertas(f) {
   if (f.financeiro.bloqueio) a.push(`<span class="fp-alerta-chip tom-alerta">Bloqueio por débito: ${esc(fpMoeda(f.financeiro.bloqueio.total))}</span>`);
   else if (f.financeiro.pendencia.quantidade) a.push(`<span class="fp-alerta-chip tom-atencao">Pendência financeira: ${esc(fpMoeda(f.financeiro.pendencia.total))}</span>`);
   for (const x of f.alertas_paciente ?? [])
-    a.push(`<span class="fp-alerta-chip tom-info" title="${esc(x.nota ?? '')}">${esc(x.nome)}${x.nota ? `: ${esc(x.nota)}` : ''}${isFront() ? ` <button type="button" class="fp-al-x" data-al-x="${esc(x.id)}" aria-label="Retirar o alerta ${esc(x.nome)}">×</button>` : ''}</span>`);
+    a.push(`<span class="fp-alerta-chip tom-info" title="${esc(x.nota ?? '')}">${esc(x.nome)}${x.nota ? `: ${esc(x.nota)}` : ''}${acoes && isFront() ? ` <button type="button" class="fp-al-x" data-al-x="${esc(x.id)}" aria-label="Retirar o alerta ${esc(x.nome)}">×</button>` : ''}</span>`);
   if (f.paciente.agendamento_restrito) a.push(`<span class="fp-alerta-chip tom-alerta" title="${esc(f.paciente.agendamento_restrito_motivo ?? '')}">Agendamento só pela equipe</span>`);
   if (!f.paciente.contato_conferido_em || Date.now() - new Date(f.paciente.contato_conferido_em).getTime() > 365 * 864e5)
-    a.push(`<span class="fp-alerta-chip tom-atencao">${f.paciente.contato_conferido_em ? 'Contato conferido há mais de 12 meses' : 'Contato nunca conferido'}${isFront() ? ' <button type="button" class="link" id="fpContatoOk">Conferi</button>' : ''}</span>`);
+    a.push(`<span class="fp-alerta-chip tom-atencao">${f.paciente.contato_conferido_em ? 'Contato conferido há mais de 12 meses' : 'Contato nunca conferido'}${acoes && isFront() ? ' <button type="button" class="link" id="fpContatoOk">Conferi</button>' : ''}</span>`);
   if (f.indicadores.falta_muito) a.push(`<span class="fp-alerta-chip tom-alerta">Falta muito: ${f.indicadores.faltas} faltas (${String(f.indicadores.taxa_faltas).replace('.', ',')}%)</span>`);
   return a.join('');
 }
+const fpCpf = (p) => `<div><dt>CPF</dt><dd>${cpfHtml(p.cpf, state.me?.papel) || '<span class="muted">—</span>'}</dd></div>`;
 const fpLinha = (rot, val) => `<div><dt>${esc(rot)}</dt><dd>${val ? esc(val) : '<span class="muted">—</span>'}</dd></div>`;
 function fpAba(f) {
   const p = f.paciente, i = f.indicadores;
-  if (fp.aba === 'dados') return `<div class="fp-grupos">
-      <section><h3>Identificação</h3><dl>${fpLinha('Nome', p.nome)}${fpLinha('Nome social', p.nome_social)}${fpLinha('CPF', fmtCpf(p.cpf))}${p.documento_tipo ? fpLinha(PF_DOCS[p.documento_tipo], `${p.documento_numero}${p.nacionalidade ? ` · ${p.nacionalidade}` : ''}`) : ''}
-        ${fpLinha('Origem', [PF_ORIGENS[p.origem], p.origem_detalhe].filter(Boolean).join(' · '))}${f.encaminhador ? fpLinha('Encaminhado por', `${f.encaminhador.nome}, em ${fmtDate(f.encaminhador.data)}`) : ''}${fpLinha('Nascimento', fmtDate(p.data_nascimento))}${fpLinha('Sexo', SEXO_TXT[p.sexo])}${fpLinha('Raça/cor', RACA_TXT[p.raca_cor])}${fpLinha('Nome da mãe', p.nome_mae)}${fpLinha('CNS', p.cns)}</dl></section>
-      <section><h3>Contato</h3><dl>${fpLinha('WhatsApp', fmtPhone(p.telefone))}${fpLinha('Outro telefone', fmtPhone(p.telefone2))}${fpLinha('E-mail', p.email)}
-        ${fpLinha('Emergência', [p.contato_emergencia, p.parentesco_emergencia && `(${p.parentesco_emergencia})`, fmtPhone(p.telefone_emergencia)].filter(Boolean).join(' '))}</dl></section>
+  if (fp.aba === 'dados') return `<div class="fp-ind fp-ind-topo">
+      <div><span>Próximo atendimento</span><b class="fp-ind-txt">${i.proximo ? `${esc(fmtDate(i.proximo.data))} ${esc(i.proximo.hora)} · ${esc(i.proximo.servico)}` : 'nenhum marcado'}</b></div>
+      <div><span>Último atendimento</span><b class="fp-ind-txt">${i.ultimo ? `${esc(fmtDate(i.ultimo.data))} · ${esc(i.ultimo.servico)}` : 'nenhum'}</b></div>
+      <div class="${p.carteirinha_validade && p.carteirinha_validade < today() ? 'tom-alerta' : ''}"><span>Carteirinha</span><b class="fp-ind-txt">${p.carteirinha_validade ? `${p.carteirinha_validade < today() ? 'vencida em' : 'válida até'} ${esc(fmtDate(p.carteirinha_validade))}` : p.convenio ? 'sem validade informada' : 'particular'}</b></div>
+      <div class="${i.falta_muito ? 'tom-alerta' : ''}"><span>Atendidos e faltas</span><b class="fp-ind-txt">${i.realizados} atendido(s), ${i.faltas} falta(s)</b></div></div>
+    <div class="fp-grupos">
+      <section><h3>Identificação</h3><dl>${fpLinha('Nome', p.nome)}${fpLinha('Nome social', p.nome_social)}${fpCpf(p)}${p.documento_tipo ? fpLinha(PF_DOCS[p.documento_tipo], `${p.documento_numero}${p.nacionalidade ? ` · ${p.nacionalidade}` : ''}`) : ''}
+        ${fpLinha('Origem', [PF_ORIGENS[p.origem], p.origem_detalhe].filter(Boolean).join(' · '))}${f.encaminhador ? fpLinha('Encaminhado por', `${f.encaminhador.nome}, em ${fmtDate(f.encaminhador.data)}`) : ''}${fpLinha('Nascimento', fmtDate(p.data_nascimento))}${fpLinha('Sexo', SEXO_TXT[p.sexo])}${fpLinha('Raça/cor', RACA_TXT[p.raca_cor])}${fpLinha('CNS', p.cns)}</dl></section>
+      <section><h3>Filiação e responsáveis</h3><dl>${fpLinha('Nome da mãe', p.nome_mae)}${fpLinha('Contato de emergência', [p.contato_emergencia, p.parentesco_emergencia && `(${p.parentesco_emergencia})`, fmtPhone(p.telefone_emergencia)].filter(Boolean).join(' '))}${(f.responsaveis ?? []).map((r) => fpLinha(`${r.parentesco_nome}${r.responsavel_legal ? ' (responsável legal)' : ''}`, `${r.nome} · ${fmtPhone(r.telefone)}`)).join('')}</dl></section>
+      <section><h3>Contato</h3><dl>${fpLinha('WhatsApp', fmtPhone(p.telefone))}${fpLinha('Outro telefone', fmtPhone(p.telefone2))}${fpLinha('E-mail', p.email)}</dl></section>
       <section><h3>Endereço</h3><dl>${fpLinha('Logradouro', [p.logradouro, p.numero, p.complemento].filter(Boolean).join(', '))}${fpLinha('Bairro', p.bairro)}
         ${fpLinha('Cidade', [p.cidade, p.uf].filter(Boolean).join(' / '))}${fpLinha('CEP', p.cep && p.cep.replace(/(\d{5})(\d{3})/, '$1-$2'))}</dl></section>
       <section><h3>Convênio</h3><dl>${fpLinha('Convênio', p.convenio ?? 'Particular')}${fpLinha('Plano', p.plano)}${fpLinha('Carteirinha', p.carteirinha)}
-        ${fpLinha('Validade', fmtDate(p.carteirinha_validade))}${fpLinha('Adesão ao plano', fmtDate(p.carteirinha_desde))}${fpLinha('Acomodação', p.acomodacao)}</dl></section></div>`;
+        ${fpLinha('Validade', fmtDate(p.carteirinha_validade))}${fpLinha('Adesão ao plano', fmtDate(p.carteirinha_desde))}${fpLinha('Acomodação', p.acomodacao)}</dl></section>
+      <section><h3>Últimas chegadas</h3>${(f.chegadas ?? []).length ? `<ul class="fp-cheg">${f.chegadas.map((c) => `<li><b>${esc(dataHoraAno(c.em))}</b> <span>${esc(c.servico)}${c.prestador ? ` · ${esc(c.prestador)}` : ''}</span><small>senha ${esc(c.senha)}${c.espera_min == null ? '' : ` · esperou ${c.espera_min} min`}</small></li>`).join('')}</ul>` : '<p class="muted small">Nenhuma chegada registrada na recepção.</p>'}</section></div>`;
   if (fp.aba === 'agendamentos') return `<div class="fp-ind">
       <div><span>Realizados</span><b>${i.realizados}</b></div><div><span>Faltas</span><b>${i.faltas}</b></div>
       <div class="${i.falta_muito ? 'tom-alerta' : ''}"><span>Taxa de faltas</span><b>${String(i.taxa_faltas).replace('.', ',')}%</b></div>
@@ -1886,9 +1938,9 @@ function fpDesenhar() {
       <div class="fp-foto">${f.tem_foto ? '<img id="fpFotoImg" alt="Foto do paciente">' : '<svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'}
         ${isFront() && !p.unificado_em ? `<button type="button" class="sm" id="fpFoto">${f.tem_foto ? 'Trocar foto' : 'Foto'}</button>` : ''}</div>
       <div class="fp-ident"><h2>${esc(p.nome_social || p.nome)}${p.nome_social ? ` <small class="muted">(${esc(p.nome)})</small>` : ''}</h2>
-        <p>${[idade != null ? `${idade} anos` : null, SEXO_TXT[p.sexo], p.prontuario, `CPF ${fmtCpf(p.cpf)}`, p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular'].filter(Boolean).map(esc).join(' · ')}</p>
+        <p>${[idade != null ? `${idade} anos` : null, SEXO_TXT[p.sexo], p.prontuario, p.cpf ? `CPF ${cpfMascarado(p.cpf)}` : null, p.convenio ? [p.convenio, p.plano].filter(Boolean).join(' · ') : 'Particular'].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="fp-alertas">${fpAlertas(f)}</div></div>
-      <div class="fp-acoes">${isFront() && !p.unificado_em ? `<button type="button" class="primary" id="fpAgendar">Agendar</button><button type="button" id="fpEditar">Editar cadastro</button>
+      <div class="fp-acoes"><button type="button" id="fpPep">Prontuário</button><button type="button" id="fpImprimir">Imprimir</button>${isFront() && !p.unificado_em ? `<button type="button" class="primary" id="fpAgendar">Agendar</button><button type="button" id="fpEditar">Editar cadastro</button>
         <details class="aa-menu fp-mais"><summary>Mais <span aria-hidden="true">▾</span></summary><div class="aa-menu-lista" role="menu">
           <button type="button" role="menuitem" id="fpAlerta">Novo alerta</button>
           <button type="button" role="menuitem" id="fpEncam">Quem encaminhou</button>
@@ -1907,10 +1959,29 @@ function fpDesenhar() {
     b.onclick = () => { fp.aba = b.dataset.fpAba; fpDesenhar(); $(`#fpAba-${fp.aba}`).focus(); };
     b.onkeydown = (ev) => { const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (d) { ev.preventDefault(); abas[(n + d + abas.length) % abas.length].click(); } };
   });
+  $('#fpPep').onclick = () => abrirFichaPaciente(p.prontuario);
+  $('#fpImprimir').onclick = () => fpImprimir(f);
   if ($('#fpHist')) $('#fpHist').onclick = () => abrirHistorico(p.id, 'fichapac');
   fpLigarExtras(f, p);
   if ($('#fpAgendar')) $('#fpAgendar').onclick = () => { selectPatient(p); document.querySelector('#tabs [data-tab="novo"]').click(); };
   if ($('#fpEditar')) $('#fpEditar').onclick = run(async () => { const s = await patientForm(p); if (s) { toast('Cadastro atualizado'); await fpCarregar(); } });
+}
+/** Ficha cadastral para imprimir (ADR-707): o cadastro completo, sem dado clínico além das alergias. */
+function fpImprimir(f) {
+  const p = f.paciente, l = (r, v) => `<div><dt>${esc(r)}</dt><dd>${v ? esc(v) : '—'}</dd></div>`, bloco = (t, x) => `<section><h2>${t}</h2><dl>${x}</dl></section>`;
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha cadastral · ${esc(p.prontuario)}</title><style>
+    body{font-family:Arial,sans-serif;margin:16px;color:#000;font-size:12px}h1{font-size:16px;margin:0 0 2px}h2{font-size:12px;margin:12px 0 4px;padding:3px 6px;background:#eee;border:1px solid #999}
+    dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 12px;margin:0}dt{font-size:10px;color:#444}dd{margin:0;overflow-wrap:anywhere}section{break-inside:avoid}.dica{color:#444}.ass{margin-top:36px;border-top:1px solid #000;width:60%;padding-top:4px}@media print{.dica{display:none}body{margin:0}}</style></head><body>
+    <h1>${esc(state.me?.tenant ?? '')} · Ficha cadastral do paciente</h1><p>${esc(p.prontuario)} · impressa em ${esc(dataHoraAno(new Date().toISOString()))}</p><p class="dica">Imprima com Ctrl+P. Contém dados pessoais: guarde ou descarte com sigilo.</p>
+    ${bloco('Identificação', l('Nome', p.nome) + l('Nome social', p.nome_social) + l('CPF', fmtCpf(p.cpf)) + l('Nascimento', fmtDate(p.data_nascimento)) + l('Sexo', SEXO_TXT[p.sexo]) + l('Raça/cor', RACA_TXT[p.raca_cor]) + l('CNS', p.cns) + l('Nome da mãe', p.nome_mae)
+      + l('Alergias', f.alergias.ativas.map((x) => x.substancia).join(', ') || (f.alergias.nega_alergias ? 'nega alergias' : 'não verificadas')))}
+    ${bloco('Convênio', l('Convênio', p.convenio ?? 'Particular') + l('Plano', p.plano) + l('Carteirinha', p.carteirinha) + l('Validade', fmtDate(p.carteirinha_validade)) + l('Acomodação', p.acomodacao))}
+    ${bloco('Contato e endereço', l('WhatsApp', fmtPhone(p.telefone)) + l('Outro telefone', fmtPhone(p.telefone2)) + l('E-mail', p.email) + l('Endereço', [p.logradouro, p.numero, p.complemento].filter(Boolean).join(', ')) + l('Bairro', p.bairro) + l('Cidade', [p.cidade, p.uf].filter(Boolean).join(' / ')) + l('CEP', p.cep))}
+    ${bloco('Emergência e responsáveis', l('Contato de emergência', [p.contato_emergencia, p.parentesco_emergencia, fmtPhone(p.telefone_emergencia)].filter(Boolean).join(' · ')) + (f.responsaveis ?? []).map((r) => l(r.parentesco_nome, `${r.nome} · ${fmtPhone(r.telefone)}`)).join(''))}
+    <p class="ass">Assinatura do paciente ou responsável</p></body></html>`;
+  const href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  if (!window.open(href, '_blank')) Object.assign(document.createElement('a'), { href, download: 'ficha-cadastral.html' }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 // ---- extras da ficha (ADR-534 a 543): foto, alertas, anexos, linha do tempo, responsáveis, pulseira, elegibilidade e unificação
 async function apiBlob(path) {
@@ -3482,6 +3553,7 @@ $('#nvPacBusca').oninput = () => {
   clearTimeout(nvPacTimer);
   const t = $('#nvPacBusca').value.trim();
   const so = t.replace(/\D/g, '');
+  if (/\d{2}\/\d{2}\/\d{4}/.test(t)) { nvPacTimer = setTimeout(() => run(() => nvPacProcurar(true))(), 250); return; }   // data de nascimento completa (ADR-707)
   if (/^[\d.\-\s]+$/.test(t) ? so.length < 11 : t.replace(/[^\p{L}]/gu, '').length < 3) { if (!t) $('#nvPacRes').innerHTML = ''; return; }
   nvPacTimer = setTimeout(() => run(() => nvPacProcurar(true))(), nvCpfCompleto(t) ? 0 : 450);
 };
@@ -5638,6 +5710,8 @@ const usProf = (atual) => ({ name: 'profissional_id', label: 'É este profission
 { const base = { api, toast, ask, run, table: (...a) => table(...a), getMe: () => state.me, tz: () => state.tz, chave: () => state.key, hoje: today, somaDias: addDays };
   iniciarAcessos(base); iniciarImportar(base); iniciarEncaminhadores(base);
   iniciarDuasEtapas({ ...base, boot: () => boot() }); iniciarCopia(base); iniciarContingencia({ ...base, irPara: (tab) => irPara({ tab }) });
+  iniciarPep({ ...base, badge, precaucao: (t) => IH_PREC[t] ?? t, apiBlob, linhaTabela: (l, v) => ppLinhaTabela(l, v), dataHoraAno: (d) => dataHoraAno(d), tipoEvolucao: (t) => PP_TIPO[t] ?? t, textoSituacao: (s) => BADGE_TXT[s] ?? String(s).replaceAll('_', ' '),
+    irPara: (tab) => irPara({ tab }), abrirFicha: (id) => abrirFicha(id, 'prontuario') });
   iniciarFichas({ ...base, catalogo: () => state.catalog }); iniciarControlados(base);
   iniciarBeiraLeito({ ...base, lerCodigo, catalogo: () => state.catalog }); iniciarFeridas({ ...base, catalogo: () => state.catalog, grafico, apiBlob }); iniciarProducao({ ...base, grafico });
   iniciarMensagens(base); iniciarSimulador({ ...base, catalogo: () => state.catalog, irPara: (tab) => irPara({ tab }) }); iniciarDescricao({ ...base, catalogo: () => state.catalog, apiBlob, baixarArquivo }); }
@@ -21030,6 +21104,9 @@ const PP_TL = { cirurgia: 'Cirurgia', ferida: 'Ferida ou estomia', ficha: 'Ficha
   antimicrobiano: 'Antimicrobiano', iras: 'IRAS', pronto_atendimento: 'Pronto atendimento', patologia: 'Patologia', transfusao: 'Transfusão',
   reacao_infusional: 'Reação infusional', radioterapia: 'Radioterapia', evolucao: 'Evolução', alergia: 'Alergia', reuniao_multidisciplinar: 'Reunião multidisciplinar', diagnostico_cancer: 'Diagnóstico de câncer', paliativo: 'Cuidados paliativos', diretiva_antecipada: 'Diretiva antecipada', reacao_adversa: 'Reação adversa', escala_risco: 'Escala de risco', cateter: 'Cateter', pesquisa_clinica: 'Pesquisa clínica', oncogenetica: 'Oncogenética', dor: 'Dor', distress: 'Distress', navegacao: 'Navegação', oncofertilidade: 'Oncofertilidade', sobrevivencia: 'Sobrevivência', toxicidade: 'Toxicidade', consentimento_qt: 'Consentimento de QT', rastreamento: 'Rastreamento', biomarcador: 'Biomarcador', recist: 'RECIST', marcador: 'Marcador sérico', linfedema: 'Linfedema', cardio: 'Cardio-oncologia', khorana: 'Khorana', gcsf: 'G-CSF', g8: 'G8', hepatite_b: 'Hepatite B', lise_tumoral: 'Lise tumoral', antiemetico: 'Antiemético', protecao_ossea: 'Proteção óssea', imunoterapia: 'Imunoterapia', qtc: 'QTc', profilaxia_infecciosa: 'Profilaxia infecciosa', dessensibilizacao: 'Dessensibilização' };
 function ppAlerg(l) { return (l ?? []).map((x) => ` <span class="pp-alerg pp-${esc(x.gravidade)}">⚠ ${esc(x.substancia)}</span>`).join(''); }
+/** Data com o ano, para o histórico. Registro que só tem o dia vem do banco à meia-noite UTC: sai sem hora e sem voltar um dia (ADR-707). */
+const dataHoraAno = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: state.tz, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const ppQuando = (x) => (x.tipo !== 'agendamento' && /T00:00:00(\.000)?Z$/.test(x.em) ? ppData(x.em.slice(0, 10)) : dataHoraAno(x.em));
 const ppData = (d) => d.split('-').reverse().join('/');
 // Modelos de evolução (ADR-632): começam o SOAP preenchido, tudo editável. Client-side, sem banco.
 const PP_MODELOS = {
@@ -21059,7 +21136,8 @@ const PP_MODELOS = {
 const PP_DOCS = [['atestados', 'Atestado'], ['receitas', 'Receita'], ['pedidosexame', 'Pedido de exames'], ['encaminhamentos', 'Encaminhamento'], ['relmedicos', 'Relatório'], ['sumarios', 'Sumário de alta']];
 const ppDocBtns = () => `<div class="pp-docs"><span class="muted small">Documentos:</span> ${PP_DOCS.map(([t, n]) => `<button type="button" class="sm" title="Abre em nova guia" data-pp-doc="${t}">${n}</button>`).join(' ')}</div>`;
 /** Resumo clínico estruturado no topo (ADR-632): alergias, problemas ativos, em tratamento e a última evolução. */
-function ppResumoGrid(r) {
+/** Cartões do resumo. `completo` (consultório) traz também alergias e problemas, que no prontuário já aparecem em tabela logo abaixo. */
+function ppResumoGrid(r, completo = true) {
   const al = r.alergias;
   const alergias = al.situacao === 'com_alergias' ? al.ativas.map((a) => `<span class="pp-alerg pp-${esc(a.gravidade)}">${esc(a.substancia)}</span>`).join(' ')
     : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>' : '<span class="pp-alerg pp-grave">não verificadas</span>';
@@ -21072,11 +21150,11 @@ function ppResumoGrid(r) {
   (r.cateteres ?? []).forEach((c) => trat.push(`${esc(c.nome)}${c.vencido ? ' (manutenção vencida)' : ''}`));
   const tratamento = trat.length ? trat.map((t) => `<div>${t}</div>`).join('') : '<span class="muted">—</span>';
   const ev = (r.evolucoes ?? [])[0];
-  const evolucao = ev ? `<div class="sub">${esc(PP_TIPO[ev.tipo] ?? ev.tipo)} · ${dataHora(ev.assinado.em)} · ${esc(ev.profissional ?? '')}</div><div><b>A:</b> ${esc((ev.avaliacao ?? '').slice(0, 180))}</div>`
+  const evolucao = ev ? `<div class="sub">${esc(PP_TIPO[ev.tipo] ?? ev.tipo)} · ${dataHoraAno(ev.assinado.em)} · ${esc(ev.profissional ?? '')}</div><div><b>A:</b> ${esc((ev.avaliacao ?? '').slice(0, 180))}</div>`
     : '<span class="muted">Nenhuma evolução</span>';
   return `<div class="pp-resumo">
-    <div class="pp-rc"><h4>Alergias</h4><div>${alergias}</div></div>
-    <div class="pp-rc"><h4>Problemas ativos</h4><div>${problemas}</div></div>
+    ${completo ? `<div class="pp-rc"><h4>Alergias</h4><div>${alergias}</div></div>
+    <div class="pp-rc"><h4>Problemas ativos</h4><div>${problemas}</div></div>` : ''}
     <div class="pp-rc"><h4>Em tratamento</h4><div>${tratamento}</div></div>
     <div class="pp-rc"><h4>Última evolução</h4><div>${evolucao}</div></div>
   </div>`;
@@ -21118,7 +21196,7 @@ const ppModeloPor = (chave) => (chave?.startsWith('db:') ? (ppModelosDb.find((m)
 
 // Tabela de linha do tempo (ADR-671): reaproveitada pelas listas "agendados" e "anteriores" do PEP e do Consultório.
 const ppLinhaTabela = (eventos, vazio) => (eventos ?? []).length ? table([
-  ['Data', (x) => dataHora(x.em)], ['Tipo', (x) => esc(PP_TL[x.tipo] ?? x.tipo)],
+  ['Data', (x) => ppQuando(x)], ['Tipo', (x) => esc(PP_TL[x.tipo] ?? x.tipo)],
   ['Registro', (x) => `${esc(x.titulo ?? '')}${x.ref ? ` <span class="sub">${esc(x.ref)}</span>` : ''}${x.detalhe ? `<div class="sub">${esc(x.detalhe)}</div>` : ''}`],
   ['Situação', (x) => (x.situacao ? badge(x.situacao) : '')],
 ], eventos) : `<p class="muted">${esc(vazio)}</p>`;
@@ -21145,24 +21223,26 @@ const ppNovaEvolucao = async (pr, aoConcluir, objetivo = '') => {
 
 let ppAtual = null;
 const ppAbrir = async (pr) => {
-  const [r, tl, sv] = await Promise.all([api('GET', `/records?prontuario=${encodeURIComponent(pr)}`),
-    api('GET', `/records/timeline?prontuario=${encodeURIComponent(pr)}${$('#ppTipo').value ? `&tipo=${$('#ppTipo').value}` : ''}`),
-    api('GET', `/records/vital-signs?prontuario=${encodeURIComponent(pr)}`)]);
+  const filtro = $('#ppTipo').value, linha = `/records/timeline?prontuario=${encodeURIComponent(pr)}`;
+  // as abas usam a linha do tempo inteira; com o filtro escolhido, a busca por tipo alcança registros mais antigos (ADR-707)
+  const [r, todos, sv, tl] = await Promise.all([api('GET', `/records?prontuario=${encodeURIComponent(pr)}`), api('GET', linha),
+    api('GET', `/records/vital-signs?prontuario=${encodeURIComponent(pr)}`), filtro ? api('GET', `${linha}&tipo=${filtro}`) : null].slice(0, 4))
+    .then(([a, b, c, d]) => [a, b, c, d ?? b]);
   ppAtual = r.paciente.prontuario;
   $('#ppAcoes').hidden = false;
   const al = r.alergias;
   const lab = Object.entries(r.laboratorio ?? {}).map(([k, v]) => `${esc(k)} ${num(v.valor, v.valor < 100 ? 1 : 0)}`).join(' · ');
-  $('#ppCab').innerHTML = `<h3 class="mn-h">${esc(r.paciente.nome)} <span class="muted small">${esc(r.paciente.prontuario)} · ${r.paciente.idade ?? '—'} anos · ${esc(r.paciente.convenio)}</span></h3>
-    ${ppResumoGrid(r)}
-    <p>${al.situacao === 'com_alergias' ? ppAlerg(al.ativas) : al.situacao === 'nega' ? '<span class="badge b-ok">nega alergias</span>'
-      : '<span class="pp-alerg pp-grave">alergias não verificadas</span>'}${ihPrec(r.precaucoes)}${r.em_quimioterapia ? ' <span class="ih-prec">em quimioterapia</span>' : ''}${r.diretiva_antecipada ? ` <span class="pp-alerg pp-grave">${esc(r.diretiva_antecipada.texto)}</span>` : ''}${(r.riscos?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc(r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}${r.oncofertilidade?.alertas.length ? ` <span class="pp-alerg pp-moderada">${esc(r.oncofertilidade.alertas[0])}</span>` : r.oncofertilidade?.situacao === 'preservado' ? ` <span class="pp-alerg pp-leve">${esc(r.oncofertilidade.texto)}</span>` : ''}${r.toxicidade && (r.toxicidade.grau_maximo >= 3 || ['adiar', 'suspender'].includes(r.toxicidade.conduta)) ? ` <span class="pp-alerg pp-moderada">Toxicidade grau ${r.toxicidade.grau_maximo} no ciclo ${r.toxicidade.ciclo} (${esc(r.toxicidade.conduta_nome)})</span>` : ''}${(r.resposta_recist ?? []).filter((x) => x.ultima_resposta?.resposta === 'DP').map((x) => ` <span class="pp-alerg pp-moderada">Progressão (RECIST ${esc(x.codigo)}) em ${diaBR(x.ultima_resposta.data)}</span>`).join('')}${(r.marcadores_sericos ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x.nome)}: ${esc(x.alertas[0])}</span>`).join('')}${(r.linfedema ?? []).map((x) => ` <span class="pp-alerg ${x.encaminhado ? 'pp-leve' : 'pp-moderada'}">${esc(x.classificacao)} no braço ${esc(x.lado)} (${String(x.diferenca_pct).replace('.', ',')}%)${x.encaminhado ? '' : ' · sem fisioterapia'}</span>`).join('')}${r.cardio_oncologia?.anti_her2_suspenso ? ` <span class="pp-alerg pp-grave">Anti-HER2 suspenso (${esc(r.cardio_oncologia.codigo)})</span>` : r.cardio_oncologia && ['alerta', 'disfuncao'].includes(r.cardio_oncologia.classificacao) ? ` <span class="pp-alerg pp-moderada">FEVE ${String(r.cardio_oncologia.feve).replace('.', ',')}% (${esc(r.cardio_oncologia.classificacao)})</span>` : ''}${r.khorana && r.khorana.pontos >= 2 ? ` <span class="pp-alerg ${r.khorana.decisao ? 'pp-leve' : 'pp-moderada'}">Khorana ${r.khorana.pontos}${r.khorana.decisao ? ` · ${esc(r.khorana.decisao.replace('_', ' '))}` : ' · sem decisão'}</span>` : ''}${r.gcsf?.indicada ? ` <span class="pp-alerg ${r.gcsf.decisao ? 'pp-leve' : 'pp-moderada'}">G-CSF ${r.gcsf.decisao === 'prescrita' ? `(${esc(r.gcsf.agente)})` : r.gcsf.decisao ? 'não prescrito' : 'indicado, sem decisão'}</span>` : ''}${r.hepatite_b && r.hepatite_b.indicacao !== 'nenhuma' ? ` <span class="pp-alerg ${r.hepatite_b.decisao ? 'pp-leve' : 'pp-moderada'}">Hepatite B: ${esc(HB_CAT[r.hepatite_b.categoria] ?? r.hepatite_b.categoria)}${r.hepatite_b.decisao ? ` · ${esc(r.hepatite_b.decisao)}${r.hepatite_b.antiviral ? ` (${esc(r.hepatite_b.antiviral.replace('_', ' '))})` : ''}` : ' · sem decisão'}</span>` : ''}${r.lise_tumoral && (r.lise_tumoral.slt_laboratorial || r.lise_tumoral.risco !== 'baixo') ? ` <span class="pp-alerg ${r.lise_tumoral.slt_laboratorial ? 'pp-grave' : r.lise_tumoral.plano ? 'pp-leve' : 'pp-moderada'}">${r.lise_tumoral.slt_laboratorial ? 'SLT laboratorial' : `Lise tumoral: risco ${esc(r.lise_tumoral.risco)}`}${r.lise_tumoral.plano ? '' : ' · sem plano'}</span>` : ''}${r.protecao_ossea ? ` <span class="pp-alerg ${r.protecao_ossea.suspeita_osteonecrose ? 'pp-grave' : 'pp-leve'}">${esc({ acido_zoledronico: 'Ácido zoledrônico', pamidronato: 'Pamidronato', denosumabe: 'Denosumabe' }[r.protecao_ossea.agente])}${r.protecao_ossea.status === 'suspenso' ? ' suspenso' : ''}${r.protecao_ossea.suspeita_osteonecrose ? ' · suspeita de osteonecrose' : ''}</span>` : ''}${r.imunoterapia ? ` <span class="pp-alerg ${r.imunoterapia.descontinuada || r.imunoterapia.maior_grau >= 2 ? 'pp-grave' : 'pp-moderada'}">${r.imunoterapia.descontinuada ? 'Imunoterapia descontinuada' : `irAE grau ${r.imunoterapia.maior_grau} (${esc((r.imunoterapia.orgaos ?? []).join(', '))})`}</span>` : ''}${r.qtc && r.qtc.classificacao !== 'normal' ? ` <span class="pp-alerg ${r.qtc.classificacao === 'critico' && !r.qtc.liberado ? 'pp-grave' : 'pp-moderada'}">QTc ${r.qtc.qtc} ms${r.qtc.liberado ? ' (liberado)' : ''}</span>` : ''}${r.profilaxia_infecciosa ? ` <span class="pp-alerg ${r.profilaxia_infecciosa.aderente ? 'pp-leve' : 'pp-moderada'}">Profilaxia: ${esc([r.profilaxia_infecciosa.pjp, r.profilaxia_infecciosa.hsv].filter(Boolean).join(' + ').replace('_', '-') || 'não prescrita')}</span>` : ''}${(r.dessensibilizacao ?? []).map((x) => ` <span class="pp-alerg ${x.decisao === 'contraindicada' ? 'pp-grave' : 'pp-moderada'}">${esc(x.droga)}: ${x.decisao === 'contraindicada' ? 'reexposição contraindicada' : 'dessensibilização'}</span>`).join('')}${r.g8?.alterado ? ` <span class="pp-alerg ${r.g8.aga ? 'pp-leve' : 'pp-moderada'}">G8 ${String(r.g8.total).replace('.', ',')}${r.g8.aga ? ` · AGA: ${esc(r.g8.aga.replace(/_/g, ' '))}` : ' · AGA pendente'}</span>` : ''}${(r.biomarcadores?.contraindicadas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">Contraindicado: ${esc(x.terapia)} (${esc(x.motivo)})</span>`).join('')}${(r.biomarcadores?.elegiveis ?? []).map((x) => ` <span class="pp-alerg pp-leve">Alvo: ${esc(x.terapia)}</span>`).join('')}</p>
+  // alergias, precauções, diretiva e riscos ficam na faixa fixa (pep.js); aqui, o resumo e os demais avisos
+  $('#ppCab').innerHTML = `<h3 class="sr-only">Resumo clínico de ${esc(r.paciente.nome)}</h3>
+    ${ppResumoGrid(r, false)}
+    <p class="pe-avisos">${(r.cateteres ?? []).map((c) => ` <span class="pp-alerg ${c.vencido ? 'pp-moderada' : 'pp-leve'}">${esc(c.nome)}${c.vencido ? ' · manutenção vencida' : ''}</span>`).join('')}${r.pesquisa_clinica ? ` <span class="pp-alerg pp-leve">${esc(r.pesquisa_clinica.texto)}</span>` : ''}${r.oncogenetica ? ` <span class="pp-alerg pp-moderada">${esc(r.oncogenetica.texto)}</span>` : ''}${(r.dor?.alertas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x)}</span>`).join('')}${(r.distress?.alertas ?? []).map((x) => ` <span class="pp-alerg ${x.includes('autolesão') ? 'pp-grave' : 'pp-moderada'}">${esc(x)}</span>`).join('')}${r.navegacao ? ` <span class="pp-alerg ${r.navegacao.alertas.length ? 'pp-moderada' : 'pp-leve'}">Em navegação (${esc({ diagnostico: 'diagnóstico' }[r.navegacao.etapa] ?? r.navegacao.etapa)})${r.navegacao.alertas.length ? ` · ${esc(r.navegacao.alertas[0])}` : ''}</span>` : ''}${r.oncofertilidade?.alertas.length ? ` <span class="pp-alerg pp-moderada">${esc(r.oncofertilidade.alertas[0])}</span>` : r.oncofertilidade?.situacao === 'preservado' ? ` <span class="pp-alerg pp-leve">${esc(r.oncofertilidade.texto)}</span>` : ''}${r.toxicidade && (r.toxicidade.grau_maximo >= 3 || ['adiar', 'suspender'].includes(r.toxicidade.conduta)) ? ` <span class="pp-alerg pp-moderada">Toxicidade grau ${r.toxicidade.grau_maximo} no ciclo ${r.toxicidade.ciclo} (${esc(r.toxicidade.conduta_nome)})</span>` : ''}${(r.resposta_recist ?? []).filter((x) => x.ultima_resposta?.resposta === 'DP').map((x) => ` <span class="pp-alerg pp-moderada">Progressão (RECIST ${esc(x.codigo)}) em ${diaBR(x.ultima_resposta.data)}</span>`).join('')}${(r.marcadores_sericos ?? []).map((x) => ` <span class="pp-alerg pp-moderada">${esc(x.nome)}: ${esc(x.alertas[0])}</span>`).join('')}${(r.linfedema ?? []).map((x) => ` <span class="pp-alerg ${x.encaminhado ? 'pp-leve' : 'pp-moderada'}">${esc(x.classificacao)} no braço ${esc(x.lado)} (${String(x.diferenca_pct).replace('.', ',')}%)${x.encaminhado ? '' : ' · sem fisioterapia'}</span>`).join('')}${r.cardio_oncologia?.anti_her2_suspenso ? ` <span class="pp-alerg pp-grave">Anti-HER2 suspenso (${esc(r.cardio_oncologia.codigo)})</span>` : r.cardio_oncologia && ['alerta', 'disfuncao'].includes(r.cardio_oncologia.classificacao) ? ` <span class="pp-alerg pp-moderada">FEVE ${String(r.cardio_oncologia.feve).replace('.', ',')}% (${esc(r.cardio_oncologia.classificacao)})</span>` : ''}${r.khorana && r.khorana.pontos >= 2 ? ` <span class="pp-alerg ${r.khorana.decisao ? 'pp-leve' : 'pp-moderada'}">Khorana ${r.khorana.pontos}${r.khorana.decisao ? ` · ${esc(r.khorana.decisao.replace('_', ' '))}` : ' · sem decisão'}</span>` : ''}${r.gcsf?.indicada ? ` <span class="pp-alerg ${r.gcsf.decisao ? 'pp-leve' : 'pp-moderada'}">G-CSF ${r.gcsf.decisao === 'prescrita' ? `(${esc(r.gcsf.agente)})` : r.gcsf.decisao ? 'não prescrito' : 'indicado, sem decisão'}</span>` : ''}${r.hepatite_b && r.hepatite_b.indicacao !== 'nenhuma' ? ` <span class="pp-alerg ${r.hepatite_b.decisao ? 'pp-leve' : 'pp-moderada'}">Hepatite B: ${esc(HB_CAT[r.hepatite_b.categoria] ?? r.hepatite_b.categoria)}${r.hepatite_b.decisao ? ` · ${esc(r.hepatite_b.decisao)}${r.hepatite_b.antiviral ? ` (${esc(r.hepatite_b.antiviral.replace('_', ' '))})` : ''}` : ' · sem decisão'}</span>` : ''}${r.lise_tumoral && (r.lise_tumoral.slt_laboratorial || r.lise_tumoral.risco !== 'baixo') ? ` <span class="pp-alerg ${r.lise_tumoral.slt_laboratorial ? 'pp-grave' : r.lise_tumoral.plano ? 'pp-leve' : 'pp-moderada'}">${r.lise_tumoral.slt_laboratorial ? 'SLT laboratorial' : `Lise tumoral: risco ${esc(r.lise_tumoral.risco)}`}${r.lise_tumoral.plano ? '' : ' · sem plano'}</span>` : ''}${r.protecao_ossea ? ` <span class="pp-alerg ${r.protecao_ossea.suspeita_osteonecrose ? 'pp-grave' : 'pp-leve'}">${esc({ acido_zoledronico: 'Ácido zoledrônico', pamidronato: 'Pamidronato', denosumabe: 'Denosumabe' }[r.protecao_ossea.agente])}${r.protecao_ossea.status === 'suspenso' ? ' suspenso' : ''}${r.protecao_ossea.suspeita_osteonecrose ? ' · suspeita de osteonecrose' : ''}</span>` : ''}${r.imunoterapia ? ` <span class="pp-alerg ${r.imunoterapia.descontinuada || r.imunoterapia.maior_grau >= 2 ? 'pp-grave' : 'pp-moderada'}">${r.imunoterapia.descontinuada ? 'Imunoterapia descontinuada' : `irAE grau ${r.imunoterapia.maior_grau} (${esc((r.imunoterapia.orgaos ?? []).join(', '))})`}</span>` : ''}${r.qtc && r.qtc.classificacao !== 'normal' ? ` <span class="pp-alerg ${r.qtc.classificacao === 'critico' && !r.qtc.liberado ? 'pp-grave' : 'pp-moderada'}">QTc ${r.qtc.qtc} ms${r.qtc.liberado ? ' (liberado)' : ''}</span>` : ''}${r.profilaxia_infecciosa ? ` <span class="pp-alerg ${r.profilaxia_infecciosa.aderente ? 'pp-leve' : 'pp-moderada'}">Profilaxia: ${esc([r.profilaxia_infecciosa.pjp, r.profilaxia_infecciosa.hsv].filter(Boolean).join(' + ').replace('_', '-') || 'não prescrita')}</span>` : ''}${(r.dessensibilizacao ?? []).map((x) => ` <span class="pp-alerg ${x.decisao === 'contraindicada' ? 'pp-grave' : 'pp-moderada'}">${esc(x.droga)}: ${x.decisao === 'contraindicada' ? 'reexposição contraindicada' : 'dessensibilização'}</span>`).join('')}${r.g8?.alterado ? ` <span class="pp-alerg ${r.g8.aga ? 'pp-leve' : 'pp-moderada'}">G8 ${String(r.g8.total).replace('.', ',')}${r.g8.aga ? ` · AGA: ${esc(r.g8.aga.replace(/_/g, ' '))}` : ' · AGA pendente'}</span>` : ''}${(r.biomarcadores?.contraindicadas ?? []).map((x) => ` <span class="pp-alerg pp-moderada">Contraindicado: ${esc(x.terapia)} (${esc(x.motivo)})</span>`).join('')}${(r.biomarcadores?.elegiveis ?? []).map((x) => ` <span class="pp-alerg pp-leve">Alvo: ${esc(x.terapia)}</span>`).join('')}</p>
     <p class="small">${r.nutricao ? `Nutrição: ${num(r.nutricao.peso, 1)} kg, IMC ${num(r.nutricao.imc, 1)}, NRS 2002 = ${r.nutricao.nrs}${r.nutricao.caquexia ? ', caquexia' : r.nutricao.em_risco ? ', em risco' : ''}${
       r.nutricao.dieta ? ` · dieta ${esc(r.nutricao.dieta.codigo)} (${esc(r.nutricao.dieta.via)})` : ''}` : 'Sem avaliação nutricional'}${lab ? ` · Exames (7 d): ${lab}` : ''}</p>
     ${ppDocBtns()}`;
   $('#ppAlergias').innerHTML = table([
     ['Substância', (a) => `<b>${esc(a.substancia)}</b><div class="sub">${esc(PP_CAT[a.categoria])}</div>`], ['Reação', (a) => esc(a.reacao)],
     ['Gravidade', (a) => `<span class="pp-alerg pp-${esc(a.gravidade)}">${esc(PP_GRAV[a.gravidade])}</span>`],
-    ['Registro', (a) => `${dataHora(a.registrado.em)}<div class="sub">${esc(a.registrado.por)}</div>`],
+    ['Registro', (a) => `${dataHoraAno(a.registrado.em)}<div class="sub">${esc(a.registrado.por)}</div>`],
     ['', (a) => (a.situacao === 'ativa' ? `<button class="sm" data-pp-ainat="${a.id}">Inativar</button>` : `<span class="sub">inativada: ${esc(a.inativacao.motivo)}</span>`)],
   ], [...al.ativas, ...al.inativadas]);
   $('#ppProblemas').innerHTML = table([
@@ -21171,8 +21251,8 @@ const ppAbrir = async (pr) => {
     ['', (p) => (p.situacao === 'ativo' ? `<button class="sm" data-pp-pres="${p.id}">Resolver</button>` : '')],
   ], r.problemas);
   const soap = (k, rotulo, txt) => (txt ? `<div class="soap"><span class="soap-k soap-${k.toLowerCase()}" title="${rotulo}">${k}</span><span class="soap-t">${esc(txt)}</span></div>` : '');
-  $('#ppEvolucoes').innerHTML = r.evolucoes.length ? r.evolucoes.map((e) => `<article class="pp-ev"><header class="pp-ev-cab"><span class="pp-ev-tipo">${esc(PP_TIPO[e.tipo] ?? e.tipo)}</span>
-      <span class="sub">${esc(e.codigo)} · ${dataHora(e.assinado.em)} · ${esc(e.profissional)}${e.atendimento ? ` · ${esc(e.atendimento)}` : ''}</span>
+  $('#ppEvolucoes').innerHTML = r.evolucoes.length ? r.evolucoes.map((e) => `<article class="pp-ev" data-ev="${e.id}" data-tipo="${esc(e.tipo)}" data-prof="${esc(e.profissional)}"><header class="pp-ev-cab"><span class="pp-ev-tipo">${esc(PP_TIPO[e.tipo] ?? e.tipo)}</span>
+      <span class="sub">${esc(e.codigo)} · ${dataHoraAno(e.assinado.em)} · ${esc(e.profissional)}${e.atendimento ? ` · ${esc(e.atendimento)}` : ''}</span>
       <button class="sm" data-pp-ad="${e.id}">Adendo</button></header>
       <div class="pp-soap">${soap('S', 'Subjetivo', e.subjetivo)}${soap('O', 'Objetivo', e.objetivo)}${soap('A', 'Avaliação', e.avaliacao)}${soap('P', 'Plano', e.plano)}</div>
       ${e.adendos.map((d) => `<p class="pp-adendo"><b>Adendo ${esc(d.codigo)}</b> · ${dataHora(d.assinado.em)} · ${esc(d.profissional)}: ${esc(d.texto)}</p>`).join('')}
@@ -21180,6 +21260,7 @@ const ppAbrir = async (pr) => {
   $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
   $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   ppRenderVitais(sv.afericoes);
+  pepMostrar(r, todos);
   run(montarFichas)($('#ppFichas'), { prontuario: ppAtual, usar: (t) => ppNovaEvolucao(ppAtual, () => ppAbrir(ppAtual), t) });
   const q = (sel, fn) => document.querySelectorAll(`#tab-prontuario ${sel}`).forEach((b) => b.onclick = run(() => fn(b)));
   q('[data-pp-ainat]', async (b) => {

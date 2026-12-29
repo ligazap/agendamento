@@ -185,12 +185,16 @@ async function agendaDosDias(db: Db, ctx: Ctx, q: Omit<z.infer<typeof diaSchema>
     }
     for (const l of linhas) if (l.agenda_id && l.situacao === 'livre' && !l.passado) { const a = agendas.find((x) => x.id === l.agenda_id); if (a) a.livres++; }
     const p = g.prof ? prof.get(g.prof) as any : null;
+    // encaixes, retornos e prioridade por idade, para o cartão do médico (ADR-707); as mesmas regras das etiquetas da grade
+    const atos = linhas.filter((l) => l.agendamento && !l.continuacao);
+    const destaques = { encaixe: atos.filter((l) => l.fora_da_grade || l.agendamento.encaixe).length, retorno: atos.filter((l) => /\bretorno\b/i.test(l.agendamento.servico ?? '')).length,
+      prioridade: atos.filter((l) => Number(l.agendamento.paciente.idade ?? 0) >= 60).length };
     return {
       chave,
       profissional: p ? { id: p.id as string, nome: p.name as string, conselho: (p.council as string | null) ?? null } : null,
       especialidade: g.especialidade ? { id: g.especialidade, nome: (esp.get(g.especialidade) as string) ?? null } : null,
       locais: [...g.salas].map((id) => { const r = sala.get(id) as any; return { sala: r?.name ?? null, andar: r?.floor ?? null }; }),
-      totais: tot, proximos, agendas,
+      totais: tot, proximos, destaques, agendas,
       ...(comLinhas ? { linhas } : {}),
     };
   });

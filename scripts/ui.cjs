@@ -975,6 +975,74 @@ async function axe(p, seletor) {
     check('sem erro no console (fora os esperados)', !erros.filter((e) => !/status of (400|401|403|409|422)/.test(e)).length, erros);
     await q.context().close();
     }
+
+    if (roda(21)) {
+    secao('21. Paciente e prontuário em alta densidade: resumo ao lado, abas do prontuário e legenda da agenda (ADR-707)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const nada = async (sel, n, pg = q) => { const v = await axe(pg, sel); check(`acessibilidade: ${n}`, !v.length, v); };
+    const lado = async (n, pg = q) => check(`${n}: não rola de lado`, await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    try { process.loadEnvFile('.env'); } catch { /* o ambiente já traz o endereço do banco */ }
+    const { Client } = require('pg'), db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect(); const T = '10000000-0000-4000-8000-000000000001', ANA = '30000000-0000-4000-8000-000000000001'; await db.query(`SELECT set_config('app.tenant_id', $1, false)`, [T]);
+    const { rows: [pac] } = await db.query(`INSERT INTO patients_data (tenant_id, medical_record, name, social_name, birth_date, mother_name, sex, cpf_enc, cpf_hash) VALUES ($1, 'PT-UI-21', 'Densidade Ui Vinte', 'Dê Vinte', '1941-02-28', 'Mãe da Densidade', 'F', private.pii_enc('70770770707'), private.pii_hash('70770770707')) RETURNING id`, [T]);
+    // uma consulta por vir (amanhã ou depois, dia útil) com a Dra. Ana, no primeiro horário livre
+    const { rows: [pcd] } = await db.query(`SELECT id FROM procedures WHERE code = '10101012-ONC1'`);
+    const { resultados: ofertas } = await http('GET', `/availability?procedimento_id=${pcd.id}&tipo=consulta&profissional_id=${ANA}&data_inicio=${new Date(Date.now() + 864e5).toISOString().slice(0, 10)}&data_fim=${new Date(Date.now() + 12 * 864e5).toISOString().slice(0, 10)}&limite=5&max_por_dia=5`);
+    const vaga = ofertas[0].slots[0], cs = await http('POST', '/appointments', { slot_token: vaga.slot_token, paciente: { id: pac.id }, aceita_particular: true }), dia = new Date(vaga.inicio).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); if (!cs.id) throw new Error(`consulta do teste: ${JSON.stringify(cs).slice(0, 300)}`);
+    await http('POST', '/records/allergies', { prontuario: 'PT-UI-21', substancia: 'Dipirona', categoria: 'medicamento', reacao: 'Urticária', gravidade: 'grave' });
+    const evoluir = (tipo, texto) => http('POST', '/records/notes', { prontuario: 'PT-UI-21', profissional_id: ANA, tipo, subjetivo: texto, objetivo: 'Bom estado geral.', avaliacao: 'Estável.', plano: 'Manter.' });
+    const ev = [await evoluir('consulta', 'Refere fadiga leve.'), await evoluir('evolucao', 'Sem queixas novas.')]; if (!ev.every((x) => x.id || x.codigo)) throw new Error(`evolução do teste: ${JSON.stringify(ev).slice(0, 400)}`);
+
+    // plano de quimioterapia com dois dias por ciclo: o primeiro ciclo completo e uma falta no segundo
+    const { rows: [pt] } = await db.query(`SELECT id, procedure_id FROM therapy_protocols WHERE tenant_id = $1 ORDER BY code LIMIT 1`, [T]), { rows: [ch] } = await db.query(`SELECT id, room_id FROM chairs WHERE tenant_id = $1 ORDER BY code LIMIT 1`, [T]);
+    const { rows: [cic] } = await db.query(`INSERT INTO chemo_cycle_plans (tenant_id, code, patient_id, protocol_id, cycles, cycle_days, application_days, start_date, preferred_time, created_by) VALUES ($1, 'CIC-2026-990021', $2, $3, 4, 21, '{1,8}', current_date - 30, '09:00', 'ui') RETURNING id`, [T, pac.id, pt.id]);
+    for (const [n, dd, atras, st] of [[1, 1, 30, 'realizado'], [1, 8, 23, 'realizado'], [2, 1, 9, 'faltou']]) await db.query(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, therapy_protocol_id, room_id, chair_id, start_at, end_at, source, created_by, cycle_number, cycle_day, cycle_plan_id) VALUES ($1, $2, 'medicacao', 'infusao', $3, $4, $5, $6, $7, $8, current_date - $9::int + time '12:00', current_date - $9::int + time '14:00', 'recepcao', 'ui', $10, $11, $12)`, [T, `AG-UI-21-${n}-${dd}`, st, pac.id, pt.procedure_id, pt.id, ch.room_id, ch.id, atras, n, dd, cic.id]);
+
+    // pacientes: só pela data de nascimento
+    await abrirAba(q, 'pacientes'); await q.fill('#pacNasc', '1941-02-28'); await q.click('#pacSearch button[type=submit]'); await q.waitForSelector('[data-pac-ver]');
+    const li = await q.locator('#pacList').textContent(); check('busca pela data de nascimento: nome social, mãe e idade', /Dê Vinte/.test(li) && /Nome civil: Densidade Ui Vinte/.test(li) && /Mãe da Densidade/.test(li) && /1 paciente\(s\)/.test(li), li); await nada('#tab-pacientes', 'lista de pacientes'); await lado('pacientes');
+
+    // resumo ao lado
+    const olho = q.locator(`[data-pac-ver="${pac.id}"]`); await olho.focus(); await q.keyboard.press('Enter'); await q.waitForSelector('#fichaRapida .fr-dados'); const fr = q.locator('#fichaRapida');
+    const tx = await fr.textContent(); check('resumo: alergia, mãe, próximo horário e CPF mascarado', /Dipirona/.test(tx) && /Mãe da Densidade/.test(tx) && /\*\*\*\.707\.707-\*\*/.test(tx) && /Dra\. Ana Souza/.test(tx) && !tx.includes('707.707.707-07'), tx); await nada('#fichaRapida', 'resumo do paciente');
+    await q.click('#fichaRapida .cpf-ver'); check('quem pode vê o CPF ao clicar em Mostrar, e oculta de novo', /707\.707\.707-07/.test(await fr.textContent())); await q.click('#fichaRapida .cpf-ver'); check('CPF oculto de novo', !/707\.707\.707-07/.test(await fr.textContent()));
+    await q.keyboard.press('Escape'); check('Esc fecha o resumo e devolve o foco', await fr.isHidden() && await olho.evaluate((x) => x === document.activeElement));
+
+    // ficha
+    await q.click(`[data-pac-ficha="${pac.id}"]`); await q.waitForSelector('.fp-grupos'); const fi = await q.locator('#fpRoot').textContent(); check('ficha: filiação, chegadas e CPF mascarado', /Filiação e responsáveis/.test(fi) && /Últimas chegadas/.test(fi) && !fi.includes('707.707.707-07'), fi.slice(0, 600)); await nada('#fpRoot', 'ficha do paciente');
+    check('nenhum texto vaza do cartão da ficha', await q.evaluate(() => [...document.querySelectorAll('.fp-grupos dd')].every((d) => d.scrollWidth <= d.clientWidth + 1)));
+
+    // prontuário em abas
+    await abrirAba(q, 'prontuario'); await q.fill('#ppProntuario', 'PT-UI-21'); await q.click('#ppBuscar'); await q.waitForSelector('#ppCab [data-pp-doc]');
+    const faixa = await q.locator('#ppFaixa').textContent(); check('faixa: nome social, idade completa, alergia e CPF mascarado', /Dê Vinte/.test(faixa) && /85 a|8\d a \d+ m \d+ d/.test(faixa) && /Alergia: Dipirona/.test(faixa) && /\*\*\*\.707\.707-\*\*/.test(faixa), faixa);
+    check('as abas trazem a contagem e o admin vê Acessos', /Evoluções 2/.test((await q.locator('#peAba-evolucoes').textContent()).replace(/\s+/g, ' ')) && await q.locator('#peAba-acessos').count() === 1);
+    for (const k of ['resumo', 'evolucoes', 'tratamento', 'exames', 'estadiamento', 'navegacao', 'cuidados', 'linha', 'anexos', 'acessos']) {
+      await q.click(`#peAba-${k}`); await q.waitForFunction((x) => { const e = document.querySelector(`#pePainel-${x}`); return !e.hidden && !e.querySelector('.estado-carregando') && document.querySelectorAll('#ppCorpo [data-pe-painel]:not([hidden])').length === 1; }, k);
+      check(`aba ${k}: abre sem erro`, !(await q.locator(`#pePainel-${k} .estado-erro`).count())); await nada('#ppCorpo', `prontuário, aba ${k}`); await lado(`aba ${k}`);
+    }
+    const ci = await q.locator('#peCiclos').textContent(); check('tratamento: o ciclo só conta com todos os dias de aplicação, e a falta aparece', /1 de 4 ciclo\(s\) realizado\(s\) · 1 falta\(s\)/.test(ci) && await q.locator('.pe-ciclos li').count() === 2 && await q.locator('.pe-ciclos .is-feito').count() === 1 && /D8/.test(ci), ci);
+    check('acessos: a própria abertura já aparece', /\d+ acesso\(s\)/.test(await q.locator('#peAcessos').textContent()));
+    await q.focus('#peAba-acessos'); await q.keyboard.press('Home'); check('Home e setas trocam de aba pelo teclado', await q.evaluate(() => document.activeElement.id === 'peAba-resumo' && document.activeElement.getAttribute('aria-selected') === 'true')); await q.keyboard.press('ArrowRight'); check('seta para a direita vai para Evoluções', await q.locator('#pePainel-evolucoes').isVisible());
+    await q.fill('#peEvTexto', 'FADIGA'); check('evoluções: o texto filtra sem ligar para maiúsculas e mostra o total', /1 de 2/.test(await q.locator('#peEvTotal').textContent()) && await q.locator('#ppEvolucoes .pp-ev:visible').count() === 1); await q.fill('#peEvTexto', 'nada disso'); check('sem resultado: avisa e não deixa imprimir', await q.locator('#peEvVazio').isVisible() && await q.locator('#peEvImprimir').isDisabled());
+    await q.fill('#peEvTexto', ''); await q.selectOption('#peEvTipo', 'consulta'); const [imp] = await Promise.all([q.context().waitForEvent('page'), q.click('#peEvImprimir')]); await imp.waitForSelector('article'); check('imprime só o que está filtrado, com as alergias', await imp.locator('article').count() === 1 && /Alergias: Dipirona/.test(await imp.locator('header').textContent())); await imp.close(); await q.selectOption('#peEvTipo', '');
+    await q.click('#peProximos'); await q.waitForSelector('#modal[open]'); check('próximos agendamentos sem sair do prontuário', (await q.locator('#modal').textContent()).includes(cs.protocolo) && /Próximos \(1\)/.test(await q.locator('#peProximos').textContent())); await nada('#modal', 'próximos agendamentos'); await q.keyboard.press('Escape');
+    await q.evaluate(() => { document.querySelector('#ppEvolucoes').style.minHeight = '3000px'; scrollTo(0, 1200); }); await q.waitForTimeout(300); check('a faixa do paciente continua à vista ao rolar', await q.evaluate(() => { const r = document.querySelector('#ppFaixa').getBoundingClientRect(); return r.top >= 0 && r.top < 160 && r.bottom > r.top; })); await q.evaluate(() => { document.querySelector('#ppEvolucoes').style.minHeight = ''; scrollTo(0, 0); });
+    check('reabrir o mesmo paciente mantém a aba', await (async () => { await q.click('#ppBuscar'); await q.waitForTimeout(700); return q.locator('#pePainel-evolucoes').isVisible(); })());
+
+    // agenda: cartão com os livres, legenda que filtra e resumo do paciente sem sair da grade
+    await abrirAba(q, 'novo'); await q.selectOption('#nvEsp', { label: 'Oncologia Clínica' }); await q.waitForSelector('#nvCards .aa-cardl'); const alvo = Number(dia.slice(8));
+    for (let k = 0; k < 2 && !(await q.locator('#nvCal').textContent()).includes(new Date(`${dia}T12:00`).toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase())) && dia.slice(0, 7) > new Date().toLocaleDateString('sv-SE').slice(0, 7); k++) { await q.click('#nvMesProx'); await q.waitForTimeout(1500); break; }
+    await q.evaluate((n) => [...document.querySelectorAll('#nvCal button')].find((x) => parseInt(x.textContent, 10) === n && !x.disabled)?.click(), alvo); await q.waitForFunction((d) => document.querySelector('#nvCards')?.textContent.includes(d), dia.split('-').reverse().join('/'));
+    check('o cartão do médico traz os próximos livres e a prioridade', await q.locator('#nvCards [data-aa-livre]').count() > 0 && /1 prioridade/.test(await q.locator('#nvCards').textContent()), await q.locator('#nvCards').textContent()); await nada('#nvCards', 'cartões do dia');
+    const hr = await q.locator('#nvCards [data-aa-livre]').first().getAttribute('data-aa-livre'); await q.locator('#nvCards [data-aa-livre]').first().click(); await q.waitForSelector('.aa-gd-t tr.is-alvo'); check('o horário livre abre a grade já na linha dele', await q.locator('tr.is-alvo').getAttribute('data-g-hora') === hr);
+    const leg = q.locator('[data-g-leg-sit="agendado"], [data-g-leg-sit="confirmado"]').first(), sit = await leg.getAttribute('data-g-leg-sit'); await leg.click(); check('a legenda filtra e acompanha o campo Situação', await q.inputValue('#gfSit') === sit && await q.locator('.aa-gd-t tbody tr:visible').count() === await q.locator(`.aa-gd-t tbody tr[data-g-sit="${sit}"]`).count() && await leg.getAttribute('aria-pressed') === 'true');
+    await leg.click(); check('outro clique tira o filtro', await q.inputValue('#gfSit') === ''); await nada('#nvHorarios', 'grade do médico');
+    await q.locator(`[data-g-pac="${pac.id}"]`).first().click(); await q.waitForSelector('#fichaRapida .fr-dados'); check('o nome do paciente abre o resumo sem sair da grade', await q.locator('.aa-gd-t').isVisible() && /Dê Vinte/.test(await fr.textContent())); await q.keyboard.press('Escape');
+
+    // celular
+    const cel = await entrar(b, { ...devices['iPhone 13'] }), c = cel.p; await abrirAba(c, 'prontuario'); await c.fill('#ppProntuario', 'PT-UI-21'); await c.click('#ppBuscar'); await c.waitForSelector('#ppCab [data-pp-doc]'); await lado('prontuário no celular', c); await c.click('#peAba-anexos'); await lado('anexos no celular', c); await nada('#ppCorpo', 'prontuário no celular', c); await c.context().close();
+    check('nenhum erro no console', !erros.length && !cel.erros.length, [...erros, ...cel.erros]); await db.end(); await q.context().close();
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

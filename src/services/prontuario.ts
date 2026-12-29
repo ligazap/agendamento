@@ -292,7 +292,11 @@ export async function sinaisVitais(db: Db, _ctx: Ctx, q: { prontuario: string })
 // ------------------------------------------------------------------ resumo e linha do tempo
 export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   const { rows: [p] } = await db.query(
-    `SELECT p.*, i.name AS convenio FROM patients p LEFT JOIN insurers i ON i.id = p.insurer_id WHERE p.medical_record = upper($1)`, [q.prontuario]);
+    `SELECT p.*, i.name AS convenio, pl.name AS plano, pd.social_name, pd.sex,
+            EXISTS (SELECT 1 FROM patient_photos f WHERE f.patient_id = p.id AND f.removed_at IS NULL) AS tem_foto,
+            (SELECT count(*)::int FROM patient_attachments x WHERE x.patient_id = p.id AND x.removed_at IS NULL) AS anexos
+       FROM patients p JOIN patients_data pd ON pd.id = p.id LEFT JOIN insurers i ON i.id = p.insurer_id LEFT JOIN insurance_plans pl ON pl.id = p.plan_id
+      WHERE p.medical_record = upper($1)`, [q.prontuario]);
   if (!p) throw new AppError(404, 'PACIENTE_NAO_ENCONTRADO', `Prontuário ${q.prontuario} não encontrado`);
   const patientId = p.id as string;
   const [{ rows: als }, { rows: prs }, prec, quimio, lab, { rows: [nd] }, evolucoes] = await Promise.all([
@@ -361,7 +365,10 @@ export async function resumo(db: Db, ctx: Ctx, q: { prontuario: string }) {
   let idade: number | null = null;
   if (p.birth_date) idade = idadeHoje(p.birth_date, ctx.timezone);
   return {
-    paciente: { id: p.id, nome: p.name, prontuario: p.medical_record, nascimento: ymd(p.birth_date), idade, convenio: p.convenio ?? 'Particular/SUS', cns: p.cns },
+    paciente: { id: p.id, nome: p.name, prontuario: p.medical_record, nascimento: ymd(p.birth_date), idade, convenio: p.convenio ?? 'Particular/SUS', cns: p.cns,
+      // faixa do paciente no PEP (ADR-707): o CPF só sai mascarado
+      nome_social: p.social_name ?? null, sexo: p.sex ?? null, plano: p.plano ?? null, tem_foto: p.tem_foto as boolean, anexos: p.anexos as number,
+      cpf_mascarado: p.cpf ? `***.${String(p.cpf).slice(3, 6)}.${String(p.cpf).slice(6, 9)}-**` : null },
     alergias: {
       situacao: ativas.length ? 'com_alergias' : p.no_known_allergies ? 'nega' : 'nao_verificado',
       verificado: p.allergies_checked_at ? { por: p.allergies_checked_by, em: p.allergies_checked_at } : null,
