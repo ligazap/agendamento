@@ -8524,6 +8524,7 @@ async function main() {
     await secaoMensagensSimuladorCirurgia(q1);
     await pacienteDensoE2e(q1);
     await secaoFaltaRecursoQualidade(q1);
+    await secaoSobrevidaRegulacaoCuidador(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
   }
 
@@ -18857,7 +18858,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 18 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 20 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18880,7 +18881,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 18 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 20 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -23469,4 +23470,114 @@ async function secaoFaltaRecursoQualidade(q1: (sql: string, params?: unknown[]) 
   const novas = ['auto_no_show_settings', 'auto_no_shows', 'authorization_appeals', 'authorization_appeal_events', 'quality_of_life_answers'];
   const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'authorization_appeal_events', 'UPDATE') AS ev FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
   const outro = await linhasOutroTenant(novas.slice(1)); check('RLS nas 5 tabelas, sem DELETE, andamento sem UPDATE, outro hospital não vê nada', rl.rls === 5 && rl.pol === 5 && !rl.del && !rl.ev && outro === 0, [rl, outro]);
+}
+
+async function secaoSobrevidaRegulacaoCuidador(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB4. Sobrevida, regulação do SUS, cuidador e luto (ADR-712 a 714)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), soma = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const A = (m: string, p: string, b?: unknown) => call('admin', m, `/api/v1${p}`, b), F = (m: string, p: string, b?: unknown) => call('farmacia', m, `/api/v1${p}`, b), Rc = (m: string, p: string, b?: unknown) => call('recepcao', m, `/api/v1${p}`, b), Ft = (m: string, p: string, b?: unknown) => call('faturamento', m, `/api/v1${p}`, b);
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const paciente = async (nome: string, pr: string, fone: string, cpf: string | null = null) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date, cpf) VALUES ($1, $2, $4, $3, '1960-02-02', $5) RETURNING id`, [T, nome, pr, fone, cpf]))[0].id as string;
+
+  // ---- sobrevida: a conta, com o exemplo clássico da 6-mercaptopurina (Freireich, 1963)
+  const { kaplanMeier } = await import('../src/services/sobrevida.js');
+  const km = kaplanMeier([[6, 1], [6, 1], [6, 1], [6, 0], [7, 1], [9, 0], [10, 1], [10, 0], [11, 0], [13, 1], [16, 1], [17, 0], [19, 0], [20, 0], [22, 1], [23, 1], [25, 0], [32, 0], [32, 0], [34, 0], [35, 0]].map(([m, o]) => ({ dias: Math.round(m * 30.4375), obito: !!o })));
+  const s = (i: number) => km.curva[i].sobrevida;
+  check('Kaplan-Meier confere com o exemplo publicado (85,7; 80,7; 75,3; 69,0; 62,7; 53,8; 44,8) e a mediana de 23 meses', km.n === 21 && km.obitos === 9 && [85.7, 80.7, 75.3, 69, 62.7, 53.8, 44.8].every((v, i) => Math.abs(s(i + 1) - v) <= 0.1) && km.mediana_meses === 23, km);
+  check('intervalo log-log em 24 meses (18,8 a 68,0) e sem estimativa depois do último contato', Math.abs(km.marcos[1].ic![0] - 18.8) <= 0.3 && Math.abs(km.marcos[1].ic![1] - 68) <= 0.3 && km.marcos[1].em_risco === 5 && km.marcos[3].sobrevida === null, km.marcos);
+  check('todos mortos: a curva vai a zero e continua valendo', kaplanMeier([{ dias: 100, obito: true }, { dias: 200, obito: true }]).marcos[0].sobrevida === 0 && kaplanMeier([]).n === 0);
+
+  // ---- sobrevida: fichas, óbito e contato
+  const v1 = await paciente('Sobrevida Um', 'PT712A', '+5511986450712'), v2 = await paciente('Sobrevida Dois', 'PT712B', '+5511986450713'), v3 = await paciente('Sobrevida Três', 'PT712C', '+5511986450714');
+  const ficha = async (pr: string, dias: number, grupo: string, topo = 'C71.9') => (await A('POST', '/cancer-cases', { prontuario: pr, topografia: topo, data_diagnostico: soma(hoje, -dias), base_diagnostico: 'imagem', grupo })).body as any;
+  const f1 = await ficha('PT712A', 800, 'IIIB'), f2 = await ficha('PT712B', 700, 'II'), f3 = await ficha('PT712C', 500, 'IV'), f0 = await ficha('PT712C', 400, '0', 'C44.9');
+  const ob = await Rc('POST', '/patient-deaths', { prontuario: 'PT712C', data_obito: soma(hoje, -100), fonte: 'familia' });
+  const c1 = await Rc('GET', '/survival?comparar=estadio&tumor=C71'), gr = (r: any, n: string) => r.body?.grupos?.find((g: any) => g.nome === n);
+  check('estádios agrupados, óbito do registro do hospital, in situ fora', c1.status === 200 && c1.body.casos === 3 && c1.body.obitos === 1 && gr(c1, 'Estádio III')?.n === 1 && gr(c1, 'Estádio IV')?.obitos === 1 && gr(c1, 'Estádio IV').curva[1].meses === 13.1 && gr(c1, 'Estádio IV').ordem === 3
+    && (await A('GET', '/survival?comparar=geral&tumor=C44')).body.fora.in_situ >= 1, [c1.body, ob.status, f0?.codigo]);
+  const od = await Rc('GET', '/survival/overdue'), item = (r: any, id: string) => r.body?.itens?.find((x: any) => x.id === id);
+  check('sem acompanhamento: vivos há mais de 12 meses sem contato; falecido não entra', item(od, f1.id)?.dias_sem_contato === 800 && !!item(od, f2.id) && !item(od, f3.id), od.body?.total);
+  const nl = await Rc('POST', `/survival/cases/${f1.id}/contacts`, { data: soma(hoje, -1), situacao: 'nao_localizado', fonte: 'telefone' }), od2 = await Rc('GET', '/survival/overdue');
+  check('não localizado conta como tentativa, não como contato', nl.status === 201 && item(od2, f1.id)?.tentativas === 1 && item(od2, f1.id).dias_sem_contato === 800);
+  const ct = await Rc('POST', `/survival/cases/${f1.id}/contacts`, { data: soma(hoje, -10), situacao: 'vivo_com_doenca', fonte: 'telefone', observacao: 'Falou com a filha' }), c2 = await Rc('GET', '/survival?comparar=geral&tumor=C71');
+  check('o contato tira da lista e estende a curva', ct.status === 201 && !item(await Rc('GET', '/survival/overdue'), f1.id) && c2.body.grupos[0].seguimento_meses === 26 && c2.body.vivos_sem_contato === 1, c2.body);
+  check('recusas: futuro, antes do diagnóstico, depois do óbito, outro perfil', cod(await Rc('POST', `/survival/cases/${f1.id}/contacts`, { data: soma(hoje, 1), situacao: 'vivo_sem_doenca', fonte: 'consulta' })) === 'DATA_FUTURA' && cod(await Rc('POST', `/survival/cases/${f1.id}/contacts`, { data: soma(hoje, -900), situacao: 'vivo_sem_doenca', fonte: 'consulta' })) === 'DATA_INVALIDA'
+    && cod(await Rc('POST', `/survival/cases/${f3.id}/contacts`, { data: soma(hoje, -50), situacao: 'vivo_sem_doenca', fonte: 'consulta' })) === 'PACIENTE_FALECIDO' && (await Ft('POST', `/survival/cases/${f1.id}/contacts`, { data: hoje, situacao: 'vivo_sem_doenca', fonte: 'consulta' })).status === 403 && (await A('GET', '/survival?de=2020&ate=2010')).status === 400);
+  const an = await Rc('POST', `/survival/contacts/${ct.body.id}/void`, { motivo: 'Era outro paciente' });
+  check('contato anulado deixa de contar e continua visível; não anula duas vezes nem se altera no banco', an.status === 200 && an.body.contatos.some((x: any) => x.anulado?.motivo === 'Era outro paciente') && !!item(await Rc('GET', '/survival/overdue'), f1.id) && cod(await Rc('POST', `/survival/contacts/${ct.body.id}/void`, { motivo: 'De novo aqui' })) === 'JA_ANULADO'
+    && await q1(`UPDATE cancer_follow_ups SET contact_on = contact_on - 1 WHERE id = $1`, [nl.body.id]).then(() => false, () => true));
+  const pp = await F('GET', '/survival/patient?prontuario=PT712A'); check('ficha do paciente com os contatos', pp.body?.fichas?.[0]?.contatos?.length === 2 && pp.body.fichas[0].atrasado === true, pp.body);
+  void v1; void v2; void v3;
+
+  // ---- regulação do SUS
+  const r1 = await paciente('Regulado Um', 'PT713A', '+5511986450715', '71371300190'), r2 = await paciente('Regulado Dois', 'PT713B', '+5511986450716', '71371300270');
+  const [pc] = await q1(`SELECT id, name, code FROM procedures p WHERE tenant_id = $1 AND name ILIKE 'retorno%' AND active LIMIT 1`, [T]), [sl] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Consultório 713', 'consultorio') RETURNING id`, [T]), [md] = await q1(`INSERT INTO professionals (tenant_id, name, kind, council) VALUES ($1, 'Dra. Regulada 713', 'medico', 'CRM-SP 713713') RETURNING id`, [T]);
+  let k = 0; const marcar = async (pac: string, dias: number, status = 'agendado', de: string | null = null) => { k++; return (await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by, rescheduled_from)
+      VALUES ($1, $2, 'consulta', 'retorno', $3, $4, $5, $6, $7, $8::timestamptz, $8::timestamptz + interval '10 minutes', 'recepcao', 'e2e', $9) RETURNING id`, [T, `AG-713-${k}`, status, pac, md.id, pc.id, sl.id, `${soma(hoje, dias)}T${String(6 + k).padStart(2, '0')}:00:00-03:00`, de]))[0].id as string; };
+  const nova = (codigo: string, pr: string, data: string, prazo?: string) => Rc('POST', '/regulation/requests', { codigo, prontuario: pr, procedimento_id: pc.id, data, prazo, risco: 'amarelo', unidade: 'UBS Centro' });
+  const s1 = await nova('413.000.101', 'PT713A', hoje, soma(hoje, 2)), u = (r: any) => `/regulation/requests/${r.body.id}`;
+  check('solicitação registrada, código limpo, prazo perto', s1.status === 201 && s1.body.codigo === '413000101' && s1.body.situacao === 'a_agendar' && s1.body.alerta === 'prazo_vencendo', s1.body);
+  check('código repetido, paciente que não existe, prazo absurdo, farmácia fora', cod(await nova('413000101', 'PT713B', hoje)) === 'JA_REGISTRADA' && (await nova('413000109', 'NAOEXISTE', hoje)).status === 404 && cod(await nova('413000109', 'PT713A', hoje, soma(hoje, 800))) === 'PRAZO_INVALIDO' && (await F('GET', '/regulation/requests')).status === 403);
+  const a1 = await marcar(r1, 5), outro1 = await marcar(r2, 5);
+  check('só liga o agendamento do próprio paciente', cod(await Rc('PUT', `${u(s1)}/appointment`, { agendamento_id: outro1 })) === 'AGENDAMENTO_DE_OUTRO_PACIENTE' && (await Rc('GET', u(s1))).body.candidatos.some((x: any) => x.id === a1 && x.mesmo));
+  const lg = await Rc('PUT', `${u(s1)}/appointment`, { agendamento_id: a1 }); check('agendada, com aviso de que passou do prazo', lg.body?.situacao === 'agendada' && lg.body.alerta === 'depois_do_prazo', lg.body);
+  check('agendada: nem baixa, nem devolução; e o agendamento não serve a duas', cod(await Rc('POST', `${u(s1)}/complete`, { resultado: 'compareceu' })) === 'AINDA_AGENDADA' && cod(await Rc('POST', `${u(s1)}/return`, { motivo: 'sem_contato' })) === 'AINDA_AGENDADA' && cod(await Rc('PUT', `${u(await nova('413000102', 'PT713A', soma(hoje, 3)))}/appointment`, { agendamento_id: a1 })) === 'AGENDAMENTO_JA_USADO');
+  await q1(`UPDATE appointments SET status = 'reagendado' WHERE id = $1`, [a1]); const a2 = await marcar(r1, -8, 'faltou', a1), rm = await Rc('GET', u(s1));
+  check('segue a remarcação: a falta do novo agendamento pede baixa, já atrasada', rm.body?.agendamento?.id === a2 && rm.body.situacao === 'faltou' && rm.body.alerta === 'baixa_atrasada', rm.body);
+  const mdia = async () => (await Rc('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'regulacao'), m1 = await mdia();
+  check('Meu dia: duas a resolver, uma atrasada', m1?.total === 2 && m1.destaque === 1 && m1.tom === 'alerta', m1);
+  const difere = await Rc('POST', `${u(s1)}/complete`, { resultado: 'compareceu' }), bx = await Ft('POST', `${u(s1)}/complete`, { resultado: 'faltou', nota: 'Lançada no SISREG' });
+  check('baixa tem de bater com a agenda; encerrada não muda mais', cod(difere) === 'RESULTADO_DIFERENTE' && bx.body?.situacao === 'concluida' && cod(await Rc('PATCH', u(s1), { unidade: 'UBS Norte' })) === 'SOLICITACAO_ENCERRADA' && await q1(`UPDATE regulation_requests SET notes = 'troca' WHERE id = $1`, [s1.body.id]).then(() => false, () => true), bx.body);
+  const l2 = (await Rc('GET', '/regulation/requests?busca=413000102')).body.itens[0], dv = await Rc('POST', `/regulation/requests/${l2.id}/return`, { motivo: 'paciente_desistiu' });
+  check('devolver: motivo "outro" pede detalhe; devolvida sai das pendentes', (await Rc('POST', `/regulation/requests/${l2.id}/return`, { motivo: 'outro' })).status === 400 && dv.body?.situacao === 'devolvida' && dv.body.encerramento.motivo === 'O paciente desistiu' && !(await Rc('GET', '/regulation/requests')).body.itens.some((x: any) => x.id === l2.id));
+  const rb = await A('POST', `/regulation/requests/${l2.id}/reopen`, { motivo: 'Paciente voltou atrás' }); check('só o administrador reabre', (await Rc('POST', `${u(s1)}/reopen`, { motivo: 'Quero reabrir' })).status === 403 && rb.body?.situacao === 'a_agendar', rb.body);
+  const mes = hoje.slice(0, 7), sv = (r: any) => r.body?.servicos?.find((x: any) => x.procedimento.id === pc.id), noMes = soma(hoje, 3).slice(0, 7) === mes ? 2 : 1;
+  const of = await Rc('PUT', '/regulation/offers', { mes, procedimento_id: pc.id, quantidade: 10 }); check('vagas do mês: oferecidas, ocupadas e livres', sv(of)?.oferecidas === 10 && sv(of).ocupadas === noMes && sv(of).livres === 10 - noMes && sv(of).faltou === 1 && sv(of).falta_pct === 100, of.body);
+  const dv1 = await Rc('POST', `/regulation/offers/${sv(of).oferta_id}/return`, { quantidade: 3, motivo: 'Médico em férias' });
+  check('devolver vagas sem paciente: até o que está livre, e a oferta não fica menor que o devolvido', sv(dv1)?.livres === 7 - noMes && dv1.body.devolucoes.length === 1 && cod(await Rc('POST', `/regulation/offers/${sv(of).oferta_id}/return`, { quantidade: 9, motivo: 'Médico em férias' })) === 'SEM_VAGA_LIVRE' && cod(await Rc('PUT', '/regulation/offers', { mes, procedimento_id: pc.id, quantidade: 2 })) === 'MENOS_QUE_DEVOLVIDAS', dv1.body);
+  const br = (d: string) => d.split('-').reverse().join('/'), linhas = [['Código da solicitação', 'CPF', 'Paciente', 'Procedimento', 'Data', 'Hora', 'Risco'], ['413000201', '713.713.001-90', 'REGULADO UM', pc.name.toUpperCase(), br(soma(hoje, 10)), '08:30', 'Verde'], ['413000101', '71371300190', '', pc.name, br(hoje), '', ''],
+    ['413000202', '00000000191', '', pc.name, br(hoje), '', ''], ['413000203', '71371300270', 'Fulana Errada', 'Serviço inventado', '99/99/2026', '', 'roxo'], ['413000201', '71371300270', '', pc.code, br(hoje), '', '']];
+  const cf = await Rc('POST', '/regulation/import', { conferir: true, linhas }), gv = await Rc('POST', '/regulation/import', { conferir: false, linhas }), er = cf.body?.linhas?.find((x: any) => x.codigo === '413000203');
+  check('planilha: confere sem gravar, diz os erros, não repete código', cf.body?.prontas === 1 && cf.body.ja_existem === 2 && cf.body.com_erro === 2 && cf.body.gravadas === 0 && er?.erros.length === 4 && /Paciente não encontrado/.test(cf.body.linhas.find((x: any) => x.codigo === '413000202').erros.join()), cf.body);
+  const im = (await Rc('GET', '/regulation/requests?busca=413000201')).body.itens[0]; check('planilha: grava só as prontas', gv.body?.gravadas === 1 && im?.hora === '08:30' && im.risco === 'verde' && im.origem === 'planilha' && im.data === soma(hoje, 10) && (await Rc('POST', '/regulation/import', { conferir: false, linhas })).body.gravadas === 0, [gv.body, im]);
+  check('planilha sem as colunas necessárias', cod(await Rc('POST', '/regulation/import', { conferir: true, linhas: [['Nome', 'Data'], ['x', 'y']] })) === 'COLUNAS_FALTANDO');
+
+  // ---- cuidador
+  await paciente('Cuidado Um', 'PT714A', '+5511986450717'); await paciente('Cuidado Dois', 'PT714B', '+5511986450718');
+  const leve = { cansaco: 1, sono: 1, saude: 0, vida: 1, dinheiro: 1, preparo: 0, animo: 1, rede: 3, medo: false, ajuda: false }, pesada = { cansaco: 4, sono: 3, saude: 3, vida: 4, dinheiro: 2, preparo: 1, animo: 3, rede: 0, medo: true, ajuda: true };
+  const av = (respostas: unknown, cuidador = 'Filha Cuidadora') => F('POST', '/family-care/assessments', { prontuario: 'PT714A', cuidador, parentesco: 'filho', respostas });
+  const q0 = await av(leve), qa = await av(pesada, 'filha cuidadora');
+  check('sobrecarga leve não vai para revisão', q0.status === 201 && q0.body.total === 19 && q0.body.nivel === 'leve' && !q0.body.motivos.length && /^CUI-/.test(q0.body.codigo), q0.body);
+  check('sobrecarga alta: risco, pedido de ajuda, total e subida da mesma pessoa', qa.body?.total === 75 && qa.body.nivel === 'alta' && qa.body.anterior === 19 && qa.body.motivos.length === 4 && qa.body.risco === true, qa.body);
+  const pn = await Rc('GET', '/family-care/assessments'); check('fila de revisão; faturamento não vê', pn.body?.revisar?.some((x: any) => x.id === qa.body.id) && (await Ft('GET', '/family-care/assessments')).status === 403);
+  const rv = await Rc('POST', `/family-care/assessments/${qa.body.id}/review`, { conduta: 'Conversa com a psicologia hoje' });
+  check('revisão uma vez só, e só de quem precisa', rv.body?.revisao?.conduta && cod(await Rc('POST', `/family-care/assessments/${qa.body.id}/review`, { conduta: 'Outra vez' })) === 'JA_REVISADA' && cod(await Rc('POST', `/family-care/assessments/${q0.body.id}/review`, { conduta: 'Nada a fazer' })) === 'SEM_REVISAO' && (await av({ ...leve, sono: 9 })).status === 400);
+  const pc2 = await Rc('GET', '/family-care/patient?prontuario=PT714A'); check('curva por cuidador', pc2.body?.series?.length === 1 && pc2.body.series[0].pontos.map((x: any) => x.valor).join() === '19,75', pc2.body?.series);
+
+  // ---- luto
+  const o1 = await Rc('POST', '/patient-deaths', { prontuario: 'PT714A', data_obito: soma(hoje, -40), fonte: 'hospital' }), o2 = await Rc('POST', '/patient-deaths', { prontuario: 'PT714B', data_obito: soma(hoje, -1), fonte: 'hospital' });
+  const lt = await Rc('GET', '/family-care/bereavement'); check('óbitos recentes sem acompanhamento', [o1, o2].every((o) => lt.body?.sem_acompanhamento?.some((x: any) => x.obito_id === o.body.id)));
+  check('exige o familiar, ou a recusa', (await Rc('POST', '/family-care/bereavement', { obito_id: o1.body.id })).status === 400);
+  const l1 = await Rc('POST', '/family-care/bereavement', { obito_id: o1.body.id, familiar: 'Filha Cuidadora', parentesco: 'filho', telefone: '(11) 98645-0799' }), ab = await Rc('POST', '/family-care/bereavement', { obito_id: o2.body.id, familiar: 'Esposa Dois', parentesco: 'conjuge', telefone: '11986450798' });
+  check('aberto no dia seguinte: cinco contatos; aberto 40 dias depois: o de 1 mês fica para hoje', ab.body?.contatos?.map((c: any) => c.previsto).join() === [7, 30, 91, 182, 365].map((d) => soma(hoje, d - 1)).join() && l1.body?.contatos?.length === 4 && l1.body.contatos[0].tipo === 'um_mes' && l1.body.contatos[0].previsto === hoje, [ab.body?.contatos, l1.body?.contatos]);
+  check('o telefone da família fica cifrado e não abre duas vezes', (await q1(`SELECT position('986450799'::bytea in phone_enc) AS p FROM bereavement_followups WHERE id = $1`, [l1.body.id]))[0].p === 0 && l1.body.familiar.telefone === '+5511986450799' && cod(await Rc('POST', '/family-care/bereavement', { obito_id: o1.body.id, recusado: true })) === 'JA_ABERTO', l1.body?.familiar);
+  const c0 = l1.body.contatos[0].id, na = await Rc('POST', `/family-care/contacts/${c0}`, { resultado: 'nao_atendeu' });
+  check('não atendeu: nova tentativa em 3 dias', na.body?.contatos?.[0].tentativas === 1 && na.body.contatos[0].previsto === soma(hoje, 3) && na.body.contatos[0].situacao === 'previsto', na.body?.contatos?.[0]);
+  const risco = await Rc('POST', `/family-care/contacts/${c0}`, { resultado: 'feito', sinais: ['ideia_morte'], nota: 'Chorou muito' }), fe = await Rc('POST', `/family-care/contacts/${c0}`, { resultado: 'feito', sinais: ['ideia_morte', 'isolamento'], nota: 'Chorou muito', encaminhamento: 'Pronto atendimento, com a irmã' });
+  check('quem fala em morrer precisa de encaminhamento registrado', cod(risco) === 'ENCAMINHAMENTO_OBRIGATORIO' && fe.body?.contatos?.[0].situacao === 'feito' && fe.body.contatos[0].sinais.length === 2 && fe.body.restam === 3 && cod(await Rc('POST', `/family-care/contacts/${c0}`, { resultado: 'feito' })) === 'JA_REGISTRADO', fe.body);
+  await q1(`UPDATE bereavement_contacts SET due_on = $2 WHERE id = $1`, [ab.body.contatos[0].id, soma(hoje, -2)]);
+  const mc = (await Rc('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'cuidador_luto'); check('Meu dia avisa o contato atrasado', mc?.total === 1 && mc.destaque === 1 && mc.tom === 'alerta', mc);
+  const ex = await Rc('POST', `/family-care/bereavement/${l1.body.id}/contacts`, { data: soma(hoje, 5) }), en = await Rc('POST', `/family-care/bereavement/${l1.body.id}/close`, { motivo: 'recusado', nota: 'A família pediu para parar' });
+  check('contato extra e encerramento, que cancela o que falta', ex.body?.contatos?.some((c: any) => c.tipo === 'extra') && en.body?.situacao === 'recusado' && en.body.contatos.every((c: any) => c.situacao !== 'previsto') && cod(await Rc('POST', `/family-care/bereavement/${l1.body.id}/contacts`, { data: soma(hoje, 5) })) === 'ACOMPANHAMENTO_ENCERRADO');
+  await A('POST', `/patient-deaths/${o2.body.id}/revoke`, { motivo: 'Registrado no paciente errado' });
+  const [lf] = await q1(`SELECT status, close_note, (SELECT count(*)::int FROM bereavement_contacts c WHERE c.followup_id = l.id AND c.status = 'previsto') AS n FROM bereavement_followups l WHERE id = $1`, [ab.body.id]); check('óbito anulado encerra o acompanhamento: ninguém liga por engano', lf.status === 'encerrado' && lf.n === 0 && /anulado/.test(lf.close_note), lf);
+  check('nenhuma mensagem saiu para a família', (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE payload::text LIKE '%98645079%'`))[0].n === 0);
+
+  const au = (await q1(`SELECT DISTINCT entity || '.' || action AS k FROM audit_logs WHERE created_at > now() - interval '1 hour'`)).map((x) => x.k);
+  check('auditoria', ['cancer_follow_up.contato', 'cancer_follow_up.anulacao', 'regulation_request.criacao', 'regulation_request.agendamento', 'regulation_request.baixa', 'regulation_request.devolucao', 'regulation_request.reabertura', 'regulation_request.importacao', 'regulation_offer.oferta', 'regulation_offer.devolucao_vagas',
+    'caregiver_assessment.avaliacao', 'caregiver_assessment.revisao', 'bereavement_followup.abertura', 'bereavement_followup.encerramento', 'bereavement_contact.feito', 'bereavement_contact.nao_atendeu', 'bereavement_contact.extra'].every((x) => au.includes(x)), au);
+  const novas = ['cancer_follow_ups', 'regulation_offers', 'regulation_returns', 'regulation_requests', 'caregiver_assessments', 'bereavement_followups', 'bereavement_contacts'];
+  const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'regulation_returns', 'UPDATE') AS up FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
+  const alheio = await linhasOutroTenant(novas); check('RLS nas 7 tabelas, sem DELETE, devolução sem UPDATE, outro hospital não vê nada', rl.rls === 7 && rl.pol === 7 && !rl.del && !rl.up && alheio === 0, [rl, alheio]);
 }

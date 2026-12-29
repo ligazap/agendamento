@@ -15,6 +15,7 @@ import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
 import { releaseAppointments } from './appointments.js';
 import * as motivosCancel from './motivosCancelamento.js';
+import { aoAnularObito } from './cuidador.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -98,6 +99,7 @@ export async function anular(db: Db, ctx: Ctx, id: string, b: z.infer<typeof anu
   if (!r) throw notFound('Registro de óbito');
   if (r.revoked_at) throw new AppError(409, 'JA_ANULADO', 'O registro já foi anulado');
   await db.query(`UPDATE patient_deaths SET revoked_at = now(), revoked_by = $2, revoke_reason = $3 WHERE id = $1`, [id, ator(ctx), b.motivo]);
+  await aoAnularObito(db, ctx, id);   // ninguém liga para a família por engano (ADR-714)
   await audit(db, ctx, { entity: 'patient_death', entityId: id, action: 'anulacao', reason: b.motivo });
   return ver(db, id);
 }

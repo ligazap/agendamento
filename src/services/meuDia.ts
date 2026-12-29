@@ -10,6 +10,8 @@ import { DIAS_ALERTA, DIAS_AVISO } from './copiaSeguranca.js';
 import { alertasSql } from './acessosProntuario.js';
 import { CONTAGEM_SQL as SEM_DESFECHO_SQL } from './semDesfecho.js';
 import { CONTAGEM_SQL as RECURSOS_SQL } from './recursoNegativa.js';
+import { MEU_DIA_SQL as REGULACAO_SQL } from './regulacao.js';
+import { MEU_DIA_SQL as CUIDADOR_SQL } from './cuidador.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
@@ -94,6 +96,12 @@ const INDICADORES: Indicador[] = [
   // negativa de autorização sem recurso ou com recurso em andamento (ADR-710)
   { id: 'recursos_negativa', titulo: 'Recursos de negativa', aba: 'recursonegativa', perfis: ['recepcao', 'faturamento', 'admin'], icone: 'documento', alerta: true, sql: RECURSOS_SQL,
     descricao: (n, e) => (n ? `${n} negativa(s) a tratar${e ? `, ${e} com prazo vencido ou tratamento ameaçado` : ''}` : 'Nenhuma negativa a tratar') },
+  // solicitação do SISREG com prazo curto ou baixa a dar (ADR-713)
+  { id: 'regulacao', titulo: 'Regulação SUS', aba: 'regulacao', perfis: ['recepcao', 'admin'], icone: 'documento', alerta: true, sql: REGULACAO_SQL,
+    descricao: (n, e) => (n ? `${n} solicitação(ões) a resolver${e ? `, ${e} atrasada(s)` : ''}` : 'Nada a resolver') },
+  // família a contatar depois do óbito e cuidador a revisar (ADR-714)
+  { id: 'cuidador_luto', titulo: 'Cuidador e luto', aba: 'cuidador', perfis: ['recepcao', 'admin'], icone: 'coracao', alerta: true, sql: CUIDADOR_SQL,
+    descricao: (n, e) => (n ? `${n} contato(s) ou revisão(ões)${e ? `, ${e} em atraso ou com risco` : ''}` : 'Nenhum contato para hoje') },
   { id: 'contas_pagar', titulo: 'Contas a pagar', aba: 'contas', perfis: ['faturamento', 'admin'], icone: 'moeda', alerta: true,
     sql: `SELECT count(*) FILTER (WHERE due_date <= (now() AT TIME ZONE $1)::date + 3)::int AS n,
                  count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $1)::date)::int AS extra

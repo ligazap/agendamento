@@ -455,3 +455,22 @@ button.aa-nome .ico { flex: none; color: var(--accent); opacity: .75; } button.a
 .rng-and { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; } .rng-and li { border-left: 3px solid var(--line); padding-left: 10px; overflow-wrap: anywhere; }
 .qdv-p { border: 1px solid var(--line); border-radius: var(--radius-s); margin: 10px 0; padding: 6px 12px 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; } .qdv-p legend { font-weight: 600; padding: 0 4px; } .qdv-geral { display: block; margin: 12px 0; } #qdvForm textarea { width: 100%; }
 .qdv-resp { margin: 6px 0; padding-left: 18px; }
+
+/* ADR-712: sobrevida */
+.sbv-ano { width: 6.5rem; }
+.sbv-s1 { --s: var(--serie-1); } .sbv-s2 { --s: var(--serie-2); } .sbv-s3 { --s: var(--serie-3); } .sbv-s4 { --s: var(--serie-4); }
+.sbv-fig { margin: 12px 0; } .sbv-fig figcaption { display: grid; gap: 2px; margin-bottom: 8px; }
+.sbv-leg { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; padding: 0; font-size: 13px; }
+.sbv-leg i, .sbv-dica i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--s); }
+.sbv-graf { position: relative; overflow: hidden; } .sbv-graf svg { display: block; max-width: 100%; touch-action: pan-y; }
+.sbv-linha { fill: none; stroke: var(--s); stroke-width: 2; stroke-linejoin: round; } .sbv-cens { stroke: var(--s); stroke-width: 1.5; }
+.sbv-grade { stroke: var(--line); } .sbv-mira { stroke: var(--muted); stroke-dasharray: 3 3; } .sbv-eixo { fill: var(--muted); font-size: 12px; } .sbv-rot { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.sbv-dica { position: absolute; top: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card); box-shadow: var(--shadow-1); font-size: 12.5px; pointer-events: none; white-space: nowrap; }
+.sbv-ficha { border-top: 1px solid var(--line); padding: 8px 0; } .sbv-cont { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .sbv-cont .is-anulado b { text-decoration: line-through; }
+/* ADR-713: regulação */
+.rgs-ag { display: block; } .rgs-ag select { max-width: 100%; }
+/* ADR-714: cuidador e luto */
+.cdl-fam { margin: 10px 0; } .cdl-fam h4 { margin: 0; }
+.cdl-linha { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+.cdl-linha li { display: grid; align-content: start; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-top: 3px solid var(--field-line); border-radius: var(--radius-s); overflow-wrap: anywhere; }
+.cdl-linha small { color: var(--muted); font-size: 12px; } .cdl-linha .is-feito { border-top-color: var(--ok); } .cdl-linha .is-atrasado { border-top-color: var(--err); }

@@ -454,6 +454,9 @@ import * as fch from '../services/fechamentoAgenda.js';
 import * as sdf from '../services/semDesfecho.js';
 import * as rng from '../services/recursoNegativa.js';
 import * as qdv from '../services/qualidadeVida.js';
+import * as sobrevida from '../services/sobrevida.js';
+import * as regulacao from '../services/regulacao.js';
+import * as cuidador from '../services/cuidador.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -3302,6 +3305,115 @@ api.post('/pain/plans/:id/close', allow(...DOR), h(async (req, res) => {
 api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
   const b = dor.avaliacaoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => dor.avaliar(db, req.ctx, b)));
+}));
+
+// ---------------------------------------------------------------- sobrevida (ADR-712)
+api.get('/survival', allow(...STAFF), h(async (req, res) => {
+  const q = sobrevida.curvasSchema.parse(req.query);
+  res.json(await tx(req, (db) => sobrevida.curvas(db, req.ctx, q)));
+}));
+api.get('/survival/overdue', allow(...STAFF), h(async (req, res) => {
+  res.json(await tx(req, (db) => sobrevida.semContato(db, req.ctx)));
+}));
+api.get('/survival/patient', allow(...STAFF), h(async (req, res) => {
+  const q = sobrevida.buscaSchema.parse(req.query);
+  res.json(await tx(req, (db) => sobrevida.doPaciente(db, req.ctx, q)));
+}));
+api.post('/survival/cases/:id/contacts', allow(...RHC), h(async (req, res) => {
+  const id = uuidParam(req), b = sobrevida.contatoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sobrevida.registrar(db, req.ctx, id, b)));
+}));
+api.post('/survival/contacts/:id/void', allow(...RHC), h(async (req, res) => {
+  const id = uuidParam(req), b = sobrevida.anularSchema.parse(req.body);
+  res.json(await tx(req, (db) => sobrevida.anular(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- regulação do SUS (ADR-713)
+const REGULA = ['recepcao', 'faturamento', 'admin'] as const;
+api.get('/regulation/requests', allow(...REGULA), h(async (req, res) => {
+  const q = regulacao.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => regulacao.listar(db, req.ctx, q)));
+}));
+api.post('/regulation/requests', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = regulacao.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => regulacao.criar(db, req.ctx, b)));
+}));
+api.post('/regulation/import', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = regulacao.planilhaSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.planilha(db, req.ctx, b)));
+}));
+api.get('/regulation/requests/:id', allow(...REGULA), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => regulacao.ver(db, req.ctx, id)));
+}));
+api.patch('/regulation/requests/:id', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = regulacao.alterarSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.alterar(db, req.ctx, id, b)));
+}));
+api.put('/regulation/requests/:id/appointment', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = regulacao.vincularSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.vincular(db, req.ctx, id, b)));
+}));
+api.post('/regulation/requests/:id/complete', allow(...REGULA), h(async (req, res) => {
+  const id = uuidParam(req), b = regulacao.baixaSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.baixa(db, req.ctx, id, b)));
+}));
+api.post('/regulation/requests/:id/return', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = regulacao.devolverSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.devolver(db, req.ctx, id, b)));
+}));
+api.post('/regulation/requests/:id/reopen', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = regulacao.reabrirSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.reabrir(db, req.ctx, id, b)));
+}));
+api.get('/regulation/offers', allow(...REGULA), h(async (req, res) => {
+  const q = regulacao.vagasSchema.parse(req.query);
+  res.json(await tx(req, (db) => regulacao.vagas(db, req.ctx, q)));
+}));
+api.put('/regulation/offers', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = regulacao.ofertaSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.ofertar(db, req.ctx, b)));
+}));
+api.post('/regulation/offers/:id/return', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = regulacao.devolverVagasSchema.parse(req.body);
+  res.json(await tx(req, (db) => regulacao.devolverVagas(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- cuidador e luto (ADR-714)
+const CUIDA = ['recepcao', 'farmacia', 'admin'] as const;
+api.get('/family-care/assessments', allow(...CUIDA), h(async (req, res) => {
+  res.json(await tx(req, (db) => cuidador.painel(db)));
+}));
+api.get('/family-care/patient', allow(...CUIDA), h(async (req, res) => {
+  const q = cuidador.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => cuidador.doPaciente(db, q)));
+}));
+api.post('/family-care/assessments', allow(...CUIDA), h(async (req, res) => {
+  const b = cuidador.avaliarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cuidador.avaliar(db, req.ctx, b)));
+}));
+api.post('/family-care/assessments/:id/review', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = cuidador.revisarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cuidador.revisar(db, req.ctx, id, b)));
+}));
+api.get('/family-care/bereavement', allow(...CUIDA), h(async (req, res) => {
+  res.json(await tx(req, (db) => cuidador.luto(db, req.ctx)));
+}));
+api.post('/family-care/bereavement', allow(...CUIDA), h(async (req, res) => {
+  const b = cuidador.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cuidador.abrir(db, req.ctx, b)));
+}));
+api.post('/family-care/bereavement/:id/contacts', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = cuidador.extraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cuidador.extra(db, req.ctx, id, b)));
+}));
+api.post('/family-care/bereavement/:id/close', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = cuidador.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cuidador.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/family-care/contacts/:id', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req), b = cuidador.contatoSchema.parse(req.body);
+  res.json(await tx(req, (db) => cuidador.registrarContato(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- qualidade de vida (ADR-711)

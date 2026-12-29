@@ -238,6 +238,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Falta automática e atendimentos sem desfecho:** passou o dia e o paciente não veio, o agendamento vira falta sozinho. Quem tem sinal de que veio (senha, evolução, exame) fica numa lista para a equipe marcar realizado ou falta em lote, e a falta errada pode ser corrigida. O administrador liga, desliga e escolhe se o paciente é avisado. Ver ADR-709.
 - **Recurso de negativa:** autorização negada pelo convênio vira recurso com prazo, responsável, documentos, texto para imprimir e resultado; avisa quando o prazo ameaça o tratamento. Ver ADR-710.
 - **Qualidade de vida:** questionário curto e próprio pelo portal ou no consultório, curva no prontuário e fila de quem piorou. Ver ADR-711.
+- **Sobrevida:** curvas de Kaplan-Meier por estádio e tumor a partir das fichas do RHC, com o último contato e a lista de quem está sem acompanhamento. Ver ADR-712.
+- **Regulação SUS (SISREG):** solicitações com prazo, agendamento, baixa e devolução, vagas do mês e importação de planilha; sem integração direta. Ver ADR-713.
+- **Cuidador e luto:** sobrecarga de quem cuida, com perguntas próprias e fila de revisão, e contatos programados com a família depois do óbito. Ver ADR-714.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.
