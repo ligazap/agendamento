@@ -135,6 +135,8 @@
         <button data-tab="contencao">Contenção mecânica</button>
         <button data-tab="cirurgiasegura">Cirurgia segura</button>
         <button data-tab="anestesia">Anestesia e recuperação</button>
+        <button data-tab="desccirurgica">Descrição cirúrgica</button>
+        <button data-tab="implantes">Implantes e recolhimento</button>
         <button data-tab="balancohidrico">Balanço hídrico</button>
         <button data-tab="glasgow">Escala de Glasgow</button>
         <button data-tab="news">NEWS2</button>
@@ -165,6 +167,7 @@
         <button data-tab="preferencias">Preferências</button>
         <button data-tab="pedidosencaixe">Pedidos de encaixe</button>
         <button data-tab="respostaszap">Respostas do WhatsApp</button>
+        <button data-tab="mensagensportal">Mensagens do portal</button>
         <button data-tab="substituicao">Substituição</button>
         <button data-tab="reservas">Reservas de vaga</button>
         <button data-tab="calendario">Calendário do profissional</button>
@@ -260,6 +263,7 @@
           <button data-tab="esperaprioritarios">Espera dos prioritários</button>
           <button data-tab="balcao">Atendimentos de balcão</button>
           <button data-tab="gradeagenda">Grade dos médicos</button>
+          <button data-tab="simagenda">Simulador de agenda</button>
           <button data-tab="fechamentodia">Fechamento do dia</button>
           <button data-tab="quadrohorarios">Quadro de horários</button>
           <button data-tab="gradesociosas">Grades ociosas</button>
@@ -5308,7 +5312,7 @@
       </section>
       <section id="tab-beiraleito" class="tab" hidden>
         <p class="muted small">Leia a pulseira do paciente e depois a etiqueta da medicação ou da bolsa de quimioterapia. O sistema só libera se for o paciente, o item e a hora certos. As etiquetas saem em Aprazamento da medicação e na Manipulação.</p>
-        <form id="bdlForm0" class="bdl-ler" novalidate>
+        <form id="bdlForm0" class="bdl-ler" novalidate data-sem-rascunho>
           <label>1. Pulseira <span class="bdl-campo"><input id="bdlPulseira" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="Leia ou digite o código"><button type="button" data-bdl-cam="bdlPulseira">Câmera</button></span></label>
           <label>2. Etiqueta <span class="bdl-campo"><input id="bdlEtiqueta" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="MED-… ou MQT-…"><button type="button" data-bdl-cam="bdlEtiqueta">Câmera</button></span></label>
           <div class="actions"><button class="primary">Conferir</button> <button type="button" id="bdlLimpar">Limpar</button></div>
@@ -5347,6 +5351,56 @@
         <div id="pdpLista"></div>
         <p id="pdpSemRegra" class="small"></p>
         <div id="pdpDetalhe"></div>
+      </section>
+      <section id="tab-mensagensportal" class="tab" hidden>
+        <p class="muted small">Dúvidas que o paciente escreve no portal. A resposta fica no portal e o WhatsApp avisa que ela chegou. Não serve para urgência, e o paciente confirma isso antes de enviar.</p>
+        <div class="toolbar">
+          <label class="inline">Mostrar <select id="mpoSituacao"><option value="aguardando">Aguardando a equipe</option><option value="respondida">Respondidas, em aberto</option><option value="encerrada">Encerradas</option><option value="todas">Todas</option></select></label>
+          <label class="inline">Assunto <select id="mpoAssunto"><option value="">Todos</option></select></label>
+          <label class="inline"><input type="checkbox" id="mpoMinhas"> Só as minhas</label>
+          <button type="button" id="mpoAtualizar">Atualizar</button><button type="button" id="mpoProntas">Respostas prontas</button><button type="button" id="mpoConfig" hidden>Quem responde e prazo</button>
+        </div>
+        <p id="mpoRegra" class="small"></p>
+        <div id="mpoResumo" class="ld-resumo"></div>
+        <div class="mpo-duas"><div id="mpoLista"></div><div id="mpoConversa"></div></div>
+      </section>
+      <section id="tab-simagenda" class="tab" hidden>
+        <p class="muted small">Veja o efeito antes de mexer na agenda: vagas ganhas ou perdidas e os pacientes afetados. Nada muda até você confirmar.</p>
+        <form id="smaForm" class="card">
+          <div class="fd-campos">
+            <label>O que simular <select id="smaCenario"><option value="ferias">Férias ou ausência</option><option value="turno">Abrir um turno</option><option value="duracao">Mudar a duração da consulta</option></select></label>
+            <label>Médico <select id="smaProf" required></select></label>
+            <label data-sma="ferias">De <input type="date" id="smaDe" required></label>
+            <label data-sma="ferias">Até <input type="date" id="smaAte" required></label>
+            <label data-sma="ferias">Motivo <input id="smaMotivo" maxlength="200" value="Férias"></label>
+            <label data-sma="turno">Sala <select id="smaSala" required></select></label>
+            <label data-sma="turno">Início <input type="time" id="smaIni" required value="08:00"></label>
+            <label data-sma="turno">Fim <input type="time" id="smaFim" required value="12:00"></label>
+            <label data-sma="turno">Começa em (opcional) <input type="date" id="smaVig"></label>
+            <label data-sma="turno duracao">Minutos por consulta <input type="number" id="smaDuracao" min="5" max="240" step="5" required value="30"></label>
+            <label data-sma="turno duracao">Olhar para a frente <select id="smaSemanas"><option value="4">4 semanas</option><option value="8">8 semanas</option><option value="12">12 semanas</option></select></label>
+            <fieldset data-sma="turno" class="fd-largo fd-sinais"><legend>Dias da semana</legend><div id="smaDias" class="checks"></div></fieldset>
+          </div>
+          <button class="primary">Simular</button>
+        </form>
+        <div id="smaResultado"></div>
+      </section>
+      <section id="tab-desccirurgica" class="tab" hidden>
+        <p class="muted small">O relato do cirurgião sobre cada cirurgia feita, com os implantes. Depois de emitido o texto não muda e tem código para conferência.</p>
+        <div class="toolbar">
+          <label class="inline">De <input type="date" id="dcrDe"></label><label class="inline">Até <input type="date" id="dcrAte"></label>
+          <label class="inline">Mostrar <select id="dcrSituacao"><option value="todas">Todas</option><option value="pendente">Sem descrição</option><option value="emitida">Com descrição</option></select></label>
+          <button type="button" id="dcrModelos">Modelos</button>
+        </div>
+        <div id="dcrResumo" class="ld-resumo"></div>
+        <div id="dcrPainel"></div>
+        <div id="dcrLista"></div>
+      </section>
+      <section id="tab-implantes" class="tab" hidden>
+        <p class="muted small">Ache os pacientes com um implante quando o fabricante ou a Anvisa recolhe um lote. A busca usa os implantes registrados na descrição cirúrgica.</p>
+        <form id="imrForm" class="toolbar"><label class="inline">Buscar <input id="imrTermo" type="search" required minlength="2" maxlength="60" placeholder="Lote, série, nome, fabricante…"></label>
+          <label class="inline">Cirurgia de <input type="date" id="imrDe"></label><label class="inline">até <input type="date" id="imrAte"></label><button class="primary">Buscar</button><button type="button" id="imrCsv" disabled>Baixar planilha</button></form>
+        <div id="imrLista"></div>
       </section>
       <section id="tab-segprescricao" class="tab" hidden>
         <div class="toolbar">

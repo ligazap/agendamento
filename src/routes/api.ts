@@ -315,6 +315,9 @@ import * as svd from '../services/sondaVesical.js';
 import * as apz from '../services/aprazamento.js';
 import * as bl from '../services/beiraLeito.js';
 import * as ferid from '../services/feridas.js';
+import * as msgp from '../services/mensagensPortal.js';
+import * as simul from '../services/simuladorAgenda.js';
+import * as cirg from '../services/descricaoCirurgica.js';
 import * as prodProf from '../services/producaoProfissional.js';
 import * as hmc from '../services/hemoculturas.js';
 import * as vmc from '../services/ventilacao.js';
@@ -7957,6 +7960,98 @@ api.get('/professional-output', allow('faturamento', 'admin'), h(async (req, res
 api.get('/professional-output/:id', allow('faturamento', 'admin'), h(async (req, res) => {
   const id = uuidParam(req), q = prodProf.producaoSchema.parse(req.query);
   res.json(await tx(req, (db) => prodProf.detalhe(db, req.ctx, id, q)));
+}));
+
+// ── Mensagens pelo portal (ADR-704): o serviço confere se o perfil responde ──
+api.get('/portal-messages', allow(...STAFF), h(async (req, res) => {
+  const q = msgp.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => msgp.lista(db, req.ctx, q)));
+}));
+api.put('/portal-messages/settings', allow('admin'), h(async (req, res) => {
+  const b = msgp.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => msgp.definirConfig(db, req.ctx, b)));
+}));
+api.post('/portal-messages/templates', allow(...STAFF), h(async (req, res) => {
+  const b = msgp.modeloSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => msgp.salvarModelo(db, req.ctx, null, b)));
+}));
+api.put('/portal-messages/templates/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), b = msgp.modeloSchema.parse(req.body);
+  res.json(await tx(req, (db) => msgp.salvarModelo(db, req.ctx, id, b)));
+}));
+api.post('/portal-messages/templates/:id/remove', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => msgp.retirarModelo(db, req.ctx, id)));
+}));
+api.get('/portal-messages/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => msgp.ver(db, req.ctx, id)));
+}));
+api.post('/portal-messages/:id/reply', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), b = msgp.responderSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => msgp.responder(db, req.ctx, id, b)));
+}));
+api.post('/portal-messages/:id/assign', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), b = msgp.atribuirSchema.parse(req.body);
+  res.json(await tx(req, (db) => msgp.atribuir(db, req.ctx, id, b)));
+}));
+api.post('/portal-messages/:id/close', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => msgp.encerrar(db, req.ctx, id)));
+}));
+
+// ── Simulador de agenda (ADR-705) ──
+api.post('/schedule-simulator', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = simul.simularSchema.parse(req.body);
+  res.json(await tx(req, (db) => simul.simular(db, req.ctx, b)));
+}));
+api.post('/schedule-simulator/apply', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = simul.aplicarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => simul.aplicar(db, req.ctx, b)));
+}));
+
+// ── Descrição cirúrgica e implantes (ADR-706); /surgeries/:id é a cirurgia ──
+api.get('/surgical-notes', allow(...STAFF), h(async (req, res) => {
+  const q = cirg.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => cirg.painel(db, req.ctx, q)));
+}));
+api.get('/surgical-notes/templates', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => cirg.modelos(db))); }));
+api.post('/surgical-notes/templates', allow('recepcao'), h(async (req, res) => {
+  const b = cirg.modeloSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cirg.salvarModelo(db, req.ctx, null, b)));
+}));
+api.put('/surgical-notes/templates/:id', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req), b = cirg.modeloSchema.parse(req.body);
+  res.json(await tx(req, (db) => cirg.salvarModelo(db, req.ctx, id, b)));
+}));
+api.post('/surgical-notes/templates/:id/remove', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cirg.retirarModelo(db, req.ctx, id)));
+}));
+api.get('/surgical-notes/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.type('html').send(await tx(req, (db) => cirg.imprimir(db, req.ctx, id, `${baseLink(req)}/verificar`)));
+}));
+api.post('/surgical-notes/:id/cancel', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req), b = cirg.cancelarSchema.parse(req.body);
+  res.json(await tx(req, (db) => cirg.cancelar(db, req.ctx, id, b)));
+}));
+api.get('/surgeries/:id/note', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => cirg.ver(db, id)));
+}));
+api.post('/surgeries/:id/note', allow('recepcao'), h(async (req, res) => {
+  const id = uuidParam(req), b = cirg.emitirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => cirg.emitir(db, req.ctx, id, b)));
+}));
+api.get('/implants', allow('recepcao', 'farmacia'), h(async (req, res) => {
+  const q = cirg.buscaSchema.parse(req.query);
+  res.json(await tx(req, (db) => cirg.buscar(db, req.ctx, q)));
+}));
+api.get('/implants.csv', allow('recepcao', 'farmacia'), h(async (req, res) => {
+  const q = cirg.buscaSchema.parse(req.query), csv = await tx(req, (db) => cirg.buscarCsv(db, req.ctx, q));
+  res.type('text/csv').setHeader('Content-Disposition', 'attachment; filename="implantes-recolhimento.csv"');
+  res.send(csv);
 }));
 
 // ── Alergia e interação na prescrição (ADR-675): a farmácia mantém e valida as regras ──

@@ -12,6 +12,8 @@ async function conferir() {
   const r = await G.api('POST', '/bedside/scan', { pulseira: $('#bdlPulseira').value, etiqueta: $('#bdlEtiqueta').value, meio: camera ? 'camera' : 'leitor' });
   if (navigator.vibrate) navigator.vibrate(r.ok ? 80 : [200, 80, 200]);
   if (!r.ok) {
+    // a etiqueta barrada não pode sobrar no campo: a próxima pulseira seria conferida com ela
+    camera = false; $('#bdlPulseira').value = $('#bdlEtiqueta').value = ''; if (matchMedia('(pointer: fine)').matches) $('#bdlPulseira').focus({ preventScroll: true });
     mostrar('bdl-nao', 'Não administre', `<p>${esc(r.mensagem)}.</p><p class="small">A tentativa ficou registrada.</p><p><button type="button" id="bdlDeNovo" class="primary">Ler de novo</button></p>`);
     $('#bdlDeNovo').onclick = () => limpar(); await relatorio(); return;
   }

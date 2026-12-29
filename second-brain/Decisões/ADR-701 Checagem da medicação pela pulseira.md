@@ -22,3 +22,4 @@ A pulseira já saía com código de barras (ADR-539), mas ninguém a lia na hora
 - Migration 290. Começa opcional: exigir só depois de as etiquetas estarem em uso.
 - A leitura por câmera foi testada com imagem simulada. Falta testar com pulseira impressa e os celulares da equipe.
 - Medicação de demanda (sem aprazamento) não tem etiqueta.
+- Correção (29/12/2026): os rascunhos de tela devolviam a pulseira e a etiqueta já lidas, e a próxima pulseira podia ser conferida com a etiqueta anterior. A leitura não vira mais rascunho, e a leitura barrada limpa os campos na hora.

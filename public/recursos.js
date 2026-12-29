@@ -269,6 +269,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzz', data: 'dezembro de 2026', titulo: 'Mensagens do portal, simulador de agenda e descrição cirúrgica', aba: 'mensagensportal', itens: [
+    'Mensagens do portal: o paciente escreve a dúvida no portal e ela cai numa fila com prazo, responsável e respostas prontas. O WhatsApp avisa quando a equipe responde.',
+    'Simulador de agenda: veja as vagas e os pacientes afetados antes de abrir um turno, marcar férias ou mudar a duração da consulta. Nada muda até você confirmar.',
+    'Descrição cirúrgica: o relato do cirurgião com modelos por procedimento, texto que não muda depois de emitido e código para conferência.',
+    'Implantes e recolhimento: lote e série de cada implante, com busca e planilha dos pacientes quando um lote é recolhido.',
+  ] },
   { versao: '2026-12-zzz', data: 'dezembro de 2026', titulo: 'Checagem pela pulseira, feridas e estomias e produção por profissional', aba: 'beiraleito', itens: [
     'Checagem pela pulseira: leia a pulseira e a etiqueta da medicação ou da bolsa de quimioterapia, com o celular ou o leitor. Paciente, item ou horário errado não passa.',
     'Aprazamento: imprima as etiquetas do dia, uma por dose, com código de barras. A etiqueta da bolsa manipulada também ganhou o código.',
