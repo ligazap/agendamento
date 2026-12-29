@@ -244,6 +244,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Ligação após a quimio:** quem ligar entre 24 e 72 horas depois da infusão, com roteiro de sintomas; o alarme entra na fila que já existe. Ver ADR-715.
 - **Medicamento de alto custo:** pedidos ao Estado, ações judiciais, doações e programas de laboratório, com documentos, prazos, saldo do paciente e aviso antes de faltar. Ver ADR-716.
 - **Dose planejada e realizada:** intensidade de dose relativa por paciente e protocolo, com o motivo dos atrasos e das reduções. Ver ADR-717.
+- **Resultados sem leitura:** laudos, exames de laboratório e biópsias prontos ficam na lista do médico até ele registrar a leitura e a conduta, com prazo e visão da chefia. Ver ADR-718.
+- **Aproveitamento de frascos:** frascos de quimioterapia a abrir no dia, sobra até vencer, economia e descarte. Ver ADR-719.
+- **Transferência entre hospitais:** pedidos de entrada e de saída, contatos, aceite, resumo clínico, transporte e tempo de espera. Ver ADR-720.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

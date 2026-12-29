@@ -186,6 +186,7 @@
         <button data-tab="remarcacoes">Limite de remarcações</button>
         <button data-tab="responsaveis">Responsáveis</button>
         <button data-tab="consultaresultado">Consulta de resultado</button>
+        <button data-tab="resultadosler">Resultados sem leitura</button>
         <button data-tab="precheckin">Pré-check-in</button>
         <button data-tab="intervalos">Intervalo entre exames</button>
         <button data-tab="sessoes">Sessões autorizadas</button>
@@ -228,6 +229,7 @@
           <button data-tab="prazoclinico">Prazo clínico</button>
           <button data-tab="posalta">Retorno pós-alta</button>
           <button data-tab="internacao">Agenda na internação</button>
+          <button data-tab="transferencias">Transferência entre hospitais</button>
           <button data-tab="ligacoes">Pedidos de ligação</button>
           <button data-tab="acompanhante">Acompanhante</button>
           <button data-tab="precadastro">Pré-cadastro por link</button>
@@ -426,6 +428,7 @@
         <button data-tab="ligaquimio">Ligação após a quimio</button>
         <button data-tab="dosequimio">Dose planejada e realizada</button>
         <button data-tab="altocusto">Medicamento de alto custo</button>
+        <button data-tab="frascos">Aproveitamento de frascos</button>
         <button data-tab="infusao">Central de Infusão</button>
         <button data-tab="examesdia">Exames do dia</button>
         <button data-tab="validacaofarmacia">Validação farmacêutica</button>
@@ -2078,6 +2081,7 @@
           <div id="pePainel-exames" data-pe-painel="exames" role="tabpanel" aria-labelledby="peAba-exames" hidden>
             <div id="peExLista"></div>
             <h3 class="mn-h">Imagem e procedimentos diagnósticos</h3>
+            <div id="peLer"></div>
             <div id="peImagem"></div>
           </div>
 
@@ -2791,6 +2795,31 @@
         <div id="lqmForm"></div>
         <h3>Para ligar</h3><div id="lqmLista"></div>
         <h3>Ligações dos últimos 30 dias</h3><div id="lqmFeitas"></div>
+      </section>
+      <section id="tab-resultadosler" class="tab" hidden>
+        <p class="muted small">Laudos, exames de laboratório e biópsias prontos que nenhum médico registrou ter lido. <span id="rnlRegra"></span></p>
+        <div id="rnlResumo" class="ld-resumo"></div>
+        <form id="rnlFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="rnlSituacao"><option value="pendentes">Sem leitura</option><option value="lidos">Lidos em 90 dias</option></select></label><label class="inline">Médico <select id="rnlMedico"><option value="">Todos</option></select></label><label class="inline">Tipo <select id="rnlTipo"><option value="">Todos</option></select></label><label class="inline"><input type="checkbox" id="rnlAtraso"> Só fora do prazo</label><input id="rnlBusca" aria-label="Buscar paciente" placeholder="CPF ou nome"><button>Buscar</button><button type="button" id="rnlPrazos" hidden>Prazos</button></form>
+        <div id="rnlLista"></div>
+        <div id="rnlChefia"></div>
+      </section>
+      <section id="tab-frascos" class="tab" hidden>
+        <p class="muted small">Pacientes da mesma droga no mesmo dia dividem o frasco. O sistema calcula quantos abrir e controla a sobra até vencer. Não mexe no saldo do estoque.</p>
+        <div class="toolbar"><label class="inline">Dia <input type="date" id="frsData"></label></div>
+        <div id="frsResumo" class="ld-resumo"></div>
+        <h3>Plano do dia</h3><div id="frsPlano"></div>
+        <h3>Frascos abertos com sobra</h3><div id="frsAbertos"></div>
+        <div id="frsBolsas"></div>
+        <div id="frsJuntar"></div>
+        <h3>Economia e descarte</h3><div class="toolbar"><label class="inline">Período <select id="frsDias"><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option></select></label></div><div id="frsIndicador"></div>
+        <h3>Tamanho do frasco e validade</h3><div id="frsConfig"></div>
+      </section>
+      <section id="tab-transferencias" class="tab" hidden>
+        <p class="muted small">Do pedido de vaga à chegada, com cada contato e o tempo de espera. Leito, alta e ambulância continuam nas telas deles. <span id="trfTrimestre"></span></p>
+        <div id="trfResumo" class="ld-resumo"></div>
+        <form id="trfFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="trfSituacao"><option value="abertas">Em andamento</option><option value="encerradas">Encerradas</option><option value="todas">Todas</option></select></label><label class="inline">Direção <select id="trfDirecao"><option value="">Todas</option><option value="saida">Saída</option><option value="entrada">Entrada</option></select></label><input id="trfBusca" aria-label="Buscar transferência" placeholder="CPF, nome ou hospital"><button>Buscar</button><button type="button" class="primary" data-trf-novo="saida" hidden>Pedir vaga (saída)</button><button type="button" data-trf-novo="entrada" hidden>Registrar entrada</button></form>
+        <div id="trfDetalhe"></div>
+        <div id="trfLista"></div>
       </section>
       <section id="tab-altocusto" class="tab" hidden>
         <p class="muted small">Remédio do paciente que vem da farmácia do Estado, de ação judicial, de doação ou do laboratório. O sistema avisa 15 dias antes de faltar para o próximo uso. O saldo é do paciente e não entra no estoque do hospital.</p>

@@ -14,6 +14,9 @@ import { MEU_DIA_SQL as REGULACAO_SQL } from './regulacao.js';
 import { MEU_DIA_SQL as CUIDADOR_SQL } from './cuidador.js';
 import { MEU_DIA_SQL as LIGACAO_QT_SQL } from './ligacaoQuimio.js';
 import { MEU_DIA_SQL as ALTO_CUSTO_SQL } from './altoCusto.js';
+import { MEU_DIA_SQL as LEITURA_SQL } from './leituraResultado.js';
+import { MEU_DIA_SQL as FRASCOS_SQL } from './aproveitamentoFrascos.js';
+import { MEU_DIA_SQL as TRANSFERENCIA_SQL } from './transferenciaHospital.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
@@ -110,6 +113,15 @@ const INDICADORES: Indicador[] = [
   // remédio do paciente que vai faltar, resposta a cobrar ou aprovação a renovar (ADR-716)
   { id: 'alto_custo', titulo: 'Medicamento de alto custo', aba: 'altocusto', perfis: ['recepcao', 'farmacia', 'admin'], icone: 'caixa', alerta: true, sql: ALTO_CUSTO_SQL,
     descricao: (n, e) => (n ? `${n} pedido(s) com pendência${e ? `, ${e} com remédio para faltar` : ''}` : 'Nenhum pedido com pendência') },
+  // laudo, laboratório ou biópsia que nenhum médico leu (ADR-718)
+  { id: 'resultados_ler', titulo: 'Resultados sem leitura', aba: 'resultadosler', perfis: ['recepcao', 'admin'], icone: 'documento', alerta: true, sql: LEITURA_SQL,
+    descricao: (n, e) => (n ? `${n} resultado(s) que nenhum médico leu${e ? `, ${e} fora do prazo` : ''}` : 'Todos os resultados foram lidos') },
+  // sobra de frasco aberto (ADR-719)
+  { id: 'frascos', titulo: 'Frascos abertos', aba: 'frascos', perfis: ['farmacia', 'admin'], icone: 'caixa', alerta: true, sql: FRASCOS_SQL,
+    descricao: (n, e) => (n ? `${n} frasco(s) com sobra${e ? `, ${e} vencido(s) a descartar` : ''}` : 'Nenhuma sobra de frasco') },
+  // pedido de vaga, vaga aceita ou paciente a caminho (ADR-720)
+  { id: 'transferencias', titulo: 'Transferências entre hospitais', aba: 'transferencias', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: TRANSFERENCIA_SQL,
+    descricao: (n, e) => (n ? `${n} em andamento${e ? `, ${e} esperando vaga há muito tempo` : ''}` : 'Nenhuma transferência em andamento') },
   { id: 'contas_pagar', titulo: 'Contas a pagar', aba: 'contas', perfis: ['faturamento', 'admin'], icone: 'moeda', alerta: true,
     sql: `SELECT count(*) FILTER (WHERE due_date <= (now() AT TIME ZONE $1)::date + 3)::int AS n,
                  count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $1)::date)::int AS extra

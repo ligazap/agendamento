@@ -460,6 +460,9 @@ import * as cuidador from '../services/cuidador.js';
 import * as ligacaoQt from '../services/ligacaoQuimio.js';
 import * as altoCusto from '../services/altoCusto.js';
 import * as doseQt from '../services/doseIntensidade.js';
+import * as leituraRes from '../services/leituraResultado.js';
+import * as frascos from '../services/aproveitamentoFrascos.js';
+import * as transfHosp from '../services/transferenciaHospital.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -3470,6 +3473,93 @@ api.get('/dose-intensity/patient', allow(...STAFF), h(async (req, res) => {
 api.post('/dose-intensity/reasons', allow(...CUIDA), h(async (req, res) => {
   const b = doseQt.motivoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => doseQt.registrarMotivo(db, req.ctx, b)));
+}));
+
+// ---- resultados que ninguém leu (ADR-718)
+api.get('/result-reads', allow(...STAFF), h(async (req, res) => {
+  const q = leituraRes.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => leituraRes.listar(db, req.ctx, q)));
+}));
+api.get('/result-reads/patient', allow(...STAFF), h(async (req, res) => {
+  const q = leituraRes.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => leituraRes.doPaciente(db, req.ctx, q)));
+}));
+api.put('/result-reads/settings', allow('admin'), h(async (req, res) => {
+  const b = leituraRes.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => leituraRes.configurar(db, req.ctx, b)));
+}));
+api.post('/result-reads/:tipo/:id/read', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), tipo = leituraRes.tipoSchema.parse(req.params.tipo);
+  const b = leituraRes.leituraSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => leituraRes.ler(db, req.ctx, tipo, id, b)));
+}));
+api.post('/result-reads/:tipo/:id/forward', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), tipo = leituraRes.tipoSchema.parse(req.params.tipo);
+  const b = leituraRes.encaminharSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => leituraRes.encaminhar(db, req.ctx, tipo, id, b)));
+}));
+
+// ---- aproveitamento de frascos (ADR-719)
+api.get('/vial-sharing', allow(...STAFF), h(async (req, res) => {
+  const q = frascos.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => frascos.painel(db, req.ctx, q)));
+}));
+api.get('/vial-sharing/indicators', allow(...STAFF), h(async (req, res) => {
+  const q = frascos.indicadorSchema.parse(req.query);
+  res.json(await tx(req, (db) => frascos.indicadores(db, req.ctx, q)));
+}));
+api.put('/vial-sharing/settings', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = frascos.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => frascos.configurar(db, req.ctx, b)));
+}));
+api.post('/vial-sharing/openings', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = frascos.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => frascos.abrir(db, req.ctx, b)));
+}));
+api.post('/vial-sharing/openings/:id/discard', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = frascos.descarteSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => frascos.descartar(db, req.ctx, id, b)));
+}));
+api.post('/vial-sharing/bags/:id', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.status(201).json(await tx(req, (db) => frascos.ligarBolsa(db, req.ctx, id)));
+}));
+
+// ---- transferência entre hospitais (ADR-720)
+api.get('/hospital-transfers', allow(...STAFF), h(async (req, res) => {
+  const q = transfHosp.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => transfHosp.listar(db, req.ctx, q)));
+}));
+api.get('/hospital-transfers/patient', allow(...STAFF), h(async (req, res) => {
+  const q = transfHosp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => transfHosp.doPaciente(db, req.ctx, q)));
+}));
+api.get('/hospital-transfers/draft', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = transfHosp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => transfHosp.rascunho(db, req.ctx, q)));
+}));
+api.post('/hospital-transfers', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = transfHosp.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => transfHosp.criar(db, req.ctx, b)));
+}));
+api.get('/hospital-transfers/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => transfHosp.ver(db, req.ctx, id)));
+}));
+api.get('/hospital-transfers/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.type('html').setHeader('Cache-Control', 'no-store').send(await tx(req, (db) => transfHosp.imprimir(db, req.ctx, id)));
+}));
+api.patch('/hospital-transfers/:id', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = transfHosp.editarSchema.parse(req.body);
+  res.json(await tx(req, (db) => transfHosp.editar(db, req.ctx, id, b)));
+}));
+api.post('/hospital-transfers/:id/steps', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = transfHosp.passoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => transfHosp.passo(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- qualidade de vida (ADR-711)

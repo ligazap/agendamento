@@ -54,10 +54,10 @@ export const MODULOS = [
     descricao: 'Porta de entrada do paciente: agenda, recepção, fila e relacionamento.', telas: [
       t('Agenda', 'agenda', ['novo', 'agendasemana', 'pacientes', 'agendaprof', 'calendario', 'mapaocupacao', 'sobreaviso', 'reservas', 'remarcacao', 'retornos',
         'trocahorario', 'cedervaga', 'antecipacao', 'series', 'grupos', 'mutirao', 'familia', 'convites', 'respostaszap', 'mensagensportal', 'avisoatraso', 'atrasomedico', 'faltosos',
-        'reativacao', 'checkout', 'teleconsulta', 'portal', 'interconsulta', 'segundaopiniao', 'prazoclinico', 'consultaresultado', 'valorcritico', 'posalta',
+        'reativacao', 'checkout', 'teleconsulta', 'portal', 'interconsulta', 'segundaopiniao', 'prazoclinico', 'consultaresultado', 'resultadosler', 'valorcritico', 'posalta',
         'gradeagenda', 'simagenda', 'fechamentodia', 'semdesfecho', 'contingencia', 'quadrohorarios', 'gradesociosas', 'legendas'],
       { desc: 'Agenda do dia com confirmação, check-in, falta e cancelamento; grade, quadro de horários, fechamento do dia e plano para queda de internet.' }),
-      t('Paciente', 'pacientes', ['internacao', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'docsatend', 'atualcadastro'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
+      t('Paciente', 'pacientes', ['internacao', 'transferencias', 'obitos', 'acompanhante', 'precadastro', 'cadincompletos', 'totens', 'duplicados', 'carteirinhas', 'aniversariantes', 'qualidadecad', 'origempac', 'carencias', 'docsatend', 'atualcadastro'], { plano: 'hospitais', desc: 'Cadastro e busca de pacientes, internação, acompanhantes e óbitos.' }),
       t('Recepção', 'guiches', ['balcao', 'permanencia', 'esperahora', 'passagemturno', 'escalaguiches', 'presencamedicos', 'filacaixa', 'prodrecepcao', 'kitprimeira', 'ligrecebidas', 'modelosmsg', 'mapasalas', 'pendamanha'], { plano: 'hospitais', desc: 'Operação do balcão: guichês, senhas, permanência, passagem de turno e produtividade da recepção.' }),
       t('SAC', 'sac', ['ligacoes'], { desc: 'Ouvidoria com protocolo e prazo, resposta, reabertura e pesquisa de satisfação.' }),
       t('Visitas', 'visitas', [], { desc: 'Portaria: visitantes e acompanhantes com crachá, limites e restrições por paciente.' }),
@@ -82,7 +82,7 @@ export const MODULOS = [
     ] },
   { id: 'oncologia', nome: 'Oncologia', icone: 'fita', secao: 'clinico', plano: 'hospitais_onco', roda: true,
     descricao: 'Linha de cuidado oncológica: quimioterapia, radioterapia, estadiamento e navegação.', telas: [
-      t('Quimioterapia', 'quimio', ['quimiooral', 'ligaquimio', 'dosequimio', 'altocusto', 'ciclos', 'manipulacao', 'consentimento', 'toxicidade', 'antiemese', 'gcsf', 'dessens', 'lise', 'hepatiteb', 'khorana',
+      t('Quimioterapia', 'quimio', ['quimiooral', 'ligaquimio', 'dosequimio', 'altocusto', 'frascos', 'ciclos', 'manipulacao', 'consentimento', 'toxicidade', 'antiemese', 'gcsf', 'dessens', 'lise', 'hepatiteb', 'khorana',
         'qtc', 'irae', 'cardio', 'profilaxia', 'ossea', 'g8'], { desc: 'Prescrição por superfície corporal, peso ou AUC, ciclos, manipulação e toxicidade.' }),
       t('Radioterapia', 'radioterapia', [], { desc: 'Planos de tratamento (dose, frações, CID) com as sessões no acelerador.' }),
       t('Central de Infusão', 'infusao', [], { desc: 'Mapa das poltronas em uso no dia, com protocolo, status e validação farmacêutica.' }),

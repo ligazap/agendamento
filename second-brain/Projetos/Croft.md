@@ -829,6 +829,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-715: ligação da enfermagem após a quimioterapia (29/12/2026)
 - [x] ADR-716: medicamento de alto custo por outra via (29/12/2026)
 - [x] ADR-717: dose planejada e dose realizada (29/12/2026)
+- [x] ADR-718: resultados sem leitura (29/12/2026)
+- [x] ADR-719: aproveitamento de frascos na quimioterapia (29/12/2026)
+- [x] ADR-720: transferência entre hospitais (29/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).
