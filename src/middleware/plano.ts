@@ -45,7 +45,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
   ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
     hbv-screenings khorana qtc irae cardio-oncology infection-prophylaxis bone-agents g8 radiotherapy tumor-boards tumor-board-cases cancer-cases
     biomarkers recist serum-markers genetic-assessments clinical-trials trial-adverse-events trial-participants trial-visits screening navigation
-    navigation-barriers palliative pain distress fertility survivorship lymphedema med-reconciliations med-reconciliation-items adverse-reactions
+    navigation-barriers palliative pain distress quality-of-life fertility survivorship lymphedema med-reconciliations med-reconciliation-items adverse-reactions
     risk-assessments risk-followups vascular-devices`),
 ]);
 

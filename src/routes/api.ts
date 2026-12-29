@@ -451,6 +451,9 @@ import * as rmt from '../services/remarcacaoTela.js';
 import * as fa from '../services/filaAssistida.js';
 import * as grade from '../services/agendaGrade.js';
 import * as fch from '../services/fechamentoAgenda.js';
+import * as sdf from '../services/semDesfecho.js';
+import * as rng from '../services/recursoNegativa.js';
+import * as qdv from '../services/qualidadeVida.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -469,6 +472,7 @@ api.use(authenticate);
 api.use(limitarPorCredencial);
 api.use(exigirPlano);   // módulos fora do plano do hospital → 402 (ADR-502)
 api.use(acpr.registrarLeitura);   // quem abriu o prontuário (ADR-692)
+api.use((req, _res, next) => { next(); sdf.emSegundoPlano(req.ctx); });   // falta automática dos dias passados (ADR-709)
 
 // Conector de API do LigaZap (atendimento de WhatsApp): rotas no formato que ele já sabe chamar
 api.use('/ligazap', allow('api_bot_whatsapp'), ligazap);
@@ -3300,6 +3304,23 @@ api.post('/pain/assessments', allow(...DOR), h(async (req, res) => {
   res.status(201).json(await tx(req, (db) => dor.avaliar(db, req.ctx, b)));
 }));
 
+// ---------------------------------------------------------------- qualidade de vida (ADR-711)
+api.get('/quality-of-life', allow(...STAFF), h(async (req, res) => {
+  res.json({ ...(await tx(req, (db) => qdv.fila(db))), formulario: qdv.formulario() });
+}));
+api.get('/quality-of-life/patient', allow(...STAFF), h(async (req, res) => {
+  const q = qdv.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => qdv.doPaciente(db, q)));
+}));
+api.post('/quality-of-life', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const b = qdv.equipeSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => qdv.responderEquipe(db, req.ctx, b)));
+}));
+api.post('/quality-of-life/:id/review', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = qdv.revisarSchema.parse(req.body);
+  res.json(await tx(req, (db) => qdv.revisar(db, req.ctx, id, b)));
+}));
+
 // ---------------------------------------------------------------- distress psicossocial (ADR-117)
 const DT = ['recepcao', 'farmacia', 'admin'] as const;
 api.get('/distress', allow(...STAFF), h(async (req, res) => {
@@ -5365,6 +5386,62 @@ api.post('/send-window/deactivate', allow('admin'), h(async (req, res) => {
 }));
 api.post('/send-window/release', allow('admin'), h(async (req, res) => {
   res.json(await tx(req, (db) => jen.liberar(db, req.ctx)));
+}));
+
+// ---------------------------------------------------------------- atendimentos sem desfecho e falta automática (ADR-709)
+api.get('/unresolved-appointments', allow('recepcao', 'admin'), h(async (req, res) => {
+  res.json(await tx(req, (db) => sdf.listar(db, req.ctx)));
+}));
+api.put('/unresolved-appointments/settings', allow('admin'), h(async (req, res) => {
+  const b = sdf.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => sdf.configurar(db, req.ctx, b)));
+}));
+api.post('/unresolved-appointments/batch', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = sdf.loteSchema.parse(req.body);
+  res.json(await tx(req, (db) => sdf.lote(db, req.ctx, b)));
+}));
+api.post('/unresolved-appointments/:id/correct', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = sdf.corrigirSchema.parse(req.body);
+  res.json(await tx(req, (db) => sdf.corrigir(db, req.ctx, id, b)));
+}));
+
+// ---------------------------------------------------------------- recurso de negativa do convênio (ADR-710)
+const RNG = ['recepcao', 'faturamento', 'admin'] as const;
+api.get('/authorization-appeals', allow(...RNG), h(async (req, res) => {
+  const q = rng.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => rng.painel(db, req.ctx, q)));
+}));
+api.post('/authorization-appeals', allow(...RNG), h(async (req, res) => {
+  const b = rng.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => rng.abrir(db, req.ctx, b)));
+}));
+api.get('/authorization-appeals/:id', allow(...RNG), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => rng.ver(db, req.ctx, id)));
+}));
+api.get('/authorization-appeals/:id/print', allow(...RNG), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.type('html').send(await tx(req, (db) => rng.imprimir(db, req.ctx, id)));
+}));
+api.put('/authorization-appeals/:id', allow(...RNG), h(async (req, res) => {
+  const id = uuidParam(req), b = rng.prepararSchema.parse(req.body);
+  res.json(await tx(req, (db) => rng.preparar(db, req.ctx, id, b)));
+}));
+api.post('/authorization-appeals/:id/send', allow(...RNG), h(async (req, res) => {
+  const id = uuidParam(req), b = rng.enviarSchema.parse(req.body ?? {});
+  res.json(await tx(req, (db) => rng.enviar(db, req.ctx, id, b)));
+}));
+api.post('/authorization-appeals/:id/notes', allow(...RNG), h(async (req, res) => {
+  const id = uuidParam(req), b = rng.andamentoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rng.andamento(db, req.ctx, id, b)));
+}));
+api.post('/authorization-appeals/:id/result', allow('faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = rng.resultadoSchema.parse(req.body);
+  res.json(await tx(req, (db) => rng.resultado(db, req.ctx, id, b)));
+}));
+api.post('/authorization-appeals/:id/close', allow(...RNG), h(async (req, res) => {
+  const id = uuidParam(req), b = rng.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => rng.encerrar(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- autorização prévia com prazo (ADR-186)

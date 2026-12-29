@@ -178,7 +178,18 @@ const MONTAR = {
         || vazio('O paciente não está em navegação.')}<p>${atalho('navegacao', 'Abrir Navegação do paciente')}</p>`;
     });
   },
-  cuidados() { registros('cuidados', $('#peCuidLista'), 'Nenhum registro de nutrição, dor, feridas, vacinas ou outros cuidados.'); },
+  async cuidados() {
+    registros('cuidados', $('#peCuidLista'), 'Nenhum registro de nutrição, dor, feridas, vacinas ou outros cuidados.');
+    const box = $('#peQdv');   // qualidade de vida (ADR-711): some quando o hospital não tem o módulo ou não há resposta
+    try {
+      await buscar('qdv', `/quality-of-life/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, box, (d) => {
+        const u = d.respostas[0]; if (!u) { box.innerHTML = ''; return; }
+        box.innerHTML = `<article class="pe-cartao"><header><h4>Qualidade de vida</h4>${u.piora ? (u.revisao ? selo('piora revisada', 'ok') : selo('piorou', 'alerta')) : ''}<span class="sub">${esc(G.dataHoraAno(u.em).slice(0, 10))}${u.ciclo ? ` · ciclo ${esc(u.ciclo)}` : ''}</span></header>
+          <p>Última resposta: <b>${esc(u.total)} de 100</b>${u.anterior == null ? '' : ` (antes, ${esc(u.anterior)})`}.${u.motivos.length ? ` ${esc(u.motivos.join('; '))}.` : ''}</p>
+          ${d.series.length ? `<div class="fi-grafs">${d.series.map(G.grafico).join('')}</div>` : ''}<p>${atalho('qualidadevida', 'Abrir Qualidade de vida')}</p></article>`;
+      });
+    } catch { box.innerHTML = ''; }
+  },
   async anexos() {
     const box = $('#peAnexos'), id = A.r.paciente.id;
     await buscar('anexos', `/patients/${id}/anexos`, box, ({ anexos }) => {

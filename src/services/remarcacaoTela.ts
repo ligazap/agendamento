@@ -92,9 +92,9 @@ export async function reagendar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof 
 }
 
 /** Desfaz a falta ou o check-in marcados por engano, no dia do agendamento. */
-export async function desfazer(db: Db, ctx: Ctx, id: string, b: z.infer<typeof desfazerSchema>) {
+export async function desfazer(db: Db, ctx: Ctx, id: string, b: z.infer<typeof desfazerSchema>, opts: { outroDia?: boolean } = {}) {
   const a = await linha(db, id, true);
-  if (diaDe(a.start_at, ctx.timezone) !== hoje(ctx.timezone))
+  if (!opts.outroDia && diaDe(a.start_at, ctx.timezone) !== hoje(ctx.timezone))
     throw new AppError(422, 'FORA_DO_DIA', 'Só dá para desfazer no dia do agendamento');
   if (a.status === 'faltou') {
     if (a.reagendado_em) throw new AppError(409, 'JA_REAGENDADO', `Já reagendado (${a.reagendado_em})`);

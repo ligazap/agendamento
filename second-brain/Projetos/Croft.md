@@ -820,6 +820,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-706: descrição cirúrgica e implantes (29/12/2026)
 - [x] ADR-707: paciente e prontuário em alta densidade (29/12/2026)
 - [x] ADR-708: paciente pelo CPF ou nome, atualizar sem aviso e correções das listas (29/12/2026)
+- [x] ADR-709: falta automática e atendimentos sem desfecho (29/12/2026)
+- [x] ADR-710: recurso de negativa do convênio (29/12/2026)
+- [x] ADR-711: qualidade de vida do paciente (29/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

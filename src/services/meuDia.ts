@@ -8,6 +8,8 @@ import type { Ctx, Role } from '../middleware/auth.js';
 import { PROXIMA_TROCA_SQL } from './feridas.js';
 import { DIAS_ALERTA, DIAS_AVISO } from './copiaSeguranca.js';
 import { alertasSql } from './acessosProntuario.js';
+import { CONTAGEM_SQL as SEM_DESFECHO_SQL } from './semDesfecho.js';
+import { CONTAGEM_SQL as RECURSOS_SQL } from './recursoNegativa.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
@@ -21,6 +23,9 @@ const INDICADORES: Indicador[] = [
                  count(*) FILTER (WHERE status::text = 'agendado')::int AS extra
             FROM appointments WHERE (start_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date`,
     descricao: (n, e) => (n ? `${n} atendimento(s) hoje${e ? `, ${e} sem confirmação` : ''}` : 'Nenhum atendimento hoje') },
+  // dia passado sem realizado nem falta (ADR-709)
+  { id: 'sem_desfecho', titulo: 'Atendimentos sem desfecho', aba: 'semdesfecho', perfis: ['recepcao', 'admin'], icone: 'relogio', alerta: true, sql: SEM_DESFECHO_SQL,
+    descricao: (n, e) => (n ? `${n} de dias passados a encerrar${e ? `, ${e} há mais de 7 dias` : ''}` : 'Tudo encerrado') },
   // mensagens do portal (ADR-704): só para quem responde; o alerta é o prazo vencido ou um sinal de alarme no texto
   { id: 'mensagens_portal', titulo: 'Mensagens do portal', aba: 'mensagensportal', perfis: ['recepcao', 'admin'], icone: 'conversa', alerta: true,
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE due_at < now() OR alarm)::int AS extra FROM portal_threads WHERE status = 'aguardando'`,
@@ -86,6 +91,9 @@ const INDICADORES: Indicador[] = [
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE appeal_deadline <= (now() AT TIME ZONE $1)::date + 5)::int AS extra
             FROM claim_denials WHERE status = 'aberta'`,
     descricao: (n, e) => (n ? `${n} glosa(s) em aberto${e ? `, ${e} com recurso vencendo em até 5 dias` : ''}` : 'Nenhuma glosa em aberto') },
+  // negativa de autorização sem recurso ou com recurso em andamento (ADR-710)
+  { id: 'recursos_negativa', titulo: 'Recursos de negativa', aba: 'recursonegativa', perfis: ['recepcao', 'faturamento', 'admin'], icone: 'documento', alerta: true, sql: RECURSOS_SQL,
+    descricao: (n, e) => (n ? `${n} negativa(s) a tratar${e ? `, ${e} com prazo vencido ou tratamento ameaçado` : ''}` : 'Nenhuma negativa a tratar') },
   { id: 'contas_pagar', titulo: 'Contas a pagar', aba: 'contas', perfis: ['faturamento', 'admin'], icone: 'moeda', alerta: true,
     sql: `SELECT count(*) FILTER (WHERE due_date <= (now() AT TIME ZONE $1)::date + 3)::int AS n,
                  count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $1)::date)::int AS extra

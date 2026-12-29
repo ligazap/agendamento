@@ -270,6 +270,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzz', data: 'dezembro de 2026', titulo: 'Falta automática, recurso de negativa e qualidade de vida', aba: 'semdesfecho', itens: [
+    'Passou o dia e o paciente não veio: o agendamento vira falta sozinho. Quem tem senha, evolução ou outro sinal de que veio não é marcado.',
+    'Atendimentos sem desfecho: a lista dos dias passados em aberto, para marcar realizado ou falta de uma vez. A falta errada pode ser corrigida.',
+    'Recurso de negativa: quando o convênio nega a autorização, monte, envie e acompanhe o recurso. O sistema avisa se o prazo ameaça o tratamento.',
+    'Qualidade de vida: o paciente responde no portal ou no consultório, e o prontuário mostra a curva. A equipe é avisada quando piora.',
+  ] },
   { versao: '2026-12-zzzzzz', data: 'dezembro de 2026', titulo: 'Paciente pelo CPF ou nome, atualizar sem aviso', aba: 'prontuario', itens: [
     'Os campos de paciente mostram o nome da pessoa, com o CPF e o prontuário logo abaixo. Procure pelo CPF ou pelo nome completo; o prontuário também é aceito.',
     'A busca pelo nome ignora acentos e aceita só algumas palavras (ex.: primeiro e último nome).',

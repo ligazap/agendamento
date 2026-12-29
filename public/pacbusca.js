@@ -86,6 +86,11 @@ export function iniciarBuscaPaciente({ api, ignorar = ['#nvPacBusca', '#pacBusca
     abaixo(el, [p.cpf ? `CPF ${cpfCurto(p.cpf)}` : 'sem CPF', p.prontuario].join(' · '));
   };
   const esquecer = (el) => { if (!el.dataset.pbNome) return; delete el.pbPac; delete el.dataset.pbNome; el.title = DICA; abaixo(el, ''); };
+  // o nome abaixo do campo empurra o botão ao lado: no meio de um clique, espera soltar, senão o clique se perde (ADR-709)
+  let apertado = null;
+  addEventListener('pointerdown', () => { let soltar; apertado = new Promise((r) => { soltar = r; });
+    const fim = () => { removeEventListener('pointerup', fim, true); removeEventListener('pointercancel', fim, true); setTimeout(() => { apertado = null; soltar(); }, 30); };
+    addEventListener('pointerup', fim, true); addEventListener('pointercancel', fim, true); }, true);
   /** Prontuário que já veio escrito (digitado, do rascunho ou de outra tela): troca pelo nome do paciente. */
   const reconhecer = async (el) => {
     const v = String(VALOR.get.call(el)).trim();
@@ -94,6 +99,7 @@ export function iniciarBuscaPaciente({ api, ignorar = ['#nvPacBusca', '#pacBusca
     if (!conhecidos.has(chave)) {
       try { guardar((await api('GET', `/patients?prontuario=${encodeURIComponent(chave)}`)).pacientes?.[0]); } catch (e) { if (e.status === 403) semAcesso = true; return; }
     }
+    if (apertado) await apertado;
     const p = conhecidos.get(chave);
     if (p && !el.pbPac && VALOR.get.call(el).trim() === v) mostrarNome(el, p);
   };
