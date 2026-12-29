@@ -324,8 +324,9 @@ async function boot() {
 }
 
 // Campos das telas (filtros e formulários com id): guardados ao digitar, devolvidos ao recarregar a página.
+// data-sem-rascunho: o que não pode voltar sozinho (leitura da pulseira, resposta a um paciente).
 const CAMPOS_KEY = 'lsCampos';
-const campoGuardavel = (el) => el.id && el.closest('#app .tab') && !el.closest('dialog') && !['password', 'file', 'hidden', 'button', 'submit'].includes(el.type)
+const campoGuardavel = (el) => el.id && el.closest('#app .tab') && !el.closest('dialog, [data-sem-rascunho]') && !['password', 'file', 'hidden', 'button', 'submit'].includes(el.type)
   && !SENSIVEL.test(el.id + ' ' + (el.name ?? ''));
 function restaurarCampos() {
   const salvos = draftStore.get(CAMPOS_KEY) ?? {};
@@ -340,6 +341,7 @@ function restaurarCampos() {
 }
 const guardarCampo = (ev) => {
   const el = ev.target; if (!campoGuardavel(el)) return;
+  el.dataset.restaurado = '1';   // já mexido: a segunda passada (2,5 s depois de entrar) não devolve o valor que a tela limpou
   const salvos = draftStore.get(CAMPOS_KEY) ?? {};
   salvos[el.id] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value;
   draftStore.set(CAMPOS_KEY, salvos);
