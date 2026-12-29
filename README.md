@@ -227,6 +227,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Fichas por especialidade:** o administrador monta os campos; o médico preenche e assina, e os números viram gráfico entre as consultas. Ver ADR-698.
 - **Livro de medicamentos controlados (Portaria 344):** escrito pelo próprio estoque, com saldo por lote, perdas, conferência por outra pessoa e impressão. Ver ADR-699.
 - **Previsão de compra:** o que comprar, quanto e até quando, pelo consumo, pela agenda, pelo prazo do fornecedor e pela validade. Ver ADR-700.
+- **Checagem pela pulseira:** a enfermagem lê a pulseira e a etiqueta da dose ou da bolsa de quimioterapia (celular ou leitor); paciente, item ou horário errado não passa, e a tentativa fica registrada. O hospital pode exigir a leitura. Ver ADR-701.
+- **Feridas e estomias:** medidas, foto, curativo, material do estoque, próxima troca, avisos de piora e gráfico da cicatrização. Ver ADR-702.
+- **Produção por profissional:** atendimentos, faltas, tempo, receita e repasse do mês, comparados com o anterior. Ver ADR-703.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

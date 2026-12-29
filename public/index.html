@@ -103,6 +103,7 @@
         <button data-tab="convenios" data-apac-fat>Convênios</button>
         <button data-tab="contas" data-apac-fat>Contas a pagar</button>
         <button data-tab="honorarios" data-apac-fat>Honorários médicos</button>
+        <button data-tab="prodprof" data-apac-fat>Produção por profissional</button>
         <button data-tab="repasseeixos" data-apac-fat>Repasse por eixo</button>
         <button data-tab="hubdash" data-apac-fat>Painel por área</button>
         <button data-tab="comissoes" data-apac-sol>Comissões</button>
@@ -140,6 +141,8 @@
         <button data-tab="sondavesical">Cateter vesical</button>
         <button data-tab="puncaovenosa">Acesso venoso periférico</button>
         <button data-tab="aprazamento">Aprazamento da medicação</button>
+        <button data-tab="beiraleito">Checagem pela pulseira</button>
+        <button data-tab="feridas">Feridas e estomias</button>
         <button data-tab="segprescricao">Alergias e interações</button>
         <button data-tab="ventilacao">Ventilação mecânica</button>
         <button data-tab="parenteral">Nutrição parenteral</button>
@@ -2008,7 +2011,7 @@
             <button id="ppProblema">Problema (CID-10)</button>
             <button id="ppModelos">Modelos</button>
           </span>
-          <select id="ppTipo"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select>
+          <select id="ppTipo"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select>
         </div>
         <p class="muted small">Alergias (ou "nega alergias" registrado), lista de problemas por CID-10 e evoluções SOAP assinadas, que não se alteram: a correção é por adendo. A alergia ativa aparece na central de infusão e nos alertas da prescrição de quimioterapia. As duas linhas do tempo separam o que já aconteceu do que ainda está marcado.</p>
         <div id="ppCab"></div>
@@ -5296,10 +5299,54 @@
           <input id="vzData" type="date">
           <button id="vzRefresh">Atualizar</button>
           <button id="vzNova">Nova prescrição</button>
+          <button id="vzEtiquetas">Imprimir etiquetas</button>
+          <button id="vzLer" class="primary">Checar pela pulseira</button>
         </div>
         <p class="muted small">Horários do dia por prescrição; checagem até 60 minutos antes; alta vigilância com dupla checagem.</p>
         <div id="vzResumo" class="ld-resumo"></div>
         <div id="vzList"></div>
+      </section>
+      <section id="tab-beiraleito" class="tab" hidden>
+        <p class="muted small">Leia a pulseira do paciente e depois a etiqueta da medicação ou da bolsa de quimioterapia. O sistema só libera se for o paciente, o item e a hora certos. As etiquetas saem em Aprazamento da medicação e na Manipulação.</p>
+        <form id="bdlForm0" class="bdl-ler" novalidate>
+          <label>1. Pulseira <span class="bdl-campo"><input id="bdlPulseira" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="Leia ou digite o código"><button type="button" data-bdl-cam="bdlPulseira">Câmera</button></span></label>
+          <label>2. Etiqueta <span class="bdl-campo"><input id="bdlEtiqueta" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="MED-… ou MQT-…"><button type="button" data-bdl-cam="bdlEtiqueta">Câmera</button></span></label>
+          <div class="actions"><button class="primary">Conferir</button> <button type="button" id="bdlLimpar">Limpar</button></div>
+        </form>
+        <div id="bdlResultado"></div>
+        <h3>Como está a leitura</h3>
+        <p id="bdlPolitica" class="small"></p>
+        <form id="bdlPeriodo" class="toolbar">
+          <label class="inline">De <input type="date" id="bdlDe" required></label>
+          <label class="inline">Até <input type="date" id="bdlAte" required></label>
+          <button>Atualizar</button>
+        </form>
+        <div id="bdlResumo" class="ld-resumo"></div>
+        <h4>Erros barrados</h4>
+        <div id="bdlBarradas"></div>
+        <h4>Administradas sem leitura</h4>
+        <div id="bdlSem"></div>
+      </section>
+      <section id="tab-feridas" class="tab" hidden>
+        <p class="muted small">Feridas e estomias em acompanhamento, com medidas, foto, curativo e a próxima troca. A avaliação não se altera: a errada é anulada com motivo.</p>
+        <div class="toolbar">
+          <label class="inline">Mostrar <select id="fdSituacao"><option value="abertas">Em acompanhamento</option><option value="encerradas">Encerradas</option></select></label>
+          <form id="fdBusca" class="toolbar"><label class="inline">Paciente <input id="fdPront" required maxlength="40" placeholder="Prontuário"></label><button>Abrir</button></form>
+          <button type="button" id="fdNova" class="primary">Nova ferida ou estomia</button>
+        </div>
+        <div id="fdForm" hidden></div>
+        <div id="fdResumo" class="ld-resumo"></div>
+        <div id="fdLista"></div>
+        <div id="fdPaciente"></div>
+      </section>
+      <section id="tab-prodprof" class="tab" hidden>
+        <p class="muted small">O que cada profissional produziu no mês e como foi no anterior. A receita é a prevista nas contas dos atendimentos realizados; o tempo é o mediano entre o início e o fim do atendimento.</p>
+        <div class="toolbar"><label class="inline">Mês <input type="month" id="pdpMes" required></label></div>
+        <p id="pdpPeriodo" class="small"></p>
+        <div id="pdpResumo" class="ld-resumo"></div>
+        <div id="pdpLista"></div>
+        <p id="pdpSemRegra" class="small"></p>
+        <div id="pdpDetalhe"></div>
       </section>
       <section id="tab-segprescricao" class="tab" hidden>
         <div class="toolbar">

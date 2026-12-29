@@ -98,10 +98,11 @@ const aberto = (e: any) => {
   if (!['notificado', 'em_analise'].includes(e.status)) throw new AppError(409, 'EVENTO_ENCERRADO', `Evento ${e.code} está ${e.status}`);
 };
 
-export async function notificarEvento(db: Db, ctx: Ctx, b: z.infer<typeof notificarSchema>) {
+/** `pacienteId`: para a notificação que nasce de outro módulo, que já sabe o paciente (ex.: lesão por pressão, ADR-702). */
+export async function notificarEvento(db: Db, ctx: Ctx, b: z.infer<typeof notificarSchema>, pacienteId: string | null = null) {
   const ocorrido = new Date(b.ocorrido_em);
   if (ocorrido.getTime() > Date.now() + 5 * 60_000) throw new AppError(422, 'DATA_FUTURA', 'O evento não pode ter ocorrido no futuro');
-  let patientId: string | null = null, appointmentId: string | null = null;
+  let patientId = pacienteId, appointmentId: string | null = null;
   if (b.atendimento) {
     const { rows: [a] } = await db.query(`SELECT id, patient_id FROM appointments WHERE protocol = upper($1)`, [b.atendimento]);
     if (!a) throw new AppError(404, 'ATENDIMENTO_NAO_ENCONTRADO', `Atendimento ${b.atendimento} não encontrado`);

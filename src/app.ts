@@ -27,9 +27,9 @@ export function buildApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  // anexos digitalizados (ADR-536) e a foto (ADR-535) chegam em base64 (até 2 MB e 300 KB), e a planilha a importar (ADR-693); o resto da API segue com 256 KB
+  // anexos digitalizados (ADR-536) e a foto (ADR-535) chegam em base64 (até 2 MB e 300 KB), a planilha a importar (ADR-693) e a foto da ferida (ADR-702); o resto da API segue com 256 KB
   const jsonPadrao = express.json({ limit: '256kb' }), jsonAnexo = express.json({ limit: '3mb' });
-  app.use((req, res, next) => (req.method === 'POST' && /^\/api\/v1\/(patients\/[0-9a-f-]{36}\/(anexos|foto)|imports)$/.test(req.path) ? jsonAnexo : jsonPadrao)(req, res, next));
+  app.use((req, res, next) => (req.method === 'POST' && /^\/api\/v1\/(patients\/[0-9a-f-]{36}\/(anexos|foto)|imports|wounds(\/[0-9a-f-]{36}\/assessments)?)$/.test(req.path) ? jsonAnexo : jsonPadrao)(req, res, next));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');

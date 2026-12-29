@@ -7,6 +7,7 @@
  *  - Checagem (equipe): cada horário uma vez (409 HORARIO_CHECADO), só um horário do aprazamento (422 HORARIO_INVALIDO)
  *    e no máximo 60 minutos antes (422 ANTECIPADO). Administrado ou não administrado (com o motivo). Alta vigilância
  *    administrada exige a dupla checagem por outro profissional (422 DUPLA_CHECAGEM). Só inserção.
+ *    A leitura da pulseira e da etiqueta (ADR-701) vai junto; se o hospital a exige, sem ela só com o motivo.
  *  - Painel do dia: cada prescrição ativa com os horários do dia e a situação (administrado, não administrado,
  *    atrasado depois de 60 minutos, pendente).
  */
@@ -16,6 +17,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import * as seg from './segurancaPrescricao.js';
+import { exigirLeitura } from './beiraLeito.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 export const VIAS: Record<string, string> = { oral: 'VO', iv: 'IV', im: 'IM', sc: 'SC', sonda: 'Sonda', inalatoria: 'Inalatória', topica: 'Tópica', outra: 'Outra' };
@@ -26,8 +28,10 @@ export const prescricaoSchema = z.object({ paciente_id: z.string().uuid(), medic
   primeiro_horario: z.string().datetime({ offset: true }), dias: z.number().int().min(1).max(30), alta_vigilancia: z.boolean().default(false),
   prescrito_por: z.string().trim().min(3).max(120), justificativa_alerta: seg.justificativaCampo }).strict();
 export const suspensaoSchema = z.object({ motivo: z.string().trim().min(3).max(300) }).strict();
+/** Vai junto com a administração (ADR-701): a leitura que a autorizou ou por que não houve leitura. */
+export const camposLeitura = { leitura_id: z.string().uuid().optional(), sem_leitura: z.string().trim().min(5).max(300).optional() };
 export const checagemSchema = z.object({ horario: z.string().datetime({ offset: true }), administrado: z.boolean(), motivo: z.string().trim().min(3).max(300).optional(),
-  segunda_checagem: z.string().trim().min(3).max(120).optional() }).strict();
+  segunda_checagem: z.string().trim().min(3).max(120).optional(), ...camposLeitura }).strict();
 export const diaSchema = z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), paciente_id: z.string().uuid().optional() }).strict();
 
 export function horarios(primeiro: Date, intervaloH: number, fim: Date, de?: Date, ate?: Date) {
@@ -82,13 +86,14 @@ export async function checar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof che
   }
   const { rows: [dup] } = await db.query(`SELECT id FROM med_administrations WHERE order_id = $1 AND scheduled_at = $2`, [id, h.toISOString()]);
   if (dup) throw new AppError(409, 'HORARIO_CHECADO', 'Este horário já foi checado', { id: dup.id });
+  const lt = b.administrado ? await exigirLeitura(db, ctx, b, { order_id: id, scheduled_at: h.toISOString() }) : null;
   const { rows: [r] } = await db.query(
-    `INSERT INTO med_administrations (tenant_id, order_id, scheduled_at, given, reason, second_checker, recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, recorded_at`,
-    [ctx.tenantId, id, h.toISOString(), b.administrado, b.motivo ?? null, b.administrado ? b.segunda_checagem ?? null : null, ator(ctx)]);
+    `INSERT INTO med_administrations (tenant_id, order_id, scheduled_at, given, reason, second_checker, recorded_by, scan_id, no_scan_reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, recorded_at`,
+    [ctx.tenantId, id, h.toISOString(), b.administrado, b.motivo ?? null, b.administrado ? b.segunda_checagem ?? null : null, ator(ctx), lt?.scan_id ?? null, lt?.motivo ?? null]);
   const atrasoMin = Math.round((new Date(r.recorded_at).getTime() - h.getTime()) / 60000);
   await audit(db, ctx, { entity: 'med_administration', entityId: r.id, action: b.administrado ? 'administrado' : 'nao_administrado', reason: b.motivo,
-    diff: { prescricao: id, horario: h.toISOString(), atraso_min: atrasoMin } });
-  return { id: r.id as string, prescricao_id: id, horario: h.toISOString(), administrado: b.administrado, atraso_min: atrasoMin, atrasado: b.administrado && atrasoMin > TOLERANCIA_MIN };
+    diff: { prescricao: id, horario: h.toISOString(), atraso_min: atrasoMin, leitura: lt?.scan_id ?? undefined, sem_leitura: lt?.motivo ?? undefined } });
+  return { id: r.id as string, prescricao_id: id, horario: h.toISOString(), administrado: b.administrado, com_leitura: !!lt?.scan_id, atraso_min: atrasoMin, atrasado: b.administrado && atrasoMin > TOLERANCIA_MIN };
 }
 
 export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
@@ -100,7 +105,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
        LEFT JOIN prescription_overrides v ON v.origin = 'enfermagem' AND v.record_id = o.id
       WHERE o.active AND o.first_at < $2 AND o.ends_at > $1 AND ($3::uuid IS NULL OR o.patient_id = $3) ORDER BY p.name, o.drug LIMIT 500`, [jan.ini, jan.fim, q.paciente_id ?? null]);
   const ids = rows.map((r: any) => r.id);
-  const { rows: adm } = ids.length ? await db.query(`SELECT order_id, scheduled_at, given, reason, recorded_by, second_checker FROM med_administrations WHERE order_id = ANY($1) AND scheduled_at >= $2 AND scheduled_at < $3`,
+  const { rows: adm } = ids.length ? await db.query(`SELECT order_id, scheduled_at, given, reason, recorded_by, second_checker, scan_id FROM med_administrations WHERE order_id = ANY($1) AND scheduled_at >= $2 AND scheduled_at < $3`,
     [ids, jan.ini, jan.fim]) : { rows: [] as any[] };
   const mapa = new Map(adm.map((a: any) => [`${a.order_id}|${new Date(a.scheduled_at).toISOString()}`, a]));
   const agora = Date.now();
@@ -108,9 +113,9 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
     const hs = horarios(new Date(o.first_at), o.interval_hours, new Date(o.ends_at), de, ate).map((t) => {
       const a: any = mapa.get(`${o.id}|${t.toISOString()}`);
       const situacao = a ? (a.given ? 'administrado' : 'nao_administrado') : agora - t.getTime() > TOLERANCIA_MIN * 60000 ? 'atrasado' : 'pendente';
-      return { horario: t.toISOString(), situacao, por: a?.recorded_by ?? null, motivo: a?.reason ?? null, dupla: a?.second_checker ?? null };
+      return { horario: t.toISOString(), situacao, por: a?.recorded_by ?? null, motivo: a?.reason ?? null, dupla: a?.second_checker ?? null, com_leitura: !!a?.scan_id };
     });
-    return { id: o.id, paciente_id: o.patient_id, paciente: o.paciente, medicamento: o.drug, dose: o.dose, via: o.route, via_nome: VIAS[o.route], intervalo_h: o.interval_hours,
+    return { id: o.id, codigo: o.code, paciente_id: o.patient_id, paciente: o.paciente, medicamento: o.drug, dose: o.dose, via: o.route, via_nome: VIAS[o.route], intervalo_h: o.interval_hours,
       alta_vigilancia: o.high_alert, prescrito_por: o.prescriber, termina_em: o.ends_at, horarios: hs,
       alerta_justificado: o.alerts ? { alertas: o.alerts.map((a: { texto: string }) => a.texto), justificativa: o.justification } : null };
   });

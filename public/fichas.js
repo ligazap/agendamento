@@ -113,7 +113,7 @@ const respondidos = (f) => f.campos.filter((c) => c.tipo !== 'titulo' && f.respo
 const emTexto = (f) => respondidos(f).map((c) => `${c.rotulo}: ${valor(c, f.respostas[c.id])}`).join('\n');
 
 /** Uma série por gráfico: linha fina, pontos com a data e o valor ao passar o mouse, primeiro e último valor escritos. */
-function grafico(s) {
+export function grafico(s) {
   const p = s.pontos, W = 320, H = 116, E = 12, D = 12, C = 24, B = 22, vs = p.map((x) => x.valor), t = p.map((x) => +new Date(x.em));
   let mi = Math.min(...vs), ma = Math.max(...vs); if (mi === ma) { mi -= 1; ma += 1; }
   const x = (i) => E + (t.at(-1) === t[0] ? i / (p.length - 1) : (t[i] - t[0]) / (t.at(-1) - t[0])) * (W - E - D), y = (v) => C + (1 - (v - mi) / (ma - mi)) * (H - C - B);
