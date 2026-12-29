@@ -577,6 +577,9 @@ const TIMELINE_SQL = `
     SELECT fe.signed_at, 'ficha', fe.form_name || ' · ' || pr.name, fe.code, NULL, NULL FROM clinical_form_entries fe JOIN professionals pr ON pr.id = fe.professional_id
      WHERE fe.patient_id = $1 AND NOT EXISTS (SELECT 1 FROM clinical_form_entries s WHERE s.replaces_id = fe.id)
     UNION ALL
+    SELECT wa.recorded_at, 'ferida', CASE w.category WHEN 'estomia' THEN 'Estomia · ' ELSE 'Ferida · ' END || w.site || CASE WHEN wa.area_cm2 IS NOT NULL THEN ' · ' || replace(wa.area_cm2::text, '.', ',') || ' cm²' ELSE '' END,
+           w.code, NULL, wa.dressing FROM wound_assessments wa JOIN wounds w ON w.id = wa.wound_id WHERE w.patient_id = $1 AND wa.voided_at IS NULL
+    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 

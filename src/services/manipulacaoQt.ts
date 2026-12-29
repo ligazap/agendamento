@@ -13,6 +13,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { codigo39 } from '../lib/codigo39.js';
 import { ESTILO_IMPRESSO } from './atestados.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -219,6 +220,6 @@ export function etiqueta(m: Manipulacao, hospital: string, tz: string) {
 <p>Preparo ${esc(dh(m.preparo.em))} (${esc(m.preparo.por)}) · conferido por ${esc(m.liberacao?.conferente)}</p>
 <p><b>Validade: ${esc(dh(m.validade))}</b> · ${m.armazenamento === 'refrigerado' ? 'conservar entre 2 e 8 °C' : 'temperatura ambiente'}</p>
 <p>${m.fotoprotecao ? '<span class="alerta">PROTEGER DA LUZ</span> ' : ''}<span class="alerta">QUIMIOTERÁPICO · RISCO</span></p>
-<p>Lote do medicamento ${esc(m.lote)} · bolsa <b>${esc(m.codigo)}</b> · prescrição ${esc(m.prescricao)}</p></div>
+<p>Lote do medicamento ${esc(m.lote)} · bolsa <b>${esc(m.codigo)}</b> · prescrição ${esc(m.prescricao)}</p>${codigo39(m.codigo, 84, 11)}</div>
 <p class="naoimprime" style="font-size:12px;color:#555">Imprima pelo navegador (Ctrl+P).</p></body></html>`;
 }

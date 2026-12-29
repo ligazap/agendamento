@@ -1,6 +1,7 @@
 // Croft — leva 3 de melhorias (ADR-360 a ADR-369), tudo no navegador e sem serviço pago:
 // aplicativo instalável, notificações, modo painel (TV), ditado por voz, leitor de código pela câmera, tour,
 // novidades e ficha rápida do paciente. Colunas das tabelas ficam em tabelas.js; carga da semana em telas.js.
+import { lerCodigo39 } from './codigo39.js';
 import { icone } from './icones.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -194,13 +195,13 @@ function modoPainel() {
 }
 
 // ------------------------------------------------------------------ ADR-365: leitor de código pela câmera
-const temLeitor = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
-async function lerCodigo() {
-  if (!temLeitor()) { alert('Este navegador não lê códigos pela câmera. Use o leitor USB (ele digita como um teclado) na busca geral.'); return null; }
+const temLeitor = () => !!navigator.mediaDevices?.getUserMedia;
+export async function lerCodigo(titulo = 'Aponte para a pulseira, a etiqueta ou o QR') {
+  if (!temLeitor()) { alert('Este navegador não abre a câmera. Use o leitor USB (ele digita como um teclado) ou digite o código.'); return null; }
   const dlg = document.createElement('dialog');
   dlg.className = 'leitor';
-  dlg.innerHTML = `<h3>${icone('codigo')}Aponte para a pulseira, a etiqueta ou o QR</h3><div class="leitor-video"><video playsinline muted></video><i class="leitor-mira"></i></div>
-    <p class="muted small">Lê QR, código de barras da pulseira (Code 128) e etiquetas. A imagem não é gravada nem enviada.</p>
+  dlg.innerHTML = `<h3>${icone('codigo')}${titulo}</h3><div class="leitor-video"><video playsinline muted></video><i class="leitor-mira"></i></div>
+    <p class="muted small">Deixe o código deitado, inteiro e bem iluminado dentro da moldura. A imagem não é gravada nem enviada.</p>
     <div class="actions"><button type="button" data-fechar>Cancelar</button></div>`;
   document.body.append(dlg); dlg.showModal();
   const video = dlg.querySelector('video');
@@ -210,10 +211,13 @@ async function lerCodigo() {
     dlg.querySelector('[data-fechar]').addEventListener('click', () => ok(fim(null)));
     dlg.addEventListener('cancel', () => ok(fim(null)));
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
       video.srcObject = stream; await video.play();
-      const suportados = await BarcodeDetector.getSupportedFormats?.().catch(() => []) ?? [];
-      const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'data_matrix'].filter((f) => !suportados.length || suportados.includes(f)) });
+      // sem leitor próprio no navegador (iPhone, Firefox): o do Croft, que lê o Código 39 da pulseira e das etiquetas (ADR-701)
+      const suportados = 'BarcodeDetector' in window ? await BarcodeDetector.getSupportedFormats?.().catch(() => []) ?? [] : [];
+      const tela = document.createElement('canvas'), pincel = tela.getContext('2d', { willReadFrequently: true });
+      const quadro = () => { const k = Math.min(1, 1600 / video.videoWidth); tela.width = Math.round(video.videoWidth * k); tela.height = Math.round(video.videoHeight * k); pincel.drawImage(video, 0, 0, tela.width, tela.height); return pincel.getImageData(0, 0, tela.width, tela.height); };
+      const det = !suportados.includes('code_39') ? { detect: async () => { const t = lerCodigo39(quadro()); return t ? [{ rawValue: t }] : []; } } : new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'data_matrix'].filter((f) => suportados.includes(f)) });
       const tentar = async () => {
         if (parar) return;
         try { const r = await det.detect(video); if (r[0]?.rawValue) return ok(fim(r[0].rawValue.trim())); } catch { /* quadro ruim: tenta o próximo */ }
@@ -265,6 +269,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzz', data: 'dezembro de 2026', titulo: 'Checagem pela pulseira, feridas e estomias e produção por profissional', aba: 'beiraleito', itens: [
+    'Checagem pela pulseira: leia a pulseira e a etiqueta da medicação ou da bolsa de quimioterapia, com o celular ou o leitor. Paciente, item ou horário errado não passa.',
+    'Aprazamento: imprima as etiquetas do dia, uma por dose, com código de barras. A etiqueta da bolsa manipulada também ganhou o código.',
+    'Feridas e estomias: medidas, foto, curativo, material do estoque, próxima troca e gráfico da cicatrização. A troca atrasada aparece no Meu dia.',
+    'Produção por profissional: atendimentos, faltas, tempo, receita e repasse do mês, comparados com o mês anterior.',
+  ] },
   { versao: '2026-12-zzy', data: 'dezembro de 2026', titulo: 'Fichas por especialidade, livro de controlados e previsão de compra', aba: 'consultorio', itens: [
     'Fichas por especialidade: o administrador monta os campos; o médico preenche no Consultório ou no Prontuário e os números viram gráfico entre as consultas.',
     'Medicamentos controlados: livro da Portaria 344 escrito pelo próprio estoque, com saldo por lote, perdas, conferência por outra pessoa e impressão.',

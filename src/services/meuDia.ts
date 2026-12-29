@@ -5,6 +5,7 @@
  */
 import type { Db } from '../db.js';
 import type { Ctx, Role } from '../middleware/auth.js';
+import { PROXIMA_TROCA_SQL } from './feridas.js';
 import { DIAS_ALERTA, DIAS_AVISO } from './copiaSeguranca.js';
 import { alertasSql } from './acessosProntuario.js';
 
@@ -49,6 +50,11 @@ const INDICADORES: Indicador[] = [
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE a.tipo IN ('colega','volume'))::int AS extra FROM (${alertasSql(7)}) a
            WHERE NOT EXISTS (SELECT 1 FROM record_access_reviews r WHERE r.alert_key = a.chave)`,
     descricao: (n) => (n ? `${n} aviso(s) a conferir nos últimos 7 dias` : 'Nenhum acesso fora do padrão') },
+  // curativo ou bolsa de estomia com a troca para hoje ou atrasada (ADR-702)
+  { id: 'curativos', titulo: 'Curativos', aba: 'feridas', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE x.dia < (now() AT TIME ZONE $1)::date)::int AS extra
+            FROM (${PROXIMA_TROCA_SQL}) x WHERE x.dia <= (now() AT TIME ZONE $1)::date`,
+    descricao: (n, e) => (n ? `${n} troca(s) a fazer${e ? `, ${e} atrasada(s)` : ''}` : 'Nenhuma troca para hoje') },
   // cópia de segurança velha ou nunca feita (ADR-696)
   { id: 'copia_seguranca', titulo: 'Cópia de segurança', aba: 'copiaseg', perfis: ['admin'], icone: 'baixar', alerta: true,
     sql: `SELECT (x.dias IS NULL OR x.dias >= ${DIAS_AVISO})::int AS n, (x.dias IS NULL OR x.dias >= ${DIAS_ALERTA})::int AS extra

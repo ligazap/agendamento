@@ -313,6 +313,9 @@ import * as gla from '../services/glasgow.js';
 import * as nws from '../services/news.js';
 import * as svd from '../services/sondaVesical.js';
 import * as apz from '../services/aprazamento.js';
+import * as bl from '../services/beiraLeito.js';
+import * as ferid from '../services/feridas.js';
+import * as prodProf from '../services/producaoProfissional.js';
 import * as hmc from '../services/hemoculturas.js';
 import * as vmc from '../services/ventilacao.js';
 import * as npt from '../services/nutricaoParenteral.js';
@@ -7893,6 +7896,67 @@ api.post('/med-orders/:id/administrations', allow(...STAFF), h(async (req, res) 
   const id = uuidParam(req);
   const b = apz.checagemSchema.parse(req.body ?? {});
   res.status(201).json(await tx(req, (db) => apz.checar(db, req.ctx, id, b)));
+}));
+
+// ── Checagem da medicação pela pulseira (ADR-701) ──
+api.post('/bedside/scan', allow(...STAFF), h(async (req, res) => {
+  const b = bl.conferirSchema.parse(req.body);
+  res.json(await tx(req, (db) => bl.conferir(db, req.ctx, b)));
+}));
+api.get('/bedside/policy', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => bl.politica(db))); }));
+api.put('/bedside/policy', allow('admin'), h(async (req, res) => {
+  const b = bl.politicaSchema.parse(req.body);
+  res.json(await tx(req, (db) => bl.definirPolitica(db, req.ctx, b)));
+}));
+api.get('/bedside/report', allow(...STAFF), h(async (req, res) => {
+  const q = bl.relatorioSchema.parse(req.query);
+  res.json(await tx(req, (db) => bl.relatorio(db, req.ctx, q)));
+}));
+api.get('/med-schedule/labels', allow(...STAFF), h(async (req, res) => {
+  const q = bl.etiquetasSchema.parse(req.query);
+  const html = await tx(req, (db) => bl.etiquetas(db, req.ctx, q));
+  res.type('html').send(html);
+}));
+
+// ── Feridas e estomias (ADR-702) ──
+api.get('/wounds', allow(...STAFF), h(async (req, res) => {
+  const q = ferid.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => ferid.listar(db, req.ctx, q)));
+}));
+api.get('/wounds/patient', allow(...STAFF), h(async (req, res) => {
+  const q = ferid.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => ferid.doPaciente(db, req.ctx, q)));
+}));
+api.get('/wounds/materials', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => ferid.materiais(db))); }));
+api.post('/wounds', allow(...STAFF), h(async (req, res) => {
+  const b = ferid.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ferid.abrir(db, req.ctx, b)));
+}));
+api.post('/wounds/:id/assessments', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), b = ferid.avaliarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => ferid.avaliar(db, req.ctx, id, b)));
+}));
+api.post('/wounds/:id/close', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), b = ferid.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => ferid.encerrar(db, req.ctx, id, b)));
+}));
+api.post('/wounds/assessments/:id/void', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), b = ferid.anularSchema.parse(req.body);
+  res.json(await tx(req, (db) => ferid.anular(db, req.ctx, id, b)));
+}));
+api.get('/wounds/assessments/:id/photo', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req), f = await tx(req, (db) => ferid.foto(db, id));
+  res.type(f.mime).send(f.conteudo);
+}));
+
+// ── Produção por profissional (ADR-703) ──
+api.get('/professional-output', allow('faturamento', 'admin'), h(async (req, res) => {
+  const q = prodProf.producaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => prodProf.producao(db, req.ctx, q)));
+}));
+api.get('/professional-output/:id', allow('faturamento', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), q = prodProf.producaoSchema.parse(req.query);
+  res.json(await tx(req, (db) => prodProf.detalhe(db, req.ctx, id, q)));
 }));
 
 // ── Alergia e interação na prescrição (ADR-675): a farmácia mantém e valida as regras ──

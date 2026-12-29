@@ -14,6 +14,8 @@ import { exigirParaAdministrar } from './manipulacaoQt.js';
 import { notificarEvento } from './segurancaPaciente.js';
 import { precaucoesAtivas } from './ccih.js';
 import { alergiasAtivas } from './prontuario.js';
+import { camposLeitura } from './aprazamento.js';
+import { exigirLeitura } from './beiraLeito.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 export const CHECAGEM = ['paciente', 'droga', 'dose', 'via', 'tempo_infusao', 'validade', 'acesso_venoso'] as const;
@@ -47,6 +49,7 @@ export const administracaoSchema = z.object({
   lote: z.string().trim().max(60).optional(),
   checagem: z.object(Object.fromEntries(CHECAGEM.map((c) => [c, z.boolean()])) as Record<(typeof CHECAGEM)[number], z.ZodBoolean>),
   observacao: z.string().trim().max(1000).optional(),
+  ...camposLeitura,                                   // leitura da pulseira e da bolsa (ADR-701)
 });
 export const fimAdmSchema = z.object({ observacao: z.string().trim().max(1000).optional() });
 export const interrupcaoSchema = z.object({ motivo: z.string().trim().min(5).max(500) });
@@ -128,7 +131,7 @@ const admView = (d: any) => ({
   id: d.id, item_id: d.prescription_item_id, droga: d.droga, situacao: d.status, dose_mg: n(d.dose_mg), lote: d.batch,
   enfermeiro: d.enfermeiro, conferente: d.conferente, inicio: d.started_at, fim: d.ended_at,
   duracao_min: d.ended_at ? Math.round((new Date(d.ended_at).getTime() - new Date(d.started_at).getTime()) / 60000) : null,
-  motivo_interrupcao: d.interruption_reason, observacao: d.notes,
+  com_leitura: !!d.scan_id, motivo_interrupcao: d.interruption_reason, observacao: d.notes,
 });
 const reacaoView = (r: any) => ({
   id: r.id, tipo: r.kind, grau: r.grade, em: r.occurred_at, descricao: r.description, conduta: r.conduct, infusao_interrompida: r.infusion_interrupted,
@@ -162,13 +165,14 @@ export async function iniciarAdministracao(db: Db, ctx: Ctx, b: z.infer<typeof a
     `SELECT ci.drug FROM drug_administrations d JOIN chemo_prescription_items ci ON ci.id = d.prescription_item_id
       WHERE d.appointment_id = $1 AND d.status = 'em_andamento'`, [i.appointment_id]);
   if (outra) throw new AppError(409, 'OUTRA_EM_ANDAMENTO', `${outra.drug} ainda está em infusão: conclua ou interrompa antes da próxima droga`);
-  const lote = await exigirParaAdministrar(db, i.id, b.lote);
+  const lt = await exigirLeitura(db, ctx, b, { prescription_item_id: i.id });
+  const lote = await exigirParaAdministrar(db, i.id, lt.bolsa ?? b.lote);
   const { rows: [d] } = await db.query(
-    `INSERT INTO drug_administrations (tenant_id, appointment_id, prescription_item_id, dose_mg, batch, checklist, nurse_id, checker_id, started_by, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-    [ctx.tenantId, i.appointment_id, i.id, b.dose_mg, lote ?? null, JSON.stringify(b.checagem), nurse.id, conf.id, ator(ctx), b.observacao ?? null]);
+    `INSERT INTO drug_administrations (tenant_id, appointment_id, prescription_item_id, dose_mg, batch, checklist, nurse_id, checker_id, started_by, notes, scan_id, no_scan_reason)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [ctx.tenantId, i.appointment_id, i.id, b.dose_mg, lote ?? null, JSON.stringify(b.checagem), nurse.id, conf.id, ator(ctx), b.observacao ?? null, lt.scan_id, lt.motivo]);
   await audit(db, ctx, { entity: 'drug_administration', entityId: d.id, action: 'inicio', newStatus: 'em_andamento',
-                         diff: { atendimento: i.protocol, prescricao: i.presc_code, droga: i.drug, dose_mg: b.dose_mg, lote, enfermeiro: nurse.name, conferente: conf.name } });
+                         diff: { atendimento: i.protocol, prescricao: i.presc_code, droga: i.drug, dose_mg: b.dose_mg, lote, enfermeiro: nurse.name, conferente: conf.name, leitura: lt.scan_id ?? undefined, sem_leitura: lt.motivo ?? undefined } });
   return admView({ ...d, droga: i.drug, enfermeiro: nurse.name, conferente: conf.name });
 }
 
