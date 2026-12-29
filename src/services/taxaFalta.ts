@@ -114,7 +114,7 @@ export async function aplicar(db: Db, ctx: Ctx, a: { appointmentId: string; pati
 // ---------------------------------------------------------------- taxas
 export async function lista(db: Db, q: z.infer<typeof listaSchema>) {
   const { rows } = await db.query(
-    `${SQL_TAXA} WHERE ($1 = 'todas' OR t.status = 'pendente') AND ($2::text IS NULL OR p.name ILIKE '%' || $2 || '%' OR p.medical_record = $2 OR a.protocol = $2)
+    `${SQL_TAXA} WHERE ($1 = 'todas' OR t.status = 'pendente') AND ($2::text IS NULL OR p.name ILIKE '%' || $2 || '%' OR p.medical_record = $2 OR a.protocol = $2 OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = p.id AND cp.cpf = nullif(regexp_replace($2, '\\D', '', 'g'), '')))
       ORDER BY t.created_at DESC LIMIT 200`, [q.situacao, q.busca ?? null]);
   const taxas = rows.map(viewTaxa);
   const pend = taxas.filter((t) => t.situacao === 'pendente');

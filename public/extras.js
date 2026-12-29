@@ -1,6 +1,6 @@
 // Croft — leva 5 de melhorias (ADR-380 a ADR-389): mapa de calor da agenda, status do sistema, acessibilidade
 // (pular para o conteúdo e avisos lidos pelo leitor de tela), relógio do plantão, copiar com um clique,
-// aviso de alterações não salvas, voltar ao topo, tela cheia e tela inicial preferida.
+// voltar ao topo, tela cheia e tela inicial preferida.
 // O destaque do próximo atendimento fica em app.js (agenda).
 import { icone } from './icones.js';
 
@@ -106,24 +106,6 @@ function copiar(toast) {
   }, true);
 }
 
-// ------------------------------------------------------------------ ADR-386: alterações não salvas
-function naoSalvas() {
-  const sujos = new Set();
-  document.addEventListener('input', (ev) => {
-    const f = ev.target.closest('form');
-    if (f && !f.closest('dialog.sp-janela') && !f.matches('[data-sem-aviso]') && ev.target.type !== 'search') sujos.add(f);
-  }, true);
-  const limpar = (ev) => sujos.delete(ev.target.closest('form'));
-  document.addEventListener('submit', limpar, true);
-  document.addEventListener('reset', limpar, true);
-  window.addEventListener('beforeunload', (ev) => {
-    if ([...sujos].some((f) => f.isConnected && [...f.elements].some((e) => (e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : 'defaultValue' in e && e.value !== e.defaultValue)))) {
-      ev.preventDefault(); ev.returnValue = '';
-    }
-  });
-  return { pendentes: () => [...sujos].filter((f) => f.isConnected).length };
-}
-
 // ------------------------------------------------------------------ ADR-387: voltar ao topo
 function voltarTopo() {
   const b = document.createElement('button'); b.type = 'button'; b.id = 'voltarTopo'; b.className = 'ex-topo'; b.hidden = true;
@@ -151,7 +133,6 @@ function escolherInicio(toast) {
 
 export function iniciarExtras({ api, toast, getMe, getTz }) {
   acessibilidade(); relogio(getTz); copiar(toast); voltarTopo();
-  const ns = naoSalvas();
   const admin = getMe()?.papel === 'admin';
   const menu = document.querySelector('#contaBtn .sp-conta-menu');
   if (menu && !menu.querySelector('[data-ex]')) {
@@ -162,7 +143,6 @@ export function iniciarExtras({ api, toast, getMe, getTz }) {
     menu.addEventListener('click', (ev) => { const b = ev.target.closest('[data-ex]'); if (b) { menu.closest('details').open = false; fazer[b.dataset.ex]?.(); } });
   }
   return {
-    naoSalvas: ns,
     acoes: [
       { id: 'calor', titulo: 'Horários de pico da agenda', sub: 'Mapa de calor por dia da semana e hora', icone: 'grafico', rodar: () => mapaCalor(api) },
       { id: 'cheia', titulo: 'Tela cheia', sub: 'Entrar ou sair', icone: 'tv', rodar: () => telaCheia(toast) },

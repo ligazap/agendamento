@@ -224,7 +224,7 @@ export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
   const sts = q.situacao === 'pendentes' ? ['aberta', 'em_analise'] : q.situacao === 'todas' ? ['aberta', 'em_analise', 'respondida', 'encerrada'] : [q.situacao];
   const { rows } = await db.query(
     `${CASO_SQL} WHERE c.status = ANY($1) AND ($2::text IS NULL OR c.kind = $2) AND ($3::boolean IS NOT TRUE OR (c.status IN ('aberta','em_analise') AND c.due_on < $4::date))
-       AND ($5::text IS NULL OR c.code ILIKE '%' || $5 || '%' OR c.description ILIKE '%' || $5 || '%' OR c.requester_name ILIKE '%' || $5 || '%' OR p.name ILIKE '%' || $5 || '%')
+       AND ($5::text IS NULL OR c.code ILIKE '%' || $5 || '%' OR c.description ILIKE '%' || $5 || '%' OR c.requester_name ILIKE '%' || $5 || '%' OR p.name ILIKE '%' || $5 || '%' OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = c.patient_id AND cp.cpf = nullif(regexp_replace($5, '\\D', '', 'g'), '')))
      ORDER BY (c.status IN ('aberta','em_analise')) DESC, c.due_on, c.created_at LIMIT 300`,
     [sts, q.tipo ?? null, !!q.vencidas, hoje, q.busca || null]);
   return { manifestacoes: rows.map((r: any) => casoView(r, hoje, ctx.timezone)) };

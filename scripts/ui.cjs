@@ -15,6 +15,8 @@ const check = (nome, cond, info) => {
 };
 const secao = (t) => console.log(`\n▶ ${t}`);
 // UI_SO=5,6 roda só essas seções (a 1, que prepara a tela, roda sempre)
+/** O valor que a tela usa: o campo de paciente mostra o nome e guarda o prontuário (ADR-708). */
+const valorDe = (l) => l.evaluate((e) => e.value);
 const roda = (n) => !process.env.UI_SO || process.env.UI_SO.split(',').includes(String(n));
 
 async function subirServidor() {
@@ -104,7 +106,8 @@ async function axe(p, seletor) {
     await p.fill('#nvPacBusca', MARIA.pr);
     await p.press('#nvPacBusca', 'Enter');
     await p.waitForTimeout(1300);
-    check('o prontuário não acha o paciente', (await p.locator('#nvPacRes .pick').count()) === 0);
+    check('o prontuário também acha o paciente (terceira opção, ADR-708)', (await p.locator('#nvPacNome').evaluate((e) => e.value ?? e.textContent)) === MARIA.nome);
+    await p.click('#nvPacTroca').catch(() => {});
     check('consulta sem o filtro "Tipo de consulta"', await p.locator('#nvProcWrap').isHidden());
     await p.selectOption('#nvTipo', 'exame'); await p.waitForTimeout(400);
     check('exame mostra o campo Exame', await p.locator('#nvProcWrap').isVisible());
@@ -165,7 +168,7 @@ async function axe(p, seletor) {
       if (!(await p.locator('#pbLista [data-pb]').count())) { semLista.push(`${c.tab}#${c.id}`); continue; }
       await el.press('ArrowDown'); await el.press('Enter');
       await p.waitForTimeout(500);
-      const valor = await el.inputValue();
+      const valor = await valorDe(el);
       if (valor !== MARIA.pr) semValor.push(`${c.tab}#${c.id}=${valor}`);
       await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
       await el.fill('').catch(() => {});
@@ -183,7 +186,7 @@ async function axe(p, seletor) {
       const c = p.locator('dialog[open] input[name="prontuario"]');
       await c.fill('Maria Apa'); await p.waitForTimeout(1000);
       await c.press('ArrowDown'); await c.press('Enter'); await p.waitForTimeout(400);
-      check(`diálogo de #${id}: a lista aparece por cima e preenche o prontuário sem fechar`, (await c.inputValue()) === MARIA.pr && (await p.locator('dialog[open]').count()) === 1, await c.inputValue());
+      check(`diálogo de #${id}: a lista aparece por cima e preenche o prontuário sem fechar`, (await valorDe(c)) === MARIA.pr && (await p.locator('dialog[open]').count()) === 1, await valorDe(c));
       await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
     }
     await abrirAba(p, 'pacientes');
@@ -363,7 +366,7 @@ async function axe(p, seletor) {
     const emGuia = async (de, sel) => { const [g] = await Promise.all([de.waitForEvent('popup', { timeout: 8000 }), de.click(sel)]); g.on('pageerror', (e) => erros.push(String(e))); return g; };
     for (const [tab, novo, busca] of DOCS) {
       const g = await emGuia(p, `#ppCab [data-pp-doc="${tab}"]`); await g.waitForSelector(`#tab-${tab} .doc-pac`, { timeout: 15000 }); await g.waitForTimeout(400);
-      const faixa = await g.textContent(`#tab-${tab} .doc-pac`), q = await g.inputValue(`#${busca}`);
+      const faixa = await g.textContent(`#tab-${tab} .doc-pac`), q = await valorDe(g.locator(`#${busca}`));
       await g.click(`#${novo}`); await g.waitForSelector('dialog[open] [name="protocolo"]');
       const prot = await g.locator('dialog[open] select[name="protocolo"]').inputValue().catch(() => '');
       const quem = await g.textContent('#modalBody');
@@ -383,16 +386,13 @@ async function axe(p, seletor) {
     }
     check('os 6 documentos abrem em nova guia com o paciente e o atendimento, e voltam ao prontuário dele', !ruins.length, ruins);
 
-    // pelo menu, o consultório vai para outra guia; de lá, o prontuário completo também
-    await abrirAba(p, 'novo');
-    await p.evaluate(() => document.querySelectorAll('#tabs details.nav-group').forEach((d) => { d.open = !!d.querySelector('[data-aba="consultorio"]'); }));
-    const cons = await emGuia(p, '#tabs .nav-item[data-aba="consultorio"]');
-    await cons.waitForSelector('#tab-consultorio:not([hidden])', { timeout: 15000 });
-    await cons.fill('#cmProntuario', 'PR-000104'); await cons.click('#cmBuscar'); await cons.waitForSelector('#cmPep');
-    const pep = await emGuia(cons, '#cmPep'); await pep.waitForSelector('#ppCab [data-pp-doc]', { timeout: 15000 });
-    check('menu abre o consultório em nova guia, e o "Prontuário completo" em outra, com o paciente', await p.locator('#tab-novo').isVisible() && /Pedro Henrique/.test(await pep.textContent('#ppCab'))
-      && await cons.locator('#cmPep').isVisible());
-    await pep.close(); await cons.close();
+    // pelo menu, o consultório e o prontuário abrem na mesma guia (ADR-708)
+    await abrirAba(p, 'novo'); const guias = ctx.pages().length;
+    for (const aba of ['consultorio', 'prontuario']) {
+      await p.evaluate((a) => document.querySelectorAll('#tabs details.nav-group').forEach((d) => { d.open = !!d.querySelector(`[data-aba="${a}"]`); }), aba);
+      await p.click(`#tabs .nav-item[data-aba="${aba}"]`); await p.waitForSelector(`#tab-${aba}:not([hidden])`, { timeout: 8000 }); await p.waitForTimeout(300);
+    }
+    check('menu: consultório e prontuário abrem na mesma guia', ctx.pages().length === guias, [guias, ctx.pages().length]);
 
     // navegador bloqueou a guia: abre aqui mesmo, como antes
     await abrirAba(p, 'prontuario'); await p.waitForSelector('#ppCab [data-pp-doc]');
@@ -1143,6 +1143,32 @@ async function axe(p, seletor) {
     console.log(`     ${abertos} diálogos abertos pelo teclado em ${telas.length} telas`);
     check('ao menos 20 diálogos testados', abertos >= 20, abertos);
     check('diálogos sem problema de acessibilidade, com nome, foco dentro, Esc e foco de volta', !Object.keys(probl).length, probl);
+    }
+    if (roda(22)) {
+    secao('22. Paciente pelo CPF ou nome no campo, atualizar sem aviso e rascunho devolvido (ADR-708)');
+    const { p: q, erros: e22 } = await entrar(b, { viewport: { width: 1440, height: 1000 } }); paginaAtual = q;
+    let avisos = 0; q.on('dialog', async (d) => { if (d.type() === 'beforeunload') avisos++; await d.accept(); });
+    const tela = (sel) => q.locator(sel).evaluate((e) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(e));
+    await abrirAba(q, 'prontuario'); await q.fill('#ppProntuario', 'maria apa'); await q.waitForSelector('#pbLista [data-pb]'); await q.press('#ppProntuario', 'ArrowDown'); await q.press('#ppProntuario', 'Enter');
+    await q.waitForSelector('#peIdent h3');
+    check('o campo mostra o nome, com o CPF e o prontuário abaixo, e a tela recebe o prontuário', (await tela('#ppProntuario')) === MARIA.nome && (await valorDe(q.locator('#ppProntuario'))) === MARIA.pr
+      && new RegExp(`CPF .*${MARIA.pr}`).test(await q.locator('#ppProntuario + .pb-nome').textContent()), [await tela('#ppProntuario'), await valorDe(q.locator('#ppProntuario'))]);
+    const v22 = await axe(q, '#tab-prontuario'); check('acessibilidade: campo com o nome do paciente', !v22.length, v22);
+    if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/busca-nome.png` });
+    await q.fill('#ppProntuario', 'PR-000104'); await q.click('#ppBuscar'); await q.waitForFunction(() => /Pedro Henrique/.test(document.querySelector('#peIdent h3')?.textContent));
+    await q.waitForTimeout(400); check('prontuário digitado também abre, e o campo passa a mostrar o nome', /^Pedro Henrique/.test(await tela('#ppProntuario')) && (await valorDe(q.locator('#ppProntuario'))) === 'PR-000104', await tela('#ppProntuario'));
+    await q.locator('#ppProntuario').press('End'); await q.keyboard.type('x'); check('mexer no texto solta o paciente escolhido', !(await valorDe(q.locator('#ppProntuario'))).startsWith('PR-') && !(await q.locator('#ppProntuario + .pb-nome').count()));
+    const env = await q.evaluate(async (pr) => { const f = document.createElement('form'); f.innerHTML = `<input name="prontuario" placeholder="Prontuário" value="${pr}">`; document.querySelector('#tab-prontuario').append(f); await new Promise((r) => setTimeout(r, 900));
+      const el = f.elements[0], r = [Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(el), new FormData(f).get('prontuario')]; f.remove(); return r; }, MARIA.pr);
+    check('formulário já preenchido: mostra o nome e envia o prontuário', env[0] === MARIA.nome && env[1] === MARIA.pr, env);
+
+    // formulário pela metade: atualizar não pergunta nada e devolve o que foi digitado, mesmo em campo sem id
+    const alvo = await q.evaluate(() => { const t = [...document.querySelectorAll('#app .tab form[id] input[name]:not([id])')].find((e) => ['text', ''].includes(e.getAttribute('type') ?? '') && !e.dataset.pb && !e.form.querySelector('[type=hidden]') && !e.closest('dialog, details:not([open]), [data-sem-rascunho]')
+      && document.querySelector(`#tabs button[data-tab="${e.closest('.tab').id.slice(4)}"]`)); return { tab: t.closest('.tab').id.slice(4), sel: `#${t.form.id} [name="${t.name}"]` }; });
+    await abrirAba(q, alvo.tab); await q.locator(alvo.sel).evaluate((e) => { let n = e; while (n) { if (n.tagName === 'DETAILS') n.open = true; if (n.hidden && !n.matches('.tab')) n.hidden = false; n = n.parentElement; } });
+    await q.fill(alvo.sel, 'Rascunho 708'); await q.reload(); await q.waitForSelector('#app:not([hidden])', { timeout: 15000 }); await q.waitForTimeout(3200);
+    check(`atualizar não abre "Sair do site?" e devolve o que foi digitado (${alvo.tab})`, avisos === 0 && (await q.locator(alvo.sel).inputValue()) === 'Rascunho 708', { avisos, alvo, v: await q.locator(alvo.sel).inputValue() });
+    check('nenhum erro de JavaScript', !e22.length, e22); await q.context().close();
     }
   } catch (e) {
     falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n')[0]}`);

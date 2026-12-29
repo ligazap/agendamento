@@ -103,7 +103,7 @@ export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
   const hoje = hojeEm(ctx.timezone);
   const { rows } = await db.query(
     `${SQL} WHERE ($1 = 'todos' OR ($1 = 'abertos' AND t.status <> 'encerrado') OR t.status = $1)
-        AND ($2::text IS NULL OR upper(p.medical_record) = upper($2) OR upper(t.code) = upper($2) OR t.drug ILIKE '%' || $2 || '%' OR p.name ILIKE '%' || $2 || '%')
+        AND ($2::text IS NULL OR upper(p.medical_record) = upper($2) OR upper(t.code) = upper($2) OR t.drug ILIKE '%' || $2 || '%' OR p.name ILIKE '%' || $2 || '%' OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = t.patient_id AND cp.cpf = nullif(regexp_replace($2, '\\D', '', 'g'), '')))
       ORDER BY t.created_at DESC LIMIT 200`, [q.situacao, q.busca || null]);
   const itens = await montar(db, ctx, rows);
   const abertos = itens.filter((i) => i.situacao !== 'encerrado');

@@ -55,8 +55,8 @@ function desenharFaixa() {
   const dado = (rot, v) => (v ? `<span><small>${rot}</small> ${esc(v)}</span>` : '');
   $('#peIdent').innerHTML = `<span class="pe-foto" id="peFoto" aria-hidden="true">${esc(iniciais(nome))}</span>
     <div class="pe-quem"><h3>${esc(nome)}${p.nome_social ? ` <small>(nome civil: ${esc(p.nome)})</small>` : ''}</h3>
-      <p class="pe-dados">${dado('Prontuário', p.prontuario)}${dado('Idade', idadeCompleta(p.nascimento, G.hoje()))}${dado('Nasc.', dataBR(p.nascimento))}${
-        dado('Sexo', { F: 'feminino', M: 'masculino' }[p.sexo])}${dado('CPF', p.cpf_mascarado)}${dado('Convênio', [p.convenio, p.plano].filter(Boolean).join(' · '))}</p>
+      <p class="pe-dados">${dado('CPF', p.cpf_mascarado)}${dado('Idade', idadeCompleta(p.nascimento, G.hoje()))}${dado('Nasc.', dataBR(p.nascimento))}${
+        dado('Sexo', { F: 'feminino', M: 'masculino' }[p.sexo])}${dado('Convênio', [p.convenio, p.plano].filter(Boolean).join(' · '))}${dado('Prontuário', p.prontuario)}</p>
       <div class="fp-alertas">${alertas(r)}</div></div>`;
   $('#peProximos').textContent = `Próximos (${tl.agendados.length})`;
   if (!p.tem_foto) return;

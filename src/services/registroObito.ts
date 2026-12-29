@@ -105,7 +105,7 @@ export async function anular(db: Db, ctx: Ctx, id: string, b: z.infer<typeof anu
 export async function lista(db: Db, q: z.infer<typeof listaSchema>) {
   const { rows } = await db.query(
     `${SQL} WHERE ($1 = 'todos' OR d.revoked_at IS NULL)
-        AND ($2::text IS NULL OR p.name ILIKE '%' || $2 || '%' OR p.medical_record = $2)
+        AND ($2::text IS NULL OR p.name ILIKE '%' || $2 || '%' OR p.medical_record = $2 OR EXISTS (SELECT 1 FROM patients cp WHERE cp.id = d.patient_id AND cp.cpf = nullif(regexp_replace($2, '\\D', '', 'g'), '')))
       ORDER BY d.created_at DESC LIMIT 200`, [q.situacao, q.busca ?? null]);
   return { registros: rows.map(view), fontes: Object.entries(FONTES).map(([codigo, nome]) => ({ codigo, nome })) };
 }

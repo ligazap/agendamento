@@ -598,12 +598,14 @@ export async function linhaDoTempo(db: Db, ctx: Ctx, q: z.infer<typeof linhaDoTe
   const { rows } = await db.query(TIMELINE_SQL, [patientId, q.tipo || null]);
   const eventos = rows.map((r: any) => ({ em: r.em, tipo: r.tipo, titulo: r.titulo, ref: r.ref, situacao: r.situacao, detalhe: r.detalhe }));
   // Duas linhas do tempo (ADR-671/674). "agendados": agenda em aberto de hoje em diante e quem está em atendimento agora.
+  // "nao_encerrados": ficou "em atendimento" num dia que já passou (ninguém concluiu); não é um próximo atendimento (ADR-708).
   // "anteriores": só o que aconteceu; do agendamento, apenas o realizado (falta, cancelado, reagendado e o que ficou em aberto
   // sem o paciente vir não entram; continuam no Histórico de agendamentos), e nada que tenha sido cancelado.
   const hoje = hojeDe(ctx), dia = (e: typeof eventos[number]) => hojeEm(ctx.timezone, new Date(e.em));
-  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && (e.situacao === 'em_atendimento' || (['agendado', 'confirmado'].includes(e.situacao ?? '') && dia(e) >= hoje));
+  const futuro = (e: typeof eventos[number]) => e.tipo === 'agendamento' && ['agendado', 'confirmado', 'em_atendimento'].includes(e.situacao ?? '') && dia(e) >= hoje;
   const ocorreu = (e: typeof eventos[number]) => (e.tipo === 'agendamento' ? e.situacao === 'realizado' : !/^cancelad/.test(e.situacao ?? ''));
   const agendados = eventos.filter(futuro).sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime());
   const anteriores = eventos.filter(ocorreu);   // já vem em ordem decrescente do SQL
-  return { eventos, anteriores, agendados };
+  const nao_encerrados = eventos.filter((e) => e.tipo === 'agendamento' && e.situacao === 'em_atendimento' && dia(e) < hoje);
+  return { eventos, anteriores, agendados, nao_encerrados };
 }

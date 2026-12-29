@@ -271,7 +271,7 @@ async function boot() {
   document.querySelectorAll('[data-apac-fat]').forEach((el) => { el.hidden = !isFat(); });
   document.querySelectorAll('[data-admin]').forEach((el) => { el.hidden = state.me.papel !== 'admin'; });
   document.querySelectorAll('[data-compras]').forEach((el) => { el.hidden = !['farmacia', 'admin'].includes(state.me.papel); });
-  atualizarMenu({ me: state.me, irPara: irPeloMenu });   // plano do hospital e menu por seção (ADR-480)
+  atualizarMenu({ me: state.me, irPara });   // plano do hospital e menu por seção (ADR-480)
   $('#ccDate').value = today(); $('#ltDate').value = today();
   $('#apComp').value = today().slice(0, 7);
   $('#ldDe').value = addDays(today(), -30); $('#ldAte').value = today();
@@ -309,7 +309,7 @@ async function boot() {
     const agAcoes = iniciarApoioGeral({ api, toast, getMe: () => state.me });
     const cuAcoes = iniciarUtilidades({ api, toast, getMe: () => state.me });
     const tqAcoes = iniciarTabagismo({ api, toast, getMe: () => state.me });
-    const paleta = iniciarPaleta({ api, irPara: irPeloMenu, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo,
+    const paleta = iniciarPaleta({ api, irPara, abrirPaciente: recursos.abrirFicha, lerCodigo: recursos.lerCodigo,
       abrirAgendamento: (id) => doAction('ver', id), buscasExtras: [buscarRamais], acoes: [...recursos.acoes, ...suporte, ...extras.acoes, ...equipe, ...rotinaAcoes, ...servicosAcoes, ...gestaoAcoes, ...qualidadeAcoes, ...engajaAcoes, ...facilAcoes, ...pertAcoes, ...volAcoes, ...tercAcoes, ...agAcoes, ...cuAcoes, ...tqAcoes,
       { id: 'novo', titulo: 'Novo agendamento', sub: 'Abrir o formulário', icone: 'agenda', rodar: () => irPara({ tab: 'novo' }) },
       { id: 'tema', titulo: 'Alternar tema claro/escuro', icone: 'lua', rodar: () => $('#temaBtn')?.click() },
@@ -330,12 +330,17 @@ async function boot() {
 // Campos das telas (filtros e formulários com id): guardados ao digitar, devolvidos ao recarregar a página.
 // data-sem-rascunho: o que não pode voltar sozinho (leitura da pulseira, resposta a um paciente).
 const CAMPOS_KEY = 'lsCampos';
-const campoGuardavel = (el) => el.id && el.closest('#app .tab') && !el.closest('dialog, [data-sem-rascunho]') && !['password', 'file', 'hidden', 'button', 'submit'].includes(el.type)
+// Campo sem id, de formulário fixo da página: a chave é formulário + nome (ADR-708). Sem o aviso do navegador ao atualizar, tudo volta sozinho.
+const CAMPOS_FORM = new Map();
+document.querySelectorAll('#app .tab form[id]').forEach((f) => { if (!f.querySelector('input[type="hidden"]')) f.querySelectorAll('[name]:not([id])').forEach((el) => {
+  CAMPOS_FORM.set(el, `${f.id}#${el.name}${el.type === 'checkbox' || el.type === 'radio' ? `=${el.value}` : ''}`); }); });
+const chaveCampo = (el) => el.id || CAMPOS_FORM.get(el);
+const campoGuardavel = (el) => chaveCampo(el) && el.closest('#app .tab') && !el.closest('dialog, [data-sem-rascunho]') && !['password', 'file', 'hidden', 'button', 'submit'].includes(el.type)
   && !SENSIVEL.test(el.id + ' ' + (el.name ?? ''));
 function restaurarCampos() {
   const salvos = draftStore.get(CAMPOS_KEY) ?? {};
   for (const [id, v] of Object.entries(salvos)) {
-    const el = document.getElementById(id);
+    const el = document.getElementById(id) ?? [...CAMPOS_FORM].find(([, k]) => k === id)?.[0];
     if (!el || !campoGuardavel(el) || el.dataset.restaurado) continue;
     if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!v;
     else if (el.tagName === 'SELECT') { if (![...el.options].some((o) => o.value === v)) continue; el.value = v; }
@@ -347,13 +352,13 @@ const guardarCampo = (ev) => {
   const el = ev.target; if (!campoGuardavel(el)) return;
   el.dataset.restaurado = '1';   // já mexido: a segunda passada (2,5 s depois de entrar) não devolve o valor que a tela limpou
   const salvos = draftStore.get(CAMPOS_KEY) ?? {};
-  salvos[el.id] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value;
+  salvos[chaveCampo(el)] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value;
   draftStore.set(CAMPOS_KEY, salvos);
 };
 document.addEventListener('input', guardarCampo); document.addEventListener('change', guardarCampo);
 document.addEventListener('reset', (ev) => {   // formulário limpo depois de salvar: o rascunho dele some
   const salvos = draftStore.get(CAMPOS_KEY); if (!salvos || !(ev.target instanceof HTMLFormElement)) return;
-  ev.target.querySelectorAll('[id]').forEach((el) => delete salvos[el.id]); draftStore.set(CAMPOS_KEY, salvos);
+  ev.target.querySelectorAll('[id], [name]').forEach((el) => delete salvos[chaveCampo(el)]); draftStore.set(CAMPOS_KEY, salvos);
 }, true);
 
 // ------------------------------------------------------------------ menu Croft (tela inicial)
@@ -409,13 +414,6 @@ window.addEventListener('ls:guia-voltou', () => {
   if (document.querySelector('dialog[open]')) return;   // não atrapalha o que está sendo preenchido
   if (!$('#tab-prontuario').hidden) loadRecord(); else if (!$('#tab-consultorio').hidden) loadConsultorio();
 });
-/** Pelo menu, o prontuário e o consultório abrem em guia própria: o que está em uso continua como estava. */
-const EM_GUIA = ['prontuario', 'consultorio'];
-function irPeloMenu(ir) {
-  const b = document.querySelector(`#tabs button[data-tab="${ir?.tab}"]`);
-  if (EM_GUIA.includes(ir?.tab) && b && !b.hidden && !b.dataset.semPlano && $(`#tab-${ir.tab}`).hidden && novaGuia(ir.tab)) return;
-  irPara(ir);
-}
 $('#brandHome').onclick = () => document.querySelector('#tabs button[data-tab="inicio"]').click();
 
 // ------------------------------------------------------------------ abas
@@ -21201,6 +21199,10 @@ const ppLinhaTabela = (eventos, vazio) => (eventos ?? []).length ? table([
   ['Situação', (x) => (x.situacao ? badge(x.situacao) : '')],
 ], eventos) : `<p class="muted">${esc(vazio)}</p>`;
 
+/** Consulta de outro dia que ficou "em atendimento" (ADR-708): fora dos próximos, com o aviso de que falta concluir. */
+const ppNaoEncerrados = (tl) => (tl.nao_encerrados?.length ? `<div class="pp-nao-enc"><h4>Falta concluir (${tl.nao_encerrados.length})</h4>
+  <p class="small muted">Ficaram "em atendimento" num dia que já passou. Na agenda do dia, marque como realizado ou falta.</p>${ppLinhaTabela(tl.nao_encerrados, '')}</div>` : '');
+
 // Nova evolução SOAP (ADR-632/648), reaproveitada no PEP e no Consultório; `aoConcluir` recarrega a tela que chamou.
 const ppNovaEvolucao = async (pr, aoConcluir, objetivo = '') => {
   ppModelosDb = (await api('GET', '/records/note-templates')).modelos;
@@ -21257,7 +21259,7 @@ const ppAbrir = async (pr) => {
       <div class="pp-soap">${soap('S', 'Subjetivo', e.subjetivo)}${soap('O', 'Objetivo', e.objetivo)}${soap('A', 'Avaliação', e.avaliacao)}${soap('P', 'Plano', e.plano)}</div>
       ${e.adendos.map((d) => `<p class="pp-adendo"><b>Adendo ${esc(d.codigo)}</b> · ${dataHora(d.assinado.em)} · ${esc(d.profissional)}: ${esc(d.texto)}</p>`).join('')}
       <div class="sub">assinado por ${esc(e.assinado.por)}</div></article>`).join('') : '<p class="muted estado-vazio">Nenhuma evolução.</p>';
-  $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
+  $('#ppAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.') + ppNaoEncerrados(tl);
   $('#ppLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   ppRenderVitais(sv.afericoes);
   pepMostrar(r, todos);
@@ -21416,7 +21418,7 @@ const cmAbrir = async (pr, ticket) => {
   cmRelogio();
   ppRenderVitais(sv.afericoes, '#cmVitais');
   run(montarFichas)($('#cmFichas'), { prontuario: cmAtual, protocolo: cmTicket?.agendamento.protocolo, profissional: cmTicket?.agendamento.profissional_id, usar: (t) => ppNovaEvolucao(cmAtual, () => cmAbrir(cmAtual, cmTicket), t) });
-  $('#cmAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.');
+  $('#cmAgenda').innerHTML = ppLinhaTabela(tl.agendados, 'Nenhum atendimento agendado.') + ppNaoEncerrados(tl);
   $('#cmLinha').innerHTML = ppLinhaTabela(tl.anteriores, 'Nenhum atendimento realizado.');
   $('#cmEvoluir').onclick = run(() => ppNovaEvolucao(cmAtual, () => cmAbrir(cmAtual, cmTicket)));
   $('#cmPep').onclick = () => abrirFichaPaciente(cmAtual);

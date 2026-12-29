@@ -334,7 +334,7 @@ function desenharBusca(valor) {
   const mais = busca.abrirPaleta ? `<button type="button" class="nav-item nav-mais" data-mais>${icone('lupa')}<span>Mais resultados na busca geral<small>ações, ramais e protocolo do atendimento</small></span></button>` : '';
   const termo = String(valor).trim();
   const pacTit = busca.api && termo.length >= 3 ? `<div class="nav-pacs" aria-live="polite"><p class="nav-res-tit">${icone('pessoa')}Pacientes</p><p class="nav-nada">Buscando…</p></div>` : '';
-  res.innerHTML = telasHtml + pacTit + (unicas.length || pacTit ? '' : '<p class="nav-nada">Nenhuma tela com esse nome. Para paciente, digite ao menos 3 letras, o prontuário ou o CPF.</p>') + mais;
+  res.innerHTML = telasHtml + pacTit + (unicas.length || pacTit ? '' : '<p class="nav-nada">Nenhuma tela com esse nome. Para paciente, digite o CPF ou ao menos 3 letras do nome.</p>') + mais;
   if (!pacTit) return;
   const meu = busca.seq;
   busca.timer = setTimeout(async () => {
@@ -344,7 +344,7 @@ function desenharBusca(valor) {
     const box = res.querySelector('.nav-pacs'); if (!box) return;
     busca.pacientes = new Map(pacientes.slice(0, 6).map((p) => [String(p.id), p]));
     if (!pacientes.length) { box.remove(); if (!unicas.length) res.insertAdjacentHTML('afterbegin', '<p class="nav-nada">Nada encontrado.</p>'); return; }
-    box.innerHTML = `<p class="nav-res-tit">${icone('pessoa')}Pacientes</p>${pacientes.slice(0, 6).map((p) => `<button type="button" class="nav-item nav-achado nav-pac" data-pac="${esc(p.id)}">${esc(p.nome)}<small>Prontuário ${esc(p.prontuario)}${p.convenio ? ` · ${esc(p.convenio)}` : ''}</small></button>`).join('')}`;
+    box.innerHTML = `<p class="nav-res-tit">${icone('pessoa')}Pacientes</p>${pacientes.slice(0, 6).map((p) => `<button type="button" class="nav-item nav-achado nav-pac" data-pac="${esc(p.id)}">${esc(p.nome)}<small>${p.cpf ? `CPF ***.${esc(p.cpf.slice(3, 6))}.${esc(p.cpf.slice(6, 9))}-** · ` : ''}${esc(p.prontuario)}${p.convenio ? ` · ${esc(p.convenio)}` : ''}</small></button>`).join('')}`;
   }, 250);
 }
 

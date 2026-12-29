@@ -234,6 +234,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Simulador de agenda:** efeito de abrir turno, dar férias ou mudar a duração, com vagas e pacientes afetados, antes de aplicar. Ver ADR-705.
 - **Descrição cirúrgica e implantes:** relato do cirurgião com texto congelado, lote e série dos implantes e busca de recolhimento. Ver ADR-706.
 - **Paciente e prontuário em alta densidade:** prontuário em abas com a faixa do paciente fixa, resumo ao lado da agenda, legenda que filtra e busca por nascimento. Ver ADR-707.
+- **Paciente pelo CPF ou nome:** os campos de paciente mostram o nome, com o CPF e o prontuário ao lado; a busca ignora acentos, aceita só algumas palavras e tem o prontuário como terceira opção. Atualizar a página não abre mais o aviso do navegador, o prontuário e o consultório abrem na mesma guia pelo menu, e consulta esquecida "em atendimento" aparece em "Falta concluir". Ver ADR-708.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.
@@ -781,7 +782,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
   - Relógio do plantão.
   - Copiar o protocolo.
   - Próximo atendimento em destaque.
-  - Aviso de alterações não salvas.
+  - O que foi digitado volta sozinho ao atualizar a página (ADR-708).
   - Voltar ao topo.
   - Tela cheia.
   - Tela inicial preferida.
