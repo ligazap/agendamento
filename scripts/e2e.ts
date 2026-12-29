@@ -8519,6 +8519,7 @@ async function main() {
     await secaoAcessosImportarEncaminhadores(q1);
     await secaoFichasControladosCompra(q1);
     await secaoBeiraFeridasProducao(q1);
+  await secaoMensagensSimuladorCirurgia(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
   }
 
@@ -18852,7 +18853,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 15 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 16 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18875,7 +18876,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 15 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 16 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -20633,7 +20634,8 @@ async function secaoGradeTurnos(q1: (sql: string, params?: unknown[]) => Promise
   const addD = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
   const proxDow = (n: number) => { let d = addD(hojeSp, 1); while (dow(d) !== n) d = addD(d, 1); return d; };
-  const ter = proxDow(2), sab = proxDow(6), qui = proxDow(4);
+  // a ocupação olha 7 dias a partir de hoje: numa terça, a próxima terça ficaria de fora
+  const DT = dow(hojeSp) === 2 ? 3 : 2, ter = proxDow(DT), sab = proxDow(6), qui = proxDow(4);
   const prof = async (nome: string) => (await q1(`INSERT INTO professionals (tenant_id, name, kind, specialty_id) VALUES ($1, $2, 'medico', $3) RETURNING id`, [T, nome, ONCO]))[0].id as string;
   const sala = async (nome: string) => (await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, $2, 'consultorio') RETURNING id`, [T, nome]))[0].id as string;
   const P1 = await prof('Dra. Turnos Leva Dez'), P2 = await prof('Dr. Extra Leva Dez'), P3 = await prof('Dra. Video Leva Dez');
@@ -20642,7 +20644,7 @@ async function secaoGradeTurnos(q1: (sql: string, params?: unknown[]) => Promise
   const busca = (pf: string, de: string, ate: string) => call('recepcao', 'GET', `/api/v1/availability?tipo=consulta&procedimento_id=${ONCP}&profissional_id=${pf}&data_inicio=${de}&data_fim=${ate}&limite=50`);
 
   // dois turnos (ADR-611)
-  const tb = { profissional_id: P1, sala_id: S1, dias: [2], turnos: [{ inicio: '13:00', fim: '15:00' }, { inicio: '08:00', fim: '10:00' }], intervalo_minutos: 60, procedimento_ids: [ONCP] };
+  const tb = { profissional_id: P1, sala_id: S1, dias: [DT], turnos: [{ inicio: '13:00', fim: '15:00' }, { inicio: '08:00', fim: '10:00' }], intervalo_minutos: 60, procedimento_ids: [ONCP] };
   const pv = await call('admin', 'POST', '/api/v1/schedule-grid/preview', tb);
   check('prévia em dois turnos: manhã e tarde no mesmo dia, sem os horários da pausa', pv.status === 200 && pv.body?.dias?.[0]?.horarios?.join() === '08:00,09:00,13:00,14:00'
     && pv.body.por_semana === 4 && pv.body.turnos?.length === 2 && pv.body.pode_salvar, pv.body);
@@ -23133,4 +23135,139 @@ async function secaoBeiraFeridasProducao(q1: (sql: string, params?: unknown[]) =
   const outro = await (async () => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE ligasystem_app'); await c.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`);
     const r = await c.query(`SELECT (SELECT count(*) FROM bedside_scans) + (SELECT count(*) FROM wounds) + (SELECT count(*) FROM wound_assessments) + (SELECT count(*) FROM wound_photos) AS n`); await c.query('ROLLBACK'); return Number(r.rows[0].n); } finally { c.release(); } })();
   check('RLS nas 5 tabelas, sem DELETE, foto sem UPDATE, outro hospital não vê nada', rl.rls === 5 && rl.pol === 5 && !rl.del && !rl.foto && outro === 0, [rl, outro]);
+}
+
+async function secaoMensagensSimuladorCirurgia(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB1. Mensagens pelo portal, simulador de agenda e descrição cirúrgica com implantes (ADR-704 a 706)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), soma = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const A = (m: string, p: string, b?: unknown) => call('admin', m, `/api/v1${p}`, b), F = (m: string, p: string, b?: unknown) => call('farmacia', m, `/api/v1${p}`, b), Rc = (m: string, p: string, b?: unknown) => call('recepcao', m, `/api/v1${p}`, b);
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const paciente = async (nome: string, pr: string, fone: string) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date) VALUES ($1, $2, $4, $3, '1970-02-02') RETURNING id`, [T, nome, pr, fone]))[0].id as string;
+  const p1 = await paciente('Mensagem <b>Um</b>', 'PT704A', '+5511986450704'), p2 = await paciente('Mensagem Dois', 'PT704B', '+5511986450705');
+
+  // ---- portal
+  const entrar = async (pr: string) => { const l = String((await Rc('POST', '/portal/links', { prontuario: pr })).body.link).split('/portal/l/')[1];
+    const r = await fetch(`${BASE}/portal/l/${l}`, { method: 'POST', redirect: 'manual', body: 'nascimento=1970-02-02', headers: { 'content-type': 'application/x-www-form-urlencoded' } }), s = r.headers.get('set-cookie')?.match(/lsportal=([A-Za-z0-9_-]{32})/)?.[1] ?? '', csrf = createHash('sha256').update(`${s}:csrf`).digest('hex').slice(0, 32);
+    return { ver: async (c: string) => { const x = await fetch(`${BASE}/portal${c}`, { headers: { cookie: `lsportal=${s}` } }); return { status: x.status, t: await x.text() }; },
+      enviar: async (c: string, b: Record<string, string>, k = csrf) => { const x = await fetch(`${BASE}/portal${c}`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ csrf: k, ...b }), headers: { cookie: `lsportal=${s}`, 'content-type': 'application/x-www-form-urlencoded' } }); return { status: x.status, ir: x.headers.get('location') ?? '', t: await x.text() }; } }; };
+  const u1 = await entrar('PT704A'), u2 = await entrar('PT704B');
+  const casa = await u1.ver('/'), tela = await u1.ver('/mensagens');
+  check('o portal oferece as mensagens, com o aviso de urgência, o prazo e sem script', casa.t.includes('Escrever para a equipe') && tela.status === 200 && tela.t.includes('Não use para urgência') && tela.t.includes('192') && tela.t.includes('até 1 dia útil') && !tela.t.includes('<script'), tela.t.slice(-900));
+  const semCiente = await u1.enviar('/mensagens', { assunto: 'preparo', texto: 'Preciso ficar em jejum <b>antes</b>?' });
+  check('sem confirmar que não é urgência não envia, e o texto não se perde', semCiente.status === 422 && semCiente.t.includes('Marque que não é urgência') && semCiente.t.includes('jejum &lt;b&gt;antes&lt;/b&gt;?') && semCiente.t.includes('value="preparo" selected') && (await u1.enviar('/mensagens', { assunto: 'preparo', texto: 'Preciso de jejum?', ciente: 'sim' }, 'x')).status === 403);
+  const m1 = await u1.enviar('/mensagens', { assunto: 'preparo', texto: 'Preciso ficar em jejum <b>antes</b>?\r\nObrigada', ciente: 'sim' }), id1 = m1.ir.split('/').pop()!;
+  const c1 = await u1.ver(`/mensagens/${id1}`);
+  check('enviada: abre a conversa com o texto escapado e a situação', m1.status === 303 && /^[0-9a-f-]{36}$/.test(id1) && c1.t.includes('&lt;b&gt;antes&lt;/b&gt;') && !c1.t.includes('<b>antes') && c1.t.includes('Mensagem entregue'), [m1, c1.t.slice(-700)]);
+  check('outro paciente não abre nem escreve na conversa', (await u2.ver(`/mensagens/${id1}`)).status === 404 && (await u2.enviar(`/mensagens/${id1}`, { texto: 'oi', ciente: 'sim' })).status === 404 && (await u1.ver('/mensagens/zzz')).status === 404);
+  const m2 = await u2.enviar('/mensagens', { assunto: 'medicacao', texto: 'Estou com FALTA  de ar desde ontem', ciente: 'sim' }), id2 = m2.ir.split('/').pop()!.split('?')[0], c2 = await u2.ver(`/mensagens/${id2}?alarme=1`);
+  check('sinal de alarme no texto: orienta na hora a procurar o pronto atendimento', m2.ir.endsWith('?alarme=1') && c2.t.includes('pode ser um sinal de alarme') && !c1.t.includes('pode ser um sinal de alarme'), m2);
+
+  // ---- fila da equipe
+  const fila = await Rc('GET', '/portal-messages'), i1 = fila.body.itens?.find((x: any) => x.id === id1), i2 = fila.body.itens?.find((x: any) => x.id === id2);
+  check('fila: recepção por padrão, o alarme vem antes, com paciente, assunto e prazo', fila.status === 200 && fila.body.config.dias_uteis === 1 && i2?.alarme && fila.body.itens.indexOf(i2) < fila.body.itens.indexOf(i1) && i1.assunto === 'Preparo de exame' && i1.paciente.prontuario === 'PT704A' && !i1.atrasada && fila.body.resumo.aguardando >= 2 && fila.body.resumo.alarme >= 1, fila.body);
+  check('perfil que não responde: 403; o bot também', cod(await F('GET', '/portal-messages')) === 'PERFIL_NAO_RESPONDE' && cod(await F('GET', `/portal-messages/${id1}`)) === 'PERFIL_NAO_RESPONDE' && (await call('bot', 'GET', '/api/v1/portal-messages')).status === 403);
+  const { prazo, temAlarme } = await import('../src/services/mensagensPortal.js'), pz = async (quando: string, n = 1) => { const c = await pool.connect(); try { await c.query('BEGIN'); await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T]);
+    const d = await prazo(c as any, TZ, n, new Date(quando)); await c.query('ROLLBACK'); return d.toISOString(); } finally { c.release(); } };
+  const dt = [await pz('2027-03-12T13:00:00Z'), await pz('2027-03-13T13:00:00Z'), await pz('2027-09-06T13:00:00Z'), await pz('2027-03-10T01:30:00Z', 2)];
+  check('prazo em dia útil: pula fim de semana e feriado, e usa o dia do hospital', dt.join() === '2027-03-15T13:00:00.000Z,2027-03-15T13:00:00.000Z,2027-09-08T13:00:00.000Z,2027-03-12T01:30:00.000Z', dt);
+  check('alarme: sem acento, maiúscula e espaço contam; dúvida comum não', ['Dor no peito', 'não consigo RESPIRAR', 'tive uma convulsão'].every(temAlarme) && !['Qual o jejum do exame?', 'Preciso do laudo', 'Esforço físico pode?'].some(temAlarme));
+  const [usu] = await q1(`INSERT INTO users (tenant_id, name, email, role, password_hash, created_by) VALUES ($1, 'Recepção Mensagens', 'recep704@teste.local', 'recepcao', 'x', 'e2e') RETURNING id`, [T]), [usf] = await q1(`INSERT INTO users (tenant_id, name, email, role, password_hash, created_by) VALUES ($1, 'Farmácia Mensagens', 'farm704@teste.local', 'farmacia', 'x', 'e2e') RETURNING id`, [T]);
+  const at = await Rc('POST', `/portal-messages/${id1}/assign`, { usuario_id: usu.id });
+  check('responsável: só quem responde às mensagens', at.body.responsavel?.nome === 'Recepção Mensagens' && cod(await Rc('POST', `/portal-messages/${id1}/assign`, { usuario_id: usf.id })) === 'RESPONSAVEL_INVALIDO', at.body);
+  const v1 = (await Rc('GET', `/portal-messages/${id1}`)).body, antesAviso = (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = 'portal.message_replied'`))[0].n;
+  await u1.enviar(`/mensagens/${id1}`, { texto: 'E água, pode?', ciente: 'sim' });
+  check('chegou mensagem no meio: a resposta às cegas é recusada, e o prazo de quem espera não recomeça', cod(await Rc('POST', `/portal-messages/${id1}/reply`, { texto: 'Sim, 8 horas.', ultima_vista: v1.historico.at(-1).id })) === 'CONVERSA_MUDOU' && (await Rc('GET', `/portal-messages/${id1}`)).body.prazo === v1.prazo);
+  check('não encerra quem espera resposta', cod(await Rc('POST', `/portal-messages/${id1}/close`)) === 'SEM_RESPOSTA');
+  const v2 = (await Rc('GET', `/portal-messages/${id1}`)).body, rs = await Rc('POST', `/portal-messages/${id1}/reply`, { texto: 'Sim, jejum de 8 horas. Água pode.', ultima_vista: v2.historico.at(-1).id });
+  const [ev] = await q1(`SELECT payload FROM webhook_outbox WHERE event_type = 'portal.message_replied' AND payload->>'conversa_id' = $1`, [id1]);
+  check('respondida: avisa pelo WhatsApp com o link do portal, sem o assunto nem o texto', rs.status === 201 && rs.body.situacao === 'respondida' && rs.body.avisado && !rs.body.prazo && /\/portal\/l\/[A-Za-z0-9_-]{32,}/.test(ev?.payload.mensagem_whatsapp) && !/jejum|preparo|Água/i.test(JSON.stringify(ev.payload)) && (await q1(`SELECT count(*)::int AS n FROM webhook_outbox WHERE event_type = 'portal.message_replied'`))[0].n === antesAviso + 1, [rs.body, ev]);
+  const casa2 = await u1.ver('/'), lido = await u1.ver(`/mensagens/${id1}`), casa3 = await u1.ver('/');
+  check('o portal mostra a resposta nova até o paciente ler, e a equipe vê que foi lida', casa2.t.includes('A equipe respondeu') && lido.t.includes('Água pode.') && !casa3.t.includes('A equipe respondeu') && !!(await Rc('GET', `/portal-messages/${id1}`)).body.lida_em);
+  await u1.enviar(`/mensagens/${id1}`, { texto: 'Obrigada!', ciente: 'sim' }); const v3 = (await Rc('GET', `/portal-messages/${id1}`)).body;
+  const fim = await Rc('POST', `/portal-messages/${id1}/reply`, { texto: 'De nada.', encerrar: true, ultima_vista: v3.historico.at(-1).id });
+  check('a mensagem nova volta para a fila com prazo; responder e encerrar fecha e o paciente começa outra', v3.situacao === 'aguardando' && !!v3.prazo && fim.body.situacao === 'encerrada' && (await u1.enviar(`/mensagens/${id1}`, { texto: 'Mais uma', ciente: 'sim' })).t.includes('foi encerrada') && cod(await Rc('POST', `/portal-messages/${id1}/reply`, { texto: 'x', ultima_vista: v3.historico.at(-1).id })) === 'CONVERSA_ENCERRADA', fim.body);
+  for (let k = 0; k < 3; k++) await u1.enviar('/mensagens', { assunto: 'outro', texto: `Dúvida número ${k}`, ciente: 'sim' });
+  check('no máximo 3 conversas abertas', (await u1.enviar('/mensagens', { assunto: 'outro', texto: 'A quarta dúvida', ciente: 'sim' })).t.includes('3 conversas abertas') && (await u1.ver('/mensagens')).t.includes('continue numa delas'));
+  const [aberta3] = await q1(`SELECT id FROM portal_threads WHERE patient_id = $1 AND status = 'aguardando' LIMIT 1`, [p1]); for (let k = 0; k < 4; k++) await u1.enviar(`/mensagens/${aberta3.id}`, { texto: `Insisto ${k}`, ciente: 'sim' });
+  check('no máximo 10 mensagens por dia', (await u1.enviar(`/mensagens/${aberta3.id}`, { texto: 'mais', ciente: 'sim' })).t.includes('10 mensagens por dia') && (await q1(`SELECT count(*)::int AS n FROM portal_messages m JOIN portal_threads t ON t.id = m.thread_id WHERE t.patient_id = $1 AND m.author = 'paciente'`, [p1]))[0].n === 10);
+  const mo = await Rc('POST', '/portal-messages/templates', { titulo: 'Jejum 704', assunto: 'preparo', texto: 'Faça jejum de 8 horas.' }), mid = mo.body.modelos?.find((x: any) => x.titulo === 'Jejum 704')?.id;
+  check('respostas prontas: cria, não repete, edita e retira', mo.status === 201 && cod(await Rc('POST', '/portal-messages/templates', { titulo: 'jejum 704', texto: 'Outro texto' })) === 'MODELO_REPETIDO' && (await Rc('PUT', `/portal-messages/templates/${mid}`, { titulo: 'Jejum 704', texto: 'Jejum de 6 horas.' })).body.modelos.find((x: any) => x.id === mid).texto === 'Jejum de 6 horas.' && !(await Rc('POST', `/portal-messages/templates/${mid}/remove`)).body.modelos.some((x: any) => x.id === mid));
+  const cf = await A('PUT', '/portal-messages/settings', { ativo: false, dias_uteis: 2, perfis: ['farmacia', 'farmacia'] });
+  check('o administrador muda quem responde e desliga: o portal para de receber', (await Rc('PUT', '/portal-messages/settings', { ativo: true, dias_uteis: 1, perfis: ['recepcao'] })).status === 403 && cf.body.perfis.join() === 'farmacia' && cod(await Rc('GET', '/portal-messages')) === 'PERFIL_NAO_RESPONDE' && (await F('GET', '/portal-messages')).status === 200
+    && (await u2.enviar('/mensagens', { assunto: 'outro', texto: 'Ainda dá?', ciente: 'sim' })).t.includes('não recebe mensagens') && (await u2.ver(`/mensagens/${id2}`)).t.includes('FALTA  de ar'), cf.body);
+  await A('PUT', '/portal-messages/settings', { ativo: true, dias_uteis: 1, perfis: ['recepcao'] });
+  const dia = (await Rc('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'mensagens_portal');
+  check('Meu dia: mensagens a responder, em alerta pelo sinal de alarme', dia?.total >= 4 && dia.tom === 'alerta', dia);
+  const lg = await A('GET', '/privacy/patients/PT704A/report'); check('relatório do titular traz as mensagens', lg.body.mensagens_do_portal?.some((x: any) => x.de === 'titular' && x.texto === 'Obrigada!'), lg.body);
+  const tr = await Promise.all([`UPDATE portal_messages SET body = 'x' WHERE thread_id = '${id1}'`, `UPDATE portal_threads SET status = 'respondida', closed_at = NULL, closed_by = NULL WHERE id = '${id1}'`, `UPDATE portal_threads SET topic = 'outro' WHERE id = '${id2}'`].map((s) => q1(s).then(() => 'mudou', () => 'travou')));
+  check('o banco trava a mensagem, o assunto e a conversa encerrada', tr.every((x) => x === 'travou'), tr);
+
+  // ---- simulador: um médico e uma sala só deste teste
+  const [esp] = await q1(`INSERT INTO specialties (tenant_id, code, name) VALUES ($1, 'SIM705', 'Simulação 705') RETURNING id`, [T]), medico = async (n: string) => (await q1(`INSERT INTO professionals (tenant_id, name, kind, council, specialty_id) VALUES ($1, $2, 'medico', 'CRM 705', $3) RETURNING id`, [T, n, esp.id]))[0].id as string;
+  const mA = await medico('Dra. Simulada 705'), mB = await medico('Dr. Colega 705'), sala = async (n: string) => (await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, $2, 'consultorio') RETURNING id`, [T, n]))[0].id as string, sA = await sala('Sala 705 A'), sB = await sala('Sala 705 B');
+  const [pr] = await q1(`SELECT id FROM procedures WHERE tenant_id = $1 AND appointment_type = 'consulta' AND active LIMIT 1`, [T]);
+  let D0 = soma(hoje, 8); while (new Date(`${D0}T12:00:00Z`).getUTCDay() !== 1) D0 = soma(D0, 1);
+  const grade = (prof: string, s: string, o = {}) => ({ profissional_id: prof, dias: [1, 3], inicio: '08:00', fim: '12:00', intervalo_minutos: 30, sala_id: s, vigencia_de: D0, ...o }), sim = (b: unknown) => A('POST', '/schedule-simulator', b), aplica = (pedido: unknown, conferencia: string, quem = A) => quem('POST', '/schedule-simulator/apply', { pedido, conferencia });
+  await q1(`INSERT INTO waitlist (tenant_id, patient_id, type, professional_id, specialty_id, source) VALUES ($1, $2, 'consulta', $3, $4, 'recepcao')`, [T, p2, mA, esp.id]);
+  const pT = { cenario: 'turno', semanas: 4, grade: grade(mA, sA) }, nGrades = async () => (await q1(`SELECT count(*)::int AS n FROM schedule_templates WHERE professional_id = $1 AND active`, [mA]))[0].n, t1 = await sim(pT);
+  check('abrir um turno: 64 vagas em 4 semanas, com a fila de espera, e nada muda', t1.status === 200 && t1.body.antes.vagas === 0 && t1.body.depois.vagas === 64 && t1.body.depois.livres === 64 && t1.body.semanas.length === 4 && t1.body.semanas[0].depois === 16 && t1.body.fila_espera === 1 && t1.body.pode_aplicar && await nGrades() === 0, t1.body);
+  check('a recepção simula, mas só aplica na grade de quem ela cuida; farmácia nem simula', (await Rc('POST', '/schedule-simulator', pT)).status === 200 && cod(await aplica(pT, t1.body.conferencia, Rc)) === 'SEM_DELEGACAO' && (await F('POST', '/schedule-simulator', pT)).status === 403 && await nGrades() === 0);
+  const ap = await aplica(pT, t1.body.conferencia);
+  check('aplicar abre a grade e avisa a fila; de novo, a simulação venceu', ap.status === 201 && ap.body.avisados === 1 && await nGrades() === 2 && cod(await aplica(pT, t1.body.conferencia)) === 'SIMULACAO_VENCIDA' && await nGrades() === 2, ap.body);
+  const imp = await sim(pT); check('turno por cima de outro: mostra o impedimento e não aplica', !imp.body.pode_aplicar && /já atende segunda/.test(imp.body.impedimentos[0]) && cod(await aplica(pT, imp.body.conferencia)) === 'SIMULACAO_IMPEDIDA', imp.body);
+  await A('POST', '/schedule-grid', grade(mB, sB, { dias: [2], avisar_fila: false }));
+  let k = 0; const marca = async (d: string, h: string, min = 30, st = 'confirmado') => q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by) VALUES ($1, $2, 'consulta', 'retorno', $8, $3, $4, $5, $6, $7::timestamp AT TIME ZONE '${TZ}', ($7::timestamp AT TIME ZONE '${TZ}') + make_interval(mins => $9), 'recepcao', 'e2e')`, [T, `AG-705-${++k}`, p1, mA, pr.id, sA, `${d} ${h}`, st, min]);
+  await marca(D0, '09:00'); await marca(D0, '09:30'); await marca(soma(D0, 2), '08:30'); await marca(D0, '11:00', 30, 'cancelado');
+  const pF = { cenario: 'ferias', profissional_id: mA, de: D0, ate: soma(D0, 6), motivo: 'Férias 705' }, f1 = await sim(pF);
+  check('férias: 16 vagas perdidas, os 3 marcados na lista (sem o cancelado) e o colega com vaga', f1.body.antes?.vagas === 16 && f1.body.antes.livres === 13 && f1.body.depois.vagas === 0 && f1.body.afetados.length === 3 && f1.body.afetados[0].protocolo === 'AG-705-1' && f1.body.colegas.length === 1 && f1.body.colegas[0].livres === 8 && f1.body.diferenca.vagas === -16, f1.body);
+  const dias = Array.from({ length: 28 }, (_, i) => soma(hoje, i)).filter((d) => d >= D0 && [1, 3].includes(new Date(`${d}T12:00:00Z`).getUTCDay())).length, pD = { cenario: 'duracao', semanas: 4, profissional_id: mA, intervalo_minutos: 20 }, d1 = await sim(pD);
+  check('duração de 30 para 20 minutos: vagas, livres e quem sai do encaixe', d1.body.antes?.vagas === 8 * dias && d1.body.antes.livres === 8 * dias - 3 && d1.body.depois.vagas === 12 * dias && d1.body.depois.livres === 12 * dias - 5 && d1.body.afetados.map((x: any) => x.protocolo).join() === 'AG-705-2,AG-705-3' && d1.body.mudanca.blocos.length === 2, d1.body);
+  await marca(soma(D0, 2), '10:00'); check('marcaram alguém depois da simulação: aplicar é recusado', cod(await aplica(pF, f1.body.conferencia)) === 'SIMULACAO_VENCIDA');
+  const f2 = await sim(pF), fa = await aplica(pF, f2.body.conferencia, Rc), marcados = (await q1(`SELECT count(*)::int AS n FROM appointments WHERE professional_id = $1 AND status = 'confirmado'`, [mA]))[0].n;
+  check('férias aplicadas: bloqueia a agenda e não desmarca ninguém', fa.status === 201 && fa.body.afetados.length === 4 && marcados === 4 && (await q1(`SELECT count(*)::int AS n FROM schedule_blocks WHERE professional_id = $1 AND reason = 'Férias 705'`, [mA]))[0].n === 1 && (await sim(pF)).body.antes.vagas === 0, fa.body);
+  const d2 = await sim(pD), da = await aplica(pD, d2.body.conferencia);
+  check('duração aplicada nos dois dias da grade; repetir não muda nada', da.status === 201 && (await q1(`SELECT count(*)::int AS n FROM schedule_templates WHERE professional_id = $1 AND slot_minutes = 20`, [mA]))[0].n === 2 && cod(await sim(pD)) === 'SEM_MUDANCA', da.body);
+  check('períodos inválidos', cod(await sim({ ...pF, de: soma(hoje, -1) })) === 'PERIODO_PASSADO' && cod(await sim({ ...pF, ate: soma(D0, 200) })) === 'PERIODO_LONGO' && (await sim({ ...pF, de: soma(D0, 9) })).status === 400 && cod(await sim({ ...pD, profissional_id: '30000000-0000-4000-8000-000000000005' })) === 'SEM_GRADE');
+
+  // ---- descrição cirúrgica
+  const [cp] = await q1(`SELECT id, name FROM procedures WHERE tenant_id = $1 AND code = '30602238-MAST'`, [T]), ANE = '30000000-0000-4000-8000-000000000005', CIR = await medico('Dra. Cirurgiã 706'), CIR2 = await medico('Dr. Cirurgião 706');
+  const novaCir = async (i: number, pac: string, mapa: string, opme = true, st = 'em_atendimento') => { const [s] = await q1(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, $2, 'sala_cirurgica') RETURNING id`, [T, `Centro 706-${i}`]);
+    const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by) VALUES ($1, $2, 'cirurgia', 'cirurgia', $7, $3, $4, $5, $6, now() - interval '3 hours' - make_interval(mins => $8), now() - interval '1 hour' - make_interval(mins => $8), 'recepcao', 'e2e') RETURNING id`, [T, `AG-706-${i}`, pac, i === 1 ? CIR : CIR2, cp.id, s.id, st, i === 3 ? -2880 : i]);
+    const [c] = await q1(`INSERT INTO surgeries (tenant_id, appointment_id, anesthesia_type, laterality, estimated_room_minutes, opme_required, map_status) VALUES ($1, $2, 'geral', 'direita', 120, $3, $4) RETURNING id`, [T, a.id, opme, mapa]); await q1(`INSERT INTO surgery_team (tenant_id, surgery_id, professional_id, role) VALUES ($1, $2, $3, 'cirurgiao'), ($1, $2, $4, 'anestesista')`, [T, c.id, i === 1 ? CIR : CIR2, ANE]); return c.id as string; };
+  const [item] = await q1(`INSERT INTO inventory_items (tenant_id, code, name, category, unit, quantity_on_hand) VALUES ($1, 'PROT706', 'Prótese 706', 'opme', 'un', 0) RETURNING id`, [T]); await F('POST', `/inventory/${item.id}/entries`, { quantidade: 5, lote: 'LT706', validade: '2031-01-31' });
+  const c1x = await novaCir(1, p1, 'finalizado'), c2x = await novaCir(2, p2, 'em_sala'), c3x = await novaCir(3, p2, 'confirmado', false, 'confirmado'), hr = (n: number) => new Date(Date.now() - n * 3600000).toISOString();
+  const corpo = (o = {}) => ({ cirurgiao_id: CIR, inicio: hr(2.5), fim: hr(1.5), diagnostico_pre: 'Neoplasia de mama direita', diagnostico_pos: 'O mesmo', realizado: 'Mastectomia com reconstrução <b>imediata</b>', tecnica: 'Incisão elíptica, dissecção por planos, hemostasia e fechamento.', sem_intercorrencias: true, perda_ml: 150, implantes: [] as any[], ...o });
+  const im = (o = {}) => ({ nome: 'Prótese 706', fabricante: 'Fabricante X', anvisa: '8012.345.0001', lote: 'LT706', serie: 'SN-706-1', validade: '2031-01-31', local: 'mama direita', ...o }), emite = (c: string, b: unknown, quem = Rc) => quem('POST', `/surgeries/${c}/note`, b);
+  const md = await Rc('POST', '/surgical-notes/templates', { nome: 'Mastectomia 706', procedimento_id: cp.id, tecnica: 'Técnica padrão da mastectomia, por planos.', pos_operatorio: 'Dreno até 30 ml por dia.' }), pre = (await Rc('GET', `/surgeries/${c1x}/note`)).body;
+  check('formulário: cirurgião, equipe, modelo do procedimento e item de OPME', md.status === 201 && pre.cirurgiao_id === CIR && pre.equipe.length === 2 && pre.modelos.some((m: any) => m.nome === 'Mastectomia 706') && pre.itens_opme.some((x: any) => x.id === item.id) && pre.nota === null && pre.feita, pre);
+  const pd = (await Rc('GET', '/surgical-notes?situacao=pendente')).body; check('a cirurgia feita sem descrição aparece como pendente; a que não começou, não', pd.itens.some((x: any) => x.id === c1x) && pd.itens.some((x: any) => x.id === c2x) && !pd.itens.some((x: any) => x.id === c3x) && pd.resumo.pendentes >= 2, pd.resumo);
+  const err = [await emite(c3x, corpo()), await emite(c1x, corpo()), await emite(c1x, corpo({ implantes: [im({ validade: '2020-01-01' })] })), await emite(c1x, corpo({ fim: hr(-2) })), await emite(c1x, corpo({ inicio: hr(1) })), await emite(c1x, corpo({ implantes: [im(), im()] })), await emite(c1x, corpo({ cirurgiao_id: '30000000-0000-4000-8000-000000000006' }))].map(cod);
+  check('recusa: não começou, OPME sem implante, vencido, fim no futuro, horário trocado, série repetida e cirurgião que não é médico', err.join() === 'CIRURGIA_NAO_INICIADA,IMPLANTE_ESPERADO,IMPLANTE_VENCIDO,HORARIO_FUTURO,HORARIO_INVALIDO,SERIE_REPETIDA,CIRURGIAO_INVALIDO', err);
+  check('implante sem lote nem série, intercorrência não descrita e farmácia', (await emite(c1x, corpo({ implantes: [im({ lote: undefined, serie: undefined })] }))).status === 400 && (await emite(c1x, corpo({ sem_intercorrencias: false }))).status === 400 && (await emite(c1x, corpo({ sem_implante: true }), F)).status === 403);
+  const saldo = async () => Number((await q1(`SELECT quantity_on_hand AS q FROM inventory_items WHERE id = $1`, [item.id]))[0].q), s0 = await saldo();
+  const e1 = await emite(c1x, corpo({ implantes: [im({ item_id: item.id, baixar_estoque: true }), im({ nome: 'Tela 706', serie: undefined, lote: 'TL9', quantidade: 2, validade: '2020-01-01', vencido_ciente: true })] })), n1 = e1.body.nota;
+  check('emitida: código, texto com equipe e implantes, vencido escrito, e a baixa no estoque', e1.status === 201 && /^CIR-\d{4}-\d{6}$/.test(n1?.codigo) && n1.texto.includes('lote LT706, série SN-706-1, validade 31/01/2031') && n1.texto.includes('VENCIDO na data da cirurgia') && n1.texto.includes('(anestesista)') && n1.texto.includes('Intercorrências: não houve') && n1.implantes.length === 2 && n1.implantes.find((x: any) => x.serie).anvisa === '80123450001' && await saldo() === s0 - 1, e1.body);
+  check('uma descrição válida por cirurgia, e a mesma série não entra em outro paciente', cod(await emite(c1x, corpo({ sem_implante: true }))) === 'JA_EMITIDA' && cod(await emite(c2x, corpo({ implantes: [im()] }))) === 'SERIE_EM_OUTRO_PACIENTE');
+  const pg = await fetch(`${BASE}/verificar/${n1.verificacao.replace(/\W/g, '')}`), pgt = await pg.text(), cru = async (c: string, k: keyof typeof KEYS) => (await fetch(`${BASE}/api/v1${c}`, { headers: { authorization: `Bearer ${KEYS[k]}` } })).text();
+  check('conferência pública: hospital, data e cirurgião, sem procedimento, implante nem nome completo', pg.status === 200 && pgt.includes('Descrição cirúrgica válida') && pgt.includes(n1.codigo) && !/Mastectomia|Prótese|LT706/.test(pgt), pgt.slice(-900));
+  const imp1 = await cru(`/surgical-notes/${n1.id}/print`, 'recepcao'); check('impressão com o texto escapado e o endereço da conferência', imp1.includes('&lt;b&gt;imediata') && !imp1.includes('<b>imediata') && imp1.includes(`/verificar/${n1.verificacao}`), imp1.slice(-900));
+  const e2 = await emite(c2x, corpo({ implantes: [im({ serie: 'SN-706-2' })], sem_intercorrencias: false, intercorrencias: 'Sangramento controlado com sutura.' }));
+  const bs = async (t: string) => (await F('GET', `/implants?termo=${encodeURIComponent(t)}`)).body, b1 = await bs('lt706');
+  check('recolhimento: o lote acha os 2 pacientes, com telefone e cirurgia', e2.status === 201 && b1.pacientes === 2 && b1.itens.length === 2 && b1.itens.every((x: any) => x.exato && x.paciente.telefone && x.cirurgia.cirurgiao) && (await bs('SN-706-2')).pacientes === 1 && (await bs('8012345.0001')).pacientes === 2 && (await bs('fabricante x')).itens.length === 3 && (await bs('%')).erro, b1);
+  const cc = await Rc('POST', `/surgical-notes/${n1.id}/cancel`, { motivo: 'lado errado no texto' }), b2 = await bs('LT706');
+  check('cancelada para corrigir: o paciente continua na busca, marcado', cc.body.nota === null && cc.body.anteriores.length === 1 && b2.pacientes === 2 && b2.itens.find((x: any) => x.paciente.prontuario === 'PT704A').cirurgia.em_correcao, b2);
+  const e3 = await emite(c1x, corpo({ implantes: [im({ item_id: item.id, baixar_estoque: true, lote: 'LT706B' })] })), b3 = await bs('LT706');
+  check('emitida de novo: vale só a nova, sem repetir a baixa do estoque', e3.status === 201 && await saldo() === s0 - 1 && b3.itens.filter((x: any) => x.paciente.prontuario === 'PT704A').map((x: any) => x.lote).join() === 'LT706B' && (await bs('TL9')).itens.length === 0 && (await (await fetch(`${BASE}/verificar/${n1.verificacao.replace(/\W/g, '')}`)).text()).includes('cancelada'), [e3.body, b3]);
+  const csv = await cru('/implants.csv?termo=LT706', 'farmacia'); check('planilha dos pacientes do lote, sem fórmula no telefone', csv.includes('PT704B') && csv.split('\r\n').length === 4 && csv.includes(`"'+5511986450705"`), csv);
+  const lt = (await Rc('GET', '/records/timeline?prontuario=PT704A')).body?.anteriores?.find((x: any) => x.tipo === 'cirurgia'); check('a cirurgia entra na linha do tempo, com o implante', /LT706B/.test(lt?.detalhe), lt);
+  const tr2 = await Promise.all([`UPDATE surgical_notes SET technique = 'xxxxxxxxxxxxxxxxxxxxxxxxx' WHERE id = '${e3.body.nota.id}'`, `UPDATE surgical_notes SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL WHERE id = '${n1.id}'`, `UPDATE surgical_implants SET lot = 'x' WHERE note_id = '${n1.id}'`].map((s) => q1(s).then(() => 'mudou', () => 'travou')));
+  const [uni] = await q1(`SELECT patient_merge($1, $2) AS r`, [p2, p1]);
+  check('o banco trava a descrição e o implante; a unificação leva conversas, descrições e implantes', tr2.every((x) => x === 'travou') && uni.r.movido.portal_threads >= 1 && uni.r.movido.surgical_notes === 1 && uni.r.movido.surgical_implants === 1 && !uni.r.ficou.surgical_implants && (await bs('LT706')).pacientes === 1, [tr2, uni.r]);
+
+  const au = (await q1(`SELECT DISTINCT entity || '.' || action AS a FROM audit_logs WHERE entity IN ('portal_thread','portal_reply_template','portal_message_settings','schedule_simulation','surgical_note','surgical_note_template','surgical_implant') AND created_at > now() - interval '1 hour'`)).map((x: any) => x.a);
+  check('auditoria dos módulos', ['portal_thread.mensagem_paciente', 'portal_thread.resposta', 'portal_thread.responsavel', 'portal_message_settings.configuracao', 'portal_reply_template.inclusao', 'schedule_simulation.simulacao_aplicada', 'surgical_note.emissao', 'surgical_note.cancelamento', 'surgical_note_template.inclusao', 'surgical_implant.busca_recolhimento'].every((x) => au.includes(x)), au);
+  const novas = ['portal_threads', 'portal_messages', 'portal_reply_templates', 'portal_message_settings', 'surgical_note_templates', 'surgical_notes', 'surgical_implants'];
+  const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'portal_messages', 'UPDATE') AS msg FROM pg_class c WHERE c.relname = ANY($1)`, [novas]), outro = await linhasOutroTenant(novas);
+  check('RLS nas 7 tabelas, sem DELETE, mensagem sem UPDATE, outro hospital não vê nada', rl.rls === 7 && rl.pol === 7 && !rl.del && !rl.msg && outro === 0, [rl, outro]);
 }

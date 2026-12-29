@@ -34,6 +34,7 @@ import { doPaciente as faltasDoPaciente } from './buscaAtiva.js';
 import { listaDoPaciente as remediosDoPaciente } from './conciliacao.js';
 import { ativosDoPaciente as cateteresDoPaciente } from './cateteres.js';
 import { PORTAL_SQL as DISTRESS_SQL, portalDe as distressDe } from './distress.js';
+import { PORTAL_SQL as MENSAGENS_SQL } from './mensagensPortal.js';
 import { PORTAL_SQL as SOBREVIVENCIA_SQL, portalDe as sobrevivenciaDe } from './sobrevivencia.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as filaVirtual from './filaVirtual.js';
@@ -331,7 +332,7 @@ export async function painel(db: Db, s: Sessao) {
     resultados: { nome: string; codigo: string; valor: number; unidade: string; casas: number; ref_min: number | null; ref_max: number | null; alterado: boolean }[] }[];   // ADR-668
   const cateteres = (await cateteresDoPaciente(db, pid)).map((c) => ({ nome: c.nome, local: c.local, proxima_manutencao: c.proxima_manutencao, vencido: c.vencido }));
   // distress (ADR-117) e plano de sobrevivência (ADR-120) numa consulta só: o painel tem teto de consultas
-  const { rows: [onco] } = await db.query(`SELECT ${DISTRESS_SQL}, ${SOBREVIVENCIA_SQL},
+  const { rows: [onco] } = await db.query(`SELECT ${DISTRESS_SQL}, ${SOBREVIVENCIA_SQL}, ${MENSAGENS_SQL},
       (SELECT coalesce(json_agg(z), '[]') FROM (
          SELECT id, code AS codigo, professional_name AS medico, discharge_date AS alta_em, issued_at AS emitido_em
            FROM discharge_summaries WHERE patient_id = $1 AND cancelled_at IS NULL AND issued_at > now() - interval '12 months'
@@ -358,6 +359,7 @@ export async function painel(db: Db, s: Sessao) {
     pedidosExames,
     laboratorio,
     senhas,
+    mensagens: onco.mensagens as { ativo: boolean; total: number; abertas: number; novas: number },
     convites: ped.rows[0].convites as { id: string; procedimento_id: string; procedimento: string; valido_ate: string; observacao: string | null }[],
     proximos: prox.rows.map((a: any) => ({
       id: a.id, protocolo: a.protocol, tipo: a.type, situacao: a.status, inicio: a.start_at, procedimento: a.procedimento, profissional: a.profissional,

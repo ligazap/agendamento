@@ -815,6 +815,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-701: checagem da medicação pela pulseira (28/12/2026)
 - [x] ADR-702: feridas e estomias (28/12/2026)
 - [x] ADR-703: produção por profissional (28/12/2026)
+- [x] ADR-704: mensagens pelo portal (29/12/2026)
+- [x] ADR-705: simulador de agenda (29/12/2026)
+- [x] ADR-706: descrição cirúrgica e implantes (29/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

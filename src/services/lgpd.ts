@@ -81,7 +81,8 @@ async function guarda(db: Db, ctx: Ctx, pacienteId: string) {
        SELECT (start_at AT TIME ZONE $2)::date AS d FROM appointments WHERE patient_id = $1 AND status IN ('realizado', 'em_atendimento')
        UNION ALL SELECT (signed_at AT TIME ZONE $2)::date FROM clinical_notes WHERE patient_id = $1
        UNION ALL SELECT (signed_at AT TIME ZONE $2)::date FROM clinical_form_entries WHERE patient_id = $1
-       UNION ALL SELECT (wa.recorded_at AT TIME ZONE $2)::date FROM wound_assessments wa JOIN wounds w ON w.id = wa.wound_id WHERE w.patient_id = $1) x`, [pacienteId, ctx.timezone]);
+       UNION ALL SELECT (wa.recorded_at AT TIME ZONE $2)::date FROM wound_assessments wa JOIN wounds w ON w.id = wa.wound_id WHERE w.patient_id = $1
+       UNION ALL SELECT (issued_at AT TIME ZONE $2)::date FROM surgical_notes WHERE patient_id = $1) x`, [pacienteId, ctx.timezone]);
   const ate = g.ultimo ? `${Number(g.ultimo.slice(0, 4)) + GUARDA_PRONTUARIO_ANOS}${g.ultimo.slice(4)}` : null;
   return { tem_prontuario: g.n > 0, registros_clinicos: g.n, ultimo_registro: g.ultimo, guarda_ate: ate,
            pode_eliminar: g.n === 0,
@@ -200,6 +201,8 @@ export async function relatorioTitular(db: Db, ctx: Ctx, prontuario: string) {
   const { rows: pedidos } = await db.query(`${PEDIDO_SQL} WHERE r.patient_id = $1 ORDER BY r.created_at DESC`, [p0.id]);
   const { rows: log } = await db.query(
     `SELECT action, actor_name, created_at, reason FROM audit_logs WHERE entity = 'patient' AND entity_id = $1 ORDER BY created_at DESC LIMIT 300`, [p0.id]);
+  const { rows: msgs } = await db.query(
+    `SELECT m.body, m.author, m.author_name, m.created_at FROM portal_messages m JOIN portal_threads t ON t.id = m.thread_id WHERE t.patient_id = $1 ORDER BY m.created_at DESC LIMIT 500`, [p0.id]);
   const convenios = [...new Set(at.map((a: any) => a.convenio).filter(Boolean))];
   const compartilhamento = [
     ...convenios.map((c) => ({ com: c, finalidade: 'Autorização e faturamento dos atendimentos pelo convênio (guias TISS)', base_legal: 'Execução de contrato e tutela da saúde (art. 11, II, "f")' })),
@@ -217,6 +220,7 @@ export async function relatorioTitular(db: Db, ctx: Ctx, prontuario: string) {
     consentimentos: cs.atual, compartilhamento,
     guarda: await guarda(db, ctx, p0.id),
     pedidos_lgpd: pedidos.map((r: any) => ({ protocolo: r.protocol, tipo: TIPOS[r.kind as keyof typeof TIPOS], recebido_em: r.recebido, situacao: r.status })),
+    mensagens_do_portal: msgs.map((m: any) => ({ em: m.created_at, de: m.author === 'paciente' ? 'titular' : m.author_name, texto: m.body })),
     leituras_do_prontuario: await acessosDoPaciente(db, p0.id),
     historico_de_acesso_e_alteracao: log.map((l: any) => ({ acao: l.action, por: l.actor_name, em: l.created_at, motivo: l.reason })),
     observacao: 'O conteúdo clínico do prontuário (evoluções, exames, laudos) é entregue em cópia pelo SAME, mediante pedido de acesso ao prontuário.',

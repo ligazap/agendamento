@@ -21,6 +21,10 @@ const INDICADORES: Indicador[] = [
                  count(*) FILTER (WHERE status::text = 'agendado')::int AS extra
             FROM appointments WHERE (start_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date`,
     descricao: (n, e) => (n ? `${n} atendimento(s) hoje${e ? `, ${e} sem confirmação` : ''}` : 'Nenhum atendimento hoje') },
+  // mensagens do portal (ADR-704): só para quem responde; o alerta é o prazo vencido ou um sinal de alarme no texto
+  { id: 'mensagens_portal', titulo: 'Mensagens do portal', aba: 'mensagensportal', perfis: ['recepcao', 'admin'], icone: 'conversa', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE due_at < now() OR alarm)::int AS extra FROM portal_threads WHERE status = 'aguardando'`,
+    descricao: (n, e) => (n ? `${n} mensagem(ns) a responder${e ? `, ${e} vencida(s) ou com sinal de alarme` : ''}` : 'Nenhuma mensagem a responder') },
   { id: 'respostas_whatsapp', titulo: 'Respostas do WhatsApp', aba: 'respostaszap', perfis: ['recepcao', 'admin'], icone: 'conversa', alerta: true,
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE received_at < now() - interval '24 hours')::int AS extra
             FROM whatsapp_replies WHERE status = 'pendente'`,

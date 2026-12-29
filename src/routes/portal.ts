@@ -33,6 +33,7 @@ import * as ds from '../services/diarioSintomas.js';
 import * as dt from '../services/distress.js';
 import * as sob from '../services/sobrevivencia.js';
 import * as rlg from '../services/retornoLigacao.js';
+import * as msgp from '../services/mensagensPortal.js';
 import { corpoDocumento, corpoFechado } from './assinar.js';
 import * as pex2 from '../services/pacienteExtra.js';
 import { qrCartao } from '../services/recepcaoExtra.js';
@@ -516,8 +517,9 @@ ${f('consentimento', `<input type="hidden" name="finalidade" value="${esc(c.fina
   const tipos = Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   pagina(res, 200, 'Portal do paciente', `<div class="topo"><div><p class="muted">${esc(s.ctx.tenantName)}</p><h1>Olá, ${esc(s.paciente.nome.split(' ')[0])}</h1>
 <p class="muted">Prontuário ${esc(s.paciente.prontuario)} · link válido até ${esc(dia(s.vence_em, tz))}</p></div>${f('sair', '<button type="submit" class="sec">Sair</button>')}</div>
-${msg}${av.atrasos.map((a) => `<div class="card aviso"><b>Atraso hoje</b><p>${esc(a.profissional)} está com atraso de cerca de ${a.minutos} minutos. Seu horário: ${esc(a.hora)}. Pedimos desculpas.</p></div>`).join('')}${av.kits.slice(0, 1).map((k) => `<details class="card" open><summary>Sua primeira consulta${k.especialidade ? ` de ${esc(k.especialidade)}` : ''} (${esc(k.dia)}): o que levar e como se preparar</summary><p>${esc(k.texto).replace(/\n/g, '<br>')}</p></details>`).join('')}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
-<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${sumariosDoPortal(p.sumarios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}${laboratorioDoPortal(p.laboratorio, tz)}<h2>Prefere que a gente ligue?</h2><details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+${msg}${p.mensagens.novas ? `<div class="card ok"><b>A equipe respondeu a sua mensagem.</b> <a href="/portal/mensagens">Ler a resposta</a></div>` : ''}${av.atrasos.map((a) => `<div class="card aviso"><b>Atraso hoje</b><p>${esc(a.profissional)} está com atraso de cerca de ${a.minutos} minutos. Seu horário: ${esc(a.hora)}. Pedimos desculpas.</p></div>`).join('')}${av.kits.slice(0, 1).map((k) => `<details class="card" open><summary>Sua primeira consulta${k.especialidade ? ` de ${esc(k.especialidade)}` : ''} (${esc(k.dia)}): o que levar e como se preparar</summary><p>${esc(k.texto).replace(/\n/g, '<br>')}</p></details>`).join('')}${p.documentos.length ? `<h2>Documentos para assinar</h2>${p.documentos.map((d) => `<div class="card aviso"><div class="topo"><div><b>${esc(d.titulo)}</b>
+<div class="muted">${esc(d.codigo)}${d.agendamento ? ` · agendamento ${esc(d.agendamento)}` : ''}</div></div><a href="/portal/documento/${d.id}">Ler e assinar</a></div></div>`).join('')}` : ''}${p.chegadas.length ? chegadaForm(p.chegadas, csrf, tz) : ''}${senhasHoje(p.senhas)}${faltasDoPortal(p.faltas, tz)}${remediosDoPortal(p.remedios, tz)}${cateteresDoPortal(p.cateteres, tz)}${distressDoPortal(p.distress, tz)}${sobrevivenciaDoPortal(p.sobrevivencia)}${sintomasDoPortal(p.sintomas, tz)}${convitesDoPortal(p.convites)}${retornosAbertos(p.retornos)}<div class="topo"><h2>Próximos agendamentos</h2><a href="/portal/marcar" style="margin-top:28px">+ Marcar consulta ou exame</a></div>${prox}${cancelNota}<h2>Atendimentos e laudos (12 meses)</h2>${hist}${p.atestados.length ? `<h2>Atestados e declarações</h2><div class="card"><table>${p.atestados.map((d) => `<tr><td><b>${esc(atd.TITULO[d.tipo as keyof typeof atd.TITULO])}</b>${d.acompanhante ? ` · acompanhante ${esc(d.acompanhante)}` : ''}<div class="muted">${esc(d.codigo)} · ${esc(dia(d.emitido_em, tz))}</div></td><td class="v"><a href="/portal/atestado/${d.id}">Ver e imprimir</a></td></tr>`).join('')}</table></div>` : ''}${p.receitas.length ? `<h2>Receitas (12 meses)</h2><div class="card"><table>${p.receitas.map((r) => `<tr><td><b>${esc(rec.TITULO[r.tipo])}</b> · ${r.itens} item(ns)<div class="muted">${esc(r.codigo)} · ${esc(dia(r.emitida_em, tz))}${r.validade ? ` · ${r.situacao === 'vencida' ? 'vencida em' : 'válida até'} ${esc(r.validade.split('-').reverse().join('/'))}` : ''}</div></td><td class="v"><a href="/portal/receita/${r.id}">Ver e imprimir</a></td></tr>`).join('')}</table><p class="muted">A receita de controle especial e a de antimicrobiano valem com a assinatura do médico no papel, nas duas vias.</p></div>` : ''}${relatoriosDoPortal(p.relatorios, tz)}${sumariosDoPortal(p.sumarios, tz)}${encaminhamentosDoPortal(p.encaminhamentos, tz)}${pedidosDoPortal(p.pedidosExames, tz)}${laboratorioDoPortal(p.laboratorio, tz)}<h2>Prefere que a gente ligue?</h2>${p.mensagens.ativo || p.mensagens.total ? `<div class="card"><b>Mensagens com a equipe</b><p class="muted">Tire dúvidas sobre preparo, documentos, pagamento ou resultado. Não serve para urgência.</p><a class="botao sec" href="/portal/mensagens">${p.mensagens.abertas ? `Ver mensagens (${p.mensagens.abertas} em aberto)` : 'Escrever para a equipe'}</a></div>` : ''}
+<details class="card"><summary>Pedir uma ligação do hospital</summary>${f('ligacao', `<label>Assunto</label><select name="assunto">${Object.entries(ASSUNTO_LIG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
 <label>Melhor turno</label><select name="periodo"><option value="qualquer">Qualquer horário</option><option value="manha">Manhã</option><option value="tarde">Tarde</option></select>
 <label>Detalhes (opcional)</label><input type="text" name="detalhes" maxlength="300"><button type="submit">Pedir ligação</button><p class="muted">Ligamos para o telefone do seu cadastro em até 24 horas.</p>`)}</details><h2>Financeiro</h2>${fin}
 ${qr ? `<details class="card"><summary>Meu cartão (QR para o totem)</summary><p class="muted">Mostre este QR no leitor do totem da recepção ou ao atendente: ele traz o seu prontuário.</p>
@@ -958,6 +960,57 @@ function acaoAgenda(caminho: string, fn: (db: any, s: portal.Sessao, req: Reques
 }
 acaoAgenda('/marcar', async (db, s, req) => { await agenda.marcar(db, s, agenda.marcarSchema.parse(req.body)); return 'agendado'; });
 acaoAgenda('/fila', async (db, s, req) => { await agenda.entrarNaFila(db, s, agenda.filaSchema.parse(req.body)); return 'fila'; });
+
+// mensagens com a equipe (ADR-704)
+const EST_MSG = `<style>.falas{list-style:none;padding:0;margin:14px 0}.falas li{border:1px solid var(--linha);border-radius:14px;padding:10px 14px;margin:10px 0;background:#fff;white-space:pre-line;overflow-wrap:anywhere}.falas .eu{background:#f0fdf6;border-color:#a9e4c3;margin-left:28px}.falas .eq{margin-right:28px}.falas .muted{white-space:normal}label.marca{font-weight:400;display:flex;gap:10px;align-items:flex-start}label.marca input{margin-top:5px;flex:0 0 auto}</style>`;
+const URGENCIA = `<div class="card aviso"><b>Não use para urgência.</b> A equipe não acompanha as mensagens a toda hora. Com febre, falta de ar, dor no peito, sangramento ou piora rápida, ligue 192 (SAMU) ou vá agora ao pronto atendimento.</div>`;
+const ALARME = `<div class="card erro" role="alert"><b>O que você escreveu pode ser um sinal de alarme.</b> A mensagem foi entregue, mas não espere a resposta: ligue 192 (SAMU) ou vá agora ao pronto atendimento.</div>`;
+const campoMsg = (rotulo: string, texto: string) => `<label for="texto">${rotulo}</label><textarea id="texto" name="texto" rows="5" required maxlength="2000">${esc(texto)}</textarea>
+<label class="marca"><input type="checkbox" name="ciente" value="sim" required> <span>Não é urgência: posso esperar a resposta da equipe.</span></label><button type="submit">Enviar mensagem</button>`;
+const SIT_MSG = { aguardando: 'aguardando a equipe', respondida: 'respondida', encerrada: 'encerrada' } as const;
+type ErroMsg = { texto: string; assunto?: string; erro: string };
+
+async function telaMensagens(res: Response, db: any, s: portal.Sessao, tok: string, e?: ErroMsg) {
+  const r = await msgp.doPaciente(db, s.paciente.id), tz = s.ctx.timezone;
+  if (!r.ativo && !r.conversas.length) return void simples(res, 404, 'Mensagens', 'O hospital não recebe mensagens pelo portal. Fale com a recepção.');
+  pagina(res, e ? 422 : 200, 'Mensagens', `${EST_MSG}${voltar}<h1>Mensagens com a equipe</h1>${e ? `<div class="card erro" role="alert">${esc(e.erro)}</div>` : ''}${r.conversas.length ? `<div class="card"><table>${r.conversas.map((c) => `<tr><td><a href="/portal/mensagens/${c.id}">${esc(c.assunto)}</a>${c.nova ? '<span class="tag">resposta nova</span>' : ''}<div class="muted">${esc(quando(c.ultima_em, tz))}</div></td><td class="v muted">${SIT_MSG[c.situacao]}</td></tr>`).join('')}</table></div>` : ''}
+<h2>Nova mensagem</h2>${r.pode_abrir ? `${URGENCIA}<form method="post" action="/portal/mensagens" class="card"><input type="hidden" name="csrf" value="${csrfDe(tok)}"><label for="assunto">Assunto</label><select id="assunto" name="assunto" required><option value="">Escolha…</option>${Object.entries(msgp.ASSUNTOS).map(([k, v]) => `<option value="${k}"${e?.assunto === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
+${campoMsg('Sua mensagem', e?.texto ?? '')}<p class="muted">A equipe responde em até ${r.dias_uteis} dia${r.dias_uteis > 1 ? 's úteis' : ' útil'}, aqui no portal. Avisamos pelo WhatsApp quando houver resposta.</p></form>`
+    : `<div class="card muted">${r.ativo ? `Você já tem ${msgp.MAX_ABERTAS} conversas abertas: continue numa delas.` : 'O hospital não recebe novas mensagens pelo portal no momento.'}</div>`}`);
+}
+async function telaConversa(res: Response, db: any, s: portal.Sessao, tok: string, id: string, alarme: boolean, e?: ErroMsg) {
+  const c = await msgp.abrirDoPaciente(db, s.paciente.id, id), tz = s.ctx.timezone;
+  pagina(res, e ? 422 : 200, 'Mensagens', `${EST_MSG}<p><a href="/portal/mensagens">← Todas as mensagens</a></p><h1>${esc(c.assunto)}</h1>${alarme ? ALARME : ''}
+<ul class="falas">${c.mensagens.map((m) => `<li class="${m.autor === 'paciente' ? 'eu' : 'eq'}"><div class="muted">${m.autor === 'paciente' ? 'Você' : esc(m.nome)} · ${esc(quando(m.em, tz))}</div>${esc(m.texto)}</li>`).join('')}</ul>
+${c.situacao === 'aguardando' ? `<div class="card ok">Mensagem entregue. A equipe responde até ${esc(quando(c.prazo!, tz))}.</div>` : c.situacao === 'encerrada' ? '<div class="card muted">Conversa encerrada. Se precisar, comece outra na página anterior.</div>' : ''}
+${e ? `<div class="card erro" role="alert">${esc(e.erro)}</div>` : ''}${c.pode_escrever ? `${URGENCIA}<form method="post" action="/portal/mensagens/${c.id}" class="card"><input type="hidden" name="csrf" value="${csrfDe(tok)}">${campoMsg('Escrever nesta conversa', e?.texto ?? '')}</form>` : ''}`);
+}
+portalRouter.get('/mensagens', (req, res) => comSessao(req, res, (db, s, tok) => telaMensagens(res, db, s, tok)));
+portalRouter.get('/mensagens/:id', (req, res) => comSessao(req, res, async (db, s, tok) => {
+  try { await telaConversa(res, db, s, tok, String(req.params.id), req.query.alarme === '1'); } catch (e) {
+    if (e instanceof AppError && e.status === 404) return void simples(res, 404, 'Mensagens', 'Conversa não encontrada.');
+    throw e;
+  }
+}));
+/** Envia e abre a conversa; com erro, volta ao formulário sem perder o que o paciente escreveu. */
+function enviarMsg(caminho: string, fn: (db: any, s: portal.Sessao, req: Request) => Promise<{ id: string; alarme: boolean }>) {
+  portalRouter.post(caminho, (req, res) => comSessao(req, res, async (db, s, tok) => {
+    if (req.body?.csrf !== csrfDe(tok)) return void simples(res, 403, 'Ação recusada', 'Abra o portal de novo e repita a ação.');
+    try {
+      const r = await fn(db, s, req);
+      res.redirect(303, `/portal/mensagens/${r.id}${r.alarme ? '?alarme=1' : ''}`);
+    } catch (e) {
+      const zod = (e as any)?.name === 'ZodError';
+      if (!zod && !(e instanceof AppError)) throw e;
+      if (e instanceof AppError && e.status === 404) return void simples(res, 404, 'Mensagens', 'Conversa não encontrada.');
+      const cx = req.body ?? {}, erro: ErroMsg = { texto: String(cx.texto ?? '').slice(0, 2000), assunto: String(cx.assunto ?? ''), erro: !zod ? (e as AppError).message : cx.ciente !== 'sim' ? 'Marque que não é urgência para enviar. Se for, ligue 192 ou vá ao pronto atendimento.' : 'Escolha o assunto e escreva a sua mensagem (de 5 a 2.000 letras).' };
+      const id = String(req.params.id ?? '');
+      if (id) await telaConversa(res, db, s, tok, id, false, erro); else await telaMensagens(res, db, s, tok, erro);
+    }
+  }));
+}
+enviarMsg('/mensagens', async (db, s, req) => msgp.nova(db, s.ctx, s.paciente.id, msgp.novaSchema.parse(req.body)));
+enviarMsg('/mensagens/:id', async (db, s, req) => msgp.continuar(db, s.ctx, s.paciente.id, String(req.params.id), msgp.continuarSchema.parse(req.body)));
 
 // remarcar (ADR-607) e reagendar a falta (ADR-608) pelo portal: os horários livres do mesmo procedimento
 const TROCA = { remarcar: ['Remarcar', 'remarcado'], reagendar: ['Novo horário para a falta', 'reagendado'] } as const;
