@@ -574,6 +574,9 @@ const TIMELINE_SQL = `
     SELECT od.created_at, 'quimio_oral', 'Quimioterapia oral · ' || ot.drug || ' · ciclo ' || od.cycle || ' · ' || od.quantity || ' comprimidos', ot.code,
            CASE WHEN od.counted_on IS NULL THEN 'em uso' ELSE 'contado' END, CASE WHEN od.adherence_pct IS NOT NULL THEN 'Adesão de ' || replace(od.adherence_pct::text, '.', ',') || '%' ELSE od.count_reason END
       FROM oral_chemo_dispensings od JOIN oral_chemo_treatments ot ON ot.id = od.treatment_id WHERE ot.patient_id = $1    UNION ALL
+    SELECT fe.signed_at, 'ficha', fe.form_name || ' · ' || pr.name, fe.code, NULL, NULL FROM clinical_form_entries fe JOIN professionals pr ON pr.id = fe.professional_id
+     WHERE fe.patient_id = $1 AND NOT EXISTS (SELECT 1 FROM clinical_form_entries s WHERE s.replaces_id = fe.id)
+    UNION ALL
     SELECT pa.recorded_at, 'alergia', 'Alergia a ' || pa.substance || ' (' || pa.severity || ')', NULL, pa.status, pa.reaction FROM patient_allergies pa WHERE pa.patient_id = $1
   ) t WHERE ($2::text IS NULL OR t.tipo = $2) ORDER BY t.em DESC LIMIT 300`;
 

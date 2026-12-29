@@ -176,6 +176,11 @@ export async function settlePorAgendamento(db: Db, ctx: Ctx, appointmentId: stri
 
 /** Entrada no estoque: soma no lote (cria se não existir) e registra o movimento. */
 export async function entrada(db: Db, ctx: Ctx, itemId: string, qtd: number, o: { lote?: string | null; validade?: string | null; nota?: string | null; actor?: string } = {}) {
+  // controlado (Portaria 344): a entrada no livro precisa do lote, da validade e do documento (ADR-699)
+  if (!(o.lote?.trim() && o.validade && o.nota?.trim())) {
+    const { rows: [c] } = await db.query(`SELECT name FROM inventory_items WHERE id = $1 AND controlled_list IS NOT NULL`, [itemId]);
+    if (c) throw new AppError(422, 'CONTROLADO_SEM_LOTE', `${c.name} é controlado: informe o lote, a validade e a nota fiscal`);
+  }
   const { rows: [m] } = await db.query(
     `WITH l AS (SELECT inventory_entrada($2, $3, $4, $5::date) AS id)
      INSERT INTO inventory_movements (tenant_id, inventory_item_id, type, quantity, actor, note, lot_id)
@@ -230,6 +235,17 @@ export async function descartarLote(db: Db, ctx: Ctx, loteId: string, motivo: st
   await audit(db, ctx, { entity: 'inventory_item', entityId: l.inventory_item_id, action: 'descarte', reason: motivo,
                          diff: { lote: l.lot, validade: l.expires_on, quantidade: Number(l.quantity) } });
   return lotesDoItem(db, l.inventory_item_id);
+}
+
+/** Mínimo, prazo do fornecedor e dias a cobrir: os números que a previsão de compra usa (ADR-700). null volta ao automático. */
+export async function definirReposicao(db: Db, ctx: Ctx, itemId: string, b: { minimo?: number; prazo_dias?: number | null; cobertura_dias?: number | null }) {
+  const { rows: [o] } = await db.query(`SELECT min_stock, lead_days, cover_days FROM inventory_items WHERE id = $1 FOR UPDATE`, [itemId]);
+  if (!o) throw new AppError(404, 'NAO_ENCONTRADO', 'Item não encontrado');
+  const antes = { minimo: Number(o.min_stock), prazo_dias: o.lead_days as number | null, cobertura_dias: o.cover_days as number | null };
+  const depois = { ...antes, ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) } as typeof antes;
+  await db.query(`UPDATE inventory_items SET min_stock = $2, lead_days = $3, cover_days = $4 WHERE id = $1`, [itemId, depois.minimo, depois.prazo_dias, depois.cobertura_dias]);
+  await audit(db, ctx, { entity: 'inventory_item', entityId: itemId, action: 'reposicao', diff: { antes, depois } });
+  return depois;
 }
 
 /** Define (ou tira, com null) a cota diária de um item: quanto pode ser reservado por dia de atendimento. */

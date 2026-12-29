@@ -68,6 +68,10 @@ const INDICADORES: Indicador[] = [
                  count(*) FILTER (WHERE quantity_on_hand = 0 AND min_stock > 0)::int AS extra
             FROM inventory_items WHERE active`,
     descricao: (n, e) => (n ? `${n} item(ns) abaixo do mínimo${e ? `, ${e} zerado(s)` : ''}` : 'Estoque acima do mínimo') },
+  // linhas do livro sem a segunda conferência (ADR-699)
+  { id: 'controlados', titulo: 'Livro de controlados', aba: 'controlados', perfis: ['farmacia', 'admin'], icone: 'prancheta', alerta: true,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE created_at < now() - interval '3 days')::int AS extra FROM controlled_ledger WHERE checked_at IS NULL`,
+    descricao: (n, e) => (n ? `${n} linha(s) sem conferência${e ? `, ${e} há mais de 3 dias` : ''}` : 'Livro conferido') },
   { id: 'glosas', titulo: 'Glosas em aberto', aba: 'glosas', perfis: ['faturamento', 'admin'], icone: 'documento', alerta: true,
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE appeal_deadline <= (now() AT TIME ZONE $1)::date + 5)::int AS extra
             FROM claim_denials WHERE status = 'aberta'`,

@@ -793,6 +793,68 @@ async function axe(p, seletor) {
     const cli = require('child_process').spawnSync('node', ['scripts/copia.mjs', 'testar', arq], { env: { ...process.env, CROFT_COPIA_SENHA: FRASE }, encoding: 'utf8' }); check('o arquivo do navegador abre no script de restauração', cli.status === 0 && /íntegra/.test(cli.stdout), cli.stdout + cli.stderr);
     check('sem erro no console (fora os esperados)', !erros.filter((e) => !/status of (400|401|403|409|422)/.test(e)).length, erros);
     }
+    if (roda(18)) {
+    secao('18. Fichas por especialidade, livro de controlados e previsão de compra (ADR-698 a 700)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 }, acceptDownloads: true }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const http = async (m, c, corpo, tk = CHAVE) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { ...(tk ? { authorization: `Bearer ${tk}` } : {}), 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n, sel) => { if (process.env.UI_SHOT) await (sel ? q.locator(sel) : q).screenshot({ path: `${process.env.UI_SHOT}/${n}.png` }); };
+    const nada = async (sel, n) => { const v = await axe(q, sel); check(`acessibilidade: ${n}`, !v.length, v); };
+    const criado = await http('POST', '/patients', { nome: 'Ficha Ui Dezoito', cpf: '69870012353', data_nascimento: '1970-02-02', telefone: '+5511986450018' });
+    const pr = (await http('GET', '/patients?busca=Ficha%20Ui')).pacientes?.[0]?.prontuario; if (!pr) throw new Error(`paciente do teste: ${JSON.stringify(criado)}`);
+
+    // administrador monta a ficha a partir de um exemplo
+    await abrirAba(q, 'fichasesp'); await q.waitForSelector('#fiNovas:not([hidden])'); await q.selectOption('#fiExemplo', 'Cardiologia'); await q.click('#fiNova'); await q.waitForSelector('#fiForm');
+    await q.fill('#fiNome', 'Cardiologia Ui'); await q.click('#fiMais'); const novo = '#fiCampos > :last-child';
+    await q.fill(`${novo} [data-c="rotulo"]`, 'Risco'); await q.selectOption(`${novo} [data-c="tipo"]`, 'escolha'); await q.fill(`${novo} [data-c="opcoes"]`, 'Baixo'); await q.click('#fiForm .primary');
+    await q.waitForFunction(() => /duas opções/.test(document.querySelector('#fiErro').textContent)); check('o erro da ficha aparece no formulário, sem perder o que foi escrito', await q.inputValue(`${novo} [data-c="rotulo"]`) === 'Risco');
+    await q.fill(`${novo} [data-c="opcoes"]`, 'Baixo; Médio; Alto'); await q.click(`${novo} [data-a="sobe"]`); check('mover o campo mantém o foco no botão dele', await q.evaluate(() => document.activeElement?.dataset.a === 'sobe'));
+    await q.click('#fiVer'); await q.waitForSelector('.fi-previa'); await foto('ficha-editor'); await nada('#tab-fichasesp', 'montar ficha');
+    await q.click('#fiForm .primary'); await q.waitForFunction(() => /Cardiologia Ui/.test(document.querySelector('#fiLista').textContent)); check('ficha salva aparece na lista', !(await q.locator('#fiForm').count()));
+
+    // médico preenche no consultório
+    await abrirAba(q, 'consultorio'); await q.fill('#cmProntuario', pr); await q.click('#cmBuscar'); await q.waitForSelector('#cmFichas [data-r="nova"]'); await q.selectOption('#cmFichas [data-r="qual"]', { label: 'Cardiologia Ui' });
+    const F = '#cmFichas form', campo = (n) => q.locator(`${F} [data-f]`, { hasText: n }).first();
+    const preencher = async (pas, pad) => { await q.click('#cmFichas [data-r="nova"]'); await q.waitForSelector(F); await q.locator(`${F} [data-r="prof"]`).selectOption({ index: 1 }); await campo('Pressão sistólica').locator('input').fill(pas); await campo('Pressão diastólica').locator('input').fill(pad); };
+    await preencher('900', ''); await q.click(`${F} .primary`); await q.waitForFunction((s) => /máximo é 300/.test(document.querySelector(s).textContent), F);
+    check('cada campo errado diz o motivo e o foco vai para o primeiro', /Preencha Pressão diastólica/.test(await q.locator(F).textContent()) && await q.evaluate(() => /sistólica/.test(document.activeElement?.closest('[data-f]')?.textContent ?? '')));
+    await campo('Pressão sistólica').locator('input').fill('150'); await q.click('#cmBuscar'); await q.waitForTimeout(600); await q.waitForSelector(F);
+    check('redesenhar a tela não perde o que estava sendo preenchido', await campo('Pressão sistólica').locator('input').inputValue() === '150');
+    await campo('Pressão diastólica').locator('input').fill('95'); await campo('Peso').locator('input').fill('80,5'); await campo('Sintomas').getByLabel('Palpitação').check(); await campo('NYHA').getByLabel('II', { exact: true }).check(); await foto('ficha-preencher', '#cmFichas'); await nada('#cmFichas', 'preencher ficha');
+    await q.click(`${F} .primary`); await q.waitForSelector('#cmFichas .fi-feita'); const feita = await q.locator('#cmFichas .fi-feita').first().textContent();
+    check('ficha assinada mostra as respostas com unidade', /150 mmHg/.test(feita) && /80,5 kg/.test(feita) && /Palpitação/.test(feita), feita);
+    await q.selectOption('#cmFichas [data-r="qual"]', { label: 'Cardiologia Ui' }); await preencher('130', '85'); await q.click(`${F} .primary`); await q.waitForSelector('#cmFichas .fi-graf'); check('com duas fichas, os números viram gráfico', await q.locator('#cmFichas .fi-graf').count() === 2);
+    await q.locator('#cmFichas [data-corr]').first().click(); await q.locator(`${F} [data-r="motivo"]`).fill('medida repetida'); await campo('Pressão sistólica').locator('input').fill('135'); await q.click(`${F} .primary`);
+    await q.waitForSelector('#cmFichas .fi-velha'); check('a correção fica ao lado da original riscada', /corrigida pela FIC-/.test(await q.locator('#cmFichas .fi-velha').textContent()) && /medida repetida/.test(await q.locator('#cmFichas .fi-feita').first().textContent()));
+    await q.locator('#cmFichas').scrollIntoViewIfNeeded(); await foto('ficha-graficos', '#cmFichas'); await nada('#cmFichas', 'fichas e gráficos');
+    await q.locator('#cmFichas [data-usar]').first().click(); await q.waitForSelector('#modal[open] [name="modelo"]'); await q.click('#modalOk'); await q.waitForSelector('#modal[open] [name="objetivo"]');
+    check('a ficha vai para o objetivo da evolução', /Pressão sistólica: 135 mmHg/.test(await q.inputValue('#modal [name="objetivo"]'))); await q.keyboard.press('Escape'); await q.waitForSelector('#modal:not([open])', { state: 'attached' });
+
+    // livro de controlados: admin abre e lança; outra pessoa confere
+    const inv = (await http('GET', '/inventory')).itens, it = inv.find((x) => x.codigo === 'QT-OXALI100'), it2 = inv.find((x) => x.codigo === 'INS-SF100');
+    await abrirAba(q, 'controlados'); await q.waitForSelector('#ctNovoItem option:nth-child(2)', { state: 'attached' }); await q.selectOption('#ctNovoItem', it.id); await q.selectOption('#ctNovaLista', 'A1'); await q.click('#ctAbrir button'); await q.waitForSelector(`[data-ct-ver="${it.id}"]`);
+    await q.click(`[data-ct-ver="${it.id}"]`); await q.waitForSelector('#ctLivro [data-ct-per]'); await q.locator('#ctLivro [data-ct-per]').first().click(); await q.waitForSelector('#modal[open]');
+    await q.selectOption('#modal [name="causa"]', 'roubo'); await q.fill('#modal [name="quantidade"]', '1'); await q.fill('#modal [name="descricao"]', 'armário arrombado'); await q.click('#modalOk');
+    await q.waitForFunction(() => /boletim de ocorrência/.test(document.querySelector('#toast').textContent)); check('roubo sem boletim: a mensagem diz o que falta', true);
+    await q.locator('#ctLivro [data-ct-per]').first().click(); await q.selectOption('#modal [name="causa"]', 'quebra'); await q.fill('#modal [name="quantidade"]', '1'); await q.fill('#modal [name="descricao"]', 'frasco caiu'); await q.click('#modalOk');
+    await q.waitForFunction(() => /frasco caiu/.test(document.querySelector('#ctLivro').textContent)); check('a perda entra no livro na hora', true);
+    const senha = 'TelaLivro2026x', u = await http('POST', '/users', { nome: 'Farmácia Ui Dezoito', email: 'ui18@hospital.test', papel: 'farmacia' }), t0 = (await http('POST', '/auth/login', { email: 'ui18@hospital.test', senha: u.senha_provisoria }, '')).token;
+    await http('POST', '/auth/password', { senha_atual: u.senha_provisoria, nova_senha: senha }, t0); await q.evaluate((k) => { sessionStorage.clear(); sessionStorage.setItem('ligasystemKey', k); }, t0); await q.reload(); await q.waitForSelector('#app:not([hidden])');
+    await abrirAba(q, 'controlados'); await q.waitForSelector('#ctTodas'); await foto('controlados'); await nada('#tab-controlados', 'livro de controlados'); await q.check('#ctTodas'); await q.click('#ctConf'); await q.waitForSelector('#modal[open]'); await q.click('#modalOk');
+    await q.waitForFunction(() => /Todas as linhas foram conferidas/.test(document.querySelector('#ctPend').textContent)); check('outra pessoa confere tudo de uma vez', true);
+    await q.click(`[data-ct-ver="${it.id}"]`); await q.waitForSelector('#ctLivro table'); await foto('livro', '#ctLivro');
+    await q.fill('#ctResp', 'Ana RT CRF 1'); const [w] = await Promise.all([q.context().waitForEvent('page'), q.click('#ctPeriodo button[value="imprimir"]')]); await w.waitForLoadState(); const tx = await w.locator('body').textContent();
+    check('o livro abre pronto para imprimir', /Livro de registro/.test(tx) && /todas conferidas/.test(tx) && /Ana RT CRF 1/.test(tx)); if (process.env.UI_SHOT) await w.pdf({ path: `${process.env.UI_SHOT}/livro.pdf`, preferCSSPageSize: true, printBackground: true }).catch(() => {}); await w.close();
+
+    // previsão de compra
+    await abrirAba(q, 'compras'); await q.waitForSelector(`[data-pv-q="${it2.id}"]`); await foto('compras'); await nada('#tab-compras', 'compras');
+    await q.locator(`[data-pv-aj="${it2.id}"]`).click(); await q.fill('#modal [name="prazo"]', '12'); await q.click('#modalOk'); await q.waitForFunction((id) => /12 dia/.test(document.querySelector(`[data-pv-aj="${id}"]`)?.closest('tr').textContent ?? ''), it2.id);
+    while (await q.locator('[data-pv-l]:checked').count()) await q.locator('[data-pv-l]:checked').first().uncheck(); check('sem nada marcado, não pede', await q.locator('#pcPedirSug').isDisabled());
+    await q.check(`[data-pv-l="${it2.id}"]`); await q.fill(`[data-pv-q="${it2.id}"]`, '40'); await q.click('#pcPedirSug'); await q.waitForSelector('#modal[open]'); await q.click('#modalOk'); await q.waitForFunction(() => /PC-\d{4}-/.test(document.querySelector('#pcList').textContent));
+    check('pede a quantidade que a farmácia ajustou', /: 40 /.test(await q.locator('#pcList').textContent())); await q.check('#pcTodos'); await q.waitForFunction(() => /coberto/.test(document.querySelector('#pcSug').textContent)); check('mostra os cobertos quando pedido', true);
+    await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); for (const t of ['compras', 'controlados', 'fichasesp']) { await abrirAba(q, t); await q.waitForTimeout(500); check(`celular: ${t} não rola de lado`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await foto(`cel-${t}`); }
+    check('sem erro no console (fora os esperados)', !erros.filter((e) => !/status of (400|401|403|409|422)/.test(e)).length, erros);
+    await q.context().close();
+    }
     if (roda(8)) {
     secao('8. Todas as telas no celular (iPhone 13): sem rolagem lateral e alvos de toque de 24 px (ADR-521)');
     const cel = await entrar(b, { ...devices['iPhone 13'] });

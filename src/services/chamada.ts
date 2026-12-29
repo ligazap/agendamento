@@ -79,7 +79,7 @@ export const nomeTv = (nome: string) => {
   return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0];
 };
 
-const SQL = `SELECT q.*, p.name AS paciente, p.medical_record, a.protocol, a.start_at, a.status AS ag_status, pr.name AS procedimento,
+const SQL = `SELECT q.*, p.name AS paciente, p.medical_record, a.protocol, a.start_at, a.status AS ag_status, a.professional_id AS ag_profissional_id, pr.name AS procedimento,
                     r.name AS sala, cr.name AS sala_chamada, dk.name AS guiche, cx.name AS caixa
                FROM queue_tickets q JOIN patients p ON p.id = q.patient_id JOIN appointments a ON a.id = q.appointment_id
                JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms r ON r.id = q.room_id LEFT JOIN rooms cr ON cr.id = q.called_room_id
@@ -90,7 +90,7 @@ const view = (q: any) => ({
   situacao: (q.status === 'em_atendimento' && q.ag_status === 'realizado' ? 'concluido' : q.status) as (typeof SITUACOES)[number] | 'concluido',
   prioridade: q.priority as number, motivo_prioridade: q.priority_reason as Motivo | null,
   paciente: { nome: q.paciente as string, prontuario: q.medical_record as string },
-  agendamento: { id: q.appointment_id as string, protocolo: q.protocol as string, inicio: q.start_at as Date, situacao: q.ag_status as string, procedimento: q.procedimento as string },
+  agendamento: { id: q.appointment_id as string, protocolo: q.protocol as string, inicio: q.start_at as Date, situacao: q.ag_status as string, procedimento: q.procedimento as string, profissional_id: q.ag_profissional_id as string | null },
   sala: { id: q.room_id as string, nome: q.sala as string },
   chamada: q.called_at ? { em: q.called_at as Date, primeira_em: q.first_called_at as Date, sala: q.sala_chamada as string, vezes: q.call_count as number, por: q.called_by as string } : null,
   transferencias: q.transfer_count as number, aviso_de_vez_em: q.turn_notified_at as Date | null,

@@ -809,6 +809,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-695: login em duas etapas (28/12/2026)
 - [x] ADR-696: cópia de segurança (28/12/2026)
 - [x] ADR-697: plano para queda de internet (28/12/2026)
+- [x] ADR-698: fichas por especialidade (28/12/2026)
+- [x] ADR-699: livro de medicamentos controlados (28/12/2026)
+- [x] ADR-700: previsão de compra (28/12/2026)
 
 ### Módulos restantes do LigaSystem (contagem desde 22/12/2026: 29 criados; concluído em 22/12/2026)
 Lacunas conferidas no código em 22/12/2026; todos os módulos criados (ADR-340 a 344 fecharam a lista); próximo: LigaZap e depois o visual. O carro de emergência saiu da lista: já existe no SOS (ADR-035).

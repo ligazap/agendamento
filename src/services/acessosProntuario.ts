@@ -103,7 +103,7 @@ export async function justificar(db: Db, ctx: Ctx, b: z.infer<typeof justificarS
 /** Caminho da API → de quem é o prontuário e que tela é. Rota nova que lê o prontuário de um paciente entra aqui. */
 export function leitura(caminho: string, query: Record<string, unknown>): { ref: Ref; tela: Tela; detalhe: string | null } | null {
   const prontuario = typeof query.prontuario === 'string' ? query.prontuario.trim().slice(0, 40) : '';
-  if (/^\/records(\/timeline|\/vital-signs)?$/.test(caminho)) return prontuario ? { ref: { prontuario }, tela: 'prontuario', detalhe: null } : null;
+  if (/^\/records(\/timeline|\/vital-signs|\/forms)?$/.test(caminho)) return prontuario ? { ref: { prontuario }, tela: 'prontuario', detalhe: null } : null;
   const mod = caminho.match(/^\/([a-z0-9-]+)\/patient$/);
   if (mod) return prontuario ? { ref: { prontuario }, tela: 'modulo', detalhe: mod[1] } : null;
   const pac = caminho.match(/^\/patients\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(ficha|linha-do-tempo|anexos\/([0-9a-f-]{36}))$/i);

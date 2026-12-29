@@ -69,7 +69,7 @@ export const MODULOS = [
   { id: 'assistencial', nome: 'Assistencial', icone: 'coracao', secao: 'clinico', plano: 'clinicas', roda: true,
     descricao: 'Cuidado direto ao paciente: atendimento médico, enfermagem, internação crítica e prontuário.', telas: [
       t('Prontuário Eletrônico (PEP)', 'prontuario', ['planoalta', 'sintomas', 'tabagismo'], { desc: 'Alergias, problemas por CID-10, evoluções SOAP assinadas e linha do tempo.' }),
-      t('Consultório Médico', 'consultorio', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'sumarios', 'encaminhadores'],
+      t('Consultório Médico', 'consultorio', ['atestados', 'receitas', 'encaminhamentos', 'pedidosexame', 'relmedicos', 'sumarios', 'encaminhadores', 'fichasesp'],
         { desc: 'A área do médico para a consulta: fila do consultório, evolução SOAP, sinais vitais, os documentos (atestado, receita, encaminhamento, pedido de exames, relatório, sumário de alta) e a conclusão do atendimento.' }),
       t('Pronto-Atendimento', 'pa', ['portaagulha'], { desc: 'Urgência: chegada, classificação de risco, sepse com antibiótico em 60 min e desfecho.' }),
       t('Enfermagem', 'enfermagem', ['aprazamento', 'balancohidrico', 'glasgow', 'news', 'sondavesical', 'puncaovenosa', 'contencao', 'transporteinterno', 'escala'],
@@ -136,7 +136,8 @@ export const MODULOS = [
     descricao: 'Abastecimento do hospital: estoque, farmácia, compras e OPME.', telas: [
       t('Estoque', 'estoque', [], { desc: 'Saldo, reservas por agendamento e alertas de mínimo e validade.' }),
       t('Farmácia', 'validacaofarmacia', [], { desc: 'Fila das infusões pendentes de validação farmacêutica, com alertas de estoque.' }),
-      t('Compras', 'compras', [], { desc: 'Sugestão pelo mínimo, pedido, aprovação e recebimento.' }),
+      t('Medicamentos controlados', 'controlados', [], { desc: 'Livro da Portaria 344 por lote, com perdas, segunda conferência e impressão.' }),
+      t('Compras', 'compras', [], { desc: 'O que comprar, quanto e até quando, pelo consumo e pela agenda; pedido, aprovação e recebimento.' }),
       t('Licitações', 'licitacoes', [], { desc: 'Cotação, pregão, contratos e execução.' }),
       t('Consignados / OPME', 'estoque', [], { plano: 'hospitais_cc', ir: { stockCat: 'opme' }, desc: 'Órteses, próteses e materiais especiais por cirurgia.' }),
     ] },
@@ -212,7 +213,7 @@ export const RELACOES = [
   ['agenda', 'fila', 'pedidosencaixe'],
   ['fatpainel', 'glosas', 'retorno'],
   ['glosas', 'glanalise', 'retorno', 'contasaud'],
-  ['estoque', 'compras'],
+  ['estoque', 'compras', 'controlados'],
   ['quimio', 'radioterapia', 'reuniao', 'ciclos'],
   ['pa', 'prontuario', 'leitos'],
   ['pacientes', 'agenda', 'internacao'],
