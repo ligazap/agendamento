@@ -189,6 +189,14 @@ const MONTAR = {
           ${d.series.length ? `<div class="fi-grafs">${d.series.map(G.grafico).join('')}</div>` : ''}<p>${atalho('qualidadevida', 'Abrir Qualidade de vida')}</p></article>`;
       });
     } catch { box.innerHTML = ''; }
+    const cx = $('#peCuidador');   // sobrecarga de quem cuida (ADR-714): some quando não há avaliação
+    try {
+      await buscar('cdl', `/family-care/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, cx, (d) => {
+        const u = d.avaliacoes[0]; if (!u) { cx.innerHTML = ''; return; }
+        cx.innerHTML = `<article class="pe-cartao"><header><h4>Quem cuida</h4>${u.motivos.length ? (u.revisao ? selo('revisado', 'ok') : selo('a revisar', 'alerta')) : ''}<span class="sub">${esc(G.dataHoraAno(u.em).slice(0, 10))}</span></header>
+          <p>${esc(u.cuidador.nome)} (${esc(u.cuidador.parentesco)}): sobrecarga ${esc(u.nivel)}, <b>${esc(u.total)} de 100</b>.${u.motivos.length ? ` ${esc(u.motivos.join('; '))}.` : ''}</p><p>${atalho('cuidador', 'Abrir Cuidador e luto')}</p></article>`;
+      });
+    } catch { cx.innerHTML = ''; }
   },
   async anexos() {
     const box = $('#peAnexos'), id = A.r.paciente.id;

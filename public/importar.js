@@ -61,7 +61,7 @@ export async function lerXlsx(buf) {
   }
   return Array.from(linhas, (l) => l ?? []);
 }
-async function lerArquivo(arq) {
+export async function lerArquivo(arq) {
   if (arq.size > 5 * 1024 * 1024) throw new Error('O arquivo passa de 5 MB: divida a planilha.');
   const buf = await arq.arrayBuffer();
   if (/\.xls$/i.test(arq.name)) throw new Error('Formato antigo do Excel (.xls): salve como .xlsx ou .csv e envie de novo.');

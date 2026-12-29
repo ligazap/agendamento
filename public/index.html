@@ -129,6 +129,7 @@
         <button data-tab="compras" data-compras>Compras</button>
         <button data-tab="controlados" data-compras>Medicamentos controlados</button>
         <button data-tab="fila">Fila de espera</button>
+        <button data-tab="regulacao">Regulação SUS (SISREG)</button>
         <button data-tab="retornos">Retornos</button>
         <button data-tab="chamada">Chamada</button>
         <button data-tab="sintomas">Sintomas</button>
@@ -368,6 +369,7 @@
           <button data-tab="acompanhanterm">Acompanhante na RM</button>
         <button data-tab="reuniao">Reunião multidisciplinar</button>
         <button data-tab="rhc">Estadiamento e RHC</button>
+        <button data-tab="sobrevida">Sobrevida</button>
         <button data-tab="paliativos">Cuidados paliativos</button>
         <button data-tab="conciliacao">Conciliação medicamentosa</button>
         <button data-tab="farmacovigilancia">Farmacovigilância</button>
@@ -378,6 +380,7 @@
         <button data-tab="dor">Controle da dor</button>
         <button data-tab="distress">Distress psicossocial</button>
         <button data-tab="qualidadevida">Qualidade de vida</button>
+        <button data-tab="cuidador">Cuidador e luto</button>
         <button data-tab="navegacao">Navegação</button>
         <button data-tab="fertilidade">Oncofertilidade</button>
         <button data-tab="sobrevivencia">Sobrevivência</button>
@@ -2075,7 +2078,7 @@
 
           <div id="pePainel-estadiamento" data-pe-painel="estadiamento" role="tabpanel" aria-labelledby="peAba-estadiamento" hidden><div id="peRhc"></div></div>
           <div id="pePainel-navegacao" data-pe-painel="navegacao" role="tabpanel" aria-labelledby="peAba-navegacao" hidden><div id="peNav"></div></div>
-          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidLista"></div></div>
+          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidador"></div><div id="peCuidLista"></div></div>
 
           <div id="pePainel-linha" data-pe-painel="linha" role="tabpanel" aria-labelledby="peAba-linha" hidden>
             <div class="pe-filtros"><select id="ppTipo" aria-label="Tipo de registro"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select></div>
@@ -2567,6 +2570,19 @@
         <div id="blList"></div>
       </section>
 
+      <section id="tab-regulacao" class="tab" hidden>
+        <p class="muted small">Pacientes enviados pela central de regulação e as vagas que o hospital oferece. O Croft não se conecta ao SISREG: digite ou importe a planilha, e lance lá a baixa e a devolução.</p>
+        <div id="rgsResumo" class="ld-resumo"></div>
+        <div class="toolbar" id="rgsAcoes" hidden><button type="button" id="rgsNova" class="primary">Nova solicitação</button><label class="inline">Importar planilha <input type="file" id="rgsArquivo" accept=".csv,.xlsx"></label><button type="button" id="rgsModelo">Baixar modelo</button></div>
+        <div id="rgsPlanilha"></div>
+        <div id="rgsDetalhe"></div>
+        <h3>Solicitações</h3>
+        <form id="rgsFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="rgsSituacao"><option value="pendentes">Pendentes</option><option value="encerradas">Encerradas</option><option value="todas">Todas</option></select></label><input id="rgsBusca" aria-label="Buscar solicitação" placeholder="Código, nome ou CPF"><button>Buscar</button></form>
+        <div id="rgsLista"></div>
+        <h3>Vagas do mês</h3>
+        <div class="toolbar"><label class="inline">Mês <input type="month" id="rgsMes" required></label><button type="button" id="rgsOferta">Informar vagas</button></div>
+        <div id="rgsVagas"></div>
+      </section>
       <section id="tab-fila" class="tab" hidden><div id="waitList"></div></section>
       <section id="tab-preconsulta" class="tab" hidden>
         <div class="toolbar">
@@ -2744,6 +2760,35 @@
         <div id="qdvPaciente"></div>
         <h3>Pioraram, a revisar</h3><div id="qdvRevisar"></div>
         <h3>Respostas dos últimos 30 dias</h3><div id="qdvRecentes"></div>
+      </section>
+      <section id="tab-sobrevida" class="tab" hidden>
+        <p class="muted small">Curvas de sobrevida (Kaplan-Meier) a partir das fichas de Estadiamento e RHC. O tempo conta do diagnóstico até o óbito registrado ou até o último contato: um atendimento no hospital ou o contato anotado aqui.</p>
+        <form id="sbvFiltros" class="toolbar" data-sem-rascunho>
+          <label class="inline">Comparar <select name="comparar"><option value="estadio">por estádio</option><option value="tumor">por tumor</option><option value="geral">não comparar</option></select></label>
+          <label class="inline">Tumor <select name="tumor"><option value="">Todos</option></select></label>
+          <label class="inline">Estádio <select name="estadio"><option value="">Todos</option><option>I</option><option>II</option><option>III</option><option>IV</option></select></label>
+          <label class="inline">Diagnóstico de <input type="number" name="de" min="1950" max="2100" class="sbv-ano" aria-label="Diagnóstico a partir do ano"></label>
+          <label class="inline">a <input type="number" name="ate" min="1950" max="2100" class="sbv-ano" aria-label="Diagnóstico até o ano"></label>
+          <button>Atualizar</button>
+        </form>
+        <div id="sbvResumo" class="ld-resumo"></div>
+        <div id="sbvCurvas"></div>
+        <h3>Sem acompanhamento</h3>
+        <div class="toolbar"><input id="sbvBusca" placeholder="Prontuário"><button type="button" id="sbvVer">Ver ficha</button></div>
+        <div id="sbvPaciente"></div>
+        <div id="sbvSem"></div>
+        <div id="sbvObito"></div>
+      </section>
+      <section id="tab-cuidador" class="tab" hidden>
+        <p class="muted small">Quem cuida também adoece: dez perguntas medem a sobrecarga, de 0 a 100 (maior é mais pesado). As perguntas são do Croft, sem validação científica: use para comparar a pessoa com ela mesma. Depois do óbito, a equipe acompanha a família com contatos marcados.</p>
+        <div class="toolbar"><input id="cdlBusca" placeholder="Prontuário"><button type="button" id="cdlVer">Ver paciente</button><button type="button" id="cdlAtualizar">Atualizar</button><button type="button" id="cdlNova" class="primary">Avaliar cuidador</button></div>
+        <div id="cdlResumo" class="ld-resumo"></div>
+        <div id="cdlForm"></div>
+        <div id="cdlPaciente"></div>
+        <h3>Cuidadores a revisar</h3><div id="cdlRevisar"></div>
+        <div id="cdlReavaliar"></div>
+        <h3>Famílias em acompanhamento</h3><div id="cdlFamilias"></div>
+        <h3>Óbitos sem acompanhamento</h3><div id="cdlSem"></div>
       </section>
       <section id="tab-distress" class="tab" hidden>
         <div class="toolbar">

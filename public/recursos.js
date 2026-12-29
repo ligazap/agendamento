@@ -270,6 +270,12 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzz', data: 'dezembro de 2026', titulo: 'Sobrevida, regulação do SUS, cuidador e luto', aba: 'regulacao', itens: [
+    'Regulação SUS: as solicitações do SISREG com prazo, agendamento, baixa e devolução da vaga, digitadas ou importadas da planilha. O Croft não se conecta ao SISREG.',
+    'Sobrevida: curvas por estádio e por tumor a partir das fichas do registro de câncer, e a lista de quem está sem contato há mais de um ano.',
+    'Cuidador: dez perguntas medem a sobrecarga de quem cuida. Sobrecarga alta, risco ou pedido de ajuda vão para a revisão da equipe.',
+    'Luto: depois do óbito, os contatos com a família ficam marcados até um ano. Quem liga é a equipe, nenhuma mensagem sai sozinha.',
+  ] },
   { versao: '2026-12-zzzzzzz', data: 'dezembro de 2026', titulo: 'Falta automática, recurso de negativa e qualidade de vida', aba: 'semdesfecho', itens: [
     'Passou o dia e o paciente não veio: o agendamento vira falta sozinho. Quem tem senha, evolução ou outro sinal de que veio não é marcado.',
     'Atendimentos sem desfecho: a lista dos dias passados em aberto, para marcar realizado ou falta de uma vez. A falta errada pode ser corrigida.',

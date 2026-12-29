@@ -23,8 +23,10 @@
   --shadow-1: 0 1px 2px rgb(20 38 58 / .06);
   --shadow-2: 0 2px 6px rgb(20 38 58 / .08), 0 12px 32px rgb(20 38 58 / .16);
   --radius: 8px; --radius-s: 6px;
+  --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600;   /* séries de gráfico, sempre nesta ordem (ADR-712) */
 }
 html[data-tema="escuro"] {
+  --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05;
   --bg: #0b141d; --card: #121f2c; --ink: #e4edf5; --titulo: #cfe2f3; --muted: #9bb0c3; --line: #24384a;
   --surface-2: #0f1a26; --th-bg: #172838; --th-ink: #a9c3d9; --row-hover: #182b3c; --field: #0d1823; --field-line: #35506a;
   --primaria: #1d5c99; --primaria-2: #2769ab; --brand: #8cc4f2; --brand-2: #1a3650; --accent: #6db4ef; --cyan: #6db4ef; --cap: #cfe2f3; --foco: #8cc4f2;
