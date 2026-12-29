@@ -142,6 +142,15 @@ const MONTAR = {
           <ol class="pe-ciclos" aria-label="Ciclos">${cs.map((c) => `<li class="${c.feito ? 'is-feito' : ''}"><b>C${esc(c.n)}</b>${c.l.map((x) => `<small>D${esc(x.dia)} · ${esc(G.dataHoraAno(x.inicio).slice(0, 10))} · ${esc(G.textoSituacao(x.status))}</small>`).join('')}</li>`).join('')}</ol></article>`;
       }).join('');
     });
+    const pr = encodeURIComponent(A.r.paciente.prontuario), bd = $('#peDose'), bm = $('#peAltoCusto');   // ADR-716 e 717: somem quando não há o que mostrar
+    await buscar('dose', `/dose-intensity/patient?prontuario=${pr}`, bd, (d) => {
+      const l = d.tratamentos.filter((t) => t.dose_pct != null).slice(0, 3); if (!l.length) { bd.innerHTML = ''; return; }
+      bd.innerHTML = `<article class="pe-cartao"><header><h4>Dose planejada e realizada</h4>${l[0].abaixo ? selo(`abaixo de ${d.regras.ALVO}%`, 'alerta') : ''}</header>${l.map((t) => `<p><b>${esc(t.protocolo.nome)}</b>: ${t.intensidade_pct == null ? `${t.dose_pct}% da dose` : `intensidade ${t.intensidade_pct}% (dose ${t.dose_pct}%${t.ciclos.length > 1 ? `, tempo ${t.tempo_pct}%` : ''})`}, ${t.ciclos.length} ciclo(s).</p>`).join('')}<p>${atalho('dosequimio', 'Abrir Dose planejada e realizada')}</p></article>`;
+    });
+    await buscar('altocusto', `/drug-access/patient?prontuario=${pr}`, bm, (d) => {
+      if (!d.pedidos.length) { bm.innerHTML = ''; return; }
+      bm.innerHTML = `<article class="pe-cartao"><header><h4>Medicamento de alto custo</h4>${d.pedidos.some((x) => x.alertas.some((y) => y.tipo === 'falta')) ? selo('pode faltar', 'alerta') : ''}</header>${d.pedidos.map((x) => `<p><b>${esc(x.medicamento)}</b> (${esc(x.via_nome)}, ${esc(x.situacao)}): saldo de ${esc(x.saldo)} ${esc(x.unidade_nome)}.${x.alertas.map((y) => ` ${esc(y.texto)}.`).join('')}</p>`).join('')}<p>${atalho('altocusto', 'Abrir Medicamento de alto custo')}</p></article>`;
+    });
   },
   async exames() {
     registros('exames', $('#peExLista'), 'Nenhum exame de patologia, laboratório ou biomarcador registrado.');

@@ -8525,6 +8525,7 @@ async function main() {
     await pacienteDensoE2e(q1);
     await secaoFaltaRecursoQualidade(q1);
     await secaoSobrevidaRegulacaoCuidador(q1);
+  await secaoDepoisDaQuimio(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
   }
 
@@ -18858,7 +18859,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 20 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 22 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18881,7 +18882,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 20 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque","controlados","alto_custo"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 22 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -23580,4 +23581,111 @@ async function secaoSobrevidaRegulacaoCuidador(q1: (sql: string, params?: unknow
   const novas = ['cancer_follow_ups', 'regulation_offers', 'regulation_returns', 'regulation_requests', 'caregiver_assessments', 'bereavement_followups', 'bereavement_contacts'];
   const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'regulation_returns', 'UPDATE') AS up FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
   const alheio = await linhasOutroTenant(novas); check('RLS nas 7 tabelas, sem DELETE, devolução sem UPDATE, outro hospital não vê nada', rl.rls === 7 && rl.pol === 7 && !rl.del && !rl.up && alheio === 0, [rl, alheio]);
+}
+
+async function secaoDepoisDaQuimio(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB5. Ligação após a quimio, alto custo, dose planejada e realizada (ADR-715 a 717)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo', MED = '30000000-0000-4000-8000-000000000002', ENF = '30000000-0000-4000-8000-000000000006', FAR = '30000000-0000-4000-8000-000000000007', CAD = '42000000-0000-4000-8000-000000000001';
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), soma = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const A = (m: string, p: string, b?: unknown) => call('admin', m, `/api/v1${p}`, b), F = (m: string, p: string, b?: unknown) => call('farmacia', m, `/api/v1${p}`, b), Rc = (m: string, p: string, b?: unknown) => call('recepcao', m, `/api/v1${p}`, b), Ft = (m: string, p: string, b?: unknown) => call('faturamento', m, `/api/v1${p}`, b);
+  const cod = (r: any) => r.body?.erro?.codigo;
+  const paciente = async (nome: string, pr: string, fone: string, cpf: string | null = null) => (await q1(`INSERT INTO patients (tenant_id, name, phone_whatsapp, medical_record, birth_date, cpf) VALUES ($1, $2, $4, $3, '1960-02-02', $5) RETURNING id`, [T, nome, pr, fone, cpf]))[0].id as string;
+  const [pq] = await q1(`INSERT INTO procedures (tenant_id, name, code, appointment_type, default_subtype, duration_minutes, room_kind) SELECT tenant_id, 'Quimio 717', 'QT-717', appointment_type, default_subtype, duration_minutes, room_kind FROM procedures WHERE id = '70000000-0000-4000-8000-000000000030' RETURNING id`);
+  const proto = async (nome: string, dias: number | null, apl: number[]) => (await q1(`INSERT INTO therapy_protocols (tenant_id, procedure_id, code, name, infusion_minutes, cycle_days, application_days) VALUES ($1, $2, $3, $4, 60, $5, $6) RETURNING id`, [T, pq.id, nome.replace(/\W/g, '').toUpperCase(), nome, dias, apl]))[0].id as string;
+  const droga = async (p: string, d: string, dias = 'D1', max: number | null = null) => (await q1(`INSERT INTO protocol_drugs (tenant_id, protocol_id, drug, dose, dose_unit, route, days, max_dose_mg) VALUES ($1, $2, $3, 60, 'mg/m2', 'IV', $4, $5) RETURNING id`, [T, p, d, dias, max]))[0].id as string;
+  let k = 0;
+  /** Infusão pronta no banco: `fim` é o término; itens = [droga, calculada, final, administrada ou null]. */
+  const infusao = async (pac: string, pt: string | null, fim: Date, o: { ciclo?: number; dia?: number; status?: string; itens?: [string, number, number, (number | null)?, string?][] } = {}) => { k++;
+    const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, chair_id, therapy_protocol_id, cycle_number, cycle_day, start_at, end_at, source, created_by) VALUES ($1, $2, 'medicacao', 'infusao', $3, $4, $5, $6, (SELECT room_id FROM chairs WHERE id = $7), $7, $8, $9, $10, $11::timestamptz - interval '1 hour', $11, 'recepcao', 'e2e') RETURNING id`,
+      [T, `AG-717-${k}`, o.status ?? 'realizado', pac, MED, pq.id, CAD, pt, o.ciclo ?? null, o.dia ?? null, fim]);
+    if (o.itens) { const [q] = await q1(`INSERT INTO chemo_prescriptions (tenant_id, code, appointment_id, patient_id, protocol_id, prescriber_id, cycle, weight_kg, height_cm, bsa, bsa_real, sex, age, status, prescribed_by, validated_by, validated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 70, 170, 1.8, 1.8, 'F', 60, 'validada', 'e2e', 'e2e', now()) RETURNING id`, [T, `QT-717-${k}`, a.id, pac, pt, MED, o.ciclo ?? 1]);
+      for (const [pd, calc, fin, dada, dias] of o.itens) { const [i] = await q1(`INSERT INTO chemo_prescription_items (tenant_id, prescription_id, protocol_drug_id, position, drug, dose_ref, dose_unit, route, days, calculated_mg, reduction_pct, final_mg) SELECT tenant_id, $2, id, 1, drug, dose, dose_unit, route, $5, $3::numeric, round(100 - $4::numeric / $3::numeric * 100, 1), $4 FROM protocol_drugs WHERE id = $1 RETURNING id`, [pd, q.id, calc, fin, dias ?? 'D1']);
+        if (dada != null) await q1(`INSERT INTO drug_administrations (tenant_id, appointment_id, prescription_item_id, status, dose_mg, checklist, nurse_id, checker_id, started_by, ended_at, interruption_reason, no_scan_reason) VALUES ($1, $2, $3, $4, $5, '{}', $6, $7, 'e2e', now(), $8, 'teste automático')`, [T, a.id, i.id, dada < 0 ? 'interrompida' : 'concluida', Math.abs(dada), ENF, FAR, dada < 0 ? 'Reação' : null]); } }
+    return a.id as string; };
+  const h = (n: number) => new Date(Date.now() - n * 36e5), d = (n: number) => new Date(Date.parse(`${soma(hoje, n)}T15:00:00Z`));
+
+  // ---- ligação depois da infusão
+  const pL = await proto('Ligação 715', 21, [1]), c = await Promise.all(['Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete'].map((n, i) => paciente(`Ligada ${n}`, `PT715${'ABCDEFG'[i]}`, `+551198645080${i}`)));
+  const i1 = await infusao(c[0], pL, h(30), { ciclo: 1 }), i2 = await infusao(c[1], pL, h(80), { ciclo: 2 }); await infusao(c[1], pL, h(24 * 21 + 80), { ciclo: 1 });
+  const i3 = await infusao(c[2], pL, h(5)), i4a = await infusao(c[3], pL, h(74), { dia: 1 }), i4b = await infusao(c[3], pL, h(26), { dia: 2 }), i5 = await infusao(c[4], pL, h(24 * 8)), i6 = await infusao(c[5], pL, h(40)), i7 = await infusao(c[6], pL, h(40));
+  await Rc('POST', '/patient-deaths', { prontuario: 'PT715F', data_obito: hoje, fonte: 'hospital' });
+  const [leito] = await q1(`SELECT b.id FROM beds b WHERE b.tenant_id = $1 AND NOT EXISTS (SELECT 1 FROM bed_reservations r WHERE r.bed_id = b.id AND r.status IN ('reservado','ocupado')) LIMIT 1`, [T]), [cir] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, start_at, end_at, source, created_by) VALUES ($1, 'AG-717-INT', 'exame', 'exame', 'realizado', $2, $3, $4, (SELECT id FROM rooms WHERE tenant_id = $1 LIMIT 1), now() - interval '20 hours', now() - interval '19 hours', 'recepcao', 'e2e') RETURNING id`, [T, c[6], MED, pq.id]);
+  const [res] = await q1(`INSERT INTO bed_reservations (tenant_id, bed_id, appointment_id, period, status) VALUES ($1, $2, $3, tstzrange(now() - interval '1 day', now() + interval '2 days'), 'ocupado') RETURNING id`, [T, leito.id, cir.id]);
+  const lig = await Rc('GET', '/chemo-calls'), it = (r: any, id: string) => r.body?.pendentes?.find((x: any) => x.id === id);
+  check('24 a 72 h: ligar; depois, fora do prazo; antes, aguardar', it(lig, i1)?.situacao === 'ligar' && it(lig, i1).primeira === true && it(lig, i2)?.situacao === 'atrasada' && it(lig, i2).primeira === false && it(lig, i3)?.situacao === 'aguardar', [lig.status, lig.body?.erro, it(lig, i1), it(lig, i2)]);
+  check('dias seguidos pedem uma ligação só; mais de 7 dias, falecido e internado ficam fora', !it(lig, i4a) && !!it(lig, i4b) && !it(lig, i5) && !it(lig, i6) && !it(lig, i7), lig.body?.pendentes?.map((x: any) => x.paciente.nome));
+  await q1(`UPDATE bed_reservations SET status = 'liberado' WHERE id = $1`, [res.id]); check('com a alta, a ligação volta para a lista', !!it(await Rc('GET', '/chemo-calls'), i7));
+  const sint = Object.keys(lig.body.formulario.sintomas), relato = (g: Record<string, number> = {}, temperatura?: number) => ({ temperatura, itens: sint.map((s) => ({ sintoma: s, grau: g[s] ?? 0 })) }), bom = { remedios: true, liquidos: true, plantao: true };
+  const semC = await Rc('POST', `/chemo-calls/${i2}`, { resultado: 'sem_contato' }); for (let n = 0; n < 3; n++) await Rc('POST', `/chemo-calls/${i2}`, { resultado: 'nao_atendeu' });
+  const comC = it(await Rc('GET', '/chemo-calls'), i2), fimC = await Rc('POST', `/chemo-calls/${i2}`, { resultado: 'sem_contato' });
+  check('sem contato só depois de três tentativas', cod(semC) === 'POUCAS_TENTATIVAS' && comC?.tentativas === 3 && fimC.status === 201 && !it(await Rc('GET', '/chemo-calls'), i2), [semC.body, comC, fimC.body]);
+  const f1 = await F('POST', `/chemo-calls/${i1}`, { resultado: 'falou', com: 'cuidador', relato: relato({}, 38.2), orientacoes: { ...bom, plantao: false }, nota: 'Falei com o marido' }), dup = await Rc('POST', `/chemo-calls/${i1}`, { resultado: 'nao_atendeu' });
+  check('febre ao telefone: alarme urgente com prazo; não registra duas vezes', f1.status === 201 && f1.body.relato.severidade === 'urgente' && !!f1.body.relato.prazo && cod(dup) === 'JA_REGISTRADA', [f1.body, dup.body]);
+  const fila = await Rc('GET', '/symptom-reports?situacao=abertos'); check('o alarme entra na fila que já existe, como relato da equipe', JSON.stringify(fila.body).includes(f1.body.relato.id), fila.status);
+  const cond = await Rc('POST', `/symptom-reports/${f1.body.relato.id}/contact`, { desfecho: 'pronto_atendimento', nota: 'Vir agora' }), hist = (await Rc('GET', '/chemo-calls')).body.feitas.find((x: any) => x.paciente.prontuario === 'PT715A');
+  check('a conduta aparece no histórico da ligação, com a orientação que faltou', cond.status < 300 && hist?.tratado === true && hist.com === 'cuidador' && hist.faltou.length === 1 && /pronto atendimento/.test(hist.faltou[0]), hist);
+  const [t1, t2] = await Promise.all([Rc('POST', `/chemo-calls/${i4b}`, { resultado: 'falou', com: 'paciente', relato: relato(), orientacoes: bom }), A('POST', `/chemo-calls/${i4b}`, { resultado: 'falou', com: 'paciente', relato: relato(), orientacoes: bom })]);
+  check('duas pessoas ao mesmo tempo: vale uma', [t1.status, t2.status].sort().join() === '201,409' && (await q1(`SELECT count(*)::int AS n FROM symptom_reports WHERE patient_id = $1`, [c[3]]))[0].n === 1, [t1.body, t2.body]);
+  check('recusas: já passou, dispensa sem explicar, faturamento', cod(await Rc('POST', `/chemo-calls/${i5}`, { resultado: 'nao_atendeu' })) === 'SEM_LIGACAO_PREVISTA' && (await Rc('POST', `/chemo-calls/${i3}`, { resultado: 'dispensada' })).status === 400 && (await Rc('POST', `/chemo-calls/${i3}`, { resultado: 'dispensada', nota: 'Volta amanhã ao hospital' })).status === 201 && (await Ft('GET', '/chemo-calls')).status === 403);
+  const nf = (await Rc('GET', '/chemo-calls')).body.mes; check('a que ninguém fez conta no mês', nf.nao_feitas >= 1 && nf.total >= nf.nao_feitas, nf);
+  const mdL = (await Rc('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'ligacao_quimio'); check('Meu dia mostra as ligações na janela', mdL?.total === (await Rc('GET', '/chemo-calls')).body.pendentes.filter((x: any) => x.situacao !== 'aguardar').length && mdL.total >= 1, mdL);
+  check('o registro da ligação não muda no banco', await q1(`UPDATE chemo_calls SET note = 'x' WHERE appointment_id = $1`, [i1]).then(() => false, () => true));
+
+  // ---- medicamento de alto custo
+  const m1 = await paciente('Alto Custo Um', 'PT716A', '+5511986450811', '71671600106'), m2 = await paciente('Alto Custo Dois', 'PT716B', '+5511986450812');
+  const p1 = await F('POST', '/drug-access', { prontuario: 'PT716A', medicamento: 'Trastuzumabe 440 mg', via: 'estado', unidade: 'frasco', por_uso: 2, intervalo_dias: 21, precisa_em: soma(hoje, 4), responsavel: 'Assistente social' }), u = `/drug-access/${p1.body?.id}`;
+  check('pedido aberto com os documentos da via e o aviso de falta', p1.status === 201 && /^MED-\d{4}-\d{6}$/.test(p1.body.codigo) && p1.body.documentos.length === 6 && p1.body.documentos_faltam === 6 && p1.body.alertas[0]?.tipo === 'falta' && p1.body.alertas[0].grave === true && p1.body.proximo.origem === 'informado', p1.body);
+  check('o mesmo remédio pela mesma via não abre duas vezes; faturamento só consulta', cod(await Rc('POST', '/drug-access', { prontuario: 'PT716A', medicamento: 'trastuzumabe 440 MG', via: 'estado', unidade: 'frasco', por_uso: 2 })) === 'PEDIDO_REPETIDO' && (await Ft('GET', '/drug-access')).status === 200 && (await Ft('POST', `${u}/steps`, { acao: 'anotar', data: hoje, nota: 'Oi' })).status === 403);
+  const dc = await F('PATCH', u, { documentos: p1.body.documentos.map((x: any, n: number) => ({ ...x, ok: n < 5 })) }); check('documentos marcados', dc.body?.documentos_faltam === 1, dc.body);
+  check('ordem respeitada: não aprova sem enviar, não entrega sem aprovar', cod(await F('POST', `${u}/steps`, { acao: 'aprovar', data: hoje })) === 'SITUACAO_INVALIDA' && cod(await F('POST', `${u}/moves`, { tipo: 'entrega', data: hoje, quantidade: 2, lote: 'L1', validade: soma(hoje, 200) })) === 'SITUACAO_INVALIDA');
+  const en = await F('POST', `${u}/steps`, { acao: 'enviar', data: soma(hoje, -40), numero: 'CEAF-99', prazo: soma(hoje, -10) }), lst = await F('GET', '/drug-access?busca=716.716.001-06');
+  check('resposta atrasada vira cobrança; busca pelo CPF', en.body?.situacao === 'enviado' && en.body.alertas.some((x: any) => x.tipo === 'prazo') && lst.body?.itens?.length === 1 && lst.body.resumo.cobrar >= 1, [en.body, lst.body?.itens?.length]);
+  const ng = await F('POST', `${u}/steps`, { acao: 'negar', data: soma(hoje, -9), nota: 'Faltou exame HER2' }), re = await F('POST', `${u}/steps`, { acao: 'enviar', data: soma(hoje, -8) });
+  const ap = await F('POST', `${u}/steps`, { acao: 'aprovar', data: soma(hoje, -3), validade: soma(hoje, 20) });
+  check('negado, enviado de novo e aprovado; a renovação já avisa', ng.body?.situacao === 'negado' && re.body?.situacao === 'enviado' && re.body.numero === 'CEAF-99' && ap.body?.situacao === 'aprovado' && ap.body.alertas.some((x: any) => x.tipo === 'renovar'), ap.body);
+  const e1 = await F('POST', `${u}/moves`, { tipo: 'entrega', data: hoje, quantidade: 3, lote: 'L1', validade: soma(hoje, 90) }); check('entrega cobre um uso: a falta some', e1.status === 201 && e1.body.saldo === 3 && e1.body.usos_cobertos === 1 && !e1.body.alertas.some((x: any) => x.tipo === 'falta'), e1.body);
+  const us = await F('POST', `${u}/moves`, { tipo: 'uso', data: hoje, quantidade: 2 }); check('depois do uso, o próximo sai do intervalo; longe demais para avisar', us.body?.saldo === 1 && us.body.proximo.data === soma(hoje, 21) && us.body.proximo.origem === 'intervalo' && !us.body.alertas.some((x: any) => x.tipo === 'falta'), us.body);
+  await infusao(m1, pL, d(10), { status: 'agendado' }); const ag = await F('GET', u); check('com a infusão marcada, vale a agenda, e a falta aparece', ag.body?.proximo?.data === soma(hoje, 10) && ag.body.proximo.origem === 'agenda' && ag.body.alertas.some((x: any) => x.tipo === 'falta' && !x.grave), ag.body);
+  const e2 = await F('POST', `${u}/moves`, { tipo: 'entrega', data: hoje, quantidade: 4, lote: 'L2', validade: soma(hoje, 5) }); check('lote que vence antes do uso não conta para ele', e2.body?.saldo === 5 && e2.body.alertas.some((x: any) => x.tipo === 'falta') === false && e2.body.usos_cobertos === 1 && e2.body.alertas.some((x: any) => x.tipo === 'lote'), e2.body);
+  const [x1, x2] = await Promise.all([F('POST', `${u}/moves`, { tipo: 'uso', data: hoje, quantidade: 4 }), F('POST', `${u}/moves`, { tipo: 'uso', data: hoje, quantidade: 4 })]);
+  check('dois usos ao mesmo tempo não deixam o saldo negativo', [x1.status, x2.status].sort().join() === '201,409' && [x1, x2].some((x) => cod(x) === 'SALDO_INSUFICIENTE'), [x1.body?.saldo, x2.body?.saldo]);
+  const mdM = (await F('GET', '/meu-dia')).body?.indicadores?.find((x: any) => x.id === 'alto_custo'); check('Meu dia da farmácia conta o que pede ação', mdM?.total >= 1 && mdM.destaque >= 1, mdM);
+  const fc = await F('POST', `${u}/steps`, { acao: 'encerrar', data: hoje, nota: 'Trocou de esquema' }), ac = await F('POST', `${u}/moves`, { tipo: 'acerto', data: hoje, quantidade: -1, nota: 'Devolvido ao Estado' }), fc2 = await F('POST', `${u}/steps`, { acao: 'encerrar', data: hoje, nota: 'Trocou de esquema' });
+  check('não encerra com remédio sem destino; encerrado não muda mais', cod(fc) === 'SALDO_SEM_DESTINO' && ac.body?.saldo === 0 && fc2.body?.situacao === 'encerrado' && cod(await F('PATCH', u, { por_uso: 3 })) === 'PEDIDO_ENCERRADO' && await q1(`UPDATE drug_access_requests SET notes = 'x' WHERE id = $1`, [p1.body.id]).then(() => false, () => true), [fc.body, fc2.body]);
+  const doa = await Rc('POST', '/drug-access', { prontuario: 'PT716B', medicamento: 'Capecitabina 500 mg', via: 'doacao', unidade: 'comprimido', por_uso: 60 }), da = await Rc('POST', `/drug-access/${doa.body.id}/steps`, { acao: 'aprovar', data: hoje });
+  check('doação é aceita direto, e o prontuário mostra', da.body?.situacao === 'aprovado' && (await F('GET', '/drug-access/patient?prontuario=pt716b')).body?.pedidos?.length === 1 && cod(await Rc('POST', `/drug-access/${doa.body.id}/moves`, { tipo: 'entrega', data: hoje, quantidade: 60, lote: 'V', validade: soma(hoje, -1) })) === 'LOTE_VENCIDO', da.body);
+  void m2;
+
+  // ---- dose planejada e realizada: a conta
+  const { calcular, diasDe } = await import('../src/services/doseIntensidade.js');
+  check('lê os dias do ciclo', diasDe('D1, D8 e D15').join() === '1,8,15' && diasDe('D1-D5').length === 5 && diasDe('contínuo').length === 0);
+  const inf = (dia: string, ciclo: number, dada: number, dc = 1, droga = 'X') => ({ id: `${dia}${droga}`, dia, ciclo, dia_ciclo: dc, administrada: true, itens: [{ droga, dias: 'D1, D8', planejada: 100, dada, unidade: 'mg', interrompida: false }] });
+  const k1 = calcular([inf('2026-01-01', 1, 100), inf('2026-01-22', 2, 100), inf('2026-02-12', 3, 100)], 21, [1], '2026-03-01'), k2 = calcular([inf('2026-01-01', 1, 100), inf('2026-01-29', 2, 80), inf('2026-02-26', 3, 80)], 21, [1], '2026-03-01');
+  check('como previsto dá 100%; 3 ciclos em 77 dias em vez de 63, com 86,7% da dose, dão 71%', k1.intensidade_pct === 100 && !k1.abaixo && k2.dose_pct === 87 && k2.tempo_pct === 82 && k2.intensidade_pct === 71 && k2.abaixo && k2.ciclos[1].atraso_dias === 7 && k2.ciclos[1].reduziu && !k2.ciclos[0].reduziu, k2);
+  const k3 = calcular([inf('2026-01-01', 1, 100), inf('2026-01-08', 1, 100, 8), inf('2026-01-22', 2, 100)], 21, [1, 8], '2026-03-01'), k4 = calcular([inf('2026-01-01', 1, 100), inf('2026-01-08', 1, 100, 8), inf('2026-01-22', 2, 100)], 21, [1, 8], '2026-01-25');
+  check('o D8 que não aconteceu conta como dose não dada, só depois do dia dele', k3.dose_pct === 75 && k3.ciclos[1].omitidas[0]?.dia === 8 && !k3.ciclos[1].reduziu && k4.dose_pct === 100 && !k4.ciclos[1].omitidas.length, [k3, k4.ciclos[1]]);
+  check('sem intervalo definido mede só a dose; um ciclo só não mede atraso', calcular([inf('2026-01-01', 1, 80)], null, [1], '2026-03-01').intensidade_pct === null && calcular([inf('2026-01-01', 1, 80)], 21, [1], '2026-03-01').intensidade_pct === 80);
+
+  // ---- dose: do banco à tela
+  const pD = await proto('Dose 717', 21, [1]), dA = await droga(pD, 'Droga A 717', 'D1', 100), dB = await droga(pD, 'Droga B 717'), z1 = await paciente('Dose Um', 'PT717A', '+5511986450821'), z2 = await paciente('Dose Dois', 'PT717B', '+5511986450822');
+  await infusao(z1, pD, d(-60), { ciclo: 1, itens: [[dA, 120, 100, 100], [dB, 200, 200, 200]] });
+  const r2 = await infusao(z1, pD, d(-32), { ciclo: 2, itens: [[dA, 100, 80, 80], [dB, 200, 200, -200]] }); await infusao(z1, pD, d(-11), { ciclo: 3, itens: [[dA, 100, 100], [dB, 200, 150]] });
+  await infusao(z2, pD, d(-42), { ciclo: 1, itens: [[dA, 100, 100, 100], [dB, 200, 200, 200]] }); await infusao(z2, pD, d(-21), { ciclo: 2, itens: [[dA, 100, 100, 100], [dB, 200, 200, 200]] });
+  const doZ = async () => (await Rc('GET', '/dose-intensity/patient?prontuario=pt717a')).body, w = (await doZ()).tratamentos?.[0];
+  // A: (100 + 80 + 100) de 300 (o teto de 100 mg vale); B: 200 + 0 (interrompida) + 150 de 600; tempo 63/70
+  check('teto do protocolo não é redução, interrompida não conta, sem registro da enfermagem vale a prescrita', w?.drogas[0].pct === 93 && w.drogas[1].pct === 58 && w.dose_pct === 76 && w.tempo_pct === 90 && w.intensidade_pct === 68 && w.ciclos[2].so_prescrita === true && w.ciclos[0].so_prescrita === false && !w.ciclos[0].reduziu, w);
+  check('atraso de 7 dias no ciclo 2 e três desvios sem motivo', w?.ciclos[1].atraso_dias === 7 && w.ciclos[1].atrasou && !w.ciclos[2].atrasou && w.sem_motivo === 3, w?.ciclos);
+  const mot = await F('POST', '/dose-intensity/reasons', { infusao_id: r2, tipo: 'atraso', motivo: 'exames', nota: 'Neutrófilos 900' });
+  await q1(`INSERT INTO chemo_toxicity_assessments (tenant_id, code, appointment_id, patient_id, protocol_id, cycle, physician_id, ecog, events, labs, max_grade, decision, reduction_pct, assessed_by, assessed_at) VALUES ($1, 'TOX-717', $2, $3, $4, 2, $5, 1, '[]', '{}', 3, 'reduzir', 20, 'e2e', now() - interval '32 days')`, [T, r2, z1, pD, MED]).catch((e) => check('avaliação de toxicidade no banco', false, String(e)));
+  const w2 = (await doZ()).tratamentos[0]; check('motivos: o da equipe e o que já estava na avaliação de toxicidade', mot.status === 201 && w2.ciclos[1].motivos.atraso?.nota === 'Neutrófilos 900' && w2.ciclos[1].motivos.reducao?.origem === 'toxicidade' && w2.sem_motivo === 1, w2?.ciclos?.[1]?.motivos);
+  check('recusas: outro sem explicação, faturamento não registra', (await F('POST', '/dose-intensity/reasons', { infusao_id: r2, tipo: 'atraso', motivo: 'outro' })).status === 400 && (await Ft('POST', '/dose-intensity/reasons', { infusao_id: r2, tipo: 'atraso', motivo: 'agenda' })).status === 403 && (await F('GET', '/dose-intensity/patient?prontuario=NAOEXISTE')).status === 404);
+  const pn = await Ft('GET', `/dose-intensity?dias=180&protocolo=${pD}`), ab = await Ft('GET', `/dose-intensity?dias=180&protocolo=${pD}&abaixo=sim`);
+  check('painel do protocolo: 2 medidos, 1 abaixo de 85%, mediana 84', pn.body?.resumo?.medidos === 2 && pn.body.resumo.abaixo === 1 && pn.body.resumo.mediana === 84 && pn.body.protocolos[0].mediana === 84 && ab.body?.itens?.length === 1 && ab.body.itens[0].paciente.prontuario === 'PT717A', pn.body?.resumo);
+  check('fora do período não aparece', !(await Ft('GET', `/dose-intensity?dias=30&protocolo=${pD}`)).body.itens.some((x: any) => x.ultima < soma(hoje, -30)));
+
+  const au = (await q1(`SELECT DISTINCT entity || '.' || action AS k FROM audit_logs WHERE created_at > now() - interval '1 hour'`)).map((x) => x.k);
+  check('auditoria', ['chemo_call.falou', 'chemo_call.nao_atendeu', 'chemo_call.sem_contato', 'chemo_call.dispensada', 'drug_access_request.criacao', 'drug_access_request.edicao', 'drug_access_request.enviar', 'drug_access_request.negar', 'drug_access_request.aprovar', 'drug_access_request.encerrar', 'drug_access_request.entrega', 'drug_access_request.uso', 'drug_access_request.acerto', 'chemo_dose_reason.atraso'].every((x) => au.includes(x)), au);
+  const novas = ['chemo_calls', 'drug_access_requests', 'drug_access_log', 'chemo_dose_reasons'];
+  const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, bool_or(c.relname <> 'drug_access_requests' AND has_table_privilege('ligasystem_app', c.oid, 'UPDATE')) AS up FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
+  const alheio = await linhasOutroTenant(novas); check('RLS nas 4 tabelas, sem DELETE, registros sem UPDATE, outro hospital não vê nada', rl.rls === 4 && rl.pol === 4 && !rl.del && !rl.up && alheio === 0, [rl, alheio]);
 }
