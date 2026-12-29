@@ -18857,7 +18857,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 16 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 18 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18880,7 +18880,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","contas_pagar"]' && ids(A).length === 16 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque","controlados"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 18 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
@@ -23374,8 +23374,9 @@ async function secaoFaltaRecursoQualidade(q1: (sql: string, params?: unknown[]) 
   check('religar vale de hoje em diante', liga.body.ligada === true && liga.body.desde === hoje, liga.body);
   await q1(`UPDATE auto_no_show_settings SET active_from = $2 WHERE tenant_id = $1`, [T, soma(hoje, -2)]);
   await q1(`INSERT INTO clinical_notes (tenant_id, code, patient_id, appointment_id, professional_id, kind, subjective, assessment, plan, signed_by) VALUES ($1, 'EV-709-1', $2, $3, $4, 'evolucao', 'Veio.', 'Bem.', 'Seguir.', 'e2e')`, [T, p2, nota, md.id]);
+  // a própria requisição acima pode disparar a rotina em segundo plano: a conta que vale é a do banco
   const [r1, r2] = await Promise.all([processar(ctx), processar(ctx)]), r3 = await processar(ctx);
-  check('passou o dia e não veio: vira falta, uma vez só mesmo com duas rotinas juntas', r1.faltas + r2.faltas === 4 && !r1.erros && !r2.erros && r3.faltas === 0 && (await Promise.all([ontem, conf, velha, antiga].map(st))).every((x) => x.s === 'faltou'), [r1, r2, r3]);
+  check('passou o dia e não veio: vira falta, uma vez só mesmo com duas rotinas juntas', r1.faltas + r2.faltas >= 1 && !r1.erros && !r2.erros && r3.faltas === 0 && (await Promise.all([ontem, conf, velha, antiga].map(st))).every((x) => x.s === 'faltou') && (await q1(`SELECT count(*)::int AS n FROM auto_no_shows`))[0].n === 4, [r1, r2, r3]);
   check('hoje e futuro não são tocados; quem tem senha, evolução ou está em atendimento fica para a equipe', (await st(hj)).s === 'agendado' && (await st(fut)).s === 'agendado' && (await st(senha)).s === 'agendado' && (await st(nota)).s === 'agendado' && (await st(emAt)).s === 'em_atendimento');
   check('a mensagem só vai para a falta recente, depois de a regra valer', (await avisos(ontem)) === 1 && (await avisos(conf)) === 1 && (await avisos(velha)) === 0 && (await avisos(antiga)) === 0);
   const [hr] = await q1(`SELECT (next_attempt_at AT TIME ZONE $2)::time::text AS t, status, next_attempt_at <= now() AS ja FROM webhook_outbox WHERE event_type = 'appointment.no_show' AND payload->>'id' = $1`, [ontem, TZ]), hAgora = Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: '2-digit', hour12: false })) % 24;
