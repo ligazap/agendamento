@@ -468,6 +468,7 @@ button.aa-nome .ico { flex: none; color: var(--accent); opacity: .75; } button.a
 .sbv-dica { position: absolute; top: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card); box-shadow: var(--shadow-1); font-size: 12.5px; pointer-events: none; white-space: nowrap; }
 .sbv-ficha { border-top: 1px solid var(--line); padding: 8px 0; } .sbv-cont { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .sbv-cont .is-anulado b { text-decoration: line-through; }
 /* ADR-713: regulação */
+#rgsAcoes label { flex-wrap: wrap; max-width: 100%; min-width: 0; } #rgsArquivo { min-width: 0; max-width: 100%; width: 100%; }
 .rgs-ag { display: block; } .rgs-ag select { max-width: 100%; }
 /* ADR-714: cuidador e luto */
 .cdl-fam { margin: 10px 0; } .cdl-fam h4 { margin: 0; }
