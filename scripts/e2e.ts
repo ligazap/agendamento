@@ -23371,16 +23371,17 @@ async function secaoFaltaRecursoQualidade(q1: (sql: string, params?: unknown[]) 
   const ontem = await marcar(p1, -1, 'agendado', 'particular_pendente'), conf = await marcar(p1, -2, 'confirmado'), velha = await marcar(p1, -3), antiga = await marcar(p1, -20, 'agendado', 'particular_pendente'), hj = await marcar(p1, 0), fut = await marcar(p1, 5);
   const senha = await marcar(p2, -1), emAt = await marcar(p2, -9, 'em_atendimento'), nota = await marcar(p2, -4);
   await q1(`INSERT INTO queue_tickets (tenant_id, day, seq, code, appointment_id, patient_id, room_id, status, arrived_at, checked_in_by) VALUES ($1, $5::date, 7090, 'N7090', $2, $3, $4, 'aguardando', now() - interval '1 day', 'e2e')`, [T, senha, p2, sl.id, soma(hoje, -1)]);
-  const desl = await processar(ctx); regraFaltaAutomatica.ligada = true;
-  await A('PUT', '/unresolved-appointments/settings', { ligada: false, avisar: true }); const off = await processar(ctx);
+  // toda requisição pode disparar a rotina em segundo plano: ela só fica ligada depois que o cenário está completo
+  const desl = await processar(ctx);
+  await A('PUT', '/unresolved-appointments/settings', { ligada: false, avisar: true }); regraFaltaAutomatica.ligada = true; const off = await processar(ctx); regraFaltaAutomatica.ligada = false;
   check('desligada pelo administrador, não marca nada; só ele configura', desl.faltas === 0 && off.faltas === 0 && (await st(ontem)).s === 'agendado' && (await Rc('PUT', '/unresolved-appointments/settings', { ligada: true, avisar: true })).status === 403, [desl, off]);
   const liga = await A('PUT', '/unresolved-appointments/settings', { ligada: true, avisar: true });
   check('religar vale de hoje em diante', liga.body.ligada === true && liga.body.desde === hoje, liga.body);
   await q1(`UPDATE auto_no_show_settings SET active_from = $2 WHERE tenant_id = $1`, [T, soma(hoje, -2)]);
   await q1(`INSERT INTO clinical_notes (tenant_id, code, patient_id, appointment_id, professional_id, kind, subjective, assessment, plan, signed_by) VALUES ($1, 'EV-709-1', $2, $3, $4, 'evolucao', 'Veio.', 'Bem.', 'Seguir.', 'e2e')`, [T, p2, nota, md.id]);
-  // a própria requisição acima pode disparar a rotina em segundo plano: a conta que vale é a do banco
+  regraFaltaAutomatica.ligada = true;
   const [r1, r2] = await Promise.all([processar(ctx), processar(ctx)]), r3 = await processar(ctx);
-  check('passou o dia e não veio: vira falta, uma vez só mesmo com duas rotinas juntas', r1.faltas + r2.faltas >= 1 && !r1.erros && !r2.erros && r3.faltas === 0 && (await Promise.all([ontem, conf, velha, antiga].map(st))).every((x) => x.s === 'faltou') && (await q1(`SELECT count(*)::int AS n FROM auto_no_shows`))[0].n === 4, [r1, r2, r3]);
+  check('passou o dia e não veio: vira falta, uma vez só mesmo com duas rotinas juntas', r1.faltas + r2.faltas === 4 && !r1.erros && !r2.erros && r3.faltas === 0 && (await Promise.all([ontem, conf, velha, antiga].map(st))).every((x) => x.s === 'faltou') && (await q1(`SELECT count(*)::int AS n FROM auto_no_shows`))[0].n === 4, [r1, r2, r3]);
   check('hoje e futuro não são tocados; quem tem senha, evolução ou está em atendimento fica para a equipe', (await st(hj)).s === 'agendado' && (await st(fut)).s === 'agendado' && (await st(senha)).s === 'agendado' && (await st(nota)).s === 'agendado' && (await st(emAt)).s === 'em_atendimento');
   check('a mensagem só vai para a falta recente, depois de a regra valer', (await avisos(ontem)) === 1 && (await avisos(conf)) === 1 && (await avisos(velha)) === 0 && (await avisos(antiga)) === 0);
   const [hr] = await q1(`SELECT (next_attempt_at AT TIME ZONE $2)::time::text AS t, status, next_attempt_at <= now() AS ja FROM webhook_outbox WHERE event_type = 'appointment.no_show' AND payload->>'id' = $1`, [ontem, TZ]), hAgora = Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: '2-digit', hour12: false })) % 24;

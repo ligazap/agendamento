@@ -551,7 +551,7 @@ async function axe(p, seletor) {
 
     const cx = await http('POST', '/cash/registers', { nome: 'Caixa UI 13' }), cxId = cx.caixas?.find((c) => c.nome === 'Caixa UI 13')?.id ?? cx.id, tu = await http('POST', '/cash/sessions', { caixa_id: cxId, troco: 100 });
     await http('POST', `/cash/sessions/${tu.id}/withdrawal`, { valor: 30, destino: 'Cofre da tesouraria' });
-    await abrirAba(q, 'caixaperiodo'); await q.waitForTimeout(900);
+    await abrirAba(q, 'caixaperiodo'); await q.waitForFunction((c) => document.querySelector('#cxpTurnos')?.textContent.includes(c), tu.codigo).catch(() => {});
     check('caixa por período: turno e sangria', /30,00/.test(await q.locator('#cxpResumo').textContent()) && /Cofre da tesouraria/.test(await q.locator('#cxpGaveta').textContent()) && (await q.locator('#cxpTurnos').textContent()).includes(tu.codigo), await q.locator('#cxpResumo').textContent());
     await foto('caixa-periodo');
     const v3 = await axe(q, '#tab-caixaperiodo'); check('acessibilidade: caixa por período', !v3.length, v3);
@@ -592,7 +592,7 @@ async function axe(p, seletor) {
       await abrirAba(q, 'agendasemana'); await q.fill('#asDia', dia); await q.dispatchEvent('#asDia', 'change'); await q.selectOption('#asProf', ANA); await q.waitForTimeout(900);
       await q.locator(`#asLista [data-as-livre][data-as-dia="${dia}"]:not([disabled])`).first().click(); await q.waitForSelector('.aa-grade-dia', { timeout: 10000 }).catch(() => {}); await q.waitForTimeout(1500);
     };
-    await abrirDia();
+    await abrirDia(); await q.waitForFunction((ps) => ps.every((p) => document.querySelector('.aa-gd-t')?.textContent.includes(p)), ags.map((a) => a.protocolo)).catch(() => {});
     const linha = (i) => q.locator('.aa-gd-t tbody tr', { hasText: ags[i].protocolo }).first();
     check('caixa de seleção só em quem dá para agir', await q.locator('.aa-marca').count() === 2 && await q.locator('#gfLote').isHidden());
     await q.check('#gfTodos'); check('"Selecionar todos" mostra as ações e a quantidade', await q.locator('#gfLote').isVisible() && /2 selecionado/.test(await q.locator('#gfQtd').textContent()) && await q.locator('[data-lote="falta"]').count() === 0);
@@ -1415,7 +1415,7 @@ async function axe(p, seletor) {
     const [baixado] = await Promise.all([q.waitForEvent('download'), q.click('#cptCsv')]); check('planilha baixada', /custo-paciente/.test(baixado.suggestedFilename()), baixado.suggestedFilename()); await q.selectOption('#cptOrdem', 'prejuizo'); await espera('#cptLista tbody tr:first-child', /-R\$/); check('ordem pelo pior resultado', true);
 
     await abrirAba(q, 'servicosocial'); await q.waitForSelector('#ssoAcoes:not([hidden])'); await q.click('#ssoNovoAt'); await q.waitForSelector('#modal [name="assistente"]'); await nada('#modal', 'diálogo do atendimento social'); await q.locator('#modal [data-checks="necessidades"] input[value="renda"]').check(); await modal({ prontuario: 'PT-UI-30', assistente: 'Marta Reis', pessoas_casa: '4', renda_familiar: '1.500,00', resumo: 'Perdeu o emprego', retorno: hoje });
-    await espera('#ssoDetalhe', /Perdeu o emprego/); check('atendimento registrado, com a renda por pessoa e o retorno na fila', /375,00/.test(await texto('#ssoDetalhe')) && /retorno em/.test(await texto('#ssoFila')) && /renda \(1\)/.test(await texto('#ssoTrimestre')), await texto('#ssoDetalhe'));
+    await espera('#ssoDetalhe', /Perdeu o emprego/); await espera('#ssoFila', /retorno em/); check('atendimento registrado, com a renda por pessoa e o retorno na fila', /375,00/.test(await texto('#ssoDetalhe')) && /retorno em/.test(await texto('#ssoFila')) && /renda \(1\)/.test(await texto('#ssoTrimestre')), await texto('#ssoDetalhe'));
     await q.click('#ssoBen2'); await q.waitForSelector('#modal [name="beneficio"]'); await modal({ beneficio: 'bpc' }); await espera('#ssoDetalhe', /BPC \(LOAS\)/); await q.locator('#ssoDetalhe .sso-docs input').first().check(); await espera('#ssoLista', /faltam 4 documento/); check('documento marcado grava na hora', /CadÚnico atualizado/.test(await texto('#ssoDetalhe')));
     const pas = async (a, campos) => { await q.click(`#ssoDetalhe [data-sso-ac="${a}"]`); await q.waitForSelector('#modal[open]'); await modal(campos); };
     await pas('envio', { data: soma(hoje, -10), numero: 'NB 727', prazo: soma(hoje, -1) }); await espera('#ssoDetalhe', /Sem resposta desde/); await pas('negativa', { nota: 'Renda acima do limite' }); await espera('#ssoDetalhe', /Renda acima do limite/); check('negado com o prazo de recurso sugerido', /Prazo/.test(await texto('#ssoDetalhe')) && (await texto('#ssoDetalhe')).includes(br(soma(hoje, 30))), await texto('#ssoDetalhe')); await nada('#tab-servicosocial', 'serviço social'); await foto('social');
