@@ -197,6 +197,12 @@ const MONTAR = {
   },
   async cuidados() {
     registros('cuidados', $('#peCuidLista'), 'Nenhum registro de nutrição, dor, feridas, vacinas ou outros cuidados.');
+    const br = $('#peReab');   // reabilitação (ADR-725): o faturamento não vê
+    if (G.getMe?.()?.papel === 'faturamento') br.innerHTML = '';
+    else await buscar('reab', `/rehab/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, br, (d) => {
+      const x = d.planos.filter((p) => p.situacao === 'ativo'); if (!x.length) { br.innerHTML = ''; return; }
+      br.innerHTML = `<article class="pe-cartao"><header><h4>Reabilitação</h4>${x.some((p) => p.alertas.some((a) => a.grave)) ? selo('faltando às sessões', 'alerta') : ''}</header>${x.map((p) => `<p><b>${esc(p.area_nome)}</b>: ${esc(p.motivo)}. ${p.feitas} de ${p.previstas} sessões${p.ganho === null ? '' : `, média de ${esc(p.nota_inicial)} para ${esc(p.nota_atual)} em 10`}.${p.cuidados ? ` Cuidados: ${esc(p.cuidados)}.` : ''}</p>`).join('')}<p>${atalho('reabilitacao', 'Abrir Reabilitação')}</p></article>`;
+    });
     const bs = $('#peSocial');   // serviço social (ADR-723): o faturamento não vê
     if (G.getMe?.()?.papel === 'faturamento') bs.innerHTML = '';
     else await buscar('social', `/social-work/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, bs, (d) => {

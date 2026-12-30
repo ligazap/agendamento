@@ -12,6 +12,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { exigirLoteLivre } from './recolhimentoLote.js';
 import { diaIso, somaDias } from './atestados.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -90,6 +91,7 @@ export async function configurar(db: Db, ctx: Ctx, b: z.infer<typeof configSchem
 }
 export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof abrirSchema>) {
   const c = await item(db, b.item_id); if (!c.por_frasco) throw new AppError(422, 'FRASCO_NAO_CONFIGURADO', `Informe antes o tamanho do frasco e a estabilidade de ${c.nome}`);
+  await exigirLoteLivre(db, b.lote, c.nome);   // ADR-724
   const em = b.aberto_em ? new Date(b.aberto_em) : new Date(); if (+em > Date.now() + 60_000) throw new AppError(422, 'DATA_FUTURA', 'A abertura não pode ser no futuro');
   if (+em + c.estabilidade_h! * 36e5 < Date.now()) throw new AppError(422, 'FRASCO_VENCIDO', 'Pela estabilidade informada, este frasco já venceu');
   const { rows: [o] } = await db.query(`INSERT INTO vial_openings (tenant_id, inventory_item_id, vials, amount_per_vial, price, batch, opened_at, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,upper($6),$7::timestamptz,$7::timestamptz + make_interval(hours => $8),$9) RETURNING id`,

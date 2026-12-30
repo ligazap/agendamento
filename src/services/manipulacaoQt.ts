@@ -13,6 +13,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { exigirLoteLivre } from './recolhimentoLote.js';
 import { codigo39 } from '../lib/codigo39.js';
 import { ESTILO_IMPRESSO } from './atestados.js';
 
@@ -100,6 +101,7 @@ export async function preparar(db: Db, ctx: Ctx, b: z.infer<typeof preparoSchema
   const prescrita = Number(i.final_mg);
   if (Math.abs(b.dose_mg - prescrita) > Math.max(0.01, prescrita * 0.01))
     throw new AppError(422, 'DOSE_DIVERGENTE', `A bolsa teria ${virgula(b.dose_mg)} e a prescrição validada ${virgula(prescrita)}: confira o cálculo`, { informada: b.dose_mg, prescrita });
+  await exigirLoteLivre(db, b.lote, i.drug);   // ADR-724
   if (b.validade_lote < hojeDe(ctx)) throw new AppError(422, 'LOTE_VENCIDO', `O lote ${b.lote} venceu em ${b.validade_lote.split('-').reverse().join('/')}`);
   if (b.diluente === 'nenhum' ? b.volume_diluente_ml !== 0 : b.volume_diluente_ml <= 0 || b.volume_final_ml < b.volume_diluente_ml)
     throw new AppError(422, 'VOLUME_INVALIDO', b.diluente === 'nenhum' ? 'Sem diluição, o volume do diluente é 0' : 'Informe o volume do diluente; o volume final não é menor que ele');
@@ -196,8 +198,9 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) 
 
 /** Para a enfermagem: a manipulação ativa da droga (para conferir a liberação, a validade e o lote). */
 export async function exigirParaAdministrar(db: Db, itemId: string, lote: string | undefined) {
-  const { rows: [m] } = await db.query(`SELECT code, status, expires_at FROM chemo_compoundings WHERE prescription_item_id = $1 AND status <> 'descartada'`, [itemId]);
-  if (!m) return lote;
+  const { rows: [m] } = await db.query(`SELECT m.code, m.status, m.expires_at, m.drug_batch, i.drug FROM chemo_prescription_items i LEFT JOIN chemo_compoundings m ON m.prescription_item_id = i.id AND m.status <> 'descartada' WHERE i.id = $1`, [itemId]);
+  if (m) await exigirLoteLivre(db, m.code ? m.drug_batch : lote, m.drug);   // ADR-724
+  if (!m?.code) return lote;
   if (m.status !== 'liberada') throw new AppError(422, 'MANIPULACAO_NAO_LIBERADA', `A bolsa ${m.code} ainda não passou pela dupla checagem da farmácia`);
   if (new Date(m.expires_at) < new Date()) throw new AppError(422, 'MANIPULACAO_VENCIDA', `A bolsa ${m.code} passou da estabilidade: devolva à farmácia`);
   if (lote && lote.toUpperCase() !== m.code) throw new AppError(422, 'LOTE_DIVERGENTE', `O rótulo lido (${lote}) não é a bolsa liberada ${m.code} para esta droga`);

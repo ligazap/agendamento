@@ -88,6 +88,7 @@
         <button data-tab="pacientes">Paciente</button>
         <button data-tab="novo">Novo agendamento</button>
         <button data-tab="estoque">Estoque</button>
+        <button data-tab="recolhimentos">Lotes recolhidos</button>
         <button data-tab="financeiro">Financeiro</button>
         <button data-tab="adiantamento">Adiantamento</button>
         <button data-tab="orcavulso">Orçamento avulso</button>
@@ -384,6 +385,7 @@
         <button data-tab="dor">Controle da dor</button>
         <button data-tab="distress">Distress psicossocial</button>
         <button data-tab="servicosocial">Serviço social</button>
+        <button data-tab="reabilitacao">Reabilitação</button>
         <button data-tab="qualidadevida">Qualidade de vida</button>
         <button data-tab="cuidador">Cuidador e luto</button>
         <button data-tab="navegacao">Navegação</button>
@@ -471,6 +473,7 @@
         <button data-tab="portal">Portal do paciente</button>
         <button data-tab="assinaturas">Assinaturas</button>
         <button data-tab="escala">Escala de plantão</button>
+        <button data-tab="dimensionamento">Dimensionamento da enfermagem</button>
         <button data-tab="equipe">Mural e plantão</button>
         <button data-tab="rotina">Rotina do setor</button>
         <button data-tab="servicos">Serviços internos</button>
@@ -2091,7 +2094,7 @@
 
           <div id="pePainel-estadiamento" data-pe-painel="estadiamento" role="tabpanel" aria-labelledby="peAba-estadiamento" hidden><div id="peRhc"></div></div>
           <div id="pePainel-navegacao" data-pe-painel="navegacao" role="tabpanel" aria-labelledby="peAba-navegacao" hidden><div id="peNav"></div></div>
-          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidador"></div><div id="peSocial"></div><div id="peCuidLista"></div></div>
+          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidador"></div><div id="peReab"></div><div id="peSocial"></div><div id="peCuidLista"></div></div>
 
           <div id="pePainel-linha" data-pe-painel="linha" role="tabpanel" aria-labelledby="peAba-linha" hidden>
             <div class="pe-filtros"><select id="ppTipo" aria-label="Tipo de registro"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select></div>
@@ -2851,6 +2854,33 @@
         <form id="ssoFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="ssoSituacao"><option value="abertos">Em andamento</option><option value="encerrados">Encerrados</option><option value="todos">Todos</option></select></label><label class="inline">Direito <select id="ssoBeneficio"><option value="">Todos</option></select></label><input id="ssoBusca" type="search" maxlength="80" placeholder="CPF ou nome" aria-label="Buscar pedido de benefício pelo paciente"><button>Buscar</button></form>
         <div id="ssoLista"></div>
         <details id="ssoDireitos"><summary>Direitos do paciente</summary><p class="small muted">Ponto de partida para a conversa. Quem decide é o órgão, e a regra pode mudar.</p><div id="ssoDireitosLista"></div></details>
+      </section>
+      <section id="tab-recolhimentos" class="tab" hidden>
+        <p class="muted small">Quando a Anvisa ou o fabricante avisa que um lote tem problema: o saldo sai do estoque, o lote não pode mais ser usado e a equipe avisa quem recebeu. O contraste tem tela própria, Lote do contraste.</p>
+        <div id="rclResumo" class="ld-resumo"></div>
+        <form id="rclProcurar" class="toolbar" data-sem-rascunho hidden><label class="inline">Número do lote <input id="rclLote" maxlength="60" required autocomplete="off"></label><button type="submit" class="primary">Procurar o lote</button></form>
+        <div id="rclAchados"></div>
+        <div id="rclDetalhe"></div>
+        <h3>Recolhimentos</h3>
+        <div class="toolbar"><label class="inline">Mostrar <select id="rclSituacao"><option value="abertos">Em andamento</option><option value="encerrados">Encerrados</option><option value="todos">Todos</option></select></label></div>
+        <div id="rclLista"></div>
+      </section>
+      <section id="tab-reabilitacao" class="tab" hidden>
+        <p class="muted small">Fisioterapia, fonoaudiologia e terapia ocupacional: a avaliação, o que o paciente quer voltar a fazer, as sessões e as reavaliações. O horário das sessões é marcado na Agenda. <span id="rebSemestre"></span></p>
+        <div id="rebResumo" class="ld-resumo"></div>
+        <div id="rebAcoes" class="toolbar" hidden><button type="button" id="rebNovo" class="primary">Nova avaliação</button></div>
+        <div id="rebDetalhe"></div>
+        <div id="rebFila"></div>
+        <h3>Planos</h3>
+        <form id="rebFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="rebSituacao"><option value="ativos">Em tratamento</option><option value="atencao">Precisam de atenção</option><option value="encerrados">Encerrados</option><option value="todos">Todos</option></select></label><label class="inline">Área <select id="rebArea"><option value="">Todas</option></select></label><input id="rebBusca" type="search" maxlength="80" placeholder="CPF ou nome completo" aria-label="Buscar paciente"><button type="submit">Buscar</button></form>
+        <div id="rebLista"></div>
+      </section>
+      <section id="tab-dimensionamento" class="tab" hidden>
+        <p class="muted small">O enfermeiro classifica cada internado uma vez por dia (escala de Fugulin) e o sistema calcula a equipe mínima pelas horas do Parecer Normativo Cofen 1/2024. É apoio: quem define a equipe é a responsável técnica. Não vale para pronto-socorro, ambulatório e centro cirúrgico.</p>
+        <div id="dmnResumo" class="ld-resumo"></div>
+        <div class="toolbar"><button type="button" id="dmnAtualizar">Atualizar</button><button type="button" id="dmnConfig" hidden>Horas e proporções</button></div>
+        <div id="dmnHistorico"></div>
+        <div id="dmnUnidades"></div>
       </section>
       <section id="tab-altocusto" class="tab" hidden>
         <p class="muted small">Remédio do paciente que vem da farmácia do Estado, de ação judicial, de doação ou do laboratório. O sistema avisa 15 dias antes de faltar para o próximo uso. O saldo é do paciente e não entra no estoque do hospital.</p>
