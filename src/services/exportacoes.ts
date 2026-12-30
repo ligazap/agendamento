@@ -13,6 +13,7 @@ import { painel, painelSchema } from './painelFaturamento.js';
 import { analiseGlosas, analiseSchema } from './analiseGlosas.js';
 import { extrato, extratoSchema } from './banco.js';
 import { margemPorConvenio, margemSchema } from './margemConvenio.js';
+import { painel as custoPorPaciente, painelSchema as custoPacienteSchema } from './custoPaciente.js';
 import { bancoContabil, bancoContabilSchema } from './bancoContabil.js';
 import { retencoes, periodoSchema, listaSchema, listarLancamentos, balancete, razao, razaoSchema, dre, balanco, balancoSchema, previaIntegracao, listarPeriodos } from './contabilidade.js';
 import { zip } from '../lib/zip.js';
@@ -221,6 +222,16 @@ export async function margemCsv(db: Db, ctx: Ctx, q: z.infer<typeof margemCsvSch
        [['Convênio', (p) => p.convenio], ['Código', (p) => p.codigo, 'texto'], ['Procedimento', (p) => p.nome], ...valores]];
   await registrar(db, ctx, `margem_${q.nivel}`, { de: r.periodo.de, ate: r.periodo.ate, convenio_id: q.convenio_id ?? null }, linhas.length);
   return { nome: `ligasystem-margem-${q.nivel.replace('_', '-')}-${r.periodo.de}${r.periodo.de === r.periodo.ate ? '' : `-a-${r.periodo.ate}`}.csv`, csv: paraCsv(cols, linhas), linhas: linhas.length };
+}
+
+// ---------------------------------------------------------------- custo por paciente (ADR-722), na ordem e com os filtros da tela
+export const custoPacienteCsvSchema = custoPacienteSchema;
+export async function custoPacienteCsv(db: Db, ctx: Ctx, q: z.infer<typeof custoPacienteCsvSchema>): Promise<Arquivo> {
+  const r = await custoPorPaciente(db, ctx, q, 5000);
+  const cols: Coluna<(typeof r.pacientes)[number]>[] = [['Paciente', (x) => x.paciente.nome], ['Prontuário', (x) => x.paciente.prontuario, 'texto'], ['Tratamentos', (x) => x.tratamentos.join(', ')], ['Convênios', (x) => x.convenios.join(', ')], ['Atendimentos', (x) => x.atendimentos],
+    ['Material', (x) => x.material], ['Custo indireto', (x) => x.indireto], ['Custo', (x) => x.custo], ['Receita', (x) => x.receita], ['Recebido', (x) => x.recebido], ['A receber', (x) => x.a_receber], ['Resultado', (x) => x.resultado], ['Margem (%)', (x) => x.margem_pct]];
+  await registrar(db, ctx, 'custo_paciente', { ...q, ...r.periodo }, r.pacientes.length);
+  return { nome: `croft-custo-paciente-${r.periodo.de}-a-${r.periodo.ate}.csv`, csv: paraCsv(cols, r.pacientes), linhas: r.pacientes.length };
 }
 
 // ---------------------------------------------------------------- pacote do contador (ADR-079): um ZIP por competência

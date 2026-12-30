@@ -123,7 +123,7 @@ async function buscar(chave, caminho, box, desenhar) {
   const dono = A;
   if (dono.cache[chave] === undefined) {
     box.innerHTML = carregando;
-    try { dono.cache[chave] = await G.api('GET', caminho); } catch (e) { if (A === dono) box.innerHTML = `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; return; }
+    try { dono.cache[chave] = await G.api('GET', caminho); } catch (e) { if (A === dono) box.innerHTML = e.code === 'PLANO_NAO_CONTRATADO' ? '' : `<p class="estado-erro" role="alert">${esc(e.message)}</p>`; return; }
   }
   if (A === dono) { desenhar(dono.cache[chave]); ligarAtalhos(box); }
 }
@@ -150,6 +150,10 @@ const MONTAR = {
     await buscar('altocusto', `/drug-access/patient?prontuario=${pr}`, bm, (d) => {
       if (!d.pedidos.length) { bm.innerHTML = ''; return; }
       bm.innerHTML = `<article class="pe-cartao"><header><h4>Medicamento de alto custo</h4>${d.pedidos.some((x) => x.alertas.some((y) => y.tipo === 'falta')) ? selo('pode faltar', 'alerta') : ''}</header>${d.pedidos.map((x) => `<p><b>${esc(x.medicamento)}</b> (${esc(x.via_nome)}, ${esc(x.situacao)}): saldo de ${esc(x.saldo)} ${esc(x.unidade_nome)}.${x.alertas.map((y) => ` ${esc(y.texto)}.`).join('')}</p>`).join('')}<p>${atalho('altocusto', 'Abrir Medicamento de alto custo')}</p></article>`;
+    });
+    const bp = $('#pePreparo');   // preparo para a cirurgia marcada (ADR-721)
+    await buscar('preparo', `/surgery-prep/patient?prontuario=${pr}`, bp, (d) => {
+      bp.innerHTML = d.cirurgias.map((c) => `<article class="pe-cartao"><header><h4>Preparo para cirurgia</h4>${c.pronto ? selo('pronto', 'ok') : selo(`falta(m) ${c.faltam.length}`, 'alerta')}<span class="sub">${esc(G.dataHoraAno(c.inicio))}</span></header><p><b>${esc(c.procedimento)}</b>${c.faltam.length ? `. Falta: ${esc(c.faltam.join(', '))}` : ''}</p><p>${atalho('preparocirurgia', 'Abrir Preparo para cirurgia')}</p></article>`).join('');
     });
   },
   async exames() {
@@ -193,6 +197,12 @@ const MONTAR = {
   },
   async cuidados() {
     registros('cuidados', $('#peCuidLista'), 'Nenhum registro de nutrição, dor, feridas, vacinas ou outros cuidados.');
+    const bs = $('#peSocial');   // serviço social (ADR-723): o faturamento não vê
+    if (G.getMe?.()?.papel === 'faturamento') bs.innerHTML = '';
+    else await buscar('social', `/social-work/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, bs, (d) => {
+      const v = d.atendimentos[0], ps = d.pedidos.filter((x) => x.situacao !== 'encerrado'); if (!v && !ps.length) { bs.innerHTML = ''; return; }
+      bs.innerHTML = `<article class="pe-cartao"><header><h4>Serviço social</h4>${ps.some((x) => x.alertas.some((y) => y.grave)) ? selo('prazo perto', 'alerta') : ''}</header>${v ? `<p>Último atendimento em ${esc(v.data.split('-').reverse().join('/'))}, com ${esc(v.assistente)}: ${esc(v.resumo)}</p>` : ''}${ps.map((x) => `<p><b>${esc(x.nome)}</b>: ${esc(x.situacao_nome.toLowerCase())}</p>`).join('')}<p>${atalho('servicosocial', 'Abrir Serviço social')}</p></article>`;
+    });
     const box = $('#peQdv');   // qualidade de vida (ADR-711): some quando o hospital não tem o módulo ou não há resposta
     try {
       await buscar('qdv', `/quality-of-life/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, box, (d) => {
