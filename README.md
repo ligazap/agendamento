@@ -253,6 +253,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Recolhimento de lote:** acha o lote de medicamento ou vacina em todo o hospital, separa o saldo, barra o uso e controla o aviso a cada paciente. Ver ADR-724.
 - **Reabilitação:** fisioterapia, fonoaudiologia e terapia ocupacional com metas, sessões, reavaliação e aviso de faltas. Ver ADR-725.
 - **Dimensionamento da enfermagem:** classificação diária dos internados e a equipe necessária comparada com a escala. Ver ADR-726.
+- **Unidades:** várias unidades na mesma conta, com paciente e prontuário únicos e salas, leitos, agenda e acesso de cada uma. Ver ADR-727.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

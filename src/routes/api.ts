@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { withTenantTx } from '../db.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
-import { allow, authenticate, BOT_AND_STAFF, STAFF } from '../middleware/auth.js';
+import { allow, authenticate, unidadeDe, BOT_AND_STAFF, STAFF } from '../middleware/auth.js';
 import { exigirPlano } from '../middleware/plano.js';
 import { limitarPorCredencial } from '../middleware/rateLimit.js';
 import { idempotency } from '../middleware/idempotency.js';
@@ -173,6 +173,7 @@ import * as pck from '../services/preCheckin.js';
 import * as itv from '../services/intervaloExames.js';
 import * as ssn from '../services/saldoSessoes.js';
 import * as dex from '../services/documentosExigidos.js';
+import * as unidades from '../services/unidades.js';
 import * as obi from '../services/registroObito.js';
 import * as vpr from '../services/vagasProtegidas.js';
 import * as shm from '../services/semHoraMarcada.js';
@@ -479,7 +480,7 @@ const h = (fn: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
 /** Executa no contexto do tenant autenticado (RLS) e responde JSON. */
-const tx = <T>(req: Request, fn: (db: any) => Promise<T>) => withTenantTx(req.ctx.tenantId, fn, `${req.method} ${req.baseUrl}${req.route?.path ?? req.path}`);
+const tx = <T>(req: Request, fn: (db: any) => Promise<T>) => withTenantTx(req.ctx.tenantId, fn, `${req.method} ${req.baseUrl}${req.route?.path ?? req.path}`, unidadeDe(req.ctx));
 const uuidParam = (req: Request) => z.string().uuid({ message: 'id inválido' }).parse(req.params.id);
 
 export const api = Router();
@@ -501,6 +502,7 @@ api.get('/me', h(async (req, res) => {
     tenant_id: tenantId, tenant: tenantName, papel: role, tipo_acesso: actorType === 'user' ? 'usuario' : 'chave',
     nome: actorName, chave: actorType === 'api_key' ? actorName : undefined, email,
     troca_senha_obrigatoria: !!mustChangePassword, duas_etapas_obrigatorias: !!req.ctx.mfaPending, fuso_horario: timezone, licencas: licenses, politicas: settings,
+    ...await tx(req, unidades.daSessao),
   });
 }));
 
@@ -643,6 +645,30 @@ api.post('/api-keys/:id/revoke', allow('admin'), h(async (req, res) => {
   res.json(await tx(req, (db) => revogarChave(db, req.ctx, id)));
 }));
 
+// ---- unidades da mesma conta (ADR-727)
+api.get('/branches', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => unidades.listar(db, req.ctx))); }));
+api.post('/branches', allow('admin'), h(async (req, res) => {
+  const b = unidades.criarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => unidades.criar(db, req.ctx, b)));
+}));
+api.patch('/branches/:id', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = unidades.alterarSchema.parse(req.body);
+  res.json(await tx(req, (db) => unidades.alterar(db, req.ctx, id, b)));
+}));
+api.get('/branches/:id/structure', allow('admin'), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => unidades.estrutura(db, id))); }));
+api.post('/branches/:id/structure', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = unidades.itemSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => unidades.criarItem(db, req.ctx, id, b)));
+}));
+api.patch('/branches/:id/structure/:item', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), item = z.string().uuid().parse(req.params.item), b = unidades.alterarItemSchema.parse(req.body);
+  res.json(await tx(req, (db) => unidades.alterarItem(db, req.ctx, id, item, b)));
+}));
+api.put('/users/:id/branches', allow('admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = unidades.acessoSchema.parse(req.body);
+  res.json(await tx(req, (db) => unidades.definirAcesso(db, req.ctx, id, b)));
+}));
+
 /** Catálogo para o agente: códigos de procedimentos, especialidades, convênios e protocolos. */
 api.get('/catalog', allow(...BOT_AND_STAFF, 'farmacia', 'faturamento'), h(async (req, res) => {
   const bot = req.ctx.isBot;
@@ -665,7 +691,8 @@ api.get('/catalog', allow(...BOT_AND_STAFF, 'farmacia', 'faturamento'), h(async 
       `SELECT i.id, i.name AS nome, i.kind AS tipo,
               coalesce(json_agg(json_build_object('id', pl.id, 'nome', pl.name)) FILTER (WHERE pl.id IS NOT NULL), '[]') AS planos
          FROM insurers i LEFT JOIN insurance_plans pl ON pl.insurer_id = i.id WHERE i.active GROUP BY i.id ORDER BY i.name`)).rows,
-    salas: bot ? undefined : (await db.query(`SELECT id, name AS nome, kind AS tipo FROM rooms WHERE active ORDER BY name`)).rows,
+    unidades: await unidades.paraPaciente(db),   // vazio com uma só; o agente pergunta em qual o paciente quer e manda ?unidade= na busca
+    salas: bot ? undefined : (await db.query(`SELECT id, name AS nome, kind AS tipo FROM rooms WHERE active AND in_branch(branch_id) ORDER BY name`)).rows,
   })));
 }));
 
@@ -806,7 +833,7 @@ api.get('/appointments', allow(...STAFF), h(async (req, res) => {
        LEFT JOIN financial_records f ON f.appointment_id = a.id LEFT JOIN insurers i ON i.id = f.insurer_id
        LEFT JOIN radiotherapy_courses rc ON rc.id = a.radiotherapy_course_id
       WHERE (a.start_at AT TIME ZONE $2)::date = $1::date AND ($3::text IS NULL OR a.type::text = $3)
-        AND ($4::text IS NULL OR a.status::text = $4)
+        AND ($4::text IS NULL OR a.status::text = $4) AND in_branch(a.branch_id)
       ORDER BY a.start_at, r.name`, [q.data, req.ctx.timezone, q.tipo || null, q.status || null])).rows);
   res.json({ data: q.data, agendamentos: rows.map((r: any) => ({ ...r, inicio_local: fmtLocal(r.start_at, req.ctx.timezone) })) });
 }));

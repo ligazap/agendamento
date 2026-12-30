@@ -59,7 +59,7 @@ async function agendaDosDias(db: Db, ctx: Ctx, q: Omit<z.infer<typeof diaSchema>
        SELECT d.dia, t.id, t.professional_id, t.room_id, t.equipment_id, t.slot_minutes, t.start_time, t.end_time,
               coalesce(t.specialty_id, pf.specialty_id) AS specialty_id
          FROM schedule_templates t LEFT JOIN professionals pf ON pf.id = t.professional_id CROSS JOIN unnest($2::date[]) AS d(dia)
-        WHERE t.active AND t.appointment_type = $1::appointment_type
+        WHERE t.active AND t.appointment_type = $1::appointment_type AND room_in_branch(t.room_id)
           AND t.weekday = extract(isodow FROM d.dia)
           AND d.dia >= t.valid_from AND (t.valid_until IS NULL OR d.dia <= t.valid_until) AND grade_semana_ok(t.valid_from, t.week_interval, d.dia)
           AND ($3::uuid IS NULL OR t.professional_id = $3) AND ($4::uuid IS NULL OR coalesce(t.specialty_id, pf.specialty_id) = $4)
@@ -89,7 +89,7 @@ async function agendaDosDias(db: Db, ctx: Ctx, q: Omit<z.infer<typeof diaSchema>
                             FROM queue_tickets t WHERE t.appointment_id = a.id AND t.status <> 'cancelado' ORDER BY t.arrived_at DESC LIMIT 1) qt ON true
        LEFT JOIN LATERAL (SELECT json_build_object('id', l.id, 'nome', l.name, 'cor', l.color) AS legenda FROM appointment_label_marks m JOIN appointment_labels l ON l.id = m.label_id
                            WHERE m.appointment_id = a.id AND m.removed_at IS NULL) lg ON true
-      WHERE a.type = $1::appointment_type AND tstzrange(a.start_at, a.end_at) && ${lim(2, 6, 3)}
+      WHERE in_branch(a.branch_id) AND a.type = $1::appointment_type AND tstzrange(a.start_at, a.end_at) && ${lim(2, 6, 3)}
         AND a.status NOT IN ('cancelado', 'reagendado')
         AND (a.professional_id = ANY($4::uuid[]) OR (a.professional_id IS NULL AND a.room_id = ANY($5::uuid[])))
       ORDER BY a.start_at`, [q.tipo, de, tz, profs, salasSemProf, ate]);

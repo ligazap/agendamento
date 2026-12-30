@@ -193,6 +193,10 @@ export const MODULOS = [
     descricao: 'Quem entra no sistema e o que fez.', telas: [
       t('Usuários e Acessos', 'usuarios', ['acessospep', 'auditoria', 'importar', 'copiaseg', 'webhooks'], { desc: 'Logins, papéis, duas etapas, quem acessou o prontuário, trilha de auditoria, importação por planilha, cópia de segurança e integrações.' }),
     ] },
+  { id: 'cfg_unidades', nome: 'Unidades', icone: 'predio', secao: 'config', plano: 'clinicas', perfis: ['admin'],
+    descricao: 'As unidades da clínica, suas salas e quem acessa cada uma.', telas: [
+      t('Unidades', 'unidades', [], { desc: 'Incluir e editar unidades, salas, equipamentos e leitos, e escolher quem acessa cada uma.' }),
+    ] },
   { id: 'cfg_licencas', nome: 'Licenças', icone: 'cadeado', secao: 'config', plano: 'clinicas', perfis: ['admin'],
     descricao: 'Plano contratado e módulos ativos.', telas: [
       t('Licenças', 'licencas', [], { desc: 'Plano contratado e módulos ativos do hospital.' }),

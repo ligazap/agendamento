@@ -192,7 +192,7 @@ export async function definirPrioridade(db: Db, ctx: Ctx, id: string, b: z.infer
 export async function fila(db: Db, ctx: Ctx, q: z.infer<typeof filaSchema>) {
   const dia = q.data ?? diaIso(new Date(), ctx.timezone);
   const { rows } = await db.query(
-    `${SQL} WHERE q.day = $1 AND ($2::uuid IS NULL OR q.room_id = $2 OR q.called_room_id = $2)
+    `${SQL} WHERE q.day = $1 AND in_branch(a.branch_id) AND ($2::uuid IS NULL OR q.room_id = $2 OR q.called_room_id = $2)
       ORDER BY CASE q.status WHEN 'chamado' THEN 0 WHEN 'aguardando' THEN 1 WHEN 'em_atendimento' THEN 2 WHEN 'ausente' THEN 3 ELSE 4 END,
                q.returned_at IS NOT NULL DESC, q.priority DESC, a.start_at, q.arrived_at LIMIT 500`, [dia, q.sala_id ?? null]);
   // espera longa (ADR-559): limite da sala ou o padrão do hospital (30 min sem configuração)

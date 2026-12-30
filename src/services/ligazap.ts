@@ -15,6 +15,8 @@
  *  - O agendamento é refeito aqui com a mesma checagem do agente (slot livre, cobertura, conflito do paciente,
  *    estoque) e só aceita o início exato de um horário livre do Croft.
  *  - Idempotência pela referência externa (id da consulta ou do pedido no LigaZap): reenvio = mesma resposta.
+ *  - Mais de uma unidade (ADR-727): cada especialidade vai uma vez por unidade, com o nome dela, e assim o paciente escolhe a unidade
+ *    ao escolher a especialidade. A principal mantém os ids de sempre; as outras levam o sufixo ~SIGLA (especialidade e profissional).
  *  - Cancelar e confirmar só valem para agendamentos que vieram do LigaZap. Os prazos de cancelamento são
  *    do LigaZap (o paciente já foi avisado lá): aqui o cancelamento sempre é aceito e fica na auditoria.
  */
@@ -38,6 +40,8 @@ const refPedido = (id: string) => `ligazap:pedido:${id}`;
 /** Ações que o LigaZap já decidiu com o paciente: os prazos do agente não se aplicam aqui. */
 const asIntegration = (ctx: Ctx): Ctx => ({ ...ctx, isBot: false });
 
+const SUFIXO = /~([A-Z0-9]{2,8})$/;
+const idProf = z.string().refine((v) => z.string().uuid().safeParse(v.replace(SUFIXO, '')).success, { message: 'profissional_id inválido (use o id do Croft)' });
 const isoDateTime = z.string().datetime({ offset: true });
 const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || undefined);
 const optDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((v) => v || undefined);
@@ -53,7 +57,7 @@ export const ligazapCreateSchema = z.object({
   consulta_id: z.string().uuid({ message: 'consulta_id (id da consulta no LigaZap) obrigatório' }),
   codigo: optText(20),
   especialidade_id: z.string().trim().min(1, 'especialidade_id obrigatório'),
-  profissional_id: z.string().uuid({ message: 'profissional_id inválido (use o id do Croft)' }),
+  profissional_id: idProf,
   convenio_id: z.string().uuid().nullish().transform((v) => v || undefined),
   inicio: isoDateTime,
   observacao: optText(500),
@@ -61,7 +65,7 @@ export const ligazapCreateSchema = z.object({
 });
 export const ligazapRescheduleSchema = z.object({
   consulta_id: z.string().uuid(),
-  profissional_id: z.string().uuid(),
+  profissional_id: idProf,
   inicio: isoDateTime,
   motivo: optText(300),
   // Opcionais: usados quando o Croft não tem a consulta anterior (ela nunca chegou aqui).
@@ -80,7 +84,7 @@ export const ligazapRequestSchema = z.object({
   id: z.string().uuid({ message: 'id (do pedido no LigaZap) obrigatório' }),
   codigo: optText(20),
   especialidade_id: z.string().trim().min(1),
-  profissional_id: z.string().uuid().nullish().transform((v) => v || undefined),
+  profissional_id: idProf.nullish().transform((v) => (v ? v.replace(SUFIXO, '') : undefined)),
   convenio_id: z.string().uuid().nullish().transform((v) => v || undefined),
   preferencia_dia: optDate,
   preferencia_periodo: z.enum(['manha', 'tarde', 'noite']).nullish(),
@@ -104,18 +108,35 @@ async function mainProcedures(db: Db): Promise<Map<string, Procedure & { special
   return new Map(rows.map((r: any) => [r.specialty_code, r]));
 }
 
-async function procedureForSpecialty(db: Db, code: string) {
-  const p = (await mainProcedures(db)).get(code);
+/** Id do LigaZap → id do Croft e sigla da unidade (sem sufixo: a principal ou a única). */
+const separar = (id: string) => ({ id: id.replace(SUFIXO, ''), sigla: id.match(SUFIXO)?.[1] ?? null });
+type Unidade = { sigla: string | null; nome: string; chave: string };
+/** As unidades oferecidas; com uma só, uma entrada sem nome e sem sufixo. `sigla` nula na principal quando ela é a única. */
+async function unidadesDoBot(db: Db): Promise<Unidade[]> {
+  const { rows } = await db.query(`SELECT name, short_code, is_main FROM branches WHERE active ORDER BY is_main DESC, name`);
+  return rows.length > 1 ? rows.map((b: any) => ({ sigla: b.short_code, nome: b.name, chave: b.is_main ? '' : `~${b.short_code}` })) : [{ sigla: null, nome: '', chave: '' }];
+}
+/** Sigla para a busca de horários: a do sufixo; sem sufixo, a da principal quando há mais de uma. */
+async function siglaDe(db: Db, id: string) {
+  const us = await unidadesDoBot(db), s = separar(id).sigla, u = us.find((x) => x.chave === (s ? `~${s}` : ''));
+  if (!u) throw new AppError(422, 'UNIDADE_INATIVA', 'Esta unidade não está mais disponível. Sincronize o catálogo no LigaZap.');
+  return u.sigla;
+}
+
+async function procedureForSpecialty(db: Db, codeUn: string) {
+  const code = separar(codeUn).id, p = (await mainProcedures(db)).get(code);
   if (!p) throw new AppError(422, 'ESPECIALIDADE_SEM_AGENDA',
     `A especialidade '${code}' não tem consulta agendável pelo WhatsApp no Croft. Sincronize o catálogo no LigaZap.`);
   return p;
 }
 
 export async function listSpecialties(db: Db) {
-  const map = await mainProcedures(db);
-  return [...map.values()]
-    .map((p) => ({ id: p.specialty_code, nome: p.specialty_name, tipo: 'consulta', procedimento: p.code, duracao_minutos: p.duration_minutes }))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const map = await mainProcedures(db), us = await unidadesDoBot(db);
+  // com mais de uma unidade, só a especialidade que tem médico com grade nela
+  const tem = us.length > 1 ? new Set((await bookableProfessionals(db)).map((p) => p.especialidade_id)) : null;
+  return us.flatMap((u) => [...map.values()].filter((p) => !tem || tem.has(p.specialty_code + u.chave))
+    .map((p) => ({ id: p.specialty_code + u.chave, nome: u.nome ? `${p.specialty_name} – ${u.nome}` : p.specialty_name, tipo: 'consulta', procedimento: p.code, duracao_minutos: p.duration_minutes })))
+    .sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
 }
 
 export async function listInsurers(db: Db) {
@@ -127,13 +148,14 @@ async function bookableProfessionals(db: Db) {
   const codes = [...(await mainProcedures(db)).keys()];
   if (!codes.length) return [];
   const { rows } = await db.query(
-    `SELECT pf.id, pf.name AS nome, s.code AS especialidade_id, pf.council AS registro
-       FROM professionals pf JOIN specialties s ON s.id = pf.specialty_id
+    `SELECT pf.id, pf.name AS nome, s.code AS especialidade_id, pf.council AS registro, un.is_main, un.short_code
+       FROM professionals pf JOIN specialties s ON s.id = pf.specialty_id JOIN branches un ON un.active
       WHERE pf.active AND pf.kind = 'medico' AND s.code = ANY($1)
-        AND EXISTS (SELECT 1 FROM schedule_templates t WHERE t.professional_id = pf.id AND t.active AND t.allow_bot
+        AND EXISTS (SELECT 1 FROM schedule_templates t JOIN rooms r ON r.id = t.room_id AND r.branch_id = un.id WHERE t.professional_id = pf.id AND t.active AND t.allow_bot
                       AND t.appointment_type = 'consulta' AND (t.valid_until IS NULL OR t.valid_until >= (now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = current_tenant()))::date))
-      ORDER BY pf.name`, [codes]);
-  return rows as { id: string; nome: string; especialidade_id: string; registro: string | null }[];
+      ORDER BY pf.name, un.is_main DESC, un.name`, [codes]);
+  return rows.map((p: any) => { const x = p.is_main ? '' : `~${p.short_code}`; return { id: p.id + x, nome: p.nome, especialidade_id: p.especialidade_id + x, registro: p.registro }; }) as
+    { id: string; nome: string; especialidade_id: string; registro: string | null }[];
 }
 export const listProfessionals = bookableProfessionals;
 
@@ -149,15 +171,15 @@ export async function listSchedule(db: Db) {
   const profs = await bookableProfessionals(db);
   if (!profs.length) return [];
   const { rows } = await db.query(
-    `SELECT t.professional_id, t.weekday % 7 AS dia_semana, to_char(t.start_time, 'HH24:MI') AS hora_inicio,
+    `SELECT t.professional_id || CASE WHEN un.is_main THEN '' ELSE '~' || un.short_code END AS professional_id, t.weekday % 7 AS dia_semana, to_char(t.start_time, 'HH24:MI') AS hora_inicio,
             to_char(t.end_time, 'HH24:MI') AS hora_fim, t.procedure_ids
-       FROM schedule_templates t
+       FROM schedule_templates t JOIN rooms r ON r.id = t.room_id JOIN branches un ON un.id = r.branch_id AND un.active
       WHERE t.active AND t.allow_bot AND t.appointment_type = 'consulta' AND t.professional_id = ANY($1)
         AND t.valid_from <= (now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = current_tenant()))::date AND (t.valid_until IS NULL OR t.valid_until >= (now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = current_tenant()))::date)
-      ORDER BY t.professional_id, t.weekday, t.start_time`, [profs.map((p) => p.id)]);
+      ORDER BY t.professional_id, t.weekday, t.start_time`, [[...new Set(profs.map((p) => separar(p.id).id))]]);
   const specOf = new Map(profs.map((p) => [p.id, p.especialidade_id]));
   return rows.flatMap((r: any) => {
-    const p = procs.get(specOf.get(r.professional_id)!);
+    const p = procs.get(separar(specOf.get(r.professional_id) ?? '').id);
     if (!p || (r.procedure_ids && !r.procedure_ids.includes(p.id))) return [];
     return [{ profissional_id: r.professional_id, dia_semana: r.dia_semana, hora_inicio: r.hora_inicio, hora_fim: r.hora_fim,
               duracao_min: occupancyMinutes(p, null) }];
@@ -180,13 +202,13 @@ export async function listBusy(db: Db, ctx: Ctx, q: z.infer<typeof ligazapBusySc
   for (const pf of profs) bySpecialty.set(pf.especialidade_id, [...(bySpecialty.get(pf.especialidade_id) ?? []), pf.id]);
 
   for (const [code, ids] of bySpecialty) {
-    const p = procs.get(code)!;
+    const p = procs.get(separar(code).id)!;
     const free = await findSlots(db, ctx, {
-      procedure: p, protocol: null, from: days[0].dia, to: days[days.length - 1].dia,
+      procedure: p, protocol: null, unidade: await siglaDe(db, code), from: days[0].dia, to: days[days.length - 1].dia,
       limit: 20_000, perDay: 5_000, minStart: from,
     });
     for (const pfId of ids) {
-      const mine = free.filter((s) => s.professional_id === pfId)
+      const mine = free.filter((s) => s.professional_id === separar(pfId).id)
         .map((s) => [s.start_at.getTime(), s.end_at.getTime()] as [number, number]).sort((a, b) => a[0] - b[0]);
       // União dos livres; ocupado = dia − união (recortado à janela pedida)
       const merged: [number, number][] = [];
@@ -263,7 +285,7 @@ async function ligazapAppointment(db: Db, id: string) {
 /** Horário livre do Croft que começa exatamente em `inicio` para o profissional. */
 async function exactSlot(db: Db, ctx: Ctx, p: Procedure, professionalId: string, inicio: string, dayLocal: string): Promise<SlotRow> {
   const start = new Date(inicio);
-  const slots = await findSlots(db, ctx, { procedure: p, protocol: null, professionalId, from: dayLocal, to: dayLocal,
+  const slots = await findSlots(db, ctx, { procedure: p, protocol: null, professionalId: separar(professionalId).id, unidade: await siglaDe(db, professionalId), from: dayLocal, to: dayLocal,
                                            limit: 500, perDay: 500, minStart: start });
   const s = slots.find((x) => x.start_at.getTime() === start.getTime());
   if (!s) throw new AppError(409, 'HORARIO_INDISPONIVEL',
@@ -381,12 +403,12 @@ export async function ligazapRequest(db: Db, ctx: Ctx, b: z.infer<typeof ligazap
   const prev = (await db.query(`SELECT id, status FROM waitlist WHERE external_ref = $1`, [ref])).rows[0];
   if (prev) return { id: prev.id, status: prev.status, ja_existente: true };
   const p = await procedureForSpecialty(db, b.especialidade_id);
-  const patient = await resolveLigazapPatient(db, ctx, b);
+  const patient = await resolveLigazapPatient(db, ctx, b), un = await siglaDe(db, b.especialidade_id);
   const w = await addToWaitlist(db, asIntegration(ctx), {
     paciente: { id: patient.id },
     tipo: 'consulta',
     procedimento_id: p.id,
-    especialidade: b.especialidade_id,
+    especialidade: separar(b.especialidade_id).id,
     profissional_id: b.profissional_id,
     convenio_id: b.convenio_id,
     periodo_preferido: b.preferencia_periodo === 'manha' || b.preferencia_periodo === 'tarde' ? b.preferencia_periodo
@@ -394,7 +416,7 @@ export async function ligazapRequest(db: Db, ctx: Ctx, b: z.infer<typeof ligazap
     data_desejada_inicio: b.preferencia_dia,
     data_desejada_fim: b.preferencia_dia,
     prioridade: 'normal',
-    observacoes: `Pedido ${b.codigo ?? ''} do WhatsApp (${ORIGEM})${b.motivo === 'sem_horario' ? ': sem horário livre na hora do pedido' : ''}`
+    observacoes: `Pedido ${b.codigo ?? ''} do WhatsApp (${ORIGEM})${b.motivo === 'sem_horario' ? ': sem horário livre na hora do pedido' : ''}${un ? ` · unidade ${un}` : ''}`
       .replace('Pedido  ', 'Pedido ').slice(0, 500),
   });
   await db.query(`UPDATE waitlist SET external_ref = $2 WHERE id = $1 AND external_ref IS NULL`, [w.id, ref]);

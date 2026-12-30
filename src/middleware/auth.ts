@@ -39,6 +39,8 @@ export interface Ctx {
   licenses: Record<string, boolean>;
   requestId: string;
   ip: string;
+  /** unidade escolhida na tela (cabeçalho x-unidade, ADR-727); o banco confere se a pessoa pode vê-la */
+  unidadeId?: string | null;
 }
 
 declare global {
@@ -61,6 +63,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   try {
     const header = req.header('authorization');
     const raw = header?.startsWith('Bearer ') ? header.slice(7).trim() : req.header('x-api-key');
+    const un = req.header('x-unidade') ?? '', unidadeId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(un) ? un : null;
     const requestId = (req.header('x-request-id') ?? crypto.randomUUID()).slice(0, 64);
 
     if (raw && SESSION_TOKEN_RE.test(raw)) {
@@ -71,7 +74,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
         tenantId: s.tenant_id, tenantName: s.tenant_name, timezone: s.tenant_timezone,
         actorType: 'user', actorId: s.user_id, actorName: s.user_name, sessionId: s.session_id, email: s.email,
         mustChangePassword: s.must_change_password, mfaPending: s.mfa_pending, role: s.role, origin: 'recepcao', isBot: false,
-        settings: s.settings, licenses: s.licenses, requestId, ip: req.ip ?? '',
+        settings: s.settings, licenses: s.licenses, requestId, ip: req.ip ?? '', unidadeId,
       };
       if (s.must_change_password && !ALLOWED_BEFORE_PASSWORD_CHANGE.has(`${req.method} ${req.path}`))
         throw new AppError(403, 'TROCA_DE_SENHA_OBRIGATORIA', 'Troque a senha provisória antes de continuar');
@@ -93,7 +96,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       tenantId: r.tenant_id, tenantName: r.tenant_name, timezone: r.tenant_timezone,
       actorType: 'api_key', actorId: r.api_key_id, actorName: r.key_name, role: r.role,
       origin: isBot ? 'whatsapp_ia' : 'recepcao', isBot,
-      settings: r.settings, licenses: r.licenses, requestId, ip: req.ip ?? '',
+      settings: r.settings, licenses: r.licenses, requestId, ip: req.ip ?? '', unidadeId,
     };
     next();
   } catch (e) { next(e); }
@@ -101,6 +104,8 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
 // O suporte (ADR-620) espelha o admin: acesso amplo, mas o papel real vai na sessão e em toda auditoria.
 export const ehAdmin = (role: Role) => role === 'admin' || role === 'suporte';
+/** Pessoa e unidade da requisição, para o filtro da transação (ADR-727). */
+export const unidadeDe = (ctx: Ctx) => ({ usuario: ctx.actorType === 'user' ? ctx.actorId : null, id: ctx.unidadeId ?? null });
 export const allow = (...roles: Role[]) => (req: Request, _res: Response, next: NextFunction) =>
   roles.includes(req.ctx.role) || ehAdmin(req.ctx.role) ? next() : next(forbidden());
 

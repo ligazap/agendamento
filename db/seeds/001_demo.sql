@@ -12,6 +12,8 @@ INSERT INTO tenants (id, slug, name, cnpj, timezone) VALUES
  (:B, 'oncovida',  'Clínica Onco Vida',             '44555666000199', 'America/Sao_Paulo');
 -- a clínica de teste fica no plano Clínicas: prova o bloqueio dos módulos fora do plano (ADR-502)
 UPDATE tenants SET licenses = jsonb_set(licenses, '{plano}', '"clinicas"') WHERE id = :B;
+-- contrato com até 3 unidades no hospital de teste (ADR-727); a clínica fica com uma
+UPDATE tenants SET licenses = licenses || '{"max_unidades": 3}' WHERE id = :A;
 
 -- API Keys (formato ls_<prefixo>_<segredo>; armazenado só o SHA-256)
 INSERT INTO api_keys (tenant_id, name, key_prefix, key_hash, role)
@@ -140,8 +142,8 @@ INSERT INTO preparos (id, tenant_id, code, title, fasting_hours, suspend_medicat
 -- ---------------------------------------------------------------- estoque
 INSERT INTO inventory_items (id, tenant_id, code, name, category, unit, quantity_on_hand, min_stock, lot, expires_at) VALUES
  ('80000000-0000-4000-8000-000000000001', :A, 'RF-FDG18F',   'FDG-18F (cota de doses contratada)', 'radiofarmaco', 'dose', 4, 2, 'COTA-CICLOTRON', NULL),  -- produção diária: saldo = cota contratada
- ('80000000-0000-4000-8000-000000000002', :A, 'CTR-IOD100',  'Contraste iodado 100 mL',        'contraste',     'fr',   50,  10, 'IOD-2611', '2027-11-30'),
- ('80000000-0000-4000-8000-000000000003', :A, 'CTR-GADO15',  'Gadolínio 15 mL',                'contraste',     'fr',   20,  5, 'GAD-2609',  '2027-09-30'),
+ ('80000000-0000-4000-8000-000000000002', :A, 'CTR-IOD100',  'Contraste iodado 100 mL',        'contraste',     'fr',   50,  10, 'IOD-2611', '2029-11-30'),
+ ('80000000-0000-4000-8000-000000000003', :A, 'CTR-GADO15',  'Gadolínio 15 mL',                'contraste',     'fr',   20,  5, 'GAD-2609',  '2029-09-30'),
  ('80000000-0000-4000-8000-000000000004', :A, 'KIT-AVP',     'Kit acesso venoso periférico',   'kit',           'un',   200, 30, 'AVP-01',   '2028-01-31'),
  ('80000000-0000-4000-8000-000000000005', :A, 'KIT-QT',      'Kit infusão quimioterapia (equipo fotossensível)', 'kit', 'un', 40, 10, 'KQT-07', '2027-12-31'),
  ('80000000-0000-4000-8000-000000000006', :A, 'QT-OXALI100', 'Oxaliplatina 100 mg',            'quimioterapico','fa',   10, 4, 'OXA-55',    '2027-06-30'),

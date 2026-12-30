@@ -94,7 +94,7 @@ export async function listarBloqueios(db: Db, ctx: Ctx, q: z.infer<typeof listaB
        LEFT JOIN professionals pf ON pf.id = b.professional_id
       WHERE NOT isempty(b.period) AND b.period && ${JANELA}
       ORDER BY lower(b.period), b.reason, r.name, e.name, pf.name`, [q.de, q.ate, ctx.timezone]);
-  const salasAtivas = Number((await db.query(`SELECT count(*) FROM rooms WHERE active`)).rows[0].count);
+  const salasAtivas = Number((await db.query(`SELECT count(*) FROM rooms WHERE active AND in_branch(branch_id)`)).rows[0].count);
 
   // Um "todo o hospital" vira N linhas (uma por sala): agrupa por motivo + período
   const grupos = new Map<string, any>();
@@ -124,7 +124,7 @@ export async function listarBloqueios(db: Db, ctx: Ctx, q: z.infer<typeof listaB
   }
 
   const recursos = {
-    salas: (await db.query(`SELECT id, name AS nome FROM rooms WHERE active ORDER BY name`)).rows,
+    salas: (await db.query(`SELECT id, name AS nome FROM rooms WHERE active AND in_branch(branch_id) ORDER BY name`)).rows,
     equipamentos: (await db.query(`SELECT id, name AS nome FROM equipments WHERE active ORDER BY name`)).rows,
     profissionais: (await db.query(`SELECT id, name AS nome FROM professionals WHERE active ORDER BY name`)).rows,
   };
@@ -139,7 +139,7 @@ async function criar(db: Db, ctx: Ctx, b: z.infer<typeof bloqueioSchema>) {
   const tabela = { sala: 'rooms', equipamento: 'equipments', profissional: 'professionals' } as const;
   let alvos: { coluna: string; id: string }[];
   if (b.escopo === 'hospital') {
-    alvos = (await db.query(`SELECT id FROM rooms WHERE active ORDER BY name`)).rows.map((r: any) => ({ coluna: 'room_id', id: r.id }));
+    alvos = (await db.query(`SELECT id FROM rooms WHERE active AND in_branch(branch_id) ORDER BY name`)).rows.map((r: any) => ({ coluna: 'room_id', id: r.id }));
     if (!alvos.length) throw new AppError(422, 'SEM_SALAS', 'Nenhuma sala ativa para bloquear');
   } else {
     const ok = (await db.query(`SELECT 1 FROM ${tabela[b.escopo]} WHERE id = $1`, [b.recurso_id])).rowCount;

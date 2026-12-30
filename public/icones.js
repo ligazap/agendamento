@@ -15,6 +15,7 @@ export const ICONES = {
   ajustes: 'M4 7h9 M19 7h1 M16 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M4 17h1 M11 17h9 M8 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   engrenagem: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M12 2v4 M12 18v4 M2 12h4 M18 12h4 M4.9 4.9l2.9 2.9 M16.2 16.2l2.9 2.9 M4.9 19.1l2.9-2.9 M16.2 7.8l2.9-2.9',
   grade: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+  predio: 'M5 21V4h9v17 M14 10h5v11 M3 21h18 M8 8h3 M8 12h3 M8 16h3',
   casa: 'M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   sino: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 21h4',

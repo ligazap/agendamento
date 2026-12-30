@@ -11,7 +11,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { withTenantTx, type Db } from '../db.js';
-import type { Ctx, Role } from '../middleware/auth.js';
+import { unidadeDe, type Ctx, type Role } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { audit } from './audit.js';
 
@@ -77,8 +77,8 @@ async function situacao(db: Db, ctx: Ctx, ref: Ref, tela: Tela, detalhe: string 
 }
 
 const gravar = (db: Db, ctx: Ctx, pacId: string, tela: Tela, detalhe: string | null, vinculo: Vinculo, just?: { kind: string; reason: string } | null) => db.query(
-  `INSERT INTO record_accesses (tenant_id, patient_id, actor_type, actor_id, actor_name, role, screen, detail, bond, reason_kind, reason, ip)
-   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+  `INSERT INTO record_accesses (tenant_id, patient_id, actor_type, actor_id, actor_name, role, screen, detail, bond, reason_kind, reason, ip, branch_id)
+   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, CASE WHEN current_setting('app.branch_scope', true) ~ '^[0-9a-f-]{36}$' THEN current_setting('app.branch_scope', true)::uuid END)`,
   [ctx.tenantId, pacId, ctx.actorType, ctx.actorId, ctx.actorName, ctx.role, tela, detalhe, vinculo,
    vinculo === 'justificado' ? just!.kind : null, vinculo === 'justificado' ? just!.reason : null, ctx.ip || null]);
 
@@ -124,7 +124,7 @@ export async function registrarLeitura(req: Request, _res: Response, next: NextF
   let r = recentes.get(k);
   if (!r || agora - r.em > MIN_REPETE * 60_000) {
     if (recentes.size > 5000) for (const [x, v] of recentes) if (agora - v.em > MIN_REPETE * 60_000 || recentes.size > 5000) recentes.delete(x);
-    r = { em: agora, p: withTenantTx(ctx.tenantId, (db) => registrar(db, ctx, l.ref, l.tela, l.detalhe), 'acesso ao prontuário') };
+    r = { em: agora, p: withTenantTx(ctx.tenantId, (db) => registrar(db, ctx, l.ref, l.tela, l.detalhe), 'acesso ao prontuário', unidadeDe(ctx)) };
     recentes.set(k, r);
   }
   try { await r.p; next(); } catch (e) {
@@ -205,13 +205,14 @@ const view = (r: any) => ({
   em: r.created_at as Date, pessoa: r.actor_name as string, papel: r.role as string, chave_api: r.actor_type === 'api_key',
   tela: TELAS[r.screen as Tela], detalhe: r.screen === 'modulo' ? r.detail as string : null,
   vinculo: r.bond as Vinculo, vinculo_nome: VINCULOS[r.bond as Vinculo],
+  unidade: (r.unidade ?? null) as string | null,
   justificativa: r.reason ? { motivo: MOTIVOS[r.reason_kind as keyof typeof MOTIVOS], descricao: r.reason as string } : null,
 });
 const LIMITE = 300;
 export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
   const { rows } = await db.query(
-    `SELECT r.*, p.name AS paciente, p.medical_record, count(*) OVER ()::int AS total, count(*) FILTER (WHERE r.bond IN ('justificado','sem_vinculo')) OVER ()::int AS fora
-       FROM record_accesses r JOIN patients_data p ON p.id = r.patient_id
+    `SELECT r.*, un.name AS unidade, p.name AS paciente, p.medical_record, count(*) OVER ()::int AS total, count(*) FILTER (WHERE r.bond IN ('justificado','sem_vinculo')) OVER ()::int AS fora
+       FROM record_accesses r JOIN patients_data p ON p.id = r.patient_id LEFT JOIN branches un ON un.id = r.branch_id AND tem_unidades(r.tenant_id)
       WHERE r.created_at >= (coalesce($2::date, (now() AT TIME ZONE $1)::date - 6)::timestamp AT TIME ZONE $1)
         AND r.created_at < ((coalesce($3::date, (now() AT TIME ZONE $1)::date) + 1)::timestamp AT TIME ZONE $1)
         AND ($4 = '' OR upper(p.medical_record) = upper($4))

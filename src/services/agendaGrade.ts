@@ -291,7 +291,7 @@ export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
             (SELECT json_agg(json_build_object('id', p.id, 'nome', p.name) ORDER BY p.name) FROM procedures p WHERE p.id = ANY(t.procedure_ids)) AS procs
        FROM schedule_templates t JOIN rooms r ON r.id = t.room_id LEFT JOIN professionals pf ON pf.id = t.professional_id
        LEFT JOIN equipments e ON e.id = t.equipment_id
-      WHERE (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL)
+      WHERE (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND in_branch(r.branch_id)
         AND ($1::uuid IS NULL OR t.professional_id = $1) AND ($4::uuid IS NULL OR (t.equipment_id = $4 AND t.professional_id IS NULL))
         AND ($2 OR (t.active AND coalesce(t.valid_until, 'infinity') >= $3::date))
       ORDER BY t.professional_id IS NULL, coalesce(pf.name, e.name), t.weekday, t.start_time LIMIT 1000`,
@@ -313,7 +313,7 @@ export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
       criado_por: (t.created_by ?? null) as string | null, alterado: t.updated_at ? { em: t.updated_at as Date, por: t.updated_by as string } : null,
       pode_editar: !t.mutirao && situacao !== 'inativa' && situacao !== 'encerrada' && pode(t.professional_id) };
   });
-  const equipamentos = ctx.role === 'admin' ? (await db.query(`SELECT e.id, e.name AS nome, e.modality AS modalidade, e.room_id AS sala_id FROM equipments e WHERE e.active ORDER BY e.name`)).rows : [];
+  const equipamentos = ctx.role === 'admin' ? (await db.query(`SELECT e.id, e.name AS nome, e.modality AS modalidade, e.room_id AS sala_id FROM equipments e WHERE e.active AND room_in_branch(e.room_id) ORDER BY e.name`)).rows : [];
   return { blocos, editaveis: ed, equipamentos };
 }
 
@@ -482,7 +482,7 @@ export async function ocupacao(db: Db, ctx: Ctx, q: z.infer<typeof ocupacaoSchem
        SELECT t.*, CASE WHEN t.professional_id IS NOT NULL THEN 'medico' ELSE 'equipamento' END AS rec_tipo,
               coalesce(t.professional_id, t.equipment_id) AS rec_id
          FROM schedule_templates t
-        WHERE t.active AND (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND t.appointment_type IN ('consulta','exame')
+        WHERE t.active AND room_in_branch(t.room_id) AND (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND t.appointment_type IN ('consulta','exame')
           AND ($3::uuid IS NULL OR t.professional_id = $3) AND ($5::uuid IS NULL OR t.equipment_id = $5)
           AND ($3::uuid IS NULL OR t.equipment_id IS NULL) AND ($5::uuid IS NULL OR t.professional_id IS NULL)
      ),
@@ -501,7 +501,7 @@ export async function ocupacao(db: Db, ctx: Ctx, q: z.infer<typeof ocupacaoSchem
        SELECT CASE WHEN a.professional_id IS NOT NULL THEN 'medico' ELSE 'equipamento' END AS rec_tipo,
               coalesce(a.professional_id, a.equipment_id) AS rec_id, (a.start_at AT TIME ZONE $4)::date AS dia, count(*)::int AS marcados
          FROM appointments a
-        WHERE a.type IN ('consulta','exame') AND a.status NOT IN ('cancelado','reagendado')
+        WHERE in_branch(a.branch_id) AND a.type IN ('consulta','exame') AND a.status NOT IN ('cancelado','reagendado')
           AND (a.professional_id IS NOT NULL OR a.equipment_id IS NOT NULL)
           AND a.start_at >= ($1::date AT TIME ZONE $4) AND a.start_at < (($2::date + 1) AT TIME ZONE $4)
           AND ($3::uuid IS NULL OR a.professional_id = $3) AND ($5::uuid IS NULL OR a.equipment_id = $5)
@@ -565,7 +565,7 @@ export async function quadroHorarios(db: Db, ctx: Ctx, q: z.infer<typeof quadroS
        LEFT JOIN professionals pf ON pf.id = t.professional_id
        LEFT JOIN equipments e ON e.id = t.equipment_id
        LEFT JOIN specialties s ON s.id = t.specialty_id
-      WHERE t.active AND (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND t.appointment_type IN ('consulta','exame')
+      WHERE t.active AND in_branch(r.branch_id) AND (t.professional_id IS NOT NULL OR t.equipment_id IS NOT NULL) AND t.appointment_type IN ('consulta','exame')
         AND t.valid_from <= $2::date AND coalesce(t.valid_until, 'infinity') >= $1::date
         AND ($3::uuid IS NULL OR t.specialty_id = $3)
       ORDER BY t.weekday, t.start_time, recurso`,

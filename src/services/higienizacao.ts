@@ -113,8 +113,8 @@ export async function listarLimpezas(db: Db, ctx: Ctx, q: z.infer<typeof listaLi
                   AND finished_at > now() - interval '30 days'))::int AS terminal_execucao_media_min,
             round(max(extract(epoch FROM (now() - requested_at)) / 60) FILTER (WHERE status IN ('pendente','em_andamento')))::int AS maior_espera_min
        FROM cleaning_tasks`, [hoje, tz]);
-  const { rows: leitos } = await db.query(`SELECT id, code AS nome, unit AS unidade FROM beds WHERE active ORDER BY unit NULLS LAST, code`);
-  const { rows: salas } = await db.query(`SELECT id, name AS nome, kind::text AS tipo FROM rooms WHERE active ORDER BY name`);
+  const { rows: leitos } = await db.query(`SELECT id, code AS nome, unit AS unidade FROM beds WHERE active AND in_branch(branch_id) ORDER BY unit NULLS LAST, code`);
+  const { rows: salas } = await db.query(`SELECT id, name AS nome, kind::text AS tipo FROM rooms WHERE active AND in_branch(branch_id) ORDER BY name`);
   return { resumo: r, limpezas: rows.map(view), leitos, salas };
 }
 

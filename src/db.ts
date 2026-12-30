@@ -50,7 +50,10 @@ let observador: ((label: string, consultas: number) => void) | null = null;
 /** Para testes: recebe o número de consultas de cada transação concluída (o e2e barra N+1 nas rotas GET). */
 export function observarConsultas(fn: typeof observador) { observador = fn; }
 
-export async function withTenantTx<T>(tenantId: string, fn: (db: Db) => Promise<T>, label?: string): Promise<T> {
+/** `unidade`: a pessoa logada e a unidade escolhida na tela (ADR-727); sem isso, a transação vê todas as unidades do hospital. */
+export async function withTenantTx<T>(tenantId: string, fn: (db: Db) => Promise<T>, label?: string, unidade?: { usuario: string | null; id: string | null }): Promise<T> {
+  const escopo = unidade && (unidade.usuario || unidade.id)
+    ? `; SELECT set_branch_scope(${unidade.usuario ? `'${uuid(unidade.usuario)}'` : 'NULL'}, ${unidade.id ? `'${uuid(unidade.id)}'` : 'NULL'})` : '';
   for (let attempt = 1; ; attempt++) {
     const client = await conectar();
     let n = 0;
@@ -62,7 +65,7 @@ export async function withTenantTx<T>(tenantId: string, fn: (db: Db) => Promise<
       // Abre a transação numa ida só ao banco (cada ida custa ~90 ms entre o Render e o Supabase).
       // O tenant vai como literal no protocolo simples, que aceita vários comandos: por isso só UUID passa.
       // lock_timeout/statement_timeout evitam transações penduradas segurando locks de agenda.
-      await client.query(`BEGIN; SELECT set_config('app.tenant_id', '${uuid(tenantId)}', true); SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '15s'`);
+      await client.query(`BEGIN; SELECT set_config('app.tenant_id', '${uuid(tenantId)}', true); SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '15s'${escopo}`);
       const result = await fn(client);
       await client.query('COMMIT');
       observador?.(label ?? 'transação', n);

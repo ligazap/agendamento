@@ -32,6 +32,7 @@ export const availabilityQuerySchema = z.object({
   tipo: z.enum(['consulta', 'exame', 'cirurgia', 'medicacao']),
   procedimento_id: z.string().optional(),          // UUID ou código
   procedimento_codigo: z.string().optional(),
+  unidade: z.string().trim().max(40).optional(),    // id ou sigla da unidade (ADR-727)
   especialidade: z.string().optional(),             // UUID ou código (ONC_CLIN, HEMATO...)
   profissional_id: z.string().uuid().optional(),
   convenio_id: z.string().uuid().optional(),
@@ -54,7 +55,7 @@ export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 
 export interface SlotRow {
   template_id: string; professional_id: string | null; professional_name: string | null;
-  room_id: string; room_name: string; room_floor: string | null;
+  room_id: string; room_name: string; room_floor: string | null; unidade?: { id: string; nome: string; sigla: string; endereco: string | null } | null;
   equipment_id: string | null; equipment_name: string | null;
   chair_id: string | null; chair_code: string | null; bed_id: string | null;
   start_at: Date; end_at: Date; telehealth?: boolean;
@@ -67,6 +68,8 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
   limit: number; perDay: number; minStart?: Date;
   /** dias (AAAA-MM-DD) a pular: estoque bloqueado no dia (lote vencido ou cota diária esgotada) */
   skipDays?: string[];
+  /** id ou sigla da unidade; sem ela, as da sessão */
+  unidade?: string | null;
 }): Promise<SlotRow[]> {
   const p = a.procedure;
   const dur = occupancyMinutes(p, a.protocol);
@@ -76,7 +79,8 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
     `WITH tpl AS (
        SELECT t.* FROM schedule_templates t
         LEFT JOIN equipments e ON e.id = t.equipment_id
-        WHERE t.active AND t.appointment_type = $1
+        JOIN rooms tr ON tr.id = t.room_id JOIN branches un ON un.id = tr.branch_id AND un.active
+        WHERE in_branch(un.id) AND ($21::text IS NULL OR un.id::text = $21 OR un.short_code = upper($21)) AND t.active AND t.appointment_type = $1
           AND (($2::uuid = ANY(t.procedure_ids)) OR (t.procedure_ids IS NULL AND (t.specialty_id IS NULL OR t.specialty_id = $3)))
           AND ($4::uuid IS NULL OR t.professional_id = $4)
           AND (NOT $5 OR t.allow_bot)
@@ -102,7 +106,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
      ),
      free AS (
        SELECT c.*, ch.id AS chair_id, ch.code AS chair_code,
-              CASE WHEN $13::bed_kind IS NOT NULL THEN free_bed($13::bed_kind, c.end_at, $14) END AS bed_id
+              CASE WHEN $13::bed_kind IS NOT NULL THEN free_bed($13::bed_kind, c.end_at, $14, c.room_id) END AS bed_id
          FROM cand c
          LEFT JOIN LATERAL (
            SELECT ch.id, ch.code FROM chairs ch
@@ -118,6 +122,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
          FROM free f WHERE $13::bed_kind IS NULL OR f.bed_id IS NOT NULL
      )
      SELECT r.template_id, r.professional_id, pr.name AS professional_name, r.room_id, rm.name AS room_name, rm.floor AS room_floor,
+            CASE WHEN tem_unidades(rm.tenant_id) THEN (SELECT json_build_object('id', un.id, 'nome', un.name, 'sigla', un.short_code, 'endereco', un.address) FROM branches un WHERE un.id = rm.branch_id) END AS unidade,
             r.equipment_id, eq.name AS equipment_name, r.chair_id, r.chair_code, r.bed_id, r.start_at, r.end_at, r.telehealth
        FROM ranked r
        JOIN rooms rm ON rm.id = r.room_id
@@ -128,7 +133,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
       LIMIT $19`,
     [p.appointment_type, p.id, p.specialty_id, a.professionalId ?? null, ctx.isBot, a.from, a.to, ctx.timezone,
      dur, leadHours, a.periodo ?? null, a.patientId ?? null, p.postop_bed_kind, p.postop_days, p.exam_modality,
-     a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? []]);
+     a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? [], a.unidade || null]);
   // Reserva temporária de vaga (ADR-155): o horário reservado não é oferecido.
   // Precaução (ADR-217), látex (ADR-227) e jejum (ADR-225): as mesmas regras da marcação, numa consulta só.
   return filtroBusca.filtrar(db, ctx, { patientId: a.patientId ?? null, preparoId: p.preparo_id, procedureId: p.id }, await reservas.filtrar(db, p.appointment_type, rows));
@@ -206,7 +211,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       estoque.alertas.push(`Sem estoque de item crítico (lote vencido ou cota diária esgotada) em ${skipDays.length} dia(s): ${skipDays.slice(0, 10).join(', ')}${skipDays.length > 10 ? '…' : ''}`);
     const brutos = hardBlock ? [] : await findSlots(db, ctx, {
       procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: ateJanela,
-      periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, skipDays, minStart: jan?.min_horas ? jan.desde : undefined,
+      periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, unidade: q.unidade, skipDays, minStart: jan?.min_horas ? jan.desde : undefined,
     });
     // Cotas de vagas por convênio (ADR-146): some o dia em que as vagas restantes são de outra categoria.
     const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, q.subtipo ?? p.default_subtype),
@@ -275,7 +280,8 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
         inicio_local: fmtLocal(s.start_at, ctx.timezone),
         dia_semana: weekdayLocal(s.start_at, ctx.timezone),
         profissional: s.professional_id ? { id: s.professional_id, nome: s.professional_name } : null,
-        local: { sala: s.room_name, andar: s.room_floor, equipamento: s.equipment_name, poltrona: s.chair_code },
+        local: { sala: s.room_name, andar: s.room_floor, equipamento: s.equipment_name, poltrona: s.chair_code,
+                 unidade: s.unidade?.nome, unidade_id: s.unidade?.id, endereco: s.unidade?.endereco ?? undefined },
         modalidade: s.telehealth ? 'teleconsulta' : 'presencial',   // ADR-613
         leito_pos_operatorio_reservavel: p.postop_bed_kind ? !!s.bed_id : undefined,
         preferido: pref ? preferencias.atende(pref, s, ctx.timezone) : undefined,

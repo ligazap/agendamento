@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
+import { todasAsUnidades } from './unidades.js';
 import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
 import { releaseAppointments } from './appointments.js';
@@ -60,6 +61,7 @@ export async function registrar(db: Db, ctx: Ctx, b: z.infer<typeof registrarSch
   const { rows: futuros } = await db.query(
     `SELECT id FROM appointments WHERE patient_id = $1 AND status IN ('agendado','confirmado') AND start_at > now() ORDER BY start_at`, [p.id]);
   const ids = futuros.map((a) => a.id as string);
+  await todasAsUnidades(db);   // a agenda futura é cancelada em todas as unidades
   await releaseAppointments(db, ctx, ids, 'cancelado', MOTIVO);
   const { rows: [mot] } = await db.query(`SELECT id FROM cancellation_reasons WHERE code = 'obito' AND active`);
   for (const id of ids) await motivosCancel.registrar(db, ctx, id, mot?.id ?? null);

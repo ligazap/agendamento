@@ -76,6 +76,7 @@
   <div id="app" hidden>
     <header class="topbar">
       <button type="button" class="brand" id="brandHome" title="Ir para o Início">Croft <span id="tenantName"></span></button>
+      <label id="unTopo" class="un-topo" hidden><span class="sr-only">Unidade</span><select id="unSeletor" data-sem-rascunho></select></label>
       <nav id="tabs">
         <button data-tab="inicio" class="active">Início</button>
         <button data-tab="meudia">Meu dia</button>
@@ -494,6 +495,7 @@
         <button data-tab="relatorios">Relatórios</button>
         <button data-tab="auditoria">Auditoria</button>
         <button data-tab="usuarios" data-role="admin">Usuários</button>
+        <button data-tab="unidades" data-role="admin">Unidades</button>
         <button data-tab="acessospep" data-role="admin">Acessos ao prontuário</button>
         <button data-tab="importar" data-role="admin">Importar por planilha</button>
         <button data-tab="copiaseg" data-role="admin">Cópia de segurança</button>
@@ -6024,6 +6026,15 @@
         <div id="mzResumo" class="ld-resumo"></div>
         <div id="mzLista"></div>
         <div id="mzEnc"></div>
+      </section>
+      <section id="tab-unidades" class="tab" hidden>
+        <p class="muted small">As unidades da mesma conta usam o mesmo cadastro de paciente e o mesmo prontuário. Cada uma tem suas salas, leitos e agenda. Com mais de uma, aparece a escolha de unidade no topo da tela, e o paciente escolhe a dele no WhatsApp.</p>
+        <div id="unResumo" class="ld-resumo"></div>
+        <div class="toolbar"><button type="button" class="primary" id="unNova">Nova unidade</button><span id="unLimite" class="small muted" hidden></span></div>
+        <div id="unLista" class="un-grade"></div>
+        <div id="unEstrutura"></div>
+        <h3>Quem acessa cada unidade</h3>
+        <div id="unPessoas"></div>
       </section>
       <section id="tab-usuarios" class="tab" hidden>
         <div class="toolbar">

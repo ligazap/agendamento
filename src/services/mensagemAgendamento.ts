@@ -9,7 +9,13 @@ const FRASE: Record<string, string> = {
 };
 const hora = (d: Date, tz: string) => d.toLocaleTimeString('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
 
-export function montarMensagem(a: any, preparo: any, fin: any, o: { tz: string; hospital: string; endereco?: unknown; telefone?: unknown; portal: string | null }): string {
+/** Com mais de uma unidade, o endereço e o telefone são os dela; o do hospital só vale para a principal (ADR-727). */
+export function unidadeNaMensagem(u: { nome: string; principal: boolean; endereco: string | null; telefone: string | null } | null | undefined, cfg: Record<string, unknown>) {
+  const doHospital = !u || u.principal;
+  return { unidade: u?.nome ?? null, endereco: u?.endereco ?? (doHospital ? cfg.endereco : null), telefone: u?.telefone ?? (doHospital ? cfg.telefone : null) };
+}
+
+export function montarMensagem(a: any, preparo: any, fin: any, o: { tz: string; hospital: string; unidade?: string | null; endereco?: unknown; telefone?: unknown; portal: string | null }): string {
   const ativo = ['agendado', 'confirmado'].includes(a.status), inicio = new Date(a.start_at);
   const nome = String(a.patient_name ?? '').trim().split(/\s+/)[0];
   const dia = weekdayLocal(inicio, o.tz), [data] = fmtLocal(inicio, o.tz).split(' ');
@@ -25,6 +31,7 @@ export function montarMensagem(a: any, preparo: any, fin: any, o: { tz: string; 
   if (a.teleconsulta) l.push('💻 Teleconsulta: entre pelo link da sala de vídeo que enviamos por aqui');
   else {
     l.push(`📍 ${a.room_name}${a.room_floor ? ` – ${/\d/.test(a.room_floor) ? `${a.room_floor} andar` : a.room_floor}` : ''}${a.chair_code ? ` – ${a.chair_code}` : ''}`);
+    if (o.unidade) l.push(`🏢 ${o.unidade}`);
     if (ativo && typeof o.endereco === 'string' && o.endereco.trim()) l.push(`🗺️ ${o.endereco.trim()}`);
   }
   l.push(`🔖 Protocolo: *${a.protocol}*`);

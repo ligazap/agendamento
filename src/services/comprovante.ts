@@ -12,6 +12,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
+import { unidadeNaMensagem } from './mensagemAgendamento.js';
 import { audit } from './audit.js';
 import { getPreparo } from './catalog.js';
 import { ESTILO_IMPRESSO, abreviar, codigoVerificacao, diaIso, formatarVerificacao } from './atestados.js';
@@ -44,7 +45,7 @@ export async function doAgendamento(db: Db, appointmentId: string) {
 export async function emitir(db: Db, ctx: Ctx, appointmentId: string, url: (verificacao: string) => string) {
   const { rows: [a] } = await db.query(
     `SELECT a.id, a.protocol, a.status, a.start_at, a.patient_id, p.name AS paciente, p.medical_record,
-            pr.name AS procedimento, pf.name AS profissional, rm.name AS sala, rm.floor AS andar,
+            pr.name AS procedimento, pf.name AS profissional, rm.name AS sala, rm.floor AS andar, CASE WHEN tem_unidades(a.tenant_id) THEN (SELECT un.name FROM branches un WHERE un.id = a.branch_id) END AS unidade,
             EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS teleconsulta
        FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id
        LEFT JOIN professionals pf ON pf.id = a.professional_id LEFT JOIN rooms rm ON rm.id = a.room_id
@@ -55,7 +56,7 @@ export async function emitir(db: Db, ctx: Ctx, appointmentId: string, url: (veri
   if (!['agendado', 'confirmado'].includes(a.status)) throw new AppError(422, 'AGENDAMENTO_INATIVO', 'O comprovante se emite para agendamento ativo (agendado ou confirmado)');
   if (new Date(a.start_at).getTime() < Date.now() - 60 * 60_000) throw new AppError(422, 'AGENDAMENTO_PASSADO', 'O agendamento já passou: para comprovar presença, use a declaração de comparecimento');
   const quando = fmtLocal(a.start_at, ctx.timezone).replace(' ', ' às ').replace(',', '');
-  const local = a.teleconsulta ? 'por teleconsulta' : a.sala ? `em ${a.sala}${a.andar ? ` (${a.andar})` : ''}` : '';
+  const local = a.teleconsulta ? 'por teleconsulta' : a.sala ? `em ${a.sala}${a.andar ? ` (${a.andar})` : ''}${a.unidade ? `, ${a.unidade}` : ''}` : '';
   const texto = `${a.paciente} (prontuário ${a.medical_record}) tem ${a.procedimento} marcado(a) para ${quando}`
     + `${a.profissional ? `, com ${a.profissional}` : ''}${local ? `, ${local}` : ''}. Protocolo ${a.protocol}.`
     + `\n\n${a.teleconsulta ? 'Entre na sala de vídeo pelo link enviado pelo WhatsApp alguns minutos antes.' : 'Chegue com 15 minutos de antecedência, com documento com foto e a carteirinha do convênio, se houver.'}`;
@@ -94,17 +95,19 @@ const diaBR = (d: Date | string, tz: string) => new Date(d).toLocaleDateString('
 export async function extrasImpressos(db: Db, ctx: Ctx, appointmentId: string, url: string) {
   const { rows: [a] } = await db.query(
     `SELECT a.start_at, pr.preparo_id, rm.name AS sala, rm.floor AS andar,
+            CASE WHEN tem_unidades(a.tenant_id) THEN (SELECT json_build_object('nome', un.name, 'principal', un.is_main, 'endereco', un.address, 'telefone', un.phone) FROM branches un WHERE un.id = a.branch_id) END AS unidade,
             EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS teleconsulta
        FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN rooms rm ON rm.id = a.room_id WHERE a.id = $1`, [appointmentId]);
   const { rows: [t] } = await db.query(`SELECT name, settings FROM tenants WHERE id = $1`, [ctx.tenantId]);
   const cfg = (t?.settings ?? {}) as Record<string, unknown>;
-  const endereco = typeof cfg.endereco === 'string' ? cfg.endereco : '';
-  const telefone = typeof cfg.telefone === 'string' ? cfg.telefone : '';
+  const onde = unidadeNaMensagem(a?.unidade, cfg);
+  const endereco = typeof onde.endereco === 'string' ? onde.endereco : '';
+  const telefone = typeof onde.telefone === 'string' ? onde.telefone : '';
   const andar = a?.andar ? (/\d/.test(a.andar) ? `${a.andar} andar` : a.andar) : '';
   const qr = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).catch(() => '');
   const linhasLocal = a?.teleconsulta
     ? ['Atendimento por <b>teleconsulta</b>: entre na sala de vídeo pelo link enviado no WhatsApp, alguns minutos antes.']
-    : [a?.sala ? `Sala: <b>${esc(a.sala)}</b>${andar ? ` · ${esc(andar)}` : ''}` : '', endereco ? `Endereço: ${esc(endereco)}` : '', telefone ? `Telefone: ${esc(telefone)}` : ''].filter(Boolean);
+    : [onde.unidade ? `Unidade: <b>${esc(onde.unidade)}</b>` : '', a?.sala ? `Sala: <b>${esc(a.sala)}</b>${andar ? ` · ${esc(andar)}` : ''}` : '', endereco ? `Endereço: ${esc(endereco)}` : '', telefone ? `Telefone: ${esc(telefone)}` : ''].filter(Boolean);
   const localHtml = linhasLocal.length
     ? `<section class="bloco"><h2>Local e como chegar</h2><p class="muted">${esc(t?.name ?? ctx.tenantName)}</p><ul>${linhasLocal.map((l) => `<li>${l}</li>`).join('')}</ul></section>`
     : '';

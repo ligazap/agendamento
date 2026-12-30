@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Unidades', aba: 'unidades', itens: [
+    'Várias unidades na mesma conta: paciente e prontuário únicos, com salas, leitos e agenda de cada uma. Fica em Configurações.',
+    'Com mais de uma unidade, escolha no topo da tela qual você quer ver. O administrador define quem acessa cada uma.',
+    'O paciente escolhe a unidade no WhatsApp, e as mensagens levam o endereço certo.',
+  ] },
   { versao: '2026-12-zzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Lotes recolhidos, reabilitação e equipe de enfermagem', aba: 'recolhimentos', itens: [
     'Lotes recolhidos: digite o lote do alerta e veja onde ele está e quem recebeu. O saldo sai do estoque, o lote fica barrado e cada paciente avisado é registrado. Fica em Farmácia.',
     'Reabilitação: fisioterapia, fonoaudiologia e terapia ocupacional, com metas, sessões e reavaliação. Avisa quem está faltando.',

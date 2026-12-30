@@ -125,7 +125,7 @@ export async function mapaLeitos(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>)
                        WHERE br.bed_id = b.id AND br.status <> 'liberado' AND br.period && ${JANELA}), '[]') AS reservas,
             (SELECT json_build_object('id', t.id, 'status', t.status, 'desde', t.requested_at, 'isolamento', t.isolation)
                FROM cleaning_tasks t WHERE t.bed_id = b.id AND t.kind = 'terminal' AND t.status IN ('pendente','em_andamento')) AS higienizacao
-       FROM beds b WHERE b.active ORDER BY b.unit NULLS LAST, b.code`, [q.data, q.data, ctx.timezone]);
+       FROM beds b WHERE b.active AND in_branch(b.branch_id) ORDER BY b.unit NULLS LAST, b.code`, [q.data, q.data, ctx.timezone]);
   const leitos = rows.map((b: any) => ({
     ...b, situacao: b.reservas.some((r: any) => r.status === 'ocupado') ? 'ocupado' : b.higienizacao ? 'higienizacao' : b.reservas.length ? 'reservado' : 'livre',
   }));
@@ -176,7 +176,7 @@ export async function mapaCirurgico(db: Db, ctx: Ctx, q: z.infer<typeof diaSchem
        FROM surgeries s JOIN appointments a ON a.id = s.appointment_id
        JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms r ON r.id = a.room_id
        LEFT JOIN financial_records f ON f.appointment_id = a.id
-      WHERE (a.start_at AT TIME ZONE $2)::date = $1::date
+      WHERE (a.start_at AT TIME ZONE $2)::date = $1::date AND in_branch(a.branch_id)
       ORDER BY r.name, a.start_at`, [q.data, ctx.timezone]);
   const salas: Record<string, any[]> = {};
   rows.forEach((c: any) => (salas[c.sala] ??= []).push(c));
@@ -209,7 +209,7 @@ const AGENDA_SQL = (extra: string) => `
     FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id
     JOIN rooms r ON r.id = a.room_id LEFT JOIN professionals pf ON pf.id = a.professional_id
     LEFT JOIN financial_records f ON f.appointment_id = a.id LEFT JOIN insurers i ON i.id = f.insurer_id
-   WHERE (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date ${extra}
+   WHERE (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date AND in_branch(a.branch_id) ${extra}
    ORDER BY a.start_at, r.name`;
 
 const SQL: Record<(typeof RELATORIOS)[number], string> = {
