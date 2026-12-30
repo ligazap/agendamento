@@ -174,6 +174,7 @@ import * as itv from '../services/intervaloExames.js';
 import * as ssn from '../services/saldoSessoes.js';
 import * as dex from '../services/documentosExigidos.js';
 import * as unidades from '../services/unidades.js';
+import * as valores from '../services/tabelaValores.js';
 import * as obi from '../services/registroObito.js';
 import * as vpr from '../services/vagasProtegidas.js';
 import * as shm from '../services/semHoraMarcada.js';
@@ -670,6 +671,31 @@ api.put('/users/:id/branches', allow('admin'), h(async (req, res) => {
 }));
 
 /** Catálogo para o agente: códigos de procedimentos, especialidades, convênios e protocolos. */
+// ---- Tabela de Valores (ADR-728)
+const PRECO = ['faturamento', 'admin'] as const;
+api.get('/price-list', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => { const q = valores.listaSchema.parse(req.query); res.json(await tx(req, (db) => valores.listar(db, req.ctx, q))); }));
+api.get('/price-list.csv', allow(...PRECO), h(async (req, res) => {
+  const q = valores.csvSchema.parse(req.query), out = await tx(req, (db) => valores.planilha(db, req.ctx, q));
+  res.set('content-type', 'text/csv; charset=utf-8').set('x-total-linhas', String(out.total)).set('content-disposition', `attachment; filename="${out.nome}"`).send(out.csv);
+}));
+api.get('/price-list/:tipo/:id', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => { const a = valores.alvoSchema.parse(req.params); res.json(await tx(req, (db) => valores.detalhe(db, req.ctx, a))); }));
+api.get('/price-tables', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => valores.listarTabelas(db))); }));
+api.post('/price-tables', allow(...PRECO), h(async (req, res) => { const b = valores.tabelaSchema.parse(req.body); res.status(201).json(await tx(req, (db) => valores.criarTabela(db, req.ctx, b))); }));
+api.patch('/price-tables/:id', allow(...PRECO), h(async (req, res) => { const id = uuidParam(req), b = valores.tabelaAlterarSchema.parse(req.body); res.json(await tx(req, (db) => valores.alterarTabela(db, req.ctx, id, b))); }));
+api.post('/price-items', allow(...PRECO), h(async (req, res) => { const b = valores.itemSchema.parse(req.body); res.status(201).json(await tx(req, (db) => valores.criarItem(db, req.ctx, b))); }));
+api.patch('/price-items/:id', allow(...PRECO), h(async (req, res) => { const id = uuidParam(req), b = valores.itemAlterarSchema.parse(req.body); res.json(await tx(req, (db) => valores.alterarItem(db, req.ctx, id, b))); }));
+api.put('/procedures/:id/pricing', allow(...PRECO), h(async (req, res) => { const id = uuidParam(req), b = valores.procedimentoSchema.parse(req.body); res.json(await tx(req, (db) => valores.ajustarProcedimento(db, req.ctx, id, b))); }));
+api.post('/prices', allow(...PRECO), h(async (req, res) => { const b = valores.precoSchema.parse(req.body); res.status(201).json(await tx(req, (db) => valores.definirPreco(db, req.ctx, b))); }));
+api.post('/prices/adjust', allow(...PRECO), h(async (req, res) => { const b = valores.reajusteSchema.parse(req.body); res.json(await tx(req, (db) => valores.reajustar(db, req.ctx, b))); }));
+api.post('/prices/import', allow(...PRECO), h(async (req, res) => { const b = valores.importarSchema.parse(req.body); res.json(await tx(req, (db) => valores.importar(db, req.ctx, b))); }));
+api.post('/prices/:id/cancel', allow(...PRECO), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => valores.cancelarPreco(db, req.ctx, id))); }));
+api.get('/price-batches', allow(...PRECO), h(async (req, res) => { res.json(await tx(req, (db) => valores.lotes(db, req.ctx))); }));
+api.post('/price-batches/:id/cancel', allow(...PRECO), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => valores.desfazerLote(db, req.ctx, id))); }));
+api.get('/price-rules', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => valores.verRegras(db, req.ctx))); }));
+api.put('/price-rules', allow('admin'), h(async (req, res) => { const b = valores.regrasSchema.parse(req.body); res.json(await tx(req, (db) => valores.salvarRegras(db, req.ctx, b))); }));
+api.get('/price-patients', allow(...PRECO), h(async (req, res) => { res.json(await tx(req, (db) => valores.pacientes(db))); }));
+api.put('/price-patients', allow(...PRECO), h(async (req, res) => { const b = valores.pacienteSchema.parse(req.body); res.json(await tx(req, (db) => valores.tabelaDoPaciente(db, req.ctx, b))); }));
+
 api.get('/catalog', allow(...BOT_AND_STAFF, 'farmacia', 'faturamento'), h(async (req, res) => {
   const bot = req.ctx.isBot;
   res.json(await tx(req, async (db) => ({

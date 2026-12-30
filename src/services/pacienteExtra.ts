@@ -258,7 +258,7 @@ export async function elegibilidade(db: Db, ctx: Ctx, pacId: string, q: z.infer<
     if (!cart) add('atencao', 'Carteirinha não digitalizada (anexe na ficha)');
     if (q.procedimento_id) {
       const proc = await getProcedure(db, q.procedimento_id);
-      const cov = await evaluateCoverage(db, { procedure: proc, insurerId: convenioId, planId: planoId,
+      const cov = await evaluateCoverage(db, { tz: ctx.timezone, procedure: proc, insurerId: convenioId, planId: planoId,
         patient: { insurer_id: convenioId, plan_id: planoId, card_valid_until: p.validade }, startAt: new Date(`${data}T12:00:00Z`) });
       if (!cov.coberto) add('erro', `${proc.name} não é coberto por ${p.convenio}${p.plano ? ` · ${p.plano}` : ''}`);
       else add('ok', `${proc.name} coberto${cov.coparticipacao ? `, com coparticipação de R$ ${cov.coparticipacao.toFixed(2).replace('.', ',')}` : ''}`);

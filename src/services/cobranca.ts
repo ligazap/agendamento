@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
+import { descontoMaximo } from './precos.js';
 import { audit } from './audit.js';
 import { enqueue } from './outbox.js';
 import * as pixCobranca from './pixCobranca.js';
@@ -248,8 +249,8 @@ export async function darDesconto(db: Db, ctx: Ctx, registroId: string, b: z.inf
   if (f.status !== 'particular_pendente') throw new AppError(409, 'TRANSICAO_INVALIDA', 'Desconto só em atendimento particular pendente');
   if (b.valor >= f.v) throw new AppError(422, 'DESCONTO_INVALIDO', 'O desconto deve ser menor que o valor em aberto');
   const original = f.v + f.d, totalDesc = r2(f.d + b.valor), pct = totalDesc / original * 100;
-  if (pct > DESCONTO_MAX_FATURAMENTO + 1e-9 && ctx.role !== 'admin')
-    throw new AppError(403, 'DESCONTO_ACIMA_DO_LIMITE', `Desconto acima de ${DESCONTO_MAX_FATURAMENTO}% do valor só com o administrador`);
+  const max = await descontoMaximo(db, ctx.role, DESCONTO_MAX_FATURAMENTO);
+  if (max !== null && pct > max + 1e-9) throw new AppError(403, 'DESCONTO_ACIMA_DO_LIMITE', `Desconto acima de ${String(max).replace('.', ',')}% do valor só com o administrador`);
   const motivo = f.discount_reason ? `${f.discount_reason} | ${b.motivo}` : b.motivo;
   await db.query(`UPDATE financial_records SET amount_expected = amount_expected - $2, discount_amount = $3, discount_reason = $4 WHERE id = $1`,
     [registroId, b.valor, totalDesc, motivo.slice(0, 1000)]);

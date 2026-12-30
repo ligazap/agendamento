@@ -204,7 +204,7 @@ export async function relatorio(db: Db, ctx: Ctx, q: z.infer<typeof competenciaS
   }
   const procIds = [...realizados.keys()];
   const { rows: procs } = procIds.length
-    ? await db.query(`SELECT id, code, name, price_particular::float AS preco FROM procedures WHERE id = ANY($1) ORDER BY name`, [procIds]) : { rows: [] as any[] };
+    ? await db.query(`SELECT id, code, name, preco_particular(id)::float AS preco FROM procedures WHERE id = ANY($1) ORDER BY name`, [procIds]) : { rows: [] as any[] };
   const procedimentos = procs.map((p: any) => {
     const r = realizados.get(p.id)!;
     const itens = itensProc.filter((i: any) => i.procedure_id === p.id);

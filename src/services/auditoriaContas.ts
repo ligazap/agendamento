@@ -41,7 +41,7 @@ const CONTAS_SQL = `
          a.id AS agendamento_id, a.protocol, a.type, a.pharma_validation_status, a.professional_id,
          to_char((a.start_at AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS data_atendimento,
          p.name AS paciente, p.insurer_id AS pac_insurer, p.card_number, to_char(p.card_valid_until, 'YYYY-MM-DD') AS card_validade,
-         pr.name AS procedimento, pr.price_particular, pf.name AS profissional,
+         pr.name AS procedimento, preco_particular(pr.id, (a.start_at AT TIME ZONE $1)::date, a.branch_id) AS price_particular, pf.name AS profissional,
          er.status AS laudo_status,
          cr.covered AS regra_coberto, cr.negotiated_price AS regra_valor,
          aa.status AS aud_status, aa.pending_items, aa.notes AS aud_notes, aa.audited_by, aa.audited_at, aa.findings AS aud_findings,

@@ -60,9 +60,9 @@ export function ratear(preco: number, bases: number[]) {
 
 // ------------------------------------------------------------------ pacotes
 export async function listarPacotes(db: Db) {
-  const { rows: ps } = await db.query(`SELECT * FROM checkup_packages ORDER BY active DESC, name`);
+  const { rows: ps } = await db.query(`SELECT p.*, coalesce((SELECT x.preco FROM preco_de(NULL, NULL, p.id, (now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = current_tenant()))::date, NULL, NULL) x), p.price) AS price FROM checkup_packages p ORDER BY active DESC, name`);
   const { rows: is } = await db.query(
-    `SELECT i.*, p.code AS proc_code, p.name AS proc_name, p.appointment_type, p.price_particular FROM checkup_package_items i
+    `SELECT i.*, p.code AS proc_code, p.name AS proc_name, p.appointment_type, preco_particular(p.id) AS price_particular FROM checkup_package_items i
        JOIN procedures p ON p.id = i.procedure_id ORDER BY i.seq`);
   return { pacotes: ps.map((p: any) => {
     const itens = is.filter((i: any) => i.package_id === p.id).map((i: any) => ({ procedimento: { id: i.procedure_id, codigo: i.proc_code, nome: i.proc_name, tipo: i.appointment_type },
@@ -99,8 +99,8 @@ export async function criarPacote(db: Db, ctx: Ctx, b: z.infer<typeof pacoteSche
 export async function ajustarPacote(db: Db, ctx: Ctx, id: string, b: z.infer<typeof pacoteAjusteSchema>) {
   const { rows: [p] } = await db.query(`SELECT * FROM checkup_packages WHERE id = $1 FOR UPDATE`, [id]);
   if (!p) throw notFound('Pacote');
-  await db.query(`UPDATE checkup_packages SET price = coalesce($2, price), validity_days = coalesce($3, validity_days), active = coalesce($4, active) WHERE id = $1`,
-    [id, b.preco ?? null, b.validade_dias ?? null, b.ativo ?? null]);
+  await db.query(`UPDATE checkup_packages SET validity_days = coalesce($2, validity_days), active = coalesce($3, active) WHERE id = $1`, [id, b.validade_dias ?? null, b.ativo ?? null]);
+  if (b.preco) await db.query(`UPDATE checkup_packages SET price = $2 WHERE id = $1`, [id, b.preco]);   // o gatilho leva o preço à Tabela de Valores
   await audit(db, ctx, { entity: 'checkup_package', entityId: id, action: 'alteracao', diff: { de: { preco: Number(p.price), validade_dias: p.validity_days, ativo: p.active }, para: b } });
   return (await listarPacotes(db)).pacotes.find((x) => x.id === id);
 }
@@ -206,7 +206,11 @@ export async function abrirPedido(db: Db, ctx: Ctx, b: z.infer<typeof pedidoSche
   if ((await db.query(`SELECT 1 FROM checkup_orders WHERE patient_id = $1 AND package_id = $2 AND status = 'aberto'`, [b.paciente_id, b.pacote_id])).rowCount)
     throw new AppError(409, 'PEDIDO_ABERTO', 'O paciente já tem um pedido aberto deste pacote');
   const { rows: its } = await db.query(
-    `SELECT i.*, p.price_particular FROM checkup_package_items i JOIN procedures p ON p.id = i.procedure_id WHERE i.package_id = $1 ORDER BY i.seq`, [pk.id]);
+    `SELECT i.*, preco_particular(p.id) AS price_particular FROM checkup_package_items i JOIN procedures p ON p.id = i.procedure_id WHERE i.package_id = $1 ORDER BY i.seq`, [pk.id]);
+  // preço em vigor na tabela do paciente e na unidade escolhida (ADR-728); a tabela do paciente só vale se estiver ativa
+  const { rows: [vale] } = await db.query(`SELECT x.preco FROM preco_de(NULL, NULL, $1, $2::date, CASE WHEN current_setting('app.branch_scope', true) ~ '^[0-9a-f-]{36}$' THEN current_setting('app.branch_scope', true)::uuid END,
+     (SELECT t.id FROM patients_data d JOIN price_tables t ON t.id = d.price_table_id AND t.active WHERE d.id = $3)) x`, [pk.id, hojeDe(ctx), b.paciente_id]);
+  if (vale?.preco) pk.price = vale.preco;
   const partes = ratear(Number(pk.price), its.map((i: any) => Number(i.price_particular)));
   const codigo = await contador(db, ctx, 'CHK');
   const { rows: [o] } = await db.query(

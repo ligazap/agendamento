@@ -8533,6 +8533,7 @@ async function main() {
   await secaoRecallReabEnfermagem(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
     await secaoUnidades(q1);
+    await secaoTabelaValores(q1);
   }
 
 
@@ -24100,4 +24101,121 @@ async function secaoUnidades(q1: (sql: string, params?: unknown[]) => Promise<an
   const c = await pool.connect(); let fora: any, apaga = '';
   try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT (SELECT count(*)::int FROM branches) AS b, (SELECT count(*)::int FROM user_branches) AS u`)).rows[0]; await c.query('DELETE FROM branches').catch((e) => { apaga = e.code; }); await c.query('ROLLBACK'); } finally { c.release(); }
   check('outro hospital vê só a unidade dele, o app não apaga e a clínica de uma unidade não cria outra', fora.b === 1 && fora.u === 0 && apaga === '42501', [fora, apaga]);
+}
+
+/** Tabela de Valores (ADR-728). */
+async function secaoTabelaValores(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB10. Tabela de Valores: tabelas, vigência, unidade, porte e equipe, horário especial, reajuste, planilha e desconto por perfil (ADR-728)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo', ANA = '30000000-0000-4000-8000-000000000001', idem = () => ({ 'idempotency-key': crypto.randomUUID() }), cod = (r: any) => r.body?.erro?.codigo;
+  const A = (m: string, p: string, b?: unknown, un?: string) => call('admin', m, `/api/v1${p}`, b, un ? { 'x-unidade': un } : {}), F = (m: string, p: string, b?: unknown) => call('faturamento', m, `/api/v1${p}`, b), Rc = (m: string, p: string, b?: unknown, h: Record<string, string> = {}) => call('recepcao', m, `/api/v1${p}`, b, h);
+  const hoje = today(), soma = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const [cons] = await q1(`SELECT id, code, name, price_particular::float AS v FROM procedures WHERE code = '10101012-ONC1'`), [cir] = await q1(`SELECT id, code, name FROM procedures WHERE appointment_type = 'cirurgia' AND active AND price_particular > 0 ORDER BY code LIMIT 1`);
+  const achar = async (busca: string, extra = '') => ((await F('GET', `/price-list?busca=${encodeURIComponent(busca)}${extra}`)).body.itens as any[]).find((x) => x.codigo === busca);
+
+  // ---- o que já existia
+  const L0 = (await F('GET', '/price-list')).body, part = L0.tabelas.find((t: any) => t.padrao), c0 = await achar(cons.code);
+  check('a tabela Particular nasce com os preços do cadastro; nada muda no valor', part.nome === 'Particular' && c0.precos[part.id].valor === cons.v && c0.precos[part.id].origem === 'proprio' && L0.pode_editar && (await q1(`SELECT count(*)::int AS n FROM procedures WHERE active AND preco_particular(id) <> price_particular`))[0].n === 0, c0);
+  check('recepção consulta e não altera; farmácia não vê', (await Rc('GET', '/price-list')).body.pode_editar === false && (await Rc('POST', '/prices', {})).status === 403 && (await call('farmacia', 'GET', '/api/v1/price-list')).status === 403);
+
+  // ---- tabelas
+  const soc = await F('POST', '/price-tables', { nome: 'Social', percentual: -30 }), S = soc.body?.id, fun = (await F('POST', '/price-tables', { nome: 'Funcionários', percentual: -50 })).body?.id;
+  const cS = await achar(cons.code);
+  check('tabela nova parte da Particular com o percentual; nome não repete; a padrão não se desativa', soc.status === 201 && cS.precos[S].valor === Math.round(cons.v * 70) / 100 && cS.precos[S].origem === 'padrao' && cS.precos[fun].valor === Math.round(cons.v * 50) / 100
+    && cod(await F('POST', '/price-tables', { nome: 'social' })) === 'TABELA_REPETIDA' && cod(await F('PATCH', `/price-tables/${part.id}`, { ativa: false })) === 'TABELA_PADRAO', cS);
+
+  // ---- vigência
+  const def = (b: object) => F('POST', '/prices', { tipo: 'procedimento', id: cons.id, tabela_id: part.id, ...b }), em = async (dia: string, un = '') => (await achar(cons.code, `&dia=${dia}${un ? `&unidade=${un}` : ''}`)).precos;
+  const p60 = await def({ valor: 777, desde: soma(hoje, 60) }), promo = await def({ valor: 600, desde: soma(hoje, 20), ate: soma(hoje, 25) });
+  const [v0, v22, v26, v61] = [await em(hoje), await em(soma(hoje, 22)), await em(soma(hoje, 26)), await em(soma(hoje, 61))];
+  check('cada dia tem o seu preço: hoje, na promoção, depois dela e no novo valor; a Social acompanha', p60.status === 201 && promo.status === 201 && v0[part.id].valor === cons.v && v0[part.id].proximo.valor === 600 && v22[part.id].valor === 600 && v26[part.id].valor === cons.v && v61[part.id].valor === 777 && v61[S].valor === 543.9, [v0, v22, v26, v61]);
+  check('preço para trás, zero e fim antes do início são recusados', cod(await def({ valor: 10, desde: soma(hoje, -1) })) === 'VIGENCIA_PASSADA' && (await def({ valor: 0, desde: hoje })).status === 400 && (await def({ valor: 10, desde: hoje, ate: soma(hoje, -1) })).status === 400);
+
+  // ---- uso automático no agendamento
+  const pac = (await Rc('POST', '/patients', { ...newPatient(7280), nome: 'Paciente Valores 728' })).body, conta = async (id: string) => (await q1(`SELECT amount_expected::float AS v, list_price::float AS base, price_table_id, warnings FROM financial_records WHERE appointment_id = $1`, [id]))[0];
+  const busca = async (de: string, ate: string, extra: object = {}) => ((await call('recepcao', 'GET', `/api/v1/availability?${new URLSearchParams({ tipo: 'consulta', procedimento_codigo: cons.code, profissional_id: ANA, data_inicio: de, data_fim: ate, limite: '100', max_por_dia: '50', paciente_id: pac.id, ...extra } as any)}`)).body?.resultados?.[0]);
+  const marcar = (tok: string) => Rc('POST', '/appointments', { slot_token: tok, paciente: { id: pac.id }, aceita_particular: true }, idem());
+  const r1 = await busca(soma(hoje, 50), soma(hoje, 59)), antes = r1?.slots[0], depois = (await busca(soma(hoje, 60), soma(hoje, 75)))?.slots[0];
+  const a1 = await marcar(antes?.slot_token), f1 = await conta(a1.body?.id);
+  check('a busca mostra o valor de cada horário e o agendamento grava o do dia', antes?.valor === cons.v && depois?.valor === 777 && a1.status === 201 && f1.v === cons.v && f1.base === cons.v && f1.price_table_id === part.id, [antes, depois, a1.body?.erro, f1]);
+  const pt = await F('PUT', '/price-patients', { paciente: pac.prontuario, tabela_id: S }), r2 = await busca(soma(hoje, 60), soma(hoje, 75));
+  const rm = await Rc('PATCH', `/appointments/${a1.body?.id}/reschedule`, { slot_token: r2?.slots[0]?.slot_token, motivo: 'Pedido do paciente' }, idem()), novoId = rm.body?.novo_agendamento?.id, f2 = novoId ? await conta(novoId) : null;
+  check('o agendamento já feito mantém o valor, mesmo remarcado para depois do reajuste', pt.body?.pacientes?.some((x: any) => x.prontuario === pac.prontuario && x.tabela === 'Social') && f2?.v === cons.v && f2.price_table_id === part.id, [rm.status, rm.body?.erro, f2]);
+  check('o paciente da Social vê e paga a Social nos próximos', r2.cobertura.tabela?.nome === 'Social' && r2.cobertura.valor_previsto === 543.9 && r2.slots[0]?.valor === 543.9 && cod(await F('PATCH', `/price-tables/${S}`, { ativa: false })) === 'TABELA_EM_USO', r2.cobertura);
+
+  // ---- exceção por unidade
+  const [norte] = await q1(`SELECT id FROM branches WHERE short_code = 'NORTE'`);
+  if (norte) {
+    await def({ valor: 900, desde: hoje, unidade_id: norte.id }); const rn = await busca(soma(hoje, 40), soma(hoje, 52)), g = (await achar(cons.code)).precos[part.id];
+    const so = (un: string) => [...new Set(rn.slots.filter((s: any) => (s.local.unidade === 'Unidade Norte') === (un === 'n')).map((s: any) => s.valor))].join();
+    check('a exceção vale só na unidade: na tabela, na busca e no horário', (await em(hoje, norte.id))[part.id].valor === 900 && g.valor === cons.v && g.excecoes === 1 && so('n') === '630' && so('p') === String(Math.round(cons.v * 70) / 100), [g, so('n'), so('p')]);
+  } else check('exceção por unidade (precisa da seção de Unidades antes)', false);
+
+  // ---- itens avulsos e orçamento
+  const tx1 = await F('POST', '/price-items', { codigo: 'TX-728', nome: 'Taxa de sala', categoria: 'taxa', custo: 50, preco: 200 }), sem = await F('POST', '/price-items', { codigo: 'MT-728', nome: 'Kit curativo', categoria: 'material', unidade_medida: 'un' });
+  check('taxa e material entram na tabela; código de procedimento não repete', tx1.status === 201 && tx1.body.historico[0].valor === 200 && sem.status === 201 && cod(await F('POST', '/price-items', { codigo: cons.code, nome: 'X1', categoria: 'taxa' })) === 'CODIGO_REPETIDO' && cod(await F('POST', '/price-items', { codigo: 'tx-728', nome: 'Outra', categoria: 'taxa' })) === 'CODIGO_REPETIDO');
+  const orc = await Rc('POST', '/quotes', { prontuario: pac.prontuario, enviar_link: false, itens: [{ codigo: cons.code }, { codigo: 'tx-728', quantidade: 2 }] }), orP = await Rc('POST', '/quotes', { prontuario: pac.prontuario, enviar_link: false, tabela_id: part.id, itens: [{ codigo: cons.code }] });
+  check('o orçamento usa a tabela do paciente ou a escolhida, também nas taxas', orc.status === 201 && orc.body.total === Math.round((cons.v * 0.7 + 280) * 100) / 100 && orP.body?.total === cons.v && cod(await Rc('POST', '/quotes', { prontuario: pac.prontuario, itens: [{ codigo: cons.code }, { codigo: 'NADA-1' }] })) === 'CODIGO_NAO_ENCONTRADO'
+    && cod(await Rc('POST', '/quotes', { prontuario: pac.prontuario, itens: [{ codigo: cons.code }, { codigo: 'MT-728' }] })) === 'SEM_PRECO', [orc.body?.total, orc.body?.erro, orP.body?.total]);
+
+  // ---- alertas
+  await F('PUT', `/procedures/${cons.id}/pricing`, { custo: cons.v + 1 }); const al = (await F('GET', '/price-list')).body.resumo, ab = (await F('GET', '/price-list?alerta=abaixo_do_custo')).body.itens, sp = (await F('GET', '/price-list?alerta=sem_preco')).body.itens;
+  check('alertas: sem preço, abaixo do custo e convênio sem preço', ab.some((x: any) => x.codigo === cons.code) && sp.some((x: any) => x.codigo === 'MT-728') && al.sem_preco === sp.length && al.abaixo_do_custo === ab.length && al.convenio_sem_preco === (await F('GET', '/price-list?alerta=convenio_sem_preco')).body.achados, al);
+  const [venc] = await q1(`INSERT INTO prices (tenant_id, table_id, item_id, price, valid_from, valid_until, created_by) VALUES ($1, $2, $3, 30, $4, $5, 'e2e') RETURNING id`, [T, part.id, sem.body.id, soma(hoje, -30), soma(hoje, -1)]), vm = await achar('MT-728');
+  check('preço vencido continua valendo, com o alerta', !!venc && vm.precos[part.id].valor === 30 && vm.alertas.join() === 'vencido', vm);
+  await F('PUT', `/procedures/${cons.id}/pricing`, { custo: null });
+
+  // ---- porte e equipe
+  const porte = async (codigo: string, categoria: string, preco: number) => (await F('POST', '/price-items', { codigo, nome: `Porte ${codigo}`, categoria, preco })).body?.id, pc = await porte('8B', 'porte_cirurgico', 1000.33), pa = await porte('8B', 'porte_anestesico', 400);
+  await q1(`UPDATE prices SET cancelled_at = now(), cancelled_by = 'e2e' WHERE procedure_id = $1`, [cir.id]);
+  const cp = await F('PUT', `/procedures/${cir.id}/pricing`, { porte_cirurgico_id: pc, porte_anestesico_id: pa, auxiliares: 2 }), co = cp.body?.composicao?.find((x: any) => x.tabela === 'Particular'), cc = (await achar(cir.code)).precos;
+  check('cirurgia sem preço próprio sai do porte: cirurgião, auxiliares (30% e 20%) e anestesista', co?.usada && co.cirurgiao === 1000.33 && co.auxiliares.join() === '300.1,200.07' && co.anestesista === 400 && co.total === 1900.5 && cc[part.id].valor === 1900.5 && cc[part.id].origem === 'porte' && cc[S].origem === 'porte', [cp.body?.erro, co, cc]);
+  check('porte só em cirurgia, e o porte em uso não se desativa', cod(await F('PUT', `/procedures/${cons.id}/pricing`, { porte_cirurgico_id: pc })) === 'SO_CIRURGIA' && cod(await F('PATCH', `/price-items/${pc}`, { ativo: false })) === 'PORTE_EM_USO' && cod(await F('PUT', `/procedures/${cir.id}/pricing`, { porte_cirurgico_id: null })) === 'PORTE_OBRIGATORIO');
+  await def({ id: cir.id, valor: 5000, desde: hoje }); check('com preço fechado, vale o preço fechado', (await achar(cir.code)).precos[part.id].valor === 5000);
+
+  // ---- horário especial e desconto por perfil
+  const base = { noite_de: '19:00', noite_ate: '07:00', sabado: false, domingo: true, feriado: true, auxiliares_pct: [30, 20, 20, 20] };
+  const rg = await A('PUT', '/price-rules', { ...base, especial_pct: 30, tipos: ['consulta'], desconto_max: { recepcao: 5, faturamento: 40 } }); await F('PUT', '/price-patients', { paciente: pac.prontuario, tabela_id: null });
+  const re = await busca(soma(hoje, 40), soma(hoje, 52)), noite = re.slots.filter((s: any) => Number(new Date(s.inicio).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit' })) >= 19), diaN = re.slots.filter((s: any) => !noite.includes(s) && s.local.unidade !== 'Unidade Norte');
+  const aN = await marcar(noite[0]?.slot_token), fN = await conta(aN.body?.id);
+  check('horário especial: o acréscimo aparece no horário e entra na conta com aviso', rg.status === 200 && noite.length > 0 && noite.every((s: any) => s.valor === 1170) && diaN.length > 0 && diaN.every((s: any) => s.valor === cons.v) && fN?.v === 1170 && fN.base === 900 && JSON.stringify(fN.warnings).includes('Horário especial'), [rg.body?.erro, noite[0], diaN[0], aN.body?.erro, fN]);
+  const orD = (quem: any, pct: number) => call(quem, 'POST', '/api/v1/quotes', { prontuario: pac.prontuario, enviar_link: false, itens: [{ codigo: cons.code }], desconto: { percentual: pct, motivo: 'Negociação' } });
+  check('desconto máximo por perfil; só o administrador muda as regras', cod(await orD('recepcao', 6)) === 'DESCONTO_ACIMA_DO_LIMITE' && (await orD('recepcao', 5)).status === 201 && (await orD('faturamento', 40)).status === 201 && cod(await orD('faturamento', 41)) === 'DESCONTO_ACIMA_DO_LIMITE' && (await orD('admin', 60)).status === 201 && (await F('PUT', '/price-rules', {})).status === 403);
+  const { horarioEspecial, REGRAS_PADRAO } = await import('../src/services/precos.js'), R = { ...REGRAS_PADRAO, especial_pct: 30 };
+  check('noite, domingo e feriado contam; sábado só se marcado', horarioEspecial(R, '2027-03-02', '19:00', new Set()) && horarioEspecial(R, '2027-03-02', '06:59', new Set()) && !horarioEspecial(R, '2027-03-02', '07:00', new Set()) && horarioEspecial(R, '2027-03-07', '10:00', new Set()) && !horarioEspecial(R, '2027-03-06', '10:00', new Set()) && horarioEspecial({ ...R, sabado: true }, '2027-03-06', '10:00', new Set()) && horarioEspecial(R, '2027-04-21', '10:00', new Set(['2027-04-21'])));
+  await A('PUT', '/price-rules', { ...base, especial_pct: 0, tipos: ['cirurgia'], desconto_max: {} });
+
+  // ---- reajuste em lote
+  const aj = (b: object) => F('POST', '/prices/adjust', { tabela_id: part.id, percentual: 10, categorias: ['consulta', 'taxa'], desde: soma(hoje, 5), arredondar: 'real', ...b }), sim = await aj({}), ic = sim.body?.itens?.filter((i: any) => i.codigo === cons.code);
+  check('a simulação mostra de e para, com as exceções por unidade, e não grava nada', sim.body?.simulacao && ic.length === 2 && ic[0].para === Math.round(cons.v * 1.1) && ic[1].unidade === 'Unidade Norte' && ic[1].para === 990 && ic[0].depois && sim.body.itens.find((i: any) => i.codigo === 'TX-728').para === 220 && (await em(soma(hoje, 6)))[part.id].valor === cons.v, sim.body?.erro ?? ic);
+  check('aplicar exige a simulação atual', cod(await aj({ aplicar: true, conferencia: '1:1:1' })) === 'SIMULACAO_MUDOU');
+  const ap = await aj({ aplicar: true, conferencia: sim.body.conferencia }), dep = await em(soma(hoje, 6)), des = await F('POST', `/price-batches/${ap.body?.lote_id}/cancel`), vol = await em(soma(hoje, 6));
+  check('aplicado vale da data em diante e pode ser desfeito antes de valer', ap.body?.lote_id && dep[part.id].valor === Math.round(cons.v * 1.1) && dep[S].valor === Math.round(Math.round(cons.v * 1.1) * 70) / 100 && des.status === 200 && vol[part.id].valor === cons.v && cod(await F('POST', `/price-batches/${ap.body?.lote_id}/cancel`)) === 'LOTE_DESFEITO', [ap.body?.erro, dep, vol]);
+  const hj = await aj({ desde: hoje, categorias: ['taxa'] }), hj2 = await aj({ desde: hoje, categorias: ['taxa'], aplicar: true, conferencia: hj.body?.conferencia }), t1 = (await achar('TX-728')).precos[part.id].valor; await F('POST', `/price-batches/${hj2.body?.lote_id}/cancel`);
+  check('desfazer o lote de hoje devolve o preço que ele tinha trocado', t1 === 220 && (await achar('TX-728')).precos[part.id].valor === 200, [hj2.body?.erro, t1]);
+  const un = norte && await F('POST', '/prices/adjust', { tabela_id: part.id, percentual: 20, categorias: ['taxa'], unidade_id: norte.id, desde: hoje });
+  check('reajuste de uma unidade parte do preço geral e vira exceção', un?.body?.itens?.length === 1 && un.body.itens[0].de === 200 && un.body.itens[0].para === 240 && un.body.itens[0].unidade === 'Unidade Norte', un?.body);
+
+  // ---- planilha
+  const imp = (linhas: string[][], b: object = {}) => F('POST', '/prices/import', { tabela_id: part.id, desde: hoje, linhas, ...b }), cab = ['Código', 'Nome', 'Categoria', 'Preço', 'Custo', 'Obs'];
+  const pl = [cab, ['TX-728', '', '', 'R$ 1.250,50', '80', ''], ['DI-728', 'Diária de enfermaria', 'Diárias', '450,00', '', ''], ['ZZ-1', '', '', '10', '', ''], [cons.code, '', '', 'abc', '', ''], ['tx-728', '', '', '1', '', '']];
+  const i0 = await imp(pl), i1 = await imp(pl, { aplicar: true }), i2 = await imp(pl, { aplicar: true, ignorar_erros: true, arquivo: 'valores.xlsx' });
+  check('planilha conferida linha a linha: novo, mudança e erros com o motivo', i0.body?.resumo?.novos === 1 && i0.body.resumo.mudam === 1 && i0.body.resumo.erros === 3 && i0.body.colunas_ignoradas.join() === 'Obs' && i0.body.linhas.find((l: any) => l.linha === 6).erros[0].includes('linha 2') && cod(i1) === 'PLANILHA_COM_ERROS' && cod(await imp([['a', 'b'], ['1', '2']])) === 'CABECALHO_INVALIDO', i0.body);
+  check('as linhas certas entram: preço, custo e item novo', i2.body?.lote_id && (await achar('TX-728')).precos[part.id].valor === 1250.5 && (await achar('TX-728')).custo === 80 && (await achar('DI-728')).precos[part.id].valor === 450 && (await achar('DI-728')).categoria === 'diaria', i2.body?.erro);
+  const csv = await (await fetch(`${BASE}/api/v1/price-list.csv?tabela_id=${part.id}`, { headers: { authorization: `Bearer ${KEYS.faturamento}` } })).text(), volta = csv.replace(/^\uFEFF/, '').trim().split('\r\n').map((l) => l.split(';').map((c) => c.replace(/^"|"$/g, '')));
+  const iv = await imp(volta.filter((l) => l.length === volta[0].length)); check('a planilha exportada volta sem mudar nada', csv.includes('TX-728') && csv.includes('1250,5') && iv.body?.resumo?.mudam === 0 && iv.body.resumo.novos === 0 && iv.body.resumo.erros === 0 && iv.body.resumo.iguais > 10, iv.body);
+
+  // ---- convênio lado a lado, check-up, auditoria e isolamento
+  const [reg] = await q1(`SELECT c.insurer_id, p.code, min(c.negotiated_price)::float AS de, max(c.negotiated_price)::float AS ate FROM coverage_rules c JOIN procedures p ON p.id = c.procedure_id AND p.active JOIN insurers i ON i.id = c.insurer_id AND i.active AND i.kind = 'convenio'
+     WHERE c.covered AND c.negotiated_price > 0 AND NOT EXISTS (SELECT 1 FROM coverage_price_history h WHERE h.insurer_id = c.insurer_id AND h.procedure_id = c.procedure_id) GROUP BY 1, 2 HAVING count(DISTINCT c.negotiated_price) > 1 ORDER BY 2 LIMIT 1`);
+  const cv = reg && (await achar(reg.code, `&convenios=${reg.insurer_id}`)).convenios[reg.insurer_id];
+  check('convênio aparece ao lado das tabelas, com a faixa quando o preço muda por plano', cv?.coberto === true && cv.valor === reg.de && cv.ate === reg.ate, [reg ?? null, cv ?? null]);
+  const [pk] = await q1(`SELECT id, code FROM checkup_packages WHERE active LIMIT 1`);
+  if (pk) { await F('POST', '/prices', { tipo: 'pacote', id: pk.id, tabela_id: part.id, valor: 1234.5, desde: hoje }); check('o pacote de check-up usa o preço em vigor', (await A('GET', '/checkup/packages')).body?.pacotes?.find((x: any) => x.id === pk.id)?.preco === 1234.5, (await A('GET', '/checkup/packages')).body?.erro); }
+  await q1(`UPDATE procedures SET price_particular = price_particular + 1 WHERE id = $1`, [cir.id]); check('preço que chega pelo cadastro do hospital entra na tabela a partir de hoje', (await achar(cir.code)).precos[part.id].valor === (await q1(`SELECT price_particular::float AS v FROM procedures WHERE id = $1`, [cir.id]))[0].v);
+  const ac = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity IN ('price', 'price_table', 'price_item', 'price_batch', 'price_settings', 'patient', 'procedure')`)).map((x) => x.action);
+  check('tudo na auditoria', ['preco_definido', 'tabela_criada', 'item_criado', 'reajuste_aplicado', 'lote_desfeito', 'planilha_importada', 'regras_de_preco', 'tabela_de_precos', 'custo_e_porte'].every((x) => ac.includes(x)), ac);
+  const c = await pool.connect(); let fora: any; const neg: string[] = [];
+  try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT (SELECT count(*)::int FROM price_tables) AS t, (SELECT count(*)::int FROM price_items) AS i, (SELECT count(*)::int FROM price_batches) AS b, (SELECT count(*)::int FROM procedure_pricing) AS g, (SELECT count(*)::int FROM prices WHERE table_id = $1) AS p`, [part.id])).rows[0];
+    for (const x of ['DELETE FROM prices', 'UPDATE prices SET price = 1', 'DELETE FROM price_tables', 'UPDATE price_batches SET items = 1']) { await c.query('SAVEPOINT s'); await c.query(x).then(() => neg.push('ok'), (e) => neg.push(e.code)); await c.query('ROLLBACK TO s'); } await c.query('ROLLBACK'); } finally { c.release(); }
+  check('outro hospital não vê nada, e preço gravado não se altera nem se apaga', fora.t === 1 && fora.i === 0 && fora.b === 0 && fora.g === 0 && fora.p === 0 && neg.every((x) => x === '42501'), [fora, neg]);
 }

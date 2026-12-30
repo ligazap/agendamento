@@ -354,11 +354,15 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   } else if (b.reserva_id) throw new AppError(422, 'RESERVA_INVALIDA', 'Encaixe não usa reserva de vaga');
 
   // 5. Financeiro: cobertura, carteirinha, pendência
-  const cov = await evaluateCoverage(db, { procedure: p, insurerId: b.convenio_id, planId: b.plano_id, patient,
+  // remarcação: o agendamento já feito mantém o valor de tabela (ADR-728)
+  const { rows: [antes] } = opts.rescheduledFrom ? await db.query(`SELECT f.list_price::float AS valor, f.price_table_id FROM financial_records f JOIN appointments a ON a.id = f.appointment_id
+     WHERE f.appointment_id = $1 AND f.list_price IS NOT NULL AND a.procedure_id = $2`, [opts.rescheduledFrom, p.id]) : { rows: [] as any[] };
+  const cov = await evaluateCoverage(db, { tz: ctx.timezone, roomId: slot.roomId, mantido: antes ? { valor: antes.valor, tabelaId: antes.price_table_id } : null,
+                                           procedure: p, insurerId: b.convenio_id, planId: b.plano_id, patient,
                                            startAt: slot.start, acceptParticular: b.aceita_particular, memo });
   if (cov.bloqueios.length) {
     const first = cov.bloqueios[0];
-    throw new AppError(422, first.codigo, first.mensagem, { cobertura: cov });
+    throw new AppError(422, first.codigo, first.mensagem, { cobertura: { ...cov, tabela_id: undefined, valor_varia: undefined, regras_preco: undefined } });
   }
   // Cotas de vagas por convênio (ADR-146): o encaixe não ocupa vaga da grade.
   if (!isEncaixe && p.appointment_type === 'consulta' && slot.professionalId)
@@ -493,11 +497,11 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
   // 8. Registro financeiro
   await db.query(
     `INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, plan_id, status, guide_number,
-        authorization_number, authorization_valid_until, amount_expected, copay_amount, warnings)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        authorization_number, authorization_valid_until, amount_expected, copay_amount, warnings, price_table_id, list_price)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [ctx.tenantId, ap.id, patient.id, cov.convenio?.id ?? null, cov.plano?.id ?? null, finStatus,
      b.guia?.numero ?? sessao?.guia ?? null, ctx.isBot ? null : b.guia?.senha ?? null, b.guia?.validade ?? null,
-     cov.valor_previsto, cov.coparticipacao, JSON.stringify(cov.avisos)]);
+     cov.valor_previsto, cov.coparticipacao, JSON.stringify(cov.avisos), cov.tabela_id ?? null, cov.valor_tabela ?? null]);
 
   // 9. Mapa cirúrgico: sala + RPA + equipe + leito/UTI pós-operatório
   if (p.appointment_type === 'cirurgia') await bookSurgery(db, ctx, ap, p, slot, b);

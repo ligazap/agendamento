@@ -59,7 +59,7 @@ async function convenio(db: Db, id: string, lock = false) {
 }
 export async function regrasCobertas(db: Db, insurerId: string): Promise<Regra[]> {
   return (await db.query(
-    `SELECT r.id, r.plan_id, r.procedure_id, r.negotiated_price, p.price_particular, p.code AS proc_code, p.name AS proc_name, pl.name AS plan_name
+    `SELECT r.id, r.plan_id, r.procedure_id, r.negotiated_price, preco_particular(p.id) AS price_particular, p.code AS proc_code, p.name AS proc_name, pl.name AS plan_name
        FROM coverage_rules r JOIN procedures p ON p.id = r.procedure_id LEFT JOIN insurance_plans pl ON pl.id = r.plan_id
       WHERE r.insurer_id = $1 AND r.covered ORDER BY p.name, pl.name NULLS FIRST`, [insurerId])).rows;
 }

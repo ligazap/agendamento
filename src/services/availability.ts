@@ -5,6 +5,7 @@ import { AppError } from '../lib/errors.js';
 import { fmtLocal, weekdayLocal } from '../lib/format.js';
 import { encodeSlot } from '../lib/slotToken.js';
 import { getPreparo, getProcedure, getProtocol, occupancyMinutes, resolveSpecialty, type Procedure, type TherapyProtocol } from './catalog.js';
+import * as precos from './precos.js';
 import { evaluateCoverage } from './financial.js';
 import { diaLocal, evaluate, requirements, usoDaCota, type Requirement } from './inventory.js';
 import { findPatients } from './patients.js';
@@ -184,7 +185,7 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       bloqueios.push({ codigo: 'REQUER_ATENDIMENTO_HUMANO', mensagem: `${p.name} é agendado somente pela equipe (central de agendamento).` });
 
     const firstDay = new Date(`${q.data_inicio}T12:00:00Z`);
-    const cobertura = await evaluateCoverage(db, { procedure: p, insurerId: q.convenio_id, planId: q.plano_id, patient, startAt: firstDay });
+    const cobertura = await evaluateCoverage(db, { tz: ctx.timezone, procedure: p, insurerId: q.convenio_id, planId: q.plano_id, patient, startAt: firstDay });
     bloqueios.push(...cobertura.bloqueios);
     const reqs = await requirements(db, p.id, proto?.id ?? null);
     const estoque = evaluate(reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone);
@@ -247,13 +248,15 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     // Avisos da agenda (ADR-187): recados dos profissionais e salas da busca no período (o bot só os públicos).
     const avAg = await avisosAgenda.paraBusca(db, ctx, { profissionais: slots.map((s) => s.professional_id).concat(q.profissional_id ?? null),
       salas: slots.map((s) => s.room_id), de: q.data_inicio, ate: q.data_fim });
+    // o preço muda com o dia, a hora ou a unidade: cada horário leva o seu (ADR-728)
+    const valores = cobertura.valor_varia && slots.length ? await precos.dosHorarios(db, { procedureId: p.id, tipo: p.appointment_type, tz: ctx.timezone, tabelaId: cobertura.tabela_id!, regras: cobertura.regras_preco! }, slots.map((s) => ({ start: s.start_at, roomId: s.room_id }))) : [];
     resultados.push({
       procedimento: { id: p.id, codigo: p.code, nome: p.name, tipo: p.appointment_type },
       protocolo: proto && { id: proto.id, codigo: proto.code, nome: proto.name },
       duracao_minutos: occupancyMinutes(p, proto),
       agendavel: bloqueios.length === 0,
       bloqueios,
-      cobertura: { ...cobertura, bloqueios: undefined },
+      cobertura: { ...cobertura, bloqueios: undefined, tabela_id: undefined, valor_varia: undefined, regras_preco: undefined },
       estoque: { status: estoque.status, alertas: estoque.alertas },
       cotas: cota.avisos.length ? cota.avisos : undefined,
       preferencias: pref ? { dias_semana: pref.dias, turno: pref.turno, profissional_id: pref.profissional_id } : undefined,
@@ -271,7 +274,8 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
       preparo: await getPreparo(db, p.preparo_id),
       sugestao: slots.length === 0 && !bloqueios.some((b) => b.codigo === 'REQUER_ATENDIMENTO_HUMANO')
         ? 'Sem vagas no período. Ofereça outro período ou a fila de espera (POST /api/v1/waitlist).' : undefined,
-      slots: slots.map((s) => ({
+      slots: slots.map((s, i) => ({
+        valor: valores[i],
         slot_token: encodeSlot({ tn: ctx.tenantId, pc: p.id, tp: proto?.id ?? null, s: s.start_at.toISOString(),
                                  e: s.end_at.toISOString(), pf: s.professional_id, rm: s.room_id, eq: s.equipment_id,
                                  ch: s.chair_id, bd: s.bed_id }),

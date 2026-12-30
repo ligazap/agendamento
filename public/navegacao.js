@@ -146,6 +146,7 @@ export const MODULOS = [
   { id: 'faturamento', nome: 'Faturamento', icone: 'recibo', secao: 'financeira', plano: 'clinicas', roda: true,
     descricao: 'Da autorização à cobrança: convênios, particular, SUS e glosas.', telas: [
       t('Painel do Faturamento', 'fatpainel', ['margem', 'orcamentos', 'nfse'], { desc: 'Visão do faturamento, margem por convênio, orçamentos e NFS-e.' }),
+      t('Tabela de Valores', 'precos', [], { desc: 'Preços de consultas, exames, cirurgias, taxas, materiais e pacotes, por tabela e unidade, com reajuste e planilha.' }),
       t('Convênio e Particular', 'financeiro', [], { desc: 'Situação financeira de cada agendamento.' }),
       t('Gestão de Autorizações', 'financeiro', [], { ir: { finStatus: 'pendente_autorizacao' }, desc: 'Agendamentos aguardando autorização do convênio.' }),
       t('Recurso de Negativa', 'recursonegativa', [], { desc: 'Autorização negada pelo convênio: recurso, prazo e resposta.' }),
