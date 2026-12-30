@@ -11,6 +11,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { exigirLoteLivre } from './recolhimentoLote.js';
 
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD');
 type Padrao = [code: string, name: string, kind: 'viva' | 'nao_viva', doses: number, interval: number, annual: boolean, route: string, notes: string];
@@ -97,6 +98,7 @@ export async function incluirVacina(db: Db, ctx: Ctx, b: z.infer<typeof vacinaSc
 export async function receberLote(db: Db, ctx: Ctx, b: z.infer<typeof loteSchema>) {
   const { rows: [v] } = await db.query(`SELECT id, name FROM vaccines WHERE id = $1 AND active`, [b.vacina_id]);
   if (!v) throw notFound('Vacina');
+  await exigirLoteLivre(db, b.lote, v.name);   // ADR-724
   if (b.validade < hojeDe(ctx)) throw new AppError(422, 'LOTE_VENCIDO', 'Não se recebe lote vencido');
   const { rows: [dup] } = await db.query(`SELECT 1 FROM vaccine_lots WHERE vaccine_id = $1 AND lot = $2`, [b.vacina_id, b.lote]);
   if (dup) throw new AppError(409, 'LOTE_JA_EXISTE', `O lote ${b.lote} já foi recebido`);
@@ -148,6 +150,7 @@ export async function aplicar(db: Db, ctx: Ctx, b: z.infer<typeof aplicacaoSchem
   if (!v || !v.active) throw new AppError(422, 'VACINA_INATIVA', 'Vacina inexistente ou inativa');
   const { rows: [l] } = await db.query(`SELECT * FROM vaccine_lots WHERE id = $1 FOR UPDATE`, [b.lote_id]);
   if (!l || l.vaccine_id !== v.id) throw new AppError(422, 'LOTE_INVALIDO', 'O lote não é desta vacina');
+  await exigirLoteLivre(db, l.lot, v.name);   // ADR-724
   if (l.discarded_at) throw new AppError(422, 'LOTE_DESCARTADO', `O lote ${l.lot} foi descartado: ${l.discard_reason}`);
   if (ymd(l.expires_on) < hoje) throw new AppError(422, 'LOTE_VENCIDO', `O lote ${l.lot} venceu em ${br(ymd(l.expires_on))}`);
   if (l.doses_available < 1) throw new AppError(422, 'SEM_ESTOQUE', `O lote ${l.lot} não tem doses`);

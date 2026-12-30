@@ -15,6 +15,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { exigirLoteLivre } from './recolhimentoLote.js';
 import { hojeEm } from './dia.js';
 import { EVENTOS } from './toxicidade.js';
 import { exigirParaPrescrever as exigirConsentimento } from './consentimentoQuimio.js';
@@ -172,6 +173,7 @@ export async function entregar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof e
   const completo = t.units_per_dose * t.doses_per_day * t.days_on, qtd = b.quantidade ?? completo;
   if (qtd > completo) throw new AppError(422, 'QUANTIDADE_ACIMA', `O ciclo usa ${completo} comprimidos: não se entrega a mais`);
   if (qtd < completo && !b.observacao) throw new AppError(422, 'OBSERVACAO_OBRIGATORIA', `Entrega menor que os ${completo} comprimidos do ciclo: informe o motivo`);
+  await exigirLoteLivre(db, b.lote, t.drug);   // ADR-724
   // com item de estoque, o lote é o da prateleira: validade dele e baixa na hora
   let validade = b.validade ?? null;
   if (t.inventory_item_id) {

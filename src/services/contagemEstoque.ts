@@ -11,6 +11,7 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { exigirLoteLivre } from './recolhimentoLote.js';
 
 export const abrirSchema = z.object({
   categoria: z.string().trim().min(1).max(60).optional(),
@@ -102,7 +103,7 @@ export async function fechar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof fec
   if (!c) throw notFound('Contagem');
   if (c.status !== 'aberta') throw new AppError(409, 'CONTAGEM_FECHADA', 'Esta contagem não está aberta');
   const { rows: linhas } = await db.query(
-    `SELECT cl.id, cl.inventory_item_id, cl.lot_id, cl.system_qty, cl.counted_qty, l.lot
+    `SELECT cl.id, cl.inventory_item_id, cl.lot_id, cl.system_qty, cl.counted_qty, l.lot, (SELECT i.name FROM inventory_items i WHERE i.id = cl.inventory_item_id) AS nome
        FROM inventory_count_lines cl JOIN inventory_lots l ON l.id = cl.lot_id
       WHERE cl.count_id = $1 ORDER BY cl.lot_id FOR UPDATE OF l`, [id]);
   const pendentes = linhas.filter((l: any) => l.counted_qty == null).length;
@@ -117,6 +118,7 @@ export async function fechar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof fec
     const { rows: [atual] } = await db.query(`SELECT quantity FROM inventory_lots WHERE id = $1`, [l.lot_id]);
     const cur = Number(atual.quantity);
     if (cur !== contado) {
+      if (contado > cur) await exigirLoteLivre(db, l.lot, l.nome);   // recolhido: o que está separado não volta pela contagem (ADR-724)
       await db.query(`UPDATE inventory_lots SET quantity = $2 WHERE id = $1`, [l.lot_id, contado]);
       await db.query(
         `INSERT INTO inventory_movements (tenant_id, inventory_item_id, type, quantity, actor, note, lot_id)

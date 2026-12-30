@@ -23,7 +23,7 @@ const grupo = (plano: Plano, modulo: string, prefixos: string) =>
 /** Primeiro trecho do caminho (depois de /api/v1) → plano mínimo e módulo. */
 export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = new Map([
   // ---- Hospitais
-  ...grupo('hospitais', 'Internação e leitos', 'beds bed-reservations patient-deaths hospital-transfers'),
+  ...grupo('hospitais', 'Internação e leitos', 'beds bed-reservations patient-deaths hospital-transfers nursing-staffing'),
   ...grupo('hospitais', 'Anatomia Patológica', 'pathology radpath radpath-cases'),
   ...grupo('hospitais', 'Banco de Sangue', 'blood-bank'),
   ...grupo('hospitais', 'Hemodiálise', 'dialysis dialysis-water'),
@@ -36,7 +36,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
     education staff-members sos maintenance medical-gases generators water-reservoirs hvac pest-control extinguishers brigade-trainings fire-drills
     fire-safety waste same internal admin-ops facilities belongings support site-ops building-care utilities occupational-health occupational-exams
     staff-vaccinations biological-exposures`),
-  ...grupo('hospitais', 'Suprimentos', 'inventory purchase-orders suppliers procurement contracts'),
+  ...grupo('hospitais', 'Suprimentos', 'inventory lot-recalls purchase-orders suppliers procurement contracts'),
   ...grupo('hospitais', 'SUS AIH', 'aih'),
   ...grupo('hospitais', 'Controladoria', 'accounting costs budgets assets investments'),
   // ---- Hospitais com Centro Cirúrgico

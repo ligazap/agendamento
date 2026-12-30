@@ -1,0 +1,44 @@
+// Croft — dimensionamento da enfermagem (ADR-726): grau de cuidado de cada internado e a equipe que a unidade pede.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (s) => document.querySelector(s), todos = (s) => [...document.querySelectorAll(s)];
+let G = null, D = null;
+const br = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—'), num = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }), hora = (d) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: G.tz(), hour: '2-digit', minute: '2-digit' });
+const dia = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: G.tz() }), quando = (d) => `${hora(d)}${dia(d) === D.hoje ? '' : ' de amanhã'}`;
+const papel = () => G.getMe()?.papel, pode = () => ['recepcao', 'admin'].includes(papel()), campo = (name, label, o = {}) => ({ name, label, ...o }), eu = () => (G.getMe()?.email ? G.getMe()?.nome ?? '' : '');
+const gente = (e, t) => `${e} enfermeiro${e === 1 ? '' : 's'} e ${t} técnico${t === 1 ? '' : 's'}`;
+
+export async function carregarDimensionamento() { desenhar(await G.api('GET', '/nursing-staffing')); }
+function desenhar(d) {
+  D = d; const r = d.resumo; $('#dmnConfig').hidden = papel() !== 'admin';
+  $('#dmnResumo').innerHTML = `<div class="${r.com_falta ? 'err' : ''}"><b>${r.com_falta}</b><span>unidades com falta de gente</span></div><div class="${r.sem_classificar ? 'warn' : ''}"><b>${r.sem_classificar}</b><span>internados sem classificar</span></div><div><b>${r.de_ontem}</b><span>com a classificação de ontem</span></div><div><b>${r.internados}</b><span>internados</span></div>`;
+  $('#dmnUnidades').innerHTML = d.unidades.length ? d.unidades.map(unidade).join('') : '<p class="muted estado-vazio">Nenhum leito cadastrado.</p>';
+  todos('[data-dmn]').forEach((b) => { b.onclick = G.run(() => classificar(b.dataset.dmn)); });
+  todos('[data-dmn-setor]').forEach((s) => { s.onchange = G.run(async () => { desenhar(await G.api('PUT', '/nursing-staffing/units', { unidade: s.dataset.dmnSetor, setor_id: s.value || null })); G.toast('Setor da escala atualizado'); }); });
+  todos('[data-dmn-hist]').forEach((b) => { b.onclick = G.run(() => historico(b.dataset.dmnHist)); });
+}
+function unidade(u) {
+  const p = u.precisa, falta = (t) => [t.faltam_enfermeiros && `${t.faltam_enfermeiros} enfermeiro(s)`, t.faltam_tecnicos && `${t.faltam_tecnicos} técnico(s)`].filter(Boolean).join(' e ');
+  const quadro = !u.pacientes.length ? '<p class="muted small">Nenhum paciente internado.</p>' : !p.total ? '<p class="small">Classifique os pacientes para saber a equipe necessária.</p>' : `<p>Precisa de <b>${gente(p.enfermeiros, p.tecnicos)}</b> ao mesmo tempo. São ${num(p.horas)} horas de enfermagem por dia, com ${p.enfermeiros_pct}% de enfermeiros.${u.sem_classificar ? ` <span class="dmn-grave">Falta contar ${u.sem_classificar} paciente(s) sem classificação.</span>` : ''}</p>`;
+  const escala = !u.setor ? '<p class="small muted">Sem setor da escala ligado: não há com o que comparar.</p>' : p.total ? `<h4>Escala das próximas 24 horas</h4><ul class="pcr-itens">${u.turnos.map((t) => `<li class="pcr-item"><div><b>${quando(t.de)} às ${quando(t.ate)}</b><div class="small">${gente(t.enfermeiros, t.tecnicos)}</div>${t.quem.length ? `<div class="sub">${esc(t.quem.join(', '))}</div>` : ''}</div>${falta(t) ? `<span class="badge b-atrasado">faltam ${falta(t)}</span>` : '<span class="badge b-ok">completa</span>'}</li>`).join('')}</ul>` : '';
+  return `<article class="card dmn-un"><div class="rng-topo"><h3>${esc(u.unidade)}</h3><span class="sub">${u.categorias.filter((c) => c.n).map((c) => `${c.n} ${esc(c.nome.toLowerCase())}`).join(', ')}</span><button type="button" class="sm" data-dmn-hist="${esc(u.unidade)}" aria-label="Histórico de ${esc(u.unidade)}">Histórico</button></div>${quadro}
+    ${papel() === 'admin' ? `<label class="inline small">Setor da escala <select data-dmn-setor="${esc(u.unidade)}"><option value="">Nenhum</option>${D.setores.map((s) => `<option value="${s.id}"${u.setor?.id === s.id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>` : u.setor ? `<p class="sub">Escala: ${esc(u.setor.nome)}</p>` : ''}${escala}
+    ${u.pacientes.length ? `<h4>Pacientes</h4><ul class="pcr-itens">${u.pacientes.map((x) => `<li class="pcr-item"><div><b>${esc(x.leito)}</b> ${esc(x.nome)}<div class="sub">${esc(x.prontuario)}</div></div><div class="rcl-contato">${x.situacao === 'sem' ? `<span class="badge b-atrasado">sem classificar</span>${x.em ? `<div class="sub">a última é de ${br(x.em)}</div>` : ''}` : `<b>${esc(x.categoria_nome)}</b><div class="sub">${x.pontos} pontos, ${x.situacao === 'hoje' ? 'hoje' : 'ontem'}, ${esc(x.enfermeiro)}</div>`}</div>${pode() ? `<button type="button" class="sm" data-dmn="${esc(x.prontuario)}" aria-label="Classificar ${esc(x.nome)}">Classificar</button>` : ''}</li>`).join('')}</ul>` : ''}</article>`;
+}
+async function classificar(prontuario) {
+  const x = D.unidades.flatMap((u) => u.pacientes).find((p) => p.prontuario === prontuario);
+  const f = await G.ask(`Classificar ${x.nome}`, `<p class="small">Leito ${esc(x.leito)}. ${x.notas ? 'Já vem com a última classificação: confira cada item.' : 'Escolha o que descreve o paciente hoje.'}${x.menor_de_6 ? ' Criança menor de 6 anos conta, no mínimo, como cuidado intermediário.' : ''}</p>`, [...D.areas.map((a, i) => campo(`n${i}`, a.nome, { options: [...(x.notas ? [] : [['', 'Escolha']]), ...a.niveis.map((t, n) => [String(n + 1), `${n + 1}. ${t}`])], value: x.notas?.[i] ?? '' })), campo('enfermeiro', 'Enfermeiro(a)', { required: true, value: eu() })]); if (!f) return;
+  const faltam = D.areas.filter((_, i) => !f[`n${i}`]); if (faltam.length) throw new Error(`Falta escolher: ${faltam.map((a) => a.nome.toLowerCase()).join(', ')}`);
+  const r = await G.api('POST', '/nursing-staffing/classifications', { prontuario, notas: D.areas.map((_, i) => Number(f[`n${i}`])), enfermeiro: f.enfermeiro });
+  G.toast(`Cuidado ${r.categoria_nome.toLowerCase()}, ${r.pontos} pontos`); await carregarDimensionamento();
+}
+async function configurar() {
+  const c = D.config, cs = Object.values(D.categorias), n = (v, o) => { const x = Number(String(v).replace(',', '.')); if (!Number.isFinite(x)) throw new Error(`${o}: escreva um número`); return x; };
+  const f = await G.ask('Horas e proporções', `<p class="small">Os valores de partida são do Parecer Normativo Cofen 1/2024 (${D.padrao.horas.join(', ')} horas; ${D.padrao.enfermeiros.join(', ')}% de enfermeiros). Mude só com a definição da responsável técnica.${c.alterado ? ` Última mudança: ${esc(c.alterado.por)}.` : ''}</p>`, [...cs.map((x, i) => campo(`h${i}`, `${x}: horas por paciente em 24 h`, { required: true, value: num(c.horas[i]) })), ...cs.map((x, i) => campo(`e${i}`, `${x}: % de enfermeiros`, { type: 'number', required: true, value: c.enfermeiros[i] })), campo('jornada', 'Jornada semanal, em horas', { type: 'number', required: true, value: c.jornada }), campo('seguranca', 'Cobertura de férias e faltas, em %', { type: 'number', required: true, value: c.seguranca })]); if (!f) return;
+  await G.api('PUT', '/nursing-staffing/settings', { horas: cs.map((x, i) => n(f[`h${i}`], x)), enfermeiros: cs.map((x, i) => n(f[`e${i}`], x)), jornada: n(f.jornada, 'Jornada'), seguranca: n(f.seguranca, 'Cobertura') }); G.toast('Configuração salva'); await carregarDimensionamento();
+}
+async function historico(un) {
+  const h = await G.api('GET', `/nursing-staffing/history?unidade=${encodeURIComponent(un)}&dias=30`), q = h.quadro;
+  $('#dmnHistorico').innerHTML = `<article class="card"><div class="rng-topo"><h3 tabindex="-1">Histórico: ${esc(un)}</h3><button type="button" class="sm" id="dmnFechar">Fechar</button></div>${h.dias.length ? `<p>Em 30 dias, média de <b>${num(h.media_horas)} horas</b> de enfermagem por dia. Para cobrir essa média todos os dias, com jornada de ${q.jornada} horas e ${q.seguranca}% de cobertura, o quadro seria de <b>${gente(q.enfermeiros, q.tecnicos)}</b>.</p>${G.table([['Dia', (x) => br(x.dia)], ['Pacientes', (x) => `${x.pacientes}<div class="sub">${x.categorias.map((c) => `${c.n} ${esc(c.nome.toLowerCase())}`).join(', ')}</div>`], ['Horas pedidas', (x) => num(x.horas)], ['Horas na escala', (x) => (x.escaladas === null ? '—' : `${num(x.escaladas)}<div class="${x.cobertura_pct < 100 ? 'dmn-grave' : 'sub'}">${x.cobertura_pct}% do pedido</div>`)]], h.dias)}` : '<p class="muted">Nenhuma classificação em 30 dias.</p>'}</article>`;
+  $('#dmnFechar').onclick = () => { $('#dmnHistorico').innerHTML = ''; }; $('#dmnHistorico h3').focus({ preventScroll: true }); $('#dmnHistorico').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+export function iniciarDimensionamento(g) { G = g; $('#dmnAtualizar').onclick = G.run(carregarDimensionamento); $('#dmnConfig').onclick = G.run(configurar); }

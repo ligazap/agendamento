@@ -19,6 +19,9 @@ import { MEU_DIA_SQL as FRASCOS_SQL } from './aproveitamentoFrascos.js';
 import { MEU_DIA_SQL as TRANSFERENCIA_SQL } from './transferenciaHospital.js';
 import { MEU_DIA_SQL as PREPARO_SQL } from './preparoCirurgia.js';
 import { MEU_DIA_SQL as SOCIAL_SQL } from './servicoSocial.js';
+import { MEU_DIA_SQL as RECOLHE_SQL } from './recolhimentoLote.js';
+import { MEU_DIA_SQL as REAB_SQL } from './reabilitacao.js';
+import { MEU_DIA_SQL as DIMENS_SQL } from './dimensionamento.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
@@ -130,6 +133,12 @@ const INDICADORES: Indicador[] = [
   // encaminhamentos, retornos e prazos de benefícios (ADR-723)
   { id: 'servico_social', titulo: 'Serviço social', aba: 'servicosocial', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true, sql: SOCIAL_SQL,
     descricao: (n, e) => (n ? `${n} item(ns) para o serviço social${e ? `, ${e} com prazo vencido` : ''}` : 'Nada pendente no serviço social') },
+  { id: 'recolhimento_lote', titulo: 'Lotes recolhidos', aba: 'recolhimentos', perfis: ['recepcao', 'farmacia', 'admin'], icone: 'alerta', alerta: true, sql: RECOLHE_SQL,
+    descricao: (n, e) => (n ? `${n} recolhimento(s) em andamento${e ? `, ${e} paciente(s) por avisar` : ''}` : 'Nenhum lote em recolhimento') },
+  { id: 'reabilitacao', titulo: 'Reabilitação', aba: 'reabilitacao', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true, sql: REAB_SQL,
+    descricao: (n, e) => (n ? `${n} paciente(s) para ver${e ? `, ${e} faltando ou sem sessão` : ''}` : 'Nada pendente na reabilitação') },
+  { id: 'dimensionamento', titulo: 'Classificação dos internados', aba: 'dimensionamento', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: DIMENS_SQL,
+    descricao: (n, e) => (n ? `${n} internado(s) sem a classificação de hoje${e ? `, ${e} sem nenhuma desde ontem` : ''}` : 'Todos os internados classificados hoje') },
   { id: 'contas_pagar', titulo: 'Contas a pagar', aba: 'contas', perfis: ['faturamento', 'admin'], icone: 'moeda', alerta: true,
     sql: `SELECT count(*) FILTER (WHERE due_date <= (now() AT TIME ZONE $1)::date + 3)::int AS n,
                  count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $1)::date)::int AS extra
@@ -139,9 +148,14 @@ const INDICADORES: Indicador[] = [
 
 export async function painel(db: Db, ctx: Ctx) {
   const meus = INDICADORES.filter((i) => i.perfis.includes(ctx.role));
-  const indicadores = [];
+  const indicadores = [], achados = new Map<string, { n?: unknown; extra?: unknown }>();
+  for (let k = 0; k < meus.length; k += 10) {   // dez indicadores por consulta: menos idas ao banco
+    const sql = meus.slice(k, k + 10).map((i) => `SELECT '${i.id}' AS id, to_jsonb(q) AS r FROM (${i.sql}) q`).join(' UNION ALL ');
+    const { rows } = await db.query(sql, sql.includes('$1') ? [ctx.timezone] : []);
+    for (const x of rows) achados.set(x.id, x.r);
+  }
   for (const i of meus) {
-    const { rows: [r] } = await db.query(i.sql, i.sql.includes('$1') ? [ctx.timezone] : []);
+    const r = achados.get(i.id);
     const n = Number(r?.n ?? 0); const extra = Number(r?.extra ?? 0);
     const tom = n === 0 ? 'ok' : i.alerta && extra > 0 ? 'alerta' : 'atencao';
     indicadores.push({ id: i.id, titulo: i.titulo, aba: i.aba, icone: i.icone, total: n, destaque: extra, tom, descricao: i.descricao(n, extra) });

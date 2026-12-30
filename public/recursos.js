@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Lotes recolhidos, reabilitação e equipe de enfermagem', aba: 'recolhimentos', itens: [
+    'Lotes recolhidos: digite o lote do alerta e veja onde ele está e quem recebeu. O saldo sai do estoque, o lote fica barrado e cada paciente avisado é registrado. Fica em Farmácia.',
+    'Reabilitação: fisioterapia, fonoaudiologia e terapia ocupacional, com metas, sessões e reavaliação. Avisa quem está faltando.',
+    'Dimensionamento da enfermagem: o grau de cuidado de cada internado e se a escala das próximas 24 horas tem gente suficiente.',
+  ] },
   { versao: '2026-12-zzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Preparo para cirurgia, custo por paciente e serviço social', aba: 'preparocirurgia', itens: [
     'Preparo para cirurgia: o que falta para cada cirurgia marcada, os remédios a suspender com a data da última dose e a folha de orientação para o paciente. O que está perto e incompleto aparece no Meu dia.',
     'Custo por paciente: quanto cada tratamento custou ao hospital, quanto rendeu e quanto já foi recebido, com planilha. Fica em Custos, para o faturamento.',

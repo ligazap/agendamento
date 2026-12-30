@@ -466,6 +466,9 @@ import * as transfHosp from '../services/transferenciaHospital.js';
 import * as preparoCir from '../services/preparoCirurgia.js';
 import * as custoPac from '../services/custoPaciente.js';
 import * as social from '../services/servicoSocial.js';
+import * as recolhe from '../services/recolhimentoLote.js';
+import * as reab from '../services/reabilitacao.js';
+import * as dimens from '../services/dimensionamento.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -3651,6 +3654,91 @@ api.post('/social-work/benefits/:id/steps', allow('recepcao', 'admin'), h(async 
   const id = uuidParam(req);
   const b = social.passoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => social.passo(db, req.ctx, id, b)));
+}));
+
+// ---- recolhimento de lote (ADR-724): a farmácia abre e encerra; quem cuida registra o contato
+api.get('/lot-recalls', allow(...CUIDA), h(async (req, res) => {
+  const q = recolhe.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => recolhe.listar(db, req.ctx, q)));
+}));
+api.get('/lot-recalls/search', allow('farmacia'), h(async (req, res) => {
+  const q = recolhe.procurarSchema.parse(req.query);
+  res.json(await tx(req, (db) => recolhe.procurar(db, req.ctx, q)));
+}));
+api.post('/lot-recalls', allow('farmacia'), h(async (req, res) => {
+  const b = recolhe.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => recolhe.abrir(db, req.ctx, b)));
+}));
+api.get('/lot-recalls/:id', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => recolhe.ver(db, req.ctx, id)));
+}));
+api.post('/lot-recalls/:id/contacts', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = recolhe.contatoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => recolhe.contatar(db, req.ctx, id, b)));
+}));
+api.post('/lot-recalls/:id/close', allow('farmacia'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = recolhe.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => recolhe.encerrar(db, req.ctx, id, b)));
+}));
+// ---- reabilitação (ADR-725)
+api.get('/rehab', allow(...CUIDA), h(async (req, res) => {
+  const q = reab.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => reab.listar(db, req.ctx, q)));
+}));
+api.get('/rehab/patient', allow(...CUIDA), h(async (req, res) => {
+  const q = reab.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => reab.doPaciente(db, req.ctx, q)));
+}));
+api.post('/rehab', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = reab.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => reab.abrir(db, req.ctx, b)));
+}));
+api.get('/rehab/:id', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => reab.ver(db, req.ctx, id)));
+}));
+api.post('/rehab/:id/sessions', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = reab.sessaoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => reab.sessao(db, req.ctx, id, b)));
+}));
+api.post('/rehab/sessions/:id/void', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = reab.anularSchema.parse(req.body);
+  res.json(await tx(req, (db) => reab.anular(db, req.ctx, id, b)));
+}));
+api.post('/rehab/:id/reviews', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = reab.reavaliarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => reab.reavaliar(db, req.ctx, id, b)));
+}));
+api.post('/rehab/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = reab.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => reab.encerrar(db, req.ctx, id, b)));
+}));
+// ---- dimensionamento da enfermagem (ADR-726)
+api.get('/nursing-staffing', allow(...CUIDA), h(async (req, res) => {
+  res.json(await tx(req, (db) => dimens.painel(db, req.ctx)));
+}));
+api.get('/nursing-staffing/history', allow(...CUIDA), h(async (req, res) => {
+  const q = dimens.historicoSchema.parse(req.query);
+  res.json(await tx(req, (db) => dimens.historico(db, req.ctx, q)));
+}));
+api.post('/nursing-staffing/classifications', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = dimens.classificarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => dimens.classificar(db, req.ctx, b)));
+}));
+api.put('/nursing-staffing/settings', allow('admin'), h(async (req, res) => {
+  const b = dimens.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => dimens.configurar(db, req.ctx, b)));
+}));
+api.put('/nursing-staffing/units', allow('admin'), h(async (req, res) => {
+  const b = dimens.unidadeSchema.parse(req.body);
+  res.json(await tx(req, (db) => dimens.ligarUnidade(db, req.ctx, b)));
 }));
 
 // ---------------------------------------------------------------- qualidade de vida (ADR-711)

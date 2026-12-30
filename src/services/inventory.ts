@@ -3,6 +3,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError } from '../lib/errors.js';
 import { enqueue } from './outbox.js';
 import { audit } from './audit.js';
+import { exigirLoteLivre } from './recolhimentoLote.js';
 
 export interface Requirement {
   id: string; code: string; name: string; category: string; unit: string;
@@ -176,6 +177,10 @@ export async function settlePorAgendamento(db: Db, ctx: Ctx, appointmentId: stri
 
 /** Entrada no estoque: soma no lote (cria se não existir) e registra o movimento. */
 export async function entrada(db: Db, ctx: Ctx, itemId: string, qtd: number, o: { lote?: string | null; validade?: string | null; nota?: string | null; actor?: string } = {}) {
+  if (o.lote?.trim()) {   // lote recolhido não volta ao estoque (ADR-724)
+    const { rows: [i] } = await db.query(`SELECT name FROM inventory_items WHERE id = $1`, [itemId]);
+    if (i) await exigirLoteLivre(db, o.lote, i.name);
+  }
   // controlado (Portaria 344): a entrada no livro precisa do lote, da validade e do documento (ADR-699)
   if (!(o.lote?.trim() && o.validade && o.nota?.trim())) {
     const { rows: [c] } = await db.query(`SELECT name FROM inventory_items WHERE id = $1 AND controlled_list IS NOT NULL`, [itemId]);
