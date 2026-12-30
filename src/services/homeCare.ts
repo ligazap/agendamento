@@ -17,7 +17,8 @@ import type { Db } from '../db.js';
 import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
-import { entrada, saida } from './inventory.js';
+import { entrada, saida, saldoDoItem } from './inventory.js';
+import { unidadeDaOperacao } from './unidades.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -280,15 +281,15 @@ export async function enviarInsumo(db: Db, ctx: Ctx, admId: string, b: z.infer<t
   const a = await admissao(db, admId, true);
   if (a.status === 'alta') throw new AppError(409, 'ADMISSAO_ENCERRADA', `A admissão ${a.code} teve alta`);
   const i = await itemPorCodigo(db, b.item_codigo);
-  const disponivel = Number(i.quantity_on_hand) - Number(i.quantity_reserved);
+  const un = await unidadeDaOperacao(db), { livre: disponivel, minimo } = await saldoDoItem(db, i.id, un.id);   // ADR-729
   if (b.quantidade > disponivel)
     throw new AppError(409, 'ESTOQUE_INSUFICIENTE', `${i.name}: disponível ${num3(Math.max(0, disponivel))} ${i.unit} (o restante está reservado para agendamentos)`);
-  await saida(db, ctx, i.id, b.quantidade, `Home care ${a.code}: envio ao domicílio${b.nota ? ` (${b.nota})` : ''}`);
+  await saida(db, ctx, i.id, b.quantidade, `Home care ${a.code}: envio ao domicílio${b.nota ? ` (${b.nota})` : ''}`, un.id);
   await db.query(`INSERT INTO homecare_supplies (tenant_id, admission_id, inventory_item_id, kind, quantity, note, created_by) VALUES ($1,$2,$3,'envio',$4,$5,$6)`,
                  [ctx.tenantId, admId, i.id, b.quantidade, b.nota ?? null, ator(ctx)]);
   await audit(db, ctx, { entity: 'homecare_admission', entityId: admId, action: 'insumo_envio', diff: { item: i.code, quantidade: b.quantidade } });
   const restante = disponivel - b.quantidade;
-  return { ...(await obter(db, ctx, admId)), aviso: restante < Number(i.min_stock) ? `${i.name} abaixo do estoque mínimo (${num3(restante)} ${i.unit})` : null };
+  return { ...(await obter(db, ctx, admId)), aviso: restante < minimo ? `${i.name} abaixo do estoque mínimo (${num3(restante)} ${i.unit})` : null };
 }
 
 export async function devolverInsumo(db: Db, ctx: Ctx, admId: string, b: z.infer<typeof insumoSchema>) {

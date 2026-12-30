@@ -47,7 +47,7 @@ export const buscaSchema = z.object({ termo: z.string().trim().min(2, 'digite ao
 
 // ---------------------------------------------------------------- leitura
 
-const SQL = `SELECT s.id, s.map_status, s.laterality, s.anesthesia_type, s.opme_required, a.id AS appointment_id, a.protocol, a.start_at, a.end_at, a.started_at, a.finished_at, a.status AS ag_status, a.patient_id, a.professional_id, a.procedure_id,
+const SQL = `SELECT s.id, s.map_status, s.laterality, s.anesthesia_type, s.opme_required, a.id AS appointment_id, a.protocol, a.start_at, a.end_at, a.started_at, a.finished_at, a.status AS ag_status, a.patient_id, a.professional_id, a.procedure_id, a.branch_id,
     p.name AS paciente, p.medical_record AS prontuario, p.birth_date AS nascimento, pr.name AS procedimento, r.name AS sala, pf.name AS profissional
   FROM surgeries s JOIN appointments a ON a.id = s.appointment_id JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id JOIN rooms r ON r.id = a.room_id LEFT JOIN professionals pf ON pf.id = a.professional_id`;
 const FEITA = `(s.map_status IN ('em_sala', 'rpa', 'finalizado') OR a.status IN ('em_atendimento', 'realizado'))`;
@@ -91,8 +91,8 @@ const comNotas = async (db: Db, id: string) => {
 export async function ver(db: Db, id: string) {
   const s = await cirurgia(db, id), equipe = await equipeDe(db, id), notas = await comNotas(db, id);
   const { rows: [an] } = await db.query(`SELECT technique, started_at, ended_at FROM anesthesia_records WHERE surgery_id = $1`, [id]);
-  const { rows: itens } = await db.query(`SELECT i.id, i.name AS nome, i.unit AS unidade, i.quantity_on_hand::float AS saldo, coalesce((SELECT json_agg(json_build_object('lote', l.lot, 'validade', l.expires_on) ORDER BY l.expires_on) FROM inventory_lots l
-      WHERE l.inventory_item_id = i.id AND l.quantity > 0 AND l.lot IS NOT NULL), '[]') AS lotes FROM inventory_items i WHERE i.category = 'opme' ORDER BY i.name LIMIT 300`);
+  const { rows: itens } = await db.query(`SELECT i.id, i.name AS nome, i.unit AS unidade, (SELECT x.saldo::float FROM inventory_saldo(i.id, $1) x) AS saldo, coalesce((SELECT json_agg(json_build_object('lote', l.lot, 'validade', l.expires_on) ORDER BY l.expires_on) FROM inventory_lots l
+      WHERE l.inventory_item_id = i.id AND l.quantity > 0 AND l.lot IS NOT NULL AND l.branch_id = $1), '[]') AS lotes FROM inventory_items i WHERE i.category = 'opme' ORDER BY i.name LIMIT 300`, [s.branch_id]);
   return { ...cirView(s), feita: s.feita as boolean, equipe: equipe.map((e) => ({ papel: PAPEL[e.role] ?? e.role, nome: e.name })), cirurgiao_id: equipe.find((e) => e.role === 'cirurgiao')?.professional_id ?? s.professional_id as string | null,
     sala_inicio: (s.started_at ?? s.start_at) as Date, sala_fim: (s.finished_at ?? null) as Date | null, anestesia: (an?.technique ?? s.anesthesia_type ?? null) as string | null, itens_opme: itens, modelos: (await modelos(db)).modelos.filter((m) => !m.procedimento_id || m.procedimento_id === s.procedure_id),
     nota: notas.find((n) => n.situacao === 'valida') ?? null, anteriores: notas.filter((n) => n.situacao === 'cancelada') };
@@ -158,7 +158,7 @@ export async function emitir(db: Db, ctx: Ctx, id: string, b: z.infer<typeof emi
       [ctx.tenantId, d.id, id, s.patient_id, i.item_id ?? null, i.nome, i.fabricante ?? null, i.anvisa ?? null, i.lote ?? null, i.serie ?? null, i.validade ?? null, i.quantidade, i.local ?? null, venceu(i), i.baixar_estoque]);
     if (i.baixar_estoque) baixar.set(i.item_id!, (baixar.get(i.item_id!) ?? 0) + i.quantidade);
   }
-  for (const [item, q] of baixar) { const falta = q - (ja.find((x: any) => x.item === item)?.q ?? 0); if (falta > 0) await saida(db, ctx, item, falta, `Implante na cirurgia ${s.protocol} (${code})`); }
+  for (const [item, q] of baixar) { const falta = q - (ja.find((x: any) => x.item === item)?.q ?? 0); if (falta > 0) await saida(db, ctx, item, falta, `Implante na cirurgia ${s.protocol} (${code})`, s.branch_id); }
   await audit(db, ctx, { entity: 'surgical_note', entityId: d.id, action: 'emissao', diff: { codigo: code, protocolo: s.protocol, implantes: b.implantes.length, vencidos: b.implantes.filter(venceu).length, intercorrencias: !b.sem_intercorrencias } });
   return ver(db, id);
 }

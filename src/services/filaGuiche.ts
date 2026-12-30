@@ -188,7 +188,7 @@ export async function filaDoCaixa(db: Db, ctx: Ctx) {
             coalesce(a.finished_at, q.served_at, a.updated_at) AS saida, f.id AS registro_id, f.amount_expected::float AS valor
        FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id JOIN patients p ON p.id = q.patient_id JOIN procedures pr ON pr.id = a.procedure_id
        JOIN financial_records f ON f.appointment_id = a.id LEFT JOIN cash_registers cx ON cx.id = q.cashier_register_id
-      WHERE q.day = $1 AND q.status <> 'cancelado' AND a.status = 'realizado' AND f.status = 'particular_pendente' AND f.amount_expected > 0
+      WHERE q.day = $1 AND in_branch(a.branch_id) AND q.status <> 'cancelado' AND a.status = 'realizado' AND f.status = 'particular_pendente' AND f.amount_expected > 0
       ORDER BY saida, q.arrived_at LIMIT 200`, [hoje]);
   const { rows: [t] } = await db.query(`SELECT s.register_id, r.name FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id
                                          WHERE s.status = 'aberto' AND s.operator_id = $1`, [ctx.actorId]);

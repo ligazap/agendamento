@@ -14,6 +14,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { exigirLoteLivre } from './recolhimentoLote.js';
 import { diaIso, somaDias } from './atestados.js';
+import { unidadeDaOperacao } from './unidades.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 export const REGRAS = { DIAS_A_FRENTE: 14, JUNTAR_DIAS: 2 } as const;
@@ -34,7 +35,7 @@ export function conta(doses: number[], frasco: number) {
 const CONFIG = `SELECT i.id, i.name, s.amount_per_vial, s.stability_hours, s.price, min(CASE d.dose_unit WHEN 'UI/m2' THEN 'UI' ELSE 'mg' END) AS unidade FROM inventory_items i JOIN protocol_drugs d ON d.inventory_item_id = i.id AND d.active AND d.route <> 'VO'
   LEFT JOIN vial_settings s ON s.inventory_item_id = i.id WHERE i.active OR s.id IS NOT NULL GROUP BY i.id, i.name, s.amount_per_vial, s.stability_hours, s.price`;
 const ABERTOS = `SELECT o.*, i.name AS item, o.vials * o.amount_per_vial - coalesce(u.usado, 0) AS saldo, coalesce(u.bolsas, 0)::int AS bolsas FROM vial_openings o JOIN inventory_items i ON i.id = o.inventory_item_id
-  LEFT JOIN LATERAL (SELECT sum(x.amount) AS usado, count(*) FILTER (WHERE x.kind = 'bolsa') AS bolsas FROM vial_uses x WHERE x.opening_id = o.id) u ON true`;
+  LEFT JOIN LATERAL (SELECT sum(x.amount) AS usado, count(*) FILTER (WHERE x.kind = 'bolsa') AS bolsas FROM vial_uses x WHERE x.opening_id = o.id) u ON true WHERE in_branch(o.branch_id)`;   // o frasco aberto fica na unidade (ADR-729)
 type Cfg = { id: string; nome: string; unidade: string; por_frasco: number | null; estabilidade_h: number | null; preco: number | null };
 async function configs(db: Db): Promise<Cfg[]> {
   const { rows } = await db.query(`${CONFIG} ORDER BY i.name`);
@@ -50,7 +51,7 @@ const DOSES = `SELECT a.id AS atendimento_id, (a.start_at AT TIME ZONE $1)::date
     LEFT JOIN chemo_prescription_items i ON i.prescription_id = q.id AND i.protocol_drug_id = pd.id
     LEFT JOIN LATERAL (SELECT l.final_mg FROM chemo_prescription_items l JOIN chemo_prescriptions k ON k.id = l.prescription_id AND k.status = 'validada' WHERE k.patient_id = a.patient_id AND l.protocol_drug_id = pd.id ORDER BY k.created_at DESC LIMIT 1) u ON q.id IS NULL AND pd.active
     LEFT JOIN chemo_compoundings m ON m.prescription_item_id = i.id AND m.status <> 'descartada'
-   WHERE a.type = 'medicacao' AND a.status IN ('agendado', 'confirmado', 'em_atendimento', 'realizado') AND (a.start_at AT TIME ZONE $1)::date BETWEEN $2 AND $3 AND coalesce(i.final_mg, u.final_mg) > 0`;
+   WHERE a.type = 'medicacao' AND a.status IN ('agendado', 'confirmado', 'em_atendimento', 'realizado') AND in_branch(a.branch_id) AND (a.start_at AT TIME ZONE $1)::date BETWEEN $2 AND $3 AND coalesce(i.final_mg, u.final_mg) > 0`;
 
 export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof painelSchema>) {
   const hoje = diaIso(new Date(), ctx.timezone), data = q.data ?? hoje, cfg = await configs(db), un = new Map(cfg.map((c) => [c.id, c.unidade]));
@@ -94,8 +95,8 @@ export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof abrirSchema>) {
   await exigirLoteLivre(db, b.lote, c.nome);   // ADR-724
   const em = b.aberto_em ? new Date(b.aberto_em) : new Date(); if (+em > Date.now() + 60_000) throw new AppError(422, 'DATA_FUTURA', 'A abertura não pode ser no futuro');
   if (+em + c.estabilidade_h! * 36e5 < Date.now()) throw new AppError(422, 'FRASCO_VENCIDO', 'Pela estabilidade informada, este frasco já venceu');
-  const { rows: [o] } = await db.query(`INSERT INTO vial_openings (tenant_id, inventory_item_id, vials, amount_per_vial, price, batch, opened_at, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,upper($6),$7::timestamptz,$7::timestamptz + make_interval(hours => $8),$9) RETURNING id`,
-    [ctx.tenantId, c.id, b.frascos, c.por_frasco, c.preco, b.lote, em, c.estabilidade_h, ator(ctx)]);
+  const { rows: [o] } = await db.query(`INSERT INTO vial_openings (tenant_id, inventory_item_id, vials, amount_per_vial, price, batch, opened_at, expires_at, created_by, branch_id) VALUES ($1,$2,$3,$4,$5,upper($6),$7::timestamptz,$7::timestamptz + make_interval(hours => $8),$9,$10) RETURNING id`,
+    [ctx.tenantId, c.id, b.frascos, c.por_frasco, c.preco, b.lote, em, c.estabilidade_h, ator(ctx), (await unidadeDaOperacao(db)).id]);
   await audit(db, ctx, { entity: 'vial_opening', entityId: o.id, action: 'abertura', diff: { item: c.nome, frascos: b.frascos, lote: b.lote.toUpperCase() } });
   return ver(db, o.id);
 }
@@ -107,11 +108,12 @@ async function ver(db: Db, id: string) {
 const travar = (db: Db, itemId: string) => db.query(`SELECT pg_advisory_xact_lock(hashtext('frasco:' || $1::text))`, [itemId]);
 /** Liga a bolsa aos frascos abertos do mesmo lote. Pode sair de mais de um. */
 export async function ligarBolsa(db: Db, ctx: Ctx, bolsaId: string) {
-  const { rows: [m] } = await db.query(`SELECT m.id, m.code, m.dose_mg, m.drug, m.drug_batch, m.prepared_at, pd.inventory_item_id FROM chemo_compoundings m JOIN chemo_prescription_items i ON i.id = m.prescription_item_id JOIN protocol_drugs pd ON pd.id = i.protocol_drug_id WHERE m.id = $1`, [bolsaId]);
+  const { rows: [m] } = await db.query(`SELECT m.id, m.code, m.dose_mg, m.drug, m.drug_batch, m.prepared_at, pd.inventory_item_id,
+      (SELECT a.branch_id FROM chemo_prescriptions q JOIN appointments a ON a.id = q.appointment_id WHERE q.id = i.prescription_id) AS un FROM chemo_compoundings m JOIN chemo_prescription_items i ON i.id = m.prescription_item_id JOIN protocol_drugs pd ON pd.id = i.protocol_drug_id WHERE m.id = $1`, [bolsaId]);
   if (!m) throw notFound('Bolsa'); if (!m.inventory_item_id) throw new AppError(422, 'DROGA_SEM_ITEM', `${m.drug} não está ligada a um item do estoque no protocolo`);
   await travar(db, m.inventory_item_id);
   const { rows: [ja] } = await db.query(`SELECT 1 FROM vial_uses WHERE compounding_id = $1`, [m.id]); if (ja) throw new AppError(409, 'BOLSA_JA_LIGADA', `A bolsa ${m.code} já tem o frasco registrado`);
-  const { rows } = await db.query(`SELECT * FROM (${ABERTOS}) z WHERE z.inventory_item_id = $1 AND z.batch = upper($2) AND z.saldo > 0 AND z.expires_at > $3 ORDER BY z.expires_at, z.opened_at`, [m.inventory_item_id, m.drug_batch, m.prepared_at]);
+  const { rows } = await db.query(`SELECT * FROM (${ABERTOS}) z WHERE z.inventory_item_id = $1 AND z.batch = upper($2) AND z.saldo > 0 AND z.expires_at > $3 AND ($4::uuid IS NULL OR z.branch_id = $4) ORDER BY z.expires_at, z.opened_at`, [m.inventory_item_id, m.drug_batch, m.prepared_at, m.un]);
   let falta = Number(m.dose_mg); const saiu: { id: string; q: number }[] = [];
   for (const o of rows) { const q = r3(Math.min(falta, Number(o.saldo))); if (q > 0) { saiu.push({ id: o.id, q }); falta = r3(falta - q); } if (falta <= 0) break; }
   if (falta > 0) throw new AppError(409, 'FRASCO_INSUFICIENTE', rows.length ? `Faltam ${String(falta).replace('.', ',')} nos frascos abertos do lote ${m.drug_batch}: registre a abertura de mais um` : `Nenhum frasco aberto do lote ${m.drug_batch}: registre a abertura`);
@@ -128,7 +130,7 @@ export async function descartar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof 
 }
 /** O que se poupou no período: os frascos que as bolsas pediriam uma por vez menos os abertos. O que ainda está inteiro e dentro da validade não conta. */
 export async function indicadores(db: Db, _ctx: Ctx, q: z.infer<typeof indicadorSchema>) {
-  const { rows } = await db.query(`WITH o AS (SELECT * FROM vial_openings WHERE opened_at > now() - make_interval(days => $1)),
+  const { rows } = await db.query(`WITH o AS (SELECT * FROM vial_openings WHERE in_branch(branch_id) AND opened_at > now() - make_interval(days => $1)),
       b AS (SELECT o.inventory_item_id, x.compounding_id, sum(x.amount) AS dose, max(o.amount_per_vial) AS frasco FROM vial_uses x JOIN o ON o.id = x.opening_id WHERE x.kind = 'bolsa' GROUP BY 1, 2)
     SELECT i.id, i.name, s.price, (SELECT sum(o.vials) FROM o WHERE o.inventory_item_id = i.id)::int AS abertos, (SELECT sum(o.vials * o.price) FROM o WHERE o.inventory_item_id = i.id) AS gasto,
       coalesce((SELECT sum(ceil(b.dose / b.frasco - 1e-9)) FROM b WHERE b.inventory_item_id = i.id), 0)::int AS separados, (SELECT count(*) FROM b WHERE b.inventory_item_id = i.id)::int AS bolsas,

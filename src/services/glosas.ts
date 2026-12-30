@@ -88,7 +88,7 @@ export async function listarGlosas(db: Db, ctx: Ctx, q: z.infer<typeof listaGlos
   const de = q.de ?? new Date(Date.parse(hoje) - (abertas ? 365 : 90) * 864e5).toISOString().slice(0, 10);
   const ate = q.ate ?? hoje;
   const { rows } = await db.query(`${SELECT}
-     WHERE g.statement_date BETWEEN $1::date AND $2::date AND ($3::uuid IS NULL OR g.insurer_id = $3)
+     WHERE in_branch(a.branch_id) AND g.statement_date BETWEEN $1::date AND $2::date AND ($3::uuid IS NULL OR g.insurer_id = $3)
      ORDER BY CASE WHEN g.status = 'aberta' THEN 0 WHEN g.status = 'recorrida' THEN 1 ELSE 2 END, g.appeal_deadline, g.created_at DESC`,
     [de, ate, q.convenio_id ?? null]);
   const todas = rows.map((g: any) => visao(g, ctx, hoje));

@@ -15,6 +15,9 @@ export function montarSeletor(me, atual) {
   s.onchange = () => { guardar(me, s.value); location.reload(); };
 }
 
+/** Campo "Unidade" para um formulário que grava em uma delas (estoque, compra, caixa): só quando a pessoa vê mais de uma e não escolheu no topo (ADR-729). */
+export function campoUnidade(me, atual, label = 'Unidade') { const us = me?.unidades ?? []; return us.length > 1 && !atual ? [{ name: 'unidade_id', label, options: us.map((u) => [u.id, u.nome]) }] : []; }
+
 export async function carregarUnidades() { D = await G.api('GET', '/branches'); desenhar(); if (aberta) await estrutura(aberta, false); }
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 function desenhar() {

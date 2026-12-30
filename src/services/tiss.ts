@@ -118,11 +118,11 @@ const SQL_ATENDIMENTO = `
             p.name AS paciente, p.card_number, p.card_valid_until,
             pr.code AS proc_code, pr.name AS proc_name,
             pf.name AS prof_nome, pf.council AS prof_conselho, pf.cbo AS prof_cbo,
-            t.name AS hospital, t.cnpj, t.timezone, tt.cnes, tt.uf,
+            t.name AS hospital, coalesce(un.cnpj, t.cnpj) AS cnpj, t.timezone, coalesce(un.cnes, tt.cnes) AS cnes, tt.uf, un.id AS unidade_id, un.name AS unidade,   -- a unidade com CNES ou CNPJ próprio sai com o dela (ADR-729)
             g.id AS guia_id, g.seq, g.guide_number, g.status AS guia_status
        FROM appointments a JOIN financial_records f ON f.appointment_id = a.id
        JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id
-       JOIN tenants t ON t.id = a.tenant_id LEFT JOIN tenant_tiss tt ON tt.tenant_id = a.tenant_id
+       JOIN tenants t ON t.id = a.tenant_id JOIN branches un ON un.id = a.branch_id LEFT JOIN tenant_tiss tt ON tt.tenant_id = a.tenant_id
        LEFT JOIN insurers i ON i.id = f.insurer_id LEFT JOIN professionals pf ON pf.id = a.professional_id
        LEFT JOIN tiss_guides g ON g.financial_record_id = f.id
       WHERE a.id = ANY($1::uuid[])`;
@@ -170,7 +170,7 @@ export const horaEm = (tz: string) => new Date().toLocaleTimeString('sv-SE', { t
 export async function pendentes(db: Db, insurerId?: string) {
   const { rows } = await db.query(
     `SELECT a.id FROM appointments a JOIN financial_records f ON f.appointment_id = a.id JOIN insurers i ON i.id = f.insurer_id
-      WHERE f.status = 'pendente_autorizacao' AND i.kind = 'convenio' AND a.status IN ('agendado','confirmado')
+      WHERE f.status = 'pendente_autorizacao' AND in_branch(a.branch_id) AND i.kind = 'convenio' AND a.status IN ('agendado','confirmado')
         AND ($1::uuid IS NULL OR f.insurer_id = $1) ORDER BY a.start_at LIMIT 200`, [insurerId ?? null]);
   const lidos = rows.length ? (await db.query(`${SQL_ATENDIMENTO} ORDER BY a.start_at`, [rows.map((x) => x.id)])).rows : [];
   const out = [];

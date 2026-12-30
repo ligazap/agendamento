@@ -489,8 +489,9 @@ async function criarAgendamento(db: Db, ctx: Ctx, b: CreateAppointmentInput,
     await angioCoronaria.aoMarcar(db, { procedureId: p.id })]) if (av) cov.avisos.push(av);   // ADR-296
 
   // 7. Estoque: lock dos itens + reserva (rollback total se item crítico faltar)
-  const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id });
-  const stock = await reserve(db, ctx, ap.id, reqs, slot.start);
+  const { rows: [un] } = await db.query(`SELECT a.branch_id AS id, b.name FROM appointments a JOIN branches b ON b.id = a.branch_id WHERE a.id = $1`, [ap.id]);   // o saldo é o da unidade da sala (ADR-729)
+  const reqs = await requirements(db, p.id, slot.protocol?.id ?? null, true, { data: diaLocal(slot.start, ctx.timezone), tz: ctx.timezone, agendamento: ap.id }, un.id);
+  const stock = await reserve(db, ctx, ap.id, reqs, slot.start, un.name);
   if (stock.alertas.length)
     await db.query(`UPDATE appointments SET inventory_alerts = $2 WHERE id = $1`, [ap.id, JSON.stringify(stock.alertas)]);
 

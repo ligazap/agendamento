@@ -119,7 +119,7 @@ export async function salvarConfig(db: Db, ctx: Ctx, b: z.infer<typeof configSch
 type Conta = {
   id: string; valor: number; data: string; atendido: string; protocolo: string; guia: string | null;
   paciente_id: string; paciente: string; prontuario: string; paciente_cpf: string | null; r_nome: string | null; r_cpf: string | null;
-  convenio_id: string | null; convenio: string | null; convenio_cnpj: string | null;
+  convenio_id: string | null; convenio: string | null; convenio_cnpj: string | null; unidade_cnpj: string | null; unidade: string;
 };
 
 async function contas(db: Db, ctx: Ctx, b: z.infer<typeof gerarSchema>): Promise<Conta[]> {
@@ -128,8 +128,8 @@ async function contas(db: Db, ctx: Ctx, b: z.infer<typeof gerarSchema>): Promise
             to_char(a.start_at AT TIME ZONE $1, 'YYYY-MM-DD') AS atendido, a.protocol AS protocolo,
             f.guide_number AS guia, p.id AS paciente_id, p.name AS paciente, p.medical_record AS prontuario, p.cpf AS paciente_cpf,
             r.name AS r_nome, private.pii_dec(r.cpf_enc) AS r_cpf, i.id AS convenio_id, i.name AS convenio, i.cnpj AS convenio_cnpj,
-            f.status::text AS status, i.kind::text AS kind
-       FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id
+            f.status::text AS status, i.kind::text AS kind, un.cnpj AS unidade_cnpj, un.name AS unidade
+       FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN branches un ON un.id = a.branch_id AND in_branch(un.id) JOIN patients p ON p.id = f.patient_id
        LEFT JOIN patient_payers r ON r.patient_id = p.id LEFT JOIN insurers i ON i.id = f.insurer_id
       WHERE f.amount_expected > 0
         AND NOT EXISTS (SELECT 1 FROM service_invoice_items s WHERE s.financial_record_id = f.id AND s.active)
@@ -176,10 +176,13 @@ function rascunhoParticular(c: Config, cs: Conta[]): Rascunho {
     tomador: { tipo: 'pf', nome: x.r_nome ?? x.paciente, documento: doc }, paciente_id: x.paciente_id, convenio_id: null,
     competencia: cs.map((k) => k.atendido).sort().at(-1)!, valor, ...v,
     discriminacao: `${c.discriminacao}. Paciente: ${x.paciente}${x.r_nome ? ` (responsável pelo pagamento: ${x.r_nome})` : ''}. Atendimento(s): ${atend}.`.slice(0, 2000),
-    contas: cs, avisos: doc ? [] : [`${x.paciente}: sem CPF do tomador; a nota sai sem identificação e não serve para dedução no IR`],
+    contas: cs, avisos: [...cnpjDaUnidade(c, cs), ...(doc ? [] : [`${x.paciente}: sem CPF do tomador; a nota sai sem identificação e não serve para dedução no IR`])],
   };
 }
 
+/** A nota sai pelo CNPJ do hospital: avisa quando a unidade do atendimento tem outro (ADR-729). */
+const cnpjDaUnidade = (c: Config, cs: Conta[]) => [...new Set(cs.filter((k) => k.unidade_cnpj && k.unidade_cnpj !== c.cnpj).map((k) => k.unidade))]
+  .map((u) => `${u} tem CNPJ próprio: esta nota sai pelo CNPJ do hospital. Confirme com a contabilidade antes de emitir`);
 function rascunhoConvenio(c: Config, cs: Conta[]): Rascunho {
   const x = cs[0];
   const valor = cent(cs.reduce((s, k) => s + k.valor, 0));
@@ -190,7 +193,7 @@ function rascunhoConvenio(c: Config, cs: Conta[]): Rascunho {
     tomador: { tipo: 'pj', nome: x.convenio!, documento: x.convenio_cnpj }, paciente_id: null, convenio_id: x.convenio_id,
     competencia: datas.at(-1)!, valor, ...v,
     discriminacao: `${c.discriminacao}. ${cs.length} atendimento(s) de ${diaBR(datas[0])} a ${diaBR(datas.at(-1)!)}. Guias: ${guias.join(', ')}.`.slice(0, 2000),
-    contas: cs, avisos: [],
+    contas: cs, avisos: cnpjDaUnidade(c, cs),
   };
 }
 

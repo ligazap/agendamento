@@ -12,6 +12,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import * as inv from './inventory.js';
+import { unidadeDaOperacao } from './unidades.js';
 import { notificarEvento } from './segurancaPaciente.js';
 
 export const FERIDAS = { pressao: 'Lesão por pressão', diabetica: 'Úlcera do pé diabético', venosa: 'Úlcera venosa', arterial: 'Úlcera arterial', cirurgica: 'Ferida cirúrgica', tumoral: 'Ferida tumoral',
@@ -163,8 +164,8 @@ export async function doPaciente(db: Db, ctx: Ctx, q: z.infer<typeof pacienteSch
 /** O que pode sair do estoque num curativo: insumo, kit ou medicamento comum. Quimioterápico, OPME e controlado têm caminho próprio. */
 const DE_CURATIVO = ['insumo', 'kit', 'medicamento'];
 export async function materiais(db: Db) {
-  const { rows } = await db.query(`SELECT id, name AS nome, unit AS unidade, (quantity_on_hand - quantity_reserved)::float AS disponivel FROM inventory_items
-    WHERE active AND controlled_list IS NULL AND category::text = ANY($1) AND quantity_on_hand > quantity_reserved ORDER BY name LIMIT 1000`, [DE_CURATIVO]);
+  const { rows } = await db.query(`SELECT id, name AS nome, unit AS unidade, (s.saldo - s.reservado)::float AS disponivel FROM inventory_items i CROSS JOIN LATERAL inventory_saldo(i.id) s
+    WHERE active AND controlled_list IS NULL AND category::text = ANY($1) AND s.saldo > s.reservado ORDER BY name LIMIT 1000`, [DE_CURATIVO]);
   return { itens: rows };
 }
 
@@ -186,13 +187,15 @@ async function gravarAvaliacao(db: Db, ctx: Ctx, w: { id: string; code: string; 
     : { diametro_mm: b.diametro_mm, altura_mm: b.altura_mm, cor: b.cor, pele: b.pele, dor: b.dor, sinais: b.sinais?.length ? b.sinais : undefined }).filter(([, v]) => v !== undefined));
 
   const usados: { item_id: string; nome: string; unidade: string; quantidade: number }[] = [];
+  const un = b.materiais.length ? await unidadeDaOperacao(db) : null;   // o material sai da unidade de quem faz o curativo (ADR-729)
   for (const m of [...b.materiais].sort((x, y) => x.item_id.localeCompare(y.item_id))) {   // ordem fixa: duas trocas ao mesmo tempo não se travam
-    const { rows: [i] } = await db.query(`SELECT id, name, unit, category::text AS category, controlled_list, quantity_on_hand, quantity_reserved FROM inventory_items WHERE id = $1 FOR UPDATE`, [m.item_id]);
+    const { rows: [i] } = await db.query(`SELECT id, name, unit, category::text AS category, controlled_list FROM inventory_items WHERE id = $1 FOR UPDATE`, [m.item_id]);
     if (!i) throw notFound('Item do estoque');
     if (i.controlled_list) throw new AppError(422, 'ITEM_CONTROLADO', `${i.name} é controlado: registre a saída em Medicamentos controlados`);
     if (!DE_CURATIVO.includes(i.category)) throw new AppError(422, 'ITEM_NAO_E_MATERIAL', `${i.name} não é material de curativo`);
-    if (Number(i.quantity_on_hand) - Number(i.quantity_reserved) < m.quantidade) throw new AppError(409, 'ESTOQUE_INSUFICIENTE', `${i.name}: só há ${Math.max(0, Number(i.quantity_on_hand) - Number(i.quantity_reserved))} ${i.unit} livre(s)`);
-    await inv.saida(db, ctx, i.id, m.quantidade, `Curativo ${w.code}`);
+    const { livre } = await inv.saldoDoItem(db, i.id, un!.id);
+    if (livre < m.quantidade) throw new AppError(409, 'ESTOQUE_INSUFICIENTE', `${i.name}: só há ${Math.max(0, livre)} ${i.unit} livre(s)`);
+    await inv.saida(db, ctx, i.id, m.quantidade, `Curativo ${w.code}`, un!.id);
     usados.push({ item_id: i.id, nome: i.name, unidade: i.unit, quantidade: m.quantidade });
   }
   const { rows: [a] } = await db.query(

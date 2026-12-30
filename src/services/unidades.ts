@@ -139,6 +139,16 @@ export async function alterar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof al
               (SELECT count(*)::int FROM bed_reservations br JOIN beds l ON l.id = br.bed_id WHERE l.branch_id = $1 AND br.status = 'ocupado') AS internados,
               (SELECT count(*)::int FROM (SELECT ub.user_id FROM user_branches ub JOIN users u ON u.id = ub.user_id AND u.active AND u.role NOT IN ('admin', 'suporte')
                  WHERE ub.active GROUP BY ub.user_id HAVING bool_and(ub.branch_id = $1)) x) AS so_nela`, [id]);
+    // o estoque e o caixa dela também precisam estar encerrados (ADR-729)
+    const { rows: [e] } = await db.query(
+      `SELECT (SELECT count(DISTINCT inventory_item_id)::int FROM inventory_lots WHERE branch_id = $1 AND quantity > 0) AS itens,
+              (SELECT count(*)::int FROM stock_transfers WHERE status IN ('solicitada', 'enviada') AND $1 IN (from_branch_id, to_branch_id)) AS transferencias,
+              (SELECT count(*)::int FROM purchase_orders WHERE branch_id = $1 AND status IN ('solicitado', 'aprovado', 'enviado', 'recebido_parcial')) AS compras,
+              (SELECT count(*)::int FROM inventory_counts WHERE branch_id = $1 AND status = 'aberta') AS contagens,
+              (SELECT count(*)::int FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id WHERE r.branch_id = $1 AND s.status = 'aberto') AS turnos`, [id]);
+    const falta = [e.itens && `${e.itens} item(ns) com saldo no estoque`, e.transferencias && `${e.transferencias} transferência(s) de estoque em andamento`, e.compras && `${e.compras} pedido(s) de compra em aberto`,
+      e.contagens && `${e.contagens} contagem(ns) aberta(s)`, e.turnos && `${e.turnos} caixa(s) aberto(s)`].filter(Boolean);
+    if (falta.length) throw new AppError(409, 'UNIDADE_EM_USO', `A unidade ainda tem ${falta.join(', ')}: transfira ou encerre antes de desativar`);
     if (f.ags || f.internados) throw new AppError(409, 'UNIDADE_EM_USO', `A unidade ainda tem ${[f.ags && `${f.ags} agendamento(s)`, f.internados && `${f.internados} paciente(s) internado(s)`].filter(Boolean).join(' e ')}: remarque ou transfira antes de desativar`);
     if (f.so_nela) throw new AppError(409, 'UNIDADE_EM_USO', `${f.so_nela} pessoa(s) só têm acesso a esta unidade: troque o acesso delas antes de desativar`);
   }
@@ -229,6 +239,25 @@ export async function definirAcesso(db: Db, ctx: Ctx, userId: string, b: z.infer
     await audit(db, ctx, { entity: 'user', entityId: userId, action: 'unidades_do_usuario', reason: u.name, diff: { de: u.antes, para: ids } });
   return listar(db, ctx);
 }
+
+/**
+ * A unidade de uma operação de estoque ou caixa (ADR-729): a informada, a que está na tela ou a única da pessoa.
+ * Com mais de uma possível, pede a escolha: o saldo de uma unidade nunca é mexido por engano.
+ */
+export async function unidadeDaOperacao(db: Db, informada?: string | null): Promise<{ id: string; nome: string; sigla: string }> {
+  const { rows } = await db.query(`SELECT id, name AS nome, short_code AS sigla, in_branch(id) AS vendo, branch_allowed(id) AS pode FROM branches WHERE active ORDER BY is_main DESC, name`);
+  if (informada) {
+    const u = rows.find((x: any) => x.id === informada);
+    if (!u) throw notFound('Unidade');
+    if (!u.pode) throw new AppError(403, 'UNIDADE_SEM_ACESSO', `O seu acesso não inclui a unidade ${u.nome}`);
+    return u;
+  }
+  const v = rows.filter((x: any) => x.vendo);
+  if (v.length !== 1) throw new AppError(422, 'ESCOLHA_A_UNIDADE', `Escolha a unidade (${v.map((x: any) => x.nome).join(', ')}) no topo da tela ou no formulário`);
+  return v[0];
+}
+/** Nome da unidade, só quando o hospital tem mais de uma. $coluna: a coluna com o id da unidade. */
+export const UNIDADE_SQL = (coluna: string, tenant: string) => `CASE WHEN tem_unidades(${tenant}) THEN (SELECT nome_un.name FROM branches nome_un WHERE nome_un.id = ${coluna}) END`;
 
 /** Rotinas do hospital inteiro dentro do pedido de uma pessoa (ex.: o óbito cancela a agenda futura em todas as unidades). */
 export const todasAsUnidades = (db: Db) => db.query(`SELECT set_config('app.branch_allowed', '', true), set_config('app.branch_scope', '', true)`);

@@ -14,7 +14,7 @@ import {
   rescheduleSchema, statusSchema, updateAuthorization, cancelAppointment,
 } from '../services/appointments.js';
 import { audit } from '../services/audit.js';
-import { definirCota, definirReposicao, descartarLote, entrada, lotesDoItem, lotesVencendo } from '../services/inventory.js';
+import { definirCota, definirReposicao, descartarLote, entrada, listarItens, lotesDoItem, lotesVencendo, saldoDoItem } from '../services/inventory.js';
 import * as contagem from '../services/contagemEstoque.js';
 import * as rtTimeout from '../services/rtTimeout.js';
 import { ligazap } from './ligazap.js';
@@ -80,6 +80,7 @@ import * as ctg from '../services/contingencia.js';
 import * as fic from '../services/fichas.js';
 import * as ctl from '../services/controlados.js';
 import * as pvc from '../services/previsaoCompra.js';
+import * as teu from '../services/transferenciaEstoque.js';
 import * as alta from '../services/sumarioAlta.js';
 import * as ds from '../services/diarioSintomas.js';
 import * as ba from '../services/buscaAtiva.js';
@@ -1408,13 +1409,7 @@ api.patch('/appointments/:id/authorization', allow('faturamento', 'recepcao'), h
 }));
 
 api.get('/inventory', allow(...STAFF), h(async (req, res) => {
-  res.json(await tx(req, async (db) => ({ itens: (await db.query(
-    `SELECT id, code AS codigo, name AS nome, category AS categoria, unit AS unidade, quantity_on_hand AS saldo,
-            quantity_reserved AS reservado, quantity_on_hand - quantity_reserved AS disponivel, min_stock AS minimo,
-            lot AS lote, expires_at AS validade, daily_quota AS cota_diaria,
-            CASE WHEN quantity_on_hand - quantity_reserved <= 0 THEN 'sem_saldo'
-                 WHEN quantity_on_hand - quantity_reserved < min_stock THEN 'abaixo_minimo' ELSE 'ok' END AS situacao
-       FROM inventory_items WHERE active ORDER BY category, name`)).rows })));
+  res.json(await tx(req, (db) => listarItens(db)));
 }));
 
 // Contagem de estoque / inventário cíclico (ADR-669)
@@ -1448,17 +1443,26 @@ api.post('/inventory/counts/:id/cancel', allow('farmacia'), h(async (req, res) =
   res.json(await tx(req, (db) => contagem.cancelar(db, req.ctx, uuidParam(req), b)));
 }));
 
+// transferência de estoque entre unidades (ADR-729)
+api.get('/stock-transfers', allow(...STAFF), h(async (req, res) => { const q = teu.listaSchema.parse(req.query); res.json(await tx(req, (db) => teu.listar(db, q))); }));
+api.get('/stock-transfers/options', allow('farmacia'), h(async (req, res) => { const q = teu.opcoesSchema.parse(req.query); res.json(await tx(req, (db) => teu.opcoes(db, q))); }));
+api.get('/stock-transfers/:id', allow(...STAFF), h(async (req, res) => { const id = uuidParam(req); res.json(await tx(req, (db) => teu.ver(db, id))); }));
+api.post('/stock-transfers', allow('farmacia'), h(async (req, res) => { const b = teu.pedirSchema.parse(req.body); res.status(201).json(await tx(req, (db) => teu.pedir(db, req.ctx, b))); }));
+api.post('/stock-transfers/:id/send', allow('farmacia'), h(async (req, res) => { const id = uuidParam(req), b = teu.enviarSchema.parse(req.body ?? {}); res.json(await tx(req, (db) => teu.enviar(db, req.ctx, id, b))); }));
+api.post('/stock-transfers/:id/receive', allow('farmacia'), h(async (req, res) => { const id = uuidParam(req), b = teu.receberSchema.parse(req.body ?? {}); res.json(await tx(req, (db) => teu.receber(db, req.ctx, id, b))); }));
+api.post('/stock-transfers/:id/cancel', allow('farmacia'), h(async (req, res) => { const id = uuidParam(req), b = teu.cancelarSchema.parse(req.body); res.json(await tx(req, (db) => teu.cancelar(db, req.ctx, id, b))); }));
+
 api.post('/inventory/:id/entries', allow('farmacia'), h(async (req, res) => {
   const id = uuidParam(req);
   const b = z.object({ quantidade: z.number().positive(), lote: z.string().optional(), validade: z.string().optional(),
-                       nota: z.string().optional() }).parse(req.body);
+                       nota: z.string().optional(), unidade_id: z.string().uuid().optional() }).parse(req.body);
   res.status(201).json(await tx(req, async (db) => {
     const { rowCount } = await db.query(`SELECT 1 FROM inventory_items WHERE id = $1 FOR UPDATE`, [id]);
     if (!rowCount) throw new AppError(404, 'NAO_ENCONTRADO', 'Item não encontrado');
-    const loteId = await entrada(db, req.ctx, id, b.quantidade, { lote: b.lote, validade: b.validade, nota: b.nota });
+    const loteId = await entrada(db, req.ctx, id, b.quantidade, { lote: b.lote, validade: b.validade, nota: b.nota, unidade: b.unidade_id });
     await audit(db, req.ctx, { entity: 'inventory_item', entityId: id, action: 'entrada', reason: b.nota, diff: b });
-    const { rows: [it] } = await db.query(`SELECT id, code, quantity_on_hand, quantity_reserved FROM inventory_items WHERE id = $1`, [id]);
-    return { ...it, lote_id: loteId };
+    const { rows: [it] } = await db.query(`SELECT id, code FROM inventory_items WHERE id = $1`, [id]), s = await saldoDoItem(db, id);
+    return { ...it, quantity_on_hand: s.saldo, quantity_reserved: s.reservado, lote_id: loteId };
   }));
 }));
 
@@ -1480,12 +1484,13 @@ api.post('/inventory/lots/:id/discard', allow('farmacia'), h(async (req, res) =>
 
 api.patch('/inventory/:id', allow('farmacia'), h(async (req, res) => {
   const id = uuidParam(req);
-  const b = z.object({ cota_diaria: z.number().positive().nullable().optional(), minimo: z.number().min(0).max(1_000_000).optional(),
+  const b = z.object({ cota_diaria: z.number().positive().nullable().optional(), minimo: z.number().min(0).max(1_000_000).nullable().optional(), unidade_id: z.string().uuid().optional(),
                        prazo_dias: z.number().int().min(0).max(180).nullable().optional(), cobertura_dias: z.number().int().min(1).max(180).nullable().optional() })
-    .strict().refine((x) => Object.keys(x).length > 0, 'Nada a alterar').parse(req.body);
-  const { cota_diaria, ...rep } = b;
+    .strict().refine((x) => Object.keys(x).length > 0, 'Nada a alterar').refine((x) => x.minimo !== null || x.unidade_id, 'Só o mínimo de uma unidade volta ao automático')
+    .refine((x) => !x.unidade_id || (x.minimo !== undefined && Object.keys(x).length === 2), 'Por unidade, só o mínimo').parse(req.body);
+  const { cota_diaria, unidade_id, ...rep } = b;
   res.json(await tx(req, async (db) => {
-    const r = Object.keys(rep).length ? { reposicao: await definirReposicao(db, req.ctx, id, rep) } : {};
+    const r = Object.keys(rep).length ? { reposicao: await definirReposicao(db, req.ctx, id, rep, unidade_id) } : {};
     return cota_diaria !== undefined ? { ...await definirCota(db, req.ctx, id, cota_diaria), ...r } : r;
   }));
 }));
@@ -1527,7 +1532,7 @@ api.get('/financial', allow(...STAFF), h(async (req, res) => {
             a.id AS agendamento_id, a.protocol AS protocolo, a.start_at, a.status AS status_agendamento, p.name AS paciente, pr.name AS procedimento, f.billed_at AS pago_em, ${tes.BAIXA_SQL} AS baixa_retroativa
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id
        JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN insurers i ON i.id = f.insurer_id LEFT JOIN insurance_plans pl ON pl.id = f.plan_id
-      WHERE ($1::text IS NULL OR f.status::text = $1) ORDER BY a.start_at DESC LIMIT 200`, [q.status || null])).rows })));
+      WHERE ($1::text IS NULL OR f.status::text = $1) AND in_branch(a.branch_id) ORDER BY a.start_at DESC LIMIT 200`, [q.status || null])).rows })));
 }));
 
 api.patch('/financial/:id/payment', allow('faturamento', 'recepcao'), h(async (req, res) => {

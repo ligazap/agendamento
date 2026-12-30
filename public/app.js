@@ -54,7 +54,8 @@ import { iniciarServicoSocial, carregarServicoSocial } from './servicosocial.js'
 import { iniciarRecolhimentos, carregarRecolhimentos } from './recolhimento.js';
 import { iniciarReabilitacao, carregarReabilitacao } from './reabilitacao.js';
 import { iniciarPrecos, carregarPrecos } from './precos.js';
-import { iniciarUnidades, carregarUnidades, montarSeletor, unidadeGuardada } from './unidades.js';
+import { iniciarUnidades, carregarUnidades, montarSeletor, unidadeGuardada, campoUnidade } from './unidades.js';
+import { iniciarEstoqueUnidades, carregarEstoqueUnidades } from './estoqueunidades.js';
 import { iniciarDimensionamento, carregarDimensionamento } from './dimensionamento.js';
 import { iniciarSimulador, carregarSimulador } from './simulador.js';
 import { iniciarDescricao, carregarDescricoes, carregarImplantes } from './descricao.js';
@@ -453,7 +454,7 @@ function carregarAba(tab) {
   docFaixa(tab);
   ({ segprescricao: loadSegPresc, quimiooral: loadQuimioOral, anestesia: loadAnestesia })[tab]?.();
   ({ agenda: loadAgenda, novo: nvAbrirTela, agendasemana: asCarregar, legendas: lgCarregar, caixaperiodo: cpAbrir, historicoag: haCarregar, fichapac: fpCarregar, precadastro: pcCarregar, cadincompletos: ciCarregar, totens: tjCarregar, duplicados: dqCarregar, carteirinhas: cwCarregar, aniversariantes: bdCarregar, qualidadecad: qkCarregar, origempac: orpCarregar, carencias: crnCarregar, atrasomedico: atmCarregar, kitprimeira: kpcCarregar, ligrecebidas: lgrCarregar, modelosmsg: mmdCarregar, mapasalas: msdCarregar, naochegaram: nchCarregar, docsatend: dcpCarregar, guiches: gchCarregar, permanencia: pmnCarregar, esperahora: ephCarregar, passagemturno: ptnCarregar, pendamanha: pamCarregar, cortesias: ctsCarregar, avisosfila: aflCarregar, faltashora: fhrCarregar, encerrarfila: efdCarregar, recadossala: rcsCarregar, filacaixa: fcxCarregar, escalaguiches: egcCarregar, presencamedicos: pmdCarregar, desistenciasfila: dsfCarregar, esperaprioritarios: eprCarregar, balcao: abcCarregar, gradeagenda: gdaCarregar, fechamentodia: fcdCarregar, quadrohorarios: qhCarregar, gradesociosas: goCarregar, prodrecepcao: prCarregar, pacientes: () => $('#pacBusca').focus(), estoque: loadStock, financeiro: loadFin, adiantamento: adcCarregar, orcavulso: oaCarregar, repasseeixos: reCarregar, hubdash: paCarregar, fila: loadWait, auditoria: loadAudit,
-     resultadosler: () => run(carregarResultadosLer)(), frascos: () => run(carregarFrascos)(), transferencias: () => run(carregarTransferencias)(), preparocirurgia: () => run(carregarPreparoCirurgia)(), custopaciente: () => run(carregarCustoPaciente)(), servicosocial: () => run(carregarServicoSocial)(), recolhimentos: () => run(carregarRecolhimentos)(), reabilitacao: () => run(carregarReabilitacao)(), dimensionamento: () => run(carregarDimensionamento)(), unidades: () => run(carregarUnidades)(), precos: () => run(carregarPrecos)(), apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, sumarios: loadDischargeSummaries, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, atualcadastro: loadUpdateRequests, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, lembreteescalonado: loadStaggered, pesquisawhatsapp: loadSurveyWa, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, puncaovenosa: loadPeripheralIv, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, consultorio: loadConsultorio, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, laudoportal: loadReportPortal, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, infusao: loadInfusion, examesdia: loadExamWorklist, validacaofarmacia: loadPharmaQueue, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, acessospep: run(carregarAcessos), importar: run(carregarImportar), copiaseg: run(carregarCopia), fichasesp: () => run(carregarFichas)(), beiraleito: () => run(carregarBeiraLeito)(), feridas: () => run(carregarFeridas)(), mensagensportal: () => run(carregarMensagens)(), simagenda: () => run(carregarSimulador)(), semdesfecho: () => run(carregarSemDesfecho)(), recursonegativa: () => run(carregarRecursosNegativa)(), qualidadevida: () => run(carregarQualidadeVida)(), sobrevida: () => run(carregarSobrevida)(), regulacao: () => run(carregarRegulacao)(), cuidador: () => run(carregarCuidador)(), ligaquimio: () => run(carregarLigaQuimio)(), altocusto: () => run(carregarAltoCusto)(), dosequimio: () => run(carregarDoseQuimio)(), desccirurgica: () => run(carregarDescricoes)(), implantes: () => run(carregarImplantes)(), prodprof: () => run(carregarProducao)(), controlados: () => run(carregarControlados)(), contingencia: run(carregarContingencia), encaminhadores: run(carregarEncaminhadores), usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
+     resultadosler: () => run(carregarResultadosLer)(), frascos: () => run(carregarFrascos)(), estoqueunidades: () => run(carregarEstoqueUnidades)(), transferencias: () => run(carregarTransferencias)(), preparocirurgia: () => run(carregarPreparoCirurgia)(), custopaciente: () => run(carregarCustoPaciente)(), servicosocial: () => run(carregarServicoSocial)(), recolhimentos: () => run(carregarRecolhimentos)(), reabilitacao: () => run(carregarReabilitacao)(), dimensionamento: () => run(carregarDimensionamento)(), unidades: () => run(carregarUnidades)(), precos: () => run(carregarPrecos)(), apac: loadApac, bpa: loadBpa, glosas: loadDenials, glanalise: loadDenialAnalysis, margem: loadMargin, fatpainel: loadBillingPanel, retorno: loadReturns, convenios: loadInsurers, contas: loadPayables, honorarios: loadFees, comissoes: loadCommissions, orcamentos: loadQuotes, atestados: loadMedDocs, receitas: loadRx, encaminhamentos: loadReferrals, pedidosexame: loadExamRequests, relmedicos: loadMedReports, sumarios: loadDischargeSummaries, retornos: loadFollowUps, chamada: loadQueue, sintomas: loadSymptoms, faltosos: loadNoShows, reuniao: loadBoards, rhc: loadCancerCases, paliativos: loadPalliative, conciliacao: loadReconciliations, farmacovigilancia: loadAdverse, riscos: loadRisk, cateteres: loadDevices, pesquisa: loadTrials, oncogenetica: loadGenetics, dor: loadPain, distress: loadDistress, navegacao: loadNavigation, fertilidade: loadFertility, sobrevivencia: loadSurvivorship, toxicidade: loadToxicity, consentimento: loadConsents, rastreamento: loadScreening, biomarcadores: loadBiomarkers, recist: loadRecist, manipulacao: loadCompounding, marcadores: loadSerumMarkers, linfedema: loadLymphedema, cardio: loadCardioOnc, khorana: loadKhorana, gcsf: loadGcsf, g8: loadG8, hepatiteb: loadHbv, lise: loadTls, antiemese: loadAntiemetics, ossea: loadBone, irae: loadIrae, qtc: loadQtc, profilaxia: loadProphylaxis, dessens: loadDesens, ciclos: loadCycles, remarcacao: loadBatches, confirmacao: loadConfirm, transporte: loadTransports, filacirurgica: loadSurgQueue, series: loadSeries, cotas: loadQuotas, overbooking: loadOverbooking, grupos: loadGroups, atrasos: loadDelays, acesso: loadAccess, preferencias: loadPrefs, pedidosencaixe: loadFitIns, respostaszap: loadWaReplies, substituicao: loadSubs, reservas: loadHolds, calendario: loadCalFeeds, interconsulta: loadConsults, mapaocupacao: loadOccMap, regrasretorno: loadReturnRules, politicafaltas: loadNoShowPolicy, prerequisitos: loadPrereqs, acessibilidade: loadAccessibility, janelaagenda: loadBookingWindows, motivoscancel: loadCancelReasons, remarcacoes: loadReschedLimit, responsaveis: loadGuardians, consultaresultado: loadResultConsults, precheckin: loadPrechecks, intervalos: loadIntervals, sessoes: loadSessionAuths, documentos: loadDocChecks, atualcadastro: loadUpdateRequests, obitos: loadDeaths, vagasprotegidas: loadProtectedSlots, semhora: loadWalkIns, taxas: loadNoShowFees, posprocedimento: loadAftercare, limitediario: loadDailyLimits, reativacao: loadReactivation, pontualidade: loadPunctuality, duplicidade: loadDuplicateRules, restricoes: loadRestrictions, mutirao: loadTaskForces, checkout: loadCheckout, janelaenvio: loadSendWindow, autprevia: loadPriorAuth, avisosagenda: loadNotices, distribuicao: loadBalanced, limitefuturo: loadFutureLimits, lembretedia: loadSameDay, lembreteescalonado: loadStaggered, pesquisawhatsapp: loadSurveyWa, prazocancel: loadCancelDeadlines, liberacaoauto: loadAutoRelease, filavirtual: loadVirtualQueue, demanda: loadDemand, ofertacascata: loadCascade, familia: loadFamily, convites: loadInvites, bloqueiodebito: loadDebtBlock, antecipacao: loadEarly, cedervaga: loadTransfers, sobreaviso: loadStandby, agendaprof: loadProfAgendas, trocahorario: loadSwaps, segundaopiniao: loadSecondOps, prazoclinico: loadDeadlines, posalta: loadDischarge, internacao: loadInpatientAgenda, ligacoes: loadCallbacks, acompanhante: loadCompanions, avisoatraso: loadLateNotices, preparoconf: loadPrepConfirm, precaucaosala: loadPrecautionRooms, valorcritico: loadCriticalFollowups, limitesclinicos: loadClinicalLimits, jejumhora: loadFastingCutoffs, contrasterenal: loadRenalChecks, latexsala: loadLatexRooms, alergiacontraste: loadContrastAllergy, segurancarm: loadMriScreenings, gestacaorad: loadPregnancyChecks, pesoequip: loadWeightLimits, jejumdiabetico: loadDiabeticFasting, anticoagulante: loadAnticoag, radiacaoacum: loadRadiation, salaespera: loadWaitingAreas, suspensaomed: loadMedHold, glicemiapet: loadPetGlucose, sedacao: loadSedation, sintomasresp: loadRespScreen, amamentacao: loadBreastfeeding, recuperacao: loadRecovery, ordemexames: loadExamOrder, acessovenoso: loadIvAccess, horachegada: loadArrivals, vacinapet: loadPetVaccine, plaquetas: loadPlatelets, radiofarmaco: loadRadiopharm, claustrofobia: loadClaustro, neutropenia: loadNeutropenia, pesopet: loadPetWeight, quimiopet: loadChemoPet, oxigenio: loadOxygen, dialiseexame: loadDialysisExams, termocontraste: loadContrastConsents, captacaopet: loadPetUptake, dosecontraste: loadContrastDoses, extravasamento: loadExtravasations, protesemamaria: loadBreastImplants, sensorglicose: loadGlucoseDevices, controlequalidade: loadQc, achadoincidental: loadIncidental, duplaleitura: loadDoubleReading, marcapassorm: loadCardiacDevices, bariotc: loadBarium, iodoterapia: loadRadioiodine, janelamenstrual: loadMenstrual, tatuagemrm: loadTattoos, cafeinaestresse: loadCaffeine, radiologistacontraste: loadRadShifts, exameinterrompido: loadInterruptions, repeticaoimagem: loadRetakes, laudourgente: loadUrgentReports, distribuicaolaudos: loadReportDistribution, jejumcrianca: loadPediatricFasting, validadepedido: loadMedicalRequests, retificacaolaudo: loadAmendments, exameanterior: loadPriorExams, copiaimagens: loadImageCopies, revisaopares: loadPeerReviews, doseexame: loadExamDoses, dosimetro: loadDosimetry, tempolaudo: loadReportTat, hidratacaocontraste: loadHydrations, protocoloexame: loadProtocols, lateralidade: loadLaterality, correlacaoradpat: loadRadPath, lotecontraste: loadContrastLots, reacaocontraste: loadContrastReactions, densidademamaria: loadBreastDensity, tecnicohabilitado: loadTechnologists, preparointestinal: loadBowelPreps, transdutor: loadProbes, helio: loadHelium, epiradiologico: loadRadPpe, rejeito: loadRadWaste, angiocoronaria: loadCoronary, acompanhanterm: loadMriCompanions, geradortc: loadTcGenerators, ativimetro: loadDoseCalibrators, contaminacao: loadSpills, levantamento: loadSurvey, fontesseladas: loadSealedSources, gestante: loadPregnantWorkers, purezarq: loadPurity, geladeira: loadFridges, maospes: loadHandFoot, aquecedor: loadWarmers, preparoiodo: loadIodinePreps, doseadm: loadAdminDoses, dosepediatrica: loadPedDoses, treinamentorp: loadTrainings, lutecio: loadLu177, altarad: loadDischarges, simulado: loadDrills, cnen: loadLicenses, contencao: loadRestraints, residuos: loadWaste, aguahd: loadDialysisWater, gases: loadGases, gerador: loadGenerators, potabilidade: loadReservoirs, cirurgiasegura: loadSafeSurgery, balancohidrico: loadFluidBalance, glasgow: loadGlasgow, news: loadNews, sondavesical: loadCatheters, puncaovenosa: loadPeripheralIv, aprazamento: loadMedSchedule, hemocultura: loadBloodCultures, ventilacao: loadVentilations, parenteral: loadParenteral, portaagulha: loadTimeCritical, morteencefalica: loadBrainDeath, notificacao: loadNotifications, comissaoobitos: loadDeathReviews, revisaoprontuarios: loadRecordReviews, credenciamento: loadCredentials, educacao: loadEducation, saudeocupacional: loadOccupational, acidentebiologico: loadExposures, pmoc: loadHvac, pragas: loadPests, extintores: loadFireSafety, planoalta: loadDischargePlans, transporteinterno: loadInternalTransports, preconsulta: loadPreVisits, cartoes: loadCards, dmed: loadDmed, nfse: loadNfse, escala: loadDuty, teleconsulta: loadTele, portal: loadPortal, assinaturas: loadSignatures, cobranca: loadCollections, lgpd: loadPrivacy, fluxo: loadCashFlow, contasaud: loadAccountAudits, seguranca: loadSafety, higienizacao: loadCleaning, cme: loadCme, patologia: loadPathology, sangue: loadBloodBank, pa: loadEmergency, quimio: loadChemo, enfermagem: loadNursing, laboratorio: loadLab, ccih: loadCcih, imunizacao: loadImmun, nutricao: loadNutrition, prontuario: loadRecord, consultorio: loadConsultorio, sos: loadSos, custos: loadCosts, orcamento: loadBudget, patrimonio: loadAssets, banco: loadBank, visitas: loadVisits, sac: loadOmbudsman, tesouraria: loadCash, same: loadSame, rouparia: loadLinen, planejamento: loadPlans, bsc: loadBsc, licitacoes: loadProcurement, investimentos: loadInvestments, checkup: loadCheckup, homecare: loadHomeCare, hemodialise: loadDialysis, transplantes: loadTransplants, conforto: loadComfort, aih: loadAih, contabilidade: loadAccounting, compras: loadPurchases, laudos: loadReports, laudoportal: loadReportPortal, manutencao: loadMaint, bloqueios: loadBlocks, cirurgico: loadCC, radioterapia: loadRT, leitos: loadBeds, infusao: loadInfusion, examesdia: loadExamWorklist, validacaofarmacia: loadPharmaQueue, indicadores: loadKpi, relatorios: renderReports, equipe: carregarEquipe, rotina: carregarRotina, servicos: carregarServicos, gestaoadm: carregarGestaoAdm, docqual: carregarQualidade, engaja: carregarEngajamento, facilidades: carregarFacilidades, pertences: carregarPertences, voluntarios: carregarVoluntariado, terceiros: carregarTerceiros, apoiogeral: carregarApoioGeral, utilidades: carregarUtilidades, tabagismo: carregarTabagismo, acessospep: run(carregarAcessos), importar: run(carregarImportar), copiaseg: run(carregarCopia), fichasesp: () => run(carregarFichas)(), beiraleito: () => run(carregarBeiraLeito)(), feridas: () => run(carregarFeridas)(), mensagensportal: () => run(carregarMensagens)(), simagenda: () => run(carregarSimulador)(), semdesfecho: () => run(carregarSemDesfecho)(), recursonegativa: () => run(carregarRecursosNegativa)(), qualidadevida: () => run(carregarQualidadeVida)(), sobrevida: () => run(carregarSobrevida)(), regulacao: () => run(carregarRegulacao)(), cuidador: () => run(carregarCuidador)(), ligaquimio: () => run(carregarLigaQuimio)(), altocusto: () => run(carregarAltoCusto)(), dosequimio: () => run(carregarDoseQuimio)(), desccirurgica: () => run(carregarDescricoes)(), implantes: () => run(carregarImplantes)(), prodprof: () => run(carregarProducao)(), controlados: () => run(carregarControlados)(), contingencia: run(carregarContingencia), encaminhadores: run(carregarEncaminhadores), usuarios: loadUsers, webhooks: loadHooks })[tab]?.();
 
 }
 
@@ -3590,7 +3591,7 @@ const loadStock = run(async () => {
   const [{ itens: todos }, venc] = await Promise.all([api('GET', '/inventory'), api('GET', '/inventory/expiring?dias=30')]);
   const itens = todos.filter((i) => !cat || i.categoria === cat);
   $('#stockExpiring').innerHTML = venc.lotes.length ? `<div class="card"><h3>Lotes vencidos ou a vencer em 30 dias</h3>${table([
-    ['Item', (l) => `${esc(l.nome)}<div class="sub">${esc(l.codigo)}</div>`], ['Lote', (l) => esc(l.lote ?? 'sem lote')],
+    ['Item', (l) => `${esc(l.nome)}<div class="sub">${esc(l.codigo)}</div>`], ['Lote', (l) => `${esc(l.lote ?? 'sem lote')}${l.local ? `<div class="sub">${esc(l.local)}</div>` : ''}`],
     ['Validade', (l) => `${dataBr(l.validade)} ${l.vencido ? badge('vencido') : `<span class="sub">em ${l.dias_para_vencer} dia(s)</span>`}`],
     ['Saldo', (l) => `${num(l.quantidade)} ${esc(l.unidade)}`],
     ['', (l) => podeEstoque() ? `<button class="sm" data-discard="${l.id}" data-item="${l.item_id}">Descartar</button>` : ''],
@@ -3598,26 +3599,26 @@ const loadStock = run(async () => {
   $('#stockList').innerHTML = table([
     ['Item', (i) => `${esc(i.nome)}<div class="sub">${esc(i.codigo)} · próximo lote ${esc(i.lote ?? '—')}${i.validade ? ' · val. ' + dataBr(i.validade) : ''}${
       i.cota_diaria != null ? ` · cota ${num(i.cota_diaria)}/dia` : ''}</div>`],
-    ['Categoria', (i) => esc(i.categoria)], ['Saldo', (i) => `${i.saldo} ${esc(i.unidade)}`], ['Reservado', (i) => i.reservado],
+    ['Categoria', (i) => esc(i.categoria)], ['Saldo', (i) => `${i.saldo} ${esc(i.unidade)}${i.por_unidade ? `<div class="sub">${i.por_unidade.map((u) => `${esc(u.nome)}: ${num(u.saldo)}`).join('<br>')}</div>` : ''}`], ['Reservado', (i) => i.reservado],
     ['Disponível', (i) => `<b>${i.disponivel}</b>`], ['Mínimo', (i) => i.minimo], ['Situação', (i) => badge(i.situacao)],
     ['', (i) => `<button class="sm" data-lots="${i.id}">Lotes</button>${podeEstoque() ? ` <button class="sm" data-entry="${i.id}">Entrada</button>` : ''}`],
   ], itens);
   document.querySelectorAll('[data-entry]').forEach((b) => b.onclick = run(async () => {
-    const r = await ask('Entrada de estoque', '', [{ name: 'quantidade', label: 'Quantidade', type: 'number', required: true }, { name: 'lote', label: 'Lote' },
+    const r = await ask('Entrada de estoque', '', [...campoUnidade(state.me, state.unidade, 'Unidade que recebe'), { name: 'quantidade', label: 'Quantidade', type: 'number', required: true }, { name: 'lote', label: 'Lote' },
       { name: 'validade', label: 'Validade', type: 'date' }, { name: 'nota', label: 'Nota fiscal / observação' }]);
     if (!r?.quantidade) return;
-    await api('POST', `/inventory/${b.dataset.entry}/entries`, { quantidade: Number(r.quantidade), lote: r.lote || undefined, validade: r.validade || undefined, nota: r.nota || undefined });
+    await api('POST', `/inventory/${b.dataset.entry}/entries`, { quantidade: Number(r.quantidade), lote: r.lote || undefined, validade: r.validade || undefined, nota: r.nota || undefined, unidade_id: r.unidade_id });
     toast('Entrada registrada'); loadStock();
   }));
   document.querySelectorAll('[data-lots]').forEach((b) => b.onclick = run(() => lotesDoItem(b.dataset.lots)));
   document.querySelectorAll('[data-discard]').forEach((b) => b.onclick = run(() => descartarLote(b.dataset.discard)));
-  cgCarregar();
+  cgCarregar(); $('#stockEntre').hidden = (state.me.unidades ?? []).length < 2;
 });
 
 // Contagem de estoque / inventário cíclico (ADR-669), prefixo cg
 const CG_CAT = [['', 'Estoque geral (todas as categorias)'], ['medicamento', 'Medicamentos'], ['quimioterapico', 'Quimioterápicos'],
   ['contraste', 'Contrastes'], ['radiofarmaco', 'Radiofármacos'], ['insumo', 'Insumos'], ['opme', 'OPME'], ['kit', 'Kits']];
-const cgEscopo = (c) => c.categoria ? esc(c.categoria) : 'geral';
+const cgEscopo = (c) => `${c.categoria ? esc(c.categoria) : 'geral'}${c.unidade ? ` · ${esc(c.unidade)}` : ''}`;
 
 async function cgCarregar() {
   const el = $('#stockCounts'); if (!el) return;
@@ -3634,9 +3635,9 @@ async function cgCarregar() {
     ], contagens) : '<p class="muted estado-vazio">Nenhuma contagem registrada.</p>'}</div>`;
   if ($('#cgNova')) $('#cgNova').onclick = run(async () => {
     const r = await ask('Nova contagem de estoque', '<p class="muted">Tira uma foto do saldo de cada lote com saldo no escopo escolhido.</p>',
-      [{ name: 'categoria', label: 'Escopo', options: CG_CAT }, { name: 'observacao', label: 'Observação (opcional)' }]);
+      [...campoUnidade(state.me, state.unidade), { name: 'categoria', label: 'Escopo', options: CG_CAT }, { name: 'observacao', label: 'Observação (opcional)' }]);
     if (!r) return;
-    const c = await api('POST', '/inventory/counts', { categoria: r.categoria || undefined, observacao: r.observacao || undefined });
+    const c = await api('POST', '/inventory/counts', { categoria: r.categoria || undefined, observacao: r.observacao || undefined, unidade_id: r.unidade_id });
     toast('Contagem aberta'); cgDetalhe(c.id);
   });
   document.querySelectorAll('[data-cg]').forEach((b) => b.onclick = run(() => cgDetalhe(b.dataset.cg)));
@@ -3699,7 +3700,7 @@ async function lotesDoItem(itemId) {
   const html = `<p class="muted">${esc(it.codigo)} · saldo ${num(it.saldo)} ${esc(it.unidade)} · cota diária ${it.cota_diaria != null ? `${num(it.cota_diaria)} ${esc(it.unidade)}` : 'sem limite'}
     ${podeEstoque() ? ' <button class="sm" type="button" id="lotCota">Alterar cota</button>' : ''}</p>
     <p class="sub">As baixas saem do lote que vence primeiro (FEFO). Lote que vence antes do dia do atendimento não conta para aquele dia.</p>` + table([
-    ['Lote', (l) => esc(l.lote ?? 'sem lote')], ['Validade', (l) => `${dataBr(l.validade)} ${l.vencido && Number(l.quantidade) > 0 ? badge('vencido') : ''}`],
+    ['Lote', (l) => `${esc(l.lote ?? 'sem lote')}${l.local ? `<div class="sub">${esc(l.local)}</div>` : ''}`], ['Validade', (l) => `${dataBr(l.validade)} ${l.vencido && Number(l.quantidade) > 0 ? badge('vencido') : ''}`],
     ['Saldo', (l) => num(l.quantidade)], ['Recebido', (l) => dataBr(l.recebido_em)],
     ['', (l) => l.descartado_em ? `<span class="sub">descartado ${dataBr(l.descartado_em)}</span>`
               : podeEstoque() && Number(l.quantidade) > 0 ? `<button class="sm" type="button" data-lotdiscard="${l.id}">Descartar</button>` : ''],
@@ -3715,7 +3716,7 @@ async function lotesDoItem(itemId) {
     lotesDoItem(itemId);
   });
 }
-$('#stockCat').onchange = loadStock; $('#stockRefresh').onclick = loadStock;
+$('#stockCat').onchange = loadStock; $('#stockRefresh').onclick = loadStock; $('#stockEntre').onclick = () => irPara({ tab: 'estoqueunidades' });
 
 // Baixa retroativa (ADR-691): só o admin; o pagamento entra com a data em que ocorreu, fora do caixa
 const diaPago = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: state.tz });
@@ -3879,7 +3880,7 @@ const loadLotes = run(async () => {
     if (!r) return; await api('POST', `/faturamento/complementos/${b.dataset.compCan}/cancel`, { motivo: r.motivo }); toast('Complemento cancelado'); loadLotes();
   }));
   $('#loteLista').innerHTML = lotes.length ? table([
-    ['Lote', (l) => `<b>${esc(l.numero)}</b>${l.complementar ? ' <span class="badge">complementar</span>' : ''}<div class="sub">${esc(l.convenio)} · ${TIPO_GUIA[l.tipo_guia]}</div>`],
+    ['Lote', (l) => `<b>${esc(l.numero)}</b>${l.complementar ? ' <span class="badge">complementar</span>' : ''}<div class="sub">${esc(l.convenio)} · ${TIPO_GUIA[l.tipo_guia]}${l.unidade ? ` · ${esc(l.unidade)}` : ''}</div>`],
     ['Guias', (l) => `${l.guias} · ${brl(l.total)}`],
     ['Situação', (l) => `${badge(l.status)}${l.protocolo ? `<div class="sub">protocolo ${esc(l.protocolo)} em ${esc(l.data_protocolo)}</div>` : ''}${
       l.motivo_recusa ? `<div class="sub">${esc(l.motivo_recusa)}</div>` : ''}${l.motivo_cancelamento ? `<div class="sub">${esc(l.motivo_cancelamento)}</div>` : ''}`],
@@ -3904,11 +3905,17 @@ const loadLotes = run(async () => {
     if (!r) return; await api('POST', `/tiss/lotes/${b.dataset.loteCan}/cancelar`, { motivo: r.motivo }); toast('Lote cancelado'); loadLotes();
   }));
 });
+// o lote sai com o CNES e o CNPJ de uma unidade só: com contas de mais de uma, pergunta qual (ADR-729)
+async function loteUnidade(contas) {
+  const us = [...new Map(contas.map((c) => [c.unidade_id, c.unidade])).entries()]; if (us.length < 2) return { unidade_id: us[0]?.[0] };
+  return ask('De qual unidade é o lote?', '<p class="muted small">Cada lote leva o CNES e o CNPJ de uma unidade. Gere um para cada.</p>', [{ name: 'unidade_id', label: 'Unidade', options: us.map(([id, n]) => [id, `${n} (${contas.filter((c) => c.unidade_id === id).length})`]) }]);
+}
 $('#loteGerar').onclick = run(async () => {
   const convenio_id = $('#loteConv').value, tipo_guia = $('#loteTipo').value;
   const doLote = loteContas.filter((c) => c.convenio_id === convenio_id && c.tipo_guia === tipo_guia);
   if (!doLote.length) return toast(`Nenhuma conta de ${TIPO_GUIA[tipo_guia]} pronta neste convênio`, true);
-  const l = await api('POST', '/tiss/lotes', { convenio_id, tipo_guia });
+  const un = await loteUnidade(doLote); if (!un) return;
+  const l = await api('POST', '/tiss/lotes', { convenio_id, tipo_guia, ...un });
   await baixarGuia(l.xml_url, l.numero, `lote-tiss-${l.numero}.xml`);
   toast(`Lote ${l.numero}: ${l.guias} guia(s), ${brl(l.total)}${l.fora_do_lote.length ? ` · ${l.fora_do_lote.length} conta(s) com pendência ficaram fora` : ''}${l.restantes ? ` · ${l.restantes} para o próximo lote` : ''}${
     l.complementos_absorvidos ? ` · ${l.complementos_absorvidos} complemento(s) absorvido(s) pela guia nova` : ''}`,
@@ -3918,7 +3925,8 @@ $('#loteGerar').onclick = run(async () => {
 $('#loteComp').onclick = run(async () => {
   const convenio_id = $('#loteConv').value, tipo_guia = $('#loteTipo').value;
   if (!loteComps.some((c) => c.convenio_id === convenio_id && c.tipo_guia === tipo_guia)) return toast(`Nenhum complemento de ${TIPO_GUIA[tipo_guia]} pronto neste convênio`, true);
-  const l = await api('POST', '/tiss/lotes', { convenio_id, tipo_guia, complementar: true });
+  const un = await loteUnidade(loteComps.filter((c) => c.convenio_id === convenio_id && c.tipo_guia === tipo_guia)); if (!un) return;
+  const l = await api('POST', '/tiss/lotes', { convenio_id, tipo_guia, complementar: true, ...un });
   await baixarGuia(l.xml_url, l.numero, `lote-tiss-${l.numero}.xml`);
   toast(`Lote complementar ${l.numero}: ${l.guias} guia(s), ${brl(l.total)}${l.fora_do_lote.length ? ` · ${l.fora_do_lote.length} com pendência ficaram fora` : ''}`, l.fora_do_lote.length > 0);
   loadLotes();
@@ -4184,7 +4192,7 @@ const loadPurchases = run(async () => {
   pcCache = { pedidos: lst.pedidos };
   const admin = state.me.papel === 'admin';
   $('#pcList').innerHTML = table([
-    ['Pedido', (p) => `<b>${esc(p.codigo)}</b>${p.urgente ? ` ${badge('urgente')}` : ''}<div class="sub">${esc(p.solicitado_em)} · ${esc(p.solicitado_por)}</div>`],
+    ['Pedido', (p) => `<b>${esc(p.codigo)}</b>${p.urgente ? ` ${badge('urgente')}` : ''}<div class="sub">${esc(p.solicitado_em)} · ${esc(p.solicitado_por)}</div>${p.unidade ? `<div class="sub">entrega em ${esc(p.unidade)}</div>` : ''}`],
     ['Fornecedor', (p) => (p.fornecedor ? esc(p.fornecedor.nome) : '<span class="muted">a definir</span>')],
     ['Itens', (p) => p.itens.map((i) => `<div class="sub">${esc(i.nome)}: ${fmtQtd(i.quantidade)} ${esc(i.unidade)}${i.recebido ? ` (recebido ${fmtQtd(i.recebido)})` : ''}${
       i.preco_unitario !== null ? ` × ${brl(i.preco_unitario)}` : ''}</div>`).join('')],
@@ -4241,13 +4249,13 @@ $('#pcSituacao').onchange = loadPurchases; $('#pcCobertura').onchange = $('#pcTo
 
 $('#pcNovo').onclick = run(async () => {
   const { itens } = await api('GET', '/inventory');
-  const f = await ask('Novo pedido de compra', '<p class="muted">Um item por vez aqui; para vários, marque na sugestão de compra.</p>', [
+  const f = await ask('Novo pedido de compra', '<p class="muted">Um item por vez aqui; para vários, marque na sugestão de compra.</p>', [...campoUnidade(state.me, state.unidade, 'Entregar em'),
     { name: 'item_id', label: 'Item', options: itens.map((i) => [i.id, `${i.nome} (${i.codigo}) · disponível ${fmtQtd(i.disponivel)} ${i.unidade}`]) },
     { name: 'quantidade', label: 'Quantidade', type: 'number', step: '0.001', required: true },
     { name: 'urgente', label: 'Urgente?', options: [['nao', 'Não'], ['sim', 'Sim']] }, { name: 'observacao', label: 'Observação (opcional)' }]);
   if (!f) return;
   const p = await api('POST', '/purchase-orders', { itens: [{ item_id: f.item_id, quantidade: Number(f.quantidade.replace(',', '.')) }],
-    urgente: f.urgente === 'sim', observacao: f.observacao || undefined });
+    urgente: f.urgente === 'sim', observacao: f.observacao || undefined, unidade_id: f.unidade_id });
   toast(`${p.codigo} solicitado`); $('#pcSituacao').value = 'abertos'; loadPurchases();
 });
 
@@ -4408,13 +4416,14 @@ const loadBillingPanel = run(async () => {
   ].filter(([n]) => n);
   $('#fpAlertas').innerHTML = blocos.length ? blocos.map(([, titulo, itens]) => `<details class="fp-alerta"><summary>${esc(titulo)}</summary><ul>${itens.map((i) => `<li class="small">${esc(i)}</li>`).join('')}</ul></details>`).join('')
     : '<p class="muted estado-vazio">Nada parado: tudo dentro dos prazos.</p>';
-  $('#fpConv').innerHTML = table([
-    ['Convênio', (c) => esc(c.nome)], ['Faturado', (c) => `${brl(c.faturado)}<div class="sub">${c.contas} conta(s)</div>`],
+  const colsFat = (rot) => [
+    [rot, (c) => esc(c.nome)], ['Faturado', (c) => `${brl(c.faturado)}<div class="sub">${c.contas} conta(s)</div>`],
     ['Sem lote', (c) => brl(c.etapas.sem_lote.valor)], ['Em lote', (c) => brl(c.etapas.em_lote.valor)], ['Protocolado', (c) => brl(c.etapas.protocolado.valor)],
     ['Pago', (c) => brl(c.pago)], ['Glosado', (c) => `${brl(c.glosado)}<div class="sub">${pct(c.taxa_glosa)} do faturado</div>`],
     ['Recuperado', (c) => `${brl(c.recuperado)}<div class="sub">${pct(c.taxa_recuperacao)} das decididas</div>`],
     ['A receber', (c) => `<b>${brl(c.a_receber)}</b>`], ['Prazo médio', (c) => (c.prazo_medio_recebimento ? `${c.prazo_medio_recebimento.dias} dias` : '—')],
-  ], r.por_convenio);
+  ];
+  $('#fpConv').innerHTML = `${table(colsFat('Convênio'), r.por_convenio)}${r.por_unidade ? `<h3 class="mn-h">Por unidade</h3>${table(colsFat('Unidade'), r.por_unidade)}` : ''}`;
 });
 ['#fpConvenio', '#fpDe', '#fpAte'].forEach((s) => $(s).onchange = loadBillingPanel); $('#fpRefresh').onclick = loadBillingPanel;
 $('#fpCsv').onclick = run(() => baixarCsv(`/faturamento/painel.csv?${filtrosDe([['de', '#fpDe'], ['ate', '#fpAte'], ['convenio_id', '#fpConvenio']])}`));
@@ -5727,7 +5736,7 @@ function showTempPassword(u, senha, title) {
 const usProf = (atual) => ({ name: 'profissional_id', label: 'É este profissional da agenda (opcional)', value: atual ?? '',
   options: [['', 'Nenhum: recepção, farmácia, faturamento…'], ...(state.catalog?.profissionais ?? []).map((p) => [p.id, p.nome])] });
 // telas da ADR-692 a 694: iniciadas já na carga, porque a tela pode ser reaberta (F5) antes de o resto do app terminar de iniciar
-{ const base = { api, toast, ask, run, table: (...a) => table(...a), getMe: () => state.me, tz: () => state.tz, chave: () => state.key, hoje: today, somaDias: addDays };
+{ const base = { api, toast, ask, run, table: (...a) => table(...a), getMe: () => state.me, tz: () => state.tz, chave: () => state.key, unidade: () => state.unidade, campoUnidade: () => campoUnidade(state.me, state.unidade), hoje: today, somaDias: addDays };
   iniciarAcessos(base); iniciarImportar(base); iniciarEncaminhadores(base);
   iniciarDuasEtapas({ ...base, boot: () => boot() }); iniciarCopia(base); iniciarContingencia({ ...base, irPara: (tab) => irPara({ tab }) });
   iniciarPep({ ...base, badge, grafico, precaucao: (t) => IH_PREC[t] ?? t, apiBlob, linhaTabela: (l, v) => ppLinhaTabela(l, v), dataHoraAno: (d) => dataHoraAno(d), tipoEvolucao: (t) => PP_TIPO[t] ?? t, textoSituacao: (s) => BADGE_TXT[s] ?? String(s).replaceAll('_', ' '),
@@ -5737,7 +5746,7 @@ const usProf = (atual) => ({ name: 'profissional_id', label: 'É este profission
   iniciarSemDesfecho(base); iniciarRecursosNegativa({ ...base, apiBlob }); iniciarQualidadeVida({ ...base, grafico });
   iniciarSobrevida(base); iniciarRegulacao({ ...base, catalogo: () => state.catalog }); iniciarCuidador({ ...base, grafico });
   iniciarLigaQuimio(base); iniciarAltoCusto(base); iniciarDoseQuimio(base);
-  iniciarResultadosLer({ ...base, apiBlob }); iniciarFrascos(base); iniciarTransferencias({ ...base, apiBlob });
+  iniciarResultadosLer({ ...base, apiBlob }); iniciarFrascos(base); iniciarEstoqueUnidades(base); iniciarTransferencias({ ...base, apiBlob });
   iniciarPreparoCirurgia({ ...base, apiBlob }); iniciarCustoPaciente({ ...base, baixarCsv: (p) => baixarCsv(p) }); iniciarServicoSocial(base);
   iniciarRecolhimentos(base); iniciarReabilitacao(base); iniciarDimensionamento(base);
   iniciarPrecos({ ...base, baixarCsv: (p) => baixarCsv(p) });
@@ -8244,13 +8253,13 @@ const loadCash = run(async () => {
   const [cx, meu, tr, pn] = await Promise.all([api('GET', '/cash/registers'), api('GET', '/cash/mine'), api('GET', '/cash/transfers'), api('GET', `/cash?data=${$('#cxDia').value}`)]);
   cxTurno = meu.turno;
   cxTransfPendentes(tr.pendentes);
-  $('#cxCaixa').innerHTML = cx.caixas.filter((c) => c.ativo).map((c) => `<option value="${c.id}" ${c.turno_aberto ? 'disabled' : ''}>${esc(c.nome)}${c.turno_aberto ? ` (em uso: ${esc(c.turno_aberto.operador)})` : ''}</option>`).join('')
+  $('#cxCaixa').innerHTML = cx.caixas.filter((c) => c.ativo).map((c) => `<option value="${c.id}" ${c.turno_aberto ? 'disabled' : ''}>${esc(c.nome)}${c.unidade ? `, ${esc(c.unidade)}` : ''}${c.turno_aberto ? ` (em uso: ${esc(c.turno_aberto.operador)})` : ''}</option>`).join('')
     || '<option value="">Nenhum caixa cadastrado</option>';
   $('#cxAbrirBox').hidden = !!cxTurno;
   const t = cxTurno;
   if (t) {
     const ativos = t.movimentos;
-    $('#cxMeu').innerHTML = `<div class="card"><p><b>Turno ${esc(t.codigo)}</b> · ${esc(t.caixa.nome)} · aberto às ${dataHora(t.abertura)} · troco inicial ${brl(t.troco_inicial)}</p>${cxReab(t)}
+    $('#cxMeu').innerHTML = `<div class="card"><p><b>Turno ${esc(t.codigo)}</b> · ${esc(t.caixa.nome)}${t.caixa.unidade ? `, ${esc(t.caixa.unidade)}` : ''} · aberto às ${dataHora(t.abertura)} · troco inicial ${brl(t.troco_inicial)}</p>${cxReab(t)}
       <div class="toolbar"><button class="primary" id="cxSangria">Sangria</button><button id="cxSuprimento">Suprimento</button><button id="cxTransferir">Transferir para outro caixa</button><button id="cxFechar">Fechar turno</button></div>
       <p class="muted small">Fechamento cego: conte a gaveta e os comprovantes de PIX e cartão; o sistema só compara depois que você informar.</p>
       ${table([['Hora', (m) => dataHora(m.em)], ['Movimento', (m) => `${esc(CX_MOV[m.tipo])}${m.estornado ? ' <span class="ps-alerta">estornado</span>' : ''}`],
@@ -8282,7 +8291,7 @@ const loadCash = run(async () => {
     <div class="${tt.a_conferir ? 'err' : ''}"><b>${tt.a_conferir}</b>turnos a conferir</div>`;
   const conf = ['faturamento', 'admin'].includes(state.me.papel);
   $('#cxTurnos').innerHTML = table([
-    ['Turno', (s) => `<b>${esc(s.codigo)}</b><div class="sub">${esc(s.caixa)}${s.de_outro_dia ? ' · outro dia' : ''}</div>`], ['Operador', (s) => esc(s.operador)],
+    ['Turno', (s) => `<b>${esc(s.codigo)}</b><div class="sub">${esc(s.caixa)}${s.unidade ? `, ${esc(s.unidade)}` : ''}${s.de_outro_dia ? ' · outro dia' : ''}</div>`], ['Operador', (s) => esc(s.operador)],
     ['Abertura / fechamento', (s) => `${dataHora(s.abertura)}${s.fechamento ? `<div class="sub">${dataHora(s.fechamento)}</div>` : ''}`],
     ['Recebido', (s) => `${brl(s.recebido.dinheiro + s.recebido.pix + s.recebido.cartao)}<div class="sub">${s.recebimentos} receb.${s.estornos ? ` · ${s.estornos} estorno(s)` : ''}</div>`],
     ['Sangria', (s) => brl(s.sangrias)],
@@ -8400,7 +8409,7 @@ $('#cxAbrir').onclick = run(async () => {
   await api('POST', '/cash/sessions', { caixa_id: $('#cxCaixa').value, troco: reaisCampo($('#cxTroco').value || 0) }); toast('Turno aberto'); loadCash();
 });
 $('#cxNovo').onclick = run(async () => {
-  const f = await ask('Novo caixa', '', [{ name: 'nome', label: 'Nome (ex.: Guichê 1)', required: true }]);
+  const f = await ask('Novo caixa', '', [...campoUnidade(state.me, state.unidade), { name: 'nome', label: 'Nome (ex.: Guichê 1)', required: true }]);
   if (!f) return;
   await api('POST', '/cash/registers', f); toast('Caixa cadastrado'); loadCash();
 });
@@ -21645,7 +21654,7 @@ const cpAbrir = run(async () => {
   if (!$('#cxpDe').value) { $('#cxpDe').value = `${today().slice(0, 7)}-01`; $('#cxpAte').value = today(); }
   if (!$('#cxpCaixa').options.length) {
     const { caixas } = await api('GET', '/cash/registers');
-    $('#cxpCaixa').innerHTML = '<option value="">Todos</option>' + caixas.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+    $('#cxpCaixa').innerHTML = '<option value="">Todos</option>' + caixas.map((c) => `<option value="${c.id}">${esc(c.nome)}${c.unidade ? `, ${esc(c.unidade)}` : ''}</option>`).join('');
     $('#cxpProf').innerHTML = '<option value="">Todos</option>' + (state.catalog.profissionais ?? []).map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
   }
   await cpBuscar();
@@ -21659,7 +21668,8 @@ async function cpBuscar() {
   const cols = (rot) => [[rot, (x) => esc(x.nome)], ['Recebimentos', (x) => x.recebimentos], ['Dinheiro', (x) => brl(x.dinheiro)], ['PIX', (x) => brl(x.pix)], ['Cartão', (x) => brl(x.cartao)], ['Total', (x) => `<b>${brl(x.total)}</b>`]];
   $('#cxpProfs').innerHTML = table(cols('Profissional'), r.por_profissional);
   $('#cxpOpers').innerHTML = table(cols('Operador'), r.por_operador);
-  $('#cxpTurnos').innerHTML = table([['Turno', (s) => `<b>${esc(s.codigo)}</b><div class="sub">${esc(s.caixa)}</div>`], ['Operador', (s) => esc(s.operador)],
+  $('#cxpUn').innerHTML = r.por_unidade ? `<h3 class="mn-h">Por unidade</h3>${table(cols('Unidade'), r.por_unidade)}` : '';
+  $('#cxpTurnos').innerHTML = table([['Turno', (s) => `<b>${esc(s.codigo)}</b><div class="sub">${esc(s.caixa)}${s.unidade ? `, ${esc(s.unidade)}` : ''}</div>`], ['Operador', (s) => esc(s.operador)],
     ['Abertura', (s) => dataHora(s.abertura)], ['Fechamento', (s) => (s.fechamento ? dataHora(s.fechamento) : '—')], ['Recebido', (s) => brl(s.recebido)],
     ['Diferença', (s) => (s.diferenca == null ? '—' : `<span class="${s.diferenca ? 'ps-alerta' : ''}">${brl(s.diferenca)}</span>${s.justificativa ? `<div class="sub">${esc(s.justificativa)}</div>` : ''}`)],
     ['Situação', (s) => `${badge(s.situacao)}${s.conferido_por ? `<div class="sub">${esc(s.conferido_por)}</div>` : ''}`], ['', (s) => `<button class="sm" data-cp-ver="${s.id}">Ver</button>`]], r.turnos);

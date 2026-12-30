@@ -11,6 +11,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { fmtLocal } from '../lib/format.js';
 import { audit } from './audit.js';
 import { entrada } from './inventory.js';
+import { UNIDADE_SQL, unidadeDaOperacao } from './unidades.js';
 
 export function cnpjValido(raw: string) {
   const c = raw.replace(/\D/g, '');
@@ -41,6 +42,7 @@ export const pedidoSchema = z.object({
   fornecedor_id: z.string().uuid().optional(),
   urgente: z.boolean().default(false),
   observacao: z.string().trim().max(500).optional(),
+  unidade_id: z.string().uuid().optional(),   // onde a compra é entregue (ADR-729)
 });
 export const aprovarSchema = z.object({
   fornecedor_id: z.string().uuid().optional(),
@@ -103,7 +105,7 @@ function visao(o: any, itens: any[], ctx: Ctx) {
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
   const previsao = o.expected_on ? new Date(o.expected_on).toISOString().slice(0, 10) : null;
   return {
-    id: o.id, codigo: o.code, situacao: o.status, urgente: o.urgent, observacao: o.notes,
+    id: o.id, codigo: o.code, situacao: o.status, urgente: o.urgent, observacao: o.notes, unidade: (o.unidade ?? null) as string | null,
     fornecedor: o.supplier_id ? { id: o.supplier_id, nome: o.fornecedor } : null,
     itens: its, total, atrasado: ['enviado', 'recebido_parcial'].includes(o.status) && !!previsao && previsao < hoje,
     solicitado_por: o.requested_by, solicitado_em: fmtLocal(o.created_at, ctx.timezone),
@@ -113,7 +115,7 @@ function visao(o: any, itens: any[], ctx: Ctx) {
   };
 }
 
-const SELECT = `SELECT o.*, s.name AS fornecedor FROM purchase_orders o LEFT JOIN suppliers s ON s.id = o.supplier_id`;
+const SELECT = `SELECT o.*, s.name AS fornecedor, ${UNIDADE_SQL('o.branch_id', 'o.tenant_id')} AS unidade FROM purchase_orders o LEFT JOIN suppliers s ON s.id = o.supplier_id`;
 
 async function carregar(db: Db, id: string, lock = false) {
   const { rows: [o] } = await db.query(`${SELECT} WHERE o.id = $1${lock ? ' FOR UPDATE OF o' : ''}`, [id]);
@@ -129,7 +131,7 @@ export async function obterPedido(db: Db, ctx: Ctx, id: string) {
 export async function listarPedidos(db: Db, ctx: Ctx, q: z.infer<typeof listaPedidosSchema>) {
   const filtro = { abertos: `o.status IN ('solicitado','aprovado','enviado','recebido_parcial')`, recebidos: `o.status = 'recebido'`,
                    cancelados: `o.status = 'cancelado'`, todos: 'true' }[q.situacao];
-  const { rows } = await db.query(`${SELECT} WHERE ${filtro}
+  const { rows } = await db.query(`${SELECT} WHERE ${filtro} AND in_branch(o.branch_id)
      ORDER BY CASE o.status WHEN 'solicitado' THEN 0 WHEN 'aprovado' THEN 1 WHEN 'recebido_parcial' THEN 2 WHEN 'enviado' THEN 3 ELSE 4 END,
               o.urgent DESC, o.created_at DESC LIMIT 200`);
   const itens = await itensDosPedidos(db, rows.map((o: any) => o.id));
@@ -149,14 +151,15 @@ export async function criarPedido(db: Db, ctx: Ctx, b: z.infer<typeof pedidoSche
   const falta = ids.find((i) => !ok.includes(i));
   if (falta) throw new AppError(404, 'ITEM_NAO_ENCONTRADO', `Item de estoque ${falta} não encontrado ou inativo`);
   if (b.fornecedor_id) await fornecedorAtivo(db, b.fornecedor_id);
+  const un = await unidadeDaOperacao(db, b.unidade_id);
   const ano = (await db.query(`SELECT to_char(now() AT TIME ZONE $1, 'YYYY') AS y`, [ctx.timezone])).rows[0].y;
   const { rows: [c] } = await db.query(
     `INSERT INTO tenant_counters (tenant_id, name, value) VALUES ($1, $2, 1)
      ON CONFLICT (tenant_id, name) DO UPDATE SET value = tenant_counters.value + 1 RETURNING value`, [ctx.tenantId, `pc_${ano}`]);
   const codigo = `PC-${ano}-${String(c.value).padStart(6, '0')}`;
   const { rows: [o] } = await db.query(
-    `INSERT INTO purchase_orders (tenant_id, code, supplier_id, urgent, notes, requested_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-    [ctx.tenantId, codigo, b.fornecedor_id ?? null, b.urgente, b.observacao ?? null, ator(ctx)]);
+    `INSERT INTO purchase_orders (tenant_id, code, supplier_id, urgent, notes, requested_by, branch_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    [ctx.tenantId, codigo, b.fornecedor_id ?? null, b.urgente, b.observacao ?? null, ator(ctx), un.id]);
   for (const i of b.itens) {
     await db.query(`INSERT INTO purchase_order_items (tenant_id, order_id, inventory_item_id, quantity, unit_price) VALUES ($1,$2,$3,$4,$5)`,
                    [ctx.tenantId, o.id, i.item_id, i.quantidade, i.preco_unitario ?? null]);
@@ -208,7 +211,7 @@ export async function receberPedido(db: Db, ctx: Ctx, id: string, b: z.infer<typ
     }
     await db.query(`UPDATE purchase_order_items SET received_quantity = received_quantity + $3 WHERE order_id = $1 AND inventory_item_id = $2`,
                    [id, r.item_id, r.quantidade]);
-    await entrada(db, ctx, r.item_id, r.quantidade, { lote: r.lote, validade: r.validade,
+    await entrada(db, ctx, r.item_id, r.quantidade, { lote: r.lote, validade: r.validade, unidade: o.branch_id,
                                                        nota: `${o.code} · NF ${b.nota_fiscal}${r.lote ? ` · lote ${r.lote}` : ''}` });
   }
   const { rows: [p] } = await db.query(`SELECT bool_and(received_quantity >= quantity) AS completo FROM purchase_order_items WHERE order_id = $1`, [id]);

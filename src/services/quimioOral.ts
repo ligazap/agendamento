@@ -16,6 +16,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { exigirLoteLivre } from './recolhimentoLote.js';
+import { unidadeDaOperacao } from './unidades.js';
 import { hojeEm } from './dia.js';
 import { EVENTOS } from './toxicidade.js';
 import { exigirParaPrescrever as exigirConsentimento } from './consentimentoQuimio.js';
@@ -177,7 +178,8 @@ export async function entregar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof e
   // com item de estoque, o lote é o da prateleira: validade dele e baixa na hora
   let validade = b.validade ?? null;
   if (t.inventory_item_id) {
-    const { rows: [l] } = await db.query(`SELECT id, expires_on, quantity FROM inventory_lots WHERE inventory_item_id = $1 AND lower(lot) = lower($2) AND quantity > 0 ORDER BY expires_on LIMIT 1 FOR UPDATE`, [t.inventory_item_id, b.lote]);
+    const un = await unidadeDaOperacao(db);   // sai da farmácia da unidade que entrega (ADR-729)
+    const { rows: [l] } = await db.query(`SELECT id, expires_on, quantity FROM inventory_lots WHERE inventory_item_id = $1 AND lower(lot) = lower($2) AND quantity > 0 AND branch_id = $3 ORDER BY expires_on LIMIT 1 FOR UPDATE`, [t.inventory_item_id, b.lote, un.id]);
     if (!l || Number(l.quantity) < qtd) throw new AppError(422, 'LOTE_SEM_SALDO', `O lote ${b.lote} tem ${l ? Number(l.quantity) : 0} comprimidos no estoque; a entrega precisa de ${qtd}`);
     validade = l.expires_on ?? validade;
     await db.query(`UPDATE inventory_lots SET quantity = quantity - $2 WHERE id = $1`, [l.id, qtd]);

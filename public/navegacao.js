@@ -136,7 +136,7 @@ export const MODULOS = [
     ] },
   { id: 'suprimentos', nome: 'Suprimentos', icone: 'caixa', secao: 'logistica', plano: 'hospitais', roda: true,
     descricao: 'Abastecimento do hospital: estoque, farmácia, compras e OPME.', telas: [
-      t('Estoque', 'estoque', [], { desc: 'Saldo, reservas por agendamento e alertas de mínimo e validade.' }),
+      t('Estoque', 'estoque', ['estoqueunidades'], { desc: 'Saldo, reservas por agendamento, alertas de mínimo e validade e material entre unidades.' }),
       t('Farmácia', 'validacaofarmacia', ['recolhimentos'], { desc: 'Fila das infusões pendentes de validação farmacêutica, alertas de estoque e lotes recolhidos.' }),
       t('Medicamentos controlados', 'controlados', [], { desc: 'Livro da Portaria 344 por lote, com perdas, segunda conferência e impressão.' }),
       t('Compras', 'compras', [], { desc: 'O que comprar, quanto e até quando, pelo consumo e pela agenda; pedido, aprovação e recebimento.' }),
@@ -221,7 +221,7 @@ export const RELACOES = [
   ['agenda', 'fila', 'pedidosencaixe'],
   ['fatpainel', 'glosas', 'retorno'],
   ['glosas', 'glanalise', 'retorno', 'contasaud'],
-  ['estoque', 'compras', 'controlados', 'recolhimentos'],
+  ['estoque', 'compras', 'controlados', 'recolhimentos', 'estoqueunidades'],
   ['dimensionamento', 'escala', 'leitos'],
   ['reabilitacao', 'linfedema', 'homecare'],
   ['quimio', 'radioterapia', 'reuniao', 'ciclos'],

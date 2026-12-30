@@ -14,6 +14,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { CBOS, CODIGOS_GLOSA, TISS_VERSAO, UF_IBGE } from '../lib/tissDominios.js';
 import { audit } from './audit.js';
 import { achar, el, hojeEm, horaEm, latin1, lerConselho, lerXml, mensagem, proximaGuia, textosLidos, todos, txt, type No } from './tiss.js';
+import { UNIDADE_SQL } from './unidades.js';
 
 type Pendencia = { campo: string; mensagem: string; nivel: 'erro' | 'aviso' };
 const MAX_GUIAS = 100;
@@ -34,7 +35,7 @@ const contasSql = (comp: boolean) => `
          to_char(a.start_at AT TIME ZONE t.timezone, 'HH24:MI:SS') AS hora_ini, to_char(a.end_at AT TIME ZONE t.timezone, 'HH24:MI:SS') AS hora_fim,
          p.name AS paciente, p.card_number, to_char(p.card_valid_until, 'YYYY-MM-DD') AS card_validade,
          pr.code AS proc_code, pr.name AS proc_name, pf.name AS prof_nome, pf.council AS prof_conselho, pf.cbo AS prof_cbo,
-         t.name AS hospital, t.cnpj, t.timezone, tt.cnes, tt.uf,
+         t.name AS hospital, coalesce(un.cnpj, t.cnpj) AS cnpj, t.timezone, coalesce(un.cnes, tt.cnes) AS cnes, tt.uf, un.id AS unidade_id, un.name AS unidade,   -- a unidade com CNES ou CNPJ próprio sai com o dela (ADR-729)
          ${comp ? 'ant.guide_seq' : 'coalesce(g.seq, ant.guide_seq)'} AS sol_seq, ${comp ? 'ant.guide_number' : 'coalesce(g.guide_number, ant.guide_number)'} AS sol_numero,
          g.xml AS sol_xml, g.operator_guide_number AS sol_numero_op,
          to_char(g.responded_at AT TIME ZONE t.timezone, 'YYYY-MM-DD') AS sol_respondida,
@@ -49,7 +50,7 @@ const contasSql = (comp: boolean) => `
     JOIN insurers i ON i.id = f.insurer_id AND i.kind = 'convenio'
     JOIN appointments a ON a.id = f.appointment_id AND a.status = 'realizado'
     JOIN patients p ON p.id = f.patient_id JOIN procedures pr ON pr.id = a.procedure_id
-    JOIN tenants t ON t.id = f.tenant_id LEFT JOIN tenant_tiss tt ON tt.tenant_id = f.tenant_id
+    JOIN tenants t ON t.id = f.tenant_id JOIN branches un ON un.id = a.branch_id AND in_branch(un.id) LEFT JOIN tenant_tiss tt ON tt.tenant_id = f.tenant_id
     LEFT JOIN professionals pf ON pf.id = a.professional_id
     LEFT JOIN tiss_guides g ON g.financial_record_id = f.id
     LEFT JOIN LATERAL (SELECT x.guide_seq, x.guide_number FROM tiss_batch_items x
@@ -105,7 +106,7 @@ function conferir(c: any): Pendencia[] {
 
 const resumo = (c: any) => ({
   conta_id: c.id, agendamento_id: c.agendamento_id, protocolo: c.protocol, data: c.data_atend, paciente: c.paciente, procedimento: c.proc_name,
-  convenio_id: c.insurer_id, convenio: c.convenio, tipo_guia: tipoGuia(c), valor: Number(c.amount_expected), guia: c.guide_number,
+  unidade: c.unidade as string, unidade_id: c.unidade_id as string, convenio_id: c.insurer_id, convenio: c.convenio, tipo_guia: tipoGuia(c), valor: Number(c.amount_expected), guia: c.guide_number,
   complemento: c.complemento_id ? { id: c.complemento_id, preco_antes: Number(c.comp_de), preco_novo: Number(c.comp_para), aditivo: c.comp_aditivo,
                                     vigencia: c.comp_vigencia, guia_original: c.guia_original } : null,
   pendencias: conferir(c),
@@ -181,15 +182,17 @@ export const loteSchema = z.object({
   convenio_id: z.string().uuid(),
   tipo_guia: z.enum(['sp_sadt', 'consulta']),
   contas: z.array(z.string().uuid()).min(1).max(MAX_GUIAS).optional(),   // sem a lista: todas as prontas, até 100
+  unidade_id: z.string().uuid().optional(),   // o lote é de uma unidade só (ADR-729)
   complementar: z.boolean().optional(),   // lote dos complementos de reajuste (ADR-077); aí `contas` são ids de complemento
 });
 
 export async function gerarLote(db: Db, ctx: Ctx, b: z.infer<typeof loteSchema>) {
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('tiss-lote:' || $1))`, [ctx.tenantId]);
   const comp = !!b.complementar;
-  const { rows } = await db.query(`${comp ? COMPLEMENTOS_SQL : CONTAS_SQL} AND f.insurer_id = $1 AND ($2::uuid[] IS NULL OR ${comp ? 'pc.id' : 'f.id'} = ANY($2::uuid[]))
-                                   ORDER BY a.start_at FOR UPDATE OF f${comp ? ', pc' : ''}`, [b.convenio_id, b.contas ?? null]);
-  const doTipo = rows.filter((c) => tipoGuia(c) === b.tipo_guia);
+  const { rows } = await db.query(`${comp ? COMPLEMENTOS_SQL : CONTAS_SQL} AND f.insurer_id = $1 AND ($2::uuid[] IS NULL OR ${comp ? 'pc.id' : 'f.id'} = ANY($2::uuid[])) AND ($3::uuid IS NULL OR un.id = $3)
+                                   ORDER BY a.start_at FOR UPDATE OF f${comp ? ', pc' : ''}`, [b.convenio_id, b.contas ?? null, b.unidade_id ?? null]);
+  const doTipo = rows.filter((c) => tipoGuia(c) === b.tipo_guia), locais = new Map(doTipo.map((c) => [c.unidade_id as string, c.unidade as string]));
+  if (locais.size > 1) throw new AppError(422, 'LOTE_POR_UNIDADE', `O lote é de uma unidade só: gere um para cada (${[...locais.values()].sort().join(', ')})`, [...locais].map(([id, nome]) => ({ id, nome })));
   if (b.contas) {
     const achadas = new Set(doTipo.map(chaveDe));
     const fora = b.contas.filter((id) => !achadas.has(id));
@@ -225,9 +228,9 @@ export async function gerarLote(db: Db, ctx: Ctx, b: z.infer<typeof loteSchema>)
   const { xml, hash } = mensagem(cabecalho, corpo);
 
   const { rows: [lote] } = await db.query(
-    `INSERT INTO tiss_batches (tenant_id, insurer_id, guide_type, seq, batch_number, tiss_version, xml, hash, guide_count, total, created_by, complementary)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-    [ctx.tenantId, b.convenio_id, b.tipo_guia, seqLote, numeroLote, TISS_VERSAO, xml, hash, itens.length, total.toFixed(2), ctx.actorName, comp]);
+    `INSERT INTO tiss_batches (tenant_id, insurer_id, guide_type, seq, batch_number, tiss_version, xml, hash, guide_count, total, created_by, complementary, branch_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [ctx.tenantId, b.convenio_id, b.tipo_guia, seqLote, numeroLote, TISS_VERSAO, xml, hash, itens.length, total.toFixed(2), ctx.actorName, comp, c0.unidade_id]);
   for (const i of itens) {
     await db.query(`INSERT INTO tiss_batch_items (tenant_id, batch_id, financial_record_id, guide_seq, guide_number, amount, complement_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
                    [ctx.tenantId, lote.id, i.conta.id, i.seq, i.numero, i.conta.amount_expected, i.conta.complemento_id]);
@@ -251,7 +254,7 @@ export async function gerarLote(db: Db, ctx: Ctx, b: z.infer<typeof loteSchema>)
 // ------------------------------------------------------------------ consulta, protocolo e cancelamento
 const LOTE_COLS = `b.id, b.batch_number AS numero, b.guide_type AS tipo_guia, b.complementary AS complementar, b.status, b.guide_count AS guias, b.total, b.hash, b.tiss_version AS versao,
   b.protocol_number AS protocolo, to_char(b.protocol_date, 'YYYY-MM-DD') AS data_protocolo, b.refusal_code AS codigo_recusa, b.refusal_note AS motivo_recusa,
-  b.cancel_reason AS motivo_cancelamento, b.created_by AS gerado_por, b.created_at AS gerado_em, b.insurer_id AS convenio_id, i.name AS convenio`;
+  b.cancel_reason AS motivo_cancelamento, b.created_by AS gerado_por, b.created_at AS gerado_em, b.insurer_id AS convenio_id, i.name AS convenio, ${UNIDADE_SQL('b.branch_id', 'b.tenant_id')} AS unidade`;
 
 export async function obterLote(db: Db, id: string) {
   const { rows: [l] } = await db.query(`SELECT ${LOTE_COLS} FROM tiss_batches b JOIN insurers i ON i.id = b.insurer_id WHERE b.id = $1`, [id]);
@@ -267,7 +270,7 @@ export async function obterLote(db: Db, id: string) {
 export const lotesSchema = z.object({ status: z.enum(['gerado', 'protocolado', 'recusado', 'cancelado']).optional(), convenio_id: z.string().uuid().optional() });
 export async function listarLotes(db: Db, q: z.infer<typeof lotesSchema>) {
   const { rows } = await db.query(`SELECT ${LOTE_COLS} FROM tiss_batches b JOIN insurers i ON i.id = b.insurer_id
-                                    WHERE ($1::text IS NULL OR b.status = $1) AND ($2::uuid IS NULL OR b.insurer_id = $2)
+                                    WHERE in_branch(b.branch_id) AND ($1::text IS NULL OR b.status = $1) AND ($2::uuid IS NULL OR b.insurer_id = $2)
                                     ORDER BY b.created_at DESC LIMIT 200`, [q.status ?? null, q.convenio_id ?? null]);
   return { lotes: rows.map((l) => ({ ...l, total: Number(l.total) })) };
 }

@@ -436,6 +436,7 @@
         <button data-tab="dosequimio">Dose planejada e realizada</button>
         <button data-tab="altocusto">Medicamento de alto custo</button>
         <button data-tab="frascos">Aproveitamento de frascos</button>
+        <button data-tab="estoqueunidades">Material entre unidades</button>
         <button data-tab="infusao">Central de Infusão</button>
         <button data-tab="examesdia">Exames do dia</button>
         <button data-tab="validacaofarmacia">Validação farmacêutica</button>
@@ -642,6 +643,7 @@
             <option value="opme">OPME (órteses, próteses e materiais especiais)</option><option value="kit">Kits</option>
           </select>
           <button id="stockRefresh">Atualizar</button>
+          <button type="button" id="stockEntre" hidden>Material entre unidades</button>
         </div>
         <div id="stockCounts"></div>
         <div id="stockExpiring"></div>
@@ -2813,6 +2815,21 @@
         <div id="rnlLista"></div>
         <div id="rnlChefia"></div>
       </section>
+      <section id="tab-estoqueunidades" class="tab" hidden>
+        <p class="muted small">Mande material de uma unidade para outra. Sai do estoque da origem no envio e entra no do destino quando quem recebe confere.</p>
+        <p id="teuUma" class="muted estado-vazio" hidden>O hospital tem uma unidade só, então não há para onde transferir.</p>
+        <div id="teuTudo">
+          <details id="teuNovo" class="card"><summary>Novo pedido de material</summary>
+            <div class="toolbar"><label>De <select id="teuDe"></select></label><label>Para <select id="teuPara"></select></label><label>Buscar item <input type="search" id="teuBusca" autocomplete="off"></label></div>
+            <div id="teuItens"></div>
+            <div id="teuAcoes" hidden><label>Observação (opcional)<input type="text" id="teuObs" maxlength="300"></label><label class="inline"><input type="checkbox" id="teuUrgente"> Urgente</label>
+              <div class="toolbar"><button type="button" id="teuPedir" class="primary" disabled>Pedir</button><button type="button" id="teuSugerir" hidden>Usar a sugestão</button></div></div>
+          </details>
+          <div class="toolbar"><label>Mostrar <select id="teuSituacao"><option value="abertas">Em andamento</option><option value="recebidas">Recebidas</option><option value="canceladas">Canceladas</option><option value="todas">Todas</option></select></label></div>
+          <div id="teuDetalhe"></div>
+          <h3>Transferências</h3><div id="teuLista" class="un-grade"></div>
+        </div>
+      </section>
       <section id="tab-frascos" class="tab" hidden>
         <p class="muted small">Pacientes da mesma droga no mesmo dia dividem o frasco. O sistema calcula quantos abrir e controla a sobra até vencer. Não mexe no saldo do estoque.</p>
         <div class="toolbar"><label class="inline">Dia <input type="date" id="frsData"></label></div>
@@ -4011,6 +4028,7 @@
         <div id="cxpProfs"></div>
         <h3 class="mn-h">Por operador</h3>
         <div id="cxpOpers"></div>
+        <div id="cxpUn"></div>
         <h3 class="mn-h">Turnos</h3>
         <div id="cxpTurnos"></div>
         <h3 class="mn-h">Sangrias e suprimentos</h3>

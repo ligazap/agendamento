@@ -13,6 +13,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { diaIso } from './atestados.js';
+import { UNIDADE_SQL, todasAsUnidades } from './unidades.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const chaves = <T extends object>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
@@ -73,7 +74,7 @@ export async function listar(db: Db, ctx: Ctx, q: z.infer<typeof listaSchema>) {
 /** Onde o lote aparece no hospital, para escolher os produtos do alerta. */
 export async function procurar(db: Db, ctx: Ctx, q: z.infer<typeof procurarSchema>) {
   const k = chaveLote(q.lote);
-  const { rows: es } = await db.query(`SELECT l.id, i.name AS nome, i.category::text AS categoria, l.lot AS lote, l.expires_on AS validade, l.quantity::float AS saldo, i.unit AS unidade,
+  const { rows: es } = await db.query(`SELECT l.id, i.name || coalesce(' (' || ${UNIDADE_SQL('l.branch_id', 'l.tenant_id')} || ')', '') AS nome, i.category::text AS categoria, l.lot AS lote, l.expires_on AS validade, l.quantity::float AS saldo, i.unit AS unidade,
       (SELECT count(DISTINCT a.patient_id)::int FROM inventory_movements m JOIN appointments a ON a.id = m.appointment_id WHERE m.lot_id = l.id AND m.type = 'baixa') AS pacientes
     FROM inventory_lots l JOIN inventory_items i ON i.id = l.inventory_item_id WHERE ${CHAVE('l.lot')} = $1 ORDER BY i.name, l.expires_on`, [k]);
   const { rows: va } = await db.query(`SELECT l.id, v.name AS nome, l.lot AS lote, l.expires_on AS validade, l.doses_available::float AS saldo, (SELECT count(DISTINCT m.patient_id)::int FROM immunizations m WHERE m.lot_id = l.id) AS pacientes
@@ -116,6 +117,7 @@ const movimento = (db: Db, ctx: Ctx, tipo: 'descarte' | 'entrada', item: string,
   db.query(`INSERT INTO inventory_movements (tenant_id, inventory_item_id, type, quantity, actor, note, lot_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [ctx.tenantId, item, tipo, qtd, ctx.actorName, nota, loteId]);
 
 export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof abrirSchema>) {
+  await todasAsUnidades(db);   // o lote recolhido sai do estoque de todas (ADR-729)
   const k = chaveLote(b.lote); await db.query(`SELECT pg_advisory_xact_lock(hashtext('rec:' || $1::text || $2))`, [ctx.tenantId, k]);
   const { rows: ja } = await db.query(`SELECT code, product, ARRAY(SELECT coalesce(i.inventory_lot_id, i.vaccine_lot_id)::text FROM lot_recall_items i WHERE i.recall_id = r.id AND i.source <> 'registro') AS lotes, ARRAY(SELECT lower(i.name) FROM lot_recall_items i WHERE i.recall_id = r.id AND i.source = 'registro') AS nomes FROM lot_recalls r WHERE lot_key = $1 AND status <> 'liberado'`, [k]);
   const rep = ja.find((r: any) => r.product.toLowerCase() === b.produto.toLowerCase() || b.itens.some((i) => (i.fonte === 'registro' ? r.nomes.includes(i.nome.toLowerCase()) : r.lotes.includes(i.id))));
@@ -129,7 +131,7 @@ export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof abrirSchema>) {
     const ch = `${i.fonte}:${i.fonte === 'registro' ? i.nome.toLowerCase() : i.id}`; if (vistos.has(ch)) continue; vistos.add(ch);
     if (i.fonte === 'registro') { await novo('registro', null, null, i.nome, null, 0); continue; }
     const { rows: [l] } = i.fonte === 'estoque'
-      ? await db.query(`SELECT l.id, l.lot, l.quantity AS qtd, l.inventory_item_id, x.name AS nome, x.unit, x.category::text AS categoria FROM inventory_lots l JOIN inventory_items x ON x.id = l.inventory_item_id WHERE l.id = $1 FOR UPDATE OF l`, [i.id])
+      ? await db.query(`SELECT l.id, l.lot, l.quantity AS qtd, l.inventory_item_id, x.name || coalesce(' (' || ${UNIDADE_SQL('l.branch_id', 'l.tenant_id')} || ')', '') AS nome, x.unit, x.category::text AS categoria FROM inventory_lots l JOIN inventory_items x ON x.id = l.inventory_item_id WHERE l.id = $1 FOR UPDATE OF l`, [i.id])
       : await db.query(`SELECT l.id, l.lot, l.doses_available AS qtd, v.name AS nome, 'dose(s)' AS unit FROM vaccine_lots l JOIN vaccines v ON v.id = l.vaccine_id WHERE l.id = $1 FOR UPDATE OF l`, [i.id]);
     if (!l) throw notFound('Lote'); if (chaveLote(l.lot ?? '') !== k) throw new AppError(422, 'LOTE_DIFERENTE', `${l.nome} está no lote ${l.lot ?? 'sem número'}, não no ${b.lote}`);
     if (l.categoria === 'contraste') throw new AppError(422, 'USE_LOTE_CONTRASTE', 'O contraste é recolhido na tela Lote do contraste');
@@ -157,7 +159,7 @@ export async function contatar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof c
   return ver(db, ctx, id);
 }
 export async function encerrar(db: Db, ctx: Ctx, id: string, b: z.infer<typeof encerrarSchema>) {
-  const r = await aberto(db, id), atual = await ver(db, ctx, id);
+  await todasAsUnidades(db); const r = await aberto(db, id), atual = await ver(db, ctx, id);
   if (b.destino === 'sem_saldo' && atual.separado > 0) throw new AppError(422, 'HA_SALDO_SEPARADO', 'Há saldo separado: informe se foi devolvido ou descartado');
   if (['devolvido', 'descartado'].includes(b.destino) && !atual.separado) throw new AppError(422, 'SEM_SALDO_SEPARADO', 'Não havia saldo separado neste recolhimento');
   if (b.destino !== 'liberado' && atual.bolsas_prontas) throw new AppError(409, 'BOLSAS_PRONTAS', `Descarte antes ${atual.bolsas_prontas} bolsa(s) já preparada(s) com o lote`);
