@@ -14,29 +14,30 @@ import { previa } from './honorarios.js';
 
 export const producaoSchema = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'use AAAA-MM').optional() }).strict();
 const r2 = (v: number) => Math.round(v * 100) / 100, r1 = (v: number) => Math.round(v * 10) / 10;
-const anterior = (c: string) => { const [a, m] = c.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
+export const anterior = (c: string) => { const [a, m] = c.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
 const ultimoDia = (c: string) => { const [a, m] = c.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
 
 /** Os números do período por profissional (linha sem profissional: `total`). `$1` a `$3`: início, fim e fuso. */
-const NUMEROS = `count(*) FILTER (WHERE a.status <> 'reagendado')::int AS agendados, count(*) FILTER (WHERE a.status = 'realizado')::int AS realizados, count(*) FILTER (WHERE a.status = 'faltou')::int AS faltas,
+export const NUMEROS = `count(*) FILTER (WHERE a.status <> 'reagendado')::int AS agendados, count(*) FILTER (WHERE a.status = 'realizado')::int AS realizados, count(*) FILTER (WHERE a.status = 'faltou')::int AS faltas,
   count(*) FILTER (WHERE a.status = 'cancelado')::int AS cancelados, count(*) FILTER (WHERE a.status IN ('agendado','confirmado','em_atendimento'))::int AS em_aberto,
   count(DISTINCT a.patient_id) FILTER (WHERE a.status = 'realizado')::int AS pacientes,
   round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM a.finished_at - a.started_at) / 60) FILTER (WHERE a.status = 'realizado' AND a.finished_at - a.started_at >= interval '1 minute'))::int AS minutos,
   count(*) FILTER (WHERE a.status = 'realizado' AND a.finished_at - a.started_at >= interval '1 minute')::int AS com_tempo,
   coalesce(sum(x.receita) FILTER (WHERE a.status = 'realizado'), 0)::float AS receita, coalesce(sum(x.recebido) FILTER (WHERE a.status = 'realizado'), 0)::float AS recebido`;
-const FONTE = `FROM appointments a LEFT JOIN LATERAL (
+export const FONTE_DO_PERIODO = `FROM appointments a LEFT JOIN LATERAL (
     SELECT sum(y.faturado + y.copart) AS receita, sum(CASE WHEN y.particular THEN CASE WHEN y.status = 'particular_pago' THEN y.faturado ELSE 0 END ELSE y.pago END) AS recebido
       FROM (SELECT ${partesDoFaturado('f')}, coalesce(f.copay_amount, 0) AS copart, f.status::text AS status, (i.id IS NULL OR i.kind NOT IN ('convenio','sus')) AS particular
               FROM financial_records f LEFT JOIN insurers i ON i.id = f.insurer_id WHERE f.appointment_id = a.id AND f.status NOT IN ('cancelado','negado')) y) x ON a.status = 'realizado'
-  WHERE a.professional_id IS NOT NULL AND (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
+  WHERE (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
+const FONTE = FONTE_DO_PERIODO.replace('WHERE (a.start_at', 'WHERE a.professional_id IS NOT NULL AND (a.start_at');
 
 type Linha = { agendados: number; realizados: number; faltas: number; cancelados: number; em_aberto: number; pacientes: number; minutos: number | null; com_tempo: number; receita: number; recebido: number };
-const VAZIA: Linha = { agendados: 0, realizados: 0, faltas: 0, cancelados: 0, em_aberto: 0, pacientes: 0, minutos: null, com_tempo: 0, receita: 0, recebido: 0 };
-const fechar = (l: Linha) => ({ agendados: l.agendados, realizados: l.realizados, faltas: l.faltas, cancelados: l.cancelados, em_aberto: l.em_aberto, pacientes: l.pacientes, minutos: l.minutos, com_tempo: l.com_tempo,
+export const VAZIA: Linha = { agendados: 0, realizados: 0, faltas: 0, cancelados: 0, em_aberto: 0, pacientes: 0, minutos: null, com_tempo: 0, receita: 0, recebido: 0 };
+export const fechar = (l: Linha) => ({ agendados: l.agendados, realizados: l.realizados, faltas: l.faltas, cancelados: l.cancelados, em_aberto: l.em_aberto, pacientes: l.pacientes, minutos: l.minutos, com_tempo: l.com_tempo,
   // falta sobre quem deveria ter vindo: o cancelado avisou, e o em aberto ainda não chegou
   faltas_pct: l.realizados + l.faltas ? r1((l.faltas / (l.realizados + l.faltas)) * 100) : null, receita: r2(l.receita), recebido: r2(l.recebido), ticket: l.realizados ? r2(l.receita / l.realizados) : null });
 
-function periodo(ctx: Ctx, mesPedido?: string) {
+export function periodo(ctx: Ctx, mesPedido?: string) {
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone }), mes = mesPedido ?? hoje.slice(0, 7), ant = anterior(mes);
   if (mes > hoje.slice(0, 7)) throw new AppError(422, 'MES_FUTURO', 'Escolha um mês já iniciado');
   const parcial = mes === hoje.slice(0, 7) && hoje < ultimoDia(mes), corte = `${ant}-${hoje.slice(8)}`;

@@ -256,6 +256,7 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Unidades:** várias unidades na mesma conta, com paciente e prontuário únicos e salas, leitos, agenda e acesso de cada uma. Ver ADR-727.
 - **Tabela de Valores:** todos os preços numa tela, em várias tabelas, por unidade e com vigência, com reajuste simulado, planilha, porte cirúrgico, horário especial e desconto máximo por perfil. Ver ADR-728.
 - **Estoque, caixa e faturamento por unidade:** saldo, mínimo, contagem, compras e livro de controlados de cada unidade, transferência de material com conferência na chegada, caixa por unidade e lote TISS com o CNES e o CNPJ dela. Ver ADR-729.
+- **Comparar unidades:** atendimentos, faltas, ocupação, satisfação, receita, caixa, glosa e estoque de cada unidade lado a lado, contra o mês anterior, com aviso do que está fora do padrão e planilha. Ver ADR-730.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

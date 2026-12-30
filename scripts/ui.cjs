@@ -1576,6 +1576,32 @@ async function axe(p, seletor) {
     await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); const largos = await q.evaluate(() => (document.documentElement.scrollWidth <= innerWidth + 1 ? [] : [`página com ${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap, table')).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${e.className}`)]));
     check('no celular: não rola de lado', !largos.length, largos); await foto('teu-celular'); check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
     }
+    if (roda(32)) {
+    secao('32. Comparar unidades (ADR-730)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 }, acceptDownloads: true }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png`, fullPage: true }); }, texto = (x) => q.locator(x).textContent();
+    const espera = (sel, re) => q.waitForFunction(([x, r]) => new RegExp(r).test(document.querySelector(x)?.textContent ?? ''), [sel, re.source]);
+    let us = (await http('GET', '/branches')).unidades.filter((u) => u.ativa);
+    if (us.length === 1) {
+      await abrirAba(q, 'comparaunidades'); await espera('#cunUma', /mais de uma unidade/); check('com uma unidade, a tela explica quando a comparação aparece', await q.locator('#cunUma').isVisible() && !await q.locator('#cunTudo').isVisible() && !await q.locator('#cunCsv').isVisible());
+      await abrirAba(q, 'indicadores'); await q.waitForSelector('#kpiBody .kpi'); check('e o atalho não aparece em Indicadores', !await q.locator('#kpiComparar').isVisible());
+      await http('POST', '/branches', { nome: 'Unidade Ui Sul', sigla: 'uis', copiar_de: us[0].id }); us = (await http('GET', '/branches')).unidades.filter((u) => u.ativa);
+    }
+    const sul = us.find((u) => !u.principal); await q.reload(); await q.waitForSelector('#app:not([hidden])'); await q.waitForFunction(() => document.querySelectorAll('#unSeletor option').length > 2);
+    await abrirAba(q, 'unidades'); await q.waitForSelector('#unComparar:not([hidden])'); await q.click('#unComparar'); await q.waitForSelector('#cunTabela table');
+    const cab = await q.locator('#cunTabela thead th').allTextContents(); check('uma coluna por unidade e a do conjunto', cab.length === us.length + 2 && cab.at(-1) === 'Todas' && us.every((u) => cab.some((c) => c.includes(u.nome))), cab);
+    check('grupos e período comparado', /Atendimento/.test(await texto('#cunTabela')) && /Estoque hoje/.test(await texto('#cunTabela')) && /comparado com/.test(await texto('#cunPeriodo')) && !await q.locator('#tab-comparaunidades .tb-barra').count());
+    let v = await axe(q, '#tab-comparaunidades'); check('acessibilidade: comparar unidades', !v.length, v); await foto('cun-claro');
+    const mesAnt = await q.evaluate(() => { const [a, m] = document.querySelector('#cunMes').value.split('-').map(Number); return new Date(Date.UTC(a, m - 2, 1)).toISOString().slice(0, 7); }); await q.fill('#cunMes', mesAnt); await espera('#cunPeriodo', new RegExp(`^01/${mesAnt.slice(5)}/${mesAnt.slice(0, 4)} a `)); check('outro mês: fechado, sem corte', !/em andamento/.test(await texto('#cunPeriodo'))); await foto('cun-fechado');
+    const barra = async () => q.locator('#cunBarras li').count(); await q.selectOption('#cunIndicador', 'receita'); check('o indicador muda as barras e os seis meses', await barra() === us.length && /R\$/.test(await texto('#cunBarras')) && await q.locator('#cunMeses tbody tr').count() === 6, await texto('#cunBarras'));
+    const [d] = await Promise.all([q.waitForEvent('download'), q.click('#cunCsv')]), csv = require('fs').readFileSync(await d.path(), 'utf8'); check('planilha com o atual e o anterior de cada unidade', /unidades-\d{4}-\d{2}\.csv/.test(d.suggestedFilename()) && csv.includes(`${sul.nome} (período anterior)`) && csv.includes('Receita prevista (R$)'), csv.slice(0, 300));
+    await Promise.all([q.waitForEvent('load'), q.selectOption('#unSeletor', sul.id)]); await q.waitForSelector('#app:not([hidden])'); await q.waitForFunction((id) => document.querySelector('#unSeletor').value === id, sul.id);
+    await abrirAba(q, 'indicadores'); await q.waitForSelector('#kpiComparar:not([hidden])'); await q.click('#kpiComparar'); await q.waitForSelector('#cunTabela table'); check('com uma escolhida no topo, continua comparando todas', await q.locator('#cunTabela thead th').count() === us.length + 2);
+    await q.evaluate(() => { document.documentElement.dataset.tema = 'escuro'; }); await q.waitForTimeout(300); v = await axe(q, '#tab-comparaunidades'); check('acessibilidade: tema escuro', !v.length, v); await foto('cun-escuro');
+    await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); check('no celular: não rola de lado', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await foto('cun-celular');
+    check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
+    }
   } catch (e) {
     falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n').slice(0, 4).join(' ')}`);
     if (process.env.UI_SHOT && paginaAtual) await paginaAtual.screenshot({ path: `${process.env.UI_SHOT}/parou.png`, fullPage: true }).catch(() => {});

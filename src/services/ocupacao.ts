@@ -34,7 +34,7 @@ export async function mapa(db: Db, ctx: Ctx, q: z.infer<typeof mapaSchema>) {
        JOIN generate_series($2::date, $3::date, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
         AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until) AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)
        CROSS JOIN generate_series(0, 23) h(h)
-      WHERE t.active AND t.appointment_type = $1::appointment_type AND ($4::uuid IS NULL OR t.professional_id = $4)
+      WHERE t.active AND room_in_branch(t.room_id) AND t.appointment_type = $1::appointment_type AND ($4::uuid IS NULL OR t.professional_id = $4)
         AND t.start_time::interval < make_interval(hours => h.h + 1) AND t.end_time::interval > make_interval(hours => h.h)
       GROUP BY 1, 2, 3`, args);
   const { rows: uso } = await db.query(
@@ -42,7 +42,7 @@ export async function mapa(db: Db, ctx: Ctx, q: z.infer<typeof mapaSchema>) {
             coalesce(sum(extract(epoch FROM a.end_at - a.start_at) / 60) FILTER (WHERE a.status <> 'faltou'), 0)::int AS minutos,
             count(*) FILTER (WHERE a.status <> 'faltou')::int AS agendamentos, count(*) FILTER (WHERE a.status = 'faltou')::int AS faltas
        FROM appointments a
-      WHERE a.type = $1::appointment_type AND a.status::text = ANY($6) AND ($4::uuid IS NULL OR a.professional_id = $4)
+      WHERE in_branch(a.branch_id) AND a.type = $1::appointment_type AND a.status::text = ANY($6) AND ($4::uuid IS NULL OR a.professional_id = $4)
         AND (a.start_at AT TIME ZONE $5)::date BETWEEN $2 AND $3
       GROUP BY 1, 2, 3`, [...args, ctx.timezone, st]);
   const { rows: nomes } = await db.query(`SELECT id, name FROM professionals WHERE id = ANY($1)`,

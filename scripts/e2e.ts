@@ -8535,6 +8535,7 @@ async function main() {
     await secaoUnidades(q1);
     await secaoTabelaValores(q1);
     await secaoUnidadesEstoqueCaixa(q1);
+    await secaoComparaUnidades(q1);
   }
 
 
@@ -24331,4 +24332,68 @@ async function secaoUnidadesEstoqueCaixa(q1: (sql: string, params?: unknown[]) =
   try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT (SELECT count(*)::int FROM stock_transfers) AS t, (SELECT count(*)::int FROM stock_transfer_items) AS i, (SELECT count(*)::int FROM stock_transfer_lots) AS l, (SELECT count(*)::int FROM inventory_branch_mins) AS m`)).rows[0];
     for (const x of ['stock_transfers', 'stock_transfer_items', 'stock_transfer_lots', 'inventory_branch_mins']) { await c.query('SAVEPOINT s'); await c.query(`DELETE FROM ${x}`).then(() => neg.push('apagou'), (e) => neg.push(e.code)); await c.query('ROLLBACK TO s'); } await c.query('ROLLBACK'); } finally { c.release(); }
   check('tudo na auditoria; outro hospital não vê e o app não apaga', ['pedido', 'envio', 'recebimento', 'cancelamento', 'minimo_da_unidade'].every((x) => ac.includes(x)) && fora.t + fora.i + fora.l + fora.m === 0 && neg.length === 4 && neg.every((x) => x === '42501'), [ac, fora, neg]);
+}
+
+async function secaoComparaUnidades(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB12. Comparar unidades (ADR-730)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo', cod = (r: any) => r.body?.erro?.codigo;
+  const pelo = (quem: 'admin' | 'recepcao' | 'farmacia' | 'faturamento') => (m: string, p: string, b?: unknown, un?: string) => call(quem, m, `/api/v1${p}`, b, un ? { 'x-unidade': un } : {});
+  const A = pelo('admin'), Rc = pelo('recepcao'), F = pelo('farmacia'), Ft = pelo('faturamento');
+  const [mae] = await q1(`SELECT id, name FROM branches WHERE is_main`); let [norte] = await q1(`SELECT id, name FROM branches WHERE short_code = 'NORTE'`);
+  if (!norte) {
+    const so = (await Ft('GET', '/branches/compare')).body; check('com uma unidade só, não há o que comparar', so.unidades.length === 0 && so.total === null, so);
+    await A('POST', '/branches', { nome: 'Unidade Norte', sigla: 'NORTE', copiar_de: mae.id }); [norte] = await q1(`SELECT id, name FROM branches WHERE short_code = 'NORTE'`);
+  }
+  // um mês antigo, só deste teste: 30 na principal (3 faltas) e 30 na Norte (12 faltas); no anterior, 40 realizados na Norte
+  const MES = '2021-05', ANT = '2021-04', [sN] = await q1(`SELECT id FROM rooms WHERE branch_id = $1 AND kind = 'consultorio' LIMIT 1`, [norte.id]), [sM] = await q1(`SELECT id FROM rooms WHERE branch_id = $1 AND kind = 'consultorio' LIMIT 1`, [mae.id]);
+  const [mod] = await q1(`SELECT procedure_id, specialty_id, professional_id FROM appointments WHERE type = 'consulta' AND professional_id IS NOT NULL LIMIT 1`), pacs = (await q1(`SELECT id FROM patients ORDER BY created_at, id LIMIT 5`)).map((p) => p.id), [cv] = await q1(`SELECT id FROM insurers WHERE kind = 'convenio' LIMIT 1`);
+  let n = 0; const cria = async (sala: string, mes: string, qtd: number, faltas: number) => { const ids: string[] = []; for (let i = 0; i < qtd; i++) { n++;
+    const [a] = await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, specialty_id, professional_id, room_id, start_at, end_at, source, created_by)
+      VALUES ($1, $2, 'consulta', (SELECT subtype FROM appointments WHERE type = 'consulta' LIMIT 1), $3, $4, $5, $6, $7, $8, ($9::timestamp + make_interval(mins => $10)) AT TIME ZONE $11, ($9::timestamp + make_interval(mins => $10 + 10)) AT TIME ZONE $11, 'recepcao', 'teste') RETURNING id`,
+      [T, `CMP-${n}`, i < faltas ? 'faltou' : 'realizado', pacs[i % 5], mod.procedure_id, mod.specialty_id, mod.professional_id, sala, `${mes}-10 07:00`, (sala === sN.id ? 360 : 0) + i * 10, TZ]); ids.push(a.id); } return ids; };
+  const iM = await cria(sM.id, MES, 30, 3), iN = await cria(sN.id, MES, 30, 12); await cria(sN.id, ANT, 40, 0);
+  const conta = (ag: string, valor: number, st: string, ins: string | null) => q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status, amount_expected, billed_at) SELECT $1, a.id, a.patient_id, $3, $4::financial_status, $5, CASE WHEN $4 = 'faturado' THEN a.start_at END FROM appointments a WHERE a.id = $2 RETURNING id`, [T, ag, ins, st, valor]);
+  for (const ag of iM.slice(3, 15)) await conta(ag, 100, 'faturado', cv.id);
+  for (const [i, ag] of iN.slice(12, 24).entries()) { const [f] = await conta(ag, 200, 'faturado', cv.id); if (i < 6) await q1(`INSERT INTO claim_denials (tenant_id, financial_record_id, insurer_id, category, reason, amount, statement_date, appeal_deadline, status, created_by) VALUES ($1, $2, $3, 'administrativa', 'teste 730', 100, '2021-06-01', '2021-07-01', 'aberta', 'teste')`, [T, f.id, cv.id]); }
+  await conta(iN[25], 50, 'particular_pago', null);
+  for (const [ag, nota] of [[iN[12], 10], [iN[13], 2], [iN[14], 9], [iM[4], 9]] as const) await q1(`INSERT INTO satisfaction_surveys (tenant_id, appointment_id, patient_id, score, channel, created_by, created_at) SELECT $1, id, patient_id, $3, 'presencial', 'teste', start_at FROM appointments WHERE id = $2`, [T, ag, nota]);
+
+  const r = await Ft('GET', `/branches/compare?mes=${MES}`), b = r.body, uN = b.unidades?.find((u: any) => u.id === norte.id), uM = b.unidades?.find((u: any) => u.id === mae.id);
+  check('cada unidade com os seus atendimentos, faltas e o mês anterior', r.status === 200 && uM.atual.realizados === 27 && uM.atual.faltas_pct === 10 && uN.atual.realizados === 18 && uN.atual.faltas_pct === 40 && uN.anterior.realizados === 40 && uN.atual.por_tipo.consulta === 18 && b.periodo.parcial === false, [r.body?.erro, uM?.atual, uN?.atual]);
+  check('o conjunto soma as unidades, e o paciente das duas conta uma vez', b.total.atual.realizados === 45 && b.total.atual.faltas_pct === 25 && b.total.atual.pacientes === 5 && uM.atual.pacientes + uN.atual.pacientes > 5, b.total);
+  check('receita, ticket, faturado e glosa de cada unidade', uM.atual.receita === 1200 && uN.atual.receita === 2450 && uN.atual.recebido === 50 && uN.atual.faturado === 2400 && uN.atual.glosa_pct === 25 && uM.atual.glosa_pct === 0 && b.total.atual.receita === 3650, [uM.atual, uN.atual]);
+  check('satisfação de cada unidade', uN.atual.respostas === 3 && uN.atual.nps === 33 && uM.atual.nps === 100, [uN.atual.nps, uM.atual.nps]);
+  const at = b.atencao.filter((x: any) => x.unidade_id === norte.id).map((x: any) => x.assunto); check('aponta a unidade fora do padrão, e só ela', ['faltas', 'queda', 'glosa'].every((x) => at.includes(x)) && !b.atencao.some((x: any) => x.unidade_id === mae.id && x.assunto !== 'ocupacao'), b.atencao);
+  const pouco = (await Ft('GET', '/branches/compare?mes=2021-06')).body; check('com poucos atendimentos não aponta falta nem glosa', !pouco.atencao.some((x: any) => ['faltas', 'glosa'].includes(x.assunto)), pouco.atencao);
+  check('seis meses, com o anterior na série', b.meses.length === 6 && b.meses[5].mes === MES && b.meses[4].unidades[norte.id].realizados === 40 && b.meses[5].unidades[mae.id].receita === 1200 && b.meses[0].unidades[mae.id].realizados === 0, b.meses);
+
+  // os números são os das outras telas com a unidade escolhida
+  const hj = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), at0 = (await Ft('GET', '/branches/compare')).body, pa = at0.periodo;
+  const kpi = async (un?: string) => (await Ft('GET', `/indicators?de=${pa.de}&ate=${pa.ate}`, undefined, un)).body, cx = async (un?: string) => (await Ft('GET', `/cash/period?de=${pa.de}&ate=${pa.ate}`, undefined, un)).body.totais.total, fp = async (un?: string) => (await Ft('GET', `/faturamento/painel?de=${pa.de}&ate=${pa.ate}`, undefined, un)).body.total;
+  const dif: any[] = []; let ocupou = 0, comCaixa = 0, comFat = 0;
+  for (const [un, x] of [[undefined, at0.total.atual], ...at0.unidades.filter((u: any) => u.ativa).map((u: any) => [u.id, u.atual])] as [string | undefined, any][]) {
+    const k = await kpi(un), oc = k.ocupacao.reduce((s: any, o: any) => [s[0] + o.minutos_ocupados, s[1] + o.minutos_grade], [0, 0]), ocp = oc[1] ? Math.round((oc[0] / oc[1]) * 1000) / 10 : null, c = await cx(un), f = await fp(un);
+    if (oc[0]) ocupou++; if (c) comCaixa++; if (f.faturado) comFat++;
+    if (k.agendamentos.realizados !== x.realizados || k.taxas.absenteismo_pct !== x.faltas_pct || k.leitos.ativos !== x.leitos || k.leitos.ocupacao_pct !== x.leitos_pct || ocp !== x.ocupacao_pct || Math.abs(c - x.caixa) > 0.01 || Math.abs(f.faturado - x.faturado) > 0.01 || Math.abs((f.taxa_glosa ?? 0) - (x.glosa_pct ?? 0)) > 0.06) dif.push({ un, k: [k.agendamentos.realizados, k.taxas.absenteismo_pct, k.leitos.ativos, k.leitos.ocupacao_pct, ocp, c, f.faturado, f.taxa_glosa], x });
+  }
+  check('iguais aos de Indicadores, Caixa por período e Painel do Faturamento com a unidade escolhida', !dif.length && ocupou >= 2 && comCaixa >= 1 && comFat >= 1, [dif, ocupou, comCaixa, comFat]);
+  const ativas = at0.unidades.filter((u: any) => u.ativa), ks = [] as any[], os = [] as any[]; for (const x of ativas) { ks.push(await kpi(x.id)); os.push((await Ft('GET', '/occupancy-map?tipo=consulta&periodo=passado&semanas=4', undefined, x.id)).body); }
+  const kT = await kpi(), tot = (g: (k: any) => number) => ks.reduce((s, k) => s + g(k), 0); check('Indicadores seguem a unidade escolhida, e a soma fecha', ([(k) => k.agendamentos.total, (k) => k.leitos.ativos, (k) => k.leitos.altas, (k) => k.leitos.horas_ocupadas] as ((k: any) => number)[]).every((g, i) => Math.abs(tot(g) - g(kT)) <= (i === 3 ? ks.length : 0)) && ks.filter((k) => k.agendamentos.total).length >= 2, [ks.map((k) => [k.agendamentos.total, k.leitos]), kT.agendamentos.total, kT.leitos]);
+  const oT = (await Ft('GET', '/occupancy-map?tipo=consulta&periodo=passado&semanas=4')).body, soma = (m: any, c: string) => m.celulas.reduce((s: number, x: any) => s + x[c], 0), fecha = (c: string) => os.reduce((s, m) => s + soma(m, c), 0) === soma(oT, c);
+  check('o mapa de ocupação também', fecha('capacidade_minutos') && fecha('ocupado_minutos') && soma(oT, 'capacidade_minutos') > 0 && os.some((m) => soma(m, 'capacidade_minutos') < soma(oT, 'capacidade_minutos')), [os.map((m) => soma(m, 'ocupado_minutos')), soma(oT, 'ocupado_minutos')]);
+  const np = async (un?: string) => (await Ft('GET', '/ombudsman/nps?de=2021-05-01&ate=2021-05-31', undefined, un)); const nN = await np(norte.id); check('a pesquisa de satisfação também', nN.body.respostas === 3 && (await np()).body.respostas === 4, nN.body);
+  const inv = (await F('GET', '/inventory', undefined, norte.id)).body.itens.filter((i: any) => i.situacao !== 'ok').length; check('estoque abaixo do mínimo de cada unidade', at0.unidades.find((u: any) => u.id === norte.id).estoque.abaixo <= inv && at0.unidades.every((u: any) => Number.isInteger(u.estoque.abaixo) && Number.isInteger(u.estoque.vencendo)), [inv, at0.unidades.map((u: any) => u.estoque)]);
+  check('a unidade escolhida no topo não corta a comparação', (await Ft('GET', `/branches/compare?mes=${MES}`, undefined, norte.id)).body.unidades.length === b.unidades.length && b.restrito === false);
+  const fut = `${Number(hj.slice(0, 4)) + 1}-01`; check('perfil, mês futuro e mês inválido', (await Rc('GET', '/branches/compare')).status === 403 && (await F('GET', '/branches/compare')).status === 403 && cod(await Ft('GET', `/branches/compare?mes=${fut}`)) === 'MES_FUTURO' && (await Ft('GET', '/branches/compare?mes=2021-13')).status === 400);
+
+  // quem só acessa parte das unidades vê só elas
+  const [tres] = await q1(`INSERT INTO branches (tenant_id, name, short_code, created_by) VALUES ($1, 'Unidade Leste', 'LESTE', 'teste') RETURNING id`, [T]);
+  const u = (await A('POST', '/users', { nome: 'Fat Unidade', email: 'fat.un730@hospital.test', papel: 'faturamento' })).body, raw = (p: string, bd: object | undefined, tk?: string, m = 'POST') => fetch(`${BASE}/api/v1${p}`, { method: m, headers: { 'x-forwarded-for': '10.60.9.30', 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: bd ? JSON.stringify(bd) : undefined }).then(async (x) => ({ status: x.status, body: await x.json().catch(() => null) as any }));
+  const p1 = await raw('/auth/login', { email: 'fat.un730@hospital.test', senha: u.senha_provisoria }); await raw('/auth/password', { senha_atual: u.senha_provisoria, nova_senha: 'Unidade730Nova' }, p1.body.token); const tk = (await raw('/auth/login', { email: 'fat.un730@hospital.test', senha: 'Unidade730Nova' })).body.token;
+  await A('PUT', `/users/${u.usuario.id}/branches`, { unidades: [mae.id, tres.id] }); const pr = (await raw(`/branches/compare?mes=${MES}`, undefined, tk, 'GET')).body;
+  check('com acesso a parte, compara só essas e o conjunto é o delas', pr.restrito === true && pr.unidades.length === 2 && !pr.unidades.some((x: any) => x.id === norte.id) && pr.total.atual.realizados === 27, pr.erro ?? pr.unidades?.map((x: any) => x.nome));
+  await A('PUT', `/users/${u.usuario.id}/branches`, { unidades: [mae.id] }); check('com acesso a uma só, não há comparação', (await raw(`/branches/compare?mes=${MES}`, undefined, tk, 'GET')).body.unidades.length === 0);
+  await q1(`UPDATE branches SET active = false WHERE id = $1`, [tres.id]); const [d] = [(await Ft('GET', `/branches/compare?mes=${MES}`)).body]; check('unidade desativada sem movimento sai da comparação', !d.unidades.some((x: any) => x.id === tres.id));
+  const c = await pool.connect(); let fora = -1; try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT count(*)::int AS n FROM appointments WHERE protocol LIKE 'CMP-%'`)).rows[0].n; await c.query('ROLLBACK'); } finally { c.release(); }
+  check('outro hospital não entra na conta', fora === 0, fora);
 }

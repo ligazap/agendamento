@@ -175,6 +175,7 @@ import * as itv from '../services/intervaloExames.js';
 import * as ssn from '../services/saldoSessoes.js';
 import * as dex from '../services/documentosExigidos.js';
 import * as unidades from '../services/unidades.js';
+import * as comparaUn from '../services/comparaUnidades.js';
 import * as valores from '../services/tabelaValores.js';
 import * as obi from '../services/registroObito.js';
 import * as vpr from '../services/vagasProtegidas.js';
@@ -649,6 +650,10 @@ api.post('/api-keys/:id/revoke', allow('admin'), h(async (req, res) => {
 
 // ---- unidades da mesma conta (ADR-727)
 api.get('/branches', allow(...STAFF), h(async (req, res) => { res.json(await tx(req, (db) => unidades.listar(db, req.ctx))); }));
+api.get('/branches/compare', allow('faturamento', 'admin'), h(async (req, res) => {   // ADR-730
+  const q = comparaUn.compararSchema.parse(req.query);
+  res.json(await tx(req, (db) => comparaUn.comparar(db, req.ctx, q)));
+}));
 api.post('/branches', allow('admin'), h(async (req, res) => {
   const b = unidades.criarSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => unidades.criar(db, req.ctx, b)));
