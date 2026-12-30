@@ -27,7 +27,7 @@ A etapa 1 (ADR-727) separou salas, leitos, agenda e acesso. Estoque, caixa e fat
 
 ## Consequências
 
-- Continuam do hospital inteiro: contas a pagar, bancos, conciliação de cartões, fluxo de caixa, contabilidade, custos, margem por convênio, honorários, DMED e vacinas.
+- Continuam do hospital inteiro: faturamento do SUS (APAC, BPA e AIH), contas a pagar, bancos, conciliação de cartões, fluxo de caixa, contabilidade, custos, margem por convênio, honorários, DMED e vacinas.
 - A NFS-e sai pelo CNPJ do hospital. Se a unidade tem CNPJ próprio, a simulação avisa. Emitir por unidade exige inscrição municipal e certificado de cada uma.
 - Com "Todas as unidades" no topo, a situação do item compara a soma com o mínimo do item. Para ver a falta de uma unidade, escolha-a no topo.
 - O nome do caixa não se repete entre unidades.
