@@ -16,6 +16,7 @@ import { MEU_DIA_SQL as LIGACAO_QT_SQL } from './ligacaoQuimio.js';
 import { MEU_DIA_SQL as ALTO_CUSTO_SQL } from './altoCusto.js';
 import { MEU_DIA_SQL as LEITURA_SQL } from './leituraResultado.js';
 import { MEU_DIA_SQL as FRASCOS_SQL } from './aproveitamentoFrascos.js';
+import { MEU_DIA_SQL as ENTRE_UNIDADES_SQL } from './transferenciaEstoque.js';
 import { MEU_DIA_SQL as TRANSFERENCIA_SQL } from './transferenciaHospital.js';
 import { MEU_DIA_SQL as PREPARO_SQL } from './preparoCirurgia.js';
 import { MEU_DIA_SQL as SOCIAL_SQL } from './servicoSocial.js';
@@ -25,7 +26,7 @@ import { MEU_DIA_SQL as DIMENS_SQL } from './dimensionamento.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
-  sql: string; descricao: (n: number, extra: number) => string; alerta?: boolean;
+  sql: string; descricao: (n: number, extra: number) => string; alerta?: boolean; soUnidades?: boolean;   // soUnidades: só com mais de uma unidade
 };
 
 // $1 = fuso do hospital. Cada consulta devolve (n, extra): extra é o "vencido" que torna o cartão um alerta.
@@ -91,13 +92,13 @@ const INDICADORES: Indicador[] = [
     sql: `SELECT count(*)::int AS n, 0 AS extra FROM waitlist WHERE status::text = 'aguardando'`,
     descricao: (n) => (n ? `${n} paciente(s) aguardando vaga` : 'Ninguém aguardando') },
   { id: 'estoque', titulo: 'Estoque abaixo do mínimo', aba: 'estoque', perfis: ['farmacia', 'admin'], icone: 'caixa', alerta: true,
-    sql: `SELECT count(*) FILTER (WHERE quantity_on_hand < min_stock)::int AS n,
-                 count(*) FILTER (WHERE quantity_on_hand = 0 AND min_stock > 0)::int AS extra
-            FROM inventory_items WHERE active`,
+    sql: `SELECT count(*) FILTER (WHERE s.saldo < s.minimo)::int AS n,
+                 count(*) FILTER (WHERE s.saldo = 0 AND s.minimo > 0)::int AS extra
+            FROM inventory_items i CROSS JOIN LATERAL inventory_saldo(i.id) s WHERE i.active`,
     descricao: (n, e) => (n ? `${n} item(ns) abaixo do mínimo${e ? `, ${e} zerado(s)` : ''}` : 'Estoque acima do mínimo') },
   // linhas do livro sem a segunda conferência (ADR-699)
   { id: 'controlados', titulo: 'Livro de controlados', aba: 'controlados', perfis: ['farmacia', 'admin'], icone: 'prancheta', alerta: true,
-    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE created_at < now() - interval '3 days')::int AS extra FROM controlled_ledger WHERE checked_at IS NULL`,
+    sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE created_at < now() - interval '3 days')::int AS extra FROM controlled_ledger WHERE checked_at IS NULL AND in_branch(branch_id)`,
     descricao: (n, e) => (n ? `${n} linha(s) sem conferência${e ? `, ${e} há mais de 3 dias` : ''}` : 'Livro conferido') },
   { id: 'glosas', titulo: 'Glosas em aberto', aba: 'glosas', perfis: ['faturamento', 'admin'], icone: 'documento', alerta: true,
     sql: `SELECT count(*)::int AS n, count(*) FILTER (WHERE appeal_deadline <= (now() AT TIME ZONE $1)::date + 5)::int AS extra
@@ -124,6 +125,9 @@ const INDICADORES: Indicador[] = [
   // sobra de frasco aberto (ADR-719)
   { id: 'frascos', titulo: 'Frascos abertos', aba: 'frascos', perfis: ['farmacia', 'admin'], icone: 'caixa', alerta: true, sql: FRASCOS_SQL,
     descricao: (n, e) => (n ? `${n} frasco(s) com sobra${e ? `, ${e} vencido(s) a descartar` : ''}` : 'Nenhuma sobra de frasco') },
+  // material a separar para outra unidade ou a conferir na chegada (ADR-729)
+  { id: 'estoque_unidades', titulo: 'Material entre unidades', aba: 'estoqueunidades', perfis: ['farmacia', 'admin'], icone: 'caixa', alerta: true, soUnidades: true, sql: ENTRE_UNIDADES_SQL,
+    descricao: (n, e) => (n ? `${n} a separar ou receber${e ? `, ${e} urgente(s) ou há mais de dois dias a caminho` : ''}` : 'Nada a separar nem a receber') },
   // pedido de vaga, vaga aceita ou paciente a caminho (ADR-720)
   { id: 'transferencias', titulo: 'Transferências entre hospitais', aba: 'transferencias', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: TRANSFERENCIA_SQL,
     descricao: (n, e) => (n ? `${n} em andamento${e ? `, ${e} esperando vaga há muito tempo` : ''}` : 'Nenhuma transferência em andamento') },
@@ -147,7 +151,8 @@ const INDICADORES: Indicador[] = [
 ];
 
 export async function painel(db: Db, ctx: Ctx) {
-  const meus = INDICADORES.filter((i) => i.perfis.includes(ctx.role));
+  const varias = (await db.query(`SELECT tem_unidades($1) AS v`, [ctx.tenantId])).rows[0].v as boolean;
+  const meus = INDICADORES.filter((i) => i.perfis.includes(ctx.role) && (varias || !i.soUnidades));
   const indicadores = [], achados = new Map<string, { n?: unknown; extra?: unknown }>();
   for (let k = 0; k < meus.length; k += 10) {   // dez indicadores por consulta: menos idas ao banco
     const sql = meus.slice(k, k + 10).map((i) => `SELECT '${i.id}' AS id, to_jsonb(q) AS r FROM (${i.sql}) q`).join(' UNION ALL ');

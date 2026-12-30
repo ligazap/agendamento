@@ -8534,6 +8534,7 @@ async function main() {
     await secaoDuasEtapasCopiaContingencia(q1);
     await secaoUnidades(q1);
     await secaoTabelaValores(q1);
+    await secaoUnidadesEstoqueCaixa(q1);
   }
 
 
@@ -22984,7 +22985,7 @@ async function secaoFichasControladosCompra(q1: (sql: string, params?: unknown[]
   const a2 = await ag(`${mais(1)} 09:00`, 2), a3 = await ag(`${mais(1)} 09:20`, 3);
   for (const a of [a2, a3]) await q1(`INSERT INTO inventory_reservations (tenant_id, appointment_id, inventory_item_id, quantity) VALUES ($1, $2, $3, 1)`, [T, a.id, ME]);
   await q1(`UPDATE inventory_items SET quantity_reserved = 2 WHERE id = $1`, [ME]);
-  await q1(`UPDATE inventory_items SET quantity_reserved = 11 WHERE id = $1`, [ME]); check('saída avulsa não toca no reservado', cod(await http('POST', `/controlled/lots/${l0}/output`, fa, { quantidade: 1, destino: 'setor', documento: 'REQ 2' })) === 'RESERVADO'); await q1(`UPDATE inventory_items SET quantity_reserved = 2 WHERE id = $1`, [ME]);
+  await q1(`UPDATE inventory_reservations SET quantity = 10 WHERE appointment_id = $1`, [a3.id]); check('saída avulsa não toca no reservado', cod(await http('POST', `/controlled/lots/${l0}/output`, fa, { quantidade: 1, destino: 'setor', documento: 'REQ 2' })) === 'RESERVADO'); await q1(`UPDATE inventory_reservations SET quantity = 1 WHERE appointment_id = $1`, [a3.id]);
   await withTenantTx(T, (db: any) => inv.settlePorAgendamento(db, ctx, [a2.id, a3.id], 'baixa'));
   L = await livro(); const ult = L.item.linhas.slice(-2);
   check('baixa do atendimento entra sozinha, uma linha por movimento, com o protocolo e o saldo corrido', ult.map((x: any) => x.saldo).join() === '10.5,9.5' && ult[0].historico.includes('AG-698-2') && ult[1].historico.includes('AG-698-3'), ult);
@@ -23045,7 +23046,7 @@ async function secaoFichasControladosCompra(q1: (sql: string, params?: unknown[]
   check('auditoria dos três módulos', ['criacao', 'alteracao', 'inativacao', 'assinatura', 'correcao', 'livro_aberto', 'livro_encerrado', 'perda', 'saida', 'conferencia', 'conferencia_com_ressalva', 'livro_impresso', 'reposicao'].every((k) => au.includes(k)), au);
   const novas = ['clinical_forms', 'clinical_form_entries', 'controlled_ledger'];
   const [rl] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, has_table_privilege('ligasystem_app', 'controlled_ledger', 'INSERT') AS ins,
-    has_function_privilege('ligasystem_app', 'controlled_ledger_escrever(uuid,bigint,text,numeric,uuid,text,uuid,text)', 'EXECUTE') AS esc FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
+    has_function_privilege('ligasystem_app', 'controlled_ledger_escrever(uuid,bigint,text,numeric,uuid,text,uuid,text,uuid)', 'EXECUTE') AS esc FROM pg_class c WHERE c.relname = ANY($1)`, [novas]);
   check('RLS nas 3 tabelas, sem DELETE; o livro só o banco escreve', rl.rls === 3 && rl.pol === 3 && !rl.del && !rl.ins && !rl.esc, rl);
 }
 
@@ -24218,4 +24219,116 @@ async function secaoTabelaValores(q1: (sql: string, params?: unknown[]) => Promi
   try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT (SELECT count(*)::int FROM price_tables) AS t, (SELECT count(*)::int FROM price_items) AS i, (SELECT count(*)::int FROM price_batches) AS b, (SELECT count(*)::int FROM procedure_pricing) AS g, (SELECT count(*)::int FROM prices WHERE table_id = $1) AS p`, [part.id])).rows[0];
     for (const x of ['DELETE FROM prices', 'UPDATE prices SET price = 1', 'DELETE FROM price_tables', 'UPDATE price_batches SET items = 1']) { await c.query('SAVEPOINT s'); await c.query(x).then(() => neg.push('ok'), (e) => neg.push(e.code)); await c.query('ROLLBACK TO s'); } await c.query('ROLLBACK'); } finally { c.release(); }
   check('outro hospital não vê nada, e preço gravado não se altera nem se apaga', fora.t === 1 && fora.i === 0 && fora.b === 0 && fora.g === 0 && fora.p === 0 && neg.every((x) => x === '42501'), [fora, neg]);
+}
+
+/** Unidades, etapa 2: estoque, caixa e faturamento de cada uma (ADR-729). Vem depois da B9, que cria as unidades. */
+async function secaoUnidadesEstoqueCaixa(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB11. Unidades: estoque, transferência, caixa e faturamento de cada uma (ADR-729)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo', ANA = '30000000-0000-4000-8000-000000000001', PROC = '10101012-ONC1';
+  const dia = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: TZ }), hoje = dia(0), cod = (r: any) => r.body?.erro?.codigo;
+  const pelo = (quem: 'admin' | 'recepcao' | 'farmacia' | 'faturamento') => (m: string, p: string, b?: unknown, un?: string, h: Record<string, string> = {}) => call(quem, m, `/api/v1${p}`, b, { ...(un ? { 'x-unidade': un } : {}), ...h });
+  const A = pelo('admin'), Rc = pelo('recepcao'), F = pelo('farmacia'), Ft = pelo('faturamento');
+  const [mae] = await q1(`SELECT id, name FROM branches WHERE is_main`); let [norte] = await q1(`SELECT id, name FROM branches WHERE short_code = 'NORTE'`);
+  if (!norte) { await A('POST', '/branches', { nome: 'Unidade Norte', sigla: 'NORTE', cnpj: '11.222.333/0001-81', cnes: '1234567', copiar_de: mae.id }); [norte] = await q1(`SELECT id, name FROM branches WHERE short_code = 'NORTE'`); }
+  await q1(`UPDATE branches SET cnpj = '11222333000181', cnes = '1234567' WHERE id = $1`, [norte.id]);
+  const novo = async (code: string, nome: string, min = 0) => (await q1(`INSERT INTO inventory_items (tenant_id, code, name, category, unit, min_stock) VALUES ($1, $2, $3, 'medicamento', 'amp', $4) RETURNING id`, [T, code, nome, min]))[0].id as string;
+  const GA = await novo('UN-GAZE', 'Gazina 729', 5), CT = await novo('UN-CTRL', 'Morfexa 729'), ent = (i: string, q: number, lote: string, un?: string, val = dia(200)) => F('POST', `/inventory/${i}/entries`, { quantidade: q, lote, validade: val, nota: 'NF 729', unidade_id: un });
+  const saldo = async (i: string, un?: string) => { const x = (await F('GET', '/inventory', undefined, un)).body.itens.find((k: any) => k.id === i); return [Number(x.saldo), Number(x.reservado)]; };
+
+  // ---- estoque de cada unidade
+  const sem = await ent(GA, 5, 'G1'), e1 = await ent(GA, 10, 'G1', mae.id), e2 = await ent(GA, 6, 'G0', mae.id, dia(60)), geral = (await F('GET', '/inventory')).body.itens.find((i: any) => i.id === GA);
+  check('entrada pede a unidade; cada uma tem o seu saldo e o total soma', cod(sem) === 'ESCOLHA_A_UNIDADE' && e1.status === 201 && e2.status === 201 && String(await saldo(GA, mae.id)) === '16,0' && String(await saldo(GA, norte.id)) === '0,0' && Number(geral.saldo) === 16 && geral.por_unidade.find((u: any) => u.id === mae.id).saldo === 16, [sem.body, geral]);
+  const m1 = await F('PATCH', `/inventory/${GA}`, { minimo: 8, unidade_id: norte.id }), minDe = async (un?: string) => Number((await F('GET', '/inventory', undefined, un)).body.itens.find((i: any) => i.id === GA).minimo);
+  check('o mínimo pode ser próprio da unidade', m1.status === 200 && await minDe(norte.id) === 8 && await minDe(mae.id) === 5 && (await F('PATCH', `/inventory/${GA}`, { minimo: null })).status === 400 && (await F('PATCH', `/inventory/${GA}`, { minimo: 3, prazo_dias: 2, unidade_id: norte.id })).status === 400, m1.body);
+
+  // ---- transferência
+  const op = (await F('GET', `/stock-transfers/options?origem_id=${mae.id}&destino_id=${norte.id}`)).body.itens.find((i: any) => i.id === GA);
+  check('a sugestão completa o mínimo do destino', op?.livre === 16 && op.no_destino === 0 && op.sugestao === 8, op);
+  const pede = (itens: object[], b: object = {}) => F('POST', '/stock-transfers', { origem_id: mae.id, destino_id: norte.id, itens, ...b });
+  check('pedido conferido: mesma unidade, item repetido, item inexistente e perfil', (await pede([{ item_id: GA, quantidade: 1 }], { destino_id: mae.id })).status === 400 && (await pede([{ item_id: GA, quantidade: 1 }, { item_id: GA, quantidade: 2 }])).status === 400 && (await pede([{ item_id: crypto.randomUUID(), quantidade: 1 }])).status === 404 && (await Rc('POST', '/stock-transfers', {})).status === 403);
+  const t1 = (await pede([{ item_id: GA, quantidade: 8 }], { urgente: true, observacao: 'Repor a sala' })).body, tv = (await F('GET', `/stock-transfers/${t1?.id}`)).body, g0 = tv?.itens?.[0]?.na_origem ?? [];
+  check('o pedido não mexe no estoque e já sugere o lote que vence primeiro', /^TE-\d{4}-\d{6}$/.test(t1?.codigo) && t1.situacao === 'solicitada' && String(await saldo(GA, mae.id)) === '16,0' && g0[0]?.lote === 'G0' && g0[0].sugerido === 6 && g0[1].sugerido === 2, tv);
+  const alem = await F('POST', `/stock-transfers/${t1.id}/send`, { lotes: [{ lote_id: g0[0].id, quantidade: 7 }] }), env = await F('POST', `/stock-transfers/${t1.id}/send`, { transportador: 'Motoboy 7' });
+  check('não sai mais do que o lote tem; no caminho não conta em nenhuma das duas', cod(alem) === 'LOTE_SEM_SALDO' && env.body?.situacao === 'enviada' && env.body.itens[0].enviado === 8 && String(await saldo(GA, mae.id)) === '8,0' && String(await saldo(GA, norte.id)) === '0,0' && cod(await F('POST', `/stock-transfers/${t1.id}/send`, {})) === 'TRANSFERENCIA_SITUACAO', [alem.body, env.body]);
+  const dg = (await F('GET', '/meu-dia', undefined, norte.id)).body, md = dg?.indicadores?.find((i: any) => i.id === 'estoque_unidades');
+  check('Meu dia de quem recebe mostra a carga', md?.total >= 1 && md.tom === 'alerta', md ?? dg);
+  const l2 = env.body.itens[0].lotes.find((l: any) => l.lote === 'G1'), semMot = await F('POST', `/stock-transfers/${t1.id}/receive`, { diferencas: [{ id: l2.id, recebido: 1 }] }), amais = await F('POST', `/stock-transfers/${t1.id}/receive`, { diferencas: [{ id: l2.id, recebido: 3, motivo: 'veio a mais' }] });
+  const rec = await F('POST', `/stock-transfers/${t1.id}/receive`, { diferencas: [{ id: l2.id, recebido: 1, motivo: 'uma ampola quebrada' }] }), mv = await q1(`SELECT type::text AS t, sum(quantity)::float AS q, bool_and(branch_id = CASE WHEN type::text = 'envio' THEN $2::uuid ELSE $3::uuid END) AS un FROM inventory_movements WHERE inventory_item_id = $1 AND note LIKE $4 GROUP BY 1 ORDER BY 1`, [GA, mae.id, norte.id, `${t1.codigo}%`]);
+  check('receber menos exige o motivo; o que faltou vira descarte, e nada disso é consumo', semMot.status === 400 && cod(amais) === 'RECEBIDO_A_MAIS' && rec.body?.situacao === 'recebida' && rec.body.itens[0].recebido === 7 && String(await saldo(GA, norte.id)) === '7,0' && mv.map((m) => `${m.t}:${m.q}`).sort().join() === 'descarte:1,envio:8,recebimento:8' && mv.every((m) => m.un), [semMot.body, amais.body, rec.body, mv]);
+  const [cs] = await q1(`SELECT i.quantity_on_hand::float AS item, (SELECT sum(quantity)::float FROM inventory_lots WHERE inventory_item_id = i.id) AS lotes FROM inventory_items i WHERE i.id = $1`, [GA]); check('o total do item fecha com os lotes', cs.item === 15 && cs.lotes === 15, cs);
+  const t2 = (await pede([{ item_id: GA, quantidade: 3 }])).body; await F('POST', `/stock-transfers/${t2.id}/send`, {}); const cn = await F('POST', `/stock-transfers/${t2.id}/cancel`, { motivo: 'carro quebrou' });
+  check('cancelar depois do envio devolve à origem', cn.body?.situacao === 'cancelada' && String(await saldo(GA, mae.id)) === '8,0' && cod(await F('POST', `/stock-transfers/${t2.id}/receive`, {})) === 'TRANSFERENCIA_SITUACAO', cn.body);
+
+  // ---- controlados: um livro por unidade
+  await ent(CT, 10, 'M1', mae.id); await F('PUT', `/controlled/items/${CT}`, { lista: 'A1' }); const t3 = (await pede([{ item_id: CT, quantidade: 4 }])).body; const e3 = await F('POST', `/stock-transfers/${t3.id}/send`, {}), k3 = await F('POST', `/stock-transfers/${t3.id}/receive`, {});
+  const livro = async (un?: string) => (await F('GET', `/controlled/items/${CT}?de=${hoje}&ate=${hoje}`, undefined, un)).body, lm = await livro(mae.id), ln = await livro(norte.id), lt = await livro(), pc = (await F('GET', '/controlled')).body.itens.find((i: any) => i.id === CT);
+  check('controlado: saída num livro, entrada no outro, com numeração e saldo próprios', lm.item.linhas.length === 2 && lm.item.balanco.final === 6 && lm.item.linhas.at(-1).tipo === 'saida' && ln.item.linhas.length === 1 && ln.item.linhas[0].numero === 1 && ln.item.linhas[0].tipo === 'entrada' && ln.item.balanco.final === 4 && lt.livros.length === 2 && pc.saldo === 10 && pc.confere, [e3.body?.erro, k3.body?.erro, lm.item, ln.item, pc]);
+  const bk = await fetch(`${BASE}/api/v1/controlled/book`, { method: 'POST', headers: { authorization: `Bearer ${KEYS.farmacia}`, 'content-type': 'application/json' }, body: JSON.stringify({ de: hoje, ate: hoje }) }).then((r) => r.text());
+  check('o livro impresso sai com uma folha por unidade', bk.includes(`Morfexa 729 · ${mae.name}`) && bk.includes(`Morfexa 729 · ${norte.name}`));
+
+  // ---- o atendimento usa o estoque da unidade em que acontece
+  const [proc] = await q1(`SELECT id FROM procedures WHERE code = $1`, [PROC]), [sN] = await q1(`SELECT id FROM rooms WHERE branch_id = $1 AND kind = 'consultorio' AND active LIMIT 1`, [norte.id]), [sM] = await q1(`SELECT id FROM rooms WHERE branch_id = $1 AND kind = 'consultorio' AND active LIMIT 1`, [mae.id]);
+  const pac = (await Rc('POST', '/patients', { ...newPatient(7290), nome: 'Paciente Estoque 729' })).body;
+  const inv = await import('../src/services/inventory.js'), { withTenantTx } = await import('../src/db.js'), ctx: any = { tenantId: T, actorName: 'Enfermagem', timezone: TZ, role: 'admin', settings: { inventory_policy: 'alert' }, requestId: crypto.randomUUID(), actorType: 'user', actorId: 'e2e', origin: 'recepcao', ip: '' };
+  let seq = 0; const atende = async (sala: string, quando: string, hora: string, st = 'agendado', extra: { ins?: string; pac?: string } = {}) => (await q1(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, professional_id, room_id, start_at, end_at, source, created_by)
+    VALUES ($1, $2, 'consulta', 'primeira_consulta', $3, $4, $5, $6, $7, ($8::date + $9::time) AT TIME ZONE 'America/Sao_Paulo', ($8::date + $9::time + interval '10 minutes') AT TIME ZONE 'America/Sao_Paulo', 'recepcao', 'e2e') RETURNING id, protocol`, [T, `UN729-${++seq}`, st, extra.pac ?? pac.id, proc.id, ANA, sala, quando, hora]))[0];
+  await q1(`INSERT INTO procedure_items (tenant_id, procedure_id, inventory_item_id, quantity) VALUES ($1, $2, $3, 2)`, [T, proc.id, GA]);
+  const aN = await atende(sN.id, dia(35), '21:10'); await withTenantTx(T, async (db: any) => inv.reserve(db, ctx, aN.id, await inv.requirements(db, proc.id, null, true, undefined as any, norte.id), new Date(`${dia(35)}T21:10:00-03:00`), norte.name));
+  check('a reserva fica na unidade do atendimento', String(await saldo(GA, norte.id)) === '7,2' && String(await saldo(GA, mae.id)) === '8,0', [await saldo(GA, norte.id), await saldo(GA, mae.id)]);
+  const volta = (await F('POST', '/stock-transfers', { origem_id: norte.id, destino_id: mae.id, itens: [{ item_id: GA, quantidade: 6 }] })).body, vl = (await F('GET', `/stock-transfers/${volta.id}`)).body.itens[0].na_origem;
+  const res = await F('POST', `/stock-transfers/${volta.id}/send`, { lotes: vl.map((l: any) => ({ lote_id: l.id, quantidade: l.saldo })) }); check('o reservado não é transferido', cod(res) === 'ESTOQUE_INSUFICIENTE' && res.body.erro.mensagem.includes('5 amp'), res.body); await F('POST', `/stock-transfers/${volta.id}/cancel`, { motivo: 'não precisa mais' });
+  await withTenantTx(T, (db: any) => inv.settlePorAgendamento(db, ctx, aN.id, 'baixa')); check('a baixa sai do lote da unidade', String(await saldo(GA, norte.id)) === '5,0' && String(await saldo(GA, mae.id)) === '8,0', [await saldo(GA, norte.id), await saldo(GA, mae.id)]);
+
+  // a busca de horários confere o estoque de cada unidade
+  const VZ = await novo('UN-CRIT', 'Critico 729'); await ent(VZ, 50, 'V1', mae.id); await q1(`INSERT INTO procedure_items (tenant_id, procedure_id, inventory_item_id, quantity, critical) VALUES ($1, $2, $3, 1, true)`, [T, proc.id, VZ]);
+  const vagas = async () => { const r = (await Rc('GET', `/availability?${new URLSearchParams({ tipo: 'consulta', procedimento_codigo: PROC, profissional_id: ANA, data_inicio: weekday(40), data_fim: weekday(52), limite: '100', max_por_dia: '50' })}`)).body; return { us: [...new Set((r.resultados?.[0]?.slots ?? []).map((s: any) => s.local.unidade))].sort(), txt: JSON.stringify(r) }; };
+  const [pol] = await q1(`SELECT settings->>'inventory_policy' AS p FROM tenants WHERE id = $1`, [T]), v1 = await vagas(); await ent(VZ, 5, 'V1', norte.id); const v2 = await vagas();
+  check('sem o item crítico na unidade, os horários dela somem até o material chegar', pol.p === 'block' ? v1.us.join() === mae.name && v1.txt.includes(`Sem estoque em ${norte.name}`) && v2.us.includes(norte.name) && v2.us.length === 2 : v2.us.length === 2, [pol, v1.us, v2.us]);
+
+  // ---- contagem, compra e recolhimento
+  const cg = (un: string) => F('POST', '/inventory/counts', { categoria: 'kit', unidade_id: un }), kt = await novo('UN-KIT', 'Kit 729'); await q1(`UPDATE inventory_items SET category = 'kit' WHERE id = $1`, [kt]); await ent(kt, 3, 'K1', mae.id); await ent(kt, 2, 'K1', norte.id);
+  const c1 = await cg(mae.id), c2 = await cg(norte.id), c3 = await cg(norte.id); check('cada unidade conta o seu, ao mesmo tempo', c1.status === 201 && c2.status === 201 && c3.status === 409 && c2.body.unidade === norte.name && c2.body.itens.filter((i: any) => i.item === 'Kit 729').length === 1 && c2.body.itens.find((i: any) => i.item === 'Kit 729').sistema === 2, [c1.body?.erro, c2.body, cod(c3)]);
+  for (const c of [c1, c2]) await F('POST', `/inventory/counts/${c.body.id}/cancel`, { motivo: 'fim do teste' });
+  const po = await F('POST', '/purchase-orders', { itens: [{ item_id: GA, quantidade: 4 }], unidade_id: norte.id }), vejo = async (un: string) => ((await F('GET', '/purchase-orders?situacao=abertos', undefined, un)).body.pedidos as any[]).some((p) => p.id === po.body?.id), prev = async (un: string) => (await F('GET', '/purchase-orders/suggestion?cobertura=30&todos=1', undefined, un)).body.itens.find((i: any) => i.item_id === GA);
+  const pn = await prev(norte.id), pm = await prev(mae.id); check('a compra é da unidade, e a previsão lê o consumo dela', po.body?.unidade === norte.name && await vejo(norte.id) && !await vejo(mae.id) && pn.a_receber === 4 && pm.a_receber === 0 && pn.consumo_mes > 0 && pm.consumo_mes === 0 && pn.disponivel === 5 && pm.disponivel === 8, [po.body, pn, pm]);
+  const [forn] = await q1(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Fornecedor 729') RETURNING id`, [T]); await A('POST', `/purchase-orders/${po.body.id}/approve`, { fornecedor_id: forn.id, precos: [{ item_id: GA, preco_unitario: 2 }] }); await F('POST', `/purchase-orders/${po.body.id}/send`, {});
+  const rp = await F('POST', `/purchase-orders/${po.body.id}/receive`, { nota_fiscal: 'NF 7291', itens: [{ item_id: GA, quantidade: 4, lote: 'G9', validade: dia(300) }] }, mae.id); check('a compra recebida entra na unidade do pedido', rp.body?.situacao === 'recebido' && String(await saldo(GA, norte.id)) === '9,0', rp.body);
+  const t4 = (await pede([{ item_id: kt, quantidade: 1 }])).body; await F('POST', `/stock-transfers/${t4.id}/send`, {}); const lk = await q1(`SELECT id FROM inventory_lots WHERE inventory_item_id = $1 AND quantity > 0`, [kt]), rl = await F('POST', '/lot-recalls', { produto: 'Kit 729', lote: 'K1', origem: 'fabricante', risco: 'medio', motivo: 'Selagem com falha no lote', avisar_pacientes: false, itens: lk.map((l) => ({ fonte: 'estoque', id: l.id })) }, norte.id);
+  const lin = (await F('GET', `/stock-transfers/${t4.id}`)).body.itens[0].lotes[0], barra = await F('POST', `/stock-transfers/${t4.id}/receive`, {}), zero = await F('POST', `/stock-transfers/${t4.id}/receive`, { diferencas: [{ id: lin.id, recebido: 0, motivo: 'lote recolhido no caminho' }] });
+  check('lote recolhido sai de todas as unidades, e o que estava a caminho não entra', rl.status === 201 && String(await saldo(kt, mae.id)) === '0,0' && String(await saldo(kt, norte.id)) === '0,0' && cod(barra) === 'LOTE_RECOLHIDO' && zero.body?.situacao === 'recebida', [rl.body, barra.body, zero.body]);
+
+  // ---- quem só acessa uma unidade
+  const u = (await A('POST', '/users', { nome: 'Farma Unidade', email: 'farma.un729@hospital.test', papel: 'farmacia' })).body, raw = (p: string, b: object, tk?: string, m = 'POST') => fetch(`${BASE}/api/v1${p}`, { method: m, headers: { 'x-forwarded-for': '10.60.9.29', 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: m === 'GET' ? undefined : JSON.stringify(b) }).then(async (r) => ({ status: r.status, body: await r.json() as any }));
+  const p1 = await raw('/auth/login', { email: 'farma.un729@hospital.test', senha: u.senha_provisoria }); await raw('/auth/password', { senha_atual: u.senha_provisoria, nova_senha: 'Unidade729Nova' }, p1.body.token); const tk = (await raw('/auth/login', { email: 'farma.un729@hospital.test', senha: 'Unidade729Nova' })).body.token;
+  await A('PUT', `/users/${u.usuario.id}/branches`, { unidades: [mae.id] });
+  const t5 = (await pede([{ item_id: GA, quantidade: 1 }])).body, r1 = await raw(`/stock-transfers/${t5.id}/send`, {}, tk), r2 = await raw(`/stock-transfers/${t5.id}/receive`, {}, tk), [ln1] = await q1(`SELECT id FROM inventory_lots WHERE inventory_item_id = $1 AND branch_id = $2 AND quantity > 0 LIMIT 1`, [GA, norte.id]);
+  const r3 = await raw(`/inventory/${GA}/entries`, { quantidade: 1, lote: 'G1', validade: dia(200), unidade_id: norte.id }, tk), r4 = await raw(`/inventory/lots/${ln1.id}/discard`, { motivo: 'tentativa indevida' }, tk), r5 = (await raw('/inventory', {}, tk, 'GET')).body.itens.find((i: any) => i.id === GA), r6 = await raw(`/inventory/${GA}/entries`, { quantidade: 1, lote: 'G1', validade: dia(200) }, tk);
+  check('envia da sua, não recebe nem mexe na outra, e só vê o saldo da sua', r1.body?.situacao === 'enviada' && cod(r2) === 'UNIDADE_SEM_ACESSO' && cod(r3) === 'UNIDADE_SEM_ACESSO' && cod(r4) === 'UNIDADE_SEM_ACESSO' && Number(r5.saldo) === 7 && r5.por_unidade === null && r6.status === 201, [r1.body, r2.body, r3.body, r4.body, r5, r6.body]);
+  check('unidade com saldo ou transferência aberta não se desativa', cod(await A('PATCH', `/branches/${norte.id}`, { ativa: false })) === 'UNIDADE_EM_USO'); await F('POST', `/stock-transfers/${t5.id}/receive`, {});
+
+  // ---- caixa
+  const semUn = await A('POST', '/cash/registers', { nome: 'Caixa Norte 729' }), cx = await A('POST', '/cash/registers', { nome: 'Caixa Norte 729', unidade_id: norte.id }), cxs = async (un?: string) => (await Rc('GET', '/cash/registers', undefined, un)).body.caixas as any[], cN = (await cxs(norte.id)).find((c) => c.nome === 'Caixa Norte 729');
+  check('o caixa é de uma unidade', cod(semUn) === 'ESCOLHA_A_UNIDADE' && [200, 201].includes(cx.status) && cN?.unidade === norte.name && !(await cxs(mae.id)).some((c) => c.nome === 'Caixa Norte 729') && (await cxs()).length >= (await cxs(norte.id)).length, [semUn.body, cx.body]);
+  let Op = Rc; for (const x of [Rc, Ft, A]) if (!(await x('GET', '/cash/mine')).body?.turno) { Op = x; break; }   // quem ainda não tem turno aberto
+  const aP = await atende(sN.id, hoje, '05:10', 'realizado'), [fp] = await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, status, amount_expected) VALUES ($1, $2, $3, 'particular_pendente', 77) RETURNING id`, [T, aP.id, pac.id]);
+  const tn = (await Op('POST', '/cash/sessions', { caixa_id: cN.id, troco: 0 })).body, tid = tn?.id ?? tn?.turno?.id, rcv = async (un: string) => ((await Rc('GET', '/cash/receivables', undefined, un)).body.pendentes as any[]).some((p) => p.id === fp.id);
+  const aRec = [await rcv(norte.id), await rcv(mae.id)], pg = tid ? await Op('POST', `/cash/sessions/${tid}/receive`, { registro_id: fp.id, forma: 'pix' }) : null, pdN = (await Ft('GET', `/cash/period?de=${hoje}&ate=${hoje}`)).body, pdM = (await Ft('GET', `/cash/period?de=${hoje}&ate=${hoje}`, undefined, mae.id)).body;
+  check('o recebimento entra no caixa e no total da unidade', aRec[0] && !aRec[1] && pg?.status === 200 && pdN.por_unidade?.find((x: any) => x.nome === norte.name)?.pix === 77 && !pdM.turnos.some((s: any) => s.caixa === 'Caixa Norte 729'), [aRec, tn?.erro, pg?.body, pdN.por_unidade]);
+  if (tid) await Op('POST', `/cash/sessions/${tid}/close`, { dinheiro: 0, pix: 77, cartao: 0 });
+
+  // ---- faturamento: painel, conta e lote TISS de cada unidade
+  const [cv] = await q1(`SELECT p.id AS pac, p.insurer_id AS ins FROM patients p JOIN insurers i ON i.id = p.insurer_id WHERE i.kind = 'convenio' AND i.ans_code IS NOT NULL AND p.card_number IS NOT NULL AND (p.card_valid_until IS NULL OR p.card_valid_until > now()) ORDER BY p.created_at LIMIT 1`);
+  const fat = async (sala: string, hora: string) => { const a = await atende(sala, dia(-1), hora, 'realizado', { pac: cv.pac }); return (await q1(`INSERT INTO financial_records (tenant_id, appointment_id, patient_id, insurer_id, status, amount_expected, billed_at, authorization_number) VALUES ($1, $2, $3, $4, 'faturado', 300, now(), 'S729') RETURNING id`, [T, a.id, cv.pac, cv.ins]))[0].id as string; };
+  const fN = await fat(sN.id, '05:20'), fM = await fat(sM.id, '05:40'), lote = (b: object, un?: string) => Ft('POST', '/tiss/lotes', { convenio_id: cv.ins, tipo_guia: 'consulta', contas: [fN, fM], ...b }, un), fila = async (un?: string) => ((await Ft('GET', '/tiss/faturamento', undefined, un)).body.contas as any[]).filter((c) => [fN, fM].includes(c.conta_id));
+  const dois = await lote({}), fl = await fila(), l1 = await lote({ contas: [fN], unidade_id: norte.id }), xml = l1.body?.id ? (await q1(`SELECT xml, branch_id FROM tiss_batches WHERE id = $1`, [l1.body.id]))[0] : null, listaL = async (un: string) => ((await Ft('GET', '/tiss/lotes', undefined, un)).body.lotes as any[]).some((l) => l.id === l1.body?.id);
+  check('o lote TISS é de uma unidade só e leva o CNES dela', cod(dois) === 'LOTE_POR_UNIDADE' && dois.body.erro.detalhes.length === 2 && fl.length === 2 && fl.some((c) => c.unidade === norte.name) && l1.status === 201 && xml?.branch_id === norte.id && xml.xml.includes('1234567') && await listaL(norte.id) && !await listaL(mae.id), [dois.body, l1.body, fl]);
+  const pf = async (un?: string) => (await Ft('GET', `/faturamento/painel?de=${hoje}&ate=${hoje}`, undefined, un)).body, pT = await pf(), pN = await pf(norte.id), pM = await pf(mae.id);
+  check('painel do faturamento: por unidade, e a soma fecha', pT.por_unidade?.length === 2 && pN.total.faturado > 0 && Math.abs(pT.total.faturado - pN.total.faturado - pM.total.faturado) < 0.01 && pN.por_unidade.length === 1 && pT.por_unidade.find((x: any) => x.nome === norte.name).faturado === pN.total.faturado, [pT.por_unidade, pN.total?.faturado, pM.total?.faturado]);
+  await q1(`UPDATE financial_records SET status = 'cancelado' WHERE id = $1`, [fM]);
+
+  // ---- auditoria e isolamento
+  const ac = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'stock_transfer' OR action = 'minimo_da_unidade'`)).map((x) => x.action), c = await pool.connect(); let fora: any; const neg: string[] = [];
+  try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT (SELECT count(*)::int FROM stock_transfers) AS t, (SELECT count(*)::int FROM stock_transfer_items) AS i, (SELECT count(*)::int FROM stock_transfer_lots) AS l, (SELECT count(*)::int FROM inventory_branch_mins) AS m`)).rows[0];
+    for (const x of ['stock_transfers', 'stock_transfer_items', 'stock_transfer_lots', 'inventory_branch_mins']) { await c.query('SAVEPOINT s'); await c.query(`DELETE FROM ${x}`).then(() => neg.push('apagou'), (e) => neg.push(e.code)); await c.query('ROLLBACK TO s'); } await c.query('ROLLBACK'); } finally { c.release(); }
+  check('tudo na auditoria; outro hospital não vê e o app não apaga', ['pedido', 'envio', 'recebimento', 'cancelamento', 'minimo_da_unidade'].every((x) => ac.includes(x)) && fora.t + fora.i + fora.l + fora.m === 0 && neg.length === 4 && neg.every((x) => x === '42501'), [ac, fora, neg]);
 }

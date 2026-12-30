@@ -98,7 +98,7 @@ export async function analiseGlosas(db: Db, ctx: Ctx, q: z.infer<typeof analiseS
     JOIN appointments a ON a.id = f.appointment_id
     JOIN procedures pr ON pr.id = a.procedure_id
     LEFT JOIN professionals pf ON pf.id = a.professional_id
-   WHERE f.status = 'faturado' AND f.amount_expected > 0
+   WHERE f.status = 'faturado' AND f.amount_expected > 0 AND in_branch(a.branch_id)
      AND (f.billed_at AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date AND ($4::uuid IS NULL OR f.insurer_id = $4)`;
   const { rows: contas } = await db.query(
     `SELECT f.id, f.insurer_id, i.name AS convenio, f.amount_expected::float AS faturado, pr.id AS procedimento_id, pr.code AS procedimento_codigo,

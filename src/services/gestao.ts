@@ -222,21 +222,21 @@ const SQL: Record<(typeof RELATORIOS)[number], string> = {
          f.amount_expected AS valor_previsto, f.copay_amount AS coparticipacao, a.status AS status_agendamento
     FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id
     JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN insurers i ON i.id = f.insurer_id LEFT JOIN insurance_plans pl ON pl.id = f.plan_id
-   WHERE (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date
+   WHERE (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date AND in_branch(a.branch_id)
    ORDER BY a.start_at`,
   estoque: `
   SELECT ${local('m.created_at')} AS quando, i.code AS codigo, i.name AS item, i.category AS categoria, m.type AS movimento,
          m.quantity AS quantidade, i.unit AS unidade, ap.protocol AS agendamento, m.actor AS responsavel, m.note AS observacao
     FROM inventory_movements m JOIN inventory_items i ON i.id = m.inventory_item_id
     LEFT JOIN appointments ap ON ap.id = m.appointment_id
-   WHERE (m.created_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date
+   WHERE (m.created_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date AND in_branch(m.branch_id)
    ORDER BY m.created_at`,
   // Base para repasse de honorários: o responsável pelo atendimento e, nas cirurgias, os demais membros da equipe
   producao: `
   WITH feitos AS (
     SELECT a.id, a.professional_id, a.procedure_id, f.amount_expected FROM appointments a
       LEFT JOIN financial_records f ON f.appointment_id = a.id
-     WHERE a.status = 'realizado' AND (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date),
+     WHERE a.status = 'realizado' AND in_branch(a.branch_id) AND (a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date),
   participacao AS (
     SELECT professional_id, CASE WHEN EXISTS (SELECT 1 FROM surgeries s WHERE s.appointment_id = feitos.id) THEN 'cirurgiao' ELSE 'responsavel' END AS papel,
            procedure_id, amount_expected FROM feitos WHERE professional_id IS NOT NULL

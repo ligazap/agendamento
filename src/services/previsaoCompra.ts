@@ -49,30 +49,32 @@ export async function sugestaoCompra(db: Db, ctx: Ctx, q: z.infer<typeof previsa
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
   const { rows } = await db.query(
     `WITH baixas AS (SELECT inventory_item_id AS item, sum(quantity)::float AS q FROM inventory_movements
-                      WHERE type = 'baixa' AND created_at > now() - make_interval(days => ${JANELA}) GROUP BY 1)
-        , primeiro AS (SELECT inventory_item_id AS item, min(created_at) AS em FROM inventory_movements GROUP BY 1)
+                      WHERE type = 'baixa' AND in_branch(branch_id) AND created_at > now() - make_interval(days => ${JANELA}) GROUP BY 1)
+        , primeiro AS (SELECT inventory_item_id AS item, min(created_at) AS em FROM inventory_movements WHERE in_branch(branch_id) GROUP BY 1)
         , res AS (SELECT item, jsonb_agg(jsonb_build_object('d', d, 'q', q)) AS dias FROM (
                     SELECT r.inventory_item_id AS item, (a.start_at AT TIME ZONE $1)::date::text AS d, sum(r.quantity)::float AS q
-                      FROM inventory_reservations r JOIN appointments a ON a.id = r.appointment_id WHERE r.status = 'reservada' GROUP BY 1, 2) x GROUP BY 1)
+                      FROM inventory_reservations r JOIN appointments a ON a.id = r.appointment_id WHERE r.status = 'reservada' AND in_branch(a.branch_id) GROUP BY 1, 2) x GROUP BY 1)
         , vem AS (SELECT pi.inventory_item_id AS item, sum(pi.quantity - pi.received_quantity)::float AS q,
                          jsonb_agg(jsonb_build_object('d', o.expected_on, 'q', (pi.quantity - pi.received_quantity)::float)) AS dias, bool_or(o.status IN ('enviado','recebido_parcial') AND o.expected_on < $2::date) AS atrasado
                     FROM purchase_order_items pi JOIN purchase_orders o ON o.id = pi.order_id
-                   WHERE o.status IN ('solicitado','aprovado','enviado','recebido_parcial') AND pi.quantity > pi.received_quantity GROUP BY 1)
+                   WHERE o.status IN ('solicitado','aprovado','enviado','recebido_parcial') AND in_branch(o.branch_id) AND pi.quantity > pi.received_quantity GROUP BY 1)
+        , trans AS (SELECT t.inventory_item_id AS item, sum(t.quantity)::float AS q FROM stock_transfer_lots t JOIN stock_transfers x ON x.id = t.transfer_id WHERE x.status = 'enviada' AND in_branch(x.to_branch_id) GROUP BY 1)
         , prazo AS (SELECT item, ceil(avg(dias))::int AS dias, count(*)::int AS n FROM (
                     SELECT pi.inventory_item_id AS item, extract(epoch FROM o.closed_at - o.sent_at) / 86400 AS dias, row_number() OVER (PARTITION BY pi.inventory_item_id ORDER BY o.closed_at DESC) AS k
                       FROM purchase_order_items pi JOIN purchase_orders o ON o.id = pi.order_id WHERE o.status = 'recebido' AND o.sent_at IS NOT NULL) x WHERE k <= 5 GROUP BY 1)
-     SELECT i.id, i.code, i.name, i.category, i.unit, i.min_stock, i.lead_days, i.cover_days, i.quantity_on_hand - i.quantity_reserved AS disponivel,
+     SELECT i.id, i.code, i.name, i.category, i.unit, s.minimo AS min_stock, i.lead_days, i.cover_days, s.saldo - s.reservado AS disponivel, coalesce(tr.q, 0) AS a_caminho,
             coalesce(b.q, 0) AS consumido, extract(epoch FROM now() - p.em) / 86400 AS idade, coalesce(r.dias, '[]') AS reservas, coalesce(v.q, 0) AS a_receber, coalesce(v.dias, '[]') AS chegadas,
             coalesce(v.atrasado, false) AS atrasado, z.dias AS prazo_medio, z.n AS entregas,
-            coalesce((SELECT jsonb_agg(jsonb_build_object('v', l.expires_on, 'q', l.quantity::float)) FROM inventory_lots l WHERE l.inventory_item_id = i.id AND l.quantity > 0), '[]') AS lotes
-       FROM inventory_items i LEFT JOIN baixas b ON b.item = i.id LEFT JOIN primeiro p ON p.item = i.id LEFT JOIN res r ON r.item = i.id LEFT JOIN vem v ON v.item = i.id LEFT JOIN prazo z ON z.item = i.id
+            coalesce((SELECT jsonb_agg(jsonb_build_object('v', l.expires_on, 'q', l.quantity::float)) FROM inventory_lots l WHERE l.inventory_item_id = i.id AND l.quantity > 0 AND in_branch(l.branch_id)), '[]') AS lotes
+       FROM inventory_items i CROSS JOIN LATERAL inventory_saldo(i.id) s LEFT JOIN trans tr ON tr.item = i.id LEFT JOIN baixas b ON b.item = i.id LEFT JOIN primeiro p ON p.item = i.id LEFT JOIN res r ON r.item = i.id LEFT JOIN vem v ON v.item = i.id LEFT JOIN prazo z ON z.item = i.id
       WHERE i.active ORDER BY i.name`, [ctx.timezone, hoje]);
   const itens = rows.map((i: any) => {
     const janela = Math.min(JANELA, Math.max(MINIMO_JANELA, Math.ceil(Number(i.idade ?? 0))));
-    const media = Number(i.consumido) / janela, minimo = Number(i.min_stock), disponivel = Number(i.disponivel), aReceber = Number(i.a_receber);
+    const media = Number(i.consumido) / janela, minimo = Number(i.min_stock), disponivel = Number(i.disponivel), aReceber = Math.round((Number(i.a_receber) + Number(i.a_caminho)) * 1000) / 1000;   // compra em aberto e transferência a caminho (ADR-729)
     const prazo = (i.lead_days ?? i.prazo_medio ?? PRAZO_PADRAO) as number, cobertura = (i.cover_days ?? q.cobertura) as number;
     // sem previsão (ou com ela vencida), o pedido em aberto conta como se levasse o prazo inteiro
     const chegadas = (i.chegadas as { d: string | null; q: number }[]).map((c) => ({ q: c.q, d: c.d && c.d >= hoje ? c.d : addD(hoje, prazo) }));
+    if (Number(i.a_caminho)) chegadas.push({ q: Number(i.a_caminho), d: addD(hoje, 1) });
     const p = projetar({ hoje, media, minimo, dias: prazo + cobertura, lotes: i.lotes, reservas: i.reservas, chegadas });
     const abaixo = minimo > 0 && disponivel < minimo;
     const temDemanda = media > 0 || i.reservas.length > 0;

@@ -57,7 +57,7 @@ const RECEBIVEIS = `
       JOIN insurers i ON i.id = f.insurer_id AND i.kind IN ('convenio','sus')
       JOIN appointments a ON a.id = f.appointment_id
       JOIN patients p ON p.id = a.patient_id JOIN procedures pr ON pr.id = a.procedure_id
-     WHERE f.status = 'faturado' AND f.amount_expected > 0 AND ($3::uuid IS NULL OR f.insurer_id = $3)
+     WHERE f.status = 'faturado' AND f.amount_expected > 0 AND in_branch(a.branch_id) AND ($3::uuid IS NULL OR f.insurer_id = $3)
   ) x`;
 
 const visaoRecebivel = (r: any) => ({

@@ -23,12 +23,12 @@ const GLOSAS_SQL = `
   SELECT g.id, g.amount, g.tiss_code, g.reason, g.category, to_char(g.appeal_deadline, 'YYYY-MM-DD') AS prazo,
          to_char(g.statement_date, 'YYYY-MM-DD') AS demonstrativo, g.insurer_id, i.name AS convenio, i.ans_code, i.tiss_provider_code,
          f.id AS conta_id, f.guide_number AS fin_guia, f.authorization_number AS senha, a.protocol, p.name AS paciente, pr.name AS procedimento,
-         t.cnpj, t.timezone, l.batch_id, l.batch_number, l.protocol_number, l.guide_number AS guia
+         coalesce(un.cnpj, t.cnpj) AS cnpj, t.timezone, l.batch_id, l.batch_number, l.protocol_number, l.guide_number AS guia
     FROM claim_denials g
     JOIN insurers i ON i.id = g.insurer_id AND i.kind = 'convenio'
     JOIN financial_records f ON f.id = g.financial_record_id
     JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id JOIN procedures pr ON pr.id = a.procedure_id
-    JOIN tenants t ON t.id = g.tenant_id
+    JOIN tenants t ON t.id = g.tenant_id JOIN branches un ON un.id = a.branch_id AND in_branch(un.id)
     LEFT JOIN LATERAL (SELECT b.id AS batch_id, b.batch_number, b.protocol_number, it.guide_number FROM tiss_batch_items it
                          JOIN tiss_batches b ON b.id = it.batch_id WHERE it.financial_record_id = f.id AND it.active AND b.status = 'protocolado' AND it.complement_id IS NULL
                         ORDER BY b.created_at DESC LIMIT 1) l ON true

@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Estoque, caixa e faturamento por unidade', aba: 'estoqueunidades', itens: [
+    'Para quem tem mais de uma unidade: cada uma com o seu estoque, mínimo, contagem, compras e livro de controlados. O atendimento consome da unidade onde acontece.',
+    ['Material entre unidades', 'Peça, separe por lote e confira na chegada. O que faltou fica registrado com o motivo.'],
+    'Caixa e faturamento mostram o total de cada unidade, e o lote TISS sai com o CNES e o CNPJ dela.',
+  ] },
   { versao: '2026-12-zzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Tabela de Valores', aba: 'precos', itens: [
     ['Todos os preços numa tela', 'Consultas, exames, cirurgias, infusões, pacotes, taxas, diárias e materiais, com os convênios ao lado e avisos de item sem preço, vencido ou abaixo do custo.'],
     ['Várias tabelas', 'Além da Particular, crie Social, Funcionários e outras. O paciente com tabela própria já é cobrado por ela.'],

@@ -8,7 +8,7 @@ const PG_MAP: Record<string, [number, string, string]> = {
   '23514': [422, 'REGRA_VIOLADA', 'Dados violam uma regra de negócio'],
   '23503': [422, 'REFERENCIA_INVALIDA', 'Referência a registro inexistente'],
   '55P03': [409, 'RECURSO_OCUPADO', 'Recurso em uso por outra operação; tente novamente'],
-  BR001: [403, 'UNIDADE_SEM_ACESSO', 'O seu acesso não inclui a unidade deste atendimento'],
+  BR001: [403, 'UNIDADE_SEM_ACESSO', 'O seu acesso não inclui a unidade deste registro'],
   '22P02': [400, 'FORMATO_INVALIDO', 'Identificador ou valor em formato inválido'],
 };
 

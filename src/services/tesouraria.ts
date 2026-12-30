@@ -19,6 +19,7 @@ import { antesDoEstorno } from './nfse.js';
 import { audit } from './audit.js';
 import { cancelarDaVenda, cartaoVendaSchema, registrarVenda } from './cartoes.js';
 import { saldoDe } from './adiantamento.js';
+import { UNIDADE_SQL, unidadeDaOperacao } from './unidades.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
 const hojeDe = (ctx: Ctx) => new Date().toLocaleDateString('sv-SE', { timeZone: ctx.timezone });
@@ -27,7 +28,7 @@ const reais = z.number().finite().nonnegative().max(10_000_000).refine((v) => Ma
 export const positivo = reais.refine((v) => v > 0, 'informe um valor maior que zero');
 const FORMAS = ['dinheiro', 'pix', 'cartao'] as const;
 
-export const caixaSchema = z.object({ nome: z.string().trim().min(2).max(60) });
+export const caixaSchema = z.object({ nome: z.string().trim().min(2).max(60), unidade_id: z.string().uuid().optional() });
 export const abrirSchema = z.object({ caixa_id: z.string().uuid(), troco: reais });
 // uma linha do pagamento misto (ADR-655): uma por forma, somando o valor do atendimento
 const linhaPagamentoSchema = z.object({ forma: z.enum(FORMAS), valor: positivo, valor_entregue: positivo.optional(),
@@ -63,15 +64,16 @@ export const BAIXA_SQL = `(SELECT CASE WHEN l.new_status = 'particular_pago' AND
 // ---------------------------------------------------------------- caixas
 export async function listarCaixas(db: Db) {
   const { rows } = await db.query(
-    `SELECT r.id, r.name, r.active, s.id AS turno_id, s.code, s.opened_by, s.opened_at
-       FROM cash_registers r LEFT JOIN cash_sessions s ON s.register_id = r.id AND s.status = 'aberto' ORDER BY r.active DESC, r.name`);
-  return { caixas: rows.map((r: any) => ({ id: r.id, nome: r.name, ativo: r.active,
+    `SELECT r.id, r.name, r.active, ${UNIDADE_SQL('r.branch_id', 'r.tenant_id')} AS unidade, r.branch_id, s.id AS turno_id, s.code, s.opened_by, s.opened_at
+       FROM cash_registers r LEFT JOIN cash_sessions s ON s.register_id = r.id AND s.status = 'aberto' WHERE in_branch(r.branch_id) ORDER BY r.active DESC, r.name`);
+  return { caixas: rows.map((r: any) => ({ id: r.id, nome: r.name, ativo: r.active, unidade: r.unidade as string | null, unidade_id: r.branch_id as string,
     turno_aberto: r.turno_id ? { id: r.turno_id, codigo: r.code, operador: r.opened_by, abertura: r.opened_at } : null })) };
 }
 export async function criarCaixa(db: Db, ctx: Ctx, b: z.infer<typeof caixaSchema>) {
+  const un = await unidadeDaOperacao(db, b.unidade_id);
   const { rows: [r] } = await db.query(
-    `INSERT INTO cash_registers (tenant_id, name, created_by) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, name) DO NOTHING RETURNING id`, [ctx.tenantId, b.nome, ator(ctx)]);
-  if (!r) throw new AppError(409, 'CAIXA_JA_EXISTE', 'Já existe um caixa com esse nome');
+    `INSERT INTO cash_registers (tenant_id, name, created_by, branch_id) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id, name) DO NOTHING RETURNING id`, [ctx.tenantId, b.nome, ator(ctx), un.id]);
+  if (!r) throw new AppError(409, 'CAIXA_JA_EXISTE', 'Já existe um caixa com esse nome (o nome não se repete entre unidades)');
   await audit(db, ctx, { entity: 'cash_register', entityId: r.id, action: 'inclusao', diff: b });
   return listarCaixas(db);
 }
@@ -109,8 +111,9 @@ export async function esperado(db: Db, s: any) {
 }
 
 export async function obterTurno(db: Db, ctx: Ctx, id: string) {
-  const { rows: [s] } = await db.query(`SELECT s.*, r.name AS caixa FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id WHERE s.id = $1`, [id]);
+  const { rows: [s] } = await db.query(`SELECT s.*, r.name AS caixa, ${UNIDADE_SQL('r.branch_id', 'r.tenant_id')} AS unidade, branch_allowed(r.branch_id) AS pode FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id WHERE s.id = $1`, [id]);
   if (!s) throw notFound('Turno de caixa');
+  if (!s.pode && s.operator_id !== ctx.actorId) throw new AppError(403, 'UNIDADE_SEM_ACESSO', 'O seu acesso não inclui a unidade deste caixa');
   const meu = s.operator_id === ctx.actorId;
   const { rows: mv } = await db.query(
     `SELECT m.*, a.protocol, p.name AS paciente, (SELECT 1 FROM cash_movements e WHERE e.reverses_id = m.id) AS estornado
@@ -123,7 +126,7 @@ export async function obterTurno(db: Db, ctx: Ctx, id: string) {
   const e = aberto ? null : { dinheiro: Number(s.expected_cash), pix: Number(s.expected_pix), cartao: Number(s.expected_card) };
   const c = aberto ? null : { dinheiro: Number(s.counted_cash), pix: Number(s.counted_pix), cartao: Number(s.counted_card) };
   return {
-    id: s.id, codigo: s.code, caixa: { id: s.register_id, nome: s.caixa }, situacao: s.status, operador: s.opened_by, meu_turno: meu,
+    id: s.id, codigo: s.code, caixa: { id: s.register_id, nome: s.caixa, unidade: s.unidade as string | null }, situacao: s.status, operador: s.opened_by, meu_turno: meu,
     abertura: s.opened_at, troco_inicial: Number(s.opening_cash),
     movimentos: mv.map((m: any) => ({ id: m.id, tipo: m.kind, forma: m.method, valor: Number(m.amount), entregue: m.tendered == null ? null : Number(m.tendered),
       troco: m.change_given == null ? null : Number(m.change_given), atendimento: m.protocol ?? null, paciente: m.paciente ?? null,
@@ -142,8 +145,9 @@ export async function meuTurno(db: Db, ctx: Ctx) {
 }
 
 export async function abrir(db: Db, ctx: Ctx, b: z.infer<typeof abrirSchema>) {
-  const { rows: [r] } = await db.query(`SELECT * FROM cash_registers WHERE id = $1 FOR UPDATE`, [b.caixa_id]);
+  const { rows: [r] } = await db.query(`SELECT *, branch_allowed(branch_id) AS pode FROM cash_registers WHERE id = $1 FOR UPDATE`, [b.caixa_id]);
   if (!r) throw notFound('Caixa');
+  if (!r.pode) throw new AppError(403, 'UNIDADE_SEM_ACESSO', 'O seu acesso não inclui a unidade deste caixa');
   if (!r.active) throw new AppError(422, 'CAIXA_INATIVO', 'Caixa desativado');
   const { rows: [ja] } = await db.query(`SELECT code, operator_id FROM cash_sessions WHERE status = 'aberto' AND (register_id = $1 OR operator_id = $2)`, [b.caixa_id, ctx.actorId]);
   if (ja) throw new AppError(409, ja.operator_id === ctx.actorId ? 'OPERADOR_COM_TURNO_ABERTO' : 'CAIXA_EM_USO',
@@ -368,8 +372,8 @@ export async function conferir(db: Db, ctx: Ctx, id: string, b: z.infer<typeof c
 export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
   const dia = q.data ?? hojeDe(ctx), tz = ctx.timezone;
   const { rows: ss } = await db.query(
-    `SELECT s.*, r.name AS caixa FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id
-      WHERE (s.opened_at AT TIME ZONE $2)::date = $1 OR s.status = 'aberto' OR (s.status = 'fechado' AND (s.opened_at AT TIME ZONE $2)::date < $1)
+    `SELECT s.*, r.name AS caixa, ${UNIDADE_SQL('r.branch_id', 'r.tenant_id')} AS unidade FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id
+      WHERE in_branch(r.branch_id) AND ((s.opened_at AT TIME ZONE $2)::date = $1 OR s.status = 'aberto' OR (s.status = 'fechado' AND (s.opened_at AT TIME ZONE $2)::date < $1))
       ORDER BY s.opened_at`, [dia, tz]);
   const turnos = [];
   const tot = { dinheiro: 0, pix: 0, cartao: 0, sangrias: 0, diferenca: 0 };
@@ -380,7 +384,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
     const diferenca = s.status === 'aberto' ? null
       : r2(Number(s.counted_cash) - Number(s.expected_cash) + Number(s.counted_pix) - Number(s.expected_pix) + Number(s.counted_card) - Number(s.expected_card));
     if (doDia && diferenca) tot.diferenca += diferenca;
-    turnos.push({ id: s.id, codigo: s.code, caixa: s.caixa, operador: s.opened_by, situacao: s.status, abertura: s.opened_at, fechamento: s.closed_at,
+    turnos.push({ id: s.id, codigo: s.code, caixa: s.caixa, unidade: s.unidade as string | null, operador: s.opened_by, situacao: s.status, abertura: s.opened_at, fechamento: s.closed_at,
                   recebido: x.recebido, recebimentos: x.recebimentos, estornos: x.estornos, sangrias: r2(x.sangrias - x.transferido.enviado), suprimentos: r2(x.suprimentos - x.transferido.recebido), transferido: x.transferido,
                   diferenca, justificativa: s.difference_note, de_outro_dia: !doDia, conferido_por: s.reviewed_by });
   }
@@ -389,7 +393,7 @@ export async function painel(db: Db, ctx: Ctx, q: z.infer<typeof diaSchema>) {
             (SELECT l.diff->>'forma' FROM audit_logs l WHERE l.entity = 'financial_record' AND l.entity_id = f.id::text AND l.action = 'pagamento' ORDER BY l.created_at DESC LIMIT 1) AS forma,
             ${BAIXA_SQL} AS baixa
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id
-      WHERE f.status = 'particular_pago' AND (f.billed_at AT TIME ZONE $2)::date = $1
+      WHERE f.status = 'particular_pago' AND in_branch(a.branch_id) AND (f.billed_at AT TIME ZONE $2)::date = $1
         AND NOT EXISTS (SELECT 1 FROM cash_movements m WHERE m.financial_record_id = f.id AND m.kind = 'recebimento'
                           AND NOT EXISTS (SELECT 1 FROM cash_movements e WHERE e.reverses_id = m.id))
       ORDER BY f.billed_at`, [dia, tz]);
@@ -407,7 +411,7 @@ export async function aReceber(db: Db) {
   const { rows } = await db.query(
     `SELECT f.id, f.amount_expected::float AS valor, a.protocol, a.start_at, a.status::text AS situacao, p.name AS paciente, p.medical_record, pr.name AS procedimento
        FROM financial_records f JOIN appointments a ON a.id = f.appointment_id JOIN patients p ON p.id = f.patient_id JOIN procedures pr ON pr.id = a.procedure_id
-      WHERE f.status = 'particular_pendente' AND a.status NOT IN ('cancelado') ORDER BY a.start_at LIMIT 200`);
+      WHERE f.status = 'particular_pendente' AND in_branch(a.branch_id) AND a.status NOT IN ('cancelado') ORDER BY a.start_at LIMIT 200`);
   return { pendentes: rows.map((r: any) => ({ id: r.id, valor: r.valor, atendimento: r.protocol, inicio: r.start_at, situacao: r.situacao,
     paciente: r.paciente, prontuario: r.medical_record, procedimento: r.procedimento })) };
 }

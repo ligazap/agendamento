@@ -73,7 +73,7 @@ async function devedores(db: Db, ctx: Ctx, pacienteId?: string) {
        SELECT f.patient_id, count(*)::int AS n, sum(f.amount_expected)::float AS total,
               min((a.start_at AT TIME ZONE $1)::date) AS desde, max((a.start_at AT TIME ZONE $1)::date) AS ultimo_atend
          FROM financial_records f JOIN appointments a ON a.id = f.appointment_id
-        WHERE f.status = 'particular_pendente' AND a.status = 'realizado' AND f.amount_expected > 0 AND ($2::uuid IS NULL OR f.patient_id = $2)
+        WHERE f.status = 'particular_pendente' AND a.status = 'realizado' AND f.amount_expected > 0 AND ($2::uuid IS NULL OR f.patient_id = $2) AND ($2::uuid IS NOT NULL OR in_branch(a.branch_id))
         GROUP BY f.patient_id)
      SELECT d.*, to_char(d.desde, 'YYYY-MM-DD') AS desde_s, p.name, p.medical_record, p.phone_whatsapp IS NOT NULL AS tem_whatsapp,
             c.created_at AS c_em, c.channel AS c_canal, c.outcome AS c_res, c.created_by AS c_por,

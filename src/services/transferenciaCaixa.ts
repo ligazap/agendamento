@@ -9,6 +9,7 @@ import type { Db } from '../db.js';
 import { ehAdmin, type Ctx } from '../middleware/auth.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { UNIDADE_SQL } from './unidades.js';
 import { esperado, positivo, turnoDoOperador } from './tesouraria.js';
 
 const ator = (ctx: Ctx) => `${ctx.actorName} (${ctx.role})`;
@@ -33,7 +34,7 @@ const view = (t: any, ctx: Ctx) => ({
 export async function listar(db: Db, ctx: Ctx) {
   const { rows } = await db.query(`${SQL} WHERE t.status = 'pendente' AND ($2 OR so.operator_id = $1 OR sd.operator_id = $1) ORDER BY t.created_at`, [ctx.actorId, ehAdmin(ctx.role)]);
   const { rows: ds } = await db.query(
-    `SELECT s.id, s.code, s.opened_by, r.name FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id
+    `SELECT s.id, s.code, s.opened_by, r.name || coalesce(' (' || ${UNIDADE_SQL('r.branch_id', 'r.tenant_id')} || ')', '') AS name FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id
       WHERE s.status = 'aberto' AND s.operator_id <> $1 ORDER BY r.name`, [ctx.actorId]);
   return { pendentes: rows.map((t: any) => view(t, ctx)), destinos: ds.map((d: any) => ({ turno_id: d.id as string, codigo: d.code as string, caixa: d.name as string, operador: d.opened_by as string })) };
 }

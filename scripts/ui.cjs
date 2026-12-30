@@ -1530,6 +1530,52 @@ async function axe(p, seletor) {
     await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(400); const largos = await q.evaluate(() => (document.documentElement.scrollWidth <= innerWidth + 1 ? [] : [`página com ${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.tbv-rolar')).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${e.className}: ${Math.round(e.getBoundingClientRect().right)}`)])); check('no celular: não rola de lado', !largos.length, largos); await foto('tbv-celular');
     check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
     }
+    if (roda(31)) {
+    secao('31. Estoque, caixa e faturamento por unidade (ADR-729)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 }, acceptDownloads: true }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n, sel) => { if (process.env.UI_SHOT) await (sel ? q.locator(sel) : q).screenshot({ path: `${process.env.UI_SHOT}/${n}.png`, ...(sel ? {} : { fullPage: true }) }); };
+    const nada = async (sel, n) => { const v = await axe(q, sel); check(`acessibilidade: ${n}`, !v.length, v); }, texto = (x) => q.locator(x).textContent();
+    const modal = async (campos = {}) => { await q.waitForSelector('#modal[open]'); for (const [k, v] of Object.entries(campos)) { const c = q.locator(`#modal [name="${k}"]`); if (await c.evaluate((e) => e.tagName) === 'SELECT') await c.selectOption(v); else await c.fill(v); } await q.click('#modalOk'); };
+    const espera = (sel, re) => q.waitForFunction(([x, r]) => new RegExp(r).test(document.querySelector(x)?.textContent ?? ''), [sel, re.source]), linha = (t) => q.locator('.tbv-tab tbody tr', { hasText: t });
+
+    // com uma unidade só, nada muda
+    await http('GET', '/branches'); let us = (await http('GET', '/branches')).unidades;
+    if (us.length === 1) {
+      await abrirAba(q, 'estoque'); await q.waitForSelector('#stockList tbody tr'); check('com uma unidade, o estoque fica como era', !await q.locator('#stockEntre').isVisible() && !/Unidade principal/.test(await texto('#stockList')));
+      await abrirAba(q, 'estoqueunidades'); await espera('#teuUma', /uma unidade só/); check('com uma unidade, a tela diz que não há para onde transferir', await q.locator('#teuUma').isVisible() && !await q.locator('#teuTudo').isVisible());
+      await http('POST', '/branches', { nome: 'Unidade Ui Sul', sigla: 'uis', cnes: '7654321', copiar_de: us[0].id }); us = (await http('GET', '/branches')).unidades;
+    }
+    const mae = us.find((u) => u.principal), sul = us.find((u) => !u.principal); await q.reload(); await q.waitForSelector('#app:not([hidden])'); await q.waitForFunction(() => document.querySelectorAll('#unSeletor option').length > 2);
+    const est = (await http('GET', '/inventory')).itens.filter((i) => Number(i.disponivel) >= 6 && i.categoria !== 'radiofarmaco'), it = est[0], it2 = est[1];
+    await http('PATCH', `/inventory/${it.id}`, { minimo: 4, unidade_id: sul.id });
+
+    // estoque: saldo de cada unidade, entrada e contagem pedem a unidade
+    await abrirAba(q, 'estoque'); await espera('#stockList', new RegExp(sul.nome)); const lin = q.locator('#stockList tbody tr', { hasText: it.nome }).first(); check('o saldo aparece por unidade', (await lin.textContent()).includes(`${sul.nome}: 0`), await lin.textContent()); await nada('#tab-estoque', 'estoque com unidades'); await foto('teu-estoque');
+    await lin.getByRole('button', { name: 'Entrada' }).click(); await q.waitForSelector('#modal [name="unidade_id"]'); await nada('#modal', 'diálogo da entrada'); await modal({ unidade_id: sul.id, quantidade: '1', lote: 'UI31', validade: '2028-05-10', nota: 'NF 31' }); await q.waitForFunction(([n, u]) => [...document.querySelectorAll('#stockList tbody tr')].some((e) => e.textContent.includes(n) && e.textContent.includes(`${u}: 1`)), [it.nome, sul.nome]); check('a entrada vai para a unidade escolhida', true);
+
+    // transferência: pedir, separar, receber com falta
+    await q.click('#stockEntre'); await espera('#teuLista', /Nenhuma transferência/); await q.click('#teuNovo summary'); await q.waitForSelector('#teuItens [data-teu-q]'); await q.selectOption('#teuDe', mae.id); await q.selectOption('#teuPara', sul.id); await espera('#teuSugerir', /sugestão/);
+    await q.waitForSelector('#teuSugerir:not([hidden])'); await q.click('#teuSugerir'); const q1 = q.locator(`[data-teu-q="${it.id}"]`); check('a sugestão preenche o que falta para o mínimo', await q1.inputValue() === '3', await q1.inputValue());
+    await q.fill('#teuBusca', it2.nome.slice(0, 12)); await q.locator(`[data-teu-q="${it2.id}"]`).fill('2'); await q.fill('#teuObs', 'Repor para a semana'); await q.check('#teuUrgente'); await nada('#teuNovo', 'pedido de material'); await foto('teu-pedido');
+    await q.click('#teuPedir'); await espera('#teuDetalhe', /Confira os lotes/); check('pedido na lista, urgente e a separar', /a separar/.test(await texto('#teuLista')) && /urgente/.test(await texto('#teuLista'))); await nada('#teuDetalhe', 'separação dos lotes'); await foto('teu-separar');
+    await q.fill('#teuLeva', 'Motorista Ui'); await q.click('#teuEnviar'); await espera('#teuDetalhe', /Confira o que chegou/); check('enviada, a caminho', /a caminho/.test(await texto('#teuLista')) && /Motorista Ui/.test(await texto('#teuDetalhe'))); await nada('#teuDetalhe', 'conferência da chegada');
+    const r1 = q.locator('#teuDetalhe [data-teu-r]').first(); await r1.fill('1'); await q.waitForSelector('#teuDetalhe .teu-motivo:not([hidden])'); await q.click('#teuReceber'); await q.waitForTimeout(400); check('sem o motivo da falta não recebe', /Confirmar recebimento/.test(await texto('#teuDetalhe'))); await foto('teu-receber');
+    await q.locator('#teuDetalhe .teu-motivo:not([hidden]) input').first().fill('caixa molhada na entrega'); await q.click('#teuReceber'); await espera('#teuLista', /Nenhuma transferência/); await q.selectOption('#teuSituacao', 'recebidas'); await espera('#teuLista', /recebida/); await q.locator('#teuLista [data-teu-ver]').first().click(); await espera('#teuDetalhe', /caixa molhada na entrega/); check('recebida, com a falta e o motivo no histórico', true); await foto('teu-recebida');
+
+    // compras, controlados, caixa e faturamento com a unidade
+    await abrirAba(q, 'compras'); await q.waitForSelector('#pcNovo'); await q.click('#pcNovo'); await q.waitForSelector('#modal [name="unidade_id"]'); await modal({ unidade_id: sul.id, item_id: it.id, quantidade: '5' }); await espera('#pcList', new RegExp(`entrega em ${sul.nome}`)); check('a compra diz onde entregar', true); await nada('#tab-compras', 'compras com unidades');
+    await abrirAba(q, 'tesouraria'); await q.waitForSelector('#cxNovo'); await q.click('#cxNovo'); await q.waitForSelector('#modal [name="unidade_id"]'); await modal({ unidade_id: sul.id, nome: 'Caixa Ui 31' }); await espera('#cxCaixa', new RegExp(`Caixa Ui 31, ${sul.nome}`)); check('o caixa mostra a unidade', true); await nada('#tab-tesouraria', 'caixa com unidades');
+    await abrirAba(q, 'fatpainel'); await q.waitForSelector('#fpConv h3, #fpConv table, #fpConv p'); await abrirAba(q, 'caixaperiodo'); await q.waitForSelector('#cxpTurnos table, #cxpTurnos .estado-vazio, #cxpTurnos p'); await abrirAba(q, 'controlados'); await q.waitForSelector('#ctItens, #ctNovoItem'); check('caixa por período e controlados abrem sem erro', !erros.length, erros);
+
+    // com a unidade escolhida no topo, o mínimo é o dela
+    await Promise.all([q.waitForEvent('load'), q.selectOption('#unSeletor', sul.id)]); await q.waitForSelector('#app:not([hidden])'); await q.waitForFunction((id) => document.querySelector('#unSeletor').value === id, sul.id); await abrirAba(q, 'compras'); await q.check('#pcTodos'); await q.waitForSelector(`[data-pv-aj="${it.id}"]`); await q.click(`[data-pv-aj="${it.id}"]`); await q.waitForSelector('#modal [name="minimo"]');
+    check('ajuste do mínimo avisa que é da unidade', /só para a unidade/.test(await texto('#modalBody')) && await q.inputValue('#modal [name="minimo"]') === '4'); await modal({ minimo: '7' }); await q.waitForFunction(() => !document.querySelector('#modal').open); await q.waitForTimeout(600); const mins = async (un) => Number((await (await fetch(`${URL}/api/v1/inventory`, { headers: { authorization: `Bearer ${CHAVE}`, 'x-unidade': un } })).json()).itens.find((i) => i.id === it.id).minimo); check('o mínimo mudou só nela', await mins(sul.id) === 7 && await mins(mae.id) === Number(it.minimo), [await mins(sul.id), await mins(mae.id), it.minimo]);
+
+    await q.evaluate(() => { document.documentElement.dataset.tema = 'escuro'; }); await abrirAba(q, 'estoqueunidades'); await q.selectOption('#teuSituacao', 'todas'); await espera('#teuLista', /recebida/); await q.click('#teuNovo summary'); await q.waitForSelector('#teuItens [data-teu-q]'); await q.waitForTimeout(400); await nada('#tab-estoqueunidades', 'material entre unidades no tema escuro'); await foto('teu-escuro'); await q.evaluate(() => { delete document.documentElement.dataset.tema; });
+    await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); const largos = await q.evaluate(() => (document.documentElement.scrollWidth <= innerWidth + 1 ? [] : [`página com ${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap, table')).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${e.className}`)]));
+    check('no celular: não rola de lado', !largos.length, largos); await foto('teu-celular'); check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
+    }
   } catch (e) {
     falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n').slice(0, 4).join(' ')}`);
     if (process.env.UI_SHOT && paginaAtual) await paginaAtual.screenshot({ path: `${process.env.UI_SHOT}/parou.png`, fullPage: true }).catch(() => {});

@@ -38,7 +38,7 @@ export async function carregarControlados() {
 function desenharPendentes() {
   const ps = P.pendentes, posso = P.pode_conferir ? ps.filter((l) => !l.minha) : [];
   $('#ctPend').innerHTML = ps.length ? `${P.pode_conferir ? '' : '<p class="aviso-faixa">A conferência é pessoal: entre com o seu e-mail e senha para conferir.</p>'}${posso.length ? '<div class="toolbar"><label class="inline"><input type="checkbox" id="ctTodas"> Marcar todas</label><button type="button" class="primary" id="ctConf" disabled>Conferir</button></div>' : ''}${G.table([
-    ['', (l) => (l.minha || !P.pode_conferir ? '' : `<input type="checkbox" data-ct-l="${l.id}" aria-label="Marcar a linha ${l.numero} de ${esc(l.item.nome)}">`)], ['Medicamento', (l) => `<b>${esc(l.item.nome)}</b><div class="sub">linha ${l.numero}</div>`],
+    ['', (l) => (l.minha || !P.pode_conferir ? '' : `<input type="checkbox" data-ct-l="${l.id}" aria-label="Marcar a linha ${l.numero} de ${esc(l.item.nome)}">`)], ['Medicamento', (l) => `<b>${esc(l.item.nome)}</b><div class="sub">linha ${l.numero}${l.local ? `, ${esc(l.local)}` : ''}</div>`],
     ['Movimento', (l) => `${TIPO[l.tipo]} ${qtd(l)}<div class="sub">${esc(l.historico)}</div>`], ['Lote', lote], ['Saldo depois', (l) => num(l.saldo)], ['Lançou', (l) => `${esc(l.por)}<div class="sub">${quando(l.em)}</div>`],
     ['', (l) => (l.minha ? '<span class="sub">você lançou: outra pessoa confere</span>' : P.pode_conferir ? `<button type="button" class="sm" data-ct-res="${l.id}">Com ressalva</button>` : '')]], ps)}${ps.length === 200 ? '<p class="muted small">Mostrando as 200 mais antigas.</p>' : ''}`
     : '<p class="muted estado-vazio">Todas as linhas foram conferidas.</p>';
@@ -56,7 +56,7 @@ function desenharPendentes() {
 async function abrirItem(id, rolar) {
   aberto = id; const r = await G.api('GET', `/controlled/items/${id}?${new URLSearchParams(periodo())}`), i = r.item, b = i.balanco, un = P.itens.find((x) => x.id === id)?.unidade ?? i.unidade ?? '';
   $('#ctLivro').innerHTML = `<div class="card"><h3>Livro: ${esc(i.nome)}</h3>${b ? `<div class="ld-resumo"><div><b>${num(b.anterior)}</b>saldo anterior</div><div><b>${num(b.entradas + b.abertura)}</b>entradas${b.abertura ? ' e abertura' : ''}</div><div><b>${num(b.saidas)}</b>saídas</div><div><b>${num(b.perdas)}</b>perdas</div>${b.ajustes ? `<div><b>${num(b.ajustes)}</b>acertos</div>` : ''}<div><b>${num(b.final)}</b>saldo final</div></div>` : ''}
-    <h4>Lotes com saldo</h4>${r.lotes.length ? G.table([['Lote', (l) => esc(l.lote ?? 'sem número')], ['Validade', (l) => br(l.validade) || '—'], ['Saldo', (l) => `${num(l.saldo)} ${esc(un)}`],
+    <h4>Lotes com saldo</h4>${r.lotes.length ? G.table([['Lote', (l) => `${esc(l.lote ?? 'sem número')}${l.local ? `<div class="sub">${esc(l.local)}</div>` : ''}`], ['Validade', (l) => br(l.validade) || '—'], ['Saldo', (l) => `${num(l.saldo)} ${esc(un)}`],
       ['', (l) => `<div class="actions"><button type="button" class="sm" data-ct-sai="${l.id}">Registrar saída</button> <button type="button" class="sm" data-ct-per="${l.id}">Registrar perda</button></div>`]], r.lotes) : '<p class="muted">Sem saldo. A entrada é feita em Estoque ou no recebimento da compra.</p>'}
     <h4>Movimentos de ${br(r.de)} a ${br(r.ate)}</h4>${i.linhas.length ? G.table([['Nº', (l) => l.numero], ['Data', (l) => `${quando(l.em)}<div class="sub">${esc(l.por)}</div>`], ['Movimento', (l) => `${TIPO[l.tipo]} ${qtd(l)}<div class="sub">${esc(l.historico)}</div>`], ['Lote', lote],
       ['Saldo do lote', (l) => (l.saldo_lote == null ? '—' : num(l.saldo_lote))], ['Saldo', (l) => `<b>${num(l.saldo)}</b>`], ['Conferência', (l) => (l.conferida ? `${esc(l.conferida.por)}<div class="sub">${quando(l.conferida.em)}</div>${l.conferida.ressalva ? `<div class="error small">Ressalva: ${esc(l.conferida.ressalva)}</div>` : ''}` : 'Pendente')]], i.linhas) : '<p class="muted estado-vazio">Nenhum movimento neste período.</p>'}</div>`;
@@ -95,17 +95,19 @@ export async function previsaoCompra(aoPedir) {
   if (b) { conta(); todos('[data-pv-l]').forEach((c) => { c.onchange = conta; });
     b.onclick = G.run(async () => {
       const itens = marc().map((id) => ({ item_id: id, quantidade: numero($(`[data-pv-q="${id}"]`).value) }));
-      const f = await G.ask('Pedir os itens marcados', `<p>${itens.length} item(ns). O admin escolhe o fornecedor e os preços na aprovação.</p>`, [{ name: 'urgente', label: 'Urgente?', options: [['nao', 'Não'], ['sim', 'Sim']] }, { name: 'observacao', label: 'Observação (opcional)' }]);
+      const f = await G.ask('Pedir os itens marcados', `<p>${itens.length} item(ns). O admin escolhe o fornecedor e os preços na aprovação.</p>`, [...G.campoUnidade(), { name: 'urgente', label: 'Urgente?', options: [['nao', 'Não'], ['sim', 'Sim']] }, { name: 'observacao', label: 'Observação (opcional)' }]);
       if (!f) return;
-      const p = await G.api('POST', '/purchase-orders', { itens, urgente: f.urgente === 'sim', observacao: f.observacao || undefined }); G.toast(`${p.codigo} solicitado`); aoPedir();
+      const p = await G.api('POST', '/purchase-orders', { itens, urgente: f.urgente === 'sim', observacao: f.observacao || undefined, unidade_id: f.unidade_id }); G.toast(`${p.codigo} solicitado`); aoPedir();
     }); }
   todos('[data-pv-aj]').forEach((x) => x.onclick = G.run(async () => {
     const i = sug.itens.find((k) => k.item_id === x.dataset.pvAj);
-    const f = await G.ask(`Reposição de ${i.nome}`, `<p class="muted">Pelo consumo, o mínimo para não faltar enquanto o fornecedor entrega é ${num(i.minimo_sugerido)} ${esc(i.unidade)}. Prazo e cobertura vazios voltam ao automático.</p>`, [
+    const f = await G.ask(`Reposição de ${i.nome}`, `<p class="muted">Pelo consumo, o mínimo para não faltar enquanto o fornecedor entrega é ${num(i.minimo_sugerido)} ${esc(i.unidade)}. Prazo e cobertura vazios voltam ao automático.${G.unidade() ? ' O mínimo vale só para a unidade escolhida no topo; prazo e cobertura valem para todas.' : ''}</p>`, [
       { name: 'minimo', label: `Estoque mínimo (${i.unidade})`, type: 'number', step: 'any', required: true, value: i.minimo }, { name: 'prazo', label: 'Prazo do fornecedor (dias)', type: 'number', step: '1', value: i.prazo.origem === 'definido' ? i.prazo.dias : '' },
       { name: 'cobertura', label: 'Comprar para quantos dias', type: 'number', step: '1', value: i.cobertura.propria ? i.cobertura.dias : '' }]);
     if (!f) return;
-    await G.api('PATCH', `/inventory/${i.item_id}`, { minimo: Number(f.minimo), prazo_dias: f.prazo === '' ? null : Number(f.prazo), cobertura_dias: f.cobertura === '' ? null : Number(f.cobertura) }); G.toast('Reposição ajustada'); await previsaoCompra(aoPedir);
+    const un = G.unidade();   // com uma unidade escolhida no topo, o mínimo é o dela (ADR-729)
+    if (un && Number(f.minimo) !== i.minimo) await G.api('PATCH', `/inventory/${i.item_id}`, { minimo: Number(f.minimo), unidade_id: un });
+    await G.api('PATCH', `/inventory/${i.item_id}`, { minimo: un ? undefined : Number(f.minimo), prazo_dias: f.prazo === '' ? null : Number(f.prazo), cobertura_dias: f.cobertura === '' ? null : Number(f.cobertura) }); G.toast('Reposição ajustada'); await previsaoCompra(aoPedir);
   }));
 }
 

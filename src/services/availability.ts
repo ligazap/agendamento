@@ -7,7 +7,7 @@ import { encodeSlot } from '../lib/slotToken.js';
 import { getPreparo, getProcedure, getProtocol, occupancyMinutes, resolveSpecialty, type Procedure, type TherapyProtocol } from './catalog.js';
 import * as precos from './precos.js';
 import { evaluateCoverage } from './financial.js';
-import { diaLocal, evaluate, requirements, usoDaCota, type Requirement } from './inventory.js';
+import { diaLocal, evaluate, requisitosPorUnidade, usoDaCota, type Requirement } from './inventory.js';
 import { findPatients } from './patients.js';
 import * as cotas from './cotas.js';
 import * as preferencias from './preferencias.js';
@@ -71,6 +71,8 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
   skipDays?: string[];
   /** id ou sigla da unidade; sem ela, as da sessão */
   unidade?: string | null;
+  /** unidades sem estoque para o procedimento e os dias, por unidade, em que o estoque dela barra ('id:AAAA-MM-DD') (ADR-729) */
+  semUnidades?: string[]; semUnidadeDia?: string[];
 }): Promise<SlotRow[]> {
   const p = a.procedure;
   const dur = occupancyMinutes(p, a.protocol);
@@ -78,10 +80,10 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
   const chairKind = p.appointment_type === 'medicacao' ? (a.protocol?.requires_bed ? 'leito' : 'poltrona') : null;
   const { rows } = await db.query(
     `WITH tpl AS (
-       SELECT t.* FROM schedule_templates t
+       SELECT t.*, un.id AS un_id FROM schedule_templates t
         LEFT JOIN equipments e ON e.id = t.equipment_id
         JOIN rooms tr ON tr.id = t.room_id JOIN branches un ON un.id = tr.branch_id AND un.active
-        WHERE in_branch(un.id) AND ($21::text IS NULL OR un.id::text = $21 OR un.short_code = upper($21)) AND t.active AND t.appointment_type = $1
+        WHERE in_branch(un.id) AND ($21::text IS NULL OR un.id::text = $21 OR un.short_code = upper($21)) AND NOT (un.id = ANY($22::uuid[])) AND t.active AND t.appointment_type = $1
           AND (($2::uuid = ANY(t.procedure_ids)) OR (t.procedure_ids IS NULL AND (t.specialty_id IS NULL OR t.specialty_id = $3)))
           AND ($4::uuid IS NULL OR t.professional_id = $4)
           AND (NOT $5 OR t.allow_bot)
@@ -95,7 +97,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
            ON extract(isodow FROM d.day) = tpl.weekday
           AND d.day::date >= tpl.valid_from AND (tpl.valid_until IS NULL OR d.day::date <= tpl.valid_until)
           AND grade_semana_ok(tpl.valid_from, tpl.week_interval, d.day::date)
-          AND NOT (d.day::date = ANY($20::date[]))
+          AND NOT (d.day::date = ANY($20::date[])) AND NOT (tpl.un_id::text || ':' || to_char(d.day, 'YYYY-MM-DD') = ANY($23::text[]))
          CROSS JOIN LATERAL generate_series(
               (d.day::date + tpl.start_time) AT TIME ZONE $8,
               (d.day::date + tpl.end_time)   AT TIME ZONE $8 - make_interval(mins => $9),
@@ -134,7 +136,7 @@ export async function findSlots(db: Db, ctx: Ctx, a: {
       LIMIT $19`,
     [p.appointment_type, p.id, p.specialty_id, a.professionalId ?? null, ctx.isBot, a.from, a.to, ctx.timezone,
      dur, leadHours, a.periodo ?? null, a.patientId ?? null, p.postop_bed_kind, p.postop_days, p.exam_modality,
-     a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? [], a.unidade || null]);
+     a.minStart ?? new Date(0), chairKind, a.perDay, a.limit, a.skipDays ?? [], a.unidade || null, a.semUnidades ?? [], a.semUnidadeDia ?? []]);
   // Reserva temporária de vaga (ADR-155): o horário reservado não é oferecido.
   // Precaução (ADR-217), látex (ADR-227) e jejum (ADR-225): as mesmas regras da marcação, numa consulta só.
   return filtroBusca.filtrar(db, ctx, { patientId: a.patientId ?? null, preparoId: p.preparo_id, procedureId: p.id }, await reservas.filtrar(db, p.appointment_type, rows));
@@ -187,8 +189,11 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const firstDay = new Date(`${q.data_inicio}T12:00:00Z`);
     const cobertura = await evaluateCoverage(db, { tz: ctx.timezone, procedure: p, insurerId: q.convenio_id, planId: q.plano_id, patient, startAt: firstDay });
     bloqueios.push(...cobertura.bloqueios);
-    const reqs = await requirements(db, p.id, proto?.id ?? null);
-    const estoque = evaluate(reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone);
+    // com mais de uma unidade, o estoque de cada uma decide os horários dela (ADR-729); só bloqueia a busca se faltar em todas
+    const porUnidade = (await requisitosPorUnidade(db, p.id, proto?.id ?? null, q.unidade)).map((u) => ({ ...u, av: evaluate(u.reqs, ctx.settings.inventory_policy, firstDay, ctx.timezone) }));
+    const comEstoque = porUnidade.filter((u) => !u.av.bloqueios.length), semEstoque = comEstoque.length ? porUnidade.filter((u) => u.av.bloqueios.length) : [];
+    const estoque = (comEstoque[0] ?? porUnidade[0]).av;
+    if (semEstoque.length) estoque.alertas.push(`Sem estoque em ${semEstoque.map((u) => u.nome).join(', ')}: os horários de lá não aparecem`);
     bloqueios.push(...estoque.bloqueios);
     if (ctx.isBot && sitFaltas?.bloqueado) bloqueios.push({ codigo: 'BLOQUEIO_POR_FALTAS', mensagem: faltas.mensagem(sitFaltas) });
     if (ctx.isBot && patient && debitoBloq) bloqueios.push(debitoBloq);   // bloqueio por débito (ADR-200)
@@ -207,12 +212,15 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
     const hardBlock = bloqueios.some((b) => ['REQUER_ATENDIMENTO_HUMANO', 'ESTOQUE_INSUFICIENTE', 'BLOQUEIO_POR_FALTAS', 'PRE_REQUISITO_PENDENTE', 'PACIENTE_FALECIDO', 'LIMITE_MARCACOES_FUTURAS', 'DEBITO_EM_ABERTO'].includes(b.codigo))
       || ateJanela < q.data_inicio;
     // Estoque por dia: pula os dias em que um item crítico estaria vencido ou com a cota diária esgotada.
-    const skipDays = hardBlock ? [] : await diasBloqueados(db, ctx, reqs, q.data_inicio, ateJanela);
+    const dias = hardBlock ? [] : await diasBloqueados(db, ctx, comEstoque, q.data_inicio, ateJanela);
+    const skipDays = dias.filter((d) => d.unidades.length === comEstoque.length).map((d) => d.dia), parciais = dias.filter((d) => d.unidades.length < comEstoque.length);
+    if (parciais.length) estoque.alertas.push(`Em ${parciais.length} dia(s) falta item crítico em parte das unidades: ${[...new Set(parciais.flatMap((d) => d.unidades.map((u) => u.nome)))].join(', ')}`);
     if (skipDays.length)
       estoque.alertas.push(`Sem estoque de item crítico (lote vencido ou cota diária esgotada) em ${skipDays.length} dia(s): ${skipDays.slice(0, 10).join(', ')}${skipDays.length > 10 ? '…' : ''}`);
     const brutos = hardBlock ? [] : await findSlots(db, ctx, {
       procedure: p, protocol: proto, professionalId: q.profissional_id, from: q.data_inicio, to: ateJanela,
       periodo: q.periodo, patientId: patient?.id, limit: q.limite, perDay: q.max_por_dia, unidade: q.unidade, skipDays, minStart: jan?.min_horas ? jan.desde : undefined,
+      semUnidades: semEstoque.map((u) => u.unidade!), semUnidadeDia: parciais.flatMap((d) => d.unidades.map((u) => `${u.unidade}:${d.dia}`)),
     });
     // Cotas de vagas por convênio (ADR-146): some o dia em que as vagas restantes são de outra categoria.
     const cota = await cotas.filtrar(db, ctx, { procedure: p, slots: brutos, perfil: await cotas.perfil(db, cobertura, q.subtipo ?? p.default_subtype),
@@ -297,15 +305,16 @@ export async function getAvailability(db: Db, ctx: Ctx, q: AvailabilityQuery, op
   return { tenant: ctx.tenantName, fuso_horario: ctx.timezone, paciente_identificado: !!patient, resultados };
 }
 
-/** Dias do intervalo em que o estoque bloquearia o agendamento (lote vencido no dia ou cota diária esgotada). */
-async function diasBloqueados(db: Db, ctx: Ctx, reqs: Requirement[], de: string, ate: string): Promise<string[]> {
+/** Dias do intervalo em que o estoque bloquearia o agendamento (lote vencido no dia ou cota diária esgotada) e em quais unidades. */
+async function diasBloqueados(db: Db, ctx: Ctx, us: { unidade: string | null; nome: string | null; reqs: Requirement[] }[], de: string, ate: string) {
   if (ctx.settings.inventory_policy !== 'block') return [];
-  const criticos = reqs.filter((r) => r.critical);
+  const criticos = us.map((u) => ({ ...u, reqs: u.reqs.filter((r) => r.critical) }));
   // Sem lote com validade e sem cota, o saldo é o mesmo em todos os dias: a avaliação geral já cobre.
-  if (!criticos.some((r) => r.daily_quota != null || r.lots.some((l) => l.v != null))) return [];
+  const muda = (r: Requirement) => r.daily_quota != null || r.lots.some((l) => l.v != null);
+  if (!criticos.some((u) => u.reqs.some(muda))) return [];
   const dias: string[] = [];
   for (let t = Date.parse(de); t <= Date.parse(ate); t += 86_400_000) dias.push(new Date(t).toISOString().slice(0, 10));
-  const uso = await usoDaCota(db, criticos.filter((r) => r.daily_quota != null).map((r) => r.id), de, ate, ctx.timezone);
-  return dias.filter((d) => evaluate(criticos.map((r) => ({ ...r, used_on_day: uso.get(r.id)?.get(d) ?? 0 })),
-                                     'block', new Date(`${d}T12:00:00Z`), 'UTC').bloqueios.length > 0);
+  const uso = await usoDaCota(db, [...new Set(criticos.flatMap((u) => u.reqs).filter((r) => r.daily_quota != null).map((r) => r.id))], de, ate, ctx.timezone);
+  return dias.map((dia) => ({ dia, unidades: criticos.filter((u) => evaluate(u.reqs.map((r) => ({ ...r, used_on_day: uso.get(r.id)?.get(dia) ?? 0 })),
+                                     'block', new Date(`${dia}T12:00:00Z`), 'UTC').bloqueios.length > 0) })).filter((d) => d.unidades.length);
 }

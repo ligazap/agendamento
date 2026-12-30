@@ -113,7 +113,7 @@ export async function listarContas(db: Db, ctx: Ctx, q: z.infer<typeof listaAudi
   const de = q.de ?? new Date(Date.parse(`${ate}T12:00:00Z`) - 30 * 864e5).toISOString().slice(0, 10);
   if (ate < de) throw new AppError(400, 'PERIODO_INVALIDO', 'O fim do período é antes do início');
   const { rows } = await db.query(
-    `${CONTAS_SQL} WHERE (a.start_at AT TIME ZONE $1)::date BETWEEN $2 AND $3 AND ($4::uuid IS NULL OR f.insurer_id = $4)
+    `${CONTAS_SQL} WHERE in_branch(a.branch_id) AND (a.start_at AT TIME ZONE $1)::date BETWEEN $2 AND $3 AND ($4::uuid IS NULL OR f.insurer_id = $4)
       ORDER BY a.start_at DESC`, [ctx.timezone, de, ate, q.convenio_id ?? null]);
   const todas = rows.map(view);
   const filtro: Record<string, (c: any) => boolean> = {
