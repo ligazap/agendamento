@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Tabela de Valores', aba: 'precos', itens: [
+    ['Todos os preços numa tela', 'Consultas, exames, cirurgias, infusões, pacotes, taxas, diárias e materiais, com os convênios ao lado e avisos de item sem preço, vencido ou abaixo do custo.'],
+    ['Várias tabelas', 'Além da Particular, crie Social, Funcionários e outras. O paciente com tabela própria já é cobrado por ela.'],
+    ['Reajuste e planilha', 'Simule o reajuste antes de aplicar, ou exporte, mude os preços e importe de volta. Agendamento já feito mantém o valor.'],
+  ] },
   { versao: '2026-12-zzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Unidades', aba: 'unidades', itens: [
     'Várias unidades na mesma conta: paciente e prontuário únicos, com salas, leitos e agenda de cada uma. Fica em Configurações.',
     'Com mais de uma unidade, escolha no topo da tela qual você quer ver. O administrador define quem acessa cada uma.',

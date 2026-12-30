@@ -839,6 +839,7 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-725: reabilitação: fisioterapia, fonoaudiologia e terapia ocupacional (30/12/2026)
 - [x] ADR-726: dimensionamento da enfermagem pela classificação dos internados (30/12/2026)
 - [x] ADR-727: unidades na mesma conta, etapa 1: cadastro, acesso, salas, leitos e agenda (30/12/2026)
+- [x] ADR-728: Tabela de Valores: tabelas, vigência, unidade, porte e equipe, horário especial, reajuste, planilha e desconto por perfil (30/12/2026)
 - [ ] Unidades, etapa 2: caixa, faturamento e estoque com transferência
 - [ ] Unidades, etapa 3: painel que compara as unidades
 

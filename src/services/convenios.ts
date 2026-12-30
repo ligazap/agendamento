@@ -128,7 +128,7 @@ export async function coberturaConvenio(db: Db, insurerId: string, q: z.infer<ty
   const i = await obterConvenio(db, insurerId);
   if (q.plano_id && !(await db.query(`SELECT 1 FROM insurance_plans WHERE id = $1 AND insurer_id = $2`, [q.plano_id, insurerId])).rowCount) throw notFound('Plano');
   const { rows } = await db.query(
-    `SELECT pr.id, pr.code AS codigo, pr.name AS nome, pr.appointment_type AS tipo, pr.price_particular,
+    `SELECT pr.id, pr.code AS codigo, pr.name AS nome, pr.appointment_type AS tipo, preco_particular(pr.id) AS price_particular,
             to_jsonb(g) AS geral, to_jsonb(pl) AS do_plano,
             to_char((now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = current_tenant()))::date, 'YYYY-MM-DD') AS hoje
        FROM procedures pr

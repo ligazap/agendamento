@@ -91,6 +91,7 @@
         <button data-tab="estoque">Estoque</button>
         <button data-tab="recolhimentos">Lotes recolhidos</button>
         <button data-tab="financeiro">Financeiro</button>
+        <button data-tab="precos">Tabela de Valores</button>
         <button data-tab="adiantamento">Adiantamento</button>
         <button data-tab="orcavulso">Orçamento avulso</button>
         <button data-tab="tesouraria" data-apac-sol>Caixa</button>
@@ -6026,6 +6027,25 @@
         <div id="mzResumo" class="ld-resumo"></div>
         <div id="mzLista"></div>
         <div id="mzEnc"></div>
+      </section>
+      <section id="tab-precos" class="tab" hidden>
+        <p class="muted small">Tudo o que tem preço, em cada tabela e ao lado dos convênios. O agendamento, o orçamento, o check-up e o portal usam estes valores sozinhos. Agendamento já feito mantém o valor.</p>
+        <div id="tbvResumo" class="ld-resumo"></div>
+        <div class="toolbar">
+          <input id="tbvBusca" type="search" placeholder="Nome ou código" aria-label="Buscar por nome ou código">
+          <label class="inline">Categoria <select id="tbvCategoria"><option value="">Tudo</option></select></label>
+          <label class="inline" id="tbvUnidadeCx" hidden>Unidade <select id="tbvUnidade"><option value="">Preço geral</option></select></label>
+          <button type="button" id="tbvConvenios">Comparar convênios</button>
+          <button type="button" id="tbvNovo" class="primary" data-tbv-edita hidden>Novo item</button>
+          <button type="button" id="tbvReajuste" data-tbv-edita hidden>Reajustar</button>
+          <button type="button" id="tbvImportar" data-tbv-edita hidden>Importar planilha</button>
+          <button type="button" id="tbvExportar" data-tbv-edita hidden>Exportar</button>
+          <button type="button" id="tbvTabelas" data-tbv-edita hidden>Tabelas e pacientes</button>
+          <button type="button" id="tbvLotes" data-tbv-edita hidden>Reajustes feitos</button>
+          <button type="button" id="tbvRegras" hidden>Regras</button>
+        </div>
+        <div id="tbvPainel"></div>
+        <div id="tbvLista"></div>
       </section>
       <section id="tab-unidades" class="tab" hidden>
         <p class="muted small">As unidades da mesma conta usam o mesmo cadastro de paciente e o mesmo prontuário. Cada uma tem suas salas, leitos e agenda. Com mais de uma, aparece a escolha de unidade no topo da tela, e o paciente escolhe a dele no WhatsApp.</p>

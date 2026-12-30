@@ -19,6 +19,7 @@ import type { Ctx } from '../middleware/auth.js';
 import { config } from '../config.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
+import { descontoMaximo } from './precos.js';
 import { enqueue } from './outbox.js';
 
 export const TENTATIVAS = 5;
@@ -38,12 +39,14 @@ const valor = z.number().positive().max(10_000_000).multipleOf(0.01);
 
 const itemSchema = z.object({
   procedimento_id: z.string().uuid().optional(),
+  codigo: z.string().trim().min(1).max(40).optional(),   // código de procedimento ou de item da Tabela de Valores (ADR-728)
   descricao: z.string().trim().min(2).max(200).optional(),
   quantidade: z.number().int().min(1).max(99).default(1),
   valor_unitario: valor.optional(),
-}).refine((i) => i.procedimento_id || (i.descricao && i.valor_unitario), { message: 'Item livre precisa de descrição e valor', path: ['descricao'] });
+}).refine((i) => i.procedimento_id || i.codigo || (i.descricao && i.valor_unitario), { message: 'Item livre precisa de descrição e valor', path: ['descricao'] });
 export const criarSchema = z.object({
   prontuario: z.string().trim().min(1).max(40),
+  tabela_id: z.string().uuid().optional(),   // sem ela, a do paciente; sem a do paciente, a padrão
   itens: z.array(itemSchema).min(1).max(50),
   desconto: z.object({ valor: valor.optional(), percentual: z.number().positive().max(100).multipleOf(0.01).optional(), motivo: z.string().trim().min(3).max(300) })
     .refine((d) => !!d.valor !== !!d.percentual, { message: 'Informe o valor ou o percentual', path: ['valor'] }).optional(),
@@ -128,9 +131,20 @@ export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof criarSchema>, ba
   const { rows: [p] } = await db.query(`SELECT id, name, birth_date FROM patients WHERE medical_record = $1`, [b.prontuario]);
   if (!p) throw notFound('Paciente');
   if (!p.birth_date) throw new AppError(422, 'SEM_DATA_NASCIMENTO', 'O link do orçamento confere a data de nascimento: complete o cadastro do paciente antes');
-  const ids = [...new Set(b.itens.map((i) => i.procedimento_id).filter(Boolean))] as string[];
-  const { rows: procs } = await db.query(`SELECT id, code, name, price_particular::float AS preco, active FROM procedures WHERE id = ANY($1::uuid[])`, [ids]);
+  const { rows: [tab] } = await db.query(`SELECT t.id, t.name, t.is_default FROM price_tables t WHERE t.active AND (t.is_default OR t.id = coalesce($2::uuid, (SELECT price_table_id FROM patients_data WHERE id = $1))) ORDER BY t.is_default LIMIT 1`, [p.id, b.tabela_id ?? null]);
+  if (b.tabela_id && tab?.id !== b.tabela_id) throw notFound('Tabela de preços');
+  const precoSql = (alvo: string) => `(SELECT x.preco::float FROM preco_de(${alvo}, $2::date, CASE WHEN current_setting('app.branch_scope', true) ~ '^[0-9a-f-]{36}$' THEN current_setting('app.branch_scope', true)::uuid END, $3) x) AS preco`;
+  const ids = [...new Set(b.itens.map((i) => i.procedimento_id).filter(Boolean))] as string[], cods = b.itens.filter((i) => !i.procedimento_id && i.codigo).map((i) => i.codigo!.toLowerCase());
+  const { rows: procs } = await db.query(`SELECT id, code, name, ${precoSql('id, NULL, NULL')}, active FROM procedures WHERE id = ANY($1::uuid[]) OR lower(code) = ANY($4::text[])`, [ids, hojeDe(ctx.timezone), tab.id, cods]);
+  const { rows: avulsos } = cods.length ? await db.query(`SELECT code, name, ${precoSql('NULL, id, NULL')} FROM price_items WHERE lower(code) = ANY($1::text[]) AND active AND category NOT IN ('porte_cirurgico', 'porte_anestesico')`, [cods, hojeDe(ctx.timezone), tab.id]) : { rows: [] as any[] };
   const itens = b.itens.map((i, k) => {
+    if (!i.procedimento_id && i.codigo) {
+      const av = avulsos.find((x: any) => x.code.toLowerCase() === i.codigo!.toLowerCase()), pc = procs.find((x: any) => x.code.toLowerCase() === i.codigo!.toLowerCase());
+      if (!pc && !av) throw new AppError(422, 'CODIGO_NAO_ENCONTRADO', `O código ${i.codigo} não está na Tabela de Valores: informe a descrição e o valor`);
+      if (pc) i = { ...i, procedimento_id: pc.id };
+      else { const v = i.valor_unitario ?? av.preco; if (!(v > 0)) throw new AppError(422, 'SEM_PRECO', `${av.name} não tem preço: informe o valor`);
+        return { seq: k + 1, procedure_id: null, description: i.descricao ?? `${av.name} (${av.code})`, quantity: i.quantidade, unit_price: v }; }
+    }
     if (!i.procedimento_id) return { seq: k + 1, procedure_id: null, description: i.descricao!, quantity: i.quantidade, unit_price: i.valor_unitario! };
     const pr = procs.find((x: any) => x.id === i.procedimento_id);
     if (!pr) throw notFound('Procedimento');
@@ -143,8 +157,8 @@ export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof criarSchema>, ba
   const subtotal = r2(itens.reduce((s, i) => s + i.line_total, 0));
   const desconto = b.desconto ? r2(b.desconto.valor ?? (subtotal * b.desconto.percentual!) / 100) : 0;
   if (desconto >= subtotal) throw new AppError(422, 'DESCONTO_INVALIDO', 'O desconto precisa ser menor que o subtotal');
-  if (ctx.role !== 'admin' && desconto > r2((subtotal * DESCONTO_MAX_EQUIPE) / 100))
-    throw new AppError(403, 'DESCONTO_ACIMA_DO_LIMITE', `Desconto acima de ${DESCONTO_MAX_EQUIPE}% só pelo administrador`);
+  const max = desconto ? await descontoMaximo(db, ctx.role, DESCONTO_MAX_EQUIPE) : null;
+  if (max !== null && desconto > r2((subtotal * max) / 100)) throw new AppError(403, 'DESCONTO_ACIMA_DO_LIMITE', `Desconto acima de ${String(max).replace('.', ',')}% só pelo administrador`);
   const total = r2(subtotal - desconto);
   // rateio do total pelos procedimentos, proporcional ao valor; a sobra de centavos vai para o maior
   const procItens = itens.filter((i) => i.procedure_id), baseProc = procItens.reduce((s, i) => s + i.line_total, 0);
@@ -171,7 +185,7 @@ export async function criar(db: Db, ctx: Ctx, b: z.infer<typeof criarSchema>, ba
   const q = await carregar(db, q0.id);
   const env = b.enviar_link ? await enviar(db, ctx, q, link) : { enviado: false, aviso: null };
   await audit(db, ctx, { entity: 'quote', entityId: q.id, action: 'inclusao', newStatus: 'aberto',
-                         diff: { codigo: q.code, subtotal, desconto, motivo_desconto: q.discount_reason, total, validade, itens: itens.length, enviado: env.enviado } });
+                         diff: { codigo: q.code, tabela: tab.name, subtotal, desconto, motivo_desconto: q.discount_reason, total, validade, itens: itens.length, enviado: env.enviado } });
   return { ...(await visao(db, await carregar(db, q.id), ctx.timezone, true)), link, link_enviado: env.enviado, avisos: env.aviso ? [env.aviso] : [] };
 }
 

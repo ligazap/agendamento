@@ -75,7 +75,7 @@ function cabecalhoFixo(tb) {
 }
 
 function melhorar(tb) {
-  if (tb.dataset.inteligente || !tb.tHead?.rows[0] || tb.closest('dialog, .md-cartoes, .ag-grade, .ha-tabela, .aa-grade-dia')) return;
+  if (tb.dataset.inteligente || !tb.tHead?.rows[0] || tb.closest('dialog, .tbv-tab, .md-cartoes, .ag-grade, .ha-tabela, .aa-grade-dia')) return;
   const linhas = linhasDe(tb);
   if (linhas.length < (tb.closest('[data-tb-simples]') ? 9 : MIN_LINHAS)) return;   // lista curta dentro de um resumo (ADR-707): sem a barra
   tb.dataset.inteligente = '1';

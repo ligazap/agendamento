@@ -3,6 +3,7 @@ import type { Db } from '../db.js';
 /** R$ no formato brasileiro (R$ 1.234,50) nos avisos que a recepção lê. */
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ');
 import type { Procedure } from './catalog.js';
+import * as precos from './precos.js';
 
 export type FinancialStatus = 'pendente_autorizacao' | 'autorizado' | 'negado' | 'isento_coberto'
   | 'particular_pendente' | 'particular_pago' | 'faturado' | 'cancelado';
@@ -16,12 +17,19 @@ export interface Coverage {
   prazo_autorizacao_dias: number;
   coparticipacao: number;
   valor_previsto: number;
+  /** particular: tabela usada (null = a padrão), valor de tabela e acréscimo de horário especial (ADR-728) */
+  tabela?: { id: string; nome: string } | null;
+  tabela_id?: string;
+  valor_tabela?: number;
+  acrescimo_pct?: number;
+  valor_varia?: boolean;
+  regras_preco?: precos.Regras;
   status_financeiro_inicial: FinancialStatus | null;
   avisos: string[];
   bloqueios: { codigo: string; mensagem: string }[];
 }
 
-interface PatientFin { insurer_id: string | null; plan_id: string | null; card_valid_until: string | null }
+interface PatientFin { id?: string; insurer_id: string | null; plan_id: string | null; card_valid_until: string | null }
 
 /**
  * Regra de cobertura: convênio/plano × procedimento → status financeiro inicial do agendamento.
@@ -32,6 +40,7 @@ export async function evaluateCoverage(db: Db, args: {
   patient?: PatientFin | null; startAt?: Date | null; acceptParticular?: boolean;
   /** Memória da transação (vários agendamentos seguidos): convênio, plano e regra não mudam entre eles. */
   memo?: Map<string, Promise<unknown>>;
+  tz: string; roomId?: string | null; mantido?: { valor: number; tabelaId: string } | null;
 }): Promise<Coverage> {
   const umaVez = <T>(k: string, f: () => Promise<T>): Promise<T> => {
     if (!args.memo) return f();
@@ -42,15 +51,18 @@ export async function evaluateCoverage(db: Db, args: {
   const insurerId = args.insurerId ?? patient?.insurer_id ?? null;
   const planId = args.planId ?? (args.insurerId ? null : patient?.plan_id) ?? null;
 
-  const particular = (avisos: string[] = []): Coverage => ({
+  const precoParticular = () => precos.particular(db, { procedureId: p.id, tipo: p.appointment_type, tz: args.tz, start: startAt, patientId: patient?.id, roomId: args.roomId, mantido: args.mantido });
+  const particular = async (avisos: (v: number) => string[] = () => []): Promise<Coverage> => { const pr = await precoParticular(); return {
     tipo_pagamento: 'particular', convenio: null, plano: null, coberto: true, exige_autorizacao: false,
-    prazo_autorizacao_dias: 0, coparticipacao: 0, valor_previsto: Number(p.price_particular),
-    status_financeiro_inicial: 'particular_pendente', avisos, bloqueios: [],
-  });
+    prazo_autorizacao_dias: 0, coparticipacao: 0, valor_previsto: pr.valor,
+    status_financeiro_inicial: 'particular_pendente', bloqueios: [],
+    avisos: [...avisos(pr.valor), ...(pr.acrescimo_pct ? [`Horário especial: acréscimo de ${String(pr.acrescimo_pct).replace('.', ',')}% no valor.`] : [])],
+    tabela: pr.tabela, tabela_id: pr.tabela_id, valor_tabela: pr.base, acrescimo_pct: pr.acrescimo_pct, valor_varia: pr.varia, regras_preco: pr.regras,
+  }; };
 
   if (!insurerId) return particular();
   const ins: any = await umaVez(`convenio:${insurerId}`, async () => (await db.query(`SELECT id, name, kind FROM insurers WHERE id = $1 AND active`, [insurerId])).rows[0]);
-  if (!ins) return { ...particular(), bloqueios: [{ codigo: 'CONVENIO_INVALIDO', mensagem: 'Convênio não encontrado ou inativo' }] };
+  if (!ins) return { ...await particular(), bloqueios: [{ codigo: 'CONVENIO_INVALIDO', mensagem: 'Convênio não encontrado ou inativo' }] };
   if (ins.kind === 'particular') return particular();
 
   const plan: any = planId ? await umaVez(`plano:${planId}`, async () => (await db.query(`SELECT id, name FROM insurance_plans WHERE id = $1`, [planId])).rows[0]) : null;
@@ -72,13 +84,15 @@ export async function evaluateCoverage(db: Db, args: {
     plano: plan ? { id: plan.id, nome: plan.name } : null,
     coberto: !!rule?.covered, exige_autorizacao: !!rule?.requires_authorization,
     prazo_autorizacao_dias: rule?.auth_lead_days ?? 0, coparticipacao: Number(rule?.copay_amount ?? 0),
-    valor_previsto: Number(vigente?.price ?? rule?.negotiated_price ?? p.price_particular),
+    // convênio sem preço negociado: o da tabela Particular
+    valor_previsto: Number(vigente?.price ?? rule?.negotiated_price ?? (rule?.covered ? (await db.query(`SELECT preco_particular($1, ($2::timestamptz AT TIME ZONE $3)::date, (SELECT branch_id FROM rooms WHERE id = $4)) AS v`,
+      [p.id, quando.toISOString(), args.tz, args.roomId ?? null])).rows[0].v : 0)),
     status_financeiro_inicial: null, avisos: [], bloqueios: [],
   };
 
   if (!rule?.covered) {
     const msg = `${p.name} não tem cobertura em ${ins.name}${plan ? ` (${plan.name})` : ''}.`;
-    if (args.acceptParticular) return particular([`${msg} Agendado como PARTICULAR (${brl(Number(p.price_particular))}).`]);
+    if (args.acceptParticular) return particular((v) => [`${msg} Agendado como PARTICULAR (${brl(v)}).`]);
     base.bloqueios.push({ codigo: 'NAO_COBERTO', mensagem: `${msg} Pode ser agendado como particular (aceita_particular=true).` });
     return base;
   }
