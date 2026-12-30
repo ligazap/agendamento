@@ -247,6 +247,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Resultados sem leitura:** laudos, exames de laboratório e biópsias prontos ficam na lista do médico até ele registrar a leitura e a conduta, com prazo e visão da chefia. Ver ADR-718.
 - **Aproveitamento de frascos:** frascos de quimioterapia a abrir no dia, sobra até vencer, economia e descarte. Ver ADR-719.
 - **Transferência entre hospitais:** pedidos de entrada e de saída, contatos, aceite, resumo clínico, transporte e tempo de espera. Ver ADR-720.
+- **Preparo para cirurgia:** o que falta para cada cirurgia marcada, remédios a suspender com a data da última dose e folha de orientação do paciente. Ver ADR-721.
+- **Custo por paciente:** custo, receita e resultado de cada paciente e tratamento, com planilha. Ver ADR-722.
+- **Serviço social:** atendimentos da assistente social, encaminhamentos, retornos e pedidos de benefícios com documentos e prazos. Ver ADR-723.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

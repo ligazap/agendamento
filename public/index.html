@@ -123,6 +123,7 @@
         <button data-tab="nfse" data-apac-fat>NFS-e</button>
         <button data-tab="contabilidade" data-apac-fat>Contabilidade</button>
         <button data-tab="custos" data-apac-fat>Custos</button>
+        <button data-tab="custopaciente" data-apac-fat>Custo por paciente</button>
         <button data-tab="orcamento" data-apac-fat>Orçamento</button>
         <button data-tab="patrimonio" data-apac-fat>Patrimônio</button>
         <button data-tab="contasaud" data-apac-fat>Auditoria de contas</button>
@@ -158,6 +159,7 @@
         <button data-tab="remarcacao">Remarcação em lote</button>
         <button data-tab="transporte">Transporte</button>
         <button data-tab="ciclos">Ciclos de QT</button>
+        <button data-tab="preparocirurgia">Preparo para cirurgia</button>
         <button data-tab="filacirurgica">Fila cirúrgica</button>
         <button data-tab="series">Sessões recorrentes</button>
         <button data-tab="cotas">Cotas de vagas</button>
@@ -381,6 +383,7 @@
         <button data-tab="oncogenetica">Oncogenética</button>
         <button data-tab="dor">Controle da dor</button>
         <button data-tab="distress">Distress psicossocial</button>
+        <button data-tab="servicosocial">Serviço social</button>
         <button data-tab="qualidadevida">Qualidade de vida</button>
         <button data-tab="cuidador">Cuidador e luto</button>
         <button data-tab="navegacao">Navegação</button>
@@ -2075,6 +2078,7 @@
             <div id="peCiclos"></div>
             <div id="peDose"></div>
             <div id="peAltoCusto"></div>
+            <div id="pePreparo"></div>
             <div id="peTratLista"></div>
           </div>
 
@@ -2087,7 +2091,7 @@
 
           <div id="pePainel-estadiamento" data-pe-painel="estadiamento" role="tabpanel" aria-labelledby="peAba-estadiamento" hidden><div id="peRhc"></div></div>
           <div id="pePainel-navegacao" data-pe-painel="navegacao" role="tabpanel" aria-labelledby="peAba-navegacao" hidden><div id="peNav"></div></div>
-          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidador"></div><div id="peCuidLista"></div></div>
+          <div id="pePainel-cuidados" data-pe-painel="cuidados" role="tabpanel" aria-labelledby="peAba-cuidados" hidden><div id="peQdv"></div><div id="peCuidador"></div><div id="peSocial"></div><div id="peCuidLista"></div></div>
 
           <div id="pePainel-linha" data-pe-painel="linha" role="tabpanel" aria-labelledby="peAba-linha" hidden>
             <div class="pe-filtros"><select id="ppTipo" aria-label="Tipo de registro"><option value="">Linha do tempo: tudo</option><option value="agendamento">Agenda</option><option value="quimioterapia">Quimioterapia</option><option value="laboratorio">Laboratório</option><option value="evolucao">Evoluções</option><option value="ficha">Fichas da especialidade</option><option value="ferida">Feridas e estomias</option><option value="vacina">Vacinas</option><option value="nutricao">Nutrição</option><option value="antimicrobiano">Antimicrobianos</option><option value="pronto_atendimento">Pronto atendimento</option><option value="patologia">Patologia</option><option value="transfusao">Transfusão</option></select></div>
@@ -2820,6 +2824,33 @@
         <form id="trfFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="trfSituacao"><option value="abertas">Em andamento</option><option value="encerradas">Encerradas</option><option value="todas">Todas</option></select></label><label class="inline">Direção <select id="trfDirecao"><option value="">Todas</option><option value="saida">Saída</option><option value="entrada">Entrada</option></select></label><input id="trfBusca" aria-label="Buscar transferência" placeholder="CPF, nome ou hospital"><button>Buscar</button><button type="button" class="primary" data-trf-novo="saida" hidden>Pedir vaga (saída)</button><button type="button" data-trf-novo="entrada" hidden>Registrar entrada</button></form>
         <div id="trfDetalhe"></div>
         <div id="trfLista"></div>
+      </section>
+      <section id="tab-preparocirurgia" class="tab" hidden>
+        <p class="muted small">O que falta para cada paciente chegar pronto à cirurgia marcada. Autorização, avaliação do anestesista, sangue, leito e a fila cirúrgica entram sozinhos. <span id="pcrRegras"></span></p>
+        <div id="pcrResumo" class="ld-resumo"></div>
+        <form id="pcrFiltros" class="toolbar" data-sem-rascunho><label class="inline">Período <select id="pcrDias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="180">180 dias</option></select></label><label class="inline">Mostrar <select id="pcrSituacao"><option value="todas">Todas</option><option value="faltando">Com algo faltando</option><option value="prontas">Prontas</option></select></label><input id="pcrBusca" type="search" maxlength="80" placeholder="CPF ou nome" aria-label="Buscar cirurgia pelo paciente"><button>Buscar</button><button type="button" id="pcrConfig" hidden>Prazos</button></form>
+        <div id="pcrDetalhe"></div>
+        <div id="pcrLista"></div>
+      </section>
+      <section id="tab-custopaciente" class="tab" hidden>
+        <p class="muted small">Quanto cada tratamento custou ao hospital e quanto rendeu. O custo soma o material baixado do estoque e a parte de cada atendimento nas despesas do centro de custo.</p>
+        <form id="cptFiltros" class="toolbar" data-sem-rascunho><label class="inline">De <input type="month" id="cptDe"></label><label class="inline">Até <input type="month" id="cptAte"></label><label class="inline">Convênio <select id="cptConvenio"><option value="">Todos</option><option value="particular">Particular</option></select></label><label class="inline">Ordem <select id="cptOrdem"><option value="custo">Maior custo</option><option value="prejuizo">Pior resultado</option></select></label><input id="cptBusca" type="search" maxlength="80" placeholder="CPF ou nome" aria-label="Buscar paciente no custo"><button>Buscar</button><button type="button" id="cptCsv">Baixar planilha</button></form>
+        <div id="cptResumo" class="ld-resumo"></div>
+        <div id="cptAvisos"></div>
+        <div id="cptDetalhe"></div>
+        <h3>Por tratamento</h3><div id="cptTratamentos"></div>
+        <h3>Por paciente</h3><div id="cptLista"></div>
+      </section>
+      <section id="tab-servicosocial" class="tab" hidden>
+        <p class="muted small">Atendimentos da assistente social e pedidos de benefícios, com os documentos e os prazos. Os encaminhamentos da triagem de distress chegam aqui. <span id="ssoTrimestre"></span></p>
+        <div id="ssoResumo" class="ld-resumo"></div>
+        <div id="ssoAcoes" class="toolbar" hidden><button type="button" id="ssoNovoAt" class="primary">Registrar atendimento</button><button type="button" id="ssoNovoBen">Pedir benefício</button></div>
+        <div id="ssoDetalhe"></div>
+        <div id="ssoFila"></div>
+        <h3>Pedidos de benefícios</h3>
+        <form id="ssoFiltros" class="toolbar" data-sem-rascunho><label class="inline">Mostrar <select id="ssoSituacao"><option value="abertos">Em andamento</option><option value="encerrados">Encerrados</option><option value="todos">Todos</option></select></label><label class="inline">Direito <select id="ssoBeneficio"><option value="">Todos</option></select></label><input id="ssoBusca" type="search" maxlength="80" placeholder="CPF ou nome" aria-label="Buscar pedido de benefício pelo paciente"><button>Buscar</button></form>
+        <div id="ssoLista"></div>
+        <details id="ssoDireitos"><summary>Direitos do paciente</summary><p class="small muted">Ponto de partida para a conversa. Quem decide é o órgão, e a regra pode mudar.</p><div id="ssoDireitosLista"></div></details>
       </section>
       <section id="tab-altocusto" class="tab" hidden>
         <p class="muted small">Remédio do paciente que vem da farmácia do Estado, de ação judicial, de doação ou do laboratório. O sistema avisa 15 dias antes de faltar para o próximo uso. O saldo é do paciente e não entra no estoque do hospital.</p>

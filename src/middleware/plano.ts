@@ -40,12 +40,12 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
   ...grupo('hospitais', 'SUS AIH', 'aih'),
   ...grupo('hospitais', 'Controladoria', 'accounting costs budgets assets investments'),
   // ---- Hospitais com Centro Cirúrgico
-  ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries anesthesia safe-surgery surgical-queue ventilations brain-death cme'),
+  ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries surgery-prep anesthesia safe-surgery surgical-queue ventilations brain-death cme'),
   // ---- Hospitais Oncológicos
   ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles chemo-calls drug-access dose-intensity vial-sharing compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
     hbv-screenings khorana qtc irae cardio-oncology infection-prophylaxis bone-agents g8 radiotherapy tumor-boards tumor-board-cases cancer-cases
     biomarkers recist serum-markers genetic-assessments clinical-trials trial-adverse-events trial-participants trial-visits screening navigation
-    navigation-barriers palliative pain distress quality-of-life family-care survival fertility survivorship lymphedema med-reconciliations med-reconciliation-items adverse-reactions
+    navigation-barriers palliative pain distress social-work quality-of-life family-care survival fertility survivorship lymphedema med-reconciliations med-reconciliation-items adverse-reactions
     risk-assessments risk-followups vascular-devices`),
 ]);
 

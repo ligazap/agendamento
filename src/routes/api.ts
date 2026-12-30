@@ -463,6 +463,9 @@ import * as doseQt from '../services/doseIntensidade.js';
 import * as leituraRes from '../services/leituraResultado.js';
 import * as frascos from '../services/aproveitamentoFrascos.js';
 import * as transfHosp from '../services/transferenciaHospital.js';
+import * as preparoCir from '../services/preparoCirurgia.js';
+import * as custoPac from '../services/custoPaciente.js';
+import * as social from '../services/servicoSocial.js';
 import {
   changePassword, changePasswordSchema, createUser, listUsers, logout, resetPassword, updateUser,
   userCreateSchema, userUpdateSchema,
@@ -3560,6 +3563,94 @@ api.post('/hospital-transfers/:id/steps', allow('recepcao', 'admin'), h(async (r
   const id = uuidParam(req);
   const b = transfHosp.passoSchema.parse(req.body);
   res.status(201).json(await tx(req, (db) => transfHosp.passo(db, req.ctx, id, b)));
+}));
+
+// ---- preparo para a cirurgia (ADR-721)
+api.get('/surgery-prep', allow(...STAFF), h(async (req, res) => {
+  const q = preparoCir.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => preparoCir.listar(db, req.ctx, q)));
+}));
+api.get('/surgery-prep/patient', allow(...STAFF), h(async (req, res) => {
+  const q = preparoCir.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => preparoCir.doPaciente(db, req.ctx, q)));
+}));
+api.put('/surgery-prep/settings', allow('admin'), h(async (req, res) => {
+  const b = preparoCir.configSchema.parse(req.body);
+  res.json(await tx(req, (db) => preparoCir.configurar(db, req.ctx, b)));
+}));
+api.post('/surgery-prep/meds/:id/confirm', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = preparoCir.confirmarSchema.parse(req.body);
+  res.json(await tx(req, (db) => preparoCir.confirmar(db, req.ctx, id, b)));
+}));
+api.post('/surgery-prep/meds/:id/remove', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = preparoCir.retirarSchema.parse(req.body);
+  res.json(await tx(req, (db) => preparoCir.retirar(db, req.ctx, id, b)));
+}));
+api.get('/surgery-prep/:id', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => preparoCir.ver(db, req.ctx, id)));
+}));
+api.get('/surgery-prep/:id/print', allow(...STAFF), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.type('html').setHeader('Cache-Control', 'no-store').send(await tx(req, (db) => preparoCir.imprimir(db, req.ctx, id)));
+}));
+api.post('/surgery-prep/:id/checks', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = preparoCir.checarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => preparoCir.checar(db, req.ctx, id, b)));
+}));
+api.post('/surgery-prep/:id/meds', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = preparoCir.remedioSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => preparoCir.incluirRemedio(db, req.ctx, id, b)));
+}));
+
+// ---- custo do tratamento por paciente (ADR-722)
+api.get('/costs/patients', allow('faturamento'), h(async (req, res) => {
+  const q = custoPac.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => custoPac.painel(db, req.ctx, q)));
+}));
+api.get('/costs/patients/detail', allow('faturamento'), h(async (req, res) => {
+  const q = custoPac.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => custoPac.doPaciente(db, req.ctx, q)));
+}));
+api.get('/costs/patients.csv', allow('faturamento'), h(async (req, res) => {
+  const q = exp.custoPacienteCsvSchema.parse(req.query);
+  enviarCsv(res, await tx(req, (db) => exp.custoPacienteCsv(db, req.ctx, q)));
+}));
+
+// ---- serviço social e direitos do paciente (ADR-723)
+api.get('/social-work', allow(...CUIDA), h(async (req, res) => {
+  const q = social.listaSchema.parse(req.query);
+  res.json(await tx(req, (db) => social.listar(db, req.ctx, q)));
+}));
+api.get('/social-work/patient', allow(...CUIDA), h(async (req, res) => {
+  const q = social.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => social.doPaciente(db, req.ctx, q)));
+}));
+api.post('/social-work/visits', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = social.atendimentoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => social.atender(db, req.ctx, b)));
+}));
+api.post('/social-work/benefits', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = social.pedidoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => social.criar(db, req.ctx, b)));
+}));
+api.get('/social-work/benefits/:id', allow(...CUIDA), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => social.ver(db, req.ctx, id)));
+}));
+api.patch('/social-work/benefits/:id', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = social.editarSchema.parse(req.body);
+  res.json(await tx(req, (db) => social.editar(db, req.ctx, id, b)));
+}));
+api.post('/social-work/benefits/:id/steps', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  const b = social.passoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => social.passo(db, req.ctx, id, b)));
 }));
 
 // ---------------------------------------------------------------- qualidade de vida (ADR-711)

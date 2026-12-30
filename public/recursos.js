@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Preparo para cirurgia, custo por paciente e serviço social', aba: 'preparocirurgia', itens: [
+    'Preparo para cirurgia: o que falta para cada cirurgia marcada, os remédios a suspender com a data da última dose e a folha de orientação para o paciente. O que está perto e incompleto aparece no Meu dia.',
+    'Custo por paciente: quanto cada tratamento custou ao hospital, quanto rendeu e quanto já foi recebido, com planilha. Fica em Custos, para o faturamento.',
+    'Serviço social: atendimentos da assistente social, encaminhamentos, retornos e pedidos de benefícios, com documentos e prazos.',
+  ] },
   { versao: '2026-12-zzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Resultados sem leitura, frascos e transferências', aba: 'resultadosler', itens: [
     'Resultados sem leitura: todo laudo, exame de laboratório e biópsia pronto fica na lista do médico que pediu até ele registrar que leu e a conduta. Fora do prazo, aparece no Meu dia.',
     'Aproveitamento de frascos: quantos frascos de quimioterapia abrir no dia, a sobra de cada um até vencer, o que foi poupado e o que foi descartado. A farmácia informa o tamanho e a validade.',

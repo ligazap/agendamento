@@ -17,6 +17,8 @@ import { MEU_DIA_SQL as ALTO_CUSTO_SQL } from './altoCusto.js';
 import { MEU_DIA_SQL as LEITURA_SQL } from './leituraResultado.js';
 import { MEU_DIA_SQL as FRASCOS_SQL } from './aproveitamentoFrascos.js';
 import { MEU_DIA_SQL as TRANSFERENCIA_SQL } from './transferenciaHospital.js';
+import { MEU_DIA_SQL as PREPARO_SQL } from './preparoCirurgia.js';
+import { MEU_DIA_SQL as SOCIAL_SQL } from './servicoSocial.js';
 
 type Indicador = {
   id: string; titulo: string; aba: string; perfis: Role[]; icone: string;
@@ -122,6 +124,12 @@ const INDICADORES: Indicador[] = [
   // pedido de vaga, vaga aceita ou paciente a caminho (ADR-720)
   { id: 'transferencias', titulo: 'Transferências entre hospitais', aba: 'transferencias', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: TRANSFERENCIA_SQL,
     descricao: (n, e) => (n ? `${n} em andamento${e ? `, ${e} esperando vaga há muito tempo` : ''}` : 'Nenhuma transferência em andamento') },
+  // cirurgia perto com algo faltando (ADR-721)
+  { id: 'preparo_cirurgia', titulo: 'Preparo para cirurgia', aba: 'preparocirurgia', perfis: ['recepcao', 'farmacia', 'admin'], icone: 'prancheta', alerta: true, sql: PREPARO_SQL,
+    descricao: (n, e) => (n ? `${n} cirurgia(s) perto com algo faltando${e ? `, ${e} para hoje ou amanhã` : ''}` : 'Cirurgias próximas com o preparo em dia') },
+  // encaminhamentos, retornos e prazos de benefícios (ADR-723)
+  { id: 'servico_social', titulo: 'Serviço social', aba: 'servicosocial', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true, sql: SOCIAL_SQL,
+    descricao: (n, e) => (n ? `${n} item(ns) para o serviço social${e ? `, ${e} com prazo vencido` : ''}` : 'Nada pendente no serviço social') },
   { id: 'contas_pagar', titulo: 'Contas a pagar', aba: 'contas', perfis: ['faturamento', 'admin'], icone: 'moeda', alerta: true,
     sql: `SELECT count(*) FILTER (WHERE due_date <= (now() AT TIME ZONE $1)::date + 3)::int AS n,
                  count(*) FILTER (WHERE due_date < (now() AT TIME ZONE $1)::date)::int AS extra
