@@ -30,6 +30,8 @@ Paciente ─WhatsApp─▶ LigaZap (assistente)  ── conector (https, Bearer)
 | `pedidoConversa` | `POST /conversa` | `200 { resultado, mensagem_whatsapp }`: link do portal, código de indicação, resposta à falta (ADR-345) e resposta aos convites, com assunto e referência (ADR-348) |
 | `lerConfiguracao` | `GET /configuracao` | JSON pronto para colar no LigaZap; com esta operação salva, o LigaZap relê as operações de hora em hora (ADR-346) |
 
+**Mais de uma unidade (ADR-727):** cada especialidade e cada profissional aparece uma vez por unidade em que atende, com o nome da unidade na especialidade. Na unidade principal os ids não mudam; nas outras levam `~SIGLA` no fim (ex.: `ONC_CLIN~NORTE`). O conector só precisa devolver o id como recebeu.
+
 (*) `listarGrade` exige a versão do LigaZap com essa operação (a grade passa a ser cadastrada **só no Croft** e fica
 só leitura no LigaZap). Na versão anterior, o LigaZap recusa salvar com `listarGrade`: tire esse item do JSON e cadastre a grade nos dois.
 

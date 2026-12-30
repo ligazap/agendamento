@@ -84,7 +84,8 @@ export async function ics(db: Db, feedId: string, tenantId: string) {
   if (!f) return null;
   const { rows: [t] } = await db.query(`SELECT name, timezone FROM tenants WHERE id = $1`, [tenantId]);
   const { rows: aps } = await db.query(
-    `SELECT a.id, a.protocol, a.type::text AS tipo, a.status::text AS status, a.start_at, a.end_at, (a.encaixe_reason IS NOT NULL) AS is_encaixe, pr.name AS procedimento, r.name AS sala
+    `SELECT a.id, a.protocol, a.type::text AS tipo, a.status::text AS status, a.start_at, a.end_at, (a.encaixe_reason IS NOT NULL) AS is_encaixe, pr.name AS procedimento,
+            r.name || CASE WHEN tem_unidades(a.tenant_id) THEN (SELECT ', ' || un.name || coalesce(' (' || un.address || ')', '') FROM branches un WHERE un.id = a.branch_id) ELSE '' END AS sala
        FROM appointments a JOIN procedures pr ON pr.id = a.procedure_id LEFT JOIN rooms r ON r.id = a.room_id
       WHERE a.professional_id = $1 AND a.status IN ('agendado','confirmado','em_atendimento','realizado')
         AND a.start_at >= now() - interval '14 days' AND a.start_at < now() + interval '90 days' ORDER BY a.start_at LIMIT 3000`, [f.professional_id]);

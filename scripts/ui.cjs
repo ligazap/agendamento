@@ -1471,6 +1471,32 @@ async function axe(p, seletor) {
     for (const t of ['recolhimentos', 'reabilitacao', 'dimensionamento']) { await abrirAba(q, t); await q.waitForTimeout(700); const largos = await passam(); check(`${t} no celular: não rola de lado`, !largos.length, largos); await foto(`${t}-celular`); }
     await db.end(); check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
     }
+    if (roda(29)) {
+    secao('29. Unidades da mesma conta (ADR-727)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const http = async (m, c, corpo) => (await fetch(`${URL}/api/v1${c}`, { method: m, headers: { authorization: `Bearer ${CHAVE}`, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })).json();
+    const foto = async (n, sel) => { if (process.env.UI_SHOT) await (sel ? q.locator(sel) : q).screenshot({ path: `${process.env.UI_SHOT}/${n}.png`, ...(sel ? {} : { fullPage: true }) }); };
+    const nada = async (sel, n) => { const v = await axe(q, sel); check(`acessibilidade: ${n}`, !v.length, v); }, texto = (x) => q.locator(x).textContent();
+    const modal = async (campos = {}) => { for (const [k, v] of Object.entries(campos)) { const c = q.locator(`#modal [name="${k}"]`); if (await c.evaluate((e) => e.tagName) === 'SELECT') await c.selectOption(v); else await c.fill(v); } await q.click('#modalOk'); };
+    const espera = (sel, re) => q.waitForFunction(([x, r]) => new RegExp(r).test(document.querySelector(x)?.textContent ?? ''), [sel, re.source]);
+    await http('POST', '/users', { nome: 'Rita Ui Unidade', email: 'rita.ui29@hospital.test', papel: 'recepcao' }); const mae = (await http('GET', '/branches')).unidades[0];
+
+    await abrirAba(q, 'unidades'); await espera('#unLista', /Unidade principal/); check('com uma unidade só, o topo não muda', !await q.locator('#unTopo').isVisible()); await nada('#tab-unidades', 'unidades');
+    await q.click('#unNova'); await q.waitForSelector('#modal [name="copiar_de"]'); await nada('#modal', 'diálogo da unidade nova'); await foto('un-nova', '#modal'); await modal({ nome: 'Unidade Ui Norte', sigla: 'uin', endereco: 'Av. Norte, 29', telefone: '(11) 4000-0029', copiar_de: mae.id, leitos: 'sim' });
+    await espera('#unEstrutura', /Unidade Ui Norte/); check('criada com as salas copiadas, e a escolha aparece no topo', /\(UIN\)/.test(await texto('#unEstrutura')) && await q.locator('#unTopo').isVisible() && await q.locator('#unSeletor option').count() === 3, await texto('#unResumo')); await nada('#unEstrutura', 'salas e leitos'); await foto('un-lista');
+    await q.click('[data-un-novo="sala"]'); await q.waitForSelector('#modal [name="andar"]'); await modal({ nome: 'Consultório Ui 29', tipo: 'consultorio', andar: '3' }); await espera('#unEstrutura', /Consultório Ui 29/); const sala = q.locator('#unEstrutura .pcr-item', { hasText: 'Consultório Ui 29' });
+    await sala.getByRole('button', { name: /Desativar/ }).click(); await q.waitForSelector('#modal[open]'); await q.click('#modalOk'); await q.waitForFunction(() => /desativado/.test([...document.querySelectorAll('#unEstrutura .pcr-item')].find((e) => /Consultório Ui 29/.test(e.textContent))?.textContent ?? '')); check('sala incluída e desativada pela tela', await sala.getByRole('button', { name: /Reativar/ }).count() === 1);
+    await q.locator('#unPessoas .pcr-item', { hasText: 'Rita Ui Unidade' }).getByRole('button').click(); await q.waitForSelector('#modal [data-checks="unidades"]'); await nada('#modal', 'diálogo do acesso'); await q.locator('#modal [data-checks="unidades"] label', { hasText: 'Unidade Ui Norte' }).locator('input').check(); await q.click('#modalOk');
+    await q.waitForFunction(() => /Recepção · Unidade Ui Norte/.test([...document.querySelectorAll('#unPessoas .pcr-item')].find((e) => /Rita Ui/.test(e.textContent))?.textContent ?? '')); check('o acesso da pessoa fica na lista', true);
+    const norte = (await http('GET', '/branches')).unidades.find((u) => u.sigla === 'UIN'); await Promise.all([q.waitForEvent('load'), q.selectOption('#unSeletor', norte.id)]); await q.waitForSelector('#app:not([hidden])'); await q.waitForFunction((id) => document.querySelector('#unSeletor').value === id, norte.id);
+    await abrirAba(q, 'leitos'); await espera('#tab-leitos', /UIN-/); const lt = await texto('#tab-leitos'); const outros = (await http('GET', `/branches/${mae.id}/structure`)).leitos.map((l) => l.nome); check('escolhida no topo, a unidade filtra os leitos e continua ao recarregar', !outros.some((n) => new RegExp(`(^|[^-\\w])${n}\\b`).test(lt)), [lt.slice(0, 300), outros]); await foto('un-leitos');
+    await abrirAba(q, 'novo'); await q.waitForTimeout(500); await nada('#unTopo', 'topo com a escolha da unidade'); await foto('un-topo', '.topbar');
+
+    await q.evaluate(() => { document.documentElement.dataset.tema = 'escuro'; }); await abrirAba(q, 'unidades'); await q.click('[data-un-salas]'); await espera('#unEstrutura', /Salas e leitos/); await q.waitForTimeout(400); await nada('#tab-unidades', 'unidades no tema escuro'); await nada('#unTopo', 'topo no tema escuro'); await foto('un-escuro'); await q.evaluate(() => { delete document.documentElement.dataset.tema; });
+    await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); const passam = () => q.evaluate(() => (document.documentElement.scrollWidth <= innerWidth + 1 ? [] : [`página com ${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap, table')).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${e.className}: ${Math.round(e.getBoundingClientRect().right)}`)]));
+    const largos = await passam(); check('no celular: não rola de lado', !largos.length, largos); check('no celular, a escolha da unidade continua à mão', await q.locator('#unTopo').isVisible()); await foto('un-celular');
+    check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
+    }
   } catch (e) {
     falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n').slice(0, 4).join(' ')}`);
     if (process.env.UI_SHOT && paginaAtual) await paginaAtual.screenshot({ path: `${process.env.UI_SHOT}/parou.png`, fullPage: true }).catch(() => {});

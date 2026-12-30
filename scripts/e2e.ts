@@ -1064,7 +1064,8 @@ async function main() {
         && trAp.body.prazo_tratamento.origem_inicio === 'informado', trAp.body?.prazo_tratamento);
   const ciDb = await pool.connect();   // a infusão realizada de teste está no futuro: traz para agora (tratamento só conta se já ocorreu)
   await ciDb.query('BEGIN'); await ciDb.query(`SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true)`);
-  await ciDb.query(`UPDATE appointments SET end_at = now() - interval '1 minute' + (end_at - start_at), start_at = now() - interval '1 minute' WHERE id = $1`, [ci.body?.id]);
+  await ciDb.query(`UPDATE appointments SET end_at = d.ini + (end_at - start_at), start_at = d.ini FROM (SELECT GREATEST(now() - interval '1 minute', date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS ini) d   -- à meia-noite, 1 min atrás seria ontem
+     WHERE id = $1`, [ci.body?.id]);
   await ciDb.query('COMMIT'); ciDb.release();
   const xp3 = await call('recepcao', 'POST', '/api/v1/pathology', { ...baseAp, atendimento: ci.body?.protocolo, topografia: 'Cólon sigmoide', lateralidade: 'nao_se_aplica',
                                                                      coletado_em: agoraMenos(30) });
@@ -7128,7 +7129,8 @@ async function main() {
       // agendamentos relativos a agora (o teste não depende da hora do dia): começou há 1 min, ou daqui a 3 h
       const cqAg = async (pac: string, desloc: string) => (await q1(
         `INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, procedure_id, room_id, start_at, end_at, source, created_by)
-         VALUES ($1, next_protocol(), 'consulta', 'retorno', 'agendado', $2, $3, $4, now() + $5::interval, now() + $5::interval + interval '30 minutes', 'recepcao', 'e2e')
+         SELECT $1, next_protocol(), 'consulta', 'retorno', 'agendado', $2, $3, $4, d.ini, d.ini + interval '30 minutes', 'recepcao', 'e2e'
+           FROM (SELECT GREATEST(now() + $5::interval, date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS ini) d   -- à meia-noite, 1 min atrás seria ontem
          RETURNING id, protocol`, [T1, pac, ONCRT, hnSala.id, desloc]))[0] as { id: string; protocol: string };
       const aA = await cqAg(cqA, '-1 minute'), aCedo = await cqAg(cqA, '3 hours'), a80 = await cqAg(cq80, '-1 minute'), aB = await cqAg(cqB, '-1 minute');
 
@@ -8530,6 +8532,7 @@ async function main() {
   await secaoPreparoCustoSocial(q1);
   await secaoRecallReabEnfermagem(q1);
     await secaoDuasEtapasCopiaContingencia(q1);
+    await secaoUnidades(q1);
   }
 
 
@@ -24003,4 +24006,98 @@ async function secaoRecallReabEnfermagem(q1: (sql: string, params?: unknown[]) =
   const [rs] = await q1(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int AS rls, (SELECT count(*)::int FROM pg_policies WHERE tablename = ANY($1)) AS pol, bool_or(has_table_privilege('ligasystem_app', c.oid, 'DELETE')) AS del, bool_or(c.relname = ANY($2) AND has_table_privilege('ligasystem_app', c.oid, 'UPDATE')) AS up FROM pg_class c WHERE c.relname = ANY($1)`, [novas, fixas]);
   const alheio = await linhasOutroTenant(novas); check('RLS nas 10 tabelas, sem DELETE, registros sem UPDATE, outro hospital não vê nada', rs.rls === 10 && rs.pol === 10 && !rs.del && !rs.up && alheio === 0, [rs, alheio]);
   const barrado = async (sql: string, p: unknown[]) => q1(sql, p).then(() => false, () => true); check('os gatilhos seguram o alerta, a avaliação e a sessão', await barrado(`UPDATE lot_recalls SET lot = 'X1' WHERE id = $1`, [id]) && await barrado(`UPDATE rehab_plans SET assessment = 'outra' WHERE id = $1`, [pid]) && await barrado(`UPDATE rehab_sessions SET note = 'outra' WHERE plan_id = $1`, [pid]));
+}
+
+/** Unidades da mesma conta (ADR-727). */
+async function secaoUnidades(q1: (sql: string, params?: unknown[]) => Promise<any[]>) {
+  section('98zzzzzzzzzzzB9. Unidades: cadastro, contrato, agenda e leitos de cada uma, acesso por pessoa e escolha no WhatsApp (ADR-727)');
+  const T = '10000000-0000-4000-8000-000000000001', TZ = 'America/Sao_Paulo', ANA = '30000000-0000-4000-8000-000000000001', PROC = '10101012-ONC1', idem = () => ({ 'idempotency-key': crypto.randomUUID() });
+  const cod = (r: any) => r.body?.erro?.codigo, A = (m: string, p: string, b?: unknown, un?: string) => call('admin', m, `/api/v1${p}`, b, un ? { 'x-unidade': un } : {}), Rc = (m: string, p: string, b?: unknown, un?: string) => call('recepcao', m, `/api/v1${p}`, b, un ? { 'x-unidade': un } : {});
+  const [mae] = await q1(`SELECT id FROM branches WHERE is_main`), antes = (await A('GET', '/branches')).body, me0 = (await Rc('GET', '/me')).body, cat0 = (await call('bot', 'GET', '/api/v1/catalog')).body, lz0 = (await call('bot', 'GET', '/api/v1/ligazap/especialidades')).body.itens;
+  check('o que já existia é da unidade principal; com uma só, nada aparece para escolher', antes.unidades.length === 1 && antes.unidades[0].principal && antes.unidades[0].salas > 0 && antes.limite === 3 && me0.unidades.length === 1 && me0.unidade_atual === null
+    && cat0.unidades.length === 0 && (await q1(`SELECT count(*)::int AS n FROM appointments a JOIN rooms r ON r.id = a.room_id WHERE a.branch_id <> r.branch_id`))[0].n === 0, antes);
+
+  // ---- cadastro e contrato
+  const nova = { nome: 'Unidade Norte', sigla: 'norte', endereco: 'Av. Norte, 100, Centro', telefone: '(11) 4000-0001', cnpj: '11.222.333/0001-81', cnes: '1234567', copiar_de: mae.id, copiar_leitos: true };
+  check('CNPJ, CNES e sigla são conferidos; só o admin cria', (await A('POST', '/branches', { ...nova, cnpj: '11.222.333/0001-82' })).status === 400 && (await A('POST', '/branches', { ...nova, cnes: '12' })).status === 400 && (await A('POST', '/branches', { ...nova, sigla: 'N' })).status === 400 && (await Rc('POST', '/branches', nova)).status === 403);
+  const n1 = await A('POST', '/branches', nova), norte = n1.body?.id, est = (await A('GET', `/branches/${norte}/structure`)).body, estMae = (await A('GET', `/branches/${mae.id}/structure`)).body, ativos = (l: any[]) => l.filter((x) => x.ativo);
+  check('a unidade nova copia salas, equipamentos, poltronas e leitos com a sigla no nome', n1.status === 201 && est.salas.length === ativos(estMae.salas).length && est.salas.every((s: any) => s.nome.endsWith('(NORTE)')) && est.leitos.length === ativos(estMae.leitos).length && est.leitos.every((l: any) => l.nome.startsWith('NORTE-'))
+    && n1.body.copiado.equipamentos === ativos(estMae.salas).flatMap((s: any) => ativos(s.equipamentos)).length && n1.body.copiado.poltronas === ativos(estMae.salas).flatMap((s: any) => ativos(s.poltronas)).length, n1.body);
+  const sul = (await A('POST', '/branches', { nome: 'Unidade Sul', sigla: 'SUL' })).body?.id;
+  check('nome e sigla não se repetem e o contrato limita as unidades ativas', cod(await A('PATCH', `/branches/${sul}`, { sigla: 'NORTE' })) === 'UNIDADE_REPETIDA' && cod(await A('PATCH', `/branches/${sul}`, { nome: 'unidade norte' })) === 'UNIDADE_REPETIDA' && cod(await A('POST', '/branches', { nome: 'Unidade Leste', sigla: 'LESTE' })) === 'LIMITE_DE_UNIDADES');
+  check('a principal não se desativa; a outra sim, e volta', cod(await A('PATCH', `/branches/${mae.id}`, { ativa: false })) === 'UNIDADE_PRINCIPAL' && (await A('PATCH', `/branches/${sul}`, { ativa: false })).body?.ativa === false && (await A('PATCH', `/branches/${sul}`, { ativa: true })).body?.ativa === true);
+
+  // ---- salas e leitos
+  const item = (un: string, b: object) => A('POST', `/branches/${un}/structure`, b), cons = est.salas.find((s: any) => s.tipo === 'consultorio');
+  const s1 = await item(sul, { tipo_item: 'sala', nome: 'Consultório Sul 1', tipo: 'consultorio', andar: '2' }), salaSul = s1.body?.salas?.[0]?.id;
+  const e1 = await item(sul, { tipo_item: 'equipamento', nome: 'Ultrassom Sul', modalidade: 'ultrassom', sala_id: salaSul }), l1 = await item(sul, { tipo_item: 'leito', nome: 'SUL-1', tipo: 'enfermaria', ala: 'Ala Sul' }), p1 = await item(sul, { tipo_item: 'poltrona', nome: 'P1', tipo: 'poltrona', sala_id: salaSul });
+  check('salas, equipamentos, leitos e poltronas entram pela tela; nome repetido e sala de outra unidade não', s1.status === 201 && e1.body?.salas?.[0]?.equipamentos?.[0]?.modalidade === 'ultrassom' && l1.body?.leitos?.length === 1 && p1.body?.salas?.[0]?.poltronas?.length === 1
+    && cod(await item(norte, { tipo_item: 'sala', nome: 'consultório sul 1', tipo: 'consultorio' })) === 'NOME_REPETIDO' && (await item(sul, { tipo_item: 'equipamento', nome: 'Outro', modalidade: 'ultrassom', sala_id: cons.id })).status === 404 && cod(await item(sul, { tipo_item: 'equipamento', nome: 'Outro', modalidade: 'xyz', sala_id: salaSul })) === 'MODALIDADE_DESCONHECIDA' && (await A('PATCH', `/branches/${norte}/structure/${salaSul}`, { tipo_item: 'sala', ativo: false })).status === 404, [s1.body, e1.body]);
+
+  // ---- agenda: a grade é da sala, e a sala é da unidade
+  const [mod] = await q1(`SELECT t.weekday, t.specialty_id, t.professional_id FROM schedule_templates t WHERE t.professional_id = $1 AND t.active AND t.appointment_type = 'consulta' ORDER BY t.weekday LIMIT 1`, [ANA]);
+  // a médica atende na Norte à noite, em todos os dias úteis: não bate com a grade da principal
+  for (const d of [1, 2, 3, 4, 5]) await q1(`INSERT INTO schedule_templates (tenant_id, name, appointment_type, professional_id, specialty_id, room_id, weekday, start_time, end_time, slot_minutes) VALUES ($1, 'Norte noite', 'consulta', $2, $3, $4, $5, '19:00', '22:00', 30)`, [T, ANA, mod.specialty_id, cons.id, d]);
+  const de = weekday(40), ate = weekday(52), busca = (quem: 'recepcao' | 'bot' | 'admin', extra: object = {}, un?: string) => { const q = new URLSearchParams({ tipo: 'consulta', procedimento_codigo: PROC, profissional_id: ANA, data_inicio: de, data_fim: ate, limite: '100', max_por_dia: '50', ...extra } as any); return call(quem, 'GET', `/api/v1/availability?${q}`, undefined, un ? { 'x-unidade': un } : {}); };
+  const slots = (r: any) => (r.body?.resultados?.[0]?.slots ?? []) as any[], daUn = (r: any) => [...new Set(slots(r).map((s) => s.local.unidade))];
+  const b0 = await busca('recepcao'), bN = await busca('recepcao', {}, norte), bM = await busca('recepcao', {}, mae.id), bS = await busca('recepcao', {}, sul), bb = await busca('bot', { unidade: 'norte' });
+  check('a busca de horários segue a unidade escolhida, na tela e no agente', daUn(b0).length === 2 && daUn(bN).join() === 'Unidade Norte' && daUn(bM).join() === 'Unidade principal' && slots(bS).length === 0 && daUn(bb).join() === 'Unidade Norte' && slots(bb)[0].local.endereco === nova.endereco, [daUn(b0), daUn(bN), daUn(bM), daUn(bb)]);
+  const cat = (await call('bot', 'GET', '/api/v1/catalog')).body;
+  check('o agente recebe as unidades com endereço para o paciente escolher', cat.unidades.length === 3 && cat.unidades.some((u: any) => u.nome === 'Unidade Norte' && u.endereco === nova.endereco) && cat.salas === undefined);
+  const pac = (await Rc('POST', '/patients', { ...newPatient(7270), nome: 'Paciente Unidade 727' })).body, marcar = (s: any, quem: 'recepcao' | 'admin' = 'recepcao', h: Record<string, string> = {}) => call(quem, 'POST', '/api/v1/appointments', { slot_token: s?.slot_token, paciente: { id: pac.id }, aceita_particular: true }, { ...idem(), ...h });
+  const aN = await marcar(slots(bN)[0]), aM = await marcar(slots(bM).find((s: any) => s.inicio.slice(0, 10) !== slots(bN)[0]?.inicio.slice(0, 10))), idN = aN.body?.id, dN = slots(bN)[0]?.inicio && new Date(slots(bN)[0].inicio).toLocaleDateString('en-CA', { timeZone: TZ });
+  const lido = (await Rc('GET', `/appointments/${idN}`)).body;
+  check('o agendamento é da unidade da sala, e a mensagem leva o nome, o endereço e o telefone dela', aN.status === 201 && lido?.local?.unidade === 'Unidade Norte' && lido.mensagem_whatsapp.includes('🏢 Unidade Norte') && lido.mensagem_whatsapp.includes(nova.endereco) && lido.mensagem_whatsapp.includes('4000-0001')
+    && (await q1(`SELECT branch_id FROM appointments WHERE id = $1`, [idN]))[0].branch_id === norte && (await Rc('GET', `/appointments/${aM.body?.id}`)).body?.local?.unidade === 'Unidade principal', [aN.body, lido?.mensagem_whatsapp]);
+  const lista = async (un?: string) => ((await Rc('GET', `/appointments?data=${dN}`, undefined, un)).body.agendamentos as any[]).some((a) => a.id === idN), dia = async (un?: string) => JSON.stringify((await Rc('GET', `/schedule-day?tipo=consulta&dia=${dN}&profissional_id=${ANA}`, undefined, un)).body).includes(idN);
+  const grade = async (un?: string) => (await Rc('GET', `/schedule-grid?profissional_id=${ANA}`, undefined, un)).body.blocos.length as number, leitos = async (un?: string) => (await Rc('GET', `/beds/map?data=${dN}`, undefined, un)).body.leitos.length as number, salasCat = async (un?: string) => (await Rc('GET', '/catalog', undefined, un)).body.salas.length as number;
+  const [gT, gN, gM, lT, lN, lM, lS, cS] = [await grade(), await grade(norte), await grade(mae.id), await leitos(), await leitos(norte), await leitos(mae.id), await leitos(sul), await salasCat(sul)];
+  check('lista do dia, agenda do médico, grade, leitos e salas seguem a unidade', await lista() && await lista(norte) && !await lista(mae.id) && await dia(norte) && !await dia(mae.id) && gN === 5 && gT === gN + gM && lT === lN + lM + lS && lS === 1 && cS === 1, [gT, gN, gM, lT, lN, lM, lS, cS]);
+  check('unidade que não existe no pedido é ignorada; quem está em todas vê todas', await lista(crypto.randomUUID()) && (await Rc('GET', '/me', undefined, norte)).body.unidade_atual === norte);
+  const cp = await call('recepcao', 'POST', `/api/v1/appointments/${idN}/receipt`, {}); check('o comprovante traz a unidade', cp.body?.texto?.includes('Unidade Norte'), cp.body);
+  const lembrar = async (id: string, texto: string | null) => (await q1(`INSERT INTO webhook_outbox (tenant_id, subscription_id, event_type, payload) SELECT $1, s.id, 'appointment.reminder', jsonb_strip_nulls(jsonb_build_object('id', $2::text, 'local', 'Sala X', 'mensagem_whatsapp', $3::text, 'paciente', jsonb_build_object('nome', 'Paciente', 'telefone', '+5511986472799')))
+    FROM webhook_subscriptions s LIMIT 1 RETURNING payload`, [T, id, texto]))[0]?.payload, lb1 = await lembrar(idN, null), lb2 = await lembrar(idN, 'Hoje você tem consulta.');
+  check('o lembrete automático diz a unidade e o endereço', lb1?.local === `Sala X – Unidade Norte, ${nova.endereco}` && lb2?.mensagem_whatsapp.includes(`🏢 Unidade Norte, ${nova.endereco}`), [lb1, lb2]);
+  check('sala com agendamento por vir e unidade em uso não se desativam', cod(await A('PATCH', `/branches/${norte}/structure/${cons.id}`, { tipo_item: 'sala', ativo: false })) === 'ITEM_EM_USO' && cod(await A('PATCH', `/branches/${norte}`, { ativa: false })) === 'UNIDADE_EM_USO');
+
+  // ---- leito do pós-operatório na unidade da sala
+  const [fb] = await q1(`SELECT (SELECT branch_id FROM beds WHERE id = free_bed('enfermaria', now() + interval '400 days', 1, $1)) AS n, (SELECT branch_id FROM beds WHERE id = free_bed('enfermaria', now() + interval '400 days', 1, $2)) AS s`, [cons.id, salaSul]);
+  check('o leito reservado para a cirurgia é da unidade da sala', fb.n === norte && fb.s === sul, fb);
+
+  // ---- quem acessa
+  const cria = async (nome: string, email: string, papel = 'recepcao') => { const u = (await A('POST', '/users', { nome, email, papel })).body; const raw = (p: string, b: object, tk?: string) => fetch(`${BASE}/api/v1${p}`, { method: 'POST', headers: { 'x-forwarded-for': '10.60.9.27', 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: JSON.stringify(b) }).then((r) => r.json() as any);
+    const a = await raw('/auth/login', { email, senha: u.senha_provisoria }); await raw('/auth/password', { senha_atual: u.senha_provisoria, nova_senha: 'Unidade727Nova' }, a.token); const l = await raw('/auth/login', { email, senha: 'Unidade727Nova' }); return { id: u.usuario.id as string, tk: l.token as string }; };
+  const u1 = await cria('Rosa Unidade', 'rosa.un@hospital.test'), R = async (m: string, p: string, b?: unknown, un?: string, h: Record<string, string> = {}) => { const r = await fetch(`${BASE}/api/v1${p}`, { method: m, headers: { authorization: `Bearer ${u1.tk}`, 'content-type': 'application/json', ...(un ? { 'x-unidade': un } : {}), ...h }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json().catch(() => null) as any }; };
+  const sem = (await R('GET', '/me')).body.unidades.length, def = await A('PUT', `/users/${u1.id}/branches`, { unidades: [mae.id] }), me1 = (await R('GET', '/me')).body;
+  const verNorte = ((await R('GET', `/appointments?data=${dN}`, undefined, norte)).body.agendamentos as any[]).some((a) => a.id === idN);
+  check('sem unidade marcada a pessoa vê todas; marcada, só a dela, mesmo pedindo outra', sem === 3 && def.status === 200 && me1.unidades.length === 1 && me1.unidades[0].id === mae.id && !verNorte, [sem, me1.unidades, verNorte]);
+  const cancelar = await R('PATCH', `/appointments/${idN}/cancel`, { motivo: 'Teste de unidade' }, undefined, idem()), marca = await R('POST', '/appointments', { slot_token: slots(await busca('recepcao', {}, norte))[1]?.slot_token, paciente: { id: pac.id }, aceita_particular: true }, undefined, idem());
+  check('ela não marca nem cancela em outra unidade, e nada muda', cancelar.status === 403 && cod(cancelar) === 'UNIDADE_SEM_ACESSO' && cod(marca) === 'UNIDADE_SEM_ACESSO' && (await Rc('GET', `/appointments/${idN}`)).body?.status === 'agendado', [cancelar.body, marca.body]);
+  const pep = await R('GET', `/records?prontuario=${pac.prontuario}`), ac = (await A('GET', `/record-accesses?prontuario=${pac.prontuario}&pessoa=Rosa`)).body;
+  check('o prontuário é único: ela abre o do paciente da outra unidade, e o acesso fica registrado com a unidade', pep.status === 200 && ac.acessos.length === 1 && ac.acessos[0].unidade === 'Unidade principal', [pep.status, cod(pep), ac]);
+  const [adm] = await q1(`SELECT id FROM users WHERE role = 'admin' AND active LIMIT 1`);
+  check('o administrador não perde unidade, unidade alheia é recusada e só o admin define o acesso', (!adm || cod(await A('PUT', `/users/${adm.id}/branches`, { unidades: [mae.id] })) === 'ADMIN_VE_TUDO') && (await A('PUT', `/users/${u1.id}/branches`, { unidades: [crypto.randomUUID()] })).status === 404 && (await R('PUT', `/users/${u1.id}/branches`, { unidades: [] })).status === 403);
+  await A('PUT', `/users/${u1.id}/branches`, { unidades: [norte, mae.id] });
+  check('com as duas marcadas ela volta a ver as duas', (await R('GET', '/me')).body.unidades.length === 2);
+
+  // ---- WhatsApp: o LigaZap escolhe a unidade pela especialidade
+  const lz = (await call('bot', 'GET', '/api/v1/ligazap/especialidades')).body.itens as any[], pf = (await call('bot', 'GET', '/api/v1/ligazap/profissionais')).body.itens as any[], gr = (await call('bot', 'GET', '/api/v1/ligazap/grade')).body.itens as any[], anaN = `${ANA}~NORTE`, espN = pf.find((p) => p.id === anaN)?.especialidade_id;
+  check('a especialidade vai uma vez por unidade com atendimento; a principal mantém os ids', lz0.every((e: any) => lz.some((x) => x.id === e.id && x.nome === `${e.nome} – Unidade principal`)) && espN?.endsWith('~NORTE') && lz.some((x) => x.id === espN && x.nome.endsWith('– Unidade Norte')) && !lz.some((x) => x.id.endsWith('~SUL')) && pf.some((p) => p.id === ANA), [lz, pf]);
+  const oc = (await call('bot', 'GET', `/api/v1/ligazap/ocupados?inicio=${de}T00:00:00-03:00&fim=${de}T23:59:00-03:00`)).body.itens as any[], ocup = (id: string, h: string) => oc.some((o) => o.profissional_id === id && Date.parse(o.inicio) <= Date.parse(`${de}T${h}:00-03:00`) && Date.parse(o.fim) > Date.parse(`${de}T${h}:00-03:00`));
+  check('a grade e os horários livres são os de cada unidade', gr.filter((g) => g.profissional_id === anaN).length === 5 && gr.some((g) => g.profissional_id === ANA) && !gr.filter((g) => g.profissional_id === ANA).some((g) => g.hora_inicio === '19:00') && ocup(ANA, '21:00') && !ocup(anaN, '21:00'), oc.filter((o) => o.profissional_id.startsWith(ANA)));
+  const lzPost = (esp: string, prof: string) => call('bot', 'POST', '/api/v1/ligazap/agendamentos', { consulta_id: crypto.randomUUID(), especialidade_id: esp, profissional_id: prof, inicio: `${de}T21:00:00-03:00`, paciente_nome: 'Paciente Zap Norte', paciente_nascimento: '1980-01-01', telefone: '5511986472799' });
+  const errado = await lzPost(espN?.replace('~NORTE', ''), ANA), certo = await lzPost(espN, anaN);
+  check('o agendamento do WhatsApp cai na unidade escolhida', errado.status === 409 && certo.status === 201 && (await q1(`SELECT branch_id FROM appointments WHERE id = $1`, [certo.body.id]))[0].branch_id === norte, [errado.body, certo.body]);
+  const ped = await call('bot', 'POST', '/api/v1/ligazap/pedidos', { id: crypto.randomUUID(), especialidade_id: espN, profissional_id: anaN, paciente_nome: 'Paciente Zap Norte', paciente_nascimento: '1980-01-01', telefone: '5511986472799', motivo: 'sem_horario' });
+  check('o pedido de horário guarda a unidade', ped.status === 201 && (await q1(`SELECT notes FROM waitlist WHERE id = $1`, [ped.body.id]))[0].notes.includes('unidade NORTE'), ped.body);
+
+  // ---- óbito cancela a agenda em todas as unidades; auditoria e isolamento
+  await A('PUT', `/users/${u1.id}/branches`, { unidades: [sul] });
+  const ob = await R('POST', '/patient-deaths', { prontuario: pac.prontuario, data_obito: new Date().toLocaleDateString('en-CA', { timeZone: TZ }), fonte: 'familia' });
+  check('o óbito registrado em uma unidade cancela os agendamentos das outras', ob.status === 201 && (await Rc('GET', `/appointments/${idN}`)).body?.status === 'cancelado', ob.body);
+  const ac2 = (await q1(`SELECT DISTINCT action FROM audit_logs WHERE entity = 'branch' OR action = 'unidades_do_usuario'`)).map((x) => x.action);
+  check('tudo fica na auditoria', ['unidade_criada', 'unidade_alterada', 'estrutura_incluida', 'unidades_do_usuario'].every((x) => ac2.includes(x)), ac2);
+  const c = await pool.connect(); let fora: any, apaga = '';
+  try { await c.query(`BEGIN; SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000002', true)`); fora = (await c.query(`SELECT (SELECT count(*)::int FROM branches) AS b, (SELECT count(*)::int FROM user_branches) AS u`)).rows[0]; await c.query('DELETE FROM branches').catch((e) => { apaga = e.code; }); await c.query('ROLLBACK'); } finally { c.release(); }
+  check('outro hospital vê só a unidade dele, o app não apaga e a clínica de uma unidade não cria outra', fora.b === 1 && fora.u === 0 && apaga === '42501', [fora, apaga]);
 }

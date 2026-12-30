@@ -66,7 +66,7 @@ async function listar() {
   const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: G.tz(), dateStyle: 'short', timeStyle: 'short' });
   $('#axLista').innerHTML = `<p class="small">${r.total} acesso(s)${r.fora_do_vinculo ? `, ${r.fora_do_vinculo} sem vínculo com o paciente` : ''}${r.total > r.limite ? `. Aparecem os ${r.limite} mais recentes: reduza o período para ver os outros` : ''}</p>`
     + (r.acessos.length ? G.table([['Quando', (a) => quando(a.em)], ['Quem', (a) => `<b>${esc(a.pessoa)}</b><div class="sub">${esc(PAPEL[a.papel] ?? a.papel)}${a.chave_api ? ' · chave de API' : ''}</div>`],
-      ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}</div>`], ['O que abriu', (a) => `${esc(a.tela)}${a.detalhe ? `<div class="sub">${esc(a.detalhe)}</div>` : ''}`],
+      ['Paciente', (a) => `${esc(a.paciente.nome)}<div class="sub">${esc(a.paciente.prontuario)}</div>`], ['O que abriu', (a) => `${esc(a.tela)}${a.detalhe ? `<div class="sub">${esc(a.detalhe)}</div>` : ''}${a.unidade ? `<div class="sub">na unidade ${esc(a.unidade)}</div>` : ''}`],
       ['Vínculo', (a) => `<span class="fp-alerta-chip ${a.vinculo === 'sem_vinculo' ? 'tom-alerta' : a.vinculo === 'justificado' ? 'tom-atencao' : 'tom-ok'}">${esc(a.vinculo_nome)}</span>${
         a.justificativa ? `<div class="sub">${esc(a.justificativa.motivo)}: ${esc(a.justificativa.descricao)}</div>` : ''}`]], r.acessos)
       : '<p class="muted estado-vazio">Nenhum acesso com esses filtros.</p>');

@@ -39,7 +39,7 @@ import * as carencias from './carencias.js';
 import * as prazoCancel from './prazoCancelamento.js';
 import * as debito from './bloqueioDebito.js';
 import { DOCS_SQL } from './documentosExigidos.js';
-import { montarMensagem } from './mensagemAgendamento.js';
+import { montarMensagem, unidadeNaMensagem } from './mensagemAgendamento.js';
 import { garantirLink, linkDoPaciente, urlPublica } from './portalLink.js';
 import * as acompanhante from './acompanhante.js';
 import * as preparoConf from './preparoConfirmado.js';
@@ -566,7 +566,7 @@ async function bookSurgery(db: Db, ctx: Ctx, ap: any, p: Procedure, slot: Resolv
             AND period && tstzrange($2::timestamptz, $2::timestamptz + make_interval(days => $3))`, [bedId, rpaEnd, Math.max(p.postop_days, 1)]);
       if (taken.rowCount) bedId = null;
     }
-    bedId ??= (await db.query(`SELECT free_bed($1, $2, $3) AS id`, [p.postop_bed_kind, rpaEnd, p.postop_days])).rows[0].id;
+    bedId ??= (await db.query(`SELECT free_bed($1, $2, $3, $4) AS id`, [p.postop_bed_kind, rpaEnd, p.postop_days, slot.roomId])).rows[0].id;
     if (!bedId) throw new AppError(409, 'LEITO_INDISPONIVEL', `Sem leito ${p.postop_bed_kind} disponível para o pós-operatório`);
     await db.query(
       `INSERT INTO bed_reservations (tenant_id, bed_id, appointment_id, period)
@@ -584,6 +584,7 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
             pr.code AS proc_code, pr.name AS proc_name, pr.preparo_id,
             tp.code AS tp_code, tp.name AS tp_name,
             prof.name AS prof_name, r.name AS room_name, r.floor AS room_floor,
+            CASE WHEN tem_unidades(a.tenant_id) THEN (SELECT json_build_object('id', un.id, 'nome', un.name, 'principal', un.is_main, 'endereco', un.address, 'telefone', un.phone) FROM branches un WHERE un.id = a.branch_id) END AS unidade,
             e.name AS eq_name, ch.code AS chair_code, sp.name AS specialty_name, ${DOCS_SQL} AS documentos,
             (SELECT json_build_object('situacao', CASE WHEN NOT pc.has_issues THEN 'ok' WHEN pc.reviewed_at IS NOT NULL THEN 'revisado' ELSE 'pendente' END,
                                       'em', pc.created_at, 'canal', pc.channel) FROM prechecks pc WHERE pc.appointment_id = a.id) AS pre_checkin,
@@ -621,7 +622,7 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
   // link do portal (ADR-679): na resposta, só recepção e admin; no WhatsApp, sempre (vai para o telefone do paciente)
   const portal = await linkDoPaciente(db, a.patient_id), veLink = ['recepcao', 'admin'].includes(ctx.role);
   const cfg = (ctx.settings ?? {}) as unknown as Record<string, unknown>;
-  const mensagem = (link: string | null) => montarMensagem(a, preparo, fin, { tz, hospital: ctx.tenantName, endereco: cfg.endereco, telefone: cfg.telefone, portal: link });
+  const mensagem = (link: string | null) => montarMensagem(a, preparo, fin, { tz, hospital: ctx.tenantName, ...unidadeNaMensagem(a.unidade, cfg), portal: link });
   const mensagemPaciente = mensagem(portal.link);
 
   return {
@@ -642,7 +643,7 @@ export async function getAppointment(db: Db, ctx: Ctx, id: string, lock = false)
     inicio: a.start_at.toISOString(), fim: a.end_at.toISOString(),
     inicio_local: fmtLocal(a.start_at, tz), dia_semana: weekdayLocal(a.start_at, tz),
     profissional: a.professional_id ? { id: a.professional_id, nome: a.prof_name } : null,
-    local: { sala: a.room_name, andar: a.room_floor, equipamento: a.eq_name, poltrona: a.chair_code },
+    local: { sala: a.room_name, andar: a.room_floor, equipamento: a.eq_name, poltrona: a.chair_code, unidade: (a.unidade?.nome ?? undefined) as string | undefined, unidade_id: (a.unidade?.id ?? undefined) as string | undefined },
     validacao_farmaceutica: a.pharma_validation_status,
     encaixe_motivo: a.encaixe_reason,
     cancelamento_motivo: a.cancel_reason,

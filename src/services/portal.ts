@@ -256,7 +256,8 @@ export async function painel(db: Db, s: Sessao) {
   const pid = s.paciente.id;
   const [prox, hist, fin, ped] = await Promise.all([
     db.query(
-      `SELECT a.id, a.protocol, a.type, a.status, a.start_at, a.end_at, pr.name AS procedimento, pf.name AS profissional, r.name AS sala,
+      `SELECT a.id, a.protocol, a.type, a.status, a.start_at, a.end_at, pr.name AS procedimento, pf.name AS profissional,
+              r.name || CASE WHEN tem_unidades(a.tenant_id) THEN (SELECT ', ' || un.name || coalesce(' (' || un.address || ')', '') FROM branches un WHERE un.id = a.branch_id) ELSE '' END AS sala,
               pp.title AS preparo_titulo, pp.instructions AS preparo, pp.fasting_hours, pp.requires_companion,
               EXISTS (SELECT 1 FROM telehealth_sessions t WHERE t.appointment_id = a.id AND t.status IN ('agendada','em_andamento')) AS tele,
               EXISTS (SELECT 1 FROM prechecks pc WHERE pc.appointment_id = a.id) AS precheck_feito,
