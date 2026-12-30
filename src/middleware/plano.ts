@@ -23,7 +23,7 @@ const grupo = (plano: Plano, modulo: string, prefixos: string) =>
 /** Primeiro trecho do caminho (depois de /api/v1) → plano mínimo e módulo. */
 export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = new Map([
   // ---- Hospitais
-  ...grupo('hospitais', 'Internação e leitos', 'beds bed-reservations patient-deaths'),
+  ...grupo('hospitais', 'Internação e leitos', 'beds bed-reservations patient-deaths hospital-transfers'),
   ...grupo('hospitais', 'Anatomia Patológica', 'pathology radpath radpath-cases'),
   ...grupo('hospitais', 'Banco de Sangue', 'blood-bank'),
   ...grupo('hospitais', 'Hemodiálise', 'dialysis dialysis-water'),
@@ -42,7 +42,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
   // ---- Hospitais com Centro Cirúrgico
   ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries anesthesia safe-surgery surgical-queue ventilations brain-death cme'),
   // ---- Hospitais Oncológicos
-  ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles chemo-calls drug-access dose-intensity compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
+  ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles chemo-calls drug-access dose-intensity vial-sharing compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
     hbv-screenings khorana qtc irae cardio-oncology infection-prophylaxis bone-agents g8 radiotherapy tumor-boards tumor-board-cases cancer-cases
     biomarkers recist serum-markers genetic-assessments clinical-trials trial-adverse-events trial-participants trial-visits screening navigation
     navigation-barriers palliative pain distress quality-of-life family-care survival fertility survivorship lymphedema med-reconciliations med-reconciliation-items adverse-reactions

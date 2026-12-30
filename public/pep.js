@@ -153,6 +153,10 @@ const MONTAR = {
     });
   },
   async exames() {
+    const bl = $('#peLer');   // resultados que nenhum médico leu (ADR-718): some quando não há
+    try { await buscar('ler', `/result-reads/patient?prontuario=${encodeURIComponent(A.r.paciente.prontuario)}`, bl, (d) => {
+      bl.innerHTML = d.pendentes.length ? `<article class="pe-cartao"><header><h4>Resultados sem leitura</h4>${d.pendentes.some((x) => x.atrasado) ? selo('fora do prazo', 'alerta') : ''}</header>${d.pendentes.map((x) => `<p><b>${esc(x.titulo)}</b>${x.medico ? ` (${esc(x.medico.nome)})` : ''}, pronto em ${esc(G.dataHoraAno(x.liberado))}.${x.resumo ? ` ${esc(x.resumo)}.` : ''}</p>`).join('')}<p>${atalho('resultadosler', 'Abrir Resultados sem leitura')}</p></article>` : '';
+    }); } catch { bl.innerHTML = ''; }
     registros('exames', $('#peExLista'), 'Nenhum exame de patologia, laboratório ou biomarcador registrado.');
     const box = $('#peImagem'), dono = A;
     box.innerHTML = carregando;

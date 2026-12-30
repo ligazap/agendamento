@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Resultados sem leitura, frascos e transferências', aba: 'resultadosler', itens: [
+    'Resultados sem leitura: todo laudo, exame de laboratório e biópsia pronto fica na lista do médico que pediu até ele registrar que leu e a conduta. Fora do prazo, aparece no Meu dia.',
+    'Aproveitamento de frascos: quantos frascos de quimioterapia abrir no dia, a sobra de cada um até vencer, o que foi poupado e o que foi descartado. A farmácia informa o tamanho e a validade.',
+    'Transferência entre hospitais: pedidos de entrada e de saída, contatos, aceite, resumo clínico para imprimir, transporte e tempo de espera.',
+  ] },
   { versao: '2026-12-zzzzzzzzz', data: 'dezembro de 2026', titulo: 'Ligação após a quimio, alto custo e dose realizada', aba: 'ligaquimio', itens: [
     'Ligação após a quimio: a lista de quem ligar entre 24 e 72 horas depois da infusão, com o roteiro de sintomas. Sinal de alarme vai para a fila de Sintomas.',
     'Medicamento de alto custo: pedidos à farmácia do Estado, ações judiciais, doações e programas de laboratório, com documentos, prazos, entregas e aviso 15 dias antes de faltar.',

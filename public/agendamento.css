@@ -485,3 +485,7 @@ button.aa-nome .ico { flex: none; color: var(--accent); opacity: .75; } button.a
 .dzr-barra { display: flex; align-items: center; gap: 8px; min-width: 110px; max-width: 260px; } .dzr-trilho { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .dzr-trilho i { display: block; height: 100%; background: var(--ok); } .dzr-barra.is-baixa b { color: var(--err); } .dzr-barra.is-baixa i { background: var(--err); }
 #dzrProtocolos h3, #dzrMotivos h3, #tab-ligaquimio > h3 { margin-top: 18px; }
+/* ADR-718 a 720: resultados sem leitura, frascos e transferências */
+#rnlChefia h3, #tab-frascos h3 { margin-top: 20px; } .rnl-resumo { max-width: 60ch; overflow-wrap: anywhere; } .rnl-atraso { color: var(--err); } #rnlLista td .toolbar { margin: 0; }
+.frs-item { margin-bottom: 12px; } .frs-item h4 { margin: 0; } .trf-resumo { white-space: pre-line; overflow-wrap: anywhere; } #trfDetalhe .pe-dl { margin-top: 8px; }
+:is(#tab-resultadosler, #tab-frascos, #tab-transferencias) .toolbar label { min-width: 0; max-width: 100%; } :is(#tab-resultadosler, #tab-frascos, #tab-transferencias) .toolbar select { min-width: 0; max-width: 100%; }
