@@ -54,7 +54,7 @@ jobs:
           npm run db:reset
           npm run ligazap:contract -- "$GITHUB_WORKSPACE/ligazap-whatsapp/backend/conector.js"
       - name: Chromium para o teste de tela
-        run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
+        run: bash scripts/ci-chromium.sh
       - name: Teste de tela (Novo agendamento, busca por CPF ou nome, recepção, acessibilidade e celular)
         run: npm run ui
         env:
@@ -96,7 +96,7 @@ jobs:
           PGUSER=postgres PGPASSWORD=postgres psql -q -v ON_ERROR_STOP=1 -d postgres -f db/roles.sql
           cp .env.example .env
       - name: Chromium
-        run: for i in 1 2 3; do npx playwright install --with-deps chromium && break; sleep 15; done
+        run: bash scripts/ci-chromium.sh
       - name: Todas as telas (${{ matrix.parte }})
         run: npm run ui
         env:
