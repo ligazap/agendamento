@@ -494,6 +494,7 @@
         <button data-tab="cme">CME</button>
         <button data-tab="seguranca">Segurança do paciente</button>
         <button data-tab="indicadores">Indicadores</button>
+        <button data-tab="comparaunidades" data-apac-fat>Comparar unidades</button>
         <button data-tab="relatorios">Relatórios</button>
         <button data-tab="auditoria">Auditoria</button>
         <button data-tab="usuarios" data-role="admin">Usuários</button>
@@ -813,6 +814,7 @@
           <label class="inline">De <input type="date" id="kpiDe"></label>
           <label class="inline">Até <input type="date" id="kpiAte"></label>
           <button id="kpiRefresh">Atualizar</button>
+          <button id="kpiComparar" type="button" hidden>Comparar unidades</button>
           <span class="muted small">Datas no fuso do hospital.</span>
         </div>
         <div id="kpiBody"></div>
@@ -6065,10 +6067,24 @@
         <div id="tbvPainel"></div>
         <div id="tbvLista"></div>
       </section>
+      <section id="tab-comparaunidades" class="tab" hidden>
+        <p class="muted small">O mês de cada unidade lado a lado, comparado com o anterior. Aparecem todas as unidades que você acessa, mesmo com uma escolhida no topo.</p>
+        <div class="toolbar"><label class="inline">Mês <input type="month" id="cunMes" required></label><button type="button" id="cunCsv" hidden>Baixar planilha</button></div>
+        <p id="cunUma" class="muted estado-vazio" hidden>A comparação aparece quando há mais de uma unidade para ver.</p>
+        <div id="cunTudo" hidden>
+          <p id="cunPeriodo" class="small"></p>
+          <h3>Precisa de atenção</h3><div id="cunAtencao"></div>
+          <h3>Comparação</h3><div id="cunTabela"></div>
+          <h3>Últimos seis meses</h3>
+          <div class="toolbar"><label class="inline">Indicador <select id="cunIndicador"><option value="realizados">Atendimentos realizados</option><option value="receita">Receita prevista</option><option value="faltas_pct">Faltas</option></select></label></div>
+          <h4>Mês escolhido</h4><div id="cunBarras"></div>
+          <h4>Mês a mês</h4><div id="cunMeses"></div>
+        </div>
+      </section>
       <section id="tab-unidades" class="tab" hidden>
         <p class="muted small">As unidades da mesma conta usam o mesmo cadastro de paciente e o mesmo prontuário. Cada uma tem suas salas, leitos e agenda. Com mais de uma, aparece a escolha de unidade no topo da tela, e o paciente escolhe a dele no WhatsApp.</p>
         <div id="unResumo" class="ld-resumo"></div>
-        <div class="toolbar"><button type="button" class="primary" id="unNova">Nova unidade</button><span id="unLimite" class="small muted" hidden></span></div>
+        <div class="toolbar"><button type="button" class="primary" id="unNova">Nova unidade</button><button type="button" id="unComparar" hidden>Comparar unidades</button><span id="unLimite" class="small muted" hidden></span></div>
         <div id="unLista" class="un-grade"></div>
         <div id="unEstrutura"></div>
         <h3>Quem acessa cada unidade</h3>

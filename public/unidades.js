@@ -23,7 +23,7 @@ const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 function desenhar() {
   const cheio = D.ativas >= D.limite;
   $('#unResumo').innerHTML = `<div><b>${D.ativas} de ${D.limite}</b><span>unidades do contrato em uso</span></div><div><b>${D.unidades.reduce((n, u) => n + u.atendimentos_hoje, 0)}</b><span>atendimentos hoje, em todas</span></div>`;
-  $('#unNova').disabled = cheio; $('#unLimite').hidden = !cheio;
+  $('#unNova').disabled = cheio; $('#unComparar').hidden = D.ativas < 2; $('#unLimite').hidden = !cheio;
   $('#unLimite').textContent = `O contrato inclui ${plural(D.limite, 'unidade ativa', 'unidades ativas')}. Para incluir outra, fale com o suporte do Croft.`;
   $('#unLista').innerHTML = D.unidades.map((u) => `<article class="card un-card"><div class="rng-topo"><h3>${esc(u.nome)}</h3><span class="badge">${esc(u.sigla)}</span>${u.principal ? '<span class="badge b-confirmado">principal</span>' : ''}${u.ativa ? '' : '<span class="badge b-cancelado">desativada</span>'}</div>
     <p>${plural(u.salas, 'sala', 'salas')}, ${plural(u.leitos, 'leito', 'leitos')}, ${plural(u.atendimentos_hoje, 'atendimento hoje', 'atendimentos hoje')}</p>

@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Comparar unidades', aba: 'comparaunidades', itens: [
+    'Para quem tem mais de uma unidade: atendimentos, faltas, ocupação, satisfação, receita, caixa, glosa e estoque de cada uma, lado a lado e contra o mês anterior, com planilha.',
+    'A tela aponta a unidade que está bem diferente das outras: mais faltas, agenda vazia, queda de atendimentos ou mais glosa.',
+    'Indicadores, mapa de ocupação, pesquisa de satisfação e painel por área agora seguem a unidade escolhida no topo.',
+  ] },
   { versao: '2026-12-zzzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Estoque, caixa e faturamento por unidade', aba: 'estoqueunidades', itens: [
     'Para quem tem mais de uma unidade: cada uma com o seu estoque, mínimo, contagem, compras e livro de controlados. O atendimento consome da unidade onde acontece.',
     ['Material entre unidades', 'Peça, separe por lote e confira na chegada. O que faltou fica registrado com o motivo.'],

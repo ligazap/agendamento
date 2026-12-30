@@ -14,11 +14,11 @@ export async function hub(db: Db, ctx: Ctx) {
   const hoje = hojeDe(ctx);
   const competencia = hoje.slice(0, 7);
   const { rows: ag } = await db.query(
-    `SELECT type, status, count(*)::int AS n FROM appointments WHERE (start_at AT TIME ZONE $1)::date = $2 GROUP BY type, status`, [ctx.timezone, hoje]);
+    `SELECT type, status, count(*)::int AS n FROM appointments WHERE (start_at AT TIME ZONE $1)::date = $2 AND in_branch(branch_id) GROUP BY type, status`, [ctx.timezone, hoje]);
   const soma = (f: (r: any) => boolean) => ag.filter(f).reduce((s, r) => s + r.n, 0);
   const vivo = (r: any) => !['cancelado', 'reagendado'].includes(r.status);
 
-  const { rows: [pend] } = await db.query(`SELECT count(*)::int AS n FROM financial_records WHERE status = 'particular_pendente'`);
+  const { rows: [pend] } = await db.query(`SELECT count(*)::int AS n FROM financial_records f JOIN appointments a ON a.id = f.appointment_id WHERE f.status = 'particular_pendente' AND in_branch(a.branch_id)`);
   const { rows: [oa] } = await db.query(`SELECT count(*)::int AS n FROM quick_quotes WHERE status = 'aberto'`);
   const { rows: [rep] } = await db.query(
     `SELECT coalesce(sum(x.fee_amount),0)::float AS total, count(*)::int AS n

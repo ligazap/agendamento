@@ -180,7 +180,7 @@ export const MODULOS = [
     ] },
   { id: 'gerencial', nome: 'Gerencial', icone: 'grafico', secao: 'financeira', plano: 'clinicas', roda: true,
     descricao: 'Visão de gestão: estratégia, indicadores e relatórios.', telas: [
-      t('Indicadores Hospitalares', 'indicadores', ['comissaoobitos', 'revisaoprontuarios', 'credenciamento'], { desc: 'Ocupação, absenteísmo, cancelamentos e comissões.' }),
+      t('Indicadores Hospitalares', 'indicadores', ['comparaunidades', 'comissaoobitos', 'revisaoprontuarios', 'credenciamento'], { desc: 'Ocupação, absenteísmo, cancelamentos, comparação entre unidades e comissões.' }),
       t('Relatórios', 'relatorios', [], { desc: 'Agenda, faltas, financeiro e estoque por período, em CSV.' }),
       t('Planejamento Estratégico', 'planejamento', [], { desc: 'Planos de ação 5W2H com responsável e prazos.' }),
       t('BSC - Balanced Scorecard', 'bsc', [], { desc: 'Mapa estratégico com indicadores, meta e farol.' }),
@@ -220,6 +220,7 @@ export const PERFIS = [
 export const RELACOES = [
   ['agenda', 'fila', 'pedidosencaixe'],
   ['fatpainel', 'glosas', 'retorno'],
+  ['comparaunidades', 'unidades', 'prodprof', 'fatpainel'],
   ['glosas', 'glanalise', 'retorno', 'contasaud'],
   ['estoque', 'compras', 'controlados', 'recolhimentos', 'estoqueunidades'],
   ['dimensionamento', 'escala', 'leitos'],

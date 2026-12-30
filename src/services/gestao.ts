@@ -19,8 +19,16 @@ export const periodoSchema = z.object({ de: dia, ate: dia }).refine((p) => p.de 
 export const diaSchema = z.object({ data: dia });
 
 /** Janela [início do dia "de", início do dia seguinte a "ate") no fuso do hospital, como tstzrange. */
-const JANELA = `tstzrange(($1::date)::timestamp AT TIME ZONE $3, ($2::date + 1)::timestamp AT TIME ZONE $3)`;
-const OCUPA = `('agendado','confirmado','em_atendimento','realizado')`;
+export const JANELA = `tstzrange(($1::date)::timestamp AT TIME ZONE $3, ($2::date + 1)::timestamp AT TIME ZONE $3)`;
+export const OCUPA = `('agendado','confirmado','em_atendimento','realizado')`;
+/** Minutos de grade entre $1 e $2 (na infusão, uma vez por poltrona ou leito ativo). `sala`: apelido da sala na consulta. */
+export const GRADE_SQL = (sala: string) => `sum(extract(epoch FROM t.end_time - t.start_time) / 60
+                  * CASE WHEN t.appointment_type = 'medicacao'
+                         THEN greatest((SELECT count(*) FROM chairs c WHERE c.room_id = t.room_id AND c.active), 1) ELSE 1 END) AS minutos
+         FROM schedule_templates t JOIN rooms ${sala} ON ${sala}.id = t.room_id
+         JOIN generate_series($1::date, $2::date, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
+        WHERE $3::text IS NOT NULL AND t.active AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until)
+          AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)`;
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null);
 
@@ -29,7 +37,7 @@ const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 :
 // =====================================================================================
 export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSchema>) {
   const args = [p.de, p.ate, ctx.timezone];
-  const doPeriodo = `(a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
+  const doPeriodo = `(a.start_at AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date AND in_branch(a.branch_id)`;   // a unidade escolhida no topo vale aqui também (ADR-730)
 
   const { rows: [g] } = await db.query(
     `SELECT count(*)::int AS total,
@@ -51,14 +59,7 @@ export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSch
   // Ocupação da grade: minutos agendados ÷ minutos de grade (na infusão, a grade vale uma vez por poltrona/leito ativo)
   const ocupacao = (await db.query(
     `WITH cap AS (
-       SELECT t.appointment_type AS tipo,
-              sum(extract(epoch FROM t.end_time - t.start_time) / 60
-                  * CASE WHEN t.appointment_type = 'medicacao'
-                         THEN greatest((SELECT count(*) FROM chairs c WHERE c.room_id = t.room_id AND c.active), 1) ELSE 1 END) AS minutos
-         FROM schedule_templates t
-         JOIN generate_series($1::date, $2::date, interval '1 day') d(dia) ON extract(isodow FROM d.dia) = t.weekday
-        WHERE t.active AND d.dia::date >= t.valid_from AND (t.valid_until IS NULL OR d.dia::date <= t.valid_until)
-          AND grade_semana_ok(t.valid_from, t.week_interval, d.dia::date)
+       SELECT t.appointment_type AS tipo, ${GRADE_SQL('rm')} AND in_branch(rm.branch_id)
         GROUP BY 1),
      uso AS (
        SELECT a.type AS tipo, count(*)::int AS agendamentos,
@@ -71,10 +72,10 @@ export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSch
     .map((r: any) => ({ ...r, ocupacao_pct: pct(r.minutos_ocupados, r.minutos_grade) }));
 
   const { rows: [l] } = await db.query(
-    `SELECT (SELECT count(*) FROM beds WHERE active)::int AS leitos,
+    `SELECT (SELECT count(*) FROM beds WHERE active AND in_branch(branch_id))::int AS leitos,
             coalesce((SELECT sum(extract(epoch FROM upper(br.period * ${JANELA}) - lower(br.period * ${JANELA})))
                         FROM bed_reservations br JOIN beds b ON b.id = br.bed_id
-                       WHERE b.active AND br.status <> 'liberado' AND br.period && ${JANELA}), 0) / 3600 AS horas_ocupadas,
+                       WHERE b.active AND in_branch(b.branch_id) AND br.status <> 'liberado' AND br.period && ${JANELA}), 0) / 3600 AS horas_ocupadas,
             extract(epoch FROM upper(${JANELA}) - lower(${JANELA})) / 3600 AS horas_periodo`, args);
   const horasLeito = l.leitos * Number(l.horas_periodo);
 
@@ -85,6 +86,7 @@ export async function indicadores(db: Db, ctx: Ctx, p: z.infer<typeof periodoSch
               min(created_at) FILTER (WHERE action = 'internacao') AS internado,
               min(created_at) FILTER (WHERE action = 'liberacao')  AS alta
          FROM audit_logs WHERE entity = 'bed_reservation' AND action IN ('internacao', 'liberacao')
+          AND (coalesce(current_setting('app.branch_scope', true), '') = '' OR EXISTS (SELECT 1 FROM bed_reservations br JOIN beds b ON b.id = br.bed_id WHERE br.id::text = entity_id AND in_branch(b.branch_id)))
         GROUP BY entity_id)
      SELECT count(*) FILTER (WHERE internado <@ ${JANELA})::int AS entradas,
             count(*) FILTER (WHERE internado IS NOT NULL AND alta <@ ${JANELA})::int AS altas,

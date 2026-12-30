@@ -304,7 +304,7 @@ export async function nps(db: Db, ctx: Ctx, q: z.infer<typeof periodoSchema>) {
             (SELECT code FROM ombudsman_cases c WHERE c.survey_id = s.id) AS manifestacao
        FROM satisfaction_surveys s JOIN appointments a ON a.id = s.appointment_id JOIN patients p ON p.id = s.patient_id
        JOIN procedures pr ON pr.id = a.procedure_id
-      WHERE (s.created_at AT TIME ZONE $3)::date BETWEEN $1 AND $2 ORDER BY s.created_at DESC`, [de, ate, tz]);
+      WHERE (s.created_at AT TIME ZONE $3)::date BETWEEN $1 AND $2 AND in_branch(a.branch_id) ORDER BY s.created_at DESC`, [de, ate, tz]);
   const calc = (rs: any[]) => {
     const n = rs.length, prom = rs.filter((r) => r.score >= 9).length, det = rs.filter((r) => r.score <= 6).length;
     return { respostas: n, promotores: prom, neutros: n - prom - det, detratores: det, nps: n ? Math.round(((prom - det) / n) * 100) : null,
