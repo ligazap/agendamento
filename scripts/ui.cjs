@@ -1035,8 +1035,9 @@ async function axe(p, seletor) {
     check('reabrir o mesmo paciente mantém a aba', await (async () => { await q.click('#ppBuscar'); await q.waitForTimeout(700); return q.locator('#pePainel-evolucoes').isVisible(); })());
 
     // agenda: cartão com os livres, legenda que filtra e resumo do paciente sem sair da grade
-    await abrirAba(q, 'novo'); await q.selectOption('#nvEsp', { label: 'Oncologia Clínica' }); await q.waitForSelector('#nvCards .aa-cardl'); const alvo = Number(dia.slice(8));
+    await abrirAba(q, 'novo'); await q.selectOption('#nvEsp', { label: 'Oncologia Clínica' }); await q.waitForTimeout(1500); const alvo = Number(dia.slice(8));
     for (let k = 0; k < 2 && !(await q.locator('#nvCal').textContent()).includes(new Date(`${dia}T12:00`).toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase())) && dia.slice(0, 7) > new Date().toLocaleDateString('sv-SE').slice(0, 7); k++) { await q.click('#nvMesProx'); await q.waitForTimeout(1500); break; }
+    await q.waitForSelector('#nvCards .aa-cardl');   // só depois do mês certo: no fim do mês o atual não tem mais vaga
     await q.evaluate((n) => [...document.querySelectorAll('#nvCal button')].find((x) => parseInt(x.textContent, 10) === n && !x.disabled)?.click(), alvo); await q.waitForFunction((d) => document.querySelector('#nvCards')?.textContent.includes(d), dia.split('-').reverse().join('/'));
     check('o cartão do médico traz os próximos livres e a prioridade', await q.locator('#nvCards [data-aa-livre]').count() > 0 && /1 prioridade/.test(await q.locator('#nvCards').textContent()), await q.locator('#nvCards').textContent()); await nada('#nvCards', 'cartões do dia');
     const hr = await q.locator('#nvCards [data-aa-livre]').first().getAttribute('data-aa-livre'); await q.locator('#nvCards [data-aa-livre]').first().click(); await q.waitForSelector('.aa-gd-t tr.is-alvo'); check('o horário livre abre a grade já na linha dele', await q.locator('tr.is-alvo').getAttribute('data-g-hora') === hr);
