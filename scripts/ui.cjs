@@ -66,6 +66,11 @@ async function abrirGrade(p) {
   await p.waitForTimeout(2500);
   // com mais de uma agenda da médica (primeira consulta, retorno, parecer), a recepção abre pelo card dela
   if (!(await p.locator('.aa-grade-dia').count())) { await p.locator('#nvCards [data-aa-v]').first().click().catch(() => {}); await p.waitForTimeout(2000); }
+  // no fim do mês não sobra vaga: a recepção passa para o seguinte
+  if (!(await p.locator('.aa-grade-dia').count()) && !(await p.locator('#nvCal button.aa-dia.is-vaga').count())) {
+    await p.click('#nvMesProx'); await p.waitForTimeout(2500);
+    if (!(await p.locator('.aa-grade-dia').count())) { await p.locator('#nvCards [data-aa-v]').first().click().catch(() => {}); await p.waitForTimeout(2000); }
+  }
   // e vai para o primeiro dia com horário livre
   if (!(await p.locator('.aa-grade-dia [data-aa-h]').count())) {
     const dia = p.locator('#nvCal button.aa-dia.is-vaga:not(.is-sel)').first();
@@ -1601,6 +1606,47 @@ async function axe(p, seletor) {
     await q.evaluate(() => { document.documentElement.dataset.tema = 'escuro'; }); await q.waitForTimeout(300); v = await axe(q, '#tab-comparaunidades'); check('acessibilidade: tema escuro', !v.length, v); await foto('cun-escuro');
     await q.setViewportSize({ width: 390, height: 844 }); await q.waitForTimeout(300); check('no celular: não rola de lado', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await foto('cun-celular');
     check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
+    }
+    if (roda(33)) {
+    secao('33. Pós-operatório, aproveitamento do centro cirúrgico e reinternação (ADR-731 a 733)');
+    const { p: q, erros } = await entrar(b, { viewport: { width: 1366, height: 900 } }); paginaAtual = q; q.setDefaultTimeout(12_000);
+    const foto = async (n) => { if (process.env.UI_SHOT) await q.screenshot({ path: `${process.env.UI_SHOT}/${n}.png`, fullPage: true }); }, texto = (x) => q.locator(x).textContent(), nada = async (sel, n) => { const v = await axe(q, sel); check(`acessibilidade: ${n}`, !v.length, v); };
+    const espera = (sel, re) => q.waitForFunction(([x, r]) => new RegExp(r).test(document.querySelector(x)?.textContent ?? ''), [sel, re.source]);
+    const modal = async (campos) => { for (const [k, v] of Object.entries(campos)) { const c = q.locator(`#modal [name="${k}"]`); if (await c.evaluate((e) => e.tagName) === 'SELECT') await c.selectOption(v); else await c.fill(v); } await q.click('#modalOk'); };
+    try { process.loadEnvFile('.env'); } catch { /* o ambiente já traz o endereço do banco */ }
+    const { Client } = require('pg'), db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect(); const T = '10000000-0000-4000-8000-000000000001'; await db.query(`SELECT set_config('app.tenant_id', $1, false)`, [T]);
+    const um = async (sql, v) => (await db.query(sql, v)).rows[0], pessoa = (pr, nome, fone) => um(`INSERT INTO patients (tenant_id, medical_record, name, birth_date, phone_whatsapp) VALUES ($1, $2, $3, '1960-02-02', $4) RETURNING id`, [T, pr, nome, fone]);
+    const H = 36e5, atras = (h) => new Date(Date.now() - h * H), sala = await um(`INSERT INTO rooms (tenant_id, name, kind) VALUES ($1, 'Sala Ui 33', 'sala_cirurgica') RETURNING id`, [T]); let n33 = 0;
+    const atend = (pac, tipo, status, ini, comecou, acabou) => um(`INSERT INTO appointments (tenant_id, protocol, type, subtype, status, patient_id, professional_id, procedure_id, room_id, chair_id, start_at, end_at, source, created_by, started_at, finished_at) VALUES ($1, $2, $3::appointment_type, $4::appointment_subtype, $5, $6, '30000000-0000-4000-8000-000000000002', $7, $8, $9, $10, $10::timestamptz + interval '1 hour', 'recepcao', 'ui', $11, $12) RETURNING id`,
+      [T, `AG-UI33-${++n33}`, tipo, tipo === 'cirurgia' ? 'cirurgia' : 'infusao', status, pac, tipo === 'cirurgia' ? '70000000-0000-4000-8000-000000000020' : '70000000-0000-4000-8000-000000000030', sala.id, tipo === 'cirurgia' ? null : '42000000-0000-4000-8000-000000000001', ini, comecou, acabou]);
+    const cirurgia = (ag) => um(`INSERT INTO surgeries (tenant_id, appointment_id, laterality, estimated_room_minutes, map_status) VALUES ($1, $2, 'direita', 120, 'finalizado') RETURNING id`, [T, ag]), log = (ent, id, acao, em, antes = null) => db.query(`INSERT INTO audit_logs (tenant_id, entity, entity_id, action, old_status, origin, actor_type, actor_name, created_at) VALUES ($1, $2, $3, $4, $5, 'recepcao', 'user', 'ui', $6)`, [T, ent, id, acao, antes, em]);
+    const [p1, p2, p3] = [await pessoa('PT-UI-331', 'Operada Ui Um', '+5511986453301'), await pessoa('PT-UI-332', 'Operado Ui Dois', '+5511986453302'), await pessoa('PT-UI-333', 'Volta Ui Tres', '+5511986453303')];
+    const c1 = await cirurgia((await atend(p1.id, 'cirurgia', 'realizado', atras(10 * 24 + 1), atras(10 * 24), atras(10 * 24 - 2))).id); await log('surgery', c1.id, 'rpa', atras(10 * 24 - 1.5)); const ini2 = atras(42); const c2 = await cirurgia((await atend(p2.id, 'cirurgia', 'realizado', ini2, ini2, atras(40))).id);
+
+    await abrirAba(q, 'posoperatorio'); await espera('#popLista', /Operada Ui Um/); const l1 = q.locator('#popLista tbody tr', { hasText: 'Operada Ui Um' }); check('quem contatar, com o momento e o prazo', /10 dias/.test(await l1.textContent()) && /Ligar agora/.test(await l1.textContent()) && /Primeiros dias em casa/.test(await q.locator('#popLista tbody tr', { hasText: 'Operado Ui Dois' }).textContent()), await l1.textContent());
+    await q.click(`[data-pop-na="${c1.id}"]`); await espera('#popLista', /1 tentativa/); check('não atendeu conta a tentativa e mantém na lista', true); await nada('#tab-posoperatorio', 'pós-operatório');
+    await q.click(`[data-pop="${c1.id}"]`); await q.waitForSelector('#popForm form'); check('o foco vai para o roteiro', await q.evaluate(() => document.activeElement?.closest('#popForm') !== null)); await nada('#popForm', 'roteiro do contato'); await foto('pop-roteiro');
+    await q.fill('#popForm [name="temperatura"]', '38,2'); await q.fill('#popForm [name="dor"]', '6'); await q.check('#popForm [name="ferida"][value="pus"]'); for (const [k, v] of [['dreno', 'nao_tem'], ['antibiotico', 'nao'], ['outro_servico', 'internado'], ['o_curativo', 'nao'], ['o_remedios', 'sim'], ['o_retorno', 'sim']]) await q.check(`#popForm [name="${k}"][value="${v}"]`);
+    await q.click('#popForm .primary'); await q.waitForSelector('#modal [name="desfecho"]'); check('o alarme abre a conduta na hora, com a CCIH', /alarme urgente/i.test(await texto('#modal')) && await q.locator('#modal [name="ccih"]').count() === 1, await texto('#modal')); await nada('#modal', 'conduta do pós-operatório');
+    await q.keyboard.press('Escape'); await espera('#popAlertas', /Suspeita de infecção/); check('sem conduta, o alarme fica na lista', /Alarme urgente/.test(await texto('#popAlertas'))); await foto('pop-claro');
+    await q.locator('#popAlertas [data-pop-cd]').first().click(); await q.waitForSelector('#modal [name="desfecho"]'); await modal({ desfecho: 'consulta_antecipada', nota: 'Vem hoje às 16h', ccih: 'sim' }); await espera('#popFeitas', /CCIH: IR/); check('conduta registrada, a CCIH avisada e o alarme some', !await q.locator('#popAlertasBloco').isVisible() && /Vem hoje às 16h/.test(await texto('#popFeitas')), await texto('#popFeitas'));
+
+    // duas cirurgias no dia 10 do mês passado, a primeira com 40 minutos de atraso, e uma suspensa na véspera
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), mes = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7), em = (d, h) => new Date(`${mes}-${d}T${h}:00-03:00`);
+    const a = await cirurgia((await atend(p3.id, 'cirurgia', 'realizado', em(10, '07:00'), em(10, '07:40'), em(10, '10:00'))).id); await log('surgery', a.id, 'rpa', em(10, '09:00')); const c = await cirurgia((await atend(p3.id, 'cirurgia', 'realizado', em(10, '10:00'), em(10, '09:35'), em(10, '12:00'))).id); await log('surgery', c.id, 'rpa', em(10, '11:30'));
+    const sus = await atend(p3.id, 'cirurgia', 'cancelado', em(12, '07:00'), null, null), s = await cirurgia(sus.id); await log('appointment', sus.id, 'cancelado', em(11, '16:00'));
+    await abrirAba(q, 'aproveitacc'); await q.waitForSelector('#accNumeros table'); await q.fill('#accMes', mes); await espera('#accOcorrencias', /Começou 40 min depois/); check('números do mês, atraso e suspensão', /35 min/.test(await texto('#accNumeros')) && /Cancelada/.test(await texto('#accOcorrencias')) && /Sala Ui 33/.test(await texto('#accSalas')), await texto('#accNumeros'));
+    await q.click(`[data-acc="${s.id}"]`); await q.waitForSelector('#modal [name="motivo"]'); await nada('#modal', 'motivo da suspensão'); await modal({ motivo: 'leito', nota: 'UTI lotada' }); await espera('#accMotivos', /Falta de leito/); check('motivo registrado e somado', /UTI lotada/.test(await texto('#accOcorrencias'))); await nada('#tab-aproveitacc', 'aproveitamento do centro cirúrgico'); await foto('acc-claro');
+
+    const estadia = async (tipo, entrou, saiu) => { const g = await atend(p3.id, tipo, 'realizado', entrou, entrou, entrou), r = await um(`INSERT INTO bed_reservations (tenant_id, bed_id, appointment_id, period, status) VALUES ($1, (SELECT id FROM beds LIMIT 1), $2, tstzrange($3, $4), 'liberado') RETURNING id`, [T, g.id, entrou, saiu]); await log('bed_reservation', r.id, 'internacao', entrou); await log('bed_reservation', r.id, 'liberacao', saiu, 'ocupado'); return r; };
+    await estadia('medicacao', em(14, '09:00'), em(16, '09:00')); const volta = await estadia('medicacao', em(20, '09:00'), em(22, '09:00'));
+    await abrirAba(q, 'reinternacao'); await espera('#rinAnalisar', /Volta Ui Tres/); check('volta a analisar, com os dias desde a alta', /depois de 4 dia/.test(await texto('#rinAnalisar')) && await q.inputValue('#rinMes') === mes, await texto('#rinAnalisar')); await nada('#tab-reinternacao', 'reinternação');
+    await q.locator(`#rinAnalisar [data-rin="${volta.id}"]`).click(); await q.waitForSelector('#modal [name="tipo"]'); await modal({ tipo: 'relacionada', nota: 'Febre em casa' }); await q.waitForSelector('#modal [name="causa"]'); await nada('#modal', 'causa da reinternação'); await modal({ causa: 'infeccao', evitavel: 'sim' }); await espera('#rinCausas', /Infecção/); check('análise registrada, com a causa', /era evitável/.test(await texto('#rinVoltas')) && !/Volta Ui Tres/.test(await texto('#rinAnalisar')), await texto('#rinVoltas')); await foto('rin-claro');
+
+    await q.evaluate(() => { document.documentElement.dataset.tema = 'escuro'; }); for (const t of ['posoperatorio', 'aproveitacc', 'reinternacao']) { await abrirAba(q, t); await q.waitForTimeout(500); await nada(`#tab-${t}`, `${t} no tema escuro`); } await foto('rin-escuro');
+    await q.setViewportSize({ width: 390, height: 844 }); for (const t of ['posoperatorio', 'aproveitacc', 'reinternacao']) { await abrirAba(q, t); await q.waitForTimeout(500); check(`${t} no celular: não rola de lado`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await foto(`${t}-celular`); }
+    await abrirAba(q, 'posoperatorio'); await q.click(`[data-pop="${c2.id}"]`); await q.waitForSelector('#popForm form'); check('roteiro no celular: não rola de lado', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await foto('pop-roteiro-celular');
+    await db.end(); check('nenhum erro de JavaScript', !erros.length, erros); await q.context().close();
     }
   } catch (e) {
     falhas++; console.log(`  ✘ o teste de tela parou: ${e.message.split('\n').slice(0, 4).join(' ')}`);

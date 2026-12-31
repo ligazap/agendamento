@@ -19,6 +19,8 @@ import { MEU_DIA_SQL as FRASCOS_SQL } from './aproveitamentoFrascos.js';
 import { MEU_DIA_SQL as ENTRE_UNIDADES_SQL } from './transferenciaEstoque.js';
 import { MEU_DIA_SQL as TRANSFERENCIA_SQL } from './transferenciaHospital.js';
 import { MEU_DIA_SQL as PREPARO_SQL } from './preparoCirurgia.js';
+import { MEU_DIA_SQL as POS_OP_SQL } from './posOperatorio.js';
+import { MEU_DIA_SQL as REINTERNA_SQL } from './reinternacao.js';
 import { MEU_DIA_SQL as SOCIAL_SQL } from './servicoSocial.js';
 import { MEU_DIA_SQL as RECOLHE_SQL } from './recolhimentoLote.js';
 import { MEU_DIA_SQL as REAB_SQL } from './reabilitacao.js';
@@ -134,6 +136,12 @@ const INDICADORES: Indicador[] = [
   // cirurgia perto com algo faltando (ADR-721)
   { id: 'preparo_cirurgia', titulo: 'Preparo para cirurgia', aba: 'preparocirurgia', perfis: ['recepcao', 'farmacia', 'admin'], icone: 'prancheta', alerta: true, sql: PREPARO_SQL,
     descricao: (n, e) => (n ? `${n} cirurgia(s) perto com algo faltando${e ? `, ${e} para hoje ou amanhã` : ''}` : 'Cirurgias próximas com o preparo em dia') },
+  // contato da enfermagem depois da cirurgia e sinal de alarme sem conduta (ADR-731)
+  { id: 'pos_operatorio', titulo: 'Pós-operatório', aba: 'posoperatorio', perfis: ['recepcao', 'admin'], icone: 'coracao', alerta: true, sql: POS_OP_SQL,
+    descricao: (n, e) => (n ? `${n} paciente(s) a contatar ou avaliar${e ? `, ${e} fora do prazo` : ''}` : 'Nenhum contato para agora') },
+  // volta ao hospital em até 30 dias sem análise (ADR-733)
+  { id: 'reinternacao', titulo: 'Reinternações', aba: 'reinternacao', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: REINTERNA_SQL,
+    descricao: (n, e) => (n ? `${n} reinternação(ões) a analisar${e ? `, ${e} há mais de 7 dias` : ''}` : 'Nenhuma reinternação a analisar') },
   // encaminhamentos, retornos e prazos de benefícios (ADR-723)
   { id: 'servico_social', titulo: 'Serviço social', aba: 'servicosocial', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true, sql: SOCIAL_SQL,
     descricao: (n, e) => (n ? `${n} item(ns) para o serviço social${e ? `, ${e} com prazo vencido` : ''}` : 'Nada pendente no serviço social') },

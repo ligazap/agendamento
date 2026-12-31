@@ -164,6 +164,9 @@
         <button data-tab="ciclos">Ciclos de QT</button>
         <button data-tab="preparocirurgia">Preparo para cirurgia</button>
         <button data-tab="filacirurgica">Fila cirúrgica</button>
+        <button data-tab="posoperatorio">Pós-operatório</button>
+        <button data-tab="aproveitacc">Aproveitamento do centro cirúrgico</button>
+        <button data-tab="reinternacao">Reinternação</button>
         <button data-tab="series">Sessões recorrentes</button>
         <button data-tab="cotas">Cotas de vagas</button>
         <button data-tab="overbooking">Overbooking</button>
@@ -2089,6 +2092,7 @@
             <div id="peDose"></div>
             <div id="peAltoCusto"></div>
             <div id="pePreparo"></div>
+            <div id="pePosOp"></div>
             <div id="peTratLista"></div>
           </div>
 
@@ -2856,6 +2860,38 @@
         <form id="pcrFiltros" class="toolbar" data-sem-rascunho><label class="inline">Período <select id="pcrDias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="180">180 dias</option></select></label><label class="inline">Mostrar <select id="pcrSituacao"><option value="todas">Todas</option><option value="faltando">Com algo faltando</option><option value="prontas">Prontas</option></select></label><input id="pcrBusca" type="search" maxlength="80" placeholder="CPF ou nome" aria-label="Buscar cirurgia pelo paciente"><button>Buscar</button><button type="button" id="pcrConfig" hidden>Prazos</button></form>
         <div id="pcrDetalhe"></div>
         <div id="pcrLista"></div>
+      </section>
+      <section id="tab-posoperatorio" class="tab" hidden>
+        <p class="muted small">Contato da enfermagem com quem operou: nos primeiros dias em casa, com 10 e com 30 dias, e com 90 quando há implante. A lista sai da agenda e da alta do leito. As respostas separam quem precisa de avaliação e não substituem o médico.</p>
+        <div class="toolbar"><button type="button" id="popAtualizar">Atualizar</button></div>
+        <div id="popResumo" class="ld-resumo"></div>
+        <p id="popVigilancia" class="small"></p>
+        <div id="popForm"></div>
+        <div id="popAlertasBloco" hidden><h3>Alarmes sem conduta</h3><div id="popAlertas"></div></div>
+        <h3>Quem contatar</h3><div id="popLista"></div>
+        <h3>Contatos dos últimos 30 dias</h3><div id="popFeitas"></div>
+      </section>
+      <section id="tab-aproveitacc" class="tab" hidden>
+        <p class="muted small">Como o centro cirúrgico usou o tempo no mês. A entrada é o início do atendimento e a saída é o envio à recuperação.</p>
+        <div class="toolbar"><label class="inline">Mês <input type="month" id="accMes" required></label></div>
+        <p id="accPeriodo" class="small"></p>
+        <div id="accNumeros"></div>
+        <h3>Atrasos e suspensões</h3><div id="accMotivos" class="acc-lado"></div><p id="accSemMotivo" class="small"></p><div id="accOcorrencias"></div>
+        <h3>Por sala</h3><div id="accSalas"></div>
+        <h3>Tempo previsto e real por procedimento</h3><div id="accProcs"></div>
+        <h3>Por cirurgião</h3><div id="accCirurgioes"></div>
+      </section>
+      <section id="tab-reinternacao" class="tab" hidden>
+        <p class="muted small">Quem teve alta e voltou a internar em até 30 dias. A taxa é do mês da alta. Volta em menos de 4 horas conta como a mesma internação, e alta por óbito fica de fora.</p>
+        <div class="toolbar"><label class="inline">Mês da alta <input type="month" id="rinMes"></label></div>
+        <div id="rinResumo" class="ld-resumo"></div>
+        <p id="rinAviso" class="small"></p>
+        <h3>A analisar</h3><div id="rinAnalisar"></div>
+        <h3>Voltas de quem teve alta no mês</h3><div id="rinVoltas"></div>
+        <div id="rinCausas"></div>
+        <div id="rinForaBloco" hidden><h3>Internados em outro hospital</h3><p class="muted small">Contado pelo paciente no contato pós-operatório deste mês. Não entra na taxa.</p><div id="rinFora"></div></div>
+        <h3>Por tipo de internação</h3><div id="rinTipos"></div>
+        <h3>Seis meses</h3><div id="rinMeses"></div>
       </section>
       <section id="tab-custopaciente" class="tab" hidden>
         <p class="muted small">Quanto cada tratamento custou ao hospital e quanto rendeu. O custo soma o material baixado do estoque e a parte de cada atendimento nas despesas do centro de custo.</p>

@@ -155,6 +155,11 @@ const MONTAR = {
     await buscar('preparo', `/surgery-prep/patient?prontuario=${pr}`, bp, (d) => {
       bp.innerHTML = d.cirurgias.map((c) => `<article class="pe-cartao"><header><h4>Preparo para cirurgia</h4>${c.pronto ? selo('pronto', 'ok') : selo(`falta(m) ${c.faltam.length}`, 'alerta')}<span class="sub">${esc(G.dataHoraAno(c.inicio))}</span></header><p><b>${esc(c.procedimento)}</b>${c.faltam.length ? `. Falta: ${esc(c.faltam.join(', '))}` : ''}</p><p>${atalho('preparocirurgia', 'Abrir Preparo para cirurgia')}</p></article>`).join('');
     });
+    const bo = $('#pePosOp');   // contato depois da cirurgia (ADR-731): some quando não há
+    await buscar('posop', `/post-op/patient?prontuario=${pr}`, bo, (d) => {
+      const c = d.contatos[0], ab = d.abertos.find((x) => x.situacao !== 'aguardar'), pend = d.contatos.find((x) => x.prazo && !x.conduta); if (!c && !ab) { bo.innerHTML = ''; return; }
+      bo.innerHTML = `<article class="pe-cartao"><header><h4>Pós-operatório</h4>${pend ? selo('alarme sem conduta', 'alerta') : ab ? selo('contato a fazer', 'alerta') : ''}</header>${ab ? `<p><b>${esc(ab.marco_nome)}</b>: ligar até ${esc(G.dataHoraAno(ab.ligar_ate).slice(0, 10))}.</p>` : ''}${d.contatos.slice(0, 3).map((x) => `<p><b>${esc(G.dataHoraAno(x.em).slice(0, 10))}</b>, ${esc(x.procedimento)}: ${esc(x.resultado !== 'falou' ? 'sem conversa' : x.motivos.length ? x.motivos.join('; ') : 'sem queixas')}.${x.conduta ? ` ${esc(x.conduta.nota)}` : ''}</p>`).join('')}<p>${atalho('posoperatorio', 'Abrir Pós-operatório')}</p></article>`;
+    });
   },
   async exames() {
     const bl = $('#peLer');   // resultados que nenhum médico leu (ADR-718): some quando não há

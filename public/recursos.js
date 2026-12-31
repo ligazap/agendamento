@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Pós-operatório, aproveitamento das salas e reinternação', aba: 'posoperatorio', itens: [
+    ['Pós-operatório', 'A lista de quem ligar depois da cirurgia, com roteiro da ferida e dos sinais de alarme. A suspeita de infecção vai para a CCIH na mesma tela.'],
+    ['Aproveitamento do centro cirúrgico', 'Ocupação, atraso da primeira cirurgia, troca entre pacientes, suspensões com o motivo e tempo previsto e real.'],
+    ['Reinternação', 'Quem voltou em até 30 dias da alta, com a análise da equipe e a taxa de cada mês. Na internação, o sistema avisa se o paciente teve alta há pouco.'],
+  ] },
   { versao: '2026-12-zzzzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Comparar unidades', aba: 'comparaunidades', itens: [
     'Para quem tem mais de uma unidade: atendimentos, faltas, ocupação, satisfação, receita, caixa, glosa e estoque de cada uma, lado a lado e contra o mês anterior, com planilha.',
     'A tela aponta a unidade que está bem diferente das outras: mais faltas, agenda vazia, queda de atendimentos ou mais glosa.',

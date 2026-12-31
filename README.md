@@ -257,6 +257,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Tabela de Valores:** todos os preços numa tela, em várias tabelas, por unidade e com vigência, com reajuste simulado, planilha, porte cirúrgico, horário especial e desconto máximo por perfil. Ver ADR-728.
 - **Estoque, caixa e faturamento por unidade:** saldo, mínimo, contagem, compras e livro de controlados de cada unidade, transferência de material com conferência na chegada, caixa por unidade e lote TISS com o CNES e o CNPJ dela. Ver ADR-729.
 - **Comparar unidades:** atendimentos, faltas, ocupação, satisfação, receita, caixa, glosa e estoque de cada unidade lado a lado, contra o mês anterior, com aviso do que está fora do padrão e planilha. Ver ADR-730.
+- **Pós-operatório:** contato da enfermagem nos primeiros dias em casa, com 10, 30 e 90 dias (implante), com sinais de alarme, conduta com prazo e notificação da infecção da ferida à CCIH. Ver ADR-731.
+- **Aproveitamento do centro cirúrgico:** ocupação das salas, atraso da primeira cirurgia, troca entre pacientes, suspensões com motivo e tempo previsto x real. Ver ADR-732.
+- **Reinternação em 30 dias:** taxa pelo mês da alta, análise de cada volta (planejada, ligada à anterior, evitável) e aviso na internação. Ver ADR-733.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.
