@@ -18869,7 +18869,7 @@ async function secaoInterface2() {
   const md = await call('admin', 'GET', '/api/v1/meu-dia');
   const abas = (md.body?.indicadores ?? []).map((i: any) => i.aba);
   check('alertas ao vivo: cada indicador do Meu dia aponta para uma tela que existe no menu (onde aparece o contador)',
-    abas.length === 30 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
+    abas.length === 32 && abas.every((t: string) => html.includes(`data-tab="${t}"`) && menuJs.includes(`'${t}'`)), abas);
 
   const ag = await call('recepcao', 'GET', `/api/v1/appointments?data=${new Date().toISOString().slice(0, 10)}`);
   const campos = ['id', 'start_at', 'end_at', 'sala', 'status', 'paciente', 'procedimento'];
@@ -18892,7 +18892,7 @@ async function secaoMeuDia(q1: (sql: string, params?: unknown[]) => Promise<any[
   const ind = (r: any, id: string) => r.body?.indicadores?.find((i: any) => i.id === id);
   check('cada perfil vê o que é dele: recepção (agenda, respostas, encaixes, valor crítico, faltas, lista de espera), farmácia (estoque), faturamento (glosas e contas); admin vê tudo; o agente não (403)',
     R0.status === 200 && ['agenda_hoje', 'respostas_whatsapp', 'encaixes', 'valor_critico', 'faltas', 'lista_espera'].every((x) => ids(R0).includes(x)) && !ids(R0).includes('estoque')
-    && JSON.stringify(ids(F)) === '["estoque","controlados","alto_custo","frascos","preparo_cirurgia","recolhimento_lote"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 30 && B.status === 403
+    && JSON.stringify(ids(F)) === '["estoque","controlados","alto_custo","frascos","preparo_cirurgia","recolhimento_lote"]' && JSON.stringify(ids(FT)) === '["glosas","recursos_negativa","contas_pagar"]' && ids(A).length === 32 && B.status === 403
     && /^(Bom dia|Boa tarde|Boa noite)$/.test(R0.body?.saudacao) && typeof R0.body?.data === 'string'
     && ind(R0, 'agenda_hoje')?.aba === 'agenda' && ind(R0, 'respostas_whatsapp')?.aba === 'respostaszap', { r: R0.body, f: F.body, ft: FT.body });
 
