@@ -842,6 +842,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-728: Tabela de Valores: tabelas, vigência, unidade, porte e equipe, horário especial, reajuste, planilha e desconto por perfil (30/12/2026)
 - [x] ADR-729: unidades, etapa 2: estoque, transferência de material, caixa e faturamento de cada uma (30/12/2026)
 - [x] ADR-730: unidades, etapa 3: comparação do mês entre as unidades (30/12/2026)
+- [x] ADR-731: pós-operatório (31/12/2026)
+- [x] ADR-732: aproveitamento do centro cirúrgico (31/12/2026)
+- [x] ADR-733: reinternação em 30 dias (31/12/2026)
 - [ ] Unidades, etapa 2: caixa, faturamento e estoque com transferência
 - [ ] Unidades, etapa 3: painel que compara as unidades
 

@@ -468,6 +468,9 @@ import * as leituraRes from '../services/leituraResultado.js';
 import * as frascos from '../services/aproveitamentoFrascos.js';
 import * as transfHosp from '../services/transferenciaHospital.js';
 import * as preparoCir from '../services/preparoCirurgia.js';
+import * as posOp from '../services/posOperatorio.js';
+import * as aproveitaCc from '../services/aproveitamentoCirurgico.js';
+import * as reinterna from '../services/reinternacao.js';
 import * as custoPac from '../services/custoPaciente.js';
 import * as social from '../services/servicoSocial.js';
 import * as recolhe from '../services/recolhimentoLote.js';
@@ -3632,6 +3635,37 @@ api.post('/hospital-transfers/:id/steps', allow('recepcao', 'admin'), h(async (r
 }));
 
 // ---- preparo para a cirurgia (ADR-721)
+// Pós-operatório, aproveitamento do centro cirúrgico e reinternação (ADR-731 a 733)
+api.get('/post-op', allow('recepcao', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => posOp.painel(db))); }));
+api.get('/post-op/patient', allow(...STAFF), h(async (req, res) => {
+  const q = posOp.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => posOp.doPaciente(db, q)));
+}));
+api.post('/post-op/calls/:id/action', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = posOp.condutaSchema.parse(req.body);
+  res.json(await tx(req, (db) => posOp.conduta(db, req.ctx, id, b)));
+}));
+api.post('/post-op/:id/calls', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = posOp.registrarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => posOp.registrar(db, req.ctx, id, b)));
+}));
+api.get('/surgery-performance', allow('recepcao', 'faturamento', 'admin'), h(async (req, res) => {
+  const q = aproveitaCc.mesSchema.parse(req.query);
+  res.json(await tx(req, (db) => aproveitaCc.painel(db, req.ctx, q)));
+}));
+api.post('/surgery-performance/:id/reason', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = aproveitaCc.motivoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => aproveitaCc.registrarMotivo(db, req.ctx, id, b)));
+}));
+api.get('/readmissions', allow('recepcao', 'admin'), h(async (req, res) => {
+  const q = reinterna.mesSchema.parse(req.query);
+  res.json(await tx(req, (db) => reinterna.painel(db, req.ctx, q)));
+}));
+api.post('/readmissions/:id/review', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = reinterna.analiseSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => reinterna.analisar(db, req.ctx, id, b)));
+}));
+
 api.get('/surgery-prep', allow(...STAFF), h(async (req, res) => {
   const q = preparoCir.listaSchema.parse(req.query);
   res.json(await tx(req, (db) => preparoCir.listar(db, req.ctx, q)));
