@@ -144,6 +144,9 @@
         <button data-tab="implantes">Implantes e recolhimento</button>
         <button data-tab="balancohidrico">Balanço hídrico</button>
         <button data-tab="glasgow">Escala de Glasgow</button>
+        <button data-tab="visitadiaria">Visita diária</button>
+        <button data-tab="trombose">Prevenção de trombose</button>
+        <button data-tab="sepse">Sepse</button>
         <button data-tab="news">NEWS2</button>
         <button data-tab="sondavesical">Cateter vesical</button>
         <button data-tab="puncaovenosa">Acesso venoso periférico</button>
@@ -2093,6 +2096,7 @@
             <div id="peAltoCusto"></div>
             <div id="pePreparo"></div>
             <div id="pePosOp"></div>
+            <div id="peInternado"></div>
             <div id="peTratLista"></div>
           </div>
 
@@ -2860,6 +2864,29 @@
         <form id="pcrFiltros" class="toolbar" data-sem-rascunho><label class="inline">Período <select id="pcrDias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="180">180 dias</option></select></label><label class="inline">Mostrar <select id="pcrSituacao"><option value="todas">Todas</option><option value="faltando">Com algo faltando</option><option value="prontas">Prontas</option></select></label><input id="pcrBusca" type="search" maxlength="80" placeholder="CPF ou nome" aria-label="Buscar cirurgia pelo paciente"><button>Buscar</button><button type="button" id="pcrConfig" hidden>Prazos</button></form>
         <div id="pcrDetalhe"></div>
         <div id="pcrLista"></div>
+      </section>
+      <section id="tab-visitadiaria" class="tab" hidden>
+        <p class="muted small">O que precisa de atenção em cada paciente internado, reunido das outras telas. A visita registra quem participou, o plano e as metas do dia. A meta aberta passa para o dia seguinte.</p>
+        <div class="toolbar"><label class="inline" id="vdiFiltro" hidden>Setor <select id="vdiUnidade"></select></label><button type="button" id="vdiAtualizar">Atualizar</button></div>
+        <div id="vdiResumo" class="ld-resumo"></div>
+        <div id="vdiDetalhe"></div>
+        <div id="vdiLista"></div>
+      </section>
+      <section id="tab-trombose" class="tab" hidden>
+        <p class="muted small">Todo internado é avaliado em até 24 horas, e de novo a cada 3 dias, depois de uma cirurgia ou se as plaquetas caírem. O sistema soma os pontos e confere se o remédio foi prescrito. Quem decide é o médico.</p>
+        <div class="toolbar"><button type="button" id="tvpAtualizar">Atualizar</button></div>
+        <div id="tvpResumo" class="ld-resumo"></div>
+        <p id="tvpIndicador" class="small"></p>
+        <div id="tvpForm"></div>
+        <div id="tvpLista"></div>
+      </section>
+      <section id="tab-sepse" class="tab" hidden>
+        <p class="muted small">Alerta quando os sinais vitais do internado pioram, ou na febre com neutropenia. Na primeira hora: lactato, hemocultura e antibiótico. O alerta pede avaliação e não faz diagnóstico.</p>
+        <div class="toolbar"><button type="button" id="sepNovo">Abrir protocolo</button><button type="button" id="sepAtualizar">Atualizar</button></div>
+        <div id="sepResumo" class="ld-resumo"></div>
+        <h3>Alertas a avaliar</h3><div id="sepAlertas"></div>
+        <h3>Protocolos abertos</h3><div id="sepAbertos"></div>
+        <h3>Encerrados nos últimos 90 dias</h3><div id="sepFechados"></div>
       </section>
       <section id="tab-posoperatorio" class="tab" hidden>
         <p class="muted small">Contato da enfermagem com quem operou: nos primeiros dias em casa, com 10 e com 30 dias, e com 90 quando há implante. A lista sai da agenda e da alta do leito. As respostas separam quem precisa de avaliação e não substituem o médico.</p>

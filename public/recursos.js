@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2026-12-zzzzzzzzzzzzzzzzzz', data: 'janeiro de 2027', titulo: 'Paciente internado: visita diária, trombose e sepse', aba: 'visitadiaria', itens: [
+    ['Visita diária', 'Cada internado com o que precisa de atenção hoje: sinais vitais, sondas, antibiótico, exames e alta. A equipe define as metas, e o que ficou aberto aparece no dia seguinte.'],
+    ['Prevenção de trombose', 'Risco do paciente clínico e do cirúrgico, com a decisão do médico. A lista mostra quem está sem avaliação e quem tem o remédio decidido e não prescrito.'],
+    ['Sepse', 'Alerta quando os sinais vitais pioram e relógio da primeira hora para lactato, hemocultura e antibiótico.'],
+  ] },
   { versao: '2026-12-zzzzzzzzzzzzzzzzz', data: 'dezembro de 2026', titulo: 'Pós-operatório, aproveitamento das salas e reinternação', aba: 'posoperatorio', itens: [
     ['Pós-operatório', 'A lista de quem ligar depois da cirurgia, com roteiro da ferida e dos sinais de alarme. A suspeita de infecção vai para a CCIH na mesma tela.'],
     ['Aproveitamento do centro cirúrgico', 'Ocupação, atraso da primeira cirurgia, troca entre pacientes, suspensões com o motivo e tempo previsto e real.'],

@@ -155,6 +155,11 @@ const MONTAR = {
     await buscar('preparo', `/surgery-prep/patient?prontuario=${pr}`, bp, (d) => {
       bp.innerHTML = d.cirurgias.map((c) => `<article class="pe-cartao"><header><h4>Preparo para cirurgia</h4>${c.pronto ? selo('pronto', 'ok') : selo(`falta(m) ${c.faltam.length}`, 'alerta')}<span class="sub">${esc(G.dataHoraAno(c.inicio))}</span></header><p><b>${esc(c.procedimento)}</b>${c.faltam.length ? `. Falta: ${esc(c.faltam.join(', '))}` : ''}</p><p>${atalho('preparocirurgia', 'Abrir Preparo para cirurgia')}</p></article>`).join('');
     });
+    const bi = $('#peInternado');   // internado: visita do dia, metas e o que precisa de atenção (ADR-734)
+    await buscar('internado', `/daily-rounds/patient?prontuario=${pr}`, bi, (d) => {
+      const i = d.internado; if (!i) { bi.innerHTML = ''; return; } const al = i.pendencias.filter((x) => x.alerta), v = i.visitas[0];
+      bi.innerHTML = `<article class="pe-cartao"><header><h4>Internado no leito ${esc(i.leito)}</h4>${al.length ? selo(`${al.length} a resolver`, 'alerta') : ''}</header>${al.length ? `<ul>${al.slice(0, 5).map((x) => `<li>${esc(x.grupo)}: ${esc(x.texto)}</li>`).join('')}</ul>` : ''}${v ? `<p><b>Visita de ${esc(v.dia.split('-').reverse().join('/'))}</b>: ${esc(v.resumo)}</p>` : '<p>Sem visita registrada nesta internação.</p>'}${i.metas.length ? `<p>Metas abertas: ${esc(i.metas.map((m) => m.meta).join('; '))}.</p>` : ''}<p>${atalho('visitadiaria', 'Abrir Visita diária')}</p></article>`;
+    });
     const bo = $('#pePosOp');   // contato depois da cirurgia (ADR-731): some quando não há
     await buscar('posop', `/post-op/patient?prontuario=${pr}`, bo, (d) => {
       const c = d.contatos[0], ab = d.abertos.find((x) => x.situacao !== 'aguardar'), pend = d.contatos.find((x) => x.prazo && !x.conduta); if (!c && !ab) { bo.innerHTML = ''; return; }
