@@ -268,7 +268,8 @@ async function axe(p, seletor) {
     }
     if (roda(6)) {
     secao('6. Todas as telas: acessibilidade (claro: WCAG 2.1 AA; escuro: contraste) e ids repetidos criados pelo JS');
-    const telas = await p.$$eval('#tabs button[data-tab]', (x) => [...new Set(x.map((b) => b.dataset.tab))]);
+    const [parte, de] = (process.env.UI_PARTE ?? '0/1').split('/').map(Number);   // UI_PARTE=0/4: um quarto das telas, para rodar em paralelo
+    const telas = (await p.$$eval('#tabs button[data-tab]', (x) => [...new Set(x.map((b) => b.dataset.tab))])).filter((_, n) => n % de === parte);
     await p.addScriptTag({ path: AXE });
     const probl = { claro: {}, escuro: {} }, dupTela = {};
     for (const tema of ['claro', 'escuro'].filter((x) => !process.env.UI_TEMA || x === process.env.UI_TEMA)) {
