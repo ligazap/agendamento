@@ -469,6 +469,9 @@ import * as frascos from '../services/aproveitamentoFrascos.js';
 import * as transfHosp from '../services/transferenciaHospital.js';
 import * as preparoCir from '../services/preparoCirurgia.js';
 import * as posOp from '../services/posOperatorio.js';
+import * as visitaDia from '../services/visitaDiaria.js';
+import * as trombo from '../services/trombose.js';
+import * as sepsis from '../services/sepse.js';
 import * as aproveitaCc from '../services/aproveitamentoCirurgico.js';
 import * as reinterna from '../services/reinternacao.js';
 import * as custoPac from '../services/custoPaciente.js';
@@ -8471,7 +8474,53 @@ api.get('/news-scores', allow(...STAFF), h(async (req, res) => {
 }));
 api.post('/news-scores', allow(...STAFF), h(async (req, res) => {
   const b = nws.afericaoSchema.parse(req.body ?? {});
-  res.status(201).json(await tx(req, (db) => nws.aferir(db, req.ctx, b)));
+  // no internado, a piora pede a avaliação de sepse (ADR-736)
+  res.status(201).json(await tx(req, async (db) => { const r = await nws.aferir(db, req.ctx, b), s = await sepsis.situacaoDe(db, b.paciente_id); return { ...r, avaliar_sepse: !!s.alerta }; }));
+}));
+
+// ── Visita diária, trombose e sepse do internado (ADR-734 a 736) ──
+api.get('/daily-rounds', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => visitaDia.painel(db, req.ctx))); }));
+api.get('/daily-rounds/patient', allow(...STAFF), h(async (req, res) => {
+  const q = visitaDia.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => visitaDia.doPaciente(db, req.ctx, q)));
+}));
+api.post('/daily-rounds/goals/:id', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = visitaDia.fecharSchema.parse(req.body);
+  res.json(await tx(req, (db) => visitaDia.fecharMeta(db, req.ctx, id, b)));
+}));
+api.get('/daily-rounds/:id', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => visitaDia.ver(db, req.ctx, id)));
+}));
+api.post('/daily-rounds/:id', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = visitaDia.visitaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => visitaDia.registrar(db, req.ctx, id, b)));
+}));
+api.post('/daily-rounds/:id/goals', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = visitaDia.metaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => visitaDia.incluirMeta(db, req.ctx, id, b)));
+}));
+api.get('/vte-prevention', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => trombo.painel(db, req.ctx))); }));
+api.post('/vte-prevention', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = trombo.avaliarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => trombo.avaliar(db, req.ctx, b)));
+}));
+api.get('/sepsis', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => sepsis.painel(db))); }));
+api.post('/sepsis', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = sepsis.abrirSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sepsis.abrir(db, req.ctx, b)));
+}));
+api.post('/sepsis/rule-out', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = sepsis.afastarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sepsis.afastar(db, req.ctx, b)));
+}));
+api.post('/sepsis/:id/steps', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = sepsis.etapaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => sepsis.registrarEtapa(db, req.ctx, id, b)));
+}));
+api.post('/sepsis/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = sepsis.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => sepsis.encerrar(db, req.ctx, id, b)));
 }));
 
 // ── Cateter vesical (ADR-326) ──

@@ -37,6 +37,7 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
     fire-safety waste same internal admin-ops facilities belongings support site-ops building-care utilities occupational-health occupational-exams
     staff-vaccinations biological-exposures`),
   ...grupo('hospitais', 'Suprimentos', 'inventory lot-recalls purchase-orders suppliers procurement contracts'),
+  ...grupo('hospitais', 'Paciente Internado', 'daily-rounds vte-prevention sepsis'),
   ...grupo('hospitais', 'SUS AIH', 'aih'),
   ...grupo('hospitais', 'Controladoria', 'accounting costs budgets assets investments'),
   // ---- Hospitais com Centro Cirúrgico

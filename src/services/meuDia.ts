@@ -21,6 +21,9 @@ import { MEU_DIA_SQL as TRANSFERENCIA_SQL } from './transferenciaHospital.js';
 import { MEU_DIA_SQL as PREPARO_SQL } from './preparoCirurgia.js';
 import { MEU_DIA_SQL as POS_OP_SQL } from './posOperatorio.js';
 import { MEU_DIA_SQL as REINTERNA_SQL } from './reinternacao.js';
+import { MEU_DIA_SQL as VISITA_SQL } from './visitaDiaria.js';
+import { MEU_DIA_SQL as TROMBOSE_SQL } from './trombose.js';
+import { MEU_DIA_SQL as SEPSE_SQL } from './sepse.js';
 import { MEU_DIA_SQL as SOCIAL_SQL } from './servicoSocial.js';
 import { MEU_DIA_SQL as RECOLHE_SQL } from './recolhimentoLote.js';
 import { MEU_DIA_SQL as REAB_SQL } from './reabilitacao.js';
@@ -142,6 +145,13 @@ const INDICADORES: Indicador[] = [
   // volta ao hospital em até 30 dias sem análise (ADR-733)
   { id: 'reinternacao', titulo: 'Reinternações', aba: 'reinternacao', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: REINTERNA_SQL,
     descricao: (n, e) => (n ? `${n} reinternação(ões) a analisar${e ? `, ${e} há mais de 7 dias` : ''}` : 'Nenhuma reinternação a analisar') },
+  // paciente internado: sepse, trombose e a visita do dia (ADR-734 a 736)
+  { id: 'sepse', titulo: 'Sepse no internado', aba: 'sepse', perfis: ['recepcao', 'admin'], icone: 'coracao', alerta: true, sql: SEPSE_SQL,
+    descricao: (n, e) => (n ? `${n} alerta(s) ou protocolo(s) aberto(s)${e ? `, ${e} fora do prazo` : ''}` : 'Nenhum alerta nem protocolo aberto') },
+  { id: 'trombose', titulo: 'Prevenção de trombose', aba: 'trombose', perfis: ['recepcao', 'admin'], icone: 'prancheta', alerta: true, sql: TROMBOSE_SQL,
+    descricao: (n, e) => (n ? `${n} internado(s) a avaliar ou prescrever${e ? `, ${e} fora do prazo` : ''}` : 'Internados com a prevenção em dia') },
+  { id: 'visita_diaria', titulo: 'Visita diária', aba: 'visitadiaria', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: VISITA_SQL,
+    descricao: (n, e) => (n ? `${n} internado(s) sem visita hoje${e ? `, ${e} também sem visita ontem` : ''}` : 'Todos os internados visitados hoje') },
   // encaminhamentos, retornos e prazos de benefícios (ADR-723)
   { id: 'servico_social', titulo: 'Serviço social', aba: 'servicosocial', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true, sql: SOCIAL_SQL,
     descricao: (n, e) => (n ? `${n} item(ns) para o serviço social${e ? `, ${e} com prazo vencido` : ''}` : 'Nada pendente no serviço social') },

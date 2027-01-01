@@ -845,6 +845,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-731: pós-operatório (31/12/2026)
 - [x] ADR-732: aproveitamento do centro cirúrgico (31/12/2026)
 - [x] ADR-733: reinternação em 30 dias (31/12/2026)
+- [x] ADR-734: visita diária à beira do leito (01/01/2027)
+- [x] ADR-735: prevenção de trombose no internado (01/01/2027)
+- [x] ADR-736: sepse no internado (01/01/2027)
 - [ ] Unidades, etapa 2: caixa, faturamento e estoque com transferência
 - [ ] Unidades, etapa 3: painel que compara as unidades
 
