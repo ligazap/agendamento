@@ -37,11 +37,11 @@ export const PREFIXOS: ReadonlyMap<string, { plano: Plano; modulo: string }> = n
     fire-safety waste same internal admin-ops facilities belongings support site-ops building-care utilities occupational-health occupational-exams
     staff-vaccinations biological-exposures`),
   ...grupo('hospitais', 'Suprimentos', 'inventory lot-recalls purchase-orders suppliers procurement contracts'),
-  ...grupo('hospitais', 'Paciente Internado', 'daily-rounds vte-prevention sepsis'),
+  ...grupo('hospitais', 'Paciente Internado', 'daily-rounds vte-prevention sepsis inpatient-glucose'),
   ...grupo('hospitais', 'SUS AIH', 'aih'),
   ...grupo('hospitais', 'Controladoria', 'accounting costs budgets assets investments'),
   // ---- Hospitais com Centro Cirúrgico
-  ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries surgery-prep surgery-performance post-op anesthesia safe-surgery surgical-queue ventilations brain-death cme'),
+  ...grupo('hospitais_cc', 'Centro Cirúrgico e UTI', 'surgeries surgery-prep surgery-materials prehab surgery-performance post-op anesthesia safe-surgery surgical-queue ventilations brain-death cme'),
   // ---- Hospitais Oncológicos
   ...grupo('hospitais_onco', 'Oncologia', `chemo oral-chemo chemo-cycles chemo-calls drug-access dose-intensity vial-sharing compounding chemo-consents toxicity antiemetics gcsf desensitization tumor-lysis
     hbv-screenings khorana qtc irae cardio-oncology infection-prophylaxis bone-agents g8 radiotherapy tumor-boards tumor-board-cases cancer-cases

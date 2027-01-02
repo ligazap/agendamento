@@ -58,7 +58,7 @@ jobs:
       - name: Teste de tela (Novo agendamento, busca por CPF ou nome, recepção, acessibilidade e celular)
         run: npm run ui
         env:
-          UI_SO: '2,3,5,7,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34'   # as varreduras das ~330 telas (seções 6, 8, 9 e 10) rodam no job "telas", em paralelo
+          UI_SO: '2,3,5,7,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35'   # as varreduras das ~330 telas (seções 6, 8, 9 e 10) rodam no job "telas", em paralelo
 
   telas:
     # Em todas as telas: axe (WCAG 2.1 AA) e ids repetidos nos dois temas (ADR-519); celular, tempo de abertura e diálogos (ADR-521).

@@ -270,6 +270,11 @@ function tour(forcar = false) {
 
 // ------------------------------------------------------------------ ADR-368: novidades do sistema
 export const NOVIDADES = [
+  { versao: '2027-01-a', data: 'janeiro de 2027', titulo: 'Glicemia no internado, material por cirurgia e preparo antes da cirurgia', aba: 'glicemia', itens: [
+    ['Glicemia no internado', 'O médico prescreve as faixas de insulina e o sistema lê a dose de cada medida. Abaixo de 70 mg/dL, pede a conduta e nova medida em 15 minutos.'],
+    ['Material por cirurgia', 'Lista padrão por procedimento e cirurgião, separação antes e conferência depois. O estoque é acertado e a comparação mostra o que sempre sobra.'],
+    ['Preparo antes da cirurgia', 'Plano de exercício, nutrição e respiração para a cirurgia grande, com uma conversa por semana até o dia.'],
+  ] },
   { versao: '2026-12-zzzzzzzzzzzzzzzzzz', data: 'janeiro de 2027', titulo: 'Paciente internado: visita diária, trombose e sepse', aba: 'visitadiaria', itens: [
     ['Visita diária', 'Cada internado com o que precisa de atenção hoje: sinais vitais, sondas, antibiótico, exames e alta. A equipe define as metas, e o que ficou aberto aparece no dia seguinte.'],
     ['Prevenção de trombose', 'Risco do paciente clínico e do cirúrgico, com a decisão do médico. A lista mostra quem está sem avaliação e quem tem o remédio decidido e não prescrito.'],

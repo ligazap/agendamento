@@ -12,6 +12,7 @@ import { AppError, notFound } from '../lib/errors.js';
 import { audit } from './audit.js';
 import { DIURESE_MIN, INICIO_HORA, LIMITE_SALDO } from './balancoHidrico.js';
 import { hojeEm, idadeHoje } from './dia.js';
+import { pendentes as glicemias } from './glicemiaInternado.js';
 import { INTERNADOS, internado } from './internados.js';
 import { RESPOSTA } from './news.js';
 import { REGRAS as SEPSE, porPaciente as sepse } from './sepse.js';
@@ -90,6 +91,12 @@ async function juntar(db: Db, ctx: Ctx, ids: string[]) {
     if (!r.plano) { p(r.id, 'Alta', 'Sem plano de alta', 'planoalta', 'enfermagem', false, 'Abrir o plano de alta'); continue; }
     const n = dias(hoje, r.prevista); d(r.id, 'Alta prevista', `${br(r.prevista)}${r.falta ? `, ${r.falta} item(ns) a resolver` : ''}`);
     if (n < 0) p(r.id, 'Alta', `Passou da alta prevista (${br(r.prevista)})`, 'planoalta', 'medico', true, 'Definir o que falta para a alta'); else if (n <= 1 && r.falta) p(r.id, 'Alta', `Alta ${n ? 'amanhã' : 'hoje'} com ${r.falta} item(ns) a resolver`, 'planoalta', 'enfermagem', true, 'Resolver as pendências da alta');
+  }
+  // glicemia
+  for (const g of await glicemias(db, ids)) {
+    if (g.valor != null) d(g.id, 'Glicemia', `${g.valor} mg/dL na última medida`);
+    const t = ({ hipo_sem_conduta: [`Hipoglicemia (${g.valor} mg/dL) sem conduta`, 'Tratar a hipoglicemia'], nova_medida: ['Medir de novo depois da hipoglicemia', 'Medir a glicemia de novo'], muito_alta: [`${g.valor} mg/dL: muito alta`, 'Tratar a glicemia alta'], atrasada: ['Medida atrasada', 'Medir a glicemia'], sem_esquema: ['Alta e sem esquema de insulina', 'Decidir o esquema de insulina'], rever: ['Fora da faixa com o esquema atual', 'Rever o esquema de insulina'] } as Record<string, [string, string]>)[g.situacao];
+    if (t) p(g.id, 'Glicemia', t[0], 'glicemia', ['sem_esquema', 'rever', 'muito_alta'].includes(g.situacao) ? 'medico' : 'enfermagem', g.situacao !== 'nova_medida' || g.vencida, t[1]);
   }
   // trombose e sepse
   const TXT: Record<SituacaoTev, string> = { sem_avaliacao: 'Sem avaliação do risco de trombose', sem_prescricao: 'Remédio decidido e não prescrito', reavaliar: 'Risco de trombose a avaliar de novo', em_dia: '' };

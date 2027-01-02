@@ -472,6 +472,9 @@ import * as posOp from '../services/posOperatorio.js';
 import * as visitaDia from '../services/visitaDiaria.js';
 import * as trombo from '../services/trombose.js';
 import * as sepsis from '../services/sepse.js';
+import * as matCir from '../services/materialCirurgia.js';
+import * as prehab from '../services/preHabilitacao.js';
+import * as glicemia from '../services/glicemiaInternado.js';
 import * as aproveitaCc from '../services/aproveitamentoCirurgico.js';
 import * as reinterna from '../services/reinternacao.js';
 import * as custoPac from '../services/custoPaciente.js';
@@ -8521,6 +8524,78 @@ api.post('/sepsis/:id/steps', allow('recepcao', 'admin'), h(async (req, res) => 
 api.post('/sepsis/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
   const id = uuidParam(req), b = sepsis.encerrarSchema.parse(req.body);
   res.json(await tx(req, (db) => sepsis.encerrar(db, req.ctx, id, b)));
+}));
+
+// ── Material por cirurgia, preparo antes da cirurgia e glicemia do internado (ADR-737 a 739) ──
+api.get('/surgery-materials', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const q = matCir.painelSchema.parse(req.query);
+  res.json(await tx(req, (db) => matCir.painel(db, req.ctx, q)));
+}));
+api.post('/surgery-materials/lists', allow('farmacia', 'admin'), h(async (req, res) => {
+  const b = matCir.listaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => matCir.gravarLista(db, req.ctx, b)));
+}));
+api.post('/surgery-materials/lists/:id/close', allow('farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => matCir.encerrarLista(db, req.ctx, id)));
+}));
+api.get('/surgery-materials/:id', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req);
+  res.json(await tx(req, (db) => matCir.ver(db, req.ctx, id)));
+}));
+api.post('/surgery-materials/:id/separate', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = matCir.separarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => matCir.separar(db, req.ctx, id, b)));
+}));
+api.post('/surgery-materials/:id/return', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = matCir.devolverSchema.parse(req.body);
+  res.json(await tx(req, (db) => matCir.devolver(db, req.ctx, id, b)));
+}));
+api.post('/surgery-materials/:id/check', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = matCir.conferirSchema.parse(req.body);
+  res.json(await tx(req, (db) => matCir.conferir(db, req.ctx, id, b)));
+}));
+api.get('/prehab', allow('recepcao', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => prehab.painel(db, req.ctx))); }));
+api.get('/prehab/patient', allow(...STAFF), h(async (req, res) => {
+  const q = prehab.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => prehab.doPaciente(db, req.ctx, q)));
+}));
+api.post('/prehab', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = prehab.planoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => prehab.abrir(db, req.ctx, b)));
+}));
+api.post('/prehab/waive', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = prehab.dispensarSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => prehab.dispensar(db, req.ctx, b)));
+}));
+api.post('/prehab/:id/checkins', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = prehab.contatoSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => prehab.contato(db, req.ctx, id, b)));
+}));
+api.post('/prehab/:id/close', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = prehab.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => prehab.encerrar(db, req.ctx, id, b)));
+}));
+api.get('/inpatient-glucose', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => { res.json(await tx(req, (db) => glicemia.painel(db))); }));
+api.get('/inpatient-glucose/patient', allow('recepcao', 'farmacia', 'admin'), h(async (req, res) => {
+  const q = glicemia.pacienteSchema.parse(req.query);
+  res.json(await tx(req, (db) => glicemia.ver(db, q.paciente_id)));
+}));
+api.post('/inpatient-glucose', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = glicemia.medidaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => glicemia.medir(db, req.ctx, b)));
+}));
+api.post('/inpatient-glucose/schemes', allow('recepcao', 'admin'), h(async (req, res) => {
+  const b = glicemia.esquemaSchema.parse(req.body);
+  res.status(201).json(await tx(req, (db) => glicemia.prescrever(db, req.ctx, b)));
+}));
+api.post('/inpatient-glucose/schemes/:id/stop', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = glicemia.encerrarSchema.parse(req.body);
+  res.json(await tx(req, (db) => glicemia.suspender(db, req.ctx, id, b)));
+}));
+api.post('/inpatient-glucose/:id/treat', allow('recepcao', 'admin'), h(async (req, res) => {
+  const id = uuidParam(req), b = glicemia.condutaSchema.parse(req.body);
+  res.json(await tx(req, (db) => glicemia.tratar(db, req.ctx, id, b)));
 }));
 
 // ── Cateter vesical (ADR-326) ──

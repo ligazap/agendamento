@@ -1,6 +1,7 @@
 // Croft — prontuário em abas (ADR-707): faixa fixa do paciente, abas por área (resumo, evoluções, tratamento, exames, estadiamento,
 // navegação, cuidados, linha do tempo, anexos e acessos). Os blocos #pp* continuam sendo desenhados por ppAbrir, em app.js; aqui
 // ficam a faixa, a troca de abas e o que cada aba mostra a mais, buscado só quando a aba é aberta.
+import { metasTexto as metasPreparo } from './prehabilitacao.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
@@ -159,6 +160,11 @@ const MONTAR = {
     await buscar('internado', `/daily-rounds/patient?prontuario=${pr}`, bi, (d) => {
       const i = d.internado; if (!i) { bi.innerHTML = ''; return; } const al = i.pendencias.filter((x) => x.alerta), v = i.visitas[0];
       bi.innerHTML = `<article class="pe-cartao"><header><h4>Internado no leito ${esc(i.leito)}</h4>${al.length ? selo(`${al.length} a resolver`, 'alerta') : ''}</header>${al.length ? `<ul>${al.slice(0, 5).map((x) => `<li>${esc(x.grupo)}: ${esc(x.texto)}</li>`).join('')}</ul>` : ''}${v ? `<p><b>Visita de ${esc(v.dia.split('-').reverse().join('/'))}</b>: ${esc(v.resumo)}</p>` : '<p>Sem visita registrada nesta internação.</p>'}${i.metas.length ? `<p>Metas abertas: ${esc(i.metas.map((m) => m.meta).join('; '))}.</p>` : ''}<p>${atalho('visitadiaria', 'Abrir Visita diária')}</p></article>`;
+    });
+    const bh = $('#pePrehab');   // preparo físico e nutricional antes da cirurgia (ADR-738)
+    await buscar('prehab', `/prehab/patient?prontuario=${pr}`, bh, (d) => {
+      const x = d.plano; if (!x) { bh.innerHTML = ''; return; } const u = x.contatos[0], dia = (v) => esc(v.split('-').reverse().join('/'));
+      bh.innerHTML = `<article class="pe-cartao"><header><h4>Preparo antes da cirurgia</h4>${x.encerramento ? selo('encerrado', 'ok') : x.alerta ? selo('precisa de atenção', 'alerta') : ''}</header><p><b>${esc(x.procedimento)}</b>, ${dia(x.cirurgia_em)}. ${esc(metasPreparo(x.metas))}.</p>${x.encerramento ? `<p>${esc(x.encerramento.desfecho)}${x.encerramento.ganho_m == null ? '' : `, caminhada de ${x.inicio.caminhada_m} para ${x.encerramento.caminhada_m} m`}.</p>` : `${x.avisos.length ? `<ul>${x.avisos.map((a) => `<li>${esc(a.texto)}</li>`).join('')}</ul>` : ''}${u ? `<p>Último contato em ${dia(u.data)}${u.adesao_pct == null ? '' : `: fez ${u.adesao_pct}% do plano`}.</p>` : '<p>Sem contato ainda.</p>'}`}<p>${atalho('prehabilitacao', 'Abrir o preparo')}</p></article>`;
     });
     const bo = $('#pePosOp');   // contato depois da cirurgia (ADR-731): some quando não há
     await buscar('posop', `/post-op/patient?prontuario=${pr}`, bo, (d) => {
