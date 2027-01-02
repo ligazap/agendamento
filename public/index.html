@@ -147,6 +147,7 @@
         <button data-tab="visitadiaria">Visita diária</button>
         <button data-tab="trombose">Prevenção de trombose</button>
         <button data-tab="sepse">Sepse</button>
+        <button data-tab="glicemia">Glicemia</button>
         <button data-tab="news">NEWS2</button>
         <button data-tab="sondavesical">Cateter vesical</button>
         <button data-tab="puncaovenosa">Acesso venoso periférico</button>
@@ -168,6 +169,8 @@
         <button data-tab="preparocirurgia">Preparo para cirurgia</button>
         <button data-tab="filacirurgica">Fila cirúrgica</button>
         <button data-tab="posoperatorio">Pós-operatório</button>
+        <button data-tab="materialcirurgia">Material por cirurgia</button>
+        <button data-tab="prehabilitacao">Preparo físico e nutricional</button>
         <button data-tab="aproveitacc">Aproveitamento do centro cirúrgico</button>
         <button data-tab="reinternacao">Reinternação</button>
         <button data-tab="series">Sessões recorrentes</button>
@@ -2095,6 +2098,7 @@
             <div id="peDose"></div>
             <div id="peAltoCusto"></div>
             <div id="pePreparo"></div>
+            <div id="pePrehab"></div>
             <div id="pePosOp"></div>
             <div id="peInternado"></div>
             <div id="peTratLista"></div>
@@ -2887,6 +2891,33 @@
         <h3>Alertas a avaliar</h3><div id="sepAlertas"></div>
         <h3>Protocolos abertos</h3><div id="sepAbertos"></div>
         <h3>Encerrados nos últimos 90 dias</h3><div id="sepFechados"></div>
+      </section>
+      <section id="tab-glicemia" class="tab" hidden>
+        <p class="muted small">Glicemia dos internados com esquema de insulina ou com medida recente. O médico prescreve as faixas e as doses; o sistema lê a dose da faixa. Abaixo de 70 mg/dL, pede a conduta e nova medida em 15 minutos.</p>
+        <div class="toolbar"><button type="button" id="glcNova" class="primary">Registrar glicemia</button><button type="button" id="glcEsquema">Prescrever esquema</button><button type="button" id="glcAtualizar">Atualizar</button></div>
+        <div id="glcResumo" class="ld-resumo"></div>
+        <p id="glcIndicador" class="small"></p>
+        <div id="glcForm"></div>
+        <div id="glcLista"></div>
+      </section>
+      <section id="tab-materialcirurgia" class="tab" hidden>
+        <p class="muted small">Lista padrão de cada cirurgia, separação antes e conferência depois. O estoque baixa o que foi usado, e a comparação mostra o que sempre sobra. Prótese e material especial saem pela descrição cirúrgica.</p>
+        <div class="toolbar"><label class="inline">Período <select id="mtcDias"><option value="1">Hoje e amanhã</option><option value="7" selected>7 dias</option><option value="30">30 dias</option></select></label><button type="button" id="mtcAtualizar">Atualizar</button></div>
+        <div id="mtcResumo" class="ld-resumo"></div>
+        <div id="mtcFaltas"></div>
+        <div id="mtcForm"></div>
+        <h3>Cirurgias</h3><div id="mtcLista"></div>
+        <h3>Listas padrão</h3><div class="toolbar"><button type="button" id="mtcNova">Nova lista</button></div><div id="mtcListas"></div>
+        <h3>Previsto e usado nos últimos 6 meses</h3><div class="toolbar"><label class="inline"><input type="checkbox" id="mtcSo" checked> Só o que tem sugestão</label></div><div id="mtcComparacao"></div>
+      </section>
+      <section id="tab-prehabilitacao" class="tab" hidden>
+        <p class="muted small">Exercício, nutrição, respiração e parada do cigarro nas semanas antes da cirurgia grande (3 horas ou mais, ou com UTI depois). O profissional define as metas, e a equipe registra a semana até o dia da cirurgia.</p>
+        <div class="toolbar"><button type="button" id="prhNovo">Plano para outro paciente</button><button type="button" id="prhAtualizar">Atualizar</button></div>
+        <div id="prhResumo" class="ld-resumo"></div>
+        <div id="prhForm"></div>
+        <h3>Cirurgias grandes sem plano</h3><div id="prhFila"></div>
+        <h3>Em preparo</h3><div id="prhAbertos"></div>
+        <h3>Encerrados nos últimos 6 meses</h3><div id="prhFechados"></div>
       </section>
       <section id="tab-posoperatorio" class="tab" hidden>
         <p class="muted small">Contato da enfermagem com quem operou: nos primeiros dias em casa, com 10 e com 30 dias, e com 90 quando há implante. A lista sai da agenda e da alta do leito. As respostas separam quem precisa de avaliação e não substituem o médico.</p>

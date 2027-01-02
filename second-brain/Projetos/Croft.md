@@ -848,6 +848,9 @@ Agendamento oncológico inspirado no Philips Tasy. Cobre Consultas, Exames, Mapa
 - [x] ADR-734: visita diária à beira do leito (01/01/2027)
 - [x] ADR-735: prevenção de trombose no internado (01/01/2027)
 - [x] ADR-736: sepse no internado (01/01/2027)
+- [x] ADR-737: material por cirurgia (02/01/2027)
+- [x] ADR-738: preparo físico e nutricional antes da cirurgia (02/01/2027)
+- [x] ADR-739: glicemia no internado (02/01/2027)
 - [ ] Unidades, etapa 2: caixa, faturamento e estoque com transferência
 - [ ] Unidades, etapa 3: painel que compara as unidades
 

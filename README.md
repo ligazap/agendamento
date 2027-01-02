@@ -263,6 +263,9 @@ Abra a URL da API no navegador e entre com uma chave de `recepcao`, `farmacia`, 
 - **Visita diária à beira do leito:** o que precisa de atenção em cada internado, a visita do dia e as metas, que continuam abertas até serem cumpridas. Ver ADR-734.
 - **Prevenção de trombose no internado:** risco pelas escalas de Padua e de Caprini, risco de sangramento, decisão do médico e conferência da prescrição. Ver ADR-735.
 - **Sepse no internado:** alerta pela piora dos sinais vitais, relógio da primeira hora e indicadores. Ver ADR-736.
+- **Material por cirurgia:** lista padrão por procedimento e cirurgião, separação, conferência com acerto do estoque e o que sempre sobra. Ver ADR-737.
+- **Preparo antes da cirurgia:** plano de exercício, nutrição, respiração e cigarro para a cirurgia grande, com conversa semanal. Ver ADR-738.
+- **Glicemia no internado:** esquema de insulina prescrito, dose da faixa e hipoglicemia com conduta e nova medida no prazo. Ver ADR-739.
 - **LGPD:** pedidos do titular (confirmação, acesso, correção, eliminação, portabilidade, revogação, oposição…) com protocolo e prazo de 15 dias.
   - A recepção registra e confere a identidade (titular, responsável legal ou procurador); o encarregado (admin) responde, e negar exige o fundamento.
   - Eliminação mostra a guarda obrigatória do prontuário (20 anos desde o último registro, Lei 13.787/2018); o sistema não apaga dados clínicos.

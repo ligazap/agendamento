@@ -24,6 +24,9 @@ import { MEU_DIA_SQL as REINTERNA_SQL } from './reinternacao.js';
 import { MEU_DIA_SQL as VISITA_SQL } from './visitaDiaria.js';
 import { MEU_DIA_SQL as TROMBOSE_SQL } from './trombose.js';
 import { MEU_DIA_SQL as SEPSE_SQL } from './sepse.js';
+import { MEU_DIA_SQL as MATERIAL_SQL } from './materialCirurgia.js';
+import { MEU_DIA_SQL as PREHAB_SQL } from './preHabilitacao.js';
+import { MEU_DIA_SQL as GLICEMIA_SQL } from './glicemiaInternado.js';
 import { MEU_DIA_SQL as SOCIAL_SQL } from './servicoSocial.js';
 import { MEU_DIA_SQL as RECOLHE_SQL } from './recolhimentoLote.js';
 import { MEU_DIA_SQL as REAB_SQL } from './reabilitacao.js';
@@ -152,6 +155,13 @@ const INDICADORES: Indicador[] = [
     descricao: (n, e) => (n ? `${n} internado(s) a avaliar ou prescrever${e ? `, ${e} fora do prazo` : ''}` : 'Internados com a prevenção em dia') },
   { id: 'visita_diaria', titulo: 'Visita diária', aba: 'visitadiaria', perfis: ['recepcao', 'admin'], icone: 'cama', alerta: true, sql: VISITA_SQL,
     descricao: (n, e) => (n ? `${n} internado(s) sem visita hoje${e ? `, ${e} também sem visita ontem` : ''}` : 'Todos os internados visitados hoje') },
+  // glicemia do internado, material e preparo para a cirurgia (ADR-737 a 739)
+  { id: 'glicemia', titulo: 'Glicemia no internado', aba: 'glicemia', perfis: ['recepcao', 'admin'], icone: 'coracao', alerta: true, sql: GLICEMIA_SQL,
+    descricao: (n, e) => (n ? `${n} internado(s) a medir, tratar ou rever${e ? `, ${e} agora` : ''}` : 'Nenhuma pendência de glicemia') },
+  { id: 'material_cirurgia', titulo: 'Material por cirurgia', aba: 'materialcirurgia', perfis: ['recepcao', 'farmacia', 'admin'], icone: 'prancheta', alerta: true, sql: MATERIAL_SQL,
+    descricao: (n, e) => (n ? `${n} cirurgia(s) com material a separar, conferir ou devolver${e ? `, ${e} para agora` : ''}` : 'Nenhum material a separar ou conferir') },
+  { id: 'prehab', titulo: 'Preparo antes da cirurgia', aba: 'prehabilitacao', perfis: ['recepcao', 'admin'], icone: 'coracao', alerta: true, sql: PREHAB_SQL,
+    descricao: (n, e) => (n ? `${n} paciente(s) a planejar ou acompanhar${e ? `, ${e} com o plano a atualizar` : ''}` : 'Nenhum preparo pendente') },
   // encaminhamentos, retornos e prazos de benefícios (ADR-723)
   { id: 'servico_social', titulo: 'Serviço social', aba: 'servicosocial', perfis: ['recepcao', 'admin'], icone: 'pessoa', alerta: true, sql: SOCIAL_SQL,
     descricao: (n, e) => (n ? `${n} item(ns) para o serviço social${e ? `, ${e} com prazo vencido` : ''}` : 'Nada pendente no serviço social') },
