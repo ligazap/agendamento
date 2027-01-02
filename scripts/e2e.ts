@@ -2039,7 +2039,8 @@ async function main() {
     area: 'recepcao', descricao: 'Esperei 2 horas na recepção sem nenhuma informação' });
   const ov_c1 = ov_r1.body;
   check('reclamação registrada: protocolo OUV, paciente pelo atendimento, prazo de 10 dias úteis', ov_r1.status === 201 && /^OUV-\d{4}-\d{6}$/.test(ov_c1.protocolo)
-        && ov_c1.paciente?.prontuario === 'PR-000102' && ov_c1.situacao === 'aberta' && ov_c1.prazo > addD(today(), 13) && ov_c1.prazo <= addD(today(), 18)
+        && ov_c1.paciente?.prontuario === 'PR-000102' && ov_c1.situacao === 'aberta' && ov_c1.prazo >= addD(today(), 12) && ov_c1.prazo <= addD(today(), 18)   // 10 dias úteis: +14 na semana, +13 de um sábado, +12 de um domingo
+       
         && ov_c1.historico.length === 1, ov_c1);
   const ov_r2 = await ov_post('', { tipo: 'denuncia', canal: 'site', anonimo: true, area: 'enfermagem', descricao: 'Profissional usando celular durante o preparo de medicação' });
   check('denúncia anônima: prioridade alta e prazo de 5 dias úteis', ov_r2.status === 201 && ov_r2.body.prioridade === 'alta' && ov_r2.body.nome === null
@@ -11671,7 +11672,8 @@ async function secaoPontualidade(q1: (sql: string, params?: unknown[]) => Promis
       [T1, pid, ONC1, ONC, BRUNO, SALA, d, i === 5, atraso]);
   }
   const de = new Date(Date.now() - 8 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  const ate = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  // até anteontem: de madrugada, o atendimento que outra seção gravou 'há poucas horas' cai em ontem
+  const ate = new Date(Date.now() - 2 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const R = (await call('farmacia', 'GET', `/api/v1/punctuality?de=${de}&ate=${ate}&profissional_id=${BRUNO}`)).body;
   const pf = R?.profissionais?.find((x: any) => x.profissional.id === BRUNO), pr = R?.procedimentos?.find((x: any) => x.procedimento.id === ONC1);
   check('por profissional: atraso mediano de 20 min e 20% pontuais', R?.realizados === 6 && R.sem_inicio_registrado === 1 && pf?.atendimentos === 5 && pf.atraso_mediano_min === 20
